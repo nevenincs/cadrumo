@@ -48,6 +48,7 @@ from cadrumo.application.user_profile.login_session import authenticate_profile_
 from cadrumo.application.user_profile.profile_record_repository import close_active_profile_record_session
 from cadrumo.application.user_profile.registration import register_profile_with_credentials
 from cadrumo.core.time.clock import now
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
 
@@ -146,8 +147,12 @@ def test_a_profile_the_operator_is_signed_into_can_be_deleted(tmp_path: Path) ->
             )
             lifecycle = ProfileCapsuleLifecycle(root=storage_root)
 
-            journal = lifecycle.prepare_delete(profile_id=profile_id)
-            receipt = lifecycle.delete(lifecycle.confirm_delete(journal))
+            with bundled_indexed_authority().operation() as authority_operation:
+                journal = lifecycle.prepare_delete(profile_id=profile_id, authority_operation=authority_operation)
+                receipt = lifecycle.delete(
+                    lifecycle.confirm_delete(journal),
+                    authority_operation=authority_operation,
+                )
 
             assert receipt.profile_id == profile_id
             assert recognize_current_profile_capsule(profile_id, root=storage_root) is None
@@ -174,14 +179,15 @@ def test_a_changed_custody_record_still_refuses_the_prepared_deletion(tmp_path: 
             _authorise_clear_hold(storage_root, profile_id)
             _assert_content_covered(storage_root, profile_id, _LABEL_RECORD_RELATIVE_PATH)
             lifecycle = ProfileCapsuleLifecycle(root=storage_root)
-            journal = lifecycle.prepare_delete(profile_id=profile_id)
-            confirmation = lifecycle.confirm_delete(journal)
+            with bundled_indexed_authority().operation() as authority_operation:
+                journal = lifecycle.prepare_delete(profile_id=profile_id, authority_operation=authority_operation)
+                confirmation = lifecycle.confirm_delete(journal)
 
-            label_record = _capsule_of(storage_root, profile_id) / _LABEL_RECORD_RELATIVE_PATH
-            label_record.write_bytes(label_record.read_bytes().replace(b"1", b"2", 1))
+                label_record = _capsule_of(storage_root, profile_id) / _LABEL_RECORD_RELATIVE_PATH
+                label_record.write_bytes(label_record.read_bytes().replace(b"1", b"2", 1))
 
-            with pytest.raises(ProfileCustodyTransactionConflictError):
-                lifecycle.delete(confirmation)
+                with pytest.raises(ProfileCustodyTransactionConflictError):
+                    lifecycle.delete(confirmation, authority_operation=authority_operation)
             assert recognize_current_profile_capsule(profile_id, root=storage_root) is not None
         finally:
             _close_live_login()
@@ -209,7 +215,8 @@ def test_the_marker_still_bites_after_the_deletion_revokes_its_own_session(tmp_p
             capsule = _capsule_of(storage_root, profile_id)
             service = ProfileCustodyTransactionService(root=storage_root)
 
-            journal = service.prepare_delete(profile_id=profile_id)
+            with bundled_indexed_authority().operation() as authority_operation:
+                journal = service.prepare_delete(profile_id=profile_id, authority_operation=authority_operation)
             journal = service._mark_delete_prepared(journal, now())
             journal = service._advance_delete_state(
                 journal,

@@ -39,6 +39,7 @@ from cadrumo.application.user_profile.recovery_custody import (
     enroll_profile_recovery,
     reset_profile_passphrase_with_recovery,
 )
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo_client.contracts.access_vocabulary import AuthorityState
 from cadrumo_client.contracts.automation_codes import AutomationCustodyCode, AutomationCustodyError
 
@@ -197,8 +198,12 @@ def test_custody_transition_retires_automation_with_optional_native_store_unavai
             assert reset.password_generation == subject.store.binding.custody_generation + 1
         else:
             service = ProfileCustodyTransactionService(root=root)
-            journal = service.prepare_delete(profile_id=profile_id)
-            service.execute_delete(service.confirmation_for(journal))
+            with bundled_indexed_authority().operation() as authority_operation:
+                journal = service.prepare_delete(profile_id=profile_id, authority_operation=authority_operation)
+                service.execute_delete(
+                    service.confirmation_for(journal),
+                    authority_operation=authority_operation,
+                )
     if unavailable:
         assert (subject.store.directory / "retirement.json").is_file()
     subject.native.unavailable = False
@@ -224,8 +229,12 @@ def test_restoring_pre_delete_backup_in_same_root_cannot_restore_delegation(
     subject.native.unavailable = True
     with bind_profile_custody_port(build_profile_custody_port(automation_secrets_store=subject.native)):
         service = ProfileCustodyTransactionService(root=root)
-        journal = service.prepare_delete(profile_id=profile_id)
-        service.execute_delete(service.confirmation_for(journal))
+        with bundled_indexed_authority().operation() as authority_operation:
+            journal = service.prepare_delete(profile_id=profile_id, authority_operation=authority_operation)
+            service.execute_delete(
+                service.confirmation_for(journal),
+                authority_operation=authority_operation,
+            )
         _, decode = profile_authority_contexts()
         with open_profile_capsule_archive(archive) as material:
             restored = restore_profile_capsule_with_password(

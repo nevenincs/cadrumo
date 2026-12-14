@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from queue import Queue
 from threading import Event
+from typing import Protocol
 from uuid import UUID, uuid4
 
 import pytest
@@ -33,7 +34,7 @@ from cadrumo.application.user_profile.custody_transactions import (
 from cadrumo.application.user_profile.lifecycle import ProfileCapsuleLifecycle
 from cadrumo.application.user_profile.profile_pointer import active_profile_pointer_transaction
 from cadrumo.core.operations import OperationFrontendProjection
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo_client.contracts.access_vocabulary import Availability
 from cadrumo_client.contracts.bootstrap_delete import (
     ProfileDelete,
@@ -89,20 +90,32 @@ def _deletion_fingerprint(root: Path, profile: UUID) -> BucketDeletionFingerprin
     return assessment.fingerprint
 
 
+class _DeleteMethod(Protocol):
+    def __call__(
+        self,
+        owner: ProfileCapsuleLifecycle,
+        confirmation: ProfileCustodyDeleteConfirmation,
+        /,
+        *,
+        authority_operation: PinnedAuthorityOperation,
+    ) -> ProfileCustodyTransactionReceipt: ...
+
+
 def _disconnect_after_acceptance(
     monkeypatch: pytest.MonkeyPatch,
     captured_channels: list[ByteChannel],
     completed_after_disconnect: Event,
-    original_delete: Callable[
-        [ProfileCapsuleLifecycle, ProfileCustodyDeleteConfirmation], ProfileCustodyTransactionReceipt
-    ],
+    original_delete: _DeleteMethod,
 ) -> None:
     def disconnect_after_acceptance(
-        owner: ProfileCapsuleLifecycle, confirmation: ProfileCustodyDeleteConfirmation
+        owner: ProfileCapsuleLifecycle,
+        confirmation: ProfileCustodyDeleteConfirmation,
+        *,
+        authority_operation: PinnedAuthorityOperation,
     ) -> ProfileCustodyTransactionReceipt:
         captured_channels[-1].close()
         try:
-            return original_delete(owner, confirmation)
+            return original_delete(owner, confirmation, authority_operation=authority_operation)
         finally:
             completed_after_disconnect.set()
 
@@ -184,9 +197,7 @@ def _delete_through_disconnect(
     run: _DeleteRun,
     wire: VerifiedConnection,
     request: ProfileDelete,
-    original_delete: Callable[
-        [ProfileCapsuleLifecycle, ProfileCustodyDeleteConfirmation], ProfileCustodyTransactionReceipt
-    ],
+    original_delete: _DeleteMethod,
 ) -> VerifiedConnection:
     with pytest.raises(RefusalError):
         wire.delete_profile(request, deadline=time.monotonic() + 30)

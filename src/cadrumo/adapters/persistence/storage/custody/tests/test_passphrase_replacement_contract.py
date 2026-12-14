@@ -357,9 +357,17 @@ def test_an_archive_exported_before_a_reset_restores_under_the_old_passphrase(tm
         archive = tmp_path / "before-reset.cadrumo-bucket.tar.gz"
         export_profile_capsule_archive(profile_id=profile_id, target=archive)
 
+        from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
         _reset(profile_id, code)
         lifecycle = ProfileCapsuleLifecycle()
-        lifecycle.delete(lifecycle.confirm_delete(lifecycle.prepare_delete(profile_id=profile_id)))
+        with bundled_indexed_authority().operation() as authority_operation:
+            lifecycle.delete(
+                lifecycle.confirm_delete(
+                    lifecycle.prepare_delete(profile_id=profile_id, authority_operation=authority_operation)
+                ),
+                authority_operation=authority_operation,
+            )
 
         with pytest.raises(ProfileAuthenticationRefusedError), open_profile_capsule_archive(archive) as material:
             restore_profile_capsule_with_password(

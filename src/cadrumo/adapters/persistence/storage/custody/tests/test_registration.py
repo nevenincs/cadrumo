@@ -160,9 +160,15 @@ def test_registration_records_zero_known_open_legal_cases(tmp_path: Path) -> Non
         projection = LegalHoldCaseAuthority(root=storage_root).project(identity, now=datetime.now(UTC))
         assert projection.blocks_local_deletion is False
 
+        from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
         # The real join of the legal and filing hold owners now succeeds for
         # a profile that has done nothing but register.
-        journal = ProfileCapsuleLifecycle(root=storage_root).prepare_delete(profile_id=identity)
+        with bundled_indexed_authority().operation() as authority_operation:
+            journal = ProfileCapsuleLifecycle(root=storage_root).prepare_delete(
+                profile_id=identity,
+                authority_operation=authority_operation,
+            )
         assert journal is not None
 
 

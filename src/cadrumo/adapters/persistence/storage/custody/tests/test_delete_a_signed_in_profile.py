@@ -25,6 +25,7 @@ from cadrumo.application.user_profile.login_session import authenticate_profile_
 from cadrumo.application.user_profile.profile_record_repository import ProfileRecordRepository
 from cadrumo.application.user_profile.profile_repository import CommittedProfileRepository
 from cadrumo.application.user_profile.registration import register_profile_with_credentials
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -52,7 +53,11 @@ def test_a_freshly_registered_profile_passes_the_deletion_preflight(tmp_path: Pa
             profile_decode_context=_profile_decode_context_for_test,
         )
 
-        journal = ProfileCapsuleLifecycle().prepare_delete(profile_id=UUID(outcome.profile_id))
+        with bundled_indexed_authority().operation() as authority_operation:
+            journal = ProfileCapsuleLifecycle().prepare_delete(
+                profile_id=UUID(outcome.profile_id),
+                authority_operation=authority_operation,
+            )
 
         assert journal.hold_assessment is not None
         assert journal.hold_assessment.permits_local_deletion
@@ -94,8 +99,15 @@ def test_the_profile_the_operator_is_signed_into_can_be_deleted(tmp_path: Path) 
         capsule = load_committed_profile_password_material(UUID(outcome.profile_id)).capsule_path
         assert (capsule / "db" / "cadrumo.db-wal").exists()
 
-        journal = lifecycle.prepare_delete(profile_id=UUID(outcome.profile_id))
-        receipt = lifecycle.delete(lifecycle.confirm_delete(journal))
+        with bundled_indexed_authority().operation() as authority_operation:
+            journal = lifecycle.prepare_delete(
+                profile_id=UUID(outcome.profile_id),
+                authority_operation=authority_operation,
+            )
+            receipt = lifecycle.delete(
+                lifecycle.confirm_delete(journal),
+                authority_operation=authority_operation,
+            )
 
         assert receipt.profile_id == UUID(outcome.profile_id)
         assert not any(view.profile_id == outcome.profile_id for view in CommittedProfileRepository().list())

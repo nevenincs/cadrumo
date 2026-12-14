@@ -127,9 +127,14 @@ def execute_confirmed_delete(
     # Unknown lock evidence is never authorization for cleanup.
     # Once execution starts, the serving owner finishes its journal
     # even if the client disconnects before receiving the receipt.
-    with active_profile_pointer_transaction(root):
+    from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
+    with (
+        bundled_indexed_authority().operation() as operation,
+        active_profile_pointer_transaction(root),
+    ):
         require_login()
-        receipt = lifecycle.delete(request.confirmation)
+        receipt = lifecycle.delete(request.confirmation, authority_operation=operation)
     sign_in_changed()
     return ProfileDeleted.model_validate({**coordinates, "receipt": receipt})
 
@@ -228,6 +233,7 @@ class RuntimeBootstrapDeleteMixin:
                         journal = lifecycle.prepare_delete(
                             profile_id=request.profile_id,
                             requires_inactive_target=False,
+                            authority_operation=operation,
                         )
                         transaction_id = journal.transaction_id
                         result = ProfileDeletePrepared.model_validate(
