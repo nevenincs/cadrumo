@@ -31,7 +31,7 @@ from cadrumo.application.ledger.counterparty_establishment import ConfirmedCount
 from cadrumo.application.ledger.counterparty_establishment_ports import CounterpartyEstablishmentPersistenceError
 from cadrumo.core.classification.policies import SensitivityClass
 from cadrumo.core.classifier_input_source import ClassifierInputSource
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 
 from .....domain.calculations.registry.eu_member_state_catalogue import require_eu_member_state
 from .....domain.iva.schema import IvaTerritorialScope
@@ -52,7 +52,7 @@ def secure_objects(runtime_profile: TestRuntimeProfile) -> SecureObjectRepositor
 _ASSERTED_AT = datetime(2026, 4, 17, 11, 5, tzinfo=UTC)
 
 
-def _fully_populated_fact() -> ConfirmedCounterpartyFacts:
+def _fully_populated_fact(*, operation: PinnedAuthorityOperation) -> ConfirmedCounterpartyFacts:
     """Build a fact whose defaultable fields all carry non-default values.
 
     ``note`` defaults to the empty string, and it is the field a
@@ -72,23 +72,23 @@ def _fully_populated_fact() -> ConfirmedCounterpartyFacts:
     default here to leave in place -- the fixture states it, and the persisted
     payload carries it.
     """
-    with bundled_indexed_authority().operation() as operation:
-        return ConfirmedCounterpartyFacts.create(
-            tax_identifier="B00015016",
-            territorial_scope=IvaTerritorialScope.from_registry("es_canarias"),
-            asserted_by="operator@example.test",
-            identification_state=require_eu_member_state("FR"),
-            note="supplier confirmed established in Las Palmas by telephone on 2026-04-17",
-            asserted_at=_ASSERTED_AT,
-            operation=operation,
-        )
+    return ConfirmedCounterpartyFacts.create(
+        tax_identifier="B00015016",
+        territorial_scope=IvaTerritorialScope.from_registry("es_canarias"),
+        asserted_by="operator@example.test",
+        identification_state=require_eu_member_state("FR"),
+        note="supplier confirmed established in Las Palmas by telephone on 2026-04-17",
+        asserted_at=_ASSERTED_AT,
+        operation=operation,
+    )
 
 
 def test_establishment_fact_roundtrips_through_encrypted_storage(
     secure_objects: SecureObjectRepository,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Save, load through a FRESH handle, assert strict model equality."""
-    original = _fully_populated_fact()
+    original = _fully_populated_fact(operation=operation)
     CounterpartyEstablishmentRepository(objects=secure_objects).save(original)
 
     # A fresh repository handle: the record is genuinely re-read from storage
@@ -110,6 +110,7 @@ def test_establishment_fact_roundtrips_through_encrypted_storage(
 
 def test_persisted_fact_answering_neither_question_is_refused_at_load(
     secure_objects: SecureObjectRepository,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Anti-tautology proof: strip the record of every answer and reload.
 
@@ -125,7 +126,7 @@ def test_persisted_fact_answering_neither_question_is_refused_at_load(
     passed with both fields gone, the model guard would be unenforced at the
     encrypted boundary and the roundtrip above would prove nothing.
     """
-    original = _fully_populated_fact()
+    original = _fully_populated_fact(operation=operation)
     repository = CounterpartyEstablishmentRepository(objects=secure_objects)
     repository.save(original)
 
@@ -177,6 +178,7 @@ def test_persisted_fact_answering_neither_question_is_refused_at_load(
 
 def test_persisted_fact_relabelled_as_document_evidence_is_refused_at_load(
     secure_objects: SecureObjectRepository,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """A stored fact claiming a document said so must not load.
 
@@ -186,7 +188,7 @@ def test_persisted_fact_relabelled_as_document_evidence_is_refused_at_load(
     disables the contradiction channel -- so the refusal is enforced at the
     boundary rather than only at the constructor a caller may bypass.
     """
-    original = _fully_populated_fact()
+    original = _fully_populated_fact(operation=operation)
     CounterpartyEstablishmentRepository(objects=secure_objects).save(original)
 
     record = secure_objects.load(
@@ -213,7 +215,9 @@ def test_persisted_fact_relabelled_as_document_evidence_is_refused_at_load(
     assert isinstance(refusal.value.__cause__, ValidationError)
 
 
-def test_object_key_carries_no_tax_identifier(secure_objects: SecureObjectRepository) -> None:
+def test_object_key_carries_no_tax_identifier(
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
     """The addressing key is a digest, and the identifier lives inside the envelope.
 
     An object key is metadata outside the encrypted payload. Addressing the
@@ -221,7 +225,7 @@ def test_object_key_carries_no_tax_identifier(secure_objects: SecureObjectReposi
     the taxpayer's trading partners in the clear, which the secure-storage rule
     forbids regardless of how convenient the lookup would be.
     """
-    original = _fully_populated_fact()
+    original = _fully_populated_fact(operation=operation)
     CounterpartyEstablishmentRepository(objects=secure_objects).save(original)
 
     assert original.counterparty_key != original.canonical_tax_identifier

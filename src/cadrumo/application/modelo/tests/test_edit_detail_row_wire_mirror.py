@@ -22,6 +22,7 @@ from typing import Annotated
 import pytest
 from pydantic import BaseModel, Field, ValidationError
 
+from ....core.irnr import M210PayerMode
 from ....core.models import STRICT_FROZEN_CONFIG
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.modelos.m156_rows import Modelo156AfiliadoRow, Modelo156MonthlyContribution
@@ -32,7 +33,6 @@ from ....domain.modelos.row_models import (
     Modelo349OperadorRow,
     Modelo349RectificacionRow,
 )
-from ....domain.transactions.m210_income_classification import resolve_m210_payer_mode
 from ...operations.registry_schema_validation import strict_model_json_schema, validate_credential_free_schema
 from ..edit_apply_contracts import (
     ModeloEditApplyDetailRowAddressV1,
@@ -53,7 +53,7 @@ from ..edit_services import DETAIL_ROW_NATURAL_KEY_SEPARATOR, detail_row_natural
 
 _YEAR = filing_year_envelope().horizon
 _M210_EFFECTIVE_DATE = date(_YEAR, 1, 1)
-_SINGLE_PAYER = resolve_m210_payer_mode(effective_date=_M210_EFFECTIVE_DATE)
+_SINGLE_PAYER = M210PayerMode.from_registry("single_payer")
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 

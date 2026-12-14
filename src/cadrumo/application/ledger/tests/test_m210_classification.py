@@ -26,7 +26,6 @@ import pytest
 from ....core.irnr import M210PayerMode
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.errors import TransactionValidationError
-from ....domain.transactions.m210_income_classification import resolve_m210_payer_mode
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
@@ -38,7 +37,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixt
 _BUCKET = "13131313-1313-4313-8313-131313131313"
 _CODE = "01"
 _M210_EFFECTIVE_DATE = date(2025, 1, 1)
-_SINGLE_PAYER = resolve_m210_payer_mode(effective_date=_M210_EFFECTIVE_DATE)
+_SINGLE_PAYER = M210PayerMode.from_registry("single_payer")
 
 
 def _transaction(*, provider_id: str, direction: TransactionDirection) -> Transaction:

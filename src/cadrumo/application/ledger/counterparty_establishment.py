@@ -65,6 +65,7 @@ from ...core.identity.digest import ContentDigest
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.time.clock import now, today_madrid
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
 from ...domain.calculations.registry.ine_provincia_catalogue import is_ine_provincia_code
 from ...domain.filing.declared_party_name import DeclaredPartyFilingName, DeclaredPartyKind, DeclaredPartyNameRendering
 from ...domain.iva.classification import require_iva_territorial_scope
@@ -245,11 +246,9 @@ class ConfirmedCounterpartyFacts(BaseModel):
         """Take only a provincia code the registry's INE catalogue declares."""
         if value is None:
             return None
-        from ...domain.calculations.registry.authority import bundled_indexed_authority
-
-        with bundled_indexed_authority().operation() as operation:
-            if not is_ine_provincia_code(value, authority=operation):
-                raise ValueError(f"{value!r} is not a provincia code the INE catalogue declares")
+        authority = require_governed_fact_authority(None, subject="counterparty provincia validation")
+        if not is_ine_provincia_code(value, authority=authority):
+            raise ValueError(f"{value!r} is not a provincia code the INE catalogue declares")
         return value
 
     @field_validator("territorial_scope", mode="before")
@@ -266,10 +265,12 @@ class ConfirmedCounterpartyFacts(BaseModel):
         """
         if not isinstance(value, str) or isinstance(value, IvaTerritorialScope):
             return value
-        from ...domain.calculations.registry.authority import bundled_indexed_authority
-
-        with bundled_indexed_authority().operation() as operation:
-            return require_iva_territorial_scope(value, effective_date=today_madrid(), operation=operation)
+        authority = require_governed_fact_authority(None, subject="counterparty territorial-scope projection")
+        if not isinstance(authority, PinnedAuthorityOperation):
+            raise ValueError(
+                "counterparty territorial-scope projection requires a published generation-pinned authority"
+            )
+        return require_iva_territorial_scope(value, effective_date=today_madrid(), operation=authority)
 
     @model_validator(mode="after")
     def _only_an_operator_may_confirm(self) -> Self:

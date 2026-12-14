@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
 
@@ -9,7 +10,6 @@ import pytest
 from pydantic import ValidationError
 
 from ....core.irnr import M210PayerMode
-from ...transactions.m210_income_classification import resolve_m210_payer_mode
 from ..row_models import (
     Modelo210AgrupacionRentaRow,
     Modelo210AgrupacionRentaRowsError,
@@ -19,11 +19,8 @@ from ..row_models import (
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("operation")]
 
 _M210_EFFECTIVE_DATE = date(2025, 1, 1)
-_SINGLE_PAYER = resolve_m210_payer_mode(effective_date=_M210_EFFECTIVE_DATE)
-_MULTIPLE_PAYERS_CODE_35 = resolve_m210_payer_mode(
-    "multiple_payers_code_35",
-    effective_date=_M210_EFFECTIVE_DATE,
-)
+_SINGLE_PAYER = M210PayerMode.from_registry("single_payer")
+_MULTIPLE_PAYERS_CODE_35 = M210PayerMode.from_registry("multiple_payers_code_35")
 
 
 def _lease_row(
@@ -45,6 +42,39 @@ def _lease_row(
         pagador_id=pagador_id,
         deriva_de_bien_derecho=True,
         bien_derecho_id=bien_derecho_id,
+    )
+
+
+def _mixed_tipo_renta_code_rows() -> tuple[Modelo210AgrupacionRentaRow, ...]:
+    return (
+        _lease_row("manual-renta-jan"),
+        _lease_row(
+            "manual-renta-feb",
+            tipo_renta_code="35",
+            pagador_mode=_MULTIPLE_PAYERS_CODE_35,
+            pagador_id=None,
+        ),
+    )
+
+
+def _mixed_tipo_gravamen_rows() -> tuple[Modelo210AgrupacionRentaRow, ...]:
+    return (
+        _lease_row("manual-renta-jan"),
+        _lease_row("manual-renta-feb", tipo_gravamen="0.19"),
+    )
+
+
+def _mixed_bien_derecho_rows() -> tuple[Modelo210AgrupacionRentaRow, ...]:
+    return (
+        _lease_row("manual-renta-jan"),
+        _lease_row("manual-renta-feb", bien_derecho_id="ES-INMUEBLE-2"),
+    )
+
+
+def _mixed_pagador_rows() -> tuple[Modelo210AgrupacionRentaRow, ...]:
+    return (
+        _lease_row("manual-renta-jan"),
+        _lease_row("manual-renta-feb", pagador_id="ES-PAGADOR-2"),
     )
 
 
@@ -79,48 +109,20 @@ def test_annual_group_accepts_explicit_code_35_multiple_payer_exception() -> Non
 
 
 @pytest.mark.parametrize(
-    ("rows", "reason"),
+    ("rows_factory", "reason"),
     [
-        (
-            (
-                _lease_row("manual-renta-jan"),
-                _lease_row(
-                    "manual-renta-feb",
-                    tipo_renta_code="35",
-                    pagador_mode=_MULTIPLE_PAYERS_CODE_35,
-                    pagador_id=None,
-                ),
-            ),
-            "mixed_tipo_renta_code",
-        ),
-        (
-            (
-                _lease_row("manual-renta-jan"),
-                _lease_row("manual-renta-feb", tipo_gravamen="0.19"),
-            ),
-            "mixed_tipo_gravamen",
-        ),
-        (
-            (
-                _lease_row("manual-renta-jan"),
-                _lease_row("manual-renta-feb", bien_derecho_id="ES-INMUEBLE-2"),
-            ),
-            "mixed_bien_derecho",
-        ),
-        (
-            (
-                _lease_row("manual-renta-jan"),
-                _lease_row("manual-renta-feb", pagador_id="ES-PAGADOR-2"),
-            ),
-            "mixed_pagador",
-        ),
+        (_mixed_tipo_renta_code_rows, "mixed_tipo_renta_code"),
+        (_mixed_tipo_gravamen_rows, "mixed_tipo_gravamen"),
+        (_mixed_bien_derecho_rows, "mixed_bien_derecho"),
+        (_mixed_pagador_rows, "mixed_pagador"),
     ],
 )
 def test_annual_group_refuses_each_incompatible_statutory_key(
-    rows: tuple[Modelo210AgrupacionRentaRow, ...],
+    rows_factory: Callable[[], tuple[Modelo210AgrupacionRentaRow, ...]],
     reason: str,
 ) -> None:
     """The group check fails on the real Article 2 compatibility key that drifts."""
+    rows = rows_factory()
     with pytest.raises(Modelo210AgrupacionRentaRowsError) as exc_info:
         validate_m210_agrupacion_renta_rows(rows, effective_date=_M210_EFFECTIVE_DATE)
 

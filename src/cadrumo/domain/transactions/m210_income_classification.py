@@ -30,16 +30,14 @@ if TYPE_CHECKING:
     from ..calculations.registry.schema import ModeloRevision
 
 
-def _retained_m210_operation(operation: PinnedAuthorityOperation | None) -> PinnedAuthorityOperation | None:
+def _retained_m210_operation(operation: PinnedAuthorityOperation | None) -> PinnedAuthorityOperation:
     """Keep nested transaction validation on its caller's published generation."""
     if operation is not None:
         return operation
     from ..calculations.registry.authority import PinnedAuthorityOperation
-    from ..calculations.registry.governed_fact_scope import governed_facts_in_scope
+    from ..calculations.registry.governed_fact_scope import require_governed_fact_authority
 
-    scoped = governed_facts_in_scope()
-    if scoped is None:
-        return None
+    scoped = require_governed_fact_authority(None, subject="M210 classification")
     if not isinstance(scoped, PinnedAuthorityOperation):
         raise TransactionValidationError("M210 classification requires a published generation-pinned authority")
     return scoped
@@ -51,9 +49,6 @@ def _resolved_m210_detail_declarations(
     operation: PinnedAuthorityOperation | None = None,
 ) -> Mapping[str, str]:
     """Resolve the selected detail catalogue as string declarations."""
-    # Registry resolution loads the authority tree; the model itself must stay
-    # importable without it.
-    from ..calculations.registry.authority import bundled_indexed_authority
     from ..calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
     from ..calculations.registry.schema_base import DateAxis
 
@@ -63,9 +58,6 @@ def _resolved_m210_detail_declarations(
         effective_date=effective_date,
     )
     operation = _retained_m210_operation(operation)
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return _resolved_m210_detail_declarations(effective_date, operation=indexed_operation)
     resolved = operation.resolve_governed_fact(query)
     if not isinstance(resolved, ResolvedMappingFact):
         raise TransactionValidationError("detail M349/M210 catalogue must resolve as a mapping fact")
@@ -163,13 +155,8 @@ def _registry_m210_declarations(
     operation: PinnedAuthorityOperation | None = None,
 ) -> tuple[frozenset[str], frozenset[str], M210PayerMode]:
     """Resolve the selected M210 code and payer-applicability declarations."""
-    from ..calculations.registry.authority import bundled_indexed_authority
-
     effective_date = today_madrid()
     operation = _retained_m210_operation(operation)
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return _registry_m210_declarations(operation=indexed_operation)
     revision = _selected_m210_revision(operation, effective_date)
     code_catalogue, multiple_payer_codes = _m210_code_and_payer_sets(revision)
     from ..calculations.registry.form_codes import resolve_form_codes

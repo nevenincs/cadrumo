@@ -12,7 +12,7 @@ from ...core.identity.hex_ids import FilingRecordId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import NoRecoveryOutcome
 from ...core.time.clock import today_madrid
-from ..calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ..calculations.registry.authority import PinnedAuthorityOperation
 from ..calculations.registry.errors import GovernedFactNotApplicableError
 from ..calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
 from ..calculations.registry.ids import RevisionId
@@ -140,16 +140,9 @@ def m303_rectificativa_motive_is_applicable(
     *,
     registry_revision_id: RevisionId,
     record_design: SourceReference,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> bool:
     """Return whether the exact reviewed revision/source coordinate admits a motive."""
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return m303_rectificativa_motive_is_applicable(
-                registry_revision_id=registry_revision_id,
-                record_design=record_design,
-                operation=indexed_operation,
-            )
     declarations = _registry_m303_rectificativa_declarations(operation=operation)
     prefix = f"record_design.{registry_revision_id}"
     # The mapping enumerates every revision whose record design carries the

@@ -73,7 +73,7 @@ from ....domain.modelos.calculation_revision_sources import bound_input_source_r
 
 _OPERATOR_SCOPE_PORTS = build_operator_scope_ports()
 
-pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
+pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint, pytest.mark.usefixtures("operation")]
 
 _BUCKET_ID = "d210d210-d210-4210-8210-d210d210d210"
 _CLOCK = datetime(2026, 7, 10, 10, 0, tzinfo=UTC)
