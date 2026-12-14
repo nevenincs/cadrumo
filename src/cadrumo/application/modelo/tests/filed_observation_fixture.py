@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.result_disposition import ResultDisposition
 from ....domain.modelos.calculation_revision import CalculationRevision
 from ....domain.modelos.work_unit import WorkUnit
@@ -98,17 +100,19 @@ def persist_filed_revision_observation(
             Reads the local IVA history for wallet reconciliation.
     """
     if prepared is None:
-        prepared = prepare_filed_revision_observation(
-            revision=revision,
-            work_unit=work_unit,
-            repository=repository,
-            captured_at=captured_at,
-            result_disposition=result_disposition,
-            prior_domiciliation_election=prior_domiciliation_election,
-            taxpayer_nif=taxpayer_nif,
-            filing_record_id=filing_record_id,
-            iva_compensation_history_repository=iva_compensation_history_repository,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            prepared = prepare_filed_revision_observation(
+                revision=revision,
+                work_unit=work_unit,
+                repository=repository,
+                captured_at=captured_at,
+                result_disposition=result_disposition,
+                prior_domiciliation_election=prior_domiciliation_election,
+                taxpayer_nif=taxpayer_nif,
+                filing_record_id=filing_record_id,
+                iva_compensation_history_repository=iva_compensation_history_repository,
+                operation=operation,
+            )
     repository.secure_object_repository.apply_batch(
         filed_revision_observation_writes(
             prepared,

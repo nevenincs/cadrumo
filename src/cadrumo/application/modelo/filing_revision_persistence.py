@@ -705,6 +705,7 @@ def _prepare_filed_observation_and_settlement(
     result_disposition: ResultDisposition | None,
     prior_domiciliation_election: PriorDomiciliationElectionProjection | None,
     taxpayer_nif: str | None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[PreparedFiledRevisionObservation, IvaSettlementSnapshot | None]:
     """Prepare the filed revision's observation and the local M303 settlement it derives, writing nothing."""
     prepared_observation = prepare_filed_revision_observation(
@@ -717,6 +718,7 @@ def _prepare_filed_observation_and_settlement(
         prior_domiciliation_election=prior_domiciliation_election,
         taxpayer_nif=taxpayer_nif,
         filing_record_id=new_filing_id,
+        operation=operation,
     )
     settlement = _new_local_m303_settlement_snapshot(
         target=target,
@@ -796,6 +798,7 @@ def persist_filed_revision(
         result_disposition=result_disposition,
         prior_domiciliation_election=prior_domiciliation_election,
         taxpayer_nif=taxpayer_nif,
+        operation=operation,
     )
 
     (

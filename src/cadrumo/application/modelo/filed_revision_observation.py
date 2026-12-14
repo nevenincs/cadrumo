@@ -55,7 +55,7 @@ from datetime import datetime
 from ...core.iva_compensation_provenance import IvaCompensationStateProvenance
 from ...core.result_disposition import ResultDisposition
 from ...core.secure_object_write import SecureObjectWrite
-from ...domain.calculations.registry.authority import bundled_indexed_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.bindings import RegistryModeloObservation
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.iva_compensation.carry_forward import IvaCompensationPeriodState
@@ -163,6 +163,7 @@ def prepare_filed_revision_observation(
     taxpayer_nif: str | None = None,
     filing_record_id: str | None = None,
     iva_compensation_history_repository: IvaCompensationHistoryRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> PreparedFiledRevisionObservation:
     """Validate a filed revision's observation without writing it.
 
@@ -224,14 +225,13 @@ def prepare_filed_revision_observation(
     state = None
     if history_repo is not None and taxpayer_nif is not None:
         filing_ref = filing_record_id or key
-        with bundled_indexed_authority().operation() as operation:
-            state = iva_compensation_state_from_observation_envelope(
-                payload,
-                taxpayer_nif=taxpayer_nif.strip(),
-                provenance=IvaCompensationStateProvenance.APP_FILING,
-                source_observation_key=f"{key}:local:{filing_ref[:64]}",
-                operation=operation,
-            )
+        state = iva_compensation_state_from_observation_envelope(
+            payload,
+            taxpayer_nif=taxpayer_nif.strip(),
+            provenance=IvaCompensationStateProvenance.APP_FILING,
+            source_observation_key=f"{key}:local:{filing_ref[:64]}",
+            operation=operation,
+        )
     return PreparedFiledRevisionObservation(
         payload=payload,
         key=key,

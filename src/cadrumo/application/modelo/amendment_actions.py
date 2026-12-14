@@ -724,6 +724,7 @@ def _finalize_amendment(
         ),
         filing_record_id=new_filing_id,
         iva_compensation_history_repository=ports.iva_compensation_history_repository,
+        operation=operation,
     )
 
     _persist_amendment_side_effects(
