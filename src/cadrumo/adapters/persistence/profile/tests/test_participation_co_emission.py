@@ -31,7 +31,7 @@ from cadrumo.application.modelo.filing_revision_persistence import persist_filed
 from cadrumo.core.casilla_id import CasillaId
 from cadrumo.core.period import Period
 from cadrumo.core.result_disposition import ResultDisposition
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import CasillaObservation
 from cadrumo.domain.calculations.registry.casilla_membership import casillas_by_id
 from cadrumo.domain.calculations.registry.iva_compensation_annual_partition_bindings import (
@@ -91,6 +91,7 @@ def seed_borrador(
     *,
     cr_repo: CalculationRevisionCatalogueRepository,
     wu_repo: WorkUnitCatalogueRepository,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[CalculationRevision, WorkUnit]:
     """Persist a BORRADOR revision over two ledger transactions plus its work unit."""
     snapshot = published_snapshot("303", filing_year=2024, period="2T")
@@ -162,7 +163,7 @@ def seed_borrador(
         filing_instance_evidence=None,
         source_provenance=(),
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(), revision))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision))
     return revision, work_unit
 
 
@@ -217,7 +218,9 @@ def test_verify_then_file_co_emits_participation_for_every_source_transaction(tm
             bv_repo = _bucket_event_repository()
             participation_repo = TransactionParticipationIndexRepository(bucket_id=BUCKET_ID)
 
-            revision, work_unit = seed_borrador(cr_repo=cr_repo, wu_repo=wu_repo)
+            revision, work_unit = seed_borrador(
+                cr_repo=cr_repo, wu_repo=wu_repo, operation=_authority_operation_for_test
+            )
 
             # --- VERIFY (co-emits VERIFICADO_COMPLETO participations) ---
             verified_at = T0 + timedelta(hours=3)
@@ -243,7 +246,9 @@ def test_verify_then_file_co_emits_participation_for_every_source_transaction(tm
             assert verified_entry.filing_record_id is None
 
             # --- FILE (replaces the verified entry in place, gaining filing_record_id) ---
-            verified_revision = cr_repo.load().get(revision.calculation_revision_id)
+            verified_revision = cr_repo.load(operation=_authority_operation_for_test).get(
+                revision.calculation_revision_id
+            )
             assert verified_revision is not None
             assert verified_revision.state is CalculationRevisionState.VERIFICADO_COMPLETO
 
@@ -286,6 +291,7 @@ def test_verify_then_file_co_emits_participation_for_every_source_transaction(tm
                 transaction_ids=(TX_A,),
                 work_unit_repository=wu_repo,
                 calculation_repository=cr_repo,
+                operation=_authority_operation_for_test,
             )
 
         # The verified entry was replaced in place — still exactly one per transaction.

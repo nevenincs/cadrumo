@@ -153,7 +153,7 @@ def test_real_missing_required_binding_stops_before_revision_publication(
             "errors.calc.binding_value_missing",
             "errors.calc.bound_casilla_binding_value_missing",
         }
-        assert revision_repo.load().revisions == {}
+        assert revision_repo.load(operation=operation).revisions == {}
         stored_unit = work_repo.load().get(unit.work_unit_id)
         assert stored_unit is not None
         assert stored_unit.current_calculation_revision_id is None
@@ -204,7 +204,7 @@ def test_a_same_tag_failure_building_the_result_remains_generic_and_writes_no_re
         assert type(refused.value) is RegistryValidationError
         assert refused.value.translated_message == "errors.calc.binding_value_missing"
         # The result is built before the revision is written, so its failure leaves none.
-        assert revision_repo.load().revisions == {}
+        assert revision_repo.load(operation=operation).revisions == {}
         stored_unit = work_repo.load().get(unit.work_unit_id)
         assert stored_unit is not None
         assert stored_unit.current_calculation_revision_id is None

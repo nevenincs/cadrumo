@@ -299,7 +299,7 @@ def test_amendment_co_commit_refuses_each_stale_catalogue_without_partial_writes
         work_unit_id = baseline.work_unit_id
         calculation_revision_id = baseline.calculation_revision_id
         work_units_before = WorkUnitCatalogueRepository().load()
-        calculations_before = CalculationRevisionCatalogueRepository().load()
+        calculations_before = CalculationRevisionCatalogueRepository().load(operation=operation)
         events_before = BucketEventHistoryRepository().load()
         original_work_unit = work_units_before.get(work_unit_id)
         assert original_work_unit is not None
@@ -313,7 +313,7 @@ def test_amendment_co_commit_refuses_each_stale_catalogue_without_partial_writes
 
         records_after = ModeloRecordCatalogueRepository().load()
         work_units_after = WorkUnitCatalogueRepository().load()
-        calculations_after = CalculationRevisionCatalogueRepository().load()
+        calculations_after = CalculationRevisionCatalogueRepository().load(operation=operation)
         events_after = BucketEventHistoryRepository().load()
         _assert_filing_catalogue_after_race(
             raced_catalogue, records_after, records_before, filing_record_id, concurrent_filing_note

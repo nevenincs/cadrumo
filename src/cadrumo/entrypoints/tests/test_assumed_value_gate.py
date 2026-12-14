@@ -50,6 +50,7 @@ from cadrumo.core.errors.error_codes import get_registered_error_code, resolve_e
 from cadrumo.core.errors.hierarchy import CadrumoError
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.i18n.render import lookup_translation
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.modelos.calculation_repository import upsert_calculation_revision
 from cadrumo.domain.modelos.calculation_revision import CalculationRevisionState
 from cadrumo.domain.modelos.verification_report import (
@@ -275,14 +276,14 @@ def test_export_and_filing_refuse_with_the_typed_code_the_door_and_no_value(tmp_
     assert not export_path.exists()
 
 
-def _sealed(work: SeededOperatorWork) -> str:
+def _sealed(work: SeededOperatorWork, operation: PinnedAuthorityOperation) -> str:
     """Stand the stored revision where a granting verification leaves it, so only the stage under test judges it."""
     head = work.require_head()
     sealed = head.model_copy(
         update={"state": CalculationRevisionState.VERIFICADO_COMPLETO, "verified_at": SEEDED_AT, "verified_by": "test"}
     )
     work.ports.calculation_repository.save(
-        upsert_calculation_revision(work.ports.calculation_repository.load(), sealed)
+        upsert_calculation_revision(work.ports.calculation_repository.load(operation=operation), sealed)
     )
     return sealed.calculation_revision_id
 
@@ -296,19 +297,23 @@ def _export(work: SeededOperatorWork, revision_id: str, path: Path) -> None:
     )
 
 
-def test_a_verified_revision_holding_an_assumed_value_is_not_exported(tmp_path: Path) -> None:
+def test_a_verified_revision_holding_an_assumed_value_is_not_exported(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """A grant that predates the gate does not release the value: export still refuses on the unconfirmed box."""
     with _assumed_work(tmp_path) as work:
-        revision_id = _sealed(work)
+        revision_id = _sealed(work, operation=operation)
         with pytest.raises(ModeloAssumedValueUnconfirmedError):
             _export(work, revision_id, tmp_path / "modelo-130.txt")
 
 
-def test_export_moves_past_the_assumed_value_once_the_box_is_confirmed(tmp_path: Path) -> None:
+def test_export_moves_past_the_assumed_value_once_the_box_is_confirmed(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """After the filer states the box the assumed-value refusal is gone; this synthetic 130 is then judged by its own calculation notes."""
     with _assumed_work(tmp_path) as work:
         _confirm(work)
-        revision_id = _sealed(work)
+        revision_id = _sealed(work, operation=operation)
         outcome: CadrumoError | None = None
         try:
             _export(work, revision_id, tmp_path / "modelo-130.txt")

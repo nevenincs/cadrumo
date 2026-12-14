@@ -133,13 +133,13 @@ def _seed(authority: PinnedAuthorityOperation):
         )
         work_unit = WorkUnitCatalogueRepository().load().get(work_unit_id)
         assert work_unit is not None
-        persist_filed_revision(work_unit, casilla_values={}, clock=_FILED_AT)
+        persist_filed_revision(work_unit, casilla_values={}, clock=_FILED_AT, operation=authority)
         row = InvoiceRowFingerprint(
             invoice_id=filed_invoice.invoice_id,
             fingerprint=invoice_row_fingerprint(filed_invoice, field_set_version=CURRENT_INVOICE_FIELD_SET_VERSION),
         )
         repository = CalculationRevisionCatalogueRepository()
-        stored = repository.load()
+        stored = repository.load(operation=authority)
         (filed,) = (revision for revision in stored.values() if revision.work_unit_id == work_unit_id)
         repository.save(
             upsert_calculation_revision(

@@ -249,6 +249,7 @@ def _finalized_revision_blocks_archive(session: _Session, transaction_id: str) -
         transaction_ids=(transaction_id,),
         work_unit_repository=ports.work_unit_repository,
         calculation_repository=ports.calculation_repository,
+        operation=session.authority_operation,
     )
     assert len(blockers) == 1
     blocker = blockers[0]

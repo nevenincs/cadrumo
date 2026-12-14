@@ -200,7 +200,7 @@ def test_bucket_calculation_rejects_source_owned_binding_overrides(
         )
     assert excinfo.value.translated_message == "application.modelo.errors.source_owned_binding_override"
 
-    assert cr_repo.load().revisions == {}
+    assert cr_repo.load(operation=operation).revisions == {}
 
 
 def test_modelo_349_refuses_intracom_ledger_rows_without_operator_rows(
@@ -237,7 +237,7 @@ def test_modelo_349_refuses_intracom_ledger_rows_without_operator_rows(
     assert failure is not None
     assert failure.scenario_id == ("modelo.work.calculate.m349.operator_rows.intracom_ledger_without_operator_rows")
     assert failure.verdict.no_recovery_outcome is not None
-    assert cr_repo.load().revisions == {}
+    assert cr_repo.load(operation=operation).revisions == {}
 
 
 def test_modelo_349_monthly_refuses_midmonth_intracom_ledger_rows_without_operator_rows(
@@ -272,7 +272,7 @@ def test_modelo_349_monthly_refuses_midmonth_intracom_ledger_rows_without_operat
     sample_transaction_ids = tuple(value for value in raw_sample_transaction_ids if isinstance(value, str))
     assert len(sample_transaction_ids) == len(raw_sample_transaction_ids)
     assert intracom_sale.transaction_id in sample_transaction_ids
-    assert cr_repo.load().revisions == {}
+    assert cr_repo.load(operation=operation).revisions == {}
 
 
 @pytest.mark.parametrize(
@@ -316,4 +316,4 @@ def test_bucket_calculation_rejects_source_owned_bound_casilla_overrides(
     assert isinstance(casillas, (list, tuple, set, frozenset))
     assert casilla_id in casillas
 
-    assert cr_repo.load().revisions == {}
+    assert cr_repo.load(operation=operation).revisions == {}

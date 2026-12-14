@@ -315,7 +315,7 @@ def _seed_verified_revision(
         screen_stamp=screen_stamp,
     )
     repo = CalculationRevisionCatalogueRepository()
-    repo.save(upsert_calculation_revision(repo.load(), revision))
+    repo.save(upsert_calculation_revision(repo.load(operation=operation), revision))
     _make_current_calculation(work_unit, revision_id)
     # These isolated filing-gate tests start from a synthetically verified
     # revision. Publish the matching prerequisite report explicitly; this
@@ -435,7 +435,7 @@ def _seed_draft_revision(
         screen_stamp=screen_stamp,
     )
     repo = CalculationRevisionCatalogueRepository()
-    repo.save(upsert_calculation_revision(repo.load(), revision))
+    repo.save(upsert_calculation_revision(repo.load(operation=operation), revision))
     _make_current_calculation(work_unit, revision_id)
     return revision_id
 
@@ -801,7 +801,7 @@ def test_file_modelo_390_passes_clean_state_with_imported_bound_justificantes(
                 calculation_repository = CalculationRevisionCatalogueRepository()
                 calculation_repository.save(
                     upsert_calculation_revision(
-                        calculation_repository.load(),
+                        calculation_repository.load(operation=operation),
                         CalculationRevision(
                             calculation_revision_id=calculation_revision_id,
                             work_unit_id=source_work_unit.work_unit_id,

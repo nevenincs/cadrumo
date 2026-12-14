@@ -184,25 +184,26 @@ def _kept_evidence(tmp_path: Path) -> PurchaseInvoiceEvidence:
     return service.add(bucket_id=_BUCKET, source_path=tmp_path / "kept.pdf").record
 
 
-def _correct_figures(invoice_id: str) -> str:
+def _correct_figures(invoice_id: str, operation: PinnedAuthorityOperation) -> str:
     return update_catalogue_invoice(
         bucket_id=_BUCKET,
         invoice_id=invoice_id,
         patch=CatalogueInvoicePatch(taxable_base=Decimal("250.00")),
-        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET),
+        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
     ).invoice.invoice_id
 
 
 class _CorrectBeforeAttach(IrreversibleSectionGrant):
-    def __init__(self, invoice_id: str) -> None:
+    def __init__(self, invoice_id: str, *, operation: PinnedAuthorityOperation) -> None:
         self.invoice_id = invoice_id
+        self.operation = operation
         self.corrected_invoice_id: str | None = None
 
     @override
     @asynccontextmanager
     async def irreversible_section(self) -> AsyncGenerator[None]:
         # Settle the competing writer after attachment preflight and before the fence admits attach.
-        self.corrected_invoice_id = await asyncio.to_thread(_correct_figures, self.invoice_id)
+        self.corrected_invoice_id = await asyncio.to_thread(_correct_figures, self.invoice_id, operation=self.operation)
         yield
 
 
@@ -215,7 +216,7 @@ def test_attach_refuses_an_invoice_rekeyed_before_commit(
     store = AttachmentStore(objects=objects)
     before_manifests = tuple(store.iter_manifests())
     before_blobs = objects.list_keys(ATTACHMENT_BLOB_NAMESPACE.namespace)
-    cancellation = _CorrectBeforeAttach(invoice_id)
+    cancellation = _CorrectBeforeAttach(invoice_id, operation=operation)
     events, operands = RecordingEvents(), RecordingOperands("operand")
 
     with pytest.raises(InvoiceLookupRefusedError) as refusal:
@@ -251,7 +252,7 @@ def test_figure_correction_keeps_both_document_anchors(
     store = AttachmentStore(objects=objects)
     original = store.load_manifest(result.attachment_id)
 
-    corrected = _correct_figures(invoice_id)
+    corrected = _correct_figures(invoice_id, operation=operation)
 
     catalogue = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load()
     assert tuple(catalogue.invoices) == (corrected,)
@@ -291,7 +292,9 @@ def test_stale_association_batch_cannot_attach_to_the_replaced_invoice(
     invoice_id = _seed_invoice(objects, operation=operation)
     evidence = _kept_evidence(tmp_path)
     events, operands = RecordingEvents(), RecordingOperands("operand")
-    _interleave_batch(monkeypatch, correction_waits=False, competing_write=lambda: _correct_figures(invoice_id))
+    _interleave_batch(
+        monkeypatch, correction_waits=False, competing_write=lambda: _correct_figures(invoice_id, operation=operation)
+    )
 
     with pytest.raises(InvoiceLookupRefusedError) as refusal:
         _attach(
@@ -326,7 +329,7 @@ def test_attachment_committed_after_correction_scan_is_included_on_retry(
         ),
     )
 
-    corrected = _correct_figures(invoice_id)
+    corrected = _correct_figures(invoice_id, operation=operation)
 
     store = AttachmentStore(objects=objects)
     assert store.load_manifest(evidence.attachment_id).linked_invoice_ids == (invoice_id, corrected)
@@ -372,9 +375,11 @@ def test_production_confirmation_and_correction_preserve_only_authorized_anchors
 
     if confirmation_wins:
         _interleave_batch(monkeypatch, correction_waits=True, competing_write=confirm)
-        corrected = _correct_figures(old_id)
+        corrected = _correct_figures(old_id, operation=operation)
     else:
-        _interleave_batch(monkeypatch, correction_waits=False, competing_write=lambda: _correct_figures(old_id))
+        _interleave_batch(
+            monkeypatch, correction_waits=False, competing_write=lambda: _correct_figures(old_id, operation=operation)
+        )
         with pytest.raises(InvoiceLookupRefusedError) as refusal:
             confirm()
         assert refusal.value.invoice_id == old_id

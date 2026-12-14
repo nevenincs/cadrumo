@@ -354,7 +354,7 @@ def seed_modelo_303_1t_clean_state(
         source_provenance=(),
     )
     calculation_repository.save(
-        upsert_calculation_revision(calculation_repository.load(), prior_revision),
+        upsert_calculation_revision(calculation_repository.load(operation=operation), prior_revision),
     )
     prior_filing_record_id = derive_filing_record_id(
         work_unit_id=work_unit.work_unit_id,
@@ -541,7 +541,7 @@ def calculate_and_verify_modelo_303_revision(
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
             operation=operation,
         ).report
-    verified = calc_repo.load().revisions[revision.calculation_revision_id]
+    verified = calc_repo.load(operation=operation).revisions[revision.calculation_revision_id]
     return taxpayer_nif, bucket_id, report, verified, work_repo, calc_repo, event_repo
 
 

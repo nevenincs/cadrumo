@@ -247,7 +247,7 @@ def assert_modelo_work_revisions_outcome(ctx: ExecutorOutcome) -> None:
     assert isinstance(ctx.payload, ModeloWorkRevisionsRequest)
     inventory = ctx.resolve(ModeloWorkRevisionsProjection)
     assert isinstance(inventory, ModeloWorkRevisionsProjection)
-    stored_revisions = CalculationRevisionCatalogueRepository().load().revisions
+    stored_revisions = CalculationRevisionCatalogueRepository().load(operation=ctx.operation).revisions
     assert inventory.profile_id == ctx.profile_id
     assert inventory.work_unit_id_filter is None
     assert {row.calculation_revision_id for row in inventory.revisions} == set(stored_revisions)
@@ -268,7 +268,9 @@ def assert_modelo_export_archive_build_outcome(ctx: ExecutorOutcome) -> None:
     archive_path = Path(result.output_path)
     assert archive_path == Path(ctx.payload.output_path)
     assert archive_path.is_file()
-    expected_revision = CalculationRevisionCatalogueRepository().load().get(ctx.payload.calculation_revision_id)
+    expected_revision = (
+        CalculationRevisionCatalogueRepository().load(operation=ctx.operation).get(ctx.payload.calculation_revision_id)
+    )
     assert expected_revision is not None
     assert "bucket_id" not in result.model_dump()
     assert result.work_unit_id == expected_revision.work_unit_id

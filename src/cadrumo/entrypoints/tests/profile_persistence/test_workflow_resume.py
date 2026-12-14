@@ -12,7 +12,7 @@ import pytest
 
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import seed_test_profile_record
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.entrypoints.adapter_composition_work_ports import (
     build_calculation_action_ports,
     build_work_lifecycle_ports,
@@ -369,7 +369,7 @@ def _done_result(run_id: str) -> WorkflowResult:
     )
 
 
-def _seed_current_revision(work_unit_id: str) -> str:
+def _seed_current_revision(work_unit_id: str, operation: PinnedAuthorityOperation) -> str:
     repository = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID)
     registry_snapshot_ref = published_authority_operation().snapshot("130", filing_year=2026, period="1T").snapshot_ref
     revision_id = derive_calculation_revision_id(
@@ -400,7 +400,7 @@ def _seed_current_revision(work_unit_id: str) -> str:
         filing_instance_evidence=None,
         source_provenance=(),
     )
-    repository.save(upsert_calculation_revision(repository.load(), revision))
+    repository.save(upsert_calculation_revision(repository.load(operation=operation), revision))
     work_repository = WorkUnitCatalogueRepository(bucket_id=_BUCKET_ID)
     work_unit = work_repository.load().get(work_unit_id)
     assert work_unit is not None
@@ -891,7 +891,9 @@ def test_unified_resume_target_resolves_work_unit_id_to_latest_run(tmp_path: Pat
     assert resolved.prior == later
 
 
-def test_unified_resume_target_routes_revision_selector_through_modelo_addressing(tmp_path: Path) -> None:
+def test_unified_resume_target_routes_revision_selector_through_modelo_addressing(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     work_unit = _create_work_unit(
         bucket_id=_BUCKET_ID,
         modelo="130",
@@ -899,7 +901,7 @@ def test_unified_resume_target_routes_revision_selector_through_modelo_addressin
         period=Period.from_year_and_code(2026, "1T"),
         revision_id="2019-y-siguientes",
     )
-    calculation_revision_id = _seed_current_revision(work_unit.work_unit_id)
+    calculation_revision_id = _seed_current_revision(work_unit.work_unit_id, operation=operation)
     with bundled_indexed_authority().operation() as operation:
         workflow_period = workflow_period_for_work_unit(work_unit, operation=operation)
     run = _aborted_result(

@@ -138,10 +138,7 @@ def seed_active_work_unit(
 
 
 def persist_filed_revision(
-    work_unit: WorkUnit,
-    *,
-    casilla_values: dict[str, Decimal],
-    clock: datetime,
+    work_unit: WorkUnit, *, casilla_values: dict[str, Decimal], clock: datetime, operation: PinnedAuthorityOperation
 ) -> None:
     """Persist a PRESENTADO calculation revision carrying ``casilla_values`` for ``work_unit``."""
     validated_values = {validated_casilla_id(k, surface="test"): v for k, v in casilla_values.items()}
@@ -156,7 +153,7 @@ def persist_filed_revision(
     repo = CalculationRevisionCatalogueRepository()
     repo.save(
         upsert_calculation_revision(
-            repo.load(),
+            repo.load(operation=operation),
             CalculationRevision(
                 calculation_revision_id=revision_id,
                 work_unit_id=work_unit.work_unit_id,
@@ -209,7 +206,7 @@ def persist_receipt_matching_revision(
         raise AssertionError("the receipt prints no total to compare")
     snapshot = resolve_registry_snapshot_for_work_unit(work_unit, operation=operation)
     totals = fold_reconciliation_total_casilla_ids(snapshot.revision.verification_expectations)
-    persist_filed_revision(work_unit, casilla_values={totals[direction]: total}, clock=clock)
+    persist_filed_revision(work_unit, casilla_values={totals[direction]: total}, clock=clock, operation=operation)
 
 
 def synthetic_declaracion(

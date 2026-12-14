@@ -198,7 +198,7 @@ def test_calculate_modelo_revision_rejects_ccaa_supplied_through_decimal_channel
                 ports=_calculation_ports_181,
                 clock=_CLOCK,
             )
-        assert calc_repo.load().revisions == {}
+        assert calc_repo.load(operation=operation).revisions == {}
 
 
 def test_estimacion_directa_binding_rejected_through_enum_channel(
@@ -238,4 +238,4 @@ def test_estimacion_directa_binding_rejected_through_enum_channel(
                 ports=_calculation_ports_251,
                 clock=_CLOCK,
             )
-        assert calc_repo.load().revisions == {}
+        assert calc_repo.load(operation=operation).revisions == {}

@@ -193,7 +193,9 @@ def test_justificante_only_capture_remains_metadata_scaffold_without_work_unit(
     assert accumulator.justificante_csvs == [MODELO_130_FIXTURE_CSV]
     assert accumulator.filing_record_ids == []
     assert not WorkUnitCatalogueRepository(bucket_id=_PROFILE_ID, objects=runtime_profile.repository).load()
-    assert not CalculationRevisionCatalogueRepository(bucket_id=_PROFILE_ID, objects=runtime_profile.repository).load()
+    assert not CalculationRevisionCatalogueRepository(bucket_id=_PROFILE_ID, objects=runtime_profile.repository).load(
+        operation=operation
+    )
 
 
 def test_incomplete_live_manifest_refusal_creates_no_work_unit(
@@ -213,7 +215,9 @@ def test_incomplete_live_manifest_refusal_creates_no_work_unit(
     assert isinstance(refused.value.__cause__, ExternalModeloImportError)
 
     assert not WorkUnitCatalogueRepository(bucket_id=_PROFILE_ID, objects=runtime_profile.repository).load()
-    assert not CalculationRevisionCatalogueRepository(bucket_id=_PROFILE_ID, objects=runtime_profile.repository).load()
+    assert not CalculationRevisionCatalogueRepository(bucket_id=_PROFILE_ID, objects=runtime_profile.repository).load(
+        operation=operation
+    )
 
 
 def test_m303_live_capture_stays_on_observation_path_without_baseline(
@@ -244,7 +248,9 @@ def test_m303_live_capture_stays_on_observation_path_without_baseline(
     assert accumulator.observations_for_calculation == [observation]
     assert accumulator.filing_record_ids == []
     assert not WorkUnitCatalogueRepository(bucket_id=_PROFILE_ID, objects=runtime_profile.repository).load()
-    assert not CalculationRevisionCatalogueRepository(bucket_id=_PROFILE_ID, objects=runtime_profile.repository).load()
+    assert not CalculationRevisionCatalogueRepository(bucket_id=_PROFILE_ID, objects=runtime_profile.repository).load(
+        operation=operation
+    )
     assert not ModeloRecordCatalogueRepository(bucket_id=_PROFILE_ID, objects=runtime_profile.repository).load()
 
 
@@ -277,5 +283,7 @@ def test_nonnumeric_live_capture_stays_on_observation_path_without_baseline(
     assert accumulator.observations_for_calculation == [observation]
     assert accumulator.filing_record_ids == []
     assert not WorkUnitCatalogueRepository(bucket_id=_PROFILE_ID, objects=runtime_profile.repository).load()
-    assert not CalculationRevisionCatalogueRepository(bucket_id=_PROFILE_ID, objects=runtime_profile.repository).load()
+    assert not CalculationRevisionCatalogueRepository(bucket_id=_PROFILE_ID, objects=runtime_profile.repository).load(
+        operation=operation
+    )
     assert not ModeloRecordCatalogueRepository(bucket_id=_PROFILE_ID, objects=runtime_profile.repository).load()

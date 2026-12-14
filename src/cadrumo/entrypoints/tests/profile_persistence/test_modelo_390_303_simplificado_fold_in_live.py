@@ -385,7 +385,7 @@ def _persist_presentado_source(
         confirmation=AeatConfirmationState.PENDIENTE,
         declaration_kind=FilingDeclarationKind.ORIGINAL,
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(), source_revision))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), source_revision))
     filing_repo.save(ModeloRecordCatalogue(records={filing.filing_record_id: filing}))
     source_work_unit = source_work_unit.model_copy(
         update={
@@ -477,7 +477,7 @@ def _replace_source_with_new_filed_revision(
             "superseded_by_filing_record_id": replacement_filing_id,
         },
     )
-    calculations.save(upsert_calculation_revision(calculations.load(), replacement))
+    calculations.save(upsert_calculation_revision(calculations.load(operation=operation), replacement))
     filings.save(
         ModeloRecordCatalogue(
             records={
@@ -558,7 +558,7 @@ def test_m390_persists_exact_ten_value_handoff_from_one_filed_current_m303_4t_re
     assert handoff.source_calculation_revision_id == source.calculation_revision_id
     assert handoff.target_calculation_revision_id == result.revision.calculation_revision_id
     assert CalculationRevision.model_validate_json(result.revision.model_dump_json()) == result.revision
-    persisted = calculations.load().get(result.revision.calculation_revision_id)
+    persisted = calculations.load(operation=operation).get(result.revision.calculation_revision_id)
     assert persisted is not None
     assert persisted == result.revision
 
@@ -660,7 +660,7 @@ def test_m390_encrypted_calculation_catalogue_refuses_a_corrupted_populated_hand
     with pytest.raises(
         CalculationRevisionPersistenceError, match=r"^calculation-revision catalogue payload is invalid$"
     ):
-        calculations.load()
+        calculations.load(operation=operation)
 
 
 def test_m390_refuses_a_source_when_current_calculation_pointer_diverges_from_filed(
@@ -725,7 +725,7 @@ def test_m390_refuses_a_non_presentado_source_calculation_revision(
                 "filed_by": None,
             },
         )
-        calculations.save(upsert_calculation_revision(calculations.load(), non_presentado))
+        calculations.save(upsert_calculation_revision(calculations.load(operation=operation), non_presentado))
 
         with pytest.raises(M303RegimenSimplificadoAnnualSummaryHandoffError, match="PRESENTADO"):
             verify_modelo_revision_with_preconditions(
@@ -879,7 +879,7 @@ def test_m390_revalidates_source_result_and_evidence_replacement_before_verify_f
             "updated_at": _T2,
         },
     )
-    calculations.save(upsert_calculation_revision(calculations.load(), verified_target))
+    calculations.save(upsert_calculation_revision(calculations.load(operation=operation), verified_target))
     # This isolated filing-gate scenario deliberately supplies the prerequisite
     # report for its synthetic verified revision; it does not claim the stale
     # source would earn a fresh verifier grant.

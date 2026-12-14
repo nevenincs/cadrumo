@@ -81,6 +81,7 @@ def _persist_reconcilable_capture(
         filing_year=year,
         period=period,
         casilla_values={target: receipt.total_a_ingresar},
+        operation=operation,
     )
     capture = persist_capture(
         pdf_bytes=pdf_bytes, modelo=receipt.modelo, filing_year=year, period=period, csv=receipt.csv

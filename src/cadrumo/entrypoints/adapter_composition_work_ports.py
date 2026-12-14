@@ -76,7 +76,7 @@ from .adapter_composition_ports import (
 
 def build_state_projection_read_ports(
     *,
-    operation: PinnedAuthorityOperation | None,
+    operation: PinnedAuthorityOperation,
     diagnostics_ports: DiagnosticsPorts | None = None,
     objects: SecureObjectRepository | None = None,
     bucket_id: str | None = None,
@@ -98,7 +98,7 @@ def build_state_projection_read_ports(
     from .calculation_revision_composition import bind_calculation_revision_persistence_from_profile
 
     taxpayer_tax_id: SubjectTaxId | None = None
-    if operation is not None:
+    if objects is not None or bucket_id is not None:
         if objects is None or bucket_id is None:
             raise ValueError("a bound state projection needs its profile, repository and retained authority together")
         calculation_binding = bind_calculation_revision_persistence_from_profile(

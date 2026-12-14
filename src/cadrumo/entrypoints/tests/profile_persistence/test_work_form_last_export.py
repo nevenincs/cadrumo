@@ -88,7 +88,9 @@ _EXPORTED_AT = datetime(_FILING_YEAR + 1, 1, 20, 12, 0, tzinfo=UTC)
 _REFERENCE_DAY = date(_FILING_YEAR + 1, 1, 20)
 
 
-def _seed(bucket_id: str, inputs: dict[CasillaId, str], result: Decimal = _RESULT) -> tuple[str, str]:
+def _seed(
+    bucket_id: str, inputs: dict[CasillaId, str], result: Decimal = _RESULT, *, operation: PinnedAuthorityOperation
+) -> tuple[str, str]:
     return seed_revision(
         bucket_id=bucket_id,
         state=CalculationRevisionState.VERIFICADO_COMPLETO,
@@ -98,6 +100,7 @@ def _seed(bucket_id: str, inputs: dict[CasillaId, str], result: Decimal = _RESUL
         input_values_by_casilla_id=dict(inputs),
         binding_overrides=dict(_ZERO_PRIOR_BINDINGS),
         casilla_values={_M130_RESULT_CASILLA: result},
+        operation=operation,
     )
 
 
@@ -185,7 +188,7 @@ def test_a_declaration_never_exported_states_no_export(isolated_backend: None) -
     with bundled_indexed_authority().operation() as operation:
         bucket_id = seed_profile()
         ports = modelo_export_ports_for_test(bucket_id=bucket_id)
-        work_unit_id, revision_id = _seed(bucket_id, _FIRST_INPUTS)
+        work_unit_id, revision_id = _seed(bucket_id, _FIRST_INPUTS, operation=operation)
         _make_current(ports, work_unit_id, revision_id)
         form = _form(bucket_id, ports, operation)
 
@@ -197,7 +200,7 @@ def test_an_export_of_the_current_calculation_reads_back_as_current(isolated_bac
     with bundled_indexed_authority().operation() as operation:
         bucket_id = seed_profile()
         ports = modelo_export_ports_for_test(bucket_id=bucket_id)
-        work_unit_id, revision_id = _seed(bucket_id, _FIRST_INPUTS)
+        work_unit_id, revision_id = _seed(bucket_id, _FIRST_INPUTS, operation=operation)
         _make_current(ports, work_unit_id, revision_id)
         _export(tmp_path, ports, revision_id, operation)
         form = _form(bucket_id, ports, operation)
@@ -218,10 +221,10 @@ def test_an_export_of_an_earlier_calculation_reads_back_as_no_longer_current(
     with bundled_indexed_authority().operation() as operation:
         bucket_id = seed_profile()
         ports = modelo_export_ports_for_test(bucket_id=bucket_id)
-        work_unit_id, exported_revision_id = _seed(bucket_id, _FIRST_INPUTS)
+        work_unit_id, exported_revision_id = _seed(bucket_id, _FIRST_INPUTS, operation=operation)
         _make_current(ports, work_unit_id, exported_revision_id)
         _export(tmp_path, ports, exported_revision_id, operation)
-        later_work_unit_id, later_revision_id = _seed(bucket_id, _LATER_INPUTS, _LATER_RESULT)
+        later_work_unit_id, later_revision_id = _seed(bucket_id, _LATER_INPUTS, _LATER_RESULT, operation=operation)
         assert later_work_unit_id == work_unit_id
         assert later_revision_id != exported_revision_id
         _make_current(ports, work_unit_id, later_revision_id)
@@ -243,7 +246,7 @@ def test_a_recalculation_that_states_every_cited_value_again_keeps_the_file_curr
     with bundled_indexed_authority().operation() as operation:
         bucket_id = seed_profile()
         ports = modelo_export_ports_for_test(bucket_id=bucket_id)
-        work_unit_id, exported_revision_id = _seed(bucket_id, _FIRST_INPUTS)
+        work_unit_id, exported_revision_id = _seed(bucket_id, _FIRST_INPUTS, operation=operation)
         _make_current(ports, work_unit_id, exported_revision_id)
         _export(tmp_path, ports, exported_revision_id, operation)
         _, recalculated_id = seed_revision(
@@ -255,6 +258,7 @@ def test_a_recalculation_that_states_every_cited_value_again_keeps_the_file_curr
             input_values_by_casilla_id=dict(_SAME_INPUTS_RESTATED),
             binding_overrides=dict(_ZERO_PRIOR_BINDINGS),
             casilla_values={_M130_RESULT_CASILLA: _RESULT},
+            operation=operation,
         )
         assert recalculated_id != exported_revision_id
         _make_current(ports, work_unit_id, recalculated_id)
@@ -273,7 +277,7 @@ def test_an_identity_edit_after_the_export_makes_the_file_stale_under_the_same_c
     with bundled_indexed_authority().operation() as operation:
         bucket_id = seed_profile()
         ports = modelo_export_ports_for_test(bucket_id=bucket_id)
-        work_unit_id, revision_id = _seed(bucket_id, _FIRST_INPUTS)
+        work_unit_id, revision_id = _seed(bucket_id, _FIRST_INPUTS, operation=operation)
         _make_current(ports, work_unit_id, revision_id)
         _export(tmp_path, ports, revision_id, operation)
         before = _form(bucket_id, ports, operation)
@@ -309,7 +313,7 @@ def test_an_export_recorded_without_a_digest_cannot_be_compared_and_is_neither_c
     with bundled_indexed_authority().operation() as operation:
         bucket_id = seed_profile()
         ports = modelo_export_ports_for_test(bucket_id=bucket_id)
-        work_unit_id, exported_revision_id = _seed(bucket_id, _FIRST_INPUTS)
+        work_unit_id, exported_revision_id = _seed(bucket_id, _FIRST_INPUTS, operation=operation)
         _make_current(ports, work_unit_id, exported_revision_id)
         _record_export_event(ports, bucket_id, work_unit_id, exported_revision_id, {})
         same_revision = _form(bucket_id, ports, operation)
@@ -359,7 +363,7 @@ def test_a_file_another_writer_put_on_the_path_during_export_states_no_export(
     with bundled_indexed_authority().operation() as operation:
         bucket_id = seed_profile()
         ports = modelo_export_ports_for_test(bucket_id=bucket_id)
-        work_unit_id, revision_id = _seed(bucket_id, _FIRST_INPUTS)
+        work_unit_id, revision_id = _seed(bucket_id, _FIRST_INPUTS, operation=operation)
         _make_current(ports, work_unit_id, revision_id)
         with pytest.raises(ModeloExportOutputPathError):
             _export_to(output_path, ports, revision_id, operation, mutation_writer=occupy_the_path_before_publication)
@@ -386,7 +390,7 @@ def test_a_published_file_whose_export_could_not_be_recorded_is_withdrawn(
     with bundled_indexed_authority().operation() as operation:
         bucket_id = seed_profile()
         ports = modelo_export_ports_for_test(bucket_id=bucket_id)
-        work_unit_id, revision_id = _seed(bucket_id, _FIRST_INPUTS)
+        work_unit_id, revision_id = _seed(bucket_id, _FIRST_INPUTS, operation=operation)
         _make_current(ports, work_unit_id, revision_id)
         failing_ports = modelo_export_ports_for_test(
             bucket_id=bucket_id,

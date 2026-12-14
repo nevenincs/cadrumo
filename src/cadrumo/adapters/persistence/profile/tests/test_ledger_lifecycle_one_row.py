@@ -12,6 +12,8 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from .....application.ledger import actions_manual
 from .....application.ledger.actions_lifecycle import (
     archive_manual_transaction,
@@ -77,7 +79,7 @@ def _refuse_whole_ledger_reads(repository: TransactionCatalogueRepository, monke
 
 
 def test_each_transition_writes_its_own_row_and_reads_no_other(
-    secure_objects: SecureObjectRepository, monkeypatch: pytest.MonkeyPatch
+    secure_objects: SecureObjectRepository, monkeypatch: pytest.MonkeyPatch, *, operation: PinnedAuthorityOperation
 ) -> None:
     transactions, events = repositories(secure_objects)
     seeded = _seed(transactions)
@@ -112,6 +114,7 @@ def test_each_transition_writes_its_own_row_and_reads_no_other(
             bucket_event_repository=events,
             work_unit_repository=work_units,
             calculation_repository=calculations,
+            operation=operation,
         )
         with pytest.raises(TransactionNotFoundError):
             archive_manual_transaction(

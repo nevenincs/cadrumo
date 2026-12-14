@@ -122,9 +122,7 @@ def test_file_requires_verificado_completo_state(repos: Repos) -> None:
 
 @pytest.mark.parametrize("reject_final_read", [False, True])
 def test_file_creates_filing_record_and_advances_pointers(
-    repos: Repos,
-    monkeypatch: pytest.MonkeyPatch,
-    reject_final_read: bool,
+    repos: Repos, monkeypatch: pytest.MonkeyPatch, reject_final_read: bool, operation: PinnedAuthorityOperation
 ) -> None:
     """The happy-path file flow: calculate → verify
     → file. After file: a ModeloRecord exists, the revision is in
@@ -162,11 +160,11 @@ def test_file_creates_filing_record_and_advances_pointers(
     reads: list[str] = []
     load = cr_repo.load
     load_revisioned = cr_repo.load_revisioned
-    before_revisions = load()
+    before_revisions = load(operation=operation)
     before_filings = fr_repo.load()
     before_work_units = wu_repo.load()
 
-    def counted_load(*, operation: PinnedAuthorityOperation | None = None) -> CalculationRevisionCatalogue:
+    def counted_load(*, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:
         reads.append("load")
         return load(operation=operation)
 
@@ -210,7 +208,7 @@ def test_file_creates_filing_record_and_advances_pointers(
         assert reads == ["load", "load_revisioned"]
         assert fr_repo.load() == before_filings
         assert wu_repo.load() == before_work_units
-        assert load() == before_revisions
+        assert load(operation=operation) == before_revisions
         return
 
     filing = publish()

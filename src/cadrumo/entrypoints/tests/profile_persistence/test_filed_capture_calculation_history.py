@@ -60,12 +60,12 @@ from cadrumo.application.modelo.filing_chain_reconciliation import FilingReconci
 from cadrumo.core.iva_compensation_provenance import IvaCompensationStateProvenance
 from cadrumo.core.period import Period
 from cadrumo.domain.buckets.event import BucketEventType
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.iva_compensation.carry_forward import IvaCompensationPeriodState
 from cadrumo.domain.modelos.filing_record import ExternalEvidence, ExternalEvidenceKind
 from cadrumo.entrypoints.live_state_composition import compose_live_state
 
-from .filed_capture_history_ports_support import FILED_OPERATION_STACK, SESSION_BUCKET_ID, filed_ports
+from .filed_capture_history_ports_support import SESSION_BUCKET_ID, filed_ports
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
@@ -544,7 +544,9 @@ def test_filed_observation_capture_refuses_invalid_justificante_metadata(
             assert JustificanteRepository().load(MODELO_130_FIXTURE_CSV) is None, case_id
 
 
-def test_filed_observation_capture_reconciles_a_matching_pending_filing_without_stamping_it(tmp_path: Path) -> None:
+def test_filed_observation_capture_reconciles_a_matching_pending_filing_without_stamping_it(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     """A receipt alone cannot show that the pending local filing is what AEAT holds.
 
     The matching receipt is enrolled and reconciled with the in-force pending
@@ -555,7 +557,7 @@ def test_filed_observation_capture_reconciles_a_matching_pending_filing_without_
     with profile_backend(tmp_path, tax_id="00000000T") as bucket_id:
         store = FiledDeclaracionObservationStore(tmp_path / "filed-declarations")
         observation = stored_130_justificante_observation(store)
-        filing = seed_current_130_filing(bucket_id=bucket_id)
+        filing = seed_current_130_filing(bucket_id=bucket_id, operation=operation)
 
         with bundled_indexed_authority().operation() as operation:
             result = enroll_filed_justificante_evidence(
@@ -596,7 +598,9 @@ def test_filed_observation_capture_reconciles_a_matching_pending_filing_without_
         assert events[0].payload["aeat_expediente_id"] == observation.expediente_id
 
 
-def test_filed_observation_capture_keeps_existing_justificante_pdf_evidence_for_same_csv(tmp_path: Path) -> None:
+def test_filed_observation_capture_keeps_existing_justificante_pdf_evidence_for_same_csv(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     """An incomparable repeated receipt retains the whole existing filing and its audit history."""
     with profile_backend(tmp_path, tax_id="00000000T") as bucket_id:
         store = FiledDeclaracionObservationStore(tmp_path / "filed-declarations")
@@ -609,6 +613,7 @@ def test_filed_observation_capture_keeps_existing_justificante_pdf_evidence_for_
                 reference_id="ABCD1234EFGH5678",
                 imported_at=CAPTURED_AT,
             ),
+            operation=operation,
         )
         events_before = BucketEventHistoryRepository().load()
 
@@ -648,7 +653,7 @@ def test_filed_observation_capture_keeps_existing_justificante_pdf_evidence_for_
 
 
 def test_filed_observation_capture_keeps_existing_csv_register_evidence_for_same_csv_case_insensitive(
-    tmp_path: Path,
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
 ) -> None:
     """CSV case folding identifies the recorded filing without bypassing content comparison."""
     with profile_backend(tmp_path, tax_id="00000000T") as bucket_id:
@@ -662,6 +667,7 @@ def test_filed_observation_capture_keeps_existing_csv_register_evidence_for_same
                 reference_id="abcd1234efgh5678",
                 imported_at=CAPTURED_AT,
             ),
+            operation=operation,
         )
         events_before = BucketEventHistoryRepository().load()
 
@@ -700,7 +706,9 @@ def test_filed_observation_capture_keeps_existing_csv_register_evidence_for_same
         assert BucketEventHistoryRepository().load() == events_before
 
 
-def test_filed_observation_capture_leaves_a_different_confirmed_filing_untouched(tmp_path: Path) -> None:
+def test_filed_observation_capture_leaves_a_different_confirmed_filing_untouched(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     """A receipt for another presentation cannot be recorded without its content."""
     with profile_backend(tmp_path, tax_id="00000000T") as bucket_id:
         store = FiledDeclaracionObservationStore(tmp_path / "filed-declarations")
@@ -713,6 +721,7 @@ def test_filed_observation_capture_leaves_a_different_confirmed_filing_untouched
                 reference_id="DIFFERENTCSV12345",
                 imported_at=CAPTURED_AT,
             ),
+            operation=operation,
         )
 
         with bundled_indexed_authority().operation() as operation:
@@ -750,11 +759,13 @@ def test_filed_observation_capture_leaves_a_different_confirmed_filing_untouched
         assert events == []
 
 
-def test_filed_observation_capture_does_not_stamp_current_filing_for_wrong_profile_taxpayer(tmp_path: Path) -> None:
+def test_filed_observation_capture_does_not_stamp_current_filing_for_wrong_profile_taxpayer(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     with profile_backend(tmp_path, tax_id="X0001500M") as bucket_id:
         store = FiledDeclaracionObservationStore(tmp_path / "filed-declarations")
         observation = stored_130_justificante_observation(store)
-        seed_current_130_filing(bucket_id=bucket_id)
+        seed_current_130_filing(bucket_id=bucket_id, operation=operation)
 
         with bundled_indexed_authority().operation() as operation:
             result = enroll_filed_justificante_evidence(
@@ -1011,7 +1022,9 @@ def test_duplicate_period_capture_promotes_latest_filing_to_calculation_history(
         assert stored.observation.casilla_values[M303_DISPONIBLE_CASILLA] == Decimal("1200.00")
 
 
-def test_filed_303_capture_persists_secure_iva_compensation_history(tmp_path: Path) -> None:
+def test_filed_303_capture_persists_secure_iva_compensation_history(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     with secure_backend(tmp_path) as db_path:
         prior_pending = Decimal("19.99")
         applied = Decimal("3.21")
@@ -1054,7 +1067,7 @@ def test_filed_303_capture_persists_secure_iva_compensation_history(tmp_path: Pa
             ports=compose_live_state(
                 output_root=tmp_path,
                 bucket_id=SESSION_BUCKET_ID,
-                operation=FILED_OPERATION_STACK.enter_context(bundled_indexed_authority().operation()),
+                operation=operation,
             ).iva_remote_state_port,
         )
         assert listed.row_count == 1
@@ -1109,7 +1122,9 @@ def test_filed_303_capture_accepts_canonical_compensation_casilla_ids(tmp_path: 
         assert available.operand_values == (pending_compensation, generated)
 
 
-def test_multiyear_303_submitted_file_parser_promotes_sanitized_iva_history(tmp_path: Path) -> None:
+def test_multiyear_303_submitted_file_parser_promotes_sanitized_iva_history(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     with secure_backend(tmp_path):
         observations = (
             parsed_303_submitted_file_observation(
@@ -1156,7 +1171,7 @@ def test_multiyear_303_submitted_file_parser_promotes_sanitized_iva_history(tmp_
             ports=compose_live_state(
                 output_root=tmp_path,
                 bucket_id=SESSION_BUCKET_ID,
-                operation=FILED_OPERATION_STACK.enter_context(bundled_indexed_authority().operation()),
+                operation=operation,
             ).iva_remote_state_port,
             as_of_year=2026,
         )

@@ -35,6 +35,7 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy import select
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.modelos.tests.work_unit_catalogue_support import build_work_unit_catalogue
 
 from .....core.aggregation import BindingSourceKind, CalculationSourceLineageRole
@@ -229,7 +230,7 @@ def _revision(
 
 
 def test_row_casilla_materialization_roundtrips_only_through_encrypted_revision(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     identity = RowSourceIdentity(
         source_kind=BindingSourceKind.INVENTORY,
@@ -243,7 +244,7 @@ def test_row_casilla_materialization_roundtrips_only_through_encrypted_revision(
     repository = _repository_with_parent_work_unit(secure_objects)
     repository.save(CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}))
 
-    assert repository.load().get(original.calculation_revision_id) == original
+    assert repository.load(operation=operation).get(original.calculation_revision_id) == original
 
 
 def _revision_with_closed_rows() -> CalculationRevision:
@@ -265,11 +266,13 @@ def _revision_with_closed_rows() -> CalculationRevision:
     )
 
 
-def test_closed_record_rows_survive_real_encrypted_storage(secure_objects: SecureObjectRepository) -> None:
+def test_closed_record_rows_survive_real_encrypted_storage(
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
     original = _revision_with_closed_rows()
     repository = _repository_with_parent_work_unit(secure_objects)
     repository.save(CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}))
-    loaded = repository.load().get(original.calculation_revision_id)
+    loaded = repository.load(operation=operation).get(original.calculation_revision_id)
     assert loaded == original
     assert loaded is not None
     assert loaded.closed_record_row_sets[0].unused_binding_ids == {"fictional-country", "fictional-quota"}
@@ -282,7 +285,10 @@ def test_closed_record_rows_survive_real_encrypted_storage(secure_objects: Secur
 
 @pytest.mark.parametrize("change", ["remove", "occupied", "fingerprint"])
 def test_changed_closed_rows_are_refused_at_encrypted_load(
-    secure_objects: SecureObjectRepository, change: str, caplog: pytest.LogCaptureFixture
+    secure_objects: SecureObjectRepository,
+    change: str,
+    caplog: pytest.LogCaptureFixture,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     original = _revision_with_closed_rows()
     repository = _repository_with_parent_work_unit(secure_objects)
@@ -301,7 +307,7 @@ def test_changed_closed_rows_are_refused_at_encrypted_load(
         secure_objects._engine, row_statement=_calculation_row_statement(), mutate=mutate
     )
     with pytest.raises(CalculationRevisionPersistenceError) as failure:
-        repository.load()
+        repository.load(operation=operation)
     assert "opaque-closed-collection-canary" not in str(failure.value)
     assert "opaque-closed-collection-canary" not in delivered_text(caplog)
 
@@ -325,7 +331,7 @@ def test_row_casilla_target_row_must_equal_direct_source_row() -> None:
 
 
 def test_row_source_identity_roundtrips_only_through_encrypted_revision(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     canary = "opaque-inventory-activity-canary"
     grouping = "per_inventory_activity"
@@ -352,7 +358,7 @@ def test_row_source_identity_roundtrips_only_through_encrypted_revision(
         "120.00",
     ):
         assert plaintext.encode() not in at_rest
-    loaded = repository.load().get(original.calculation_revision_id)
+    loaded = repository.load(operation=operation).get(original.calculation_revision_id)
 
     assert loaded is not None
     assert loaded.row_source_identities == original.row_source_identities
@@ -403,6 +409,7 @@ def _duplicate_row_casilla_provenance(document: dict[str, Any]) -> None:
 def test_row_casilla_secure_contract_refuses_missing_or_duplicate_coordinates(
     secure_objects: SecureObjectRepository,
     mutate: Callable[[dict[str, Any]], None],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     original = _revision(
         _source_provenance(),
@@ -422,7 +429,7 @@ def test_row_casilla_secure_contract_refuses_missing_or_duplicate_coordinates(
     )
 
     with pytest.raises(CalculationRevisionPersistenceError):
-        repository.load()
+        repository.load(operation=operation)
 
 
 @pytest.mark.parametrize("mutate", [_drop_row_identities, _orphan_row_identity, _duplicate_row_identity])
@@ -430,6 +437,7 @@ def test_row_source_identity_corruption_is_value_free(
     secure_objects: SecureObjectRepository,
     mutate: Callable[[dict[str, Any]], None],
     caplog: pytest.LogCaptureFixture,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     canary = "opaque-inventory-activity-canary"
     original = _revision(
@@ -449,7 +457,7 @@ def test_row_source_identity_corruption_is_value_free(
     )
 
     with pytest.raises(CalculationRevisionPersistenceError) as exc_info:
-        repository.load()
+        repository.load(operation=operation)
 
     exc = exc_info.value
     assert exc.__cause__ is None
@@ -460,13 +468,19 @@ def test_row_source_identity_corruption_is_value_free(
         assert plaintext not in exposed
 
 
-def test_source_provenance_roundtrips_through_encrypted_revision(secure_objects: SecureObjectRepository) -> None:
+def test_source_provenance_roundtrips_through_encrypted_revision(
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
     provenance = _source_provenance()
     original = _revision(provenance)
     repository = _repository_with_parent_work_unit(secure_objects)
 
     repository.save(CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}))
-    loaded = CalculationRevisionCatalogueRepository(objects=secure_objects).load().get(original.calculation_revision_id)
+    loaded = (
+        CalculationRevisionCatalogueRepository(objects=secure_objects)
+        .load(operation=operation)
+        .get(original.calculation_revision_id)
+    )
 
     assert loaded is not None
     assert loaded == original
@@ -526,6 +540,7 @@ def test_legacy_source_provenance_without_required_identity_is_rejected_at_encry
     secure_objects: SecureObjectRepository,
     missing_field: str,
     expected_value: object,
+    operation: PinnedAuthorityOperation,
 ) -> None:
 
     original = _revision(_source_provenance())
@@ -539,10 +554,12 @@ def test_legacy_source_provenance_without_required_identity_is_rejected_at_encry
     rewrite_stored_revision_catalogue(secure_objects, tamper)
 
     with pytest.raises(CalculationRevisionPersistenceError):
-        CalculationRevisionCatalogueRepository(objects=secure_objects).load()
+        CalculationRevisionCatalogueRepository(objects=secure_objects).load(operation=operation)
 
 
-def test_source_provenance_blank_source_ref_payload_rejected_at_load(secure_objects: SecureObjectRepository) -> None:
+def test_source_provenance_blank_source_ref_payload_rejected_at_load(
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
     """Anti-tautology proof: a persisted provenance row with a blank ``source_ref`` is refused.
 
     Persist a valid revision, then surgically blank the on-disk ``source_ref`` of
@@ -568,11 +585,11 @@ def test_source_provenance_blank_source_ref_payload_rejected_at_load(secure_obje
     rewrite_stored_revision_catalogue(secure_objects, tamper)
 
     with pytest.raises(CalculationRevisionPersistenceError):
-        CalculationRevisionCatalogueRepository(objects=secure_objects).load()
+        CalculationRevisionCatalogueRepository(objects=secure_objects).load(operation=operation)
 
 
 def test_source_provenance_dropped_dependency_treatment_breaks_content_identity(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     """Anti-tautology proof: a silently dropped ``dependency_treatment`` is detectable.
 
@@ -597,4 +614,4 @@ def test_source_provenance_dropped_dependency_treatment_breaks_content_identity(
     rewrite_stored_revision_catalogue(secure_objects, tamper)
 
     with pytest.raises(CalculationRevisionPersistenceError):
-        CalculationRevisionCatalogueRepository(objects=secure_objects).load()
+        CalculationRevisionCatalogueRepository(objects=secure_objects).load(operation=operation)

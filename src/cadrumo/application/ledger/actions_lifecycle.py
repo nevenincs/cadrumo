@@ -20,6 +20,7 @@ from datetime import datetime
 from ...core.decimal.formatting import format_decimal
 from ...core.external_constants import CLASSIFIED_BY_MANUAL
 from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.modelos.protocols import CalculationRevisionCatalogueRepositoryProtocol
 from ...domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
@@ -215,6 +216,7 @@ def mark_transaction_reviewed_excluded(
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol | None = None,
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol | None = None,
     occurred_at: datetime | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ManualLedgerTransactionResult:
     """Mark one active ledger transaction as reviewed and excluded from filing.
 
@@ -267,6 +269,7 @@ def mark_transaction_reviewed_excluded(
         transaction_ids=transaction_modelo_source_ids(current),
         work_unit_repository=work_unit_repository,
         calculation_repository=calculation_repository,
+        operation=operation,
     )
     if blockers:
         raise_finalized_modelo_blocked(
@@ -332,6 +335,7 @@ def remove_manual_transaction(
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol | None = None,
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol | None = None,
     occurred_at: datetime | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> LedgerTransactionRemovalReport:
     """Remove one bucket-scoped ledger transaction after finalized-modelo checks.
 
@@ -352,12 +356,14 @@ def remove_manual_transaction(
         transaction_ids=guard_ids,
         work_unit_repository=work_unit_repository,
         calculation_repository=calculation_repository,
+        operation=operation,
     )
     draft_advisories = draft_revision_advisories(
         bucket_id=bucket_id,
         transaction_ids=guard_ids,
         work_unit_repository=work_unit_repository,
         calculation_repository=calculation_repository,
+        operation=operation,
     )
     invoices = None
     purchase_evidence_ids: tuple[str, ...] = ()
@@ -646,6 +652,7 @@ def reset_ledger_catalogue(
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol | None = None,
     occurred_at: datetime | None = None,
     max_receipt_items: int | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> LedgerCatalogueResetReport:
     """Reset one bucket's ledger catalogue after finalized-modelo checks.
 
@@ -667,12 +674,14 @@ def reset_ledger_catalogue(
         transaction_ids=guard_ids,
         work_unit_repository=work_unit_repository,
         calculation_repository=calculation_repository,
+        operation=operation,
     )
     draft_advisories = draft_revision_advisories(
         bucket_id=bucket_id,
         transaction_ids=guard_ids,
         work_unit_repository=work_unit_repository,
         calculation_repository=calculation_repository,
+        operation=operation,
     )
     invoices, invoice_catalogue, purchase_evidence_ids, updated_invoice_catalogue = _reset_invoice_context(
         bucket_id=bucket_id,
@@ -847,6 +856,7 @@ def _transition_manual_transaction_lifecycle(
         transaction_ids=transaction_modelo_source_ids(current),
         work_unit_repository=ports.work_unit_repository,
         calculation_repository=ports.calculation_repository,
+        operation=ports.operation,
     )
     if blockers:
         raise_finalized_modelo_blocked(

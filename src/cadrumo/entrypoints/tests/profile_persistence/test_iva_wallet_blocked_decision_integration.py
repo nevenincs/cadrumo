@@ -30,7 +30,7 @@ from cadrumo.application.modelo.calculation_bucket_actions import (
 )
 from cadrumo.application.modelo.iva_wallet_refusal import ModeloIvaWalletReconciliationBlocked
 from cadrumo.core.casilla_id import CasillaId
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.ids import BindingId
 from cadrumo.domain.calculations.registry.schema import RegistrySnapshot
 from cadrumo.domain.iva_compensation.reconciliation import (
@@ -183,7 +183,7 @@ def _assert_blocked_wallet_decision_refuses_real_modelo_303_calculation(
             clock=DECIDED_AT,
             filing_instance_evidence=filing_instance_evidence,
         )
-    assert len(calc_repo.load()) == 0
+    assert len(calc_repo.load(operation=operation)) == 0
     assert blocked.value.translated_message == expected_reason_key
 
 
@@ -223,7 +223,9 @@ def _blocked_wallet_decision(
     return snapshot, report.decision
 
 
-def test_unpersisted_wallet_decision_cannot_feed_modelo_303_engine(tmp_path: Path) -> None:
+def test_unpersisted_wallet_decision_cannot_feed_modelo_303_engine(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     with secure_backend(tmp_path):
         store_operator_profile()
         observation_repo = CalculationObservationRepository()
@@ -282,7 +284,7 @@ def test_unpersisted_wallet_decision_cannot_feed_modelo_303_engine(tmp_path: Pat
         assert exc_info.value.translated_message == "application.modelo.errors.iva_wallet_not_seeded"
         assert not hasattr(exc_info.value, "suggestion")
         assert exc_info.value.precondition_failure.scenario_id == "modelo.work.calculate.iva_wallet.not_seeded"
-        assert len(calc_repo.load()) == 0
+        assert len(calc_repo.load(operation=operation)) == 0
 
 
 @pytest.mark.parametrize(
@@ -332,7 +334,9 @@ def test_blocked_wallet_divergence_refuses_real_modelo_303_calculation_before_pe
         )
 
 
-def test_persisted_blocked_wallet_decision_is_replayed_by_modelo_303_calculation(tmp_path: Path) -> None:
+def test_persisted_blocked_wallet_decision_is_replayed_by_modelo_303_calculation(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     with secure_backend(tmp_path):
         store_operator_profile()
         observation_repo = CalculationObservationRepository()
@@ -384,4 +388,4 @@ def test_persisted_blocked_wallet_decision_is_replayed_by_modelo_303_calculation
                 clock=DECIDED_AT,
                 filing_instance_evidence=filing_instance_evidence,
             )
-        assert len(calc_repo.load()) == 0
+        assert len(calc_repo.load(operation=operation)) == 0

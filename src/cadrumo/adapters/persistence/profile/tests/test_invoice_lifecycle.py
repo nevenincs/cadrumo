@@ -22,7 +22,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from .....application.invoices.catalogue_creation import build_catalogue_invoice, create_catalogue_invoice
@@ -118,7 +118,9 @@ def _two_invoices_sharing_a_prefix() -> tuple[str, list[Invoice]]:
     raise AssertionError("could not generate two invoices sharing a leading hex character")
 
 
-def test_remove_catalogue_invoice_deletes_unlinked_record(tmp_path: Path) -> None:
+def test_remove_catalogue_invoice_deletes_unlinked_record(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     """An unlinked invoice is removed and the updated catalogue persists."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         with bundled_indexed_authority().operation() as operation:
@@ -142,7 +144,7 @@ def test_remove_catalogue_invoice_deletes_unlinked_record(tmp_path: Path) -> Non
         invoice_id = created.invoice.invoice_id
 
         # Resolve through the repository before removal to prove the read path.
-        lifecycle_ports = build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID)
+        lifecycle_ports = build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation)
         resolved = resolve_catalogue_invoice(lifecycle_ports.read_ports.invoice_reader.load(), invoice_id[:8])
         assert resolved.invoice_id == invoice_id
 
@@ -158,7 +160,7 @@ def test_remove_catalogue_invoice_deletes_unlinked_record(tmp_path: Path) -> Non
         assert invoice_id not in reloaded
 
 
-def test_remove_catalogue_invoice_refuses_linked_record(tmp_path: Path) -> None:
+def test_remove_catalogue_invoice_refuses_linked_record(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     """An invoice still linked to transactions is refused, naming the links.
 
     Deleting it from the catalogue alone would leave the transaction side
@@ -174,7 +176,7 @@ def test_remove_catalogue_invoice_refuses_linked_record(tmp_path: Path) -> None:
             remove_catalogue_invoice(
                 bucket_id=_BUCKET_ID,
                 invoice_id=linked_invoice.invoice_id,
-                ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID),
+                ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation),
             )
         assert exc.value.translated_message == "application.invoices.lifecycle.errors.remove_linked_invoice"
         assert exc.value.context is not None
@@ -258,7 +260,7 @@ def test_a_correction_keeps_the_invoice_id_and_its_transaction_links(tmp_path: P
                 counterparty_name="Papeleria Sol SLU",
                 notes="Razon social corregida.",
             ),
-            ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID),
+            ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation),
         )
         restored = InvoiceCatalogueRepository(objects=profile.repository).load().get(original.invoice_id)
 
@@ -285,7 +287,7 @@ def test_explicit_clear_removes_optional_payment_id_but_omission_preserves_other
             bucket_id=_BUCKET_ID,
             invoice_id=original.invoice_id,
             patch=CatalogueInvoicePatch(payment_id=None),
-            ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID),
+            ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation),
         )
         restored = repo.load().get(original.invoice_id)
 
@@ -306,7 +308,7 @@ def test_explicit_clear_of_required_counterparty_refuses_before_mutation(tmp_pat
                 bucket_id=_BUCKET_ID,
                 invoice_id=original.invoice_id,
                 patch=CatalogueInvoicePatch(counterparty_name=None),
-                ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID),
+                ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation),
             )
 
         assert repo.load().get(original.invoice_id) == original
@@ -330,7 +332,7 @@ def test_a_correction_that_breaks_an_invariant_refuses(tmp_path: Path, operation
                 bucket_id=_BUCKET_ID,
                 invoice_id=original.invoice_id,
                 patch=CatalogueInvoicePatch(retention_amount=Decimal("500.00")),
-                ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID),
+                ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation),
             )
 
 
@@ -350,12 +352,12 @@ def test_an_empty_correction_refuses(tmp_path: Path, operation: GovernedFactSour
                 bucket_id=_BUCKET_ID,
                 invoice_id=original.invoice_id,
                 patch=CatalogueInvoicePatch(),
-                ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID),
+                ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation),
             )
         assert exc.value.translated_message == "application.invoices.lifecycle.errors.empty_invoice_patch"
 
 
-def test_no_lifecycle_refusal_carries_an_authored_sentence(tmp_path: Path) -> None:
+def test_no_lifecycle_refusal_carries_an_authored_sentence(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     """Every refusal this module raises resolves from the catalogue, never from source.
 
     The sibling tests pin each refusal's key and facts, which stays green even
@@ -405,7 +407,7 @@ def test_no_lifecycle_refusal_carries_an_authored_sentence(tmp_path: Path) -> No
             remove_catalogue_invoice(
                 bucket_id=_BUCKET_ID,
                 invoice_id=linked_invoice.invoice_id,
-                ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID),
+                ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation),
             )
         raised.append(linked.value)
 
@@ -414,7 +416,7 @@ def test_no_lifecycle_refusal_carries_an_authored_sentence(tmp_path: Path) -> No
                 bucket_id=_BUCKET_ID,
                 invoice_id=linked_invoice.invoice_id,
                 patch=CatalogueInvoicePatch(),
-                ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID),
+                ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation),
             )
         raised.append(empty_patch.value)
 

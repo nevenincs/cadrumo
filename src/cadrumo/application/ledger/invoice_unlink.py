@@ -258,6 +258,7 @@ def _plan(
         transaction_ids=transaction_modelo_source_ids(current),
         work_unit_repository=ports.work_unit_repository,
         calculation_repository=ports.calculation_repository,
+        operation=ports.operation,
     )
     if blockers:
         # The movement's filing snapshot carries its invoice_id and the invoice

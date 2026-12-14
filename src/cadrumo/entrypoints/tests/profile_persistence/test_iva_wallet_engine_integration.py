@@ -294,7 +294,7 @@ def test_missing_wallet_filed_history_decision_blocks_real_modelo_303_engine(
             exc_info.value.precondition_failure.scenario_id
             == "modelo.work.calculate.iva_wallet.filed_history_requires_override"
         )
-        assert len(calc_repo.load()) == 0
+        assert len(calc_repo.load(operation=operation)) == 0
 
 
 def test_a_filed_envelope_replaces_the_calculation_grade_carry_of_a_calculated_prior_303(

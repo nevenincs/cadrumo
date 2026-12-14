@@ -185,7 +185,7 @@ def test_a_draft_revision_is_refused_and_writes_nothing(
     """A revision still in borrador states nothing settled, so no report is written."""
     work_unit_id, calculation_revision_id = _seed_current_sealed_revision(operation=operation)
     revisions = CalculationRevisionCatalogueRepository()
-    catalogue = revisions.load()
+    catalogue = revisions.load(operation=operation)
     sealed = catalogue.revisions[calculation_revision_id]
     revisions.save(
         upsert_calculation_revision(

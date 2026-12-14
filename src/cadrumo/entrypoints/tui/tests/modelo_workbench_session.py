@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel
 
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 
 from ....adapters.persistence.profile.modelos_verification_reports import VerificationReportCatalogueRepository
 from ....adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
@@ -244,7 +245,7 @@ def application_lifecycle_door(
         return renew_modelo_edit_baseline(
             baseline,
             work_catalogue=ports.work_units.load(),
-            calculation_catalogue=ports.calculations.load(),
+            calculation_catalogue=ports.calculations.load(operation=operation),
             operation=operation,
             operation_contracts=contracts,
             observation_repository=ports.observations,
@@ -255,7 +256,7 @@ def application_lifecycle_door(
         return preflight_modelo_edit(
             submission,
             work_catalogue=ports.work_units.load(),
-            calculation_catalogue=ports.calculations.load(),
+            calculation_catalogue=ports.calculations.load(operation=operation),
             tax_id_format=runtime_tax_id_format(authority=operation),
             prior_carry_bindings=prior_carry_binding_ids(operation, submission),
         )

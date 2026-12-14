@@ -21,6 +21,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from ....adapters.persistence.storage.tests.profile_capsule_runtime import upsert_test_profile_facts
 from ....application.cli_exception_preconditions import nested_terminal_precondition_verdict
 from ....application.modelo.action_errors import ModeloEditRefusedError
@@ -74,7 +76,7 @@ class _Refused:
 
 
 @pytest.fixture(scope="module")
-def refused(tmp_path_factory: pytest.TempPathFactory) -> _Refused:
+def refused(tmp_path_factory: pytest.TempPathFactory, operation: PinnedAuthorityOperation) -> _Refused:
     """Admit an edit, then take the declaration out of scope before it applies: the recalculation refuses."""
     with seeded_operator_work(tmp_path_factory.mktemp("downstream")) as work:
         baseline = work.baseline()
@@ -153,7 +155,9 @@ def test_no_value_reaches_the_settled_refusal(refused: _Refused) -> None:
     assert _TYPED not in repr(error.args)
 
 
-def test_a_value_the_edit_refuses_still_settles_as_the_edit_refusal(tmp_path: Path) -> None:
+def test_a_value_the_edit_refuses_still_settles_as_the_edit_refusal(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     with seeded_operator_work(tmp_path) as work:
         applied = work.apply(scalar=(_set_box_06("-100"),))
         head_after = work.head()
@@ -165,7 +169,9 @@ def test_a_value_the_edit_refuses_still_settles_as_the_edit_refusal(tmp_path: Pa
 
 
 @pytest.fixture(scope="module")
-def prior_unfiled(tmp_path_factory: pytest.TempPathFactory) -> tuple[_Refused, int]:
+def prior_unfiled(
+    tmp_path_factory: pytest.TempPathFactory, operation: PinnedAuthorityOperation
+) -> tuple[_Refused, int]:
     """Admit an edit on a third quarter whose earlier quarters are unfiled: the recalculation refuses."""
     with seeded_operator_work(tmp_path_factory.mktemp("prior_unfiled"), period_code="3T") as work:
         applied = work.apply(scalar=(_set_box_06(_TYPED),), baseline=work.baseline())

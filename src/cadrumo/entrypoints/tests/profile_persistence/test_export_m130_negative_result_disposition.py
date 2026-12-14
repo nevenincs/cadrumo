@@ -116,6 +116,7 @@ def _export_negative_m130(tmp_path: Path, *, period: str, activity_start: date) 
             input_values_by_casilla_id=dict(_INPUTS),
             binding_overrides=dict(_ZERO_PRIOR_BINDINGS),
             casilla_values={_M130_RESULT_CASILLA: _NEGATIVE_RESULT},
+            operation=operation,
         )
         output_path = tmp_path / f"modelo-130-{_FILING_YEAR}-{period}.txt"
         result = export_modelo_revision(

@@ -217,7 +217,7 @@ def _seed_first_quarter(
         source_provenance=(),
     )
     repository = CalculationRevisionCatalogueRepository(objects=profile.repository)
-    repository.save(upsert_calculation_revision(repository.load(), revision))
+    repository.save(upsert_calculation_revision(repository.load(operation=operation), revision))
 
 
 def _seed_payer_records(

@@ -166,7 +166,7 @@ def _seed_work_unit(
     if calculate_in_runtime:
         return seeded_modelo_work_unit(profile_id, operation=operation), None, None
     revision_id, report_id = seeded_modelo_verification_report(profile_id, operation=operation)
-    revision = CalculationRevisionCatalogueRepository().load().get(revision_id)
+    revision = CalculationRevisionCatalogueRepository().load(operation=operation).get(revision_id)
     assert revision is not None
     unit = WorkUnitCatalogueRepository().load().get(revision.work_unit_id)
     assert unit is not None

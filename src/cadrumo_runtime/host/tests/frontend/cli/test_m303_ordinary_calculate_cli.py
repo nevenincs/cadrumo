@@ -252,7 +252,9 @@ def test_work_calculate_persists_ordinary_first_quarter_evidence_from_the_joint_
         assert isinstance(revision_id, str)
 
         with password_profile_session(session.profile_id, authority_operation):
-            persisted = CalculationRevisionCatalogueRepository().load().revisions[revision_id]
+            persisted = (
+                CalculationRevisionCatalogueRepository().load(operation=authority_operation).revisions[revision_id]
+            )
 
     evidence = persisted.filing_instance_evidence
     assert evidence is not None
@@ -399,7 +401,9 @@ def test_the_last_quarter_calculates_once_the_refusal_remedy_is_run_as_written(
         assert isinstance(revision_id, str)
 
         with password_profile_session(session.profile_id, authority_operation):
-            persisted = CalculationRevisionCatalogueRepository().load().revisions[revision_id]
+            persisted = (
+                CalculationRevisionCatalogueRepository().load(operation=authority_operation).revisions[revision_id]
+            )
 
     evidence = persisted.filing_instance_evidence
     assert evidence is not None

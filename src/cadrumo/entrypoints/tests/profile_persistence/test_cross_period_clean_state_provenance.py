@@ -202,6 +202,7 @@ def test_cross_period_clean_state_blocks_member_observation_authenticated_identi
                 observation_repository,
                 member_nif=GROUP_MEMBER_A,
                 source_casilla_ids=requirement.source_casilla_ids,
+                operation=_authority_operation_for_test,
                 source_metadata={
                     "aeat_register_status": "ALTA",
                     "aeat_expediente_id": "EXP-322-2026-12-A",
@@ -460,7 +461,7 @@ def test_verify_modelo_revision_refuses_m390_when_prior_filings_are_not_clean(
                 operator_scope_ports=_OPERATOR_SCOPE_PORTS,
                 operation=_authority_operation_for_test,
             ).report
-            reloaded = calculation_repository.load().get(revision.calculation_revision_id)
+            reloaded = calculation_repository.load(operation=operation).get(revision.calculation_revision_id)
 
         assert report.granted_verificado_completo is False
         assert report.completeness_status is VerificationCompletenessStatus.BLOCKED

@@ -187,7 +187,9 @@ class SeededOperatorWork:
         unit = self.ports.work_unit_repository.load().get(self.work_unit.work_unit_id)
         if unit is None or unit.current_calculation_revision_id is None:
             return None
-        return self.ports.calculation_repository.load().get(unit.current_calculation_revision_id)
+        return self.ports.calculation_repository.load(operation=self.operation).get(
+            unit.current_calculation_revision_id
+        )
 
     def require_head(self) -> CalculationRevision:
         head = self.head()
@@ -200,7 +202,7 @@ class SeededOperatorWork:
         return admit_modelo_edit_baseline(
             work_unit_id=self.work_unit_id,
             work_catalogue=self.ports.work_unit_repository.load(),
-            calculation_catalogue=self.ports.calculation_repository.load(),
+            calculation_catalogue=self.ports.calculation_repository.load(operation=self.operation),
             operation=self.operation,
             operation_contracts=production_operation_registry().public_contract_set,
             issued_at=issued_at,
@@ -213,7 +215,7 @@ class SeededOperatorWork:
         return renew_modelo_edit_baseline(
             baseline,
             work_catalogue=self.ports.work_unit_repository.load(),
-            calculation_catalogue=self.ports.calculation_repository.load(),
+            calculation_catalogue=self.ports.calculation_repository.load(operation=self.operation),
             operation=self.operation,
             operation_contracts=production_operation_registry().public_contract_set,
             observation_repository=self.ports.observation_repository,

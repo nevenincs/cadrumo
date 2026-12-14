@@ -174,7 +174,7 @@ def test_native_cli_export_and_export_archive_publish_canonical_receipts(
         revision_id, report_id = modelo_operation_test_support.seeded_modelo_verification_report(
             UUID(bucket_id), operation=authority_operation
         )
-        revision = CalculationRevisionCatalogueRepository().load().get(revision_id)
+        revision = CalculationRevisionCatalogueRepository().load(operation=authority_operation).get(revision_id)
         assert revision is not None
         assert revision.verified_at is not None
         assert report_id

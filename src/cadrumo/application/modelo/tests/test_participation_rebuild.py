@@ -100,7 +100,7 @@ class _CalculationRepository(CalculationRevisionCatalogueRepositoryProtocol):
         return _BUCKET_ID
 
     @override
-    def load(self, *, operation: PinnedAuthorityOperation | None = None) -> CalculationRevisionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:
         """Return the current in-memory calculation catalogue."""
         return self._catalogue
 
@@ -399,7 +399,9 @@ def _revision(*, work_unit: WorkUnit, state: CalculationRevisionState, txids: tu
     )
 
 
-def test_rebuild_includes_finalized_excludes_borrador_and_carries_filing_record() -> None:
+def test_rebuild_includes_finalized_excludes_borrador_and_carries_filing_record(
+    *, operation: PinnedAuthorityOperation
+) -> None:
     """Rebuild folds every finalized revision in, drops borrador, carries filing_record_id."""
     cr_repo = _CalculationRepository()
     wu_repo = _WorkUnitRepository()
@@ -437,7 +439,7 @@ def test_rebuild_includes_finalized_excludes_borrador_and_carries_filing_record(
         work_units = upsert_work_unit(work_units, wu)
     wu_repo.save(work_units)
 
-    revisions = cr_repo.load()
+    revisions = cr_repo.load(operation=operation)
     for rev in (filed_rev, verified_rev, borrador_rev):
         revisions = upsert_calculation_revision(revisions, rev)
     cr_repo.save(revisions)
@@ -567,7 +569,7 @@ def test_rebuild_prunes_participation_absent_from_the_regenerated_catalogue() ->
     assert pruned_index.participations == ()
 
 
-def test_rebuild_prunes_only_transactions_the_catalogue_dropped() -> None:
+def test_rebuild_prunes_only_transactions_the_catalogue_dropped(*, operation: PinnedAuthorityOperation) -> None:
     """Pruning is scoped to absent keys: a still-finalized transaction round-trips intact."""
     cr_repo = _CalculationRepository()
     wu_repo = _WorkUnitRepository()
@@ -586,7 +588,7 @@ def test_rebuild_prunes_only_transactions_the_catalogue_dropped() -> None:
         txids=(_TX_VERIFIED,),
     )
     wu_repo.save(upsert_work_unit(wu_repo.load(), kept_wu))
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(), kept_rev))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), kept_rev))
 
     # A stale object for a transaction no revision references any more.
     participation_repo.save(TransactionRevisionParticipationIndex(transaction_id=_TX_BORRADOR))

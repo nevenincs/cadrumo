@@ -387,6 +387,7 @@ def _file_period(
     redeme_enrolled: bool,
     refund_election: RefundElection,
     mutation_writer: Callable[[Callable[[], None]], None] | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ResultDisposition:
     """File the verified revision under ``refund_election`` and return its resolved disposition.
 
@@ -398,7 +399,7 @@ def _file_period(
     calc_repo = CalculationRevisionCatalogueRepository()
     filing_repo = ModeloRecordCatalogueRepository()
     event_repo = BucketEventHistoryRepository()
-    revision = calc_repo.load().get(calculation_revision_id)
+    revision = calc_repo.load(operation=operation).get(calculation_revision_id)
     assert revision is not None
     work_unit = work_repo.load().get(revision.work_unit_id)
     assert work_unit is not None
@@ -486,6 +487,7 @@ def test_non_redeme_last_period_refund_election_yields_devolucion_and_zero_carry
             calculation_revision_id=revision_id,
             redeme_enrolled=False,
             refund_election=RefundElection.DEVOLVER,
+            operation=operation,
         )
         carry_in = _next_period_carry_in(next_year=_YEAR + 1, next_period="1T")
 
@@ -511,6 +513,7 @@ def test_non_redeme_last_period_without_election_carries_credit_forward(
             calculation_revision_id=revision_id,
             redeme_enrolled=False,
             refund_election=RefundElection.COMPENSAR,
+            operation=operation,
         )
         carry_in = _next_period_carry_in(next_year=_YEAR + 1, next_period="1T")
 
@@ -548,6 +551,7 @@ def test_non_redeme_mid_period_refund_election_is_refused(
                 redeme_enrolled=False,
                 refund_election=RefundElection.DEVOLVER,
                 mutation_writer=admit,
+                operation=operation,
             )
 
     assert admitted_writes == []
@@ -585,6 +589,7 @@ def test_redeme_taxpayer_refunds_without_election_regression_guard(
             calculation_revision_id=revision_id,
             redeme_enrolled=True,
             refund_election=RefundElection.COMPENSAR,
+            operation=operation,
         )
         carry_in = _next_period_carry_in(next_year=_YEAR + 1, next_period="01")
 

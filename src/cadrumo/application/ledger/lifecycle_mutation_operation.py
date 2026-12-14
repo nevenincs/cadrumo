@@ -353,6 +353,7 @@ class _LedgerLifecycleExecutor:
             bucket_event_repository=ports.bucket_event_repository,
             work_unit_repository=ports.work_unit_repository,
             calculation_repository=ports.calculation_repository,
+            operation=ports.operation,
         )
 
 

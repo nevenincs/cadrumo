@@ -55,14 +55,13 @@ class CalculationRevisionCatalogueRepositoryProtocol(Protocol):
         """
         ...
 
-    def load(self, *, operation: PinnedAuthorityOperation | None = None) -> CalculationRevisionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:
         """Return the persisted catalogue or an empty catalogue if absent.
 
         Returns:
             The :class:`CalculationRevisionCatalogue` loaded from storage.
 
-        ``operation`` pins validation to the caller's registry generation when
-        this read is part of an existing calculation.
+        ``operation`` pins validation to the caller's registry generation.
         """
         ...
 

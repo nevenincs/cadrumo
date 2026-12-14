@@ -111,6 +111,7 @@ def _seed_revision(
     state: CalculationRevisionState,
     created_at: datetime,
     output: Decimal,
+    operation: PinnedAuthorityOperation,
 ) -> CalculationRevision:
     calculation_revision_id = derive_calculation_revision_id(
         work_unit_id=work_unit_id,
@@ -147,7 +148,7 @@ def _seed_revision(
         filing_instance_evidence=None,
         source_provenance=(),
     )
-    repository.save(upsert_calculation_revision(repository.load(), revision))
+    repository.save(upsert_calculation_revision(repository.load(operation=operation), revision))
     return revision
 
 
@@ -225,6 +226,7 @@ def test_visible_and_exact_work_targets_round_trip_to_same_work_unit(
         state=CalculationRevisionState.BORRADOR,
         created_at=_T0 + timedelta(minutes=1),
         output=Decimal("10"),
+        operation=operation,
     )
     work_repository.save(
         upsert_work_unit(
@@ -280,6 +282,7 @@ def test_revision_pick_defaults_are_command_specific_under_one_work_unit(
         state=CalculationRevisionState.BORRADOR,
         created_at=_T0 + timedelta(minutes=1),
         output=Decimal("10"),
+        operation=operation,
     )
     verified = _seed_revision(
         calculation_repository,
@@ -287,6 +290,7 @@ def test_revision_pick_defaults_are_command_specific_under_one_work_unit(
         state=CalculationRevisionState.VERIFICADO_COMPLETO,
         created_at=_T0 + timedelta(minutes=2),
         output=Decimal("20"),
+        operation=operation,
     )
     filed = _seed_revision(
         calculation_repository,
@@ -294,6 +298,7 @@ def test_revision_pick_defaults_are_command_specific_under_one_work_unit(
         state=CalculationRevisionState.PRESENTADO,
         created_at=_T0 + timedelta(minutes=3),
         output=Decimal("30"),
+        operation=operation,
     )
     visible = ModeloVisibleFilingTarget(
         modelo="130",
@@ -431,6 +436,7 @@ def test_positional_work_unit_id_resolves_its_current_revision_after_calculation
         state=revision_state,
         created_at=_T0 + timedelta(minutes=1),
         output=Decimal("10"),
+        operation=operation,
     )
     work_repository.save(
         upsert_work_unit(

@@ -324,13 +324,17 @@ def test_recalculating_the_prior_quarter_refreshes_the_carry(
     assert decision.selected_amount == Decimal("325.50")
 
 
-def _sealed(revision: CalculationRevision, state: CalculationRevisionState, at: datetime) -> None:
+def _sealed(
+    revision: CalculationRevision, state: CalculationRevisionState, at: datetime, operation: PinnedAuthorityOperation
+) -> None:
     """Store ``revision`` as checked, or checked and filed, the way the lifecycle stamps it."""
     stamps: dict[str, object] = {"state": state, "verified_at": at, "verified_by": "operator"}
     if state is CalculationRevisionState.PRESENTADO:
         stamps |= {"filed_at": at, "filed_by": "operator"}
     repository = CalculationRevisionCatalogueRepository()
-    repository.save(upsert_calculation_revision(repository.load(), revision.model_copy(update=stamps)))
+    repository.save(
+        upsert_calculation_revision(repository.load(operation=operation), revision.model_copy(update=stamps))
+    )
 
 
 def _wallet_ports() -> ModeloIvaWalletSeedPorts:
@@ -424,7 +428,12 @@ def test_the_declared_amount_settles_a_carry_a_checked_unfiled_return_read(
         quarters.calculate(filing_year, "1T", repercutido=_SOPORTADO, soportado=_SOPORTADO)
         quarters.calculate(filing_year, "2T", repercutido=_SECOND_QUARTER_REPERCUTIDO, soportado=_SOPORTADO)
         revision_3t = quarters.calculate(filing_year, "3T", repercutido=_REPERCUTIDO["3T"], soportado=_SOPORTADO)
-        _sealed(revision_3t, CalculationRevisionState.VERIFICADO_COMPLETO, datetime(filing_year, 10, 1, tzinfo=UTC))
+        _sealed(
+            revision_3t,
+            CalculationRevisionState.VERIFICADO_COMPLETO,
+            datetime(filing_year, 10, 1, tzinfo=UTC),
+            operation=operation,
+        )
         decision = record_iva_compensation_override_for_bucket(
             bucket_id=BUCKET_ID,
             period=period(filing_year, "2T"),
@@ -456,7 +465,12 @@ def test_the_declared_amount_is_refused_once_a_later_return_is_filed(
         quarters.calculate(filing_year, "1T", repercutido=_SOPORTADO, soportado=_SOPORTADO)
         quarters.calculate(filing_year, "2T", repercutido=_SECOND_QUARTER_REPERCUTIDO, soportado=_SOPORTADO)
         revision_3t = quarters.calculate(filing_year, "3T", repercutido=_REPERCUTIDO["3T"], soportado=_SOPORTADO)
-        _sealed(revision_3t, CalculationRevisionState.PRESENTADO, datetime(filing_year, 10, 1, tzinfo=UTC))
+        _sealed(
+            revision_3t,
+            CalculationRevisionState.PRESENTADO,
+            datetime(filing_year, 10, 1, tzinfo=UTC),
+            operation=operation,
+        )
         with pytest.raises(ModeloIvaWalletOverrideSealedError) as refused:
             record_iva_compensation_override_for_bucket(
                 bucket_id=BUCKET_ID,

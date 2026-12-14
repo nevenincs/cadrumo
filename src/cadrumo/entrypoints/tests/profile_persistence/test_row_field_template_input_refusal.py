@@ -33,7 +33,7 @@ from cadrumo.core.aggregation import AggregationCaptureKind, BindingSourceKind, 
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.period import Period
 from cadrumo.domain.buckets.event import BucketEventType
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.casilla_membership import row_field_template_records_by_casilla
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.tests.cross_period_seeding import resolved_revision
@@ -74,9 +74,12 @@ def _row_field_records(work_unit: WorkUnit, casilla_id: CasillaId) -> tuple[str,
     return row_field_template_records_by_casilla(revision)[casilla_id]
 
 
-def _assert_nothing_persisted(repos: Repos, work_unit: WorkUnit) -> None:
+def _assert_nothing_persisted(repos: Repos, work_unit: WorkUnit, operation: PinnedAuthorityOperation) -> None:
     wu_repo, cr_repo, _fr_repo, _vr_repo, bv_repo = repos
-    assert not any(revision.work_unit_id == work_unit.work_unit_id for revision in cr_repo.load().revisions.values())
+    assert not any(
+        revision.work_unit_id == work_unit.work_unit_id
+        for revision in cr_repo.load(operation=operation).revisions.values()
+    )
     assert wu_repo.load().work_units[work_unit.work_unit_id].current_calculation_revision_id is None
     assert not bv_repo.load().for_bucket(
         work_unit.bucket_id,
@@ -133,7 +136,9 @@ def _seed_lease_withholding(work_unit: WorkUnit) -> None:
     )
 
 
-def test_m180_scalar_retenciones_input_is_refused_before_anything_is_persisted(repos: Repos) -> None:
+def test_m180_scalar_retenciones_input_is_refused_before_anything_is_persisted(
+    repos: Repos, operation: PinnedAuthorityOperation
+) -> None:
     """``perc.retenciones`` belongs to each perceptor row, so a scalar value for it is refused."""
     wu_repo, *_ = repos
     work_unit = seed_modelo_180_work_unit(wu_repo)
@@ -154,10 +159,12 @@ def test_m180_scalar_retenciones_input_is_refused_before_anything_is_persisted(r
 
     assert refusal.value.translated_message == _REFUSAL_KEY
     assert refusal.value.context == {"casilla_ids": _M180_RETENCIONES, "record_ids": _M180_PERCEPTOR_RECORD}
-    _assert_nothing_persisted(repos, work_unit)
+    _assert_nothing_persisted(repos, work_unit, operation=operation)
 
 
-def test_m180_scalar_text_input_for_a_perceptor_field_is_refused(repos: Repos) -> None:
+def test_m180_scalar_text_input_for_a_perceptor_field_is_refused(
+    repos: Repos, operation: PinnedAuthorityOperation
+) -> None:
     """The text channel is a scalar channel too; a perceptor NIF typed once names no row."""
     wu_repo, *_ = repos
     work_unit = seed_modelo_180_work_unit(wu_repo)
@@ -178,10 +185,12 @@ def test_m180_scalar_text_input_for_a_perceptor_field_is_refused(repos: Repos) -
 
     assert refusal.value.translated_message == _REFUSAL_KEY
     assert refusal.value.context == {"casilla_ids": _M180_PERCEPTOR_NIF, "record_ids": _M180_PERCEPTOR_RECORD}
-    _assert_nothing_persisted(repos, work_unit)
+    _assert_nothing_persisted(repos, work_unit, operation=operation)
 
 
-def test_m349_scalar_operador_inputs_are_refused_naming_every_record_that_carries_them(repos: Repos) -> None:
+def test_m349_scalar_operador_inputs_are_refused_naming_every_record_that_carries_them(
+    repos: Repos, operation: PinnedAuthorityOperation
+) -> None:
     """Modelo 349 operador fields are refused the same way, on both scalar channels.
 
     The country code is a field of the operador and the rectificacion records
@@ -218,10 +227,12 @@ def test_m349_scalar_operador_inputs_are_refused_naming_every_record_that_carrie
         "casilla_ids": ",".join(sorted((_M349_OPERADOR_BASE, _M349_COUNTRY))),
         "record_ids": ",".join(records),
     }
-    _assert_nothing_persisted(repos, work_unit)
+    _assert_nothing_persisted(repos, work_unit, operation=operation)
 
 
-def test_a_scalar_input_outside_every_row_field_template_still_calculates(repos: Repos) -> None:
+def test_a_scalar_input_outside_every_row_field_template_still_calculates(
+    repos: Repos, operation: PinnedAuthorityOperation
+) -> None:
     """Modelo 193's declared-expenses total is a scalar of the return, beside its perceptor rows.
 
     The refusal is keyed on the export layout's row mapping, not on the modelo
@@ -256,7 +267,7 @@ def test_a_scalar_input_outside_every_row_field_template_still_calculates(repos:
     assert observation.legal_refs
     assert observation.source_refs
     _wu_repo, cr_repo, *_ = repos
-    assert revision.calculation_revision_id in cr_repo.load().revisions
+    assert revision.calculation_revision_id in cr_repo.load(operation=operation).revisions
 
 
 def _saved_before_the_refusal(
@@ -289,12 +300,14 @@ def _calculate_clean_180(repos: Repos) -> tuple[WorkUnit, CalculationRevision]:
     return work_unit, revision
 
 
-def test_verify_refuses_a_revision_saved_with_a_scalar_row_field_input(repos: Repos) -> None:
+def test_verify_refuses_a_revision_saved_with_a_scalar_row_field_input(
+    repos: Repos, operation: PinnedAuthorityOperation
+) -> None:
     """A revision stored before calculate refused row-field scalars cannot be verified; it must be recalculated."""
     wu_repo, cr_repo, _fr_repo, vr_repo, bv_repo = repos
     work_unit, clean = _calculate_clean_180(repos)
     stored = _saved_before_the_refusal(clean, casilla_id=_M180_RETENCIONES, value="150")
-    plant_calculation_revision_unchecked(cr_repo.load(), stored)
+    plant_calculation_revision_unchecked(cr_repo.load(operation=operation), stored)
 
     with pytest.raises(StoredRowFieldScalarInputError) as refusal:
         verify_revision(

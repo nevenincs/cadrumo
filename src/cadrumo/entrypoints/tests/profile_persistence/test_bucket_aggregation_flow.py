@@ -375,7 +375,7 @@ def test_calculate_modelo_revision_from_bucket_aggregation_refuses_when_ledger_p
     need = tr("application.modelo.errors.ledger_preflight_need.missing_category", locale=served_words_language().value)
     assert need in rendered, rendered
 
-    assert len(cr_repo.load()) == 0
+    assert len(cr_repo.load(operation=operation)) == 0
 
 
 def test_m303_still_blocks_base_only_rows_missing_iva_facts(
@@ -406,7 +406,7 @@ def test_m303_still_blocks_base_only_rows_missing_iva_facts(
     assert exc_info.value.translated_message == "application.modelo.errors.ledger_preflight_blocked_movement"
     assert exc_info.value.context is not None
     assert exc_info.value.context["reason"] == "missing_iva_amount"
-    assert len(cr_repo.load()) == 0
+    assert len(cr_repo.load(operation=operation)) == 0
 
 
 def test_modelo_303_bucket_aggregation_traces_positive_negative_zero_and_compensation_periods(
@@ -607,7 +607,7 @@ def test_calculate_modelo_revision_from_bucket_aggregation_rejects_conflicting_b
         )
     assert excinfo.value.translated_message == "application.modelo.errors.source_owned_binding_override"
 
-    assert cr_repo.load().revisions == {}
+    assert cr_repo.load(operation=operation).revisions == {}
     assert all(
         event.event_type != BucketEventType.MODELO_CALCULATION_CREATED for event in event_repo.load().events.values()
     )
@@ -631,7 +631,7 @@ def test_calculate_modelo_revision_from_bucket_aggregation_rejects_empty_bucket_
         )
     assert excinfo.value.translated_message == "application.modelo.errors.source_owned_binding_override"
 
-    assert cr_repo.load().revisions == {}
+    assert cr_repo.load(operation=operation).revisions == {}
     assert all(
         event.event_type != BucketEventType.MODELO_CALCULATION_CREATED for event in event_repo.load().events.values()
     )
@@ -655,7 +655,7 @@ def test_calculate_modelo_revision_from_bucket_aggregation_rejects_ledger_bound_
         )
     assert exc_info.value.translated_message == "application.modelo.errors.caller_casilla_source_binding_conflict"
 
-    assert cr_repo.load().revisions == {}
+    assert cr_repo.load(operation=operation).revisions == {}
     assert all(
         event.event_type != BucketEventType.MODELO_CALCULATION_CREATED for event in event_repo.load().events.values()
     )
@@ -696,7 +696,7 @@ def test_first_period_empty_ledger_m303_calculates_zero_sin_actividad(
     assert revision.casilla_values[prior_compensacion_casilla] == Decimal("0")
 
     # The revision is persisted and the calculation lifecycle event fired.
-    assert len(cr_repo.load().revisions) == 1
+    assert len(cr_repo.load(operation=operation).revisions) == 1
     calculation_events = [
         event
         for event in event_repo.load().for_bucket(_BUCKET_ID)

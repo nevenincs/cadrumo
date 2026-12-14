@@ -150,7 +150,7 @@ def _seed_confirmed_baseline(objects: SecureObjectRepository, *, operation: Pinn
         source_provenance=(),
     )
     calculation_repository = CalculationRevisionCatalogueRepository(objects=objects)
-    calculation_repository.save(upsert_calculation_revision(calculation_repository.load(), revision))
+    calculation_repository.save(upsert_calculation_revision(calculation_repository.load(operation=operation), revision))
     record = ModeloRecord(
         filing_record_id=derive_filing_record_id(
             work_unit_id=work_unit.work_unit_id,
@@ -198,10 +198,10 @@ def _baseline(tmp_path: Path, *, operation: PinnedAuthorityOperation) -> Generat
         yield _seed_confirmed_baseline(objects, operation=operation)
 
 
-def _reload(baseline: _Baseline) -> _Catalogues:
+def _reload(baseline: _Baseline, operation: PinnedAuthorityOperation) -> _Catalogues:
     """Load every catalogue from storage; a record its own loader rejects raises here."""
     return _Catalogues(
-        revisions=CalculationRevisionCatalogueRepository(objects=baseline.objects).load(),
+        revisions=CalculationRevisionCatalogueRepository(objects=baseline.objects).load(operation=operation),
         work_units=WorkUnitCatalogueRepository(objects=baseline.objects).load(),
         records=ModeloRecordCatalogueRepository(objects=baseline.objects).load(),
         events=BucketEventHistoryRepository(objects=baseline.objects).load(),
@@ -229,12 +229,12 @@ def test_an_amend_clock_before_the_baseline_was_filed_is_refused_and_persists_no
     """Superseding the baseline would otherwise save its ``superseded_at`` before its ``filed_at``."""
     early = _T1 - timedelta(microseconds=1)
     with _baseline(tmp_path, operation=operation) as baseline:
-        before = _reload(baseline)
+        before = _reload(baseline, operation=operation)
 
         with pytest.raises(ModeloLifecycleClockPrecedesError) as exc_info:
             _amend(baseline, clock=early)
 
-        after = _reload(baseline)
+        after = _reload(baseline, operation=operation)
 
     error = exc_info.value
     assert get_registered_error_code(error).code == "REFUSED_MODELO_LIFECYCLE_CLOCK_PRECEDES"
@@ -259,7 +259,7 @@ def test_an_amend_clock_at_the_baseline_filing_persists_reloadable_catalogues(
     with _baseline(tmp_path, operation=operation) as baseline:
         new_filing = _amend(baseline, clock=_T1)
 
-        reloaded = _reload(baseline)
+        reloaded = _reload(baseline, operation=operation)
 
     superseded = reloaded.records.get(baseline.record.filing_record_id)
     assert superseded is not None

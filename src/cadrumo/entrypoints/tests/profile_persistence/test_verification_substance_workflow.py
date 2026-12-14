@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.entrypoints.tests.profile_persistence.verification_repository_support import (
     build_test_certificate_secret_backend_factory,
     build_test_verification_repository_bundle,
@@ -217,7 +218,9 @@ def test_m130_casilla_02_gastos_is_ledger_bound_not_manual_blocking(repos: Repos
     assert not casilla_02_missing, "bound casilla 02 must not produce a MISSING_REQUIRED_CASILLA finding"
 
 
-def test_m130_c15_cap_predicate_fires_blocking_rule_when_carry_forward_exceeds_c14(repos: Repos) -> None:
+def test_m130_c15_cap_predicate_fires_blocking_rule_when_carry_forward_exceeds_c14(
+    repos: Repos, *, operation: PinnedAuthorityOperation
+) -> None:
     wu_repo, cr_repo, _vr_repo, bv_repo = repos
 
     with bundled_indexed_authority().operation() as operation:
@@ -301,7 +304,7 @@ def test_m130_c15_cap_predicate_fires_blocking_rule_when_carry_forward_exceeds_c
         source_provenance=(),
         screen_stamp=revision.screen_stamp,
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(), invalid_revision))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), invalid_revision))
 
     report = _verify_modelo_revision(
         invalid_revision.calculation_revision_id,
@@ -388,7 +391,7 @@ def test_m131_c11_is_capped_at_the_positive_c10_whatever_the_carry(repos: Repos)
 # ---------------------------------------------------------------------------
 
 
-def test_observation_tampering_is_detected_by_verify_path(repos: Repos) -> None:
+def test_observation_tampering_is_detected_by_verify_path(repos: Repos, *, operation: PinnedAuthorityOperation) -> None:
     """Mutating a stored observation value between calculate and verify is caught.
 
     contract regression: the observation provenance cross-check added in contract
@@ -450,7 +453,7 @@ def test_observation_tampering_is_detected_by_verify_path(repos: Repos) -> None:
     tampered_revision = revision.model_copy(update={"observations": tampered_observations})
     # The catalogue re-validates its revisions, so the corrupted row is written
     # through an unvalidated catalogue exactly as drifted storage would hold it.
-    stored = cr_repo.load()
+    stored = cr_repo.load(operation=operation)
     cr_repo.save(
         CalculationRevisionCatalogue.model_construct(
             revisions={**stored.revisions, tampered_revision.calculation_revision_id: tampered_revision},

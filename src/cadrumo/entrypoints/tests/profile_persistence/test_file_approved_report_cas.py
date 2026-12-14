@@ -15,6 +15,7 @@ from cadrumo.adapters.persistence.profile.tests.cross_period_seeding import seed
 from cadrumo.adapters.persistence.storage.errors import SecureObjectRevisionConflictError
 from cadrumo.adapters.persistence.storage.operator_scope import build_operator_scope_ports
 from cadrumo.adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
+from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.modelo.action_errors import CalculationRevisionStateError, VerificationReportNotFoundError
 from cadrumo.application.modelo.calculation_bucket_actions import (
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
@@ -78,6 +79,10 @@ class _CalculationRevisionChangedBeforeCommit(CalculationRevisionCatalogueReposi
     #: save it injects must build an ordinary unit rather than race again.
     _concurrent_save_running = False
 
+    def __init__(self, *, objects: SecureObjectRepository, operation: PinnedAuthorityOperation) -> None:
+        super().__init__(objects=objects)
+        self._operation = operation
+
     @override
     def to_secure_object_write_unit(
         self,
@@ -93,7 +98,7 @@ class _CalculationRevisionChangedBeforeCommit(CalculationRevisionCatalogueReposi
         if not self._concurrent_save_running:
             self._concurrent_save_running = True
             try:
-                self.save(self.load())
+                self.save(self.load(operation=self._operation))
             finally:
                 self._concurrent_save_running = False
         return unit
@@ -204,7 +209,10 @@ def _file(repos: Repos, work_unit, draft, report_id: str, *, race: str | None = 
                 verification_repository=_ReportRevisionChangedBeforeCommit(objects=objects),
             )
         elif race == "calculation":
-            ports = replace(ports, calculation_repository=_CalculationRevisionChangedBeforeCommit(objects=objects))
+            ports = replace(
+                ports,
+                calculation_repository=_CalculationRevisionChangedBeforeCommit(objects=objects, operation=operation),
+            )
         elif race == "work_unit":
             ports = replace(ports, work_unit_repository=_WorkUnitRevisionChangedBeforeCommit(objects=objects))
         elif race == "filing":
@@ -225,14 +233,14 @@ def _file(repos: Repos, work_unit, draft, report_id: str, *, race: str | None = 
         )
 
 
-def test_filing_requires_exact_grant_and_reports_actual_noop(repos: Repos) -> None:
+def test_filing_requires_exact_grant_and_reports_actual_noop(repos: Repos, operation: PinnedAuthorityOperation) -> None:
     """A wrong reviewed ID never publishes; a completed retry retains its witness."""
     work_units, calculations, filings, _reports, events = repos
     work_unit, draft, report_id = _verified_target(repos)
 
     with pytest.raises(VerificationReportNotFoundError):
         _file(repos, work_unit, draft, "f" * 64)
-    retained_revision = calculations.load().get(draft.calculation_revision_id)
+    retained_revision = calculations.load(operation=operation).get(draft.calculation_revision_id)
     assert retained_revision is not None
     assert retained_revision.state is CalculationRevisionState.VERIFICADO_COMPLETO
     assert all(
@@ -256,7 +264,9 @@ def test_filing_requires_exact_grant_and_reports_actual_noop(repos: Repos) -> No
     assert retained_unit.current_filing_record_id == published.record.filing_record_id
 
 
-def test_filing_refuses_a_grant_retimed_away_from_the_revision_lock(repos: Repos) -> None:
+def test_filing_refuses_a_grant_retimed_away_from_the_revision_lock(
+    repos: Repos, operation: PinnedAuthorityOperation
+) -> None:
     """A grant whose run no longer matches the instant the revision was locked cannot authorize a filing."""
     _work_units, calculations, filings, reports, _events = repos
     work_unit, draft, report_id = _verified_target(repos)
@@ -271,7 +281,7 @@ def test_filing_refuses_a_grant_retimed_away_from_the_revision_lock(repos: Repos
 
     with pytest.raises(VerificationReportNotFoundError):
         _file(repos, work_unit, draft, report_id)
-    retained_revision = calculations.load().get(draft.calculation_revision_id)
+    retained_revision = calculations.load(operation=operation).get(draft.calculation_revision_id)
     assert retained_revision is not None
     assert retained_revision.state is CalculationRevisionState.VERIFICADO_COMPLETO
     assert all(
@@ -314,7 +324,9 @@ def test_a_stray_grant_that_does_not_match_the_lock_neither_authorizes_nor_block
 
 
 @pytest.mark.parametrize("race", ["report", "calculation", "work_unit", "filing"])
-def test_changed_catalogue_rolls_back_entire_filing_batch(repos: Repos, race: str) -> None:
+def test_changed_catalogue_rolls_back_entire_filing_batch(
+    repos: Repos, race: str, operation: PinnedAuthorityOperation
+) -> None:
     """An intervening encrypted catalogue write cannot publish any part of filing."""
     work_units, calculations, filings, _reports, events = repos
     work_unit, draft, report_id = _verified_target(repos)
@@ -326,14 +338,16 @@ def test_changed_catalogue_rolls_back_entire_filing_batch(repos: Repos, race: st
     assert all(
         record.calculation_revision_id != draft.calculation_revision_id for record in filings.load().records.values()
     )
-    retained_revision = calculations.load().get(draft.calculation_revision_id)
+    retained_revision = calculations.load(operation=operation).get(draft.calculation_revision_id)
     assert retained_revision is not None
     assert retained_revision.state is CalculationRevisionState.VERIFICADO_COMPLETO
     assert work_units.load().get(work_unit.work_unit_id) == before_work_unit
     assert events.load().for_bucket(work_unit.bucket_id, event_types=(BucketEventType.MODELO_FILED,)) == ()
 
 
-def test_filing_refuses_when_preflight_filing_snapshot_changes(repos: Repos) -> None:
+def test_filing_refuses_when_preflight_filing_snapshot_changes(
+    repos: Repos, operation: PinnedAuthorityOperation
+) -> None:
     """A new filing lineage after the election preflight cannot be silently adopted."""
     work_units, calculations, filings, _reports, events = repos
     work_unit, draft, report_id = _verified_target(repos)
@@ -343,7 +357,7 @@ def test_filing_refuses_when_preflight_filing_snapshot_changes(repos: Repos) -> 
         _file(repos, work_unit, draft, report_id, race="filing_preflight")
     assert raised.value.context is not None
     assert raised.value.context["reason"] == "filing_baseline_stale"
-    retained_revision = calculations.load().get(draft.calculation_revision_id)
+    retained_revision = calculations.load(operation=operation).get(draft.calculation_revision_id)
     assert retained_revision is not None
     assert retained_revision.state is CalculationRevisionState.VERIFICADO_COMPLETO
     assert all(

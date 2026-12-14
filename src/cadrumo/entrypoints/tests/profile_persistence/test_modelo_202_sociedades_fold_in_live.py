@@ -88,6 +88,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from ....adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ....application.modelo.work_lifecycle_ports import WorkLifecyclePorts
@@ -451,7 +453,7 @@ def test_m202_3p_cumulates_prior_1p_and_2p_pagos_on_live_calculate(
 
 
 def test_m202_2p_no_prior_filing_refuses_zero_draft_on_live_calculate(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
 ) -> None:
     """A live M202 calculate with missing prior observations must not save zero carries."""
     seed_persona_profile("sociedad-limitada", bucket_id=_BUCKET_ID, at=_T0)
@@ -488,7 +490,7 @@ def test_m202_2p_no_prior_filing_refuses_zero_draft_on_live_calculate(
     # cuota and deducts no earlier instalment, which only the base-imponible modality (art. 40.3)
     # subtracts, so the absent prior return leaves only the cuota base unresolved.
     assert set(missing_bindings) == {_M202_CUOTA_BASE_BINDING}
-    assert cr_repo.load().revisions == {}
+    assert cr_repo.load(operation=operation).revisions == {}
     stored_work_unit = wu_repo.load().get(work_unit.work_unit_id)
     assert stored_work_unit is not None
     assert stored_work_unit.current_calculation_revision_id is None

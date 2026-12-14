@@ -6,6 +6,8 @@ from datetime import timedelta
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from ....core.external_constants import OutputLanguage
 from ....core.period import Period
 from ....domain.modelos.filing_record import (
@@ -121,7 +123,9 @@ def test_list_serves_the_entire_coordinate_in_time_order_with_distinct_links(lan
 
 
 @pytest.mark.parametrize("branched", (True, False))
-def test_view_navigation_returns_the_selected_immutable_receipt_and_both_branches(branched: bool) -> None:
+def test_view_navigation_returns_the_selected_immutable_receipt_and_both_branches(
+    branched: bool, operation: PinnedAuthorityOperation
+) -> None:
     unit, records, catalogue = related_filing_chain(branched=branched)
     bundle = filing_record_view_operation_bundle(unit=unit, filing_catalogue=catalogue)
 
@@ -133,6 +137,7 @@ def test_view_navigation_returns_the_selected_immutable_receipt_and_both_branche
                 output_language=OutputLanguage.EN,
             ),
             bundle,
+            operation=operation,
         )
 
         assert result.record.filing_record_id == record.filing_record_id

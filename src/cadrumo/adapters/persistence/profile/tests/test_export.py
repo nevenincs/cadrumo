@@ -223,7 +223,9 @@ def test_export_refuses_borrador_revision(
     already verified, not a work-in-progress."""
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         bucket_id = seed_profile()
-        work_unit_id, calc_rev_id = seed_revision(bucket_id=bucket_id, state=CalculationRevisionState.BORRADOR)
+        work_unit_id, calc_rev_id = seed_revision(
+            bucket_id=bucket_id, state=CalculationRevisionState.BORRADOR, operation=_authority_operation_for_test
+        )
 
         with pytest.raises(ModeloRevisionNotSealedError) as exc_info:
             export_modelo_revision(
@@ -257,9 +259,11 @@ def test_export_refuses_persisted_registry_revision_divergence(
     """Export cannot replay stored values against a different registry schema."""
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         bucket_id = seed_profile()
-        _, calc_rev_id = seed_revision(bucket_id=bucket_id, state=CalculationRevisionState.BORRADOR)
+        _, calc_rev_id = seed_revision(
+            bucket_id=bucket_id, state=CalculationRevisionState.BORRADOR, operation=_authority_operation_for_test
+        )
         repository = CalculationRevisionCatalogueRepository()
-        revision = repository.load().get(calc_rev_id)
+        revision = repository.load(operation=_authority_operation_for_test).get(calc_rev_id)
         assert revision is not None
         stale = revision.model_copy(
             update={
@@ -268,7 +272,7 @@ def test_export_refuses_persisted_registry_revision_divergence(
                 )
             }
         )
-        plant_calculation_revision_unchecked(repository.load(), stale)
+        plant_calculation_revision_unchecked(repository.load(operation=_authority_operation_for_test), stale)
 
         # The repository read refuses the planted row before the action reaches
         # its own divergence check.
@@ -297,6 +301,7 @@ def test_export_reaches_modelo_100_xml_dictionary_path_before_later_readiness_ga
             modelo="100",
             filing_year=2025,
             period="0A",
+            operation=_authority_operation_for_test,
         )
         out = tmp_path / "modelo-100.xml"
 
@@ -333,6 +338,7 @@ def test_export_refuses_cross_bucket_revision(
         _, calc_rev_id = seed_revision(
             bucket_id=foreign_bucket_id,
             state=CalculationRevisionState.VERIFICADO_COMPLETO,
+            operation=_authority_operation_for_test,
         )
 
         with pytest.raises(ModeloExportCrossBucketRefusedError) as exc_info:
@@ -363,6 +369,7 @@ def test_m303_export_refuses_revision_missing_filing_evidence(
             modelo="303",
             filing_year=2026,
             period="1T",
+            operation=_authority_operation_for_test,
         )
         output = tmp_path / "modelo-303.txt"
 

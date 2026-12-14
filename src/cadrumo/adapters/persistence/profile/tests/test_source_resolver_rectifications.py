@@ -479,7 +479,7 @@ class _CalculationRepository:
     def __init__(self, catalogue: CalculationRevisionCatalogue | Exception) -> None:
         self._catalogue = catalogue
 
-    def load(self, *, operation: PinnedAuthorityOperation | None = None) -> CalculationRevisionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:
         if isinstance(self._catalogue, Exception):
             raise self._catalogue
         return self._catalogue
@@ -525,7 +525,9 @@ def _filed_revision(
     )
 
 
-def test_m349_filed_declarations_are_the_current_filed_revision_of_each_period() -> None:
+def test_m349_filed_declarations_are_the_current_filed_revision_of_each_period(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Drafts, superseded revisions and other modelos state nothing declared; the latest filing of a period does."""
     revisions = (
         _filed_revision(state=CalculationRevisionState.PRESENTADO_SUPERSEDIDO, importe="1.00"),
@@ -538,7 +540,7 @@ def test_m349_filed_declarations_are_the_current_filed_revision_of_each_period()
         repository=_CalculationRepository(
             CalculationRevisionCatalogue(revisions={item.calculation_revision_id: item for item in revisions}),
         ),
-        operation=None,
+        operation=operation,
     )
 
     declarations = reader.load()
@@ -547,11 +549,13 @@ def test_m349_filed_declarations_are_the_current_filed_revision_of_each_period()
     assert declarations[0].rows == (_filed_operator(importe="10000.00"),)
 
 
-def test_m349_filed_declaration_read_failure_is_a_persistence_failure() -> None:
+def test_m349_filed_declaration_read_failure_is_a_persistence_failure(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Unreadable storage must not read as nothing filed."""
     reader = M349FiledDeclarationAdapter(
         repository=_CalculationRepository(CalculationRevisionPersistenceError("unreadable")),
-        operation=None,
+        operation=operation,
     )
 
     with pytest.raises(InvoiceSourcePersistenceError):

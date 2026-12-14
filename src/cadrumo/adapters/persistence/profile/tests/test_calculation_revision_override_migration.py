@@ -236,7 +236,7 @@ def test_migration_rekeys_a_catalogue_through_encrypted_storage(tmp_path: Path) 
 
         assert result is not None
         assert result.changed
-        reloaded = repository.load()
+        reloaded = repository.load(operation=_authority_operation_for_test)
         assert stored.calculation_revision_id not in reloaded
         (migrated,) = tuple(reloaded.values())
         assert dict(migrated.relation_overrides) == {ABSORBING_BINDING_ID: OVERRIDE_VALUE}
@@ -249,7 +249,7 @@ def test_migration_rekeys_a_catalogue_through_encrypted_storage(tmp_path: Path) 
         )
         assert rerun is not None
         assert not rerun.changed
-        assert tuple(repository.load().revisions) == tuple(reloaded.revisions)
+        assert tuple(repository.load(operation=_authority_operation_for_test).revisions) == tuple(reloaded.revisions)
 
 
 def test_one_operation_reads_the_catalogue_for_migration_once(tmp_path: Path) -> None:

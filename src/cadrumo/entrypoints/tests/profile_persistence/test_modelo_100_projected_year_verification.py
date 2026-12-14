@@ -198,7 +198,9 @@ def _verify(tmp_path: Path, filing_year: int) -> _Verified:
                 clock=_CLOCK,
                 operation=operation,
             ).report
-        stored = CalculationRevisionCatalogueRepository().load().get(revision.calculation_revision_id)
+        stored = (
+            CalculationRevisionCatalogueRepository().load(operation=operation).get(revision.calculation_revision_id)
+        )
         stored_reports = tuple(VerificationReportCatalogueRepository().load().reports.values())
     return _Verified(revision=revision, stored=stored, report=report, stored_reports=stored_reports)
 

@@ -280,6 +280,7 @@ def update_manual_transaction(
         ports=ports,
         transaction_id=transaction_id,
         evidence_authority=_evidence_authority,
+        operation=ports.operation,
     )
     prepared = prepare_manual_transaction_update(
         current=current,
@@ -332,6 +333,7 @@ def _manual_update_preconditions(
     ports: LedgerActionPorts,
     transaction_id: str,
     evidence_authority: bool,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[tuple[LedgerRemovalBlocker, ...], bool]:
     if not takes_changes(current.lifecycle_state):
         raise TransactionValidationError(
@@ -355,6 +357,7 @@ def _manual_update_preconditions(
         transaction_ids=transaction_modelo_source_ids(current),
         work_unit_repository=ports.work_unit_repository,
         calculation_repository=ports.calculation_repository,
+        operation=operation,
     )
     # An evidence-only attachment cannot disturb a finalized revision (stable
     # transaction id, unchanged row fingerprint, frozen bundled evidence), so it

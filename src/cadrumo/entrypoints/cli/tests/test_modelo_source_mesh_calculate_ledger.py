@@ -257,7 +257,7 @@ def test_work_calculate_persists_ledger_source_mesh_observations(
             passphrase_callback=lambda: native_profile.passphrase,
             profile_decode_context=operation.profile_decode_context(),
         )
-        persisted = CalculationRevisionCatalogueRepository().load().revisions[revision_id]
+        persisted = CalculationRevisionCatalogueRepository().load(operation=operation).revisions[revision_id]
 
         output_observation, input_observation = _assert_calculated_source_mesh(payload, persisted, sale, purchase)
         observations_result = cli(

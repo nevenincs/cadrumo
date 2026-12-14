@@ -19,6 +19,7 @@ from pathlib import Path
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.hashing import sha256_hex
 from ...domain.buckets.event import BucketEvent, BucketEventType
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.currency.service import eur_at_rate
 from ...domain.modelos.protocols import CalculationRevisionCatalogueRepositoryProtocol
 from ...domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
@@ -166,6 +167,7 @@ def split_transaction(
         calculation_repository=ports.calculation_repository,
         activity_asset_history=ports.activity_asset_history,
         released_asset_id=released_asset_id,
+        operation=ports.operation,
     )
 
     replace_transactions_and_events(
@@ -349,6 +351,7 @@ def _build_split_state(
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol,
     activity_asset_history: ActivityAssetHistoryRepository | None,
     released_asset_id: str | None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[Transaction, tuple[Transaction, ...], BucketEvent, str, tuple[str, ...]]:
     """Build the parent transition, child rows, and split event in memory.
 
@@ -364,6 +367,7 @@ def _build_split_state(
         bucket_id=bucket_id,
         work_unit_repository=work_unit_repository,
         calculation_repository=calculation_repository,
+        operation=operation,
     )
     _reject_split_of_asset_acquisition(
         parent=parent,
@@ -485,6 +489,7 @@ def split_transaction_with_classified_children(
         calculation_repository=ports.calculation_repository,
         activity_asset_history=ports.activity_asset_history,
         released_asset_id=released_asset_id,
+        operation=ports.operation,
     )
 
     classified_children: list[Transaction] = []
@@ -584,6 +589,7 @@ def _reject_split_with_finalized_modelo_blockers(
     bucket_id: str,
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol,
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Refuse the split if any finalized modelo calculation references the parent.
 
@@ -599,6 +605,7 @@ def _reject_split_with_finalized_modelo_blockers(
         transaction_ids=transaction_ids,
         work_unit_repository=work_unit_repository,
         calculation_repository=calculation_repository,
+        operation=operation,
     )
     if blockers:
         raise_finalized_modelo_blocked(
@@ -925,6 +932,7 @@ def merge_transactions(
         child_transaction_ids=child_transaction_ids,
         work_unit_repository=ports.work_unit_repository,
         calculation_repository=ports.calculation_repository,
+        operation=ports.operation,
     )
 
     sorted_child_ids = tuple(sorted(child_transaction_ids))
@@ -998,6 +1006,7 @@ def _reject_merge_with_finalized_modelo_blockers(
     child_transaction_ids: tuple[str, ...],
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol,
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     transaction_ids_under_check = (parent.transaction_id, *child_transaction_ids)
     blocking_pool: list[str] = []
@@ -1009,6 +1018,7 @@ def _reject_merge_with_finalized_modelo_blockers(
         transaction_ids=tuple(blocking_pool),
         work_unit_repository=work_unit_repository,
         calculation_repository=calculation_repository,
+        operation=operation,
     )
     if blockers:
         raise_finalized_modelo_blocked(

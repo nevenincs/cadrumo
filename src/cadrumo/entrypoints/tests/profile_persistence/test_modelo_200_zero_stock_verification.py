@@ -195,7 +195,7 @@ def _import_clean_source_cohort(
         clock=_CLOCK,
         operation=operation,
     )
-    imported_source_revision = ports.calculation_repository.load().get(
+    imported_source_revision = ports.calculation_repository.load(operation=operation).get(
         source_import.filing_record.calculation_revision_id,
     )
     assert imported_source_revision is not None

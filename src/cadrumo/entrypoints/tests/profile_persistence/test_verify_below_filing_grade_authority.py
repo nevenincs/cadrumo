@@ -130,7 +130,9 @@ def test_verifying_a_calculation_grade_revision_reports_the_grade_refusal_as_its
         ).report
 
         revision = (
-            CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID, objects=bucket.objects).load().get(revision_id)
+            CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID, objects=bucket.objects)
+            .load(operation=operation)
+            .get(revision_id)
         )
         reports = VerificationReportCatalogueRepository(bucket_id=_BUCKET_ID, objects=bucket.objects).load().reports
 

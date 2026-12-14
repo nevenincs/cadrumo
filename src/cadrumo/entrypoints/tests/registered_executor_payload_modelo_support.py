@@ -510,7 +510,7 @@ def _modelo_work_revision_snapshot(ctx: PayloadContext) -> PayloadResult:
     revision_id = modelo_operation_test_support.seeded_modelo_calculation_revision(
         ctx.profile_id, operation=ctx.operation
     )
-    revision = CalculationRevisionCatalogueRepository().load().get(revision_id)
+    revision = CalculationRevisionCatalogueRepository().load(operation=ctx.operation).get(revision_id)
     assert revision is not None
     return ctx.request(revision.work_unit_id, {"profile_id": ctx.profile_id, "calculation_revision_id": revision_id})
 
@@ -529,7 +529,7 @@ def _modelo_export_archive_build(ctx: PayloadContext) -> PayloadResult:
     revision_id, _report_id = modelo_operation_test_support.seeded_modelo_verification_report(
         ctx.profile_id, operation=ctx.operation
     )
-    revision = CalculationRevisionCatalogueRepository().load().get(revision_id)
+    revision = CalculationRevisionCatalogueRepository().load(operation=ctx.operation).get(revision_id)
     assert revision is not None
     output_path = (ctx.tmp_path / "export-archive.zip").resolve()
     return ctx.request(
@@ -632,7 +632,7 @@ def _modelo_work_file(ctx: PayloadContext) -> PayloadResult:
     revision_id, report_id = modelo_operation_test_support.seeded_modelo_verification_report(
         ctx.profile_id, operation=ctx.operation
     )
-    revision = CalculationRevisionCatalogueRepository().load().get(revision_id)
+    revision = CalculationRevisionCatalogueRepository().load(operation=ctx.operation).get(revision_id)
     assert revision is not None
     return ctx.request(
         revision.work_unit_id,
@@ -699,7 +699,7 @@ def _modelo_work_verify(ctx: PayloadContext) -> PayloadResult:
     revision_id = modelo_operation_test_support.seeded_modelo_calculation_revision(
         ctx.profile_id, operation=ctx.operation
     )
-    revision = CalculationRevisionCatalogueRepository().load().get(revision_id)
+    revision = CalculationRevisionCatalogueRepository().load(operation=ctx.operation).get(revision_id)
     assert revision is not None
     return ctx.request(
         revision.work_unit_id,
@@ -715,7 +715,7 @@ def _credit_resolution_request(ctx: PayloadContext, **fields: object) -> Payload
     revision_id = modelo_operation_test_support.seeded_modelo_calculation_revision(
         ctx.profile_id, operation=ctx.operation
     )
-    revision = CalculationRevisionCatalogueRepository().load().get(revision_id)
+    revision = CalculationRevisionCatalogueRepository().load(operation=ctx.operation).get(revision_id)
     assert revision is not None
     return ctx.request(
         revision.work_unit_id,

@@ -139,7 +139,8 @@ class Repository:
         self.bucket_id = bucket_id
         self._catalogue = catalogue
 
-    def load(self) -> BaseModel:
+    def load(self, *, operation: PinnedAuthorityOperation) -> BaseModel:
+        del operation
         return self._catalogue
 
 
@@ -408,7 +409,7 @@ def test_missing_receipt_and_cross_profile_catalogues_fail_closed() -> None:
 
 
 def test_projection_refuses_mismatched_coordinates_and_oversized_document(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
 ) -> None:
     _unit, record = source()
     layers = ModeloFilingObservationLayersProjection.from_layers(_observation_layers()).model_copy(
@@ -429,7 +430,7 @@ def test_projection_refuses_mismatched_coordinates_and_oversized_document(
     bundle = filing_record_view_operation_bundle()
     request = ModeloFilingRecordViewRequest(profile_id=PROFILE, filing_record_id=record.filing_record_id)
     with pytest.raises(ProfileAccessRefusedError) as oversized:
-        operation_module.capture(request, bundle)
+        operation_module.capture(request, bundle, operation=operation)
     assert oversized.value.reason is AccessDenialCode.OPERATION_DENIED
 
 

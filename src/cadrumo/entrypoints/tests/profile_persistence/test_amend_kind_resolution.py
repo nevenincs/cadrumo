@@ -231,7 +231,7 @@ def _seed_m303_external_baseline(
         filing_instance_evidence=filing_instance_evidence,
         source_provenance=(),
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(), revision))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision))
 
     baseline_filing = ModeloRecord(
         filing_record_id=filing_id,

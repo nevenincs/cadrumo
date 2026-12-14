@@ -21,6 +21,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from ....adapters.persistence.storage.operator_scope import build_operator_scope_ports
 from ....application.modelo.edit_models import (
     ModeloBindingEditIntentV1,
@@ -115,7 +117,7 @@ def test_a_quarter_whose_source_quarter_still_states_the_figure_names_no_drift(t
 
 @pytest.mark.parametrize("year", _years())
 def test_a_figure_corrected_on_the_source_quarter_blocks_until_the_quarter_is_calculated_again(
-    tmp_path: Path, year: int
+    tmp_path: Path, year: int, *, operation: PinnedAuthorityOperation
 ) -> None:
     with (
         profile_adapter_composition(),

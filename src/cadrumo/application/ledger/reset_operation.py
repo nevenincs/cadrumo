@@ -127,6 +127,7 @@ class LedgerResetExecutor:
                 work_unit_repository=ports.work_unit_repository,
                 calculation_repository=ports.calculation_repository,
                 max_receipt_items=MAX_LEDGER_REMOVAL_RECEIPT_ITEMS,
+                operation=context.authority_operation,
             )
 
         if payload.dry_run:

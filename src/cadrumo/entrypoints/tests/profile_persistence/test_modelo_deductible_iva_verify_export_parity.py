@@ -173,6 +173,7 @@ def _seed(shape: _Revision, *, bucket_id: str, operation: PinnedAuthorityOperati
         filing_instance_evidence=(
             export_m303_filing_evidence(period, operation=operation) if shape.m303_filing_evidence else None
         ),
+        operation=operation,
     )
 
 
@@ -217,7 +218,7 @@ def _verify_and_export(shape: _Revision, expense: Transaction, tmp_path: Path) -
         transactions.save(TransactionCatalogue.from_transactions((expense,)))
         catalogue = transactions.load()
         revisions = CalculationRevisionCatalogueRepository()
-        seeded = revisions.load().get(baseline_id)
+        seeded = revisions.load(operation=operation).get(baseline_id)
         work_unit = WorkUnitCatalogueRepository().load().get(work_unit_id)
         assert seeded is not None
         assert work_unit is not None
@@ -254,7 +255,7 @@ def _verify_and_export(shape: _Revision, expense: Transaction, tmp_path: Path) -
                 ),
             },
         )
-        revisions.save(upsert_calculation_revision(revisions.load(), sealed))
+        revisions.save(upsert_calculation_revision(revisions.load(operation=operation), sealed))
 
         findings = missing_evidence_findings(
             target=sealed,

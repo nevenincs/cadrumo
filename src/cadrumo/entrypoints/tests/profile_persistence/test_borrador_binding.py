@@ -276,7 +276,7 @@ def test_calculate_modelo_revision_consumes_borrador_snapshot_through_applicatio
     assert revision.borrador_snapshot_id == snapshot_id
     assert revision.bindings_sourced_from_borrador == (_ENUM_BINDING,)
     fresh_calculation_repository = CalculationRevisionCatalogueRepository(objects=objects)
-    stored_revision = fresh_calculation_repository.load().get(revision.calculation_revision_id)
+    stored_revision = fresh_calculation_repository.load(operation=operation).get(revision.calculation_revision_id)
     assert stored_revision == revision
     assert stored_revision is not None
     assert stored_revision.borrador_snapshot_id == snapshot_id

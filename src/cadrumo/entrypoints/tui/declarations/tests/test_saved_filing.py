@@ -7,6 +7,8 @@ import asyncio
 import pytest
 from textual.widgets import DataTable, Select, Static
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from .....application.modelo.filing_record_view_operation import ModeloFilingRecordViewRequest, capture
 from .....application.modelo.tests.test_filing_record_view_operation import PROFILE, filing_record_view_operation_bundle
 from .....application.modelo.tests.test_related_filing_projection import related_filing_chain
@@ -19,7 +21,7 @@ from ..saved_filing import SavedFilingScreen
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 
-def _views():
+def _views(operation: PinnedAuthorityOperation):
     unit, records, catalogue = related_filing_chain(branched=False)
     bundle = filing_record_view_operation_bundle(unit=unit, filing_catalogue=catalogue)
     views = {
@@ -28,6 +30,7 @@ def _views():
                 profile_id=PROFILE, filing_record_id=record.filing_record_id, output_language=OutputLanguage.EN
             ),
             bundle,
+            operation=operation,
         )
         for record in records
     }
@@ -35,8 +38,8 @@ def _views():
 
 
 @pytest.mark.asyncio
-async def test_picker_and_links_keep_exact_original_and_corrective_ids() -> None:
-    records, views = _views()
+async def test_picker_and_links_keep_exact_original_and_corrective_ids(*, operation: PinnedAuthorityOperation) -> None:
+    records, views = _views(operation=operation)
     original, first, latest = records
     reads = []
 
@@ -66,8 +69,8 @@ async def test_picker_and_links_keep_exact_original_and_corrective_ids() -> None
 
 
 @pytest.mark.asyncio
-async def test_late_saved_read_cannot_replace_newer_selection() -> None:
-    records, views = _views()
+async def test_late_saved_read_cannot_replace_newer_selection(*, operation: PinnedAuthorityOperation) -> None:
+    records, views = _views(operation=operation)
     original, _first, latest = records
     gate = asyncio.Event()
     started = asyncio.Event()

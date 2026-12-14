@@ -236,7 +236,7 @@ def test_first_activity_2026_m303_calculates_linked_invoices_without_joint_retur
     assert {invoice_id for invoice_id in catalogue_ids if invoice_id in traced} == catalogue_ids
     assert (
         CalculationRevisionCatalogueRepository(objects=secure_objects)
-        .load()
+        .load(operation=operation)
         .get(result.revision.calculation_revision_id)
         == result.revision
     )
@@ -294,7 +294,7 @@ def test_calculation_persists_the_selected_precedence_value_and_its_disagreement
     assert amounts == [Decimal("100.00"), Decimal("120.00")]
     stored = (
         CalculationRevisionCatalogueRepository(objects=secure_objects)
-        .load()
+        .load(operation=operation)
         .get(publication.revision.calculation_revision_id)
     )
     assert stored is not None
@@ -348,7 +348,7 @@ def test_persisted_m303_ledger_revision_verifies_and_exports(
 
     assert report.granted_verificado_completo is True
     assert report.completeness_status is VerificationCompletenessStatus.COMPLETE
-    verified = cr_repo.load().get(revision.calculation_revision_id)
+    verified = cr_repo.load(operation=operation).get(revision.calculation_revision_id)
     assert verified is not None
     assert verified.ledger_filing_snapshot is not None
     assert verified.ledger_filing_evidence is not None
@@ -625,10 +625,10 @@ def test_m390_refuses_zero_reconciliation_when_m303_calculated_but_observations_
     assert sum((computed[p][RESULTADO] for p in QUARTER_ORDER), Decimal("0")) == Decimal("7665.00")
 
     cr_repo = CalculationRevisionCatalogueRepository(objects=secure_objects)
-    before_revision_ids = frozenset(cr_repo.load().revisions)
+    before_revision_ids = frozenset(cr_repo.load(operation=operation).revisions)
     with pytest.raises(ModeloCrossPeriodCleanStateError) as exc_info:
         calculate_m390_annual(secure_objects, operation=operation)
-    after_revision_ids = frozenset(cr_repo.load().revisions)
+    after_revision_ids = frozenset(cr_repo.load(operation=operation).revisions)
 
     assert after_revision_ids == before_revision_ids
     assert isinstance(exc_info.value, CadrumoError)
@@ -642,7 +642,7 @@ def test_m390_refuses_zero_reconciliation_when_m303_calculated_but_observations_
         CalculationRevisionState.BORRADOR: "unverified",
         CalculationRevisionState.VERIFICADO_COMPLETO: "unfiled",
     }
-    catalogue = cr_repo.load()
+    catalogue = cr_repo.load(operation=operation)
     assert context["missing_303_period_standings"] == tuple(
         f"{period}:{standing_of_state[catalogue.revisions[revision_ids[period]].state]}" for period in QUARTER_ORDER
     )
@@ -697,7 +697,7 @@ def test_m390_refusal_names_a_verified_unfiled_quarter_apart_from_unverified_one
             operation=verify_operation,
         ).report
     assert report.granted_verificado_completo is True
-    verified = cr_repo.load().get(first_revision.calculation_revision_id)
+    verified = cr_repo.load(operation=operation).get(first_revision.calculation_revision_id)
     assert verified is not None
     assert verified.state is CalculationRevisionState.VERIFICADO_COMPLETO
 
@@ -732,7 +732,7 @@ def test_m390_refuses_annual_zeros_no_source_or_operator_ever_stated(
     store_profile(secure_objects)
 
     cr_repo = CalculationRevisionCatalogueRepository(objects=secure_objects)
-    before_revision_ids = frozenset(cr_repo.load().revisions)
+    before_revision_ids = frozenset(cr_repo.load(operation=operation).revisions)
     with pytest.raises(ModeloCrossPeriodCleanStateError) as exc_info:
         calculate_m390_annual(
             secure_objects,
@@ -740,7 +740,7 @@ def test_m390_refuses_annual_zeros_no_source_or_operator_ever_stated(
             binding_values={"modelo-390-prorrata-regularizacion-anual": Decimal("0.00")},
         )
 
-    assert frozenset(cr_repo.load().revisions) == before_revision_ids
+    assert frozenset(cr_repo.load(operation=operation).revisions) == before_revision_ids
     context = exc_info.value.context or {}
     assert context["reason"] == "missing_clean_cross_period_303_filings_or_observations"
     assert context["missing_303_periods"] == QUARTER_ORDER

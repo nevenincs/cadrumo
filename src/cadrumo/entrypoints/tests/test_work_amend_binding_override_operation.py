@@ -71,7 +71,9 @@ def _amend(tmp_path: Path, operation: PinnedAuthorityOperation, bindings: dict[s
         revision = (
             None
             if amendment is None
-            else CalculationRevisionCatalogueRepository().load().get(amendment.calculation_revision_id)
+            else CalculationRevisionCatalogueRepository()
+            .load(operation=operation)
+            .get(amendment.calculation_revision_id)
         )
         return observed.projection, amendment, revision
 

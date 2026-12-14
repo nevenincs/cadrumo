@@ -179,7 +179,7 @@ def _seed_verified_m303_revision(
         current_calculation_revision_id=calculation_revision_id,
     )
     work_unit_repository.save(upsert_work_unit(work_unit_repository.load(), work_unit))
-    calculation_repository.save(upsert_calculation_revision(calculation_repository.load(), revision))
+    calculation_repository.save(upsert_calculation_revision(calculation_repository.load(operation=operation), revision))
     return revision, work_unit
 
 
@@ -247,7 +247,7 @@ def test_m303_settlement_creates_prorrata_register_entry_when_none_exists(
         )
 
         entry = prorrata_repository.load().entry_for(2026)
-        filed_revision = calculation_repository.load().get(revision.calculation_revision_id)
+        filed_revision = calculation_repository.load(operation=operation).get(revision.calculation_revision_id)
 
     assert entry is not None
     assert entry.regime == ProrrataRegisterRegime.from_registry("general")

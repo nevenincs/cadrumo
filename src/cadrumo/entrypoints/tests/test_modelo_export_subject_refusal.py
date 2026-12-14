@@ -55,7 +55,9 @@ def test_an_export_addressed_by_its_revision_settles_refused_with_a_door_to_its_
         output = tmp_path / "exports" / "export.txt"
         output.parent.mkdir()
         payload = submission.payload.model_copy(update={"output_path": str(output)})
-        revision = CalculationRevisionCatalogueRepository().load().get(payload.calculation_revision_id)
+        revision = (
+            CalculationRevisionCatalogueRepository().load(operation=operation).get(payload.calculation_revision_id)
+        )
         assert revision is not None
         assert submission.subject_ref == revision.work_unit_id
 

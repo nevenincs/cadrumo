@@ -314,7 +314,7 @@ def test_s08_atribucion_member_profile_source_resolves_m184_rows(
 
 
 def test_s08_atribucion_member_missing_base_refuses_and_never_calculates_a_zero(
-    tmp_path: Path,
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     """A member row missing its assigned base refuses by name; nothing resolves to zero.
 
@@ -383,7 +383,7 @@ def test_s08_atribucion_member_missing_base_refuses_and_never_calculates_a_zero(
 
         # No revision was persisted, so there is no zero-bearing row to read
         # back: the refusal happened before any value was resolved.
-        assert cr_repo.load().for_work_unit(work_unit.work_unit_id) == ()
+        assert cr_repo.load(operation=operation).for_work_unit(work_unit.work_unit_id) == ()
 
     context = refusal.value.context or {}
     # The refusal names the field the way the operator sees it in the profile

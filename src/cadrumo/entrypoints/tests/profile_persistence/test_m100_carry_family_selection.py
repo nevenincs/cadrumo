@@ -18,6 +18,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from ....application.modelo.absence_statement_submission import (
     ModeloAbsenceStatementNothingOpenError,
     prior_carry_absence_submission,
@@ -86,7 +88,7 @@ _PARTIAL_CHOICES: tuple[tuple[AbsenceAttestationFamily, ...], ...] = ((), (CAPIT
 
 @pytest.mark.parametrize("year", renta_years())
 def test_a_choice_that_leaves_an_open_family_out_is_refused_before_staging_naming_it_and_the_doors(
-    tmp_path: Path, year: int
+    tmp_path: Path, year: int, operation: PinnedAuthorityOperation
 ) -> None:
     with (
         profile_adapter_composition(),
@@ -146,7 +148,7 @@ def test_the_preflight_blocks_a_partial_statement_and_passes_a_complete_one(tmp_
             review = preflight_modelo_edit(
                 submission,
                 work_catalogue=renta.ports.work_unit_repository.load(),
-                calculation_catalogue=renta.ports.calculation_repository.load(),
+                calculation_catalogue=renta.ports.calculation_repository.load(operation=renta.operation),
                 tax_id_format=runtime_tax_id_format(authority=renta.operation),
                 prior_carry_bindings=prior_carry_binding_ids(renta.operation, submission),
             )
@@ -195,7 +197,9 @@ def test_exactly_one_open_family_is_stated_without_a_flag_and_a_closed_family_is
 
 
 @pytest.mark.parametrize("year", renta_years())
-def test_a_family_outside_the_carries_is_refused_by_the_family_door_before_staging(tmp_path: Path, year: int) -> None:
+def test_a_family_outside_the_carries_is_refused_by_the_family_door_before_staging(
+    tmp_path: Path, year: int, operation: PinnedAuthorityOperation
+) -> None:
     """The work-income statement is its own door: naming it here states no carry, even beside the carries."""
     work_income = AbsenceAttestationFamily.RENTA_TRABAJO_INCOME_NOT_STATED
     assert work_income not in PRIOR_CARRY_FAMILIES
@@ -224,7 +228,7 @@ def test_a_family_outside_the_carries_is_refused_by_the_family_door_before_stagi
 
 @pytest.mark.parametrize("year", renta_years())
 def test_an_amount_for_a_box_that_is_no_open_carry_of_a_named_family_or_that_is_malformed_is_refused(
-    tmp_path: Path, year: int
+    tmp_path: Path, year: int, operation: PinnedAuthorityOperation
 ) -> None:
     with (
         profile_adapter_composition(),

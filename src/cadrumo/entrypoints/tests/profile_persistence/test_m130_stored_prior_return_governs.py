@@ -25,7 +25,7 @@ from pathlib import Path
 
 import pytest
 
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 
 from ....adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 from ....application.calculations.observations_repository import ObservationSourceKind
@@ -172,7 +172,7 @@ def _carry(form: ModeloWorkForm) -> ModeloFormField:
 
 @pytest.mark.parametrize("year", _years())
 def test_the_stored_return_decides_the_minoracion_over_a_figure_stated_before_it_was_held(
-    tmp_path: Path, year: int
+    tmp_path: Path, year: int, *, operation: PinnedAuthorityOperation
 ) -> None:
     with (
         profile_adapter_composition(),

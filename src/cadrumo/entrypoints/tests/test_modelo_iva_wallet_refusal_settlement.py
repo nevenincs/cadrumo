@@ -62,7 +62,7 @@ def test_a_blocked_wallet_settles_refused_with_no_effect_and_a_saldo_de_iva_door
             operation=operation,
         )
         store_prior_303_compensation(CalculationObservationRepository(), amount=Decimal("450.00"), period="1T")
-        revisions_before = CalculationRevisionCatalogueRepository().load()
+        revisions_before = CalculationRevisionCatalogueRepository().load(operation=operation)
         definition = registry.lookup(_CALCULATE)
         payload = definition.request_type.model_validate(
             {
@@ -76,7 +76,7 @@ def test_a_blocked_wallet_settles_refused_with_no_effect_and_a_saldo_de_iva_door
         _submitted, observed = asyncio.run(
             driver.run(definition_id=_CALCULATE, subject_ref=unit.work_unit_id, payload=payload)
         )
-        revisions_after = CalculationRevisionCatalogueRepository().load()
+        revisions_after = CalculationRevisionCatalogueRepository().load(operation=operation)
         contract = registry.lookup_public_contract(_CALCULATE)
         resolved = asyncio.run(
             driver.services.result.resolve(

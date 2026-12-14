@@ -57,7 +57,7 @@ def test_an_archive_of_an_unchecked_calculation_settles_refused_with_no_effect(
         ),
     ):
         revision_id = modelo_operation_test_support.seeded_modelo_calculation_revision(profile_id, operation=operation)
-        revision = CalculationRevisionCatalogueRepository().load().get(revision_id)
+        revision = CalculationRevisionCatalogueRepository().load(operation=operation).get(revision_id)
         assert revision is not None
         output = tmp_path / "archives" / "archive.zip"
         events_before = BucketEventHistoryRepository().load()

@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.entrypoints.tests.modelo_operator_work_storage import SEEDED_AT, seeded_operator_work
 
 from ...application.calculations.tests.filing_evidence import general_m303_filing_evidence
@@ -179,7 +180,9 @@ def test_the_surface_classifies_every_address_by_what_can_reach_the_engine(
                 }
 
 
-def test_a_carry_binding_override_is_admitted_set_and_removed(tmp_path: Path) -> None:
+def test_a_carry_binding_override_is_admitted_set_and_removed(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     """Modelo 130's prior-payments carry takes an operator override the editor can later withdraw."""
     from ...application.modelo.edit_models import (
         ModeloBindingEditIntentV1,

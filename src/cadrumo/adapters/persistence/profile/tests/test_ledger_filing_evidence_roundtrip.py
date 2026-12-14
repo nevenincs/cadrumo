@@ -188,7 +188,11 @@ def test_ledger_filing_evidence_roundtrips_through_encrypted_revision(
     repository = CalculationRevisionCatalogueRepository(objects=secure_objects)
 
     repository.save(CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}))
-    loaded = CalculationRevisionCatalogueRepository(objects=secure_objects).load().get(original.calculation_revision_id)
+    loaded = (
+        CalculationRevisionCatalogueRepository(objects=secure_objects)
+        .load(operation=operation)
+        .get(original.calculation_revision_id)
+    )
 
     assert loaded is not None
     assert loaded == original
@@ -229,7 +233,7 @@ def test_ledger_evidence_negative_amount_payload_rejected_at_load(
     rewrite_stored_revision_catalogue(secure_objects, tamper)
 
     with pytest.raises(CalculationRevisionPersistenceError) as exc_info:
-        CalculationRevisionCatalogueRepository(objects=secure_objects).load()
+        CalculationRevisionCatalogueRepository(objects=secure_objects).load(operation=operation)
     assert exc_info.value.context == {"reason": "invalid_payload"}
 
 
@@ -250,5 +254,5 @@ def test_ledger_evidence_malformed_identity_payload_rejected_at_load(
     rewrite_stored_revision_catalogue(secure_objects, tamper)
 
     with pytest.raises(CalculationRevisionPersistenceError) as exc_info:
-        CalculationRevisionCatalogueRepository(objects=secure_objects).load()
+        CalculationRevisionCatalogueRepository(objects=secure_objects).load(operation=operation)
     assert exc_info.value.context == {"reason": "invalid_payload"}

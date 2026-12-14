@@ -143,10 +143,15 @@ def isolated_storage(tmp_path: Path) -> Iterator[None]:
 
 
 @pytest.fixture
-def state_projection_dependencies() -> tuple[InMemoryCertificateSecretBackendFactory, StateProjectionReadPorts]:
+def state_projection_dependencies(
+    authority_operation: PinnedAuthorityOperation,
+) -> tuple[InMemoryCertificateSecretBackendFactory, StateProjectionReadPorts]:
     """Compose the application read ports and test certificate capability per test."""
 
-    adapter = StateProjectionPersistenceAdapter(diagnostics_ports=_diagnostics_ports())
+    adapter = StateProjectionPersistenceAdapter(
+        diagnostics_ports=_diagnostics_ports(),
+        operation=authority_operation,
+    )
     return (
         InMemoryCertificateSecretBackendFactory(),
         StateProjectionReadPorts(

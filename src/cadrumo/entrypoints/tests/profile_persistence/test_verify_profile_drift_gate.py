@@ -22,6 +22,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from ....adapters.persistence.profile.inventory import InventoryLedgerRepository
 from ....adapters.persistence.storage.operator_scope import build_operator_scope_ports
 from ....adapters.persistence.storage.tests.profile_capsule_runtime import upsert_test_profile_facts
@@ -192,7 +194,9 @@ def _bound_selectors(work: SeededOperatorWork) -> frozenset[str]:
     )
 
 
-def test_a_descendant_edit_blocks_the_draft_and_calculating_again_clears_it(tmp_path: Path) -> None:
+def test_a_descendant_edit_blocks_the_draft_and_calculating_again_clears_it(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     with _annual_work(tmp_path) as work:
         calculated = work.require_head()
         assert _ELDER in _read_paths(calculated)
@@ -219,7 +223,9 @@ def test_a_descendant_edit_blocks_the_draft_and_calculating_again_clears_it(tmp_
     assert not _with_key(cleared, PROFILE_DRIFT_KEY)
 
 
-def test_an_edit_to_a_fact_the_calculation_did_not_read_does_not_fire(tmp_path: Path) -> None:
+def test_an_edit_to_a_fact_the_calculation_did_not_read_does_not_fire(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     with _annual_work(tmp_path) as work:
         calculated = work.require_head()
         assert _UNREAD not in _read_paths(calculated)
@@ -231,7 +237,9 @@ def test_an_edit_to_a_fact_the_calculation_did_not_read_does_not_fire(tmp_path: 
     assert not _with_key(findings, PROFILE_DRIFT_KEY)
 
 
-def test_an_edit_that_reaches_the_casillas_only_through_a_derived_selector_fires(tmp_path: Path) -> None:
+def test_an_edit_that_reaches_the_casillas_only_through_a_derived_selector_fires(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     with _annual_work(tmp_path) as work:
         calculated = work.require_head()
         # No binding names the descendant's date: only the Art. 58 derivation reads it.
@@ -319,7 +327,7 @@ def test_export_refuses_a_verified_revision_whose_read_facts_were_edited(tmp_pat
     assert _ELDER not in words
 
 
-def test_an_edit_to_a_fact_only_the_ledger_reads_fires(tmp_path: Path) -> None:
+def test_an_edit_to_a_fact_only_the_ledger_reads_fires(tmp_path: Path, *, operation: PinnedAuthorityOperation) -> None:
     with _annual_work(tmp_path) as work:
         calculated = work.require_head()
         # The profile resolver neither binds nor reads it; the calculation's ledger source does.

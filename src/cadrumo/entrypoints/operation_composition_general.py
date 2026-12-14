@@ -109,7 +109,9 @@ def compose_auth_read_operation(inputs: OperationCompositionInputs) -> Operation
     from .auth_read_composition import compose_auth_read_ports
 
     del inputs
-    definition = build_auth_read_definition(compose_auth_read_ports)
+    definition = build_auth_read_definition(
+        lambda profile_id, operation: compose_auth_read_ports(profile_id, operation=operation)
+    )
     return built((definition,), (build_auth_read_registration(definition),))
 
 

@@ -55,7 +55,7 @@ from cadrumo.application.modelo.work_lifecycle_ports import WorkLifecyclePorts
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
 from cadrumo.core.casilla_id import validated_casilla_id
 from cadrumo.core.period import Period
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import RegistryModeloObservation
 from cadrumo.domain.calculations.registry.schema_formula import FormulaExpression
 from cadrumo.domain.calculations.registry.tests.authored_editions import newest_authored_edition
@@ -343,27 +343,27 @@ def test_editing_the_held_invoice_blocks_the_draft(draft: _Draft, operation: Gov
     assert report.granted_verificado_completo is False
 
 
-def test_an_edit_keeping_its_identity_blocks_the_draft(draft: _Draft) -> None:
+def test_an_edit_keeping_its_identity_blocks_the_draft(draft: _Draft, operation: PinnedAuthorityOperation) -> None:
     revision = _calculate(draft)
 
     update_catalogue_invoice(
         bucket_id=_BUCKET,
         invoice_id=draft.invoice.invoice_id,
         patch=CatalogueInvoicePatch(operation_date=date(_YEAR, 2, 20)),
-        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET),
+        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
         occurred_at=_later(),
     )
 
     assert _drift_counts(_verify(draft, revision)) == (1, 0, 0)
 
 
-def test_deleting_the_held_invoice_blocks_the_draft(draft: _Draft) -> None:
+def test_deleting_the_held_invoice_blocks_the_draft(draft: _Draft, operation: PinnedAuthorityOperation) -> None:
     revision = _calculate(draft)
 
     remove_catalogue_invoice(
         bucket_id=_BUCKET,
         invoice_id=draft.invoice.invoice_id,
-        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET),
+        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
     )
 
     report = _verify(draft, revision)
@@ -405,7 +405,7 @@ def test_under_cash_an_unpaid_invoice_is_out_of_scope(cash_draft: _Draft, operat
 
 
 def _as_stored_by_the_previous_build(
-    draft: _Draft, revision: CalculationRevision, *rows: Invoice, version: int = 1
+    draft: _Draft, revision: CalculationRevision, *rows: Invoice, version: int = 1, operation: PinnedAuthorityOperation
 ) -> CalculationRevision:
     """Store the draft as an older version left it, with that version's digests of the rows given."""
     fingerprints = tuple(
@@ -424,8 +424,8 @@ def _as_stored_by_the_previous_build(
             )
         }
     )
-    draft.calculations.save(upsert_calculation_revision(draft.calculations.load(), old))
-    stored = draft.calculations.load().get(old.calculation_revision_id)
+    draft.calculations.save(upsert_calculation_revision(draft.calculations.load(operation=operation), old))
+    stored = draft.calculations.load(operation=operation).get(old.calculation_revision_id)
     assert stored is not None
     assert stored.invoice_fingerprint == old.invoice_fingerprint
     return stored
@@ -441,7 +441,7 @@ def _requires_recalculating(report: VerificationReport) -> None:
 
 def test_a_stored_version_one_draft_stays_readable_and_must_be_calculated_again(draft: _Draft, operation: GovernedFactSource) -> None:
     """Its scope leaves out what the figures rest on, so it cannot prove it is current, whether or not anything moved."""
-    stored = _as_stored_by_the_previous_build(draft, _calculate(draft))
+    stored = _as_stored_by_the_previous_build(draft, _calculate(draft), operation=operation)
     assert stored.invoice_fingerprint is not None
 
     _requires_recalculating(_verify(draft, stored))
@@ -449,9 +449,9 @@ def test_a_stored_version_one_draft_stays_readable_and_must_be_calculated_again(
     _requires_recalculating(_verify(draft, stored))
 
 
-def test_a_narrower_scope_never_binds_a_cash_draft(cash_draft: _Draft) -> None:
+def test_a_narrower_scope_never_binds_a_cash_draft(cash_draft: _Draft, operation: PinnedAuthorityOperation) -> None:
     """Under cash no invoice enters by accrual and no correction nets, so version 1 misses nothing."""
-    stored = _as_stored_by_the_previous_build(cash_draft, _calculate(cash_draft))
+    stored = _as_stored_by_the_previous_build(cash_draft, _calculate(cash_draft), operation=operation)
     assert not [f for f in _verify(cash_draft, stored).findings if f.message_locale_key == _NARROWER_KEY]
 
 
@@ -502,9 +502,11 @@ def test_an_oss_draft_of_an_older_version_is_narrower_under_any_criterion(tmp_pa
         assert _narrower(drafted, current, criterion=criterion, regime=regime) is False
 
 
-def test_recalculating_a_version_one_draft_moves_it_to_the_wider_scope(draft: _Draft) -> None:
+def test_recalculating_a_version_one_draft_moves_it_to_the_wider_scope(
+    draft: _Draft, operation: PinnedAuthorityOperation
+) -> None:
     revision = _calculate(draft)
-    stored = _as_stored_by_the_previous_build(draft, revision)
+    stored = _as_stored_by_the_previous_build(draft, revision, operation=operation)
 
     repinned = _calculate(draft)
 
@@ -597,7 +599,7 @@ def test_under_cash_an_unpaid_received_invoice_is_out_of_scope(cash_draft: _Draf
 
 def test_a_draft_captured_before_the_expense_scope_must_be_calculated_again(draft: _Draft, operation: GovernedFactSource) -> None:
     """A version 2 draft cannot see a received invoice that entered its window, so it cannot prove it is current."""
-    stored = _as_stored_by_the_previous_build(draft, _calculate(draft), draft.invoice, version=2)
+    stored = _as_stored_by_the_previous_build(draft, _calculate(draft), draft.invoice, version=2, operation=operation)
 
     draft.invoices.save(build_invoice_catalogue((draft.invoice, _received_unpaid(authority=operation))))
     _requires_recalculating(_verify(draft, stored))

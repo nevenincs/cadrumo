@@ -173,6 +173,7 @@ def test_a_file_exported_for_real_reaches_the_header_through_the_installed_workb
             input_values_by_casilla_id=dict(_INPUTS),
             binding_overrides=dict(_ZERO_PRIOR_BINDINGS),
             casilla_values={_RESULT_BOX: Decimal("-50.00")},
+            operation=operation,
         )
 
         def advance(catalogue: WorkUnitCatalogue) -> WorkUnitCatalogue:

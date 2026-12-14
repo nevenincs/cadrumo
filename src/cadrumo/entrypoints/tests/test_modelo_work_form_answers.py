@@ -21,6 +21,7 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.entrypoints.tests.modelo_operator_work_storage import SeededOperatorWork, seeded_operator_work
 
 from ...application.modelo.edit_models import (
@@ -103,7 +104,9 @@ def _intent(field: ModeloFormField, value: str) -> ModeloBindingEditIntentV1:
     )
 
 
-def test_the_quarter_serves_the_answer_box_13_was_worked_out_without_as_an_editable_field(tmp_path: Path) -> None:
+def test_the_quarter_serves_the_answer_box_13_was_worked_out_without_as_an_editable_field(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     with _bare_quarter(tmp_path) as quarter:
         form = _form(quarter)
 

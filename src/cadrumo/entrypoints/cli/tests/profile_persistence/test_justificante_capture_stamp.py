@@ -141,7 +141,9 @@ def _current_filing(*, filing_year: int = _FIXTURE_YEAR, period: str = "1T"):
     )
 
 
-def test_a_receipt_without_comparable_totals_does_not_confirm_a_pending_filing() -> None:
+def test_a_receipt_without_comparable_totals_does_not_confirm_a_pending_filing(
+    *, operation: PinnedAuthorityOperation
+) -> None:
     """A receipt alone is not proof that the pending local filing is what AEAT holds.
 
     The pending filing's saved calculation holds no result casilla, so the
@@ -149,7 +151,9 @@ def test_a_receipt_without_comparable_totals_does_not_confirm_a_pending_filing()
     pending filing stays unconfirmed, and the reconciliation is recorded.
     """
     work_unit_id = seed_work_unit(modelo="130", filing_year=_FIXTURE_YEAR, period="1T")
-    seed_unverified_filing(work_unit_id=work_unit_id, modelo="130", filing_year=_FIXTURE_YEAR, period="1T")
+    seed_unverified_filing(
+        work_unit_id=work_unit_id, modelo="130", filing_year=_FIXTURE_YEAR, period="1T", operation=operation
+    )
     snapshot = persist_capture(
         pdf_bytes=MODELO_130_FIXTURE.read_bytes(),
         modelo=Modelo("130").value,
@@ -186,7 +190,9 @@ def test_a_receipt_without_comparable_totals_does_not_confirm_a_pending_filing()
     ]
 
 
-def test_stamp_keeps_existing_matching_aeat_evidence_without_rewriting_event() -> None:
+def test_stamp_keeps_existing_matching_aeat_evidence_without_rewriting_event(
+    *, operation: PinnedAuthorityOperation
+) -> None:
     """An incomparable repeated receipt preserves prior evidence and registers metadata."""
     work_unit_id = seed_work_unit(modelo="130", filing_year=_FIXTURE_YEAR, period="1T")
     existing = seed_unverified_filing(
@@ -200,6 +206,7 @@ def test_stamp_keeps_existing_matching_aeat_evidence_without_rewriting_event() -
             reference_id="ABCD1234EFGH5678",
             imported_at=datetime(_FIXTURE_YEAR, 4, 18, 9, 30, tzinfo=UTC),
         ),
+        operation=operation,
     )
     snapshot = persist_capture(
         pdf_bytes=MODELO_130_FIXTURE.read_bytes(),
@@ -238,7 +245,7 @@ def test_stamp_keeps_existing_matching_aeat_evidence_without_rewriting_event() -
     assert events == ()
 
 
-def test_stamp_refuses_to_overwrite_existing_different_aeat_evidence() -> None:
+def test_stamp_refuses_to_overwrite_existing_different_aeat_evidence(*, operation: PinnedAuthorityOperation) -> None:
     """Direct live capture must not replace a different official evidence reference."""
     work_unit_id = seed_work_unit(modelo="130", filing_year=_FIXTURE_YEAR, period="1T")
     seed_unverified_filing(
@@ -252,6 +259,7 @@ def test_stamp_refuses_to_overwrite_existing_different_aeat_evidence() -> None:
             reference_id="DIFFERENTCSV12345",
             imported_at=datetime(_FIXTURE_YEAR, 4, 18, 9, 30, tzinfo=UTC),
         ),
+        operation=operation,
     )
     snapshot = persist_capture(
         pdf_bytes=MODELO_130_FIXTURE.read_bytes(),
@@ -288,10 +296,12 @@ def test_stamp_refuses_to_overwrite_existing_different_aeat_evidence() -> None:
     assert filing.external_evidence.reference_id == "DIFFERENTCSV12345"
 
 
-def test_stamp_refuses_when_snapshot_csv_disagrees_with_parsed_receipt() -> None:
+def test_stamp_refuses_when_snapshot_csv_disagrees_with_parsed_receipt(*, operation: PinnedAuthorityOperation) -> None:
     """Snapshot metadata cannot replace the CSV parsed from the official receipt bytes."""
     work_unit_id = seed_work_unit(modelo="130", filing_year=_FIXTURE_YEAR, period="1T")
-    seed_unverified_filing(work_unit_id=work_unit_id, modelo="130", filing_year=_FIXTURE_YEAR, period="1T")
+    seed_unverified_filing(
+        work_unit_id=work_unit_id, modelo="130", filing_year=_FIXTURE_YEAR, period="1T", operation=operation
+    )
     snapshot = persist_capture(
         pdf_bytes=MODELO_130_FIXTURE.read_bytes(),
         modelo=Modelo("130").value,
@@ -327,7 +337,9 @@ def test_stamp_refuses_when_snapshot_csv_disagrees_with_parsed_receipt() -> None
     assert filing.aeat_accepted is False
 
 
-def test_a_capture_whose_expediente_is_not_the_receipt_presentation_id_reaches_reconciliation() -> None:
+def test_a_capture_whose_expediente_is_not_the_receipt_presentation_id_reaches_reconciliation(
+    *, operation: PinnedAuthorityOperation
+) -> None:
     """A divergent register expediente id is not a receipt mismatch; the csv is the axis.
 
     The expediente id and the receipt's Número de justificante are different
@@ -336,7 +348,9 @@ def test_a_capture_whose_expediente_is_not_the_receipt_presentation_id_reaches_r
     expediente it was given.
     """
     work_unit_id = seed_work_unit(modelo="130", filing_year=_FIXTURE_YEAR, period="1T")
-    seed_unverified_filing(work_unit_id=work_unit_id, modelo="130", filing_year=_FIXTURE_YEAR, period="1T")
+    seed_unverified_filing(
+        work_unit_id=work_unit_id, modelo="130", filing_year=_FIXTURE_YEAR, period="1T", operation=operation
+    )
     captured = persist_capture(
         pdf_bytes=MODELO_130_FIXTURE.read_bytes(),
         modelo=Modelo("130").value,
@@ -368,7 +382,9 @@ def test_a_capture_whose_expediente_is_not_the_receipt_presentation_id_reaches_r
     assert [event.payload["aeat_expediente_id"] for event in events] == ["13020260410DIFFERENTIDENT"]
 
 
-def test_the_capture_entry_carries_the_receipts_own_presentation_instant() -> None:
+def test_the_capture_entry_carries_the_receipts_own_presentation_instant(
+    *, operation: PinnedAuthorityOperation
+) -> None:
     """The register entry says when AEAT stamped the receipt.
 
     The entry used to carry identifiers only, so a chain entry built from a
@@ -379,7 +395,9 @@ def test_the_capture_entry_carries_the_receipts_own_presentation_instant() -> No
     receipt = parse_justificante_bytes(MODELO_130_FIXTURE.read_bytes())
     assert receipt.presented_at.tzinfo is None, "the receipt still prints an offset-free wall clock"
     work_unit_id = seed_work_unit(modelo="130", filing_year=_FIXTURE_YEAR, period="1T")
-    seed_unverified_filing(work_unit_id=work_unit_id, modelo="130", filing_year=_FIXTURE_YEAR, period="1T")
+    seed_unverified_filing(
+        work_unit_id=work_unit_id, modelo="130", filing_year=_FIXTURE_YEAR, period="1T", operation=operation
+    )
     snapshot = persist_capture(
         pdf_bytes=MODELO_130_FIXTURE.read_bytes(),
         modelo=Modelo("130").value,
@@ -406,10 +424,12 @@ def test_the_capture_entry_carries_the_receipts_own_presentation_instant() -> No
     assert presented_at.astimezone(MADRID_TZ).replace(tzinfo=None) == receipt.presented_at
 
 
-def test_stamp_refuses_when_parsed_receipt_does_not_match_filing_modelo() -> None:
+def test_stamp_refuses_when_parsed_receipt_does_not_match_filing_modelo(*, operation: PinnedAuthorityOperation) -> None:
     """A capture cannot stamp a filing when the parsed receipt targets another modelo."""
     work_unit_id = seed_work_unit(modelo="303", filing_year=_FIXTURE_YEAR, period="1T")
-    seed_unverified_filing(work_unit_id=work_unit_id, modelo="303", filing_year=_FIXTURE_YEAR, period="1T")
+    seed_unverified_filing(
+        work_unit_id=work_unit_id, modelo="303", filing_year=_FIXTURE_YEAR, period="1T", operation=operation
+    )
     snapshot = persist_capture(
         pdf_bytes=MODELO_130_FIXTURE.read_bytes(),
         modelo="303",
@@ -444,10 +464,12 @@ def test_stamp_refuses_when_parsed_receipt_does_not_match_filing_modelo() -> Non
     assert filing.aeat_accepted is False
 
 
-def test_stamp_refuses_non_active_live_capture_snapshot() -> None:
+def test_stamp_refuses_non_active_live_capture_snapshot(*, operation: PinnedAuthorityOperation) -> None:
     """Only the current ACTIVE live capture may become filing evidence."""
     work_unit_id = seed_work_unit(modelo="130", filing_year=_FIXTURE_YEAR, period="1T")
-    seed_unverified_filing(work_unit_id=work_unit_id, modelo="130", filing_year=_FIXTURE_YEAR, period="1T")
+    seed_unverified_filing(
+        work_unit_id=work_unit_id, modelo="130", filing_year=_FIXTURE_YEAR, period="1T", operation=operation
+    )
     active_snapshot = persist_capture(
         pdf_bytes=MODELO_130_FIXTURE.read_bytes(),
         modelo=Modelo("130").value,
@@ -488,10 +510,12 @@ def test_stamp_refuses_non_active_live_capture_snapshot() -> None:
     assert filing.aeat_accepted is False
 
 
-def test_stamp_refuses_when_parsed_receipt_does_not_match_filing_year() -> None:
+def test_stamp_refuses_when_parsed_receipt_does_not_match_filing_year(*, operation: PinnedAuthorityOperation) -> None:
     """A capture cannot stamp a filing when the parsed receipt targets another year."""
     work_unit_id = seed_work_unit(modelo="130", filing_year=_OTHER_YEAR, period="1T")
-    seed_unverified_filing(work_unit_id=work_unit_id, modelo="130", filing_year=_OTHER_YEAR, period="1T")
+    seed_unverified_filing(
+        work_unit_id=work_unit_id, modelo="130", filing_year=_OTHER_YEAR, period="1T", operation=operation
+    )
     snapshot = persist_capture(
         pdf_bytes=MODELO_130_FIXTURE.read_bytes(),
         modelo=Modelo("130").value,
@@ -526,10 +550,12 @@ def test_stamp_refuses_when_parsed_receipt_does_not_match_filing_year() -> None:
     assert filing.aeat_accepted is False
 
 
-def test_stamp_refuses_when_parsed_receipt_does_not_match_filing_period() -> None:
+def test_stamp_refuses_when_parsed_receipt_does_not_match_filing_period(*, operation: PinnedAuthorityOperation) -> None:
     """A capture cannot stamp a filing when the parsed receipt targets another period."""
     work_unit_id = seed_work_unit(modelo="130", filing_year=_FIXTURE_YEAR, period="2T")
-    seed_unverified_filing(work_unit_id=work_unit_id, modelo="130", filing_year=_FIXTURE_YEAR, period="2T")
+    seed_unverified_filing(
+        work_unit_id=work_unit_id, modelo="130", filing_year=_FIXTURE_YEAR, period="2T", operation=operation
+    )
     snapshot = persist_capture(
         pdf_bytes=MODELO_130_FIXTURE.read_bytes(),
         modelo=Modelo("130").value,
@@ -564,13 +590,17 @@ def test_stamp_refuses_when_parsed_receipt_does_not_match_filing_period() -> Non
     assert filing.aeat_accepted is False
 
 
-def test_stamp_refuses_when_parsed_receipt_does_not_match_profile_tax_id() -> None:
+def test_stamp_refuses_when_parsed_receipt_does_not_match_profile_tax_id(
+    *, operation: PinnedAuthorityOperation
+) -> None:
     """A live-captured receipt cannot stamp a filing for a different taxpayer profile."""
     set_active_test_profile_facts(
         (UserProfileFact(path="identity.tax_id", value="12345678Z"),),
     )
     work_unit_id = seed_work_unit(modelo="130", filing_year=_FIXTURE_YEAR, period="1T")
-    seed_unverified_filing(work_unit_id=work_unit_id, modelo="130", filing_year=_FIXTURE_YEAR, period="1T")
+    seed_unverified_filing(
+        work_unit_id=work_unit_id, modelo="130", filing_year=_FIXTURE_YEAR, period="1T", operation=operation
+    )
     snapshot = persist_capture(
         pdf_bytes=MODELO_130_FIXTURE.read_bytes(),
         modelo=Modelo("130").value,
@@ -627,7 +657,9 @@ def test_stamp_refuses_when_no_current_filing_exists() -> None:
         )
 
 
-def test_a_reconciling_capture_confirms_the_chain_and_keeps_the_presentation_instant() -> None:
+def test_a_reconciling_capture_confirms_the_chain_and_keeps_the_presentation_instant(
+    *, operation: PinnedAuthorityOperation
+) -> None:
     """A receipt whose total reconciles confirms the filing and dates it.
 
     Every other case in this module ends in a refusal, so nothing here used to
@@ -654,6 +686,7 @@ def test_a_reconciling_capture_confirms_the_chain_and_keeps_the_presentation_ins
         filing_year=_FIXTURE_YEAR,
         period="1T",
         casilla_values={target: printed_total},
+        operation=operation,
     )
     snapshot = persist_capture(
         pdf_bytes=MODELO_111_RECEIPT_FIXTURE.read_bytes(),

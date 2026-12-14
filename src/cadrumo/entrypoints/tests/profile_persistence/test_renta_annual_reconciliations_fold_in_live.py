@@ -700,7 +700,7 @@ def _seed_and_file_m111_1t(
     work_units = wu_repo.load()
     work_unit = work_units.get(result.revision.work_unit_id)
     assert work_unit is not None
-    verified_revision = cr_repo.load().get(result.revision.calculation_revision_id)
+    verified_revision = cr_repo.load(operation=operation).get(result.revision.calculation_revision_id)
     assert verified_revision is not None
     filing_repository = ModeloRecordCatalogueRepository(objects=secure_objects, bucket_id=_BUCKET_ID)
     _, filing_baseline_revision_id = filing_repository.load_revisioned()

@@ -102,7 +102,7 @@ def _persist_pre_withdrawal_revisions(
     folded = _stored_before_withdrawal(current, binding_overrides={_WITHDRAWN_FOLD: _FOLDED_ESTIMATE})
     overridden = _stored_before_withdrawal(current, relation_overrides={_RETIRED_RELATION_ID: _FOLDED_ESTIMATE})
     repository = CalculationRevisionCatalogueRepository(objects=objects)
-    stored = repository.load()
+    stored = repository.load(operation=operation)
     repository.save(
         CalculationRevisionCatalogue(
             revisions={

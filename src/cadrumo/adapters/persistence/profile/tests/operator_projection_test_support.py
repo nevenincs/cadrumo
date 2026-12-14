@@ -77,7 +77,7 @@ class _EmptySessionFailureClassifier(DiagnosticSessionFailureClassifier):
         return False
 
 
-def state_projection_read_ports() -> StateProjectionReadPorts:
+def state_projection_read_ports(*, operation: PinnedAuthorityOperation) -> StateProjectionReadPorts:
     """Compose the persistence-backed projection read ports used by auth tests."""
 
     adapter = StateProjectionPersistenceAdapter(
@@ -86,6 +86,7 @@ def state_projection_read_ports() -> StateProjectionReadPorts:
             session_failure_classifier=_EmptySessionFailureClassifier(),
             stored_state_corruption_classifier=stored_record_corrupt,
         ),
+        operation=operation,
     )
     return StateProjectionReadPorts(
         workspace=adapter,
@@ -142,7 +143,7 @@ def inspect_operator_auth(
             certificate_secret_backend_factory=_certificate_factory(certificate_secret_backend_factory),
             operator_probe_ports=operator_probe_ports,
             operator_scope_ports=operator_scope_ports,
-            read_ports=read_ports if read_ports is not None else state_projection_read_ports(),
+            read_ports=read_ports if read_ports is not None else state_projection_read_ports(operation=operation),
             operation=operation,
         )
 
@@ -164,7 +165,7 @@ def test_operator_auth(
             certificate_secret_backend_factory=_certificate_factory(certificate_secret_backend_factory),
             operator_probe_ports=operator_probe_ports,
             operator_scope_ports=operator_scope_ports,
-            read_ports=read_ports if read_ports is not None else state_projection_read_ports(),
+            read_ports=read_ports if read_ports is not None else state_projection_read_ports(operation=operation),
             operation=operation,
             settings=settings,
         )
@@ -187,7 +188,7 @@ def build_live_auth_preflight_report(
             certificate_secret_backend_factory=_certificate_factory(certificate_secret_backend_factory),
             operator_probe_ports=operator_probe_ports,
             operator_scope_ports=operator_scope_ports,
-            read_ports=read_ports if read_ports is not None else state_projection_read_ports(),
+            read_ports=read_ports if read_ports is not None else state_projection_read_ports(operation=operation),
             operation=operation,
             settings=settings,
         )
@@ -215,7 +216,7 @@ def build_operator_state_projection(
             certificate_secret_backend_factory=certificate_secret_backend_factory,
             operator_probe_ports=operator_probe_ports,
             operator_scope_ports=operator_scope_ports,
-            read_ports=read_ports if read_ports is not None else state_projection_read_ports(),
+            read_ports=read_ports if read_ports is not None else state_projection_read_ports(operation=operation),
             operation=operation,
             state=state,
             auth_snapshot=auth_snapshot,

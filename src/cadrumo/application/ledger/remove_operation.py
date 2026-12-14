@@ -128,6 +128,7 @@ class LedgerRemoveExecutor:
                 invoice_repository=ports.invoice_repository,
                 work_unit_repository=ports.work_unit_repository,
                 calculation_repository=ports.calculation_repository,
+                operation=context.authority_operation,
             )
 
         if payload.dry_run:

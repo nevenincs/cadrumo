@@ -166,6 +166,7 @@ def _persist_390_draft(
     *,
     work_unit_repository: WorkUnitCatalogueRepository,
     calculation_repository: CalculationRevisionCatalogueRepository,
+    operation: PinnedAuthorityOperation,
 ) -> str:
     work_unit_id = derive_work_unit_id(
         bucket_id=_BUCKET_ID,
@@ -219,7 +220,7 @@ def _persist_390_draft(
     # The seeded revision stands in for a calculation, which makes it the work unit's current one.
     work_unit = work_unit.model_copy(update={"current_calculation_revision_id": revision_id})
     work_unit_repository.save(upsert_work_unit(work_unit_repository.load(), work_unit))
-    calculation_repository.save(upsert_calculation_revision(calculation_repository.load(), revision))
+    calculation_repository.save(upsert_calculation_revision(calculation_repository.load(operation=operation), revision))
     return revision_id
 
 
@@ -376,6 +377,7 @@ def _seed_303_cross_period_sources(
                 evidence_reference_id=evidence_reference_id,
                 calculation_repository=calculation_repository,
                 filing_repository=filing_repository,
+                operation=operation,
             )
         else:
             import_external_filing_evidence(
@@ -433,6 +435,7 @@ def _seed_source_filing_record_without_import_flow(
     evidence_reference_id: str,
     calculation_repository: CalculationRevisionCatalogueRepository,
     filing_repository: ModeloRecordCatalogueRepository,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     revision_id = derive_calculation_revision_id(
         work_unit_id=work_unit.work_unit_id,
@@ -442,7 +445,7 @@ def _seed_source_filing_record_without_import_flow(
         filing_instance_evidence=None,
         source_provenance=(),
     )
-    revisions = calculation_repository.load()
+    revisions = calculation_repository.load(operation=operation)
     calculation_repository.save(
         upsert_calculation_revision(
             revisions,
@@ -557,15 +560,14 @@ def test_cross_period_clean_state_blockers_remain_factual_without_recovery_prose
 
 
 def test_verify_modelo_390_persists_cross_period_clean_state_blockers_when_prior_filings_are_missing(
-    tmp_path: Path,
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         _store_ready_profile_record()
         objects = profile.repository
         work_units, calculations, filings, reports, observations, events = _fixture_repositories(objects)
         revision_id = _persist_390_draft(
-            work_unit_repository=work_units,
-            calculation_repository=calculations,
+            work_unit_repository=work_units, calculation_repository=calculations, operation=operation
         )
 
         report = _verify_with_fixture_repositories(
@@ -612,8 +614,7 @@ def test_verify_modelo_390_refuses_csv_register_prior_filing_without_justificant
             operation=operation,
         )
         revision_id = _persist_390_draft(
-            work_unit_repository=work_units,
-            calculation_repository=calculations,
+            work_unit_repository=work_units, calculation_repository=calculations, operation=operation
         )
 
         report = _verify_with_fixture_repositories(
@@ -638,7 +639,9 @@ def test_verify_modelo_390_refuses_csv_register_prior_filing_without_justificant
     )
 
 
-def test_verify_fails_closed_when_profile_records_no_activity_start_date(tmp_path: Path) -> None:
+def test_verify_fails_closed_when_profile_records_no_activity_start_date(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """With no activity-start date and missing priors, the gate fails closed.
 
     A profile that records no ``activity_start_date`` cannot decide whether a
@@ -656,8 +659,7 @@ def test_verify_fails_closed_when_profile_records_no_activity_start_date(tmp_pat
         objects = profile.repository
         work_units, calculations, filings, reports, observations, events = _fixture_repositories(objects)
         revision_id = _persist_390_draft(
-            work_unit_repository=work_units,
-            calculation_repository=calculations,
+            work_unit_repository=work_units, calculation_repository=calculations, operation=operation
         )
 
         report = _verify_with_fixture_repositories(
@@ -718,7 +720,7 @@ def _seed_303_first_quarter(
     verified = state is CalculationRevisionState.VERIFICADO_COMPLETO
     repositories.calculations.save(
         upsert_calculation_revision(
-            repositories.calculations.load(),
+            repositories.calculations.load(operation=operation),
             CalculationRevision(
                 calculation_revision_id=revision_id,
                 work_unit_id=unit.work_unit_id,
@@ -768,9 +770,15 @@ def _filing_door(
     return verdict, {item.argument_name: item.value for item in verdict.argument_bindings}
 
 
-def _seeded_390(objects: SecureObjectRepository) -> tuple[_FixtureRepositories, int]:
+def _seeded_390(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> tuple[_FixtureRepositories, int]:
     repositories = _fixture_repositories(objects)
-    _persist_390_draft(work_unit_repository=repositories.work_units, calculation_repository=repositories.calculations)
+    _persist_390_draft(
+        work_unit_repository=repositories.work_units,
+        calculation_repository=repositories.calculations,
+        operation=operation,
+    )
     (target,) = repositories.work_units.load().values()
     return repositories, target.filing_year
 
@@ -780,7 +788,7 @@ def test_filing_a_390_whose_first_quarter_303_does_not_exist_offers_to_create_it
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         _store_ready_profile_record()
-        repositories, filing_year = _seeded_390(profile.repository)
+        repositories, filing_year = _seeded_390(profile.repository, operation=operation)
 
         verdict, bound = _filing_door(repositories, operation=operation)
 
@@ -806,7 +814,7 @@ def test_filing_a_390_moves_its_first_quarter_303_on_by_where_it_stands(
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         _store_ready_profile_record()
-        repositories, filing_year = _seeded_390(profile.repository)
+        repositories, filing_year = _seeded_390(profile.repository, operation=operation)
         first_quarter = _seed_303_first_quarter(repositories, filing_year=filing_year, state=state, operation=operation)
 
         verdict, bound = _filing_door(repositories, operation=operation)
@@ -822,7 +830,7 @@ def test_filing_a_390_whose_filed_first_quarter_lacks_its_aeat_record_captures_i
     """A 303 filed on a CSV register entry with no justificante is settled by capturing it, not by redoing it."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         _store_ready_profile_record()
-        repositories, filing_year = _seeded_390(profile.repository)
+        repositories, filing_year = _seeded_390(profile.repository, operation=operation)
         _seed_303_cross_period_sources(
             work_unit_repository=repositories.work_units,
             calculation_repository=repositories.calculations,

@@ -136,10 +136,12 @@ def _file(revision_id: CalculationRevisionId, *, clock: datetime, operation: Pin
     )
 
 
-def _reload(bucket: _Bucket) -> _Catalogues:
+def _reload(bucket: _Bucket, operation: PinnedAuthorityOperation) -> _Catalogues:
     """Load every catalogue from storage; a record its own loader rejects raises here."""
     return _Catalogues(
-        revisions=CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID, objects=bucket.objects).load(),
+        revisions=CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID, objects=bucket.objects).load(
+            operation=operation
+        ),
         reports=VerificationReportCatalogueRepository(bucket_id=_BUCKET_ID, objects=bucket.objects).load(),
         work_units=WorkUnitCatalogueRepository(objects=bucket.objects).load(),
         records=ModeloRecordCatalogueRepository(bucket_id=_BUCKET_ID, objects=bucket.objects).load(),
@@ -147,8 +149,10 @@ def _reload(bucket: _Bucket) -> _Catalogues:
     )
 
 
-def _revision_created_at(bucket: _Bucket, revision_id: CalculationRevisionId) -> datetime:
-    revision = _reload(bucket).revisions.get(revision_id)
+def _revision_created_at(
+    bucket: _Bucket, revision_id: CalculationRevisionId, operation: PinnedAuthorityOperation
+) -> datetime:
+    revision = _reload(bucket, operation=operation).revisions.get(revision_id)
     assert revision is not None
     return revision.created_at
 
@@ -174,13 +178,13 @@ def test_a_verify_clock_before_the_revision_was_created_is_refused_and_persists_
     """The draft would otherwise be granted and saved with ``updated_at`` before ``created_at``."""
     with _bucket(tmp_path, operation=operation) as bucket:
         revision_id = _calculate(bucket)
-        before = _reload(bucket)
-        early = _revision_created_at(bucket, revision_id) - timedelta(microseconds=1)
+        before = _reload(bucket, operation=operation)
+        early = _revision_created_at(bucket, revision_id, operation=operation) - timedelta(microseconds=1)
 
         with pytest.raises(ModeloLifecycleClockPrecedesError) as exc_info:
             _verify(revision_id, clock=early, operation=operation)
 
-        after = _reload(bucket)
+        after = _reload(bucket, operation=operation)
 
     _assert_clock_refusal(exc_info.value, operation="verify", clock=early)
     revision = after.revisions.get(revision_id)
@@ -204,11 +208,11 @@ def test_every_catalogue_a_granted_verify_writes_reloads_through_its_loader(
     """A clock at or after ``created_at`` persists records that every repository loader accepts."""
     with _bucket(tmp_path, operation=operation) as bucket:
         revision_id = _calculate(bucket)
-        clock = _revision_created_at(bucket, revision_id) + offset
+        clock = _revision_created_at(bucket, revision_id, operation=operation) + offset
 
         report = _verify(revision_id, clock=clock, operation=operation)
 
-        reloaded = _reload(bucket)
+        reloaded = _reload(bucket, operation=operation)
 
     assert report.granted_verificado_completo is True
     revision = reloaded.revisions.get(revision_id)
@@ -230,15 +234,15 @@ def test_a_file_clock_before_the_revision_was_created_is_refused_and_persists_no
     """A verified revision is not filed under a clock that would stamp it before its creation."""
     with _bucket(tmp_path, operation=operation) as bucket:
         revision_id = _calculate(bucket)
-        created_at = _revision_created_at(bucket, revision_id)
+        created_at = _revision_created_at(bucket, revision_id, operation=operation)
         _verify(revision_id, clock=created_at, operation=operation)
-        before = _reload(bucket)
+        before = _reload(bucket, operation=operation)
         early = created_at - timedelta(microseconds=1)
 
         with pytest.raises(ModeloLifecycleClockPrecedesError) as exc_info:
             _file(revision_id, clock=early, operation=operation)
 
-        after = _reload(bucket)
+        after = _reload(bucket, operation=operation)
 
     _assert_clock_refusal(exc_info.value, operation="file", clock=early)
     revision = after.revisions.get(revision_id)
@@ -275,12 +279,12 @@ def test_a_calculate_clock_before_the_work_unit_was_created_is_refused_and_persi
     """The advanced current pointer would otherwise stamp the work unit before its creation."""
     early = _T0 - timedelta(microseconds=1)
     with _bucket(tmp_path, operation=operation) as bucket:
-        before = _reload(bucket)
+        before = _reload(bucket, operation=operation)
 
         with pytest.raises(ModeloLifecycleClockPrecedesError) as exc_info:
             _calculate_at(bucket, clock=early, operation=operation)
 
-        after = _reload(bucket)
+        after = _reload(bucket, operation=operation)
 
     _assert_clock_refusal(exc_info.value, operation="calculate", clock=early, subject="work_unit.created_at")
     assert dict(after.revisions.revisions) == {}
@@ -295,7 +299,7 @@ def test_a_calculate_clock_at_work_unit_creation_persists_reloadable_catalogues(
     with _bucket(tmp_path, operation=operation) as bucket:
         revision_id = _calculate_at(bucket, clock=_T0, operation=operation)
 
-        reloaded = _reload(bucket)
+        reloaded = _reload(bucket, operation=operation)
 
     revision = reloaded.revisions.get(revision_id)
     assert revision is not None
@@ -312,14 +316,14 @@ def test_a_rename_clock_before_the_work_unit_was_created_is_refused_and_persists
     """A rename would otherwise save ``updated_at`` before ``created_at``."""
     early = _T0 - timedelta(microseconds=1)
     with _bucket(tmp_path, operation=operation) as bucket:
-        before = _reload(bucket)
+        before = _reload(bucket, operation=operation)
 
         with pytest.raises(ModeloLifecycleClockPrecedesError) as exc_info:
             rename_work_unit(
                 bucket.work_unit.work_unit_id, "renamed", actor="test", ports=_lifecycle_ports(bucket), clock=early
             )
 
-        after = _reload(bucket)
+        after = _reload(bucket, operation=operation)
 
     _assert_clock_refusal(exc_info.value, operation="rename", clock=early, subject="work_unit.created_at")
     assert after.work_units == before.work_units
@@ -335,7 +339,7 @@ def test_a_rename_clock_at_work_unit_creation_persists_a_reloadable_catalogue(
             bucket.work_unit.work_unit_id, "renamed", actor="test", ports=_lifecycle_ports(bucket), clock=_T0
         )
 
-        reloaded = _reload(bucket)
+        reloaded = _reload(bucket, operation=operation)
 
     work_unit = reloaded.work_units.get(bucket.work_unit.work_unit_id)
     assert work_unit is not None
@@ -349,12 +353,12 @@ def test_a_discard_clock_before_the_work_unit_was_created_is_refused_and_persist
     """A discard would otherwise save ``discarded_at`` and ``updated_at`` before ``created_at``."""
     early = _T0 - timedelta(microseconds=1)
     with _bucket(tmp_path, operation=operation) as bucket:
-        before = _reload(bucket)
+        before = _reload(bucket, operation=operation)
 
         with pytest.raises(ModeloLifecycleClockPrecedesError) as exc_info:
             discard_work_unit(bucket.work_unit.work_unit_id, actor="test", ports=_lifecycle_ports(bucket), clock=early)
 
-        after = _reload(bucket)
+        after = _reload(bucket, operation=operation)
 
     _assert_clock_refusal(exc_info.value, operation="discard", clock=early, subject="work_unit.created_at")
     work_unit = after.work_units.get(bucket.work_unit.work_unit_id)
@@ -371,7 +375,7 @@ def test_a_discard_clock_at_work_unit_creation_persists_a_reloadable_catalogue(
     with _bucket(tmp_path, operation=operation) as bucket:
         discard_work_unit(bucket.work_unit.work_unit_id, actor="test", ports=_lifecycle_ports(bucket), clock=_T0)
 
-        reloaded = _reload(bucket)
+        reloaded = _reload(bucket, operation=operation)
 
     work_unit = reloaded.work_units.get(bucket.work_unit.work_unit_id)
     assert work_unit is not None

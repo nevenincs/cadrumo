@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -62,6 +63,9 @@ from .operator_scope_ports import OperatorScopePorts
 from .setup_handoff import auth_setup_handoff
 from .sync_readiness import build_auth_sync_readiness
 
+if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+
 _ACTIONS = frozenset({AccessAction.SUBMIT, AccessAction.START, AccessAction.OBSERVE, AccessAction.RESULT})
 
 
@@ -79,7 +83,7 @@ class AuthReadPorts:
 class AuthReadExecutor:
     """Run one existing read service in immutable profile-worker custody."""
 
-    def __init__(self, ports_factory: Callable[[UUID], AuthReadPorts]) -> None:
+    def __init__(self, ports_factory: Callable[[UUID, PinnedAuthorityOperation], AuthReadPorts]) -> None:
         """Retain the factory until execution in the exact profile worker."""
         self._ports_factory = ports_factory
 
@@ -95,7 +99,7 @@ class AuthReadExecutor:
         def read() -> AuthReadResult:
             if require_active_bucket_id() != str(payload.profile_id):
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            ports = self._ports_factory(payload.profile_id)
+            ports = self._ports_factory(payload.profile_id, context.authority_operation)
             if payload.kind in {"sync_readiness", "setup"}:
                 readiness = build_auth_sync_readiness(
                     payload.provider,
@@ -254,7 +258,9 @@ def _validated_auth_read_result(
     return AuthReadResult.model_validate_json(result.model_dump_json(), strict=True)
 
 
-def build_auth_read_definition(ports_factory: Callable[[UUID], AuthReadPorts]) -> OperationDefinition:
+def build_auth_read_definition(
+    ports_factory: Callable[[UUID, PinnedAuthorityOperation], AuthReadPorts],
+) -> OperationDefinition:
     """Build the real read executor for production enrollment."""
     return OperationDefinition(
         person_act=OperationPersonAct.NONE,

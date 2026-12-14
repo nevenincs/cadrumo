@@ -24,6 +24,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from ....adapters.persistence.profile.catalogue_creation import build_catalogue_creation_ports
 from ....application.invoices.catalogue_creation import build_catalogue_invoice
 from ....application.modelo.edit_contract import ModeloEditMutationFamily
@@ -124,7 +126,7 @@ def _check_words(work: SeededOperatorWork) -> str:
     review = preflight_modelo_edit(
         submission,
         work_catalogue=work.ports.work_unit_repository.load(),
-        calculation_catalogue=work.ports.calculation_repository.load(),
+        calculation_catalogue=work.ports.calculation_repository.load(operation=work.operation),
         tax_id_format=runtime_tax_id_format(authority=work.operation),
         prior_carry_bindings=frozenset(),
         records_none_sources=records_none_binding_sources(snapshot.revision.bindings),
@@ -165,7 +167,7 @@ def _keep_received_invoices(work: SeededOperatorWork, *numbers: str) -> None:
 
 @pytest.mark.parametrize("year", _envelope_years())
 def test_the_statement_the_records_contradict_is_refused_by_the_edit_and_withheld_by_the_form(
-    tmp_path: Path, year: int
+    tmp_path: Path, year: int, *, operation: PinnedAuthorityOperation
 ) -> None:
     with (
         profile_adapter_composition(),

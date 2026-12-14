@@ -53,7 +53,7 @@ from cadrumo.application.modelo.export_contracts import (
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.errors.error_codes import get_registered_error_code, resolve_error_message
 from cadrumo.core.period import Period
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.deadlines.models import RefundAccount
 from cadrumo.domain.modelos.calculation_revision import CalculationRevisionState
 from cadrumo.domain.transactions.own_accounts import (
@@ -136,7 +136,9 @@ def _representante_account() -> Modelo360RepresentanteAccountChoice:
     )
 
 
-def _seed_360_revision(bucket_id: str, operations: dict[CasillaId, str] | None = None) -> str:
+def _seed_360_revision(
+    bucket_id: str, operations: dict[CasillaId, str] | None = None, *, operation: PinnedAuthorityOperation
+) -> str:
     _, calculation_revision_id = seed_revision(
         bucket_id=bucket_id,
         state=CalculationRevisionState.VERIFICADO_COMPLETO,
@@ -152,6 +154,7 @@ def _seed_360_revision(bucket_id: str, operations: dict[CasillaId, str] | None =
             _casilla("devolucion.importe-solicitado"): "38.00",
             **(operations or {}),
         },
+        operation=operation,
     )
     return calculation_revision_id
 
@@ -202,6 +205,7 @@ def _operation_inputs(ordinal: int, *, factura: str, base: str, cuota: str, impo
 def test_a_declared_solicitud_writes_the_fichero_with_a_blank_page_2_marker(
     isolated_backend: None,
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """An ordinary solicitud writes both pages, página 2 campo 2 left blank.
 
@@ -220,6 +224,7 @@ def test_a_declared_solicitud_writes_the_fichero_with_a_blank_page_2_marker(
             **_operation_inputs(1, factura="FAC-2025-0001", base="100.00", cuota="21.00", importe="20.00"),
             **_operation_inputs(2, factura="FAC-2025-0002", base="90.00", cuota="18.90", importe="18.00"),
         },
+        operation=operation,
     )
     Modelo360SolicitudRepository(bucket_id=bucket_id).declare(_entry(account=_register_own_account(bucket_id)))
     output = tmp_path / "modelo-360.txt"
@@ -267,6 +272,7 @@ def test_a_declared_solicitud_writes_the_fichero_with_a_blank_page_2_marker(
 def test_a_one_operation_solicitud_leaves_the_second_operation_block_blank(
     isolated_backend: None,
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """DR360 página 2 carries operations 1 and 2; a solicitud with one leaves block 2 empty.
 
@@ -278,6 +284,7 @@ def test_a_one_operation_solicitud_leaves_the_second_operation_block_blank(
     calculation_revision_id = _seed_360_revision(
         bucket_id,
         _operation_inputs(1, factura="FAC-2025-0001", base="100.00", cuota="21.00", importe="20.00"),
+        operation=operation,
     )
     Modelo360SolicitudRepository(bucket_id=bucket_id).declare(_entry(account=_register_own_account(bucket_id)))
     output = tmp_path / "modelo-360.txt"
@@ -311,6 +318,7 @@ def test_a_one_operation_solicitud_leaves_the_second_operation_block_blank(
 def test_a_second_operation_campo_without_its_numero_is_refused(
     isolated_backend: None,
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """An operation-2 campo with no número de operación would print an operation with no identity.
 
@@ -325,6 +333,7 @@ def test_a_second_operation_campo_without_its_numero_is_refused(
             **_operation_inputs(1, factura="FAC-2025-0001", base="100.00", cuota="21.00", importe="20.00"),
             _casilla("decl.op2-factura"): "FAC-2025-0002",
         },
+        operation=operation,
     )
     Modelo360SolicitudRepository(bucket_id=bucket_id).declare(_entry(account=_register_own_account(bucket_id)))
     output = tmp_path / "modelo-360.txt"
@@ -352,11 +361,10 @@ def test_a_second_operation_campo_without_its_numero_is_refused(
 
 
 def test_an_undeclared_solicitud_is_refused_before_any_file_is_written(
-    isolated_backend: None,
-    tmp_path: Path,
+    isolated_backend: None, tmp_path: Path, *, operation: PinnedAuthorityOperation
 ) -> None:
     bucket_id = seed_profile(tax_id=_TAX_ID)
-    calculation_revision_id = _seed_360_revision(bucket_id)
+    calculation_revision_id = _seed_360_revision(bucket_id, operation=operation)
     output = tmp_path / "modelo-360.txt"
 
     with pytest.raises(ModeloProfileReadinessError) as exc_info:
@@ -396,6 +404,7 @@ def test_the_solicitud_account_choice_fills_datos_bancarios_and_names_its_holder
     expected_iban: str,
     expected_bic: str,
     expected_reference: ModeloExportAccountReference,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """DR360 página 1 campos 114-116: holder "A" or "R", then the IBAN and banco-BIC of that holder."""
     bucket_id = seed_profile(tax_id=_TAX_ID)
@@ -405,6 +414,7 @@ def test_the_solicitud_account_choice_fills_datos_bancarios_and_names_its_holder
             **_operation_inputs(1, factura="FAC-2025-0001", base="100.00", cuota="21.00", importe="20.00"),
             **_operation_inputs(2, factura="FAC-2025-0002", base="90.00", cuota="18.90", importe="18.00"),
         },
+        operation=operation,
     )
     account = _register_own_account(bucket_id) if holder == "solicitante" else _representante_account()
     Modelo360SolicitudRepository(bucket_id=bucket_id).declare(_entry(account=account))
@@ -435,6 +445,8 @@ def test_a_solicitud_without_a_usable_account_is_a_typed_refusal(
     declare: str,
     refund_account_id: str | None,
     reason: str,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """DR360 campos 115-116 are obligatorio: missing bank data is a typed refusal, never blanks or FAIL.
 
@@ -442,7 +454,7 @@ def test_a_solicitud_without_a_usable_account_is_a_typed_refusal(
     refusal as every refund export answers before the producer snapshot is built.
     """
     bucket_id = seed_profile(tax_id=_TAX_ID)
-    calculation_revision_id = _seed_360_revision(bucket_id)
+    calculation_revision_id = _seed_360_revision(bucket_id, operation=operation)
     account = {
         "undeclared": lambda: None,
         "own-without-bic": lambda: _register_own_account(bucket_id, swift_bic=""),
@@ -471,11 +483,10 @@ def test_campo_114_must_name_the_holder_of_the_declared_account() -> None:
 
 
 def test_a_solicitud_declared_for_another_period_does_not_answer_this_one(
-    isolated_backend: None,
-    tmp_path: Path,
+    isolated_backend: None, tmp_path: Path, *, operation: PinnedAuthorityOperation
 ) -> None:
     bucket_id = seed_profile(tax_id=_TAX_ID)
-    calculation_revision_id = _seed_360_revision(bucket_id)
+    calculation_revision_id = _seed_360_revision(bucket_id, operation=operation)
     other_year = Modelo360SolicitudEntry(
         period=Period.from_year_and_code(_YEAR - 1, "0A"),
         facts=_facts(),

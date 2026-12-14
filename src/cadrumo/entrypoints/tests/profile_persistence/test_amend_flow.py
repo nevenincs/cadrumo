@@ -195,6 +195,7 @@ def test_amend_refuses_without_external_evidence(repos: Repos, *, operation: Pin
         filing_repository=fr_repo,
         filed_at=T3,
         filed_by="operator-A",
+        operation=operation,
     )
     assert locally_filed.external_evidence is None
 
@@ -369,7 +370,7 @@ def test_operation_backed_130_successive_confirmed_corrections_recompute_and_gua
         clock=T4,
         operation=operation,
     )
-    first_revision = cr_repo.load().revisions[first.calculation_revision_id]
+    first_revision = cr_repo.load(operation=operation).revisions[first.calculation_revision_id]
     expected_original_04 = _expected_pago_fraccionado(snapshot, income=Decimal("8840"), expenses=Decimal("4982"))
     expected_first_04 = _expected_pago_fraccionado(snapshot, income=Decimal("10000"), expenses=Decimal("4982"))
     expected_first_17 = expected_first_04 - _MINORACION_PRIOR_INCOME_AT_MOST_9000
@@ -402,16 +403,18 @@ def test_operation_backed_130_successive_confirmed_corrections_recompute_and_gua
         clock=receipt_time + timedelta(minutes=30),
         operation=operation,
     )
-    second_revision = cr_repo.load().revisions[second.calculation_revision_id]
+    second_revision = cr_repo.load(operation=operation).revisions[second.calculation_revision_id]
     expected_second_04 = _expected_pago_fraccionado(snapshot, income=Decimal("11000"), expenses=Decimal("4982"))
     expected_second_17 = expected_second_04 - _MINORACION_PRIOR_INCOME_AT_MOST_9000
     assert second_revision.casilla_values[validated_casilla_id("04")] == expected_second_04
     assert second_revision.casilla_values[validated_casilla_id("18")] == expected_first_17
     assert second_revision.casilla_values[validated_casilla_id("19")] == expected_second_17 - expected_first_17
-    _assert_saved_content_kept(cr_repo.load().revisions[original_revision.calculation_revision_id], original_saved)
+    _assert_saved_content_kept(
+        cr_repo.load(operation=operation).revisions[original_revision.calculation_revision_id], original_saved
+    )
 
     records_before_decrease = fr_repo.load().model_dump(mode="json")
-    revisions_before_decrease = cr_repo.load().model_dump(mode="json")
+    revisions_before_decrease = cr_repo.load(operation=operation).model_dump(mode="json")
     with pytest.raises(AmendmentComplementariaLiabilityDecreaseError):
         amend_modelo_revision(
             ports=build_amendment_action_ports(bucket_id=PROFILE_ID, operation=operation),
@@ -424,7 +427,7 @@ def test_operation_backed_130_successive_confirmed_corrections_recompute_and_gua
             operation=operation,
         )
     assert fr_repo.load().model_dump(mode="json") == records_before_decrease
-    assert cr_repo.load().model_dump(mode="json") == revisions_before_decrease
+    assert cr_repo.load(operation=operation).model_dump(mode="json") == revisions_before_decrease
 
 
 def test_amend_new_filing_is_current_complementaria_record(

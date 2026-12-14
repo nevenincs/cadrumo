@@ -283,6 +283,7 @@ def _store_draft_revision(
     *,
     work_unit: WorkUnit,
     filing_instance_evidence: FilingInstanceEvidence | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> str:
     revision_id = derive_calculation_revision_id(
         work_unit_id=work_unit.work_unit_id,
@@ -307,7 +308,7 @@ def _store_draft_revision(
         filing_instance_evidence=filing_instance_evidence,
         source_provenance=(),
     )
-    repository.save(upsert_calculation_revision(repository.load(), revision))
+    repository.save(upsert_calculation_revision(repository.load(operation=operation), revision))
     return revision_id
 
 
@@ -591,7 +592,9 @@ def test_grounding_index_lookup_stays_bounded_across_repeated_readiness_checks(t
     assert repeat_duration < max(first_duration * 0.5, 0.05)
 
 
-def test_calculate_service_refuses_existing_nonresident_legal_entity_m200(tmp_path: Path) -> None:
+def test_calculate_service_refuses_existing_nonresident_legal_entity_m200(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_NONRESIDENT_PROFILE_ID) as profile:
         _store_nonresident_legal_entity_profile(_NONRESIDENT_PROFILE_ID)
         work_repository = WorkUnitCatalogueRepository(objects=profile.repository)
@@ -624,10 +627,12 @@ def test_calculate_service_refuses_existing_nonresident_legal_entity_m200(tmp_pa
 
         assert "NON_RESIDENT_IRNR" in str(excinfo.value)
         assert "establecimiento permanente" in str(excinfo.value)
-        assert len(calculation_repository.load()) == 0
+        assert len(calculation_repository.load(operation=operation)) == 0
 
 
-def test_calculate_service_refuses_existing_nonresident_natural_person_m100(tmp_path: Path) -> None:
+def test_calculate_service_refuses_existing_nonresident_natural_person_m100(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """A non-resident natural person is refused an M100 calculate.
 
     A NON_RESIDENT_IRNR contribuyente owns an existing Modelo 100 work unit
@@ -671,7 +676,7 @@ def test_calculate_service_refuses_existing_nonresident_natural_person_m100(tmp_
         assert "Modelo 210" in str(excinfo.value)
         assert excinfo.value.context is not None
         assert excinfo.value.context["applicability_verdict"] == "not_applicable"
-        assert len(calculation_repository.load()) == 0
+        assert len(calculation_repository.load(operation=operation)) == 0
 
 
 def test_m100_applicability_gate_distinguishes_resident_from_nonresident_natural_person() -> None:
@@ -808,7 +813,9 @@ def test_create_work_unit_service_refuses_pre_activity_m130_and_persists_no_work
         assert len(repository.load()) == 0
 
 
-def test_stale_pre_activity_m303_calculate_refuses_before_wallet_or_revision(tmp_path: Path) -> None:
+def test_stale_pre_activity_m303_calculate_refuses_before_wallet_or_revision(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_OPERATOR_PROFILE_ID) as profile:
         _store_ready_profile(_OPERATOR_PROFILE_ID, activity_start_date=date(2026, 5, 1))
         work_repository = WorkUnitCatalogueRepository(objects=profile.repository)
@@ -840,11 +847,13 @@ def test_stale_pre_activity_m303_calculate_refuses_before_wallet_or_revision(tmp
             )
 
         assert "Modelo 303 2026 1T is before" in str(excinfo.value)
-        assert len(calculation_repository.load()) == 0
+        assert len(calculation_repository.load(operation=operation)) == 0
         assert wallet_repository.list_decisions() == ()
 
 
-def test_stale_pre_activity_m130_calculate_refuses_before_revision_mutation(tmp_path: Path) -> None:
+def test_stale_pre_activity_m130_calculate_refuses_before_revision_mutation(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_OPERATOR_PROFILE_ID) as profile:
         _store_ready_profile(_OPERATOR_PROFILE_ID, activity_start_date=date(2026, 7, 15))
         work_repository = WorkUnitCatalogueRepository(objects=profile.repository)
@@ -857,7 +866,7 @@ def test_stale_pre_activity_m130_calculate_refuses_before_revision_mutation(tmp_
             period_code="2T",
             revision_id=_M130_REVISION,
         )
-        _store_draft_revision(calculation_repository, work_unit=work_unit)
+        _store_draft_revision(calculation_repository, work_unit=work_unit, operation=operation)
 
         with (
             pytest.raises(ModeloProfileReadinessError) as calculate_exc,
@@ -877,7 +886,7 @@ def test_stale_pre_activity_m130_calculate_refuses_before_revision_mutation(tmp_
             )
 
         assert "Modelo 130 2026 2T is before" in str(calculate_exc.value)
-        assert len(calculation_repository.load()) == 1
+        assert len(calculation_repository.load(operation=operation)) == 1
 
 
 @pytest.mark.parametrize(
@@ -943,7 +952,7 @@ def test_first_active_m303_period_allows_create_and_calculate(
             )
 
         assert result.revision.work_unit_id == work_unit.work_unit_id
-        assert tuple(calculation_repository.load().values()) == (result.revision,)
+        assert tuple(calculation_repository.load(operation=operation).values()) == (result.revision,)
         decisions = wallet_repository.list_decisions()
         assert len(decisions) == 1
         assert decisions[0].target_period == period

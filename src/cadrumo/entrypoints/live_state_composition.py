@@ -154,7 +154,7 @@ def preflight_filed_history_provider(profile_id: UUID, operation: PinnedAuthorit
     """Check the configured provider credentials in the exact profile worker before remote work."""
     from .auth_read_composition import compose_auth_read_ports
 
-    ports = compose_auth_read_ports(profile_id)
+    ports = compose_auth_read_ports(profile_id, operation=operation)
     report = build_auth_sync_readiness(
         certificate_secret_backend_factory=ports.certificate_secret_backend_factory,
         operator_probe_ports=ports.operator_probe_ports,

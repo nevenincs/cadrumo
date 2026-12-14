@@ -45,7 +45,7 @@ _INSTANT = datetime(_YEAR, 3, 10, 12, tzinfo=UTC)
 class _ReadRepository(CalculationRevisionCatalogueRepositoryProtocol):
     def __init__(self, catalogue: CalculationRevisionCatalogue) -> None:
         self.catalogue = catalogue
-        self.operations: list[PinnedAuthorityOperation | None] = []
+        self.operations: list[PinnedAuthorityOperation] = []
 
     @property
     @override
@@ -53,7 +53,7 @@ class _ReadRepository(CalculationRevisionCatalogueRepositoryProtocol):
         return _PROFILE
 
     @override
-    def load(self, *, operation: PinnedAuthorityOperation | None = None) -> CalculationRevisionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:
         self.operations.append(operation)
         return self.catalogue
 

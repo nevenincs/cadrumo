@@ -44,7 +44,7 @@ def test_real_encrypted_calculation_snapshot_preserves_existing_result_facts(rep
             ports=ports,
             clock=T1,
         ).revision
-        stored = revisions.load().get(revision.calculation_revision_id)
+        stored = revisions.load(operation=ports.operation).get(revision.calculation_revision_id)
         assert stored is not None
         assert stored == revision
         selected = work_units.load().get(unit.work_unit_id)

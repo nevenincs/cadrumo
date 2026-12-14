@@ -102,7 +102,7 @@ class CounterpartyFilingNameAdapter(CounterpartyFilingNameReader):
 
 
 class _CalculationCatalogueLoader(Protocol):
-    def load(self, *, operation: PinnedAuthorityOperation | None = None) -> CalculationRevisionCatalogue: ...
+    def load(self, *, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue: ...
 
 
 class M349FiledDeclarationAdapter(M349FiledDeclarationReader):
@@ -116,7 +116,7 @@ class M349FiledDeclarationAdapter(M349FiledDeclarationReader):
         self,
         *,
         repository: _CalculationCatalogueLoader,
-        operation: PinnedAuthorityOperation | None,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Bind the calculation repository and the operation's pinned authority."""
         self._repository = repository

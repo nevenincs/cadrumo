@@ -19,6 +19,7 @@ from cadrumo.application.ledger.models import ManualLedgerTransactionCommand
 from cadrumo.domain.attachments.enums import AttachmentKind, AttachmentSource
 from cadrumo.domain.attachments.models import Attachment
 from cadrumo.domain.buckets.event import BucketEventType
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
 
@@ -34,7 +35,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
 def test_remove_manual_transaction_deletes_row_detaches_purchase_evidence_and_emits_events(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
 ) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
     invoice_repository = InvoiceCatalogueRepository(objects=secure_objects)
@@ -79,6 +80,7 @@ def test_remove_manual_transaction_deletes_row_detaches_purchase_evidence_and_em
         bucket_event_repository=event_repository,
         invoice_repository=invoice_repository,
         occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
+        operation=operation,
     )
 
     assert removed.removed is True
@@ -108,7 +110,9 @@ def test_remove_manual_transaction_deletes_row_detaches_purchase_evidence_and_em
     assert detachment.object_id == purchase_evidence.invoice_id
 
 
-def test_remove_manual_transaction_dry_run_reports_without_mutation(secure_objects: SecureObjectRepository) -> None:
+def test_remove_manual_transaction_dry_run_reports_without_mutation(
+    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
+) -> None:
     transaction_repository, event_repository, created = create_manual_row(
         secure_objects,
         description="dry run row",
@@ -125,6 +129,7 @@ def test_remove_manual_transaction_dry_run_reports_without_mutation(secure_objec
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
         occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
+        operation=operation,
     )
 
     assert report.dry_run is True
@@ -158,7 +163,7 @@ def _attachment(store: AttachmentStore, index: int) -> str:
 
 
 def test_remove_manual_transaction_with_eight_attachments_can_construct_its_own_event(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
 ) -> None:
     """A row carrying eight attachments must still be removable.
 
@@ -213,6 +218,7 @@ def test_remove_manual_transaction_with_eight_attachments_can_construct_its_own_
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
         occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
+        operation=operation,
     )
 
     assert removed.removed is True

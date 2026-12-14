@@ -27,6 +27,7 @@ from functools import cache
 import pytest
 
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.user_profile.tests.profile_creation_authority import profile_creation_context_for_test
 
 from ....adapters.persistence.profile.calculation_observations import CalculationObservationRepository
@@ -342,14 +343,14 @@ def test_bare_id_in_a_row_the_current_generation_stamped_is_not_aliased(
 
 
 def test_reads_leave_a_verified_revisions_saved_rendering_byte_for_byte(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     profile = _Profile()
     year = max(_turnover_reading_years())
     stored = profile.qualified_prior(year)
     sealed_draft = profile.calculate(year).revision
     calculations = CalculationRevisionCatalogueRepository(objects=secure_objects)
-    catalogue = calculations.load()
+    catalogue = calculations.load(operation=operation)
     sealed = sealed_draft.model_copy(
         update={
             "state": CalculationRevisionState.VERIFICADO_COMPLETO,
@@ -375,13 +376,13 @@ def test_reads_leave_a_verified_revisions_saved_rendering_byte_for_byte(
         return record.payload, record.revision_id
 
     before = stored_body()
-    loaded_before = calculations.load().get(sealed.calculation_revision_id)
+    loaded_before = calculations.load(operation=operation).get(sealed.calculation_revision_id)
     profile.replace_prior(stored, generation=_EARLIER_GENERATION, box=lambda _key: ((_TURNOVER_BARE, _PRIOR_TURNOVER),))
 
     profile.calculate(year)
 
     assert stored_body() == before
-    loaded_after = calculations.load().get(sealed.calculation_revision_id)
+    loaded_after = calculations.load(operation=operation).get(sealed.calculation_revision_id)
     assert loaded_after == loaded_before
     assert loaded_after is not None
     assert loaded_after.rendering_snapshot == rendering

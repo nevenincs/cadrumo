@@ -67,7 +67,6 @@ if TYPE_CHECKING:
     from ..application.prorrata_register.ports import (
         ProrrataRegisterRepositoryFactory,
     )
-    from ..application.state_projection_ports import StateProjectionReadPorts
     from ..application.user_profile.automation_custody_port import AutomationSecretStore
     from ..application.user_profile.custody_ports import ProfileBucketStoragePort, ProfileCustodyPort
     from ..application.user_profile.profile_read_ports import ProfileReadPortsFactory
@@ -101,7 +100,6 @@ from .adapter_composition_work_ports import (
     build_expedientes_ports,
     build_filing_action_ports,
     build_ledger_evidence_ports,
-    build_state_projection_read_ports,
     build_verification_repository_bundle,
     build_work_lifecycle_ports,
     calculation_revision_catalogue_repository,
@@ -132,11 +130,6 @@ class ProfileAdapterComposition:
     def __init__(self, *, profile_custody: ProfileCustodyPort) -> None:
         """Hold the custody port the session scope already bound."""
         self._profile_custody = profile_custody
-
-    @cached_property
-    def state_projection_read_ports(self) -> StateProjectionReadPorts:
-        """Resolve the state projection read ports on first read."""
-        return build_state_projection_read_ports(diagnostics_ports=self.diagnostics_ports, operation=None)
 
     @cached_property
     def diagnostics_ports(self) -> DiagnosticsPorts:

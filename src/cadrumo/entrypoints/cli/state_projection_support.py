@@ -72,7 +72,19 @@ def authority_operation(ctx: typer.Context) -> PinnedAuthorityOperation:
 
 def state_projection_read_ports(ctx: typer.Context) -> StateProjectionReadPorts:
     """Return the required bundle composed by the executable CLI root."""
-    return _adapter_composition(ctx).state_projection_read_ports
+    root = ctx.find_root()
+    root_state = cast("dict[str, object]", root.ensure_object(dict))
+    existing = root_state.get("state_projection_read_ports")
+    if existing is not None:
+        return cast("StateProjectionReadPorts", existing)
+    from ..adapter_composition_work_ports import build_state_projection_read_ports
+
+    ports = build_state_projection_read_ports(
+        diagnostics_ports=_adapter_composition(ctx).diagnostics_ports,
+        operation=authority_operation(ctx),
+    )
+    root_state["state_projection_read_ports"] = ports
+    return ports
 
 
 def diagnostics_ports(ctx: typer.Context) -> DiagnosticsPorts:

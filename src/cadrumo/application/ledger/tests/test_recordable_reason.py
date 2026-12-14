@@ -9,6 +9,8 @@ from uuid import UUID
 import pytest
 from pydantic import ValidationError
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from ....domain.buckets.event import BUCKET_EVENT_PAYLOAD_VALUE_MAX_LENGTH, BucketEventType
 from ....domain.transactions.errors import TransactionValidationError
 from ..actions_common import build_ledger_bucket_event, require_recordable_reason
@@ -66,9 +68,13 @@ def test_the_guard_measures_the_reason_as_the_writers_trim_it() -> None:
 
 
 @pytest.mark.parametrize("dry_run", (True, False), ids=("preview", "commit"))
-def test_a_reset_refuses_a_long_reason_in_its_preview_as_in_its_commit(dry_run: bool) -> None:
+def test_a_reset_refuses_a_long_reason_in_its_preview_as_in_its_commit(
+    dry_run: bool, *, operation: PinnedAuthorityOperation
+) -> None:
     # Wider than the event, so only the writer's own guard stands between it and a commit under way.
     request = LedgerResetRequest(profile_id=UUID(_PROFILE), reason="x" * (_LIMIT + 1), dry_run=dry_run)
 
     with pytest.raises(TransactionValidationError, match="reason is longer"):
-        reset_ledger_catalogue(bucket_id=_PROFILE, actor="operator", reason=request.reason, dry_run=request.dry_run)
+        reset_ledger_catalogue(
+            bucket_id=_PROFILE, actor="operator", reason=request.reason, dry_run=request.dry_run, operation=operation
+        )

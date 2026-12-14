@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
-from typing import Protocol, override
+from typing import TYPE_CHECKING, Protocol, override
 
 from ....application.invoices.catalogue_creation_ports import (
     CatalogueCreationPorts,
@@ -63,6 +63,9 @@ from .catalogue_reads import build_invoice_catalogue_read_ports
 from .confirmation_records import ConfirmationRecordRepository
 from .invoices import InvoiceCatalogueRepository
 from .modelos_calculation import CalculationRevisionCatalogueRepository
+
+if TYPE_CHECKING:
+    from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .modelos_work_units import WorkUnitCatalogueRepository
 from .percepciones_observations import PercepcionObservationRepositoryAdapter
 from .retencion_observations import RetencionObservationRepositoryAdapter
@@ -543,12 +546,13 @@ class CatalogueSealedRevisionReaderAdapter:
     bucket_id: str
     work_unit_repository: WorkUnitCatalogueRepository
     calculation_repository: CalculationRevisionCatalogueRepository
+    operation: PinnedAuthorityOperation
 
     def sealed_revisions(self) -> tuple[tuple[CalculationRevision, WorkUnit], ...]:
         """Scan the live catalogues, never a derived index, as the ledger guard does."""
         work_units = self.work_unit_repository.load()
         sealed: list[tuple[CalculationRevision, WorkUnit]] = []
-        for revision in self.calculation_repository.load().values():
+        for revision in self.calculation_repository.load(operation=self.operation).values():
             if revision.state not in SEALED_REVISION_STATES:
                 continue
             work_unit = work_units.get(revision.work_unit_id)
@@ -598,6 +602,7 @@ def build_catalogue_creation_ports(
 def build_catalogue_lifecycle_ports(
     *,
     bucket_id: str,
+    operation: PinnedAuthorityOperation,
     taxpayer_tax_id: SubjectTaxId | None = None,
     mutation_writer: Callable[[Callable[[], None]], None] | None = None,
 ) -> CatalogueLifecyclePorts:
@@ -635,6 +640,7 @@ def build_catalogue_lifecycle_ports(
                 objects=objects,
                 m303_rectificativa_taxpayer_tax_id=taxpayer_tax_id,
             ),
+            operation=operation,
         ),
         documents=documents,
         correction_commit=CatalogueCorrectionCommitAdapter(

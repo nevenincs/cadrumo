@@ -89,7 +89,9 @@ def test_filed_declaracion_matching_computed_revision_reconciles_clean(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     work_unit = _seed_work_unit(operation=authority_operation)
-    _persist_filed_revision(work_unit, casilla_values={"03": Decimal("5000.00"), "19": Decimal("900.00")})
+    _persist_filed_revision(
+        work_unit, casilla_values={"03": Decimal("5000.00"), "19": Decimal("900.00")}, operation=authority_operation
+    )
 
     report = _reconcile(
         work_unit,
@@ -113,7 +115,9 @@ def test_provisional_extraction_profile_surfaces_non_blocking_advisory(
     discloses that its layout is unconfirmed rather than silently presenting
     bbox-anchored values as verified (no-silent-under-declaration)."""
     work_unit = _seed_work_unit(operation=authority_operation)
-    _persist_filed_revision(work_unit, casilla_values={"03": Decimal("5000.00"), "19": Decimal("900.00")})
+    _persist_filed_revision(
+        work_unit, casilla_values={"03": Decimal("5000.00"), "19": Decimal("900.00")}, operation=authority_operation
+    )
     snapshot = authority_operation.snapshot(
         str(work_unit.modelo),
         filing_year=work_unit.filing_year,
@@ -151,7 +155,9 @@ def test_filed_declaracion_value_mismatch_is_caught_as_typed_casilla_diff(
     and represented as a typed ``casilla`` diff with legal grounding — not a
     silent identity ``matches``."""
     work_unit = _seed_work_unit(operation=authority_operation)
-    _persist_filed_revision(work_unit, casilla_values={"03": Decimal("5000.00"), "19": Decimal("900.00")})
+    _persist_filed_revision(
+        work_unit, casilla_values={"03": Decimal("5000.00"), "19": Decimal("900.00")}, operation=authority_operation
+    )
 
     report = _reconcile(
         work_unit,
@@ -183,7 +189,9 @@ def test_filed_declaracion_missing_casilla_is_caught_as_typed_casilla_diff(
     """A casilla the computed revision resolved but the declaración omitted
     is MISSING_IN_FILED, not a silent skip."""
     work_unit = _seed_work_unit(operation=authority_operation)
-    _persist_filed_revision(work_unit, casilla_values={"03": Decimal("5000.00"), "19": Decimal("900.00")})
+    _persist_filed_revision(
+        work_unit, casilla_values={"03": Decimal("5000.00"), "19": Decimal("900.00")}, operation=authority_operation
+    )
 
     report = _reconcile(
         work_unit,
@@ -207,7 +215,7 @@ def test_filed_declaracion_extra_casilla_is_caught_as_typed_casilla_diff(
     """A casilla the declaración prints but the computed revision never
     resolved is EXTRA_IN_FILED."""
     work_unit = _seed_work_unit(operation=authority_operation)
-    _persist_filed_revision(work_unit, casilla_values={"03": Decimal("5000.00")})
+    _persist_filed_revision(work_unit, casilla_values={"03": Decimal("5000.00")}, operation=authority_operation)
 
     report = _reconcile(
         work_unit,
@@ -234,7 +242,7 @@ def test_filed_declaracion_divergence_within_tolerance_does_not_flag(
 ) -> None:
     """The registry tolerance (0.01) is honoured: a one-cent gap is clean."""
     work_unit = _seed_work_unit(operation=authority_operation)
-    _persist_filed_revision(work_unit, casilla_values={"19": Decimal("900.00")})
+    _persist_filed_revision(work_unit, casilla_values={"19": Decimal("900.00")}, operation=authority_operation)
 
     report = _reconcile(
         work_unit,
@@ -272,7 +280,7 @@ def test_header_mismatch_and_casilla_mismatch_both_surface_together(
     """A declaración that diverges on BOTH the header and a casilla value
     surfaces both diff kinds in one report — neither shadows the other."""
     work_unit = _seed_work_unit(operation=authority_operation)
-    _persist_filed_revision(work_unit, casilla_values={"19": Decimal("900.00")})
+    _persist_filed_revision(work_unit, casilla_values={"19": Decimal("900.00")}, operation=authority_operation)
 
     report = _reconcile(
         work_unit,

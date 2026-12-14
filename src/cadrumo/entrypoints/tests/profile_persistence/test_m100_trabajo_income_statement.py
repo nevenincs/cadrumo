@@ -418,7 +418,7 @@ def test_restating_the_values_of_a_checked_calculation_names_it_and_leaves_the_c
                 "verified_by": "operator:test",
             }
         )
-        catalogue = work.ports.calculation_repository.load()
+        catalogue = work.ports.calculation_repository.load(operation=work.operation)
         work.ports.calculation_repository.save(upsert_calculation_revision(catalogue, sealed))
 
         typed = _STATEMENT_BINDINGS["0008"]
@@ -447,4 +447,7 @@ def test_restating_the_values_of_a_checked_calculation_names_it_and_leaves_the_c
         assert reused.current_calculation_revision_id == draft_id
         # The pointer stays on the draft and the sealed revision is left exactly as it was.
         assert work.require_head().calculation_revision_id == draft_id
-        assert work.ports.calculation_repository.load().get(sealed.calculation_revision_id) == sealed
+        assert (
+            work.ports.calculation_repository.load(operation=work.operation).get(sealed.calculation_revision_id)
+            == sealed
+        )

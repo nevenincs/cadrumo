@@ -327,10 +327,12 @@ def _calculate_m130_quarter(
 def _refused_quarter(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation, *, year: int, period_code: str = "2T"
 ) -> ModeloPriorPeriodUnfiledError:
-    revisions_before = dict(CalculationRevisionCatalogueRepository(objects=objects).load().revisions)
+    revisions_before = dict(CalculationRevisionCatalogueRepository(objects=objects).load(operation=operation).revisions)
     with pytest.raises(ModeloPriorPeriodUnfiledError) as refused:
         _calculate_m130_quarter(objects, operation, year=year, period_code=period_code)
-    assert CalculationRevisionCatalogueRepository(objects=objects).load().revisions == revisions_before
+    assert (
+        CalculationRevisionCatalogueRepository(objects=objects).load(operation=operation).revisions == revisions_before
+    )
     return refused.value
 
 

@@ -276,7 +276,7 @@ def test_each_fresh_boundary_derives_period_from_selected_persisted_unit(
     positional_work_id: bool, action: AccessAction, *, authority_operation: PinnedAuthorityOperation
 ) -> None:
     unit = _unit()
-    calculation_loads: list[PinnedAuthorityOperation | None] = []
+    calculation_loads: list[PinnedAuthorityOperation] = []
     work_catalogue = WorkUnitCatalogue(work_units={unit.work_unit_id: unit})
     work_loads = 0
 
@@ -291,7 +291,7 @@ def test_each_fresh_boundary_derives_period_from_selected_persisted_unit(
     class CalculationRepository:
         bucket_id = str(_PROFILE)
 
-        def load(self, *, operation: PinnedAuthorityOperation | None = None) -> CalculationRevisionCatalogue:
+        def load(self, *, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:
             calculation_loads.append(operation)
             return CalculationRevisionCatalogue()
 
@@ -569,7 +569,7 @@ def test_revision_capture_passes_one_authority_pin_through_every_catalogue_read(
         filing_instance_evidence=None,
         source_provenance=(),
     )
-    calculation_loads: list[PinnedAuthorityOperation | None] = []
+    calculation_loads: list[PinnedAuthorityOperation] = []
 
     class WorkRepository:
         bucket_id = str(_PROFILE)
@@ -580,7 +580,7 @@ def test_revision_capture_passes_one_authority_pin_through_every_catalogue_read(
     class CalculationRepository:
         bucket_id = str(_PROFILE)
 
-        def load(self, *, operation: PinnedAuthorityOperation | None = None) -> CalculationRevisionCatalogue:
+        def load(self, *, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:
             calculation_loads.append(operation)
             assert operation is authority_operation
             return CalculationRevisionCatalogue(revisions={revision_id: revision})

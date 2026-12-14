@@ -338,6 +338,7 @@ def _apply_bulk_classify_rows(
         bucket_id=bucket_id,
         work_unit_repository=ports.work_unit_repository,
         calculation_repository=ports.calculation_repository,
+        operation=ports.operation,
     )
     stored_ids: list[str | TransactionIdPrefixError] = []
     for _idx, row, _columns in parsed_rows:

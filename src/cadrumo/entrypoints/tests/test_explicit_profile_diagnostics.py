@@ -13,6 +13,7 @@ from ...adapters.persistence.storage.secure_object_namespaces import SECURE_OBJE
 from ...adapters.persistence.storage.tests.secure_sql import isolated_two_bucket_runtime
 from ...application.diagnostics import secure_object_unreadable_total
 from ...core.classification.policies import SensitivityClass
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..adapter_composition_ports import build_diagnostics_ports
 from ..adapter_composition_work_ports import build_state_projection_read_ports
 
@@ -23,7 +24,9 @@ _SECONDARY = "a1470000-0000-4000-8000-000000000002"
 _NAMESPACE = "cadrumo.workflow"
 
 
-def test_workbench_diagnostics_follow_explicit_profile_and_refuse_another_active_session(tmp_path: Path) -> None:
+def test_workbench_diagnostics_follow_explicit_profile_and_refuse_another_active_session(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """A broken secondary row cannot be counted from the primary or served with its key."""
     with isolated_two_bucket_runtime(
         tmp_path=tmp_path,
@@ -51,7 +54,7 @@ def test_workbench_diagnostics_follow_explicit_profile_and_refuse_another_active
             )
 
         primary_ports = build_state_projection_read_ports(
-            diagnostics_ports=build_diagnostics_ports(bucket_id=_PRIMARY), operation=None
+            diagnostics_ports=build_diagnostics_ports(bucket_id=_PRIMARY), operation=operation
         )
         assert primary_ports.workspace.read_workspace(bucket_id=_PRIMARY).unreadable_rows == 0
 
@@ -60,6 +63,9 @@ def test_workbench_diagnostics_follow_explicit_profile_and_refuse_another_active
             secondary_diagnostics.secure_object_repository.list_namespaces()
 
         with runtime.switch_to_secondary():
-            secondary_ports = build_state_projection_read_ports(diagnostics_ports=secondary_diagnostics, operation=None)
+            secondary_ports = build_state_projection_read_ports(
+                diagnostics_ports=secondary_diagnostics,
+                operation=operation,
+            )
             assert secure_object_unreadable_total(ports=secondary_diagnostics) == 1
             assert secondary_ports.workspace.read_workspace(bucket_id=_SECONDARY).unreadable_rows == 1

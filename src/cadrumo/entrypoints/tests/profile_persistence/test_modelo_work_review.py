@@ -50,7 +50,7 @@ from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.modelo_work_progress_state import ModeloWorkProgressState
 from cadrumo.core.operator_action_enums import OperatorActionAxis
 from cadrumo.core.period import Period
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import CasillaObservation
 from cadrumo.domain.calculations.registry.runtime_graph import revision_date_binding_ids
 from cadrumo.domain.calculations.registry.schema_input_kind import InputKind
@@ -255,7 +255,7 @@ _M100_BOOLEAN_BINDING = "renta-profile-has-economic-activity"
 """Declared on the boolean value channel by the Modelo 100 2025 registry revision."""
 
 
-def _persist_m100_revision_with_override(repos: Repos, raw_value: str) -> WorkUnit:
+def _persist_m100_revision_with_override(repos: Repos, raw_value: str, operation: PinnedAuthorityOperation) -> WorkUnit:
     """Persist a Modelo 100 revision whose boolean-channel binding override holds ``raw_value``."""
     work_repo, calculation_repo, _, _, _ = repos
     unit = _persist_work_unit(repos, modelo=_M100, filing_year=2025, period_code="0A")
@@ -286,7 +286,7 @@ def _persist_m100_revision_with_override(repos: Repos, raw_value: str) -> WorkUn
         filing_instance_evidence=None,
         source_provenance=(),
     )
-    calculation_repo.save(upsert_calculation_revision(calculation_repo.load(), revision))
+    calculation_repo.save(upsert_calculation_revision(calculation_repo.load(operation=operation), revision))
     pointed = unit.model_copy(update={"current_calculation_revision_id": revision_id})
     work_repo.save(upsert_work_unit(work_repo.load(), pointed))
     return pointed
@@ -295,11 +295,11 @@ def _persist_m100_revision_with_override(repos: Repos, raw_value: str) -> WorkUn
 @pytest.mark.parametrize("truth", ["true", "false"])
 @pytest.mark.parametrize("supplied_catalogue", [False, True])
 def test_the_review_reads_a_persisted_boolean_binding_as_a_truth_value(
-    repos: Repos, truth: str, supplied_catalogue: bool
+    repos: Repos, truth: str, supplied_catalogue: bool, *, operation: PinnedAuthorityOperation
 ) -> None:
     """The replay writer stores a boolean-channel binding as a truth token, not a quantity."""
     work_repo, calculation_repo, _, verification_repo, _ = repos
-    unit = _persist_m100_revision_with_override(repos, truth)
+    unit = _persist_m100_revision_with_override(repos, truth, operation=operation)
 
     with bundled_indexed_authority().operation() as operation:
         review = build_modelo_work_review(
@@ -319,11 +319,11 @@ def test_the_review_reads_a_persisted_boolean_binding_as_a_truth_value(
 
 @pytest.mark.parametrize("supplied_catalogue", [False, True])
 def test_a_boolean_binding_holding_no_truth_value_still_refuses_as_stored_drift(
-    repos: Repos, supplied_catalogue: bool
+    repos: Repos, supplied_catalogue: bool, *, operation: PinnedAuthorityOperation
 ) -> None:
     """Skipping truth tokens must not let an unreadable stored value through."""
     work_repo, calculation_repo, _, verification_repo, _ = repos
-    unit = _persist_m100_revision_with_override(repos, "maybe")
+    unit = _persist_m100_revision_with_override(repos, "maybe", operation=operation)
 
     with bundled_indexed_authority().operation() as operation, pytest.raises(StoredCalculationDriftError):
         build_modelo_work_review(
@@ -339,9 +339,11 @@ def test_a_boolean_binding_holding_no_truth_value_still_refuses_as_stored_drift(
         )
 
 
-def test_a_supplied_empty_catalogue_refuses_a_missing_head_without_reloading(repos: Repos) -> None:
+def test_a_supplied_empty_catalogue_refuses_a_missing_head_without_reloading(
+    repos: Repos, *, operation: PinnedAuthorityOperation
+) -> None:
     work_repo, calculation_repo, _, verification_repo, _ = repos
-    unit = _persist_m100_revision_with_override(repos, "true")
+    unit = _persist_m100_revision_with_override(repos, "true", operation=operation)
 
     with bundled_indexed_authority().operation() as operation, pytest.raises(CalculationRevisionNotFoundError):
         build_modelo_work_review(
@@ -408,7 +410,9 @@ def test_review_projects_resolvable_work_without_a_calculation_from_real_storage
     assert computed.origin_anomaly is ModeloWorkOriginAnomaly.BROKEN_CALCULATION_CHAIN
 
 
-def test_work_review_refuses_a_persisted_revision_with_divergent_registry_coordinate(repos: Repos) -> None:
+def test_work_review_refuses_a_persisted_revision_with_divergent_registry_coordinate(
+    repos: Repos, operation: PinnedAuthorityOperation
+) -> None:
     """The operator review surface cannot render registry-interpreted stale values."""
     _, calculation_repo, _, _, _ = repos
     work_unit = _persist_work_unit(repos)
@@ -438,7 +442,7 @@ def test_work_review_refuses_a_persisted_revision_with_divergent_registry_coordi
         source_provenance=(),
     )
     with pytest.raises(CalculationRevisionPersistenceError):
-        calculation_repo.save(upsert_calculation_revision(calculation_repo.load(), stale))
+        calculation_repo.save(upsert_calculation_revision(calculation_repo.load(operation=operation), stale))
 
 
 def test_review_progress_is_undefined_without_a_revision_manifest(repos: Repos) -> None:
@@ -468,7 +472,9 @@ def test_review_progress_is_undefined_without_a_revision_manifest(repos: Repos) 
     assert review.progress.denominator is None
 
 
-def test_review_progress_reads_a_persisted_blocking_verdict(repos: Repos) -> None:
+def test_review_progress_reads_a_persisted_blocking_verdict(
+    repos: Repos, *, operation: PinnedAuthorityOperation
+) -> None:
     work_repo, calculation_repo, _, verification_repo, _ = repos
     work_unit = _persist_work_unit(repos)
     snapshot = published_authority_operation().snapshot(
@@ -514,7 +520,7 @@ def test_review_progress_reads_a_persisted_blocking_verdict(repos: Repos) -> Non
         filing_instance_evidence=None,
         source_provenance=(),
     )
-    calculation_repo.save(upsert_calculation_revision(calculation_repo.load(), revision))
+    calculation_repo.save(upsert_calculation_revision(calculation_repo.load(operation=operation), revision))
     work_repo.save(
         upsert_work_unit(
             work_repo.load(),
@@ -565,7 +571,9 @@ def test_review_progress_reads_a_persisted_blocking_verdict(repos: Repos) -> Non
     assert review.progress.target_count == len(manifest.casillas)
 
 
-def _persist_303_revision(repos: Repos, *issues: CalculationSourceIssue) -> tuple[WorkUnit, CalculationRevision]:
+def _persist_303_revision(
+    repos: Repos, *issues: CalculationSourceIssue, operation: PinnedAuthorityOperation
+) -> tuple[WorkUnit, CalculationRevision]:
     """Persist a Modelo 303 2025 1T work unit whose current revision carries ``issues``."""
     work_repo, calculation_repo, _, _, _ = repos
     work_unit = _persist_work_unit(repos, modelo=ModeloCode("303"), filing_year=2025, period_code="1T")
@@ -595,7 +603,7 @@ def _persist_303_revision(repos: Repos, *issues: CalculationSourceIssue) -> tupl
         source_provenance=(),
         source_issues=issues,
     )
-    calculation_repo.save(upsert_calculation_revision(calculation_repo.load(), revision))
+    calculation_repo.save(upsert_calculation_revision(calculation_repo.load(operation=operation), revision))
     work_repo.save(
         upsert_work_unit(
             work_repo.load(),
@@ -620,7 +628,9 @@ def _review(repos: Repos, work_unit: WorkUnit) -> ModeloWorkReview:
         )
 
 
-def test_a_note_that_refuses_the_check_is_a_review_blocker_naming_the_same_record_and_amount(repos: Repos) -> None:
+def test_a_note_that_refuses_the_check_is_a_review_blocker_naming_the_same_record_and_amount(
+    repos: Repos, operation: PinnedAuthorityOperation
+) -> None:
     """Review and check read one note selection, so a refused check never meets an empty review.
 
     The check refuses before it persists a report, so a review that listed only
@@ -645,7 +655,7 @@ def test_a_note_that_refuses_the_check_is_a_review_blocker_naming_the_same_recor
         binding_source=BindingSourceKind.LEDGER_IVA_AGGREGATION,
         message="a value reached the declaration by an undeclared route",
     )
-    work_unit, revision = _persist_303_revision(repos, unrouted, advisory)
+    work_unit, revision = _persist_303_revision(repos, unrouted, advisory, operation=operation)
 
     review = _review(repos, work_unit)
     with pytest.raises(ModeloCalculationBlockedError) as refused:
@@ -664,14 +674,16 @@ def test_a_note_that_refuses_the_check_is_a_review_blocker_naming_the_same_recor
     assert context["blocking_count"] == "1"
 
 
-def test_a_revision_without_a_blocking_note_adds_no_review_blocker(repos: Repos) -> None:
+def test_a_revision_without_a_blocking_note_adds_no_review_blocker(
+    repos: Repos, operation: PinnedAuthorityOperation
+) -> None:
     """A note that withholds nothing passes the check and is no review blocker either."""
     advisory = CalculationSourceIssue(
         reason="terminal_origin_mismatch",
         binding_source=BindingSourceKind.LEDGER_IVA_AGGREGATION,
         message="a value reached the declaration by an undeclared route",
     )
-    work_unit, revision = _persist_303_revision(repos, advisory)
+    work_unit, revision = _persist_303_revision(repos, advisory, operation=operation)
 
     require_no_blocking_calculation_notes(revision, action="verify")
     assert _review(repos, work_unit).blockers == ()
@@ -882,7 +894,9 @@ def test_review_joins_real_persisted_calculation_into_origin_layers(repos: Repos
     assert verified_review.progress.materialised_count == verified_review.progress.target_count
 
 
-def test_real_review_projects_only_fingerprint_for_persisted_row_identity(repos: Repos) -> None:
+def test_real_review_projects_only_fingerprint_for_persisted_row_identity(
+    repos: Repos, *, operation: PinnedAuthorityOperation
+) -> None:
     work_repo, calculation_repo, _, verification_repo, bucket_event_repo = repos
     work_unit = _persist_work_unit(repos)
     with calculation_ports_for_test(
@@ -914,7 +928,7 @@ def test_real_review_projects_only_fingerprint_for_persisted_row_identity(repos:
     amended = amended.model_copy(
         update={"calculation_revision_id": derive_calculation_revision_id_from_revision(amended)},
     )
-    calculation_repo.save(upsert_calculation_revision(calculation_repo.load(), amended))
+    calculation_repo.save(upsert_calculation_revision(calculation_repo.load(operation=operation), amended))
     stored_work = work_repo.load().get(work_unit.work_unit_id)
     assert stored_work is not None
     work_repo.save(
@@ -948,7 +962,9 @@ def test_real_review_projects_only_fingerprint_for_persisted_row_identity(repos:
     assert raw_identity not in rendered
 
 
-def test_review_reads_persisted_date_bindings_without_decimal_reinterpretation(repos: Repos) -> None:
+def test_review_reads_persisted_date_bindings_without_decimal_reinterpretation(
+    repos: Repos, *, operation: PinnedAuthorityOperation
+) -> None:
     work_repo, calculation_repo, _, verification_repo, _ = repos
     work_unit = _persist_work_unit(
         repos,
@@ -987,7 +1003,7 @@ def test_review_reads_persisted_date_bindings_without_decimal_reinterpretation(r
         filing_instance_evidence=None,
         source_provenance=(),
     )
-    calculation_repo.save(upsert_calculation_revision(calculation_repo.load(), revision))
+    calculation_repo.save(upsert_calculation_revision(calculation_repo.load(operation=operation), revision))
     work_repo.save(
         upsert_work_unit(
             work_repo.load(),

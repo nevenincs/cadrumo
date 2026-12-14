@@ -80,7 +80,7 @@ def test_stale_rebuild_conflicts_after_canonical_filing_co_commit_and_fresh_rebu
 
         # Reuse the authority-grounded revision and genuine verification/index
         # co-write exercised by the existing participation persistence test.
-        draft, work_unit = seed_borrador(cr_repo=calculations, wu_repo=work_units)
+        draft, work_unit = seed_borrador(cr_repo=calculations, wu_repo=work_units, operation=operation)
         seed_verified_participation(
             target=draft,
             work_unit=work_unit,

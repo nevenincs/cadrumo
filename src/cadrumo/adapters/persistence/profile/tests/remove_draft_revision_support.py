@@ -117,7 +117,7 @@ def seed_revision_citing_transaction(
         source_provenance=(),
     )
     WorkUnitCatalogueRepository(objects=objects).save(build_work_unit_catalogue((work_unit,)))
-    catalogue = CalculationRevisionCatalogueRepository(objects=objects).load()
+    catalogue = CalculationRevisionCatalogueRepository(objects=objects).load(operation=operation)
     merged = dict(catalogue.revisions)
     merged[revision_id] = revision
     CalculationRevisionCatalogueRepository(objects=objects).save(

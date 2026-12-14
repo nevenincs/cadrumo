@@ -82,7 +82,7 @@ def test_verification_projects_persisted_report_and_authoritative_noop(
             revision_id, _report_id = seeded_modelo_verification_report(profile_id, operation=operation)
         else:
             revision_id = seeded_modelo_calculation_revision(profile_id, operation=operation)
-        revision = CalculationRevisionCatalogueRepository().load().get(revision_id)
+        revision = CalculationRevisionCatalogueRepository().load(operation=operation).get(revision_id)
         assert revision is not None
         unit = WorkUnitCatalogueRepository().load().get(revision.work_unit_id)
         assert unit is not None
@@ -151,7 +151,7 @@ def test_revision_snapshot_reads_exact_historical_revision_under_sealed_period(
         profile_id,
     ):
         historical_revision_id = seeded_modelo_calculation_revision(profile_id, operation=operation)
-        historical = CalculationRevisionCatalogueRepository().load().get(historical_revision_id)
+        historical = CalculationRevisionCatalogueRepository().load(operation=operation).get(historical_revision_id)
         assert historical is not None
         unit = WorkUnitCatalogueRepository().load().get(historical.work_unit_id)
         assert unit is not None
@@ -168,7 +168,9 @@ def test_revision_snapshot_reads_exact_historical_revision_under_sealed_period(
         ).revision
         assert newer.calculation_revision_id != historical_revision_id
         assert newer.created_at > historical.created_at
-        persisted_revisions = CalculationRevisionCatalogueRepository().load().for_work_unit(historical.work_unit_id)
+        persisted_revisions = (
+            CalculationRevisionCatalogueRepository().load(operation=operation).for_work_unit(historical.work_unit_id)
+        )
         assert {revision.calculation_revision_id for revision in persisted_revisions} >= {
             historical_revision_id,
             newer.calculation_revision_id,
@@ -264,7 +266,9 @@ def test_amendment_access_uses_exact_filing_source_profile_subject_and_period(
         filing_record_id, casilla_id = seeded_modelo_filing_record(profile_id, operation=operation)
         filing = ModeloRecordCatalogueRepository().load().get(filing_record_id)
         assert filing is not None
-        revision = CalculationRevisionCatalogueRepository().load().get(filing.calculation_revision_id)
+        revision = (
+            CalculationRevisionCatalogueRepository().load(operation=operation).get(filing.calculation_revision_id)
+        )
         assert revision is not None
         unit = WorkUnitCatalogueRepository().load().get(filing.work_unit_id)
         assert unit is not None
@@ -321,7 +325,7 @@ def test_unfiltered_revision_inventory_requires_all_periods_and_returns_complete
             seeded_modelo_calculation_revision(profile_id, operation=operation),
             seeded_modelo_calculation_revision(profile_id, operation=operation),
         )
-        stored = CalculationRevisionCatalogueRepository().load()
+        stored = CalculationRevisionCatalogueRepository().load(operation=operation)
         first_revision = stored.get(revision_ids[0])
         assert first_revision is not None
         first_unit = WorkUnitCatalogueRepository().load().get(first_revision.work_unit_id)

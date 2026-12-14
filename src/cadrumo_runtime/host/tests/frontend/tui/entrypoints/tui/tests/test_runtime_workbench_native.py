@@ -241,7 +241,7 @@ def test_in_process_secure_generation_captures_the_seeded_profile(
     with administration_subject(tmp_path, os_owner_id=owner_id()) as subject:
         profile_id = subject.store.binding.profile_id
         calculation_revision_id = seeded_modelo_calculation_revision(profile_id, operation=operation)
-        calculation = CalculationRevisionCatalogueRepository().load().get(calculation_revision_id)
+        calculation = CalculationRevisionCatalogueRepository().load(operation=operation).get(calculation_revision_id)
         assert calculation is not None
         work_unit = WorkUnitCatalogueRepository().load().get(calculation.work_unit_id)
         assert work_unit is not None
@@ -330,7 +330,7 @@ def _enrol_workbench_scope(
         requester=requester, secrets_store=subject.client_native
     )
     calculation_revision_id = seeded_modelo_calculation_revision(subject.store.binding.profile_id, operation=operation)
-    calculation = CalculationRevisionCatalogueRepository().load().get(calculation_revision_id)
+    calculation = CalculationRevisionCatalogueRepository().load(operation=operation).get(calculation_revision_id)
     assert calculation is not None
     work_unit = WorkUnitCatalogueRepository().load().get(calculation.work_unit_id)
     assert work_unit is not None

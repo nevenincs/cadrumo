@@ -265,7 +265,7 @@ def _populated_catalogue(
 
 
 def test_calculation_revision_catalogue_survives_encrypted_storage_roundtrip(
-    tmp_path: Path,
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     """A fully-populated calculation revision round-trips through encrypted SQL."""
 
@@ -274,7 +274,7 @@ def test_calculation_revision_catalogue_survives_encrypted_storage_roundtrip(
         repo = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID)
         original = _populated_catalogue()
         repo.save(original)
-        loaded = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load()
+        loaded = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=operation)
 
     assert loaded == original
     assert len(loaded.revisions) == 1
@@ -360,7 +360,9 @@ def _tier_divergence_issue() -> CalculationSourceIssue:
     )
 
 
-def test_a_persisted_tier_divergence_survives_encrypted_storage_with_every_tier_value(tmp_path: Path) -> None:
+def test_a_persisted_tier_divergence_survives_encrypted_storage_with_every_tier_value(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """The divergence and its typed fact read back equal, and no value is stored in plaintext."""
     issue = _tier_divergence_issue()
     original = _populated_catalogue(source_issues=(issue,))
@@ -368,7 +370,7 @@ def test_a_persisted_tier_divergence_survives_encrypted_storage_with_every_tier_
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         _seed_parent_work_unit(profile)
         CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).save(original)
-        loaded = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load()
+        loaded = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=operation)
         record = profile.repository.load(
             MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.namespace,
             MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.require_default_object_key(),
@@ -400,7 +402,9 @@ def test_a_persisted_tier_divergence_survives_encrypted_storage_with_every_tier_
 
 
 @pytest.mark.parametrize("revisioned", (False, True))
-def test_saved_rendering_snapshot_survives_encrypted_calculation_readback(tmp_path: Path, revisioned: bool) -> None:
+def test_saved_rendering_snapshot_survives_encrypted_calculation_readback(
+    tmp_path: Path, revisioned: bool, operation: PinnedAuthorityOperation
+) -> None:
     operation = published_authority_operation()
     snapshot = operation.snapshot("303", filing_year=2026, period="1T")
     rendering = CalculationRenderingSnapshot.capture(snapshot, authority_generation=operation.pin().logical_generation)
@@ -411,7 +415,7 @@ def test_saved_rendering_snapshot_survives_encrypted_calculation_readback(tmp_pa
         repo = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID)
         repo.save(original)
         reader = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID)
-        loaded = reader.load_revisioned(operation=operation)[0] if revisioned else reader.load()
+        loaded = reader.load_revisioned(operation=operation)[0] if revisioned else reader.load(operation=operation)
 
     assert loaded == original
     (revision,) = loaded.values()
@@ -751,7 +755,7 @@ def test_invalid_catalogue_bytes_have_the_same_redacted_refusal(
             bundled_indexed_authority().operation() as operation,
             pytest.raises(CalculationRevisionPersistenceError) as raised,
         ):
-            reader.load_revisioned(operation=operation) if revisioned else reader.load()
+            reader.load_revisioned(operation=operation) if revisioned else reader.load(operation=operation)
 
     assert raised.value.context == {"reason": "invalid_payload"}
     assert raised.value.translated_message == "errors.fail.fail_modelo_calculation_revision_persistence"
@@ -760,7 +764,7 @@ def test_invalid_catalogue_bytes_have_the_same_redacted_refusal(
 
 
 def test_changed_filing_evidence_persists_as_a_distinct_revision_without_replacing_the_original(
-    tmp_path: Path,
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     """Editing filing evidence creates a new durable identity and preserves the old row."""
 
@@ -799,7 +803,7 @@ def test_changed_filing_evidence_persists_as_a_distinct_revision_without_replaci
         repo = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID)
         repo.save(original_catalogue)
         repo.save(two_revisions)
-        loaded = repo.load()
+        loaded = repo.load(operation=operation)
 
     assert changed.calculation_revision_id != original.calculation_revision_id
     persisted_original = loaded.get(original.calculation_revision_id)
@@ -842,11 +846,11 @@ def _write_envelope(profile: TestRuntimeProfile, record: SecureObjectRecord, env
 def _load_catalogue(*, revisioned: bool) -> None:
     reader = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID)
     with bundled_indexed_authority().operation() as operation:
-        reader.load_revisioned(operation=operation) if revisioned else reader.load()
+        reader.load_revisioned(operation=operation) if revisioned else reader.load(operation=operation)
 
 
 def test_calculation_revision_catalogue_dropped_observations_surfaces_at_load(
-    tmp_path: Path,
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     """Anti-tautology proof: dropping ``observations`` on disk must surface.
 
@@ -873,11 +877,11 @@ def test_calculation_revision_catalogue_dropped_observations_surfaces_at_load(
         _write_envelope(profile, record, envelope)
 
         with pytest.raises(CalculationRevisionPersistenceError):
-            CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load()
+            CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=operation)
 
 
 def test_calculation_revision_catalogue_dropped_filing_evidence_refuses_at_load(
-    tmp_path: Path,
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     """Dropping immutable M303 evidence must be observable at the encrypted boundary."""
 
@@ -888,11 +892,11 @@ def test_calculation_revision_catalogue_dropped_filing_evidence_refuses_at_load(
         _write_envelope(profile, record, envelope)
 
         with pytest.raises(CalculationRevisionPersistenceError):
-            CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load()
+            CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=operation)
 
 
 def test_calculation_revision_catalogue_dropped_registry_snapshot_ref_refuses_at_load(
-    tmp_path: Path,
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     """A persisted revision without its canonical registry coordinate is refused."""
 
@@ -903,7 +907,7 @@ def test_calculation_revision_catalogue_dropped_registry_snapshot_ref_refuses_at
         _write_envelope(profile, record, envelope)
 
         with pytest.raises(CalculationRevisionPersistenceError):
-            CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load()
+            CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=operation)
 
 
 @pytest.mark.parametrize("revisioned", (False, True))
@@ -1002,7 +1006,7 @@ def test_calculation_revision_catalogue_unsupported_storage_version_is_localized
 
 
 def test_pre_s58_evidence_less_catalogue_is_rejected_at_encrypted_load(
-    tmp_path: Path,
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     """The V2 cutover admits no evidence-less legacy calculation catalogue."""
 
@@ -1043,7 +1047,7 @@ def test_pre_s58_evidence_less_catalogue_is_rejected_at_encrypted_load(
         )
 
         with pytest.raises(CalculationRevisionPersistenceError) as raised:
-            CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load()
+            CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=operation)
 
     assert raised.value.context == {"reason": "invalid_payload"}
 
@@ -1058,9 +1062,7 @@ def test_pre_s58_evidence_less_catalogue_is_rejected_at_encrypted_load(
     ids=("naive", "offset"),
 )
 def test_calculation_revision_refuses_ambiguous_lifecycle_instants_at_encrypted_load(
-    tmp_path: Path,
-    field: str,
-    persisted_instant: str,
+    tmp_path: Path, field: str, persisted_instant: str, operation: PinnedAuthorityOperation
 ) -> None:
     """Ambiguous lifecycle instants must not rehydrate out of durable storage.
 
@@ -1091,4 +1093,4 @@ def test_calculation_revision_refuses_ambiguous_lifecycle_instants_at_encrypted_
         _write_envelope(profile, record, envelope)
 
         with pytest.raises(CalculationRevisionPersistenceError):
-            CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load()
+            CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=operation)

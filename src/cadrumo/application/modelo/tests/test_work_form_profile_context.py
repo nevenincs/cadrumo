@@ -101,6 +101,14 @@ class _ReadCatalogue[Catalogue]:
         return self.catalogue
 
 
+class _ReadCalculationCatalogue:
+    def __init__(self, catalogue: CalculationRevisionCatalogue) -> None:
+        self.catalogue = catalogue
+
+    def load(self, *, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:
+        return self.catalogue
+
+
 @pytest.fixture
 def profile_store(monkeypatch: pytest.MonkeyPatch) -> _ProfileStore:
     """Stand in only for encrypted record I/O; fact indexing and shaping run unchanged."""
@@ -145,7 +153,7 @@ def _load(
         CalculationRevisionCatalogueRepositoryProtocol,
         cast(
             object,
-            _ReadCatalogue(
+            _ReadCalculationCatalogue(
                 CalculationRevisionCatalogue(
                     revisions={} if revision is None else {revision.calculation_revision_id: revision}
                 )
