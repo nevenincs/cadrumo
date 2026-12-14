@@ -101,9 +101,7 @@ def test_readiness_payload_preserves_facts_without_selecting_actions() -> None:
 
 
 @pytest.mark.parametrize(("modelo", "year", "token"), [("100", 2026, "0A"), ("130", 2026, "4T")])
-def test_readiness_projects_the_grade_that_both_filing_provider_paths_refuse(
-    modelo: str, year: int, token: str
-) -> None:
+def test_readiness_projects_the_grade_that_the_filing_provider_refuses(modelo: str, year: int, token: str) -> None:
     period = Period.from_year_and_code(year, token)
     with bundled_indexed_authority().operation() as operation:
         finding = modelo_export_readiness_refusal(
@@ -115,10 +113,9 @@ def test_readiness_projects_the_grade_that_both_filing_provider_paths_refuse(
             language=OutputLanguage("en"),
         )
         assert finding is not None
-        for pin in (None, operation):
-            with pytest.raises(RegistryValidationError) as refused:
-                build_runtime_schema_provider(filing_year=year, period=period, modelos=(modelo,), operation=pin)
-            failure = refused.value.registry_failure
-            assert failure is not None
-            assert failure.condition is RegistryFailureCondition.SNAPSHOT_AUTHORITY_GRADE_SUFFICIENT
-            assert all(finding.context[name] == str(value) for name, value in failure.facts.items())
+        with pytest.raises(RegistryValidationError) as refused:
+            build_runtime_schema_provider(filing_year=year, period=period, modelos=(modelo,), operation=operation)
+        failure = refused.value.registry_failure
+        assert failure is not None
+        assert failure.condition is RegistryFailureCondition.SNAPSHOT_AUTHORITY_GRADE_SUFFICIENT
+        assert all(finding.context[name] == str(value) for name, value in failure.facts.items())

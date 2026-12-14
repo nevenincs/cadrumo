@@ -185,6 +185,7 @@ def _export(
                 prior_domiciliation_election=scenario.prior_domiciliation_election,
                 product_software_identity=software,
                 schema_provider=provider,
+                operation=operation,
             )
             return _Rendering(output_path.read_bytes(), revision)
         delivered = sink if sink is not None else _PayloadSink()
@@ -195,6 +196,7 @@ def _export(
             prior_domiciliation_election=scenario.prior_domiciliation_election,
             product_software_identity=software,
             schema_provider=provider,
+            operation=operation,
         )
     assert delivered.payload is not None
     return _Rendering(delivered.payload, revision)

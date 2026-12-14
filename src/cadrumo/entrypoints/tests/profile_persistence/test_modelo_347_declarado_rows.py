@@ -247,7 +247,9 @@ def _draft_records(revision: CalculationRevision, work_unit: WorkUnit) -> list[d
             period=period,
             profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="DECLARANTE PRUEBA"),
             inputs=revision_filing_replay_inputs(revision=revision, work_unit=work_unit, operation=operation),
-            schema_provider=build_runtime_schema_provider(filing_year=_FILING_YEAR, period=period, modelos=("347",)),
+            schema_provider=build_runtime_schema_provider(
+                filing_year=_FILING_YEAR, period=period, modelos=("347",), operation=operation
+            ),
         )
     records: dict[int, dict[str, object]] = {}
     for value in draft.binding_values:

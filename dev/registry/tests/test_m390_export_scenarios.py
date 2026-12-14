@@ -12,6 +12,7 @@ from cadrumo.application.filing.export_verification import FilingExportValidated
 from cadrumo.application.filing.runtime import ModeloOperatorProfile, schema_provider_from_authority
 from cadrumo.core.prior_domiciliation_election import PriorDomiciliationElection
 from cadrumo.core.result_disposition import ResultDisposition
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.filing.errors import FilingExportError
 from cadrumo.domain.submission.models import ModeloDraftStatus
@@ -60,26 +61,32 @@ def test_neutral_m390_scenario_exports_and_missing_election_still_refuses(revisi
         assert draft.snapshot_ref.revision_id == revision_id
         sink = PayloadCapture()
 
-        export_draft(
-            draft,
-            payload_consumer=sink,
-            producer_snapshot=producer,
-            prior_domiciliation_election=scenario.prior_domiciliation_election,
-            product_software_identity=software,
-            schema_provider=provider,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            export_draft(
+                draft,
+                payload_consumer=sink,
+                producer_snapshot=producer,
+                prior_domiciliation_election=scenario.prior_domiciliation_election,
+                product_software_identity=software,
+                schema_provider=provider,
+                operation=operation,
+            )
 
         assert sink.payload.startswith(f"<T3900{scenario.period.filing_year:04d}0A0000><AUX>".encode("ascii"))
         assert sink.payload[92:96] == b"C390"
         assert sink.payload[100:109] == b"Y0001006P"
         assert scenario.prior_domiciliation_election is producer.elections.prior_domiciliation
         refused_sink = PayloadCapture()
-        with pytest.raises(FilingExportError, match="only with a resolved prior domiciliation election"):
+        with (
+            pytest.raises(FilingExportError, match="only with a resolved prior domiciliation election"),
+            bundled_indexed_authority().operation() as operation,
+        ):
             export_draft(
                 draft,
                 payload_consumer=refused_sink,
                 producer_snapshot=producer,
                 product_software_identity=software,
                 schema_provider=provider,
+                operation=operation,
             )
         assert refused_sink.payload == b""

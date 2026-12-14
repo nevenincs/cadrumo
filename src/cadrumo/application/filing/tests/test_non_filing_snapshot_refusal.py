@@ -22,6 +22,8 @@ from typing import Never
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.period import Period
 from ....domain.calculations.registry.errors import RegistryValidationError
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope, revision_covering
@@ -78,11 +80,15 @@ def test_named_non_filing_modelo_keeps_the_registry_grade_refusal() -> None:
     the snapshot exists, at a rung below the one a filing draft needs. The raw
     refusal names the modelo, the revision and both grades.
     """
-    with pytest.raises(RegistryValidationError) as exc_info:
+    with (
+        pytest.raises(RegistryValidationError) as exc_info,
+        bundled_indexed_authority().operation() as operation,
+    ):
         build_runtime_schema_provider(
             modelos=(_MODELO,),
             filing_year=_PERIOD.filing_year,
             period=_PERIOD,
+            operation=operation,
         )
 
     _assert_names_modelo_revision_and_both_grades(str(exc_info.value))
@@ -95,11 +101,15 @@ def test_named_non_filing_modelo_keeps_the_grade_refusal_when_period_scoped() ->
     reported ``registry_empty_for_period`` -- a message that blames the period
     for a mismatch the period had nothing to do with.
     """
-    with pytest.raises(RegistryValidationError) as exc_info:
+    with (
+        pytest.raises(RegistryValidationError) as exc_info,
+        bundled_indexed_authority().operation() as operation,
+    ):
         build_runtime_schema_provider(
             modelos=(_MODELO,),
             filing_year=_PERIOD.filing_year,
             period=_PERIOD,
+            operation=operation,
         )
 
     _assert_names_modelo_revision_and_both_grades(str(exc_info.value))

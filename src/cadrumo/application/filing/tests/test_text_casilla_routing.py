@@ -6,6 +6,7 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import PublishedGovernedFactSource
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
@@ -75,21 +76,24 @@ def test_build_draft_routes_m210_tipo_renta_as_text_input() -> None:
     """M210 ``tipo_renta`` must not enter the Decimal casilla-input channel."""
     period = Period.from_year_and_code(2025, "EVENT-1")
 
-    draft = build_draft(
-        modelo="210",
-        period=period,
-        profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="M210 text casilla routing"),
-        inputs={
-            _TIPO_RENTA_CASILLA: "inmobiliaria",
-            _RENDIMIENTOS_INTEGROS_CASILLA: Decimal("0"),
-            _VALOR_CATASTRAL_CASILLA: Decimal("100000.00"),
-            _COEFICIENTE_IMPUTACION_CASILLA: Decimal("0.011"),
-            _DIAS_IMPUTACION_CASILLA: Decimal("365"),
-            _GASTOS_DEDUCIBLES_CASILLA: Decimal("0"),
-            _RETENCION_PRACTICADA_CASILLA: Decimal("0"),
-        },
-        schema_provider=build_runtime_schema_provider(modelos=("210",), filing_year=2025, period=period),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        draft = build_draft(
+            modelo="210",
+            period=period,
+            profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="M210 text casilla routing"),
+            inputs={
+                _TIPO_RENTA_CASILLA: "inmobiliaria",
+                _RENDIMIENTOS_INTEGROS_CASILLA: Decimal("0"),
+                _VALOR_CATASTRAL_CASILLA: Decimal("100000.00"),
+                _COEFICIENTE_IMPUTACION_CASILLA: Decimal("0.011"),
+                _DIAS_IMPUTACION_CASILLA: Decimal("365"),
+                _GASTOS_DEDUCIBLES_CASILLA: Decimal("0"),
+                _RETENCION_PRACTICADA_CASILLA: Decimal("0"),
+            },
+            schema_provider=build_runtime_schema_provider(
+                modelos=("210",), filing_year=2025, period=period, operation=operation
+            ),
+        )
 
     values = {value.casilla_id: value for value in draft.values}
     tipo_renta = values[_TIPO_RENTA_CASILLA]
@@ -103,24 +107,32 @@ def test_build_draft_routes_and_validates_a_nif_typed_m184_casilla() -> None:
     """A registry-declared NIF reaches its scalar validator, not Decimal parsing."""
     period = Period.from_year_and_code(2026, "0A")
 
-    draft = build_draft(
-        modelo="184",
-        period=period,
-        profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="M184 NIF routing"),
-        inputs={_M184_NIF_TYPED_CASILLA: "12345678Z"},
-        schema_provider=build_runtime_schema_provider(modelos=("184",), filing_year=2026, period=period),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        draft = build_draft(
+            modelo="184",
+            period=period,
+            profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="M184 NIF routing"),
+            inputs={_M184_NIF_TYPED_CASILLA: "12345678Z"},
+            schema_provider=build_runtime_schema_provider(
+                modelos=("184",), filing_year=2026, period=period, operation=operation
+            ),
+        )
 
     values = {value.casilla_id: value for value in draft.values}
     assert values[_M184_NIF_TYPED_CASILLA].value == "12345678Z"
 
-    with pytest.raises(ModeloBuilderError) as refusal:
+    with (
+        pytest.raises(ModeloBuilderError) as refusal,
+        bundled_indexed_authority().operation() as operation,
+    ):
         build_draft(
             modelo="184",
             period=period,
             profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="M184 NIF routing"),
             inputs={_M184_NIF_TYPED_CASILLA: "12345678A"},
-            schema_provider=build_runtime_schema_provider(modelos=("184",), filing_year=2026, period=period),
+            schema_provider=build_runtime_schema_provider(
+                modelos=("184",), filing_year=2026, period=period, operation=operation
+            ),
         )
 
     # The wrapper is localized; the wrapped registry error still names the defect.
@@ -131,7 +143,8 @@ def test_build_draft_routes_and_validates_a_nif_typed_m184_casilla() -> None:
 def test_build_draft_routes_and_validates_modelo_369_period_code() -> None:
     """A registry period-code casilla uses the same typed-string channel as NIF."""
     period = Period.from_year_and_code(2025, "EXT-1T")
-    provider = build_runtime_schema_provider(modelos=("369",), filing_year=2025, period=period)
+    with bundled_indexed_authority().operation() as operation:
+        provider = build_runtime_schema_provider(modelos=("369",), filing_year=2025, period=period, operation=operation)
     profile = ModeloOperatorProfile(tax_id="12345678Z", display_name="M369 period routing")
 
     draft = build_draft(
@@ -189,7 +202,8 @@ def test_build_draft_refuses_ordinal_shaped_modelo_303_period_value() -> None:
     assertion from pass to fail.
     """
     period = Period.from_year_and_code(2026, "1T")
-    provider = build_runtime_schema_provider(modelos=("303",), filing_year=2026, period=period)
+    with bundled_indexed_authority().operation() as operation:
+        provider = build_runtime_schema_provider(modelos=("303",), filing_year=2026, period=period, operation=operation)
     profile = ModeloOperatorProfile(tax_id="12345678Z", display_name="M303 stale period value")
 
     with pytest.raises(ModeloBuilderError) as refusal:
@@ -215,7 +229,8 @@ def test_build_draft_refuses_ordinal_shaped_modelo_303_period_value() -> None:
 
 def _m390_2024_draft(inputs: dict[str, Decimal]):
     period = Period.from_year_and_code(2024, "0A")
-    provider = build_runtime_schema_provider(modelos=("390",), filing_year=2024, period=period)
+    with bundled_indexed_authority().operation() as operation:
+        provider = build_runtime_schema_provider(modelos=("390",), filing_year=2024, period=period, operation=operation)
     formula_bindings = {
         binding_id
         for formula in provider.get_snapshot("390").revision.formulas

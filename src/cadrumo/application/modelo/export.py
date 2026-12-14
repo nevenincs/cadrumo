@@ -243,6 +243,7 @@ def _persist_exported_draft(
             prior_domiciliation_election=prior_domiciliation_election.election,
             product_software_identity=product_identity,
             schema_provider=schema_provider,
+            operation=operation,
         )
         event = emit_event(receipt=receipt)
     else:
@@ -256,6 +257,7 @@ def _persist_exported_draft(
             schema_provider=schema_provider,
             mutation_writer=mutation_writer,
             emit_event=emit_event,
+            operation=operation,
         )
 
     return _export_result(
@@ -289,6 +291,7 @@ def _stage_publish_and_record_export(
     schema_provider: RegistrySchemaAccessor,
     mutation_writer: Callable[[Callable[[], None]], None] | None,
     emit_event: Callable[..., BucketEvent],
+    operation: PinnedAuthorityOperation,
 ) -> tuple[DeclaracionExportResult, BucketEvent]:
     """Write the export to staging, publish it, check it against the receipt, then record its event.
 
@@ -311,6 +314,7 @@ def _stage_publish_and_record_export(
             product_software_identity=product_software_identity,
             schema_provider=schema_provider,
             mutation_writer=mutation_writer,
+            operation=operation,
         )
         if mutation_writer is None:
             sink.publish(staged)
@@ -443,6 +447,7 @@ def _write_export_staging(
     product_software_identity: AeatProductSoftwareIdentity | None,
     schema_provider: RegistrySchemaAccessor,
     mutation_writer: Callable[[Callable[[], None]], None] | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> DeclaracionExportResult:
     try:
         return export_draft(
@@ -455,6 +460,7 @@ def _write_export_staging(
             schema_provider=schema_provider,
             mutation_writer=mutation_writer,
             states_whole_return=True,
+            operation=operation,
         )
     except FilingExportError as exc:
         # Surface the underlying FilingExportError cause in the typed context
@@ -477,6 +483,7 @@ def _consume_export_payload(
     prior_domiciliation_election: PriorDomiciliationElection,
     product_software_identity: AeatProductSoftwareIdentity | None,
     schema_provider: RegistrySchemaAccessor,
+    operation: PinnedAuthorityOperation,
 ) -> FilingExportConsumedResult:
     try:
         return export_draft(
@@ -488,6 +495,7 @@ def _consume_export_payload(
             product_software_identity=product_software_identity,
             schema_provider=schema_provider,
             states_whole_return=True,
+            operation=operation,
         )
     except FilingExportError as exc:
         raise export_write_failure(command, exc) from exc
@@ -785,6 +793,7 @@ def _prepare_modelo_export_schema(
         filing_year=period.filing_year,
         period=period,
         modelos=(work_unit.modelo,),
+        operation=operation,
     )
     raise_if_export_layout_unsupported(work_unit=work_unit, schema_provider=schema_provider)
     from .profile_readiness_gate import require_profile_ready_for_work_unit

@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
 from ....core.casilla_id import validated_casilla_id
@@ -76,14 +77,16 @@ def _exported_page_one_marker(tmp_path: Path, binding: str, position: int, answe
     ).model_copy(update={"status": ModeloDraftStatus.APROBADO})
     output_path = tmp_path / "modelo-131.txt"
 
-    export_draft(
-        draft,
-        output_path=output_path,
-        producer_snapshot=snapshot,
-        product_software_identity=development_mock_software_identity(),
-        prior_domiciliation_election=PriorDomiciliationElection.KEEP,
-        schema_provider=provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        export_draft(
+            draft,
+            output_path=output_path,
+            producer_snapshot=snapshot,
+            product_software_identity=development_mock_software_identity(),
+            prior_domiciliation_election=PriorDomiciliationElection.KEEP,
+            schema_provider=provider,
+            operation=operation,
+        )
 
     payload = output_path.read_bytes()
     start = payload.index(_PAGE_ONE_OPEN)

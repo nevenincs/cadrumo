@@ -131,6 +131,7 @@ def _export(year: int, supplied: ModeloInputs) -> tuple[bytes, ModeloRevision]:
             prior_domiciliation_election=scenario.prior_domiciliation_election,
             product_software_identity=None if identity is None else identity(),
             schema_provider=provider,
+            operation=operation,
         )
     assert sink.payload is not None
     return sink.payload, revision

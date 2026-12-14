@@ -9,6 +9,7 @@ from functools import cache
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
@@ -146,26 +147,40 @@ def _profile() -> ModeloOperatorProfile:
 
 @cache
 def _schema_provider() -> CasillaSchemaProvider:
-    return build_runtime_schema_provider(modelos=("130",), filing_year=_PERIOD.filing_year, period=_PERIOD)
+    with bundled_indexed_authority().operation() as operation:
+        return build_runtime_schema_provider(
+            modelos=("130",), filing_year=_PERIOD.filing_year, period=_PERIOD, operation=operation
+        )
 
 
 @cache
 def _modelo_130_unscoped_provider() -> CasillaSchemaProvider:
-    return build_runtime_schema_provider(modelos=("130",), filing_year=_PERIOD.filing_year, period=_PERIOD)
+    with bundled_indexed_authority().operation() as operation:
+        return build_runtime_schema_provider(
+            modelos=("130",), filing_year=_PERIOD.filing_year, period=_PERIOD, operation=operation
+        )
 
 
 @cache
 def _unscoped_schema_provider() -> CasillaSchemaProvider:
-    return build_runtime_schema_provider(
-        modelos=("111", "115", "130", "131"), filing_year=_PERIOD.filing_year, period=_PERIOD
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_runtime_schema_provider(
+            modelos=("111", "115", "130", "131"),
+            filing_year=_PERIOD.filing_year,
+            period=_PERIOD,
+            operation=operation,
+        )
 
 
 @cache
 def _period_schema_provider() -> CasillaSchemaProvider:
-    return build_runtime_schema_provider(
-        modelos=("111", "115", "130", "131"), filing_year=_PERIOD.filing_year, period=_PERIOD
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_runtime_schema_provider(
+            modelos=("111", "115", "130", "131"),
+            filing_year=_PERIOD.filing_year,
+            period=_PERIOD,
+            operation=operation,
+        )
 
 
 def _draft(

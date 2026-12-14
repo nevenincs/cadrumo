@@ -20,6 +20,7 @@ from ...core.models import STRICT_FROZEN_CONFIG, STRICT_FROZEN_HIDDEN_INPUT_CONF
 from ...core.period import Period
 from ...core.time.clock import now
 from ...domain.calculations.export_field_kind import CasillaFieldKind
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.export_parse import parse_export_payload
 from ...domain.calculations.registry.export_xml_dictionary import XmlDictionaryEntry
@@ -241,6 +242,7 @@ def verify_export(
     *,
     file_path: Path,
     schema_provider: RegistrySchemaAccessor | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> DeclaracionVerifyResult:
     """Verify parser-covered bytes and root identity against an approved draft.
 
@@ -251,6 +253,7 @@ def verify_export(
         modelos=(draft.modelo,),
         filing_year=draft.period.filing_year,
         period=draft.period,
+        operation=operation,
     )
     subview = provider.get_subview(draft.modelo)
     _require_current_verify_schema(draft, subview)
@@ -357,13 +360,15 @@ def _verify_export_file(
     )
 
 
-def verify_written_export(draft: ModeloDraft, *, file_path: Path, schema_provider: RegistrySchemaAccessor) -> None:
+def verify_written_export(
+    draft: ModeloDraft, *, file_path: Path, schema_provider: RegistrySchemaAccessor, operation: PinnedAuthorityOperation
+) -> None:
     """Fail closed unless the just-written declaration re-parses as a match.
 
     Core types:
     :class:`~cadrumo.domain.filing.schema.ModeloDraft`.
     """
-    verification = verify_export(draft, file_path=file_path, schema_provider=schema_provider)
+    verification = verify_export(draft, file_path=file_path, schema_provider=schema_provider, operation=operation)
     if verification.verdict is DeclaracionVerifyVerdict.MATCH:
         return
     raise FilingExportError(

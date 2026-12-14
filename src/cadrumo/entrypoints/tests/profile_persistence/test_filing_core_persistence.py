@@ -55,7 +55,10 @@ def _profile() -> ModeloOperatorProfile:
 
 
 def _schema_provider() -> CasillaSchemaProvider:
-    return build_runtime_schema_provider(modelos=("130",), filing_year=_PERIOD.filing_year, period=_PERIOD)
+    with bundled_indexed_authority().operation() as operation:
+        return build_runtime_schema_provider(
+            modelos=("130",), filing_year=_PERIOD.filing_year, period=_PERIOD, operation=operation
+        )
 
 
 def _draft(schema_provider: CasillaSchemaProvider | None = None) -> ModeloDraft:

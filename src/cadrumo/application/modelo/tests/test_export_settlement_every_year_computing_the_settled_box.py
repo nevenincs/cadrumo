@@ -19,6 +19,8 @@ from pathlib import Path
 import pytest
 from defusedxml import ElementTree as DefusedElementTree
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.modelo import Modelo
 from ....core.payment_instalment_election import PaymentInstalmentElection
@@ -118,15 +120,17 @@ def _compose(
 def _exported_settlement(
     provider: RegistrySchemaAccessor, draft: ModeloDraft, settlement: Mapping[str, object], path: Path
 ) -> dict[str, str]:
-    export_draft(
-        draft,
-        output_path=path,
-        producer_snapshot=m151_producer_snapshot().model_copy(update={"modelo": Modelo("100")}),
-        dictionary_values=settlement,
-        prior_domiciliation_election=PriorDomiciliationElection.KEEP,
-        product_software_identity=None,
-        schema_provider=provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        export_draft(
+            draft,
+            output_path=path,
+            producer_snapshot=m151_producer_snapshot().model_copy(update={"modelo": Modelo("100")}),
+            dictionary_values=settlement,
+            prior_domiciliation_election=PriorDomiciliationElection.KEEP,
+            product_software_identity=None,
+            schema_provider=provider,
+            operation=operation,
+        )
     root = DefusedElementTree.fromstring(path.read_bytes())
     (block,) = [element for element in root.iter() if element.tag.rsplit("}", 1)[-1] == "DatosIngresoDevolucion"]
     return {

@@ -28,6 +28,7 @@ from decimal import Decimal
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import PublishedGovernedFactSource
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
@@ -107,11 +108,13 @@ def _modelo_303_1t_inputs() -> ModeloInputs:
 
 
 def _build_modelo_303_1t_draft():
-    schema_provider = build_runtime_schema_provider(
-        filing_year=2026,
-        period=_PERIOD,
-        modelos=("303",),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        schema_provider = build_runtime_schema_provider(
+            filing_year=2026,
+            period=_PERIOD,
+            modelos=("303",),
+            operation=operation,
+        )
     return build_draft(
         modelo="303",
         period=_PERIOD,

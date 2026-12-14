@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....domain.filing.errors import FilingExportError
 from ..export import export_draft
 from .export_support import approved_modelo_111_registry_draft, export_schema_provider, typed_producer_snapshot
@@ -45,12 +47,16 @@ def test_a_modelo_with_no_export_layout_refuses_before_writing_output(tmp_path: 
     # Assert the CONTRACT, not the prose: this refusal is localised, so it
     # carries a message key plus a typed reason code rather than an English
     # sentence. The regex that used to match here pinned presentation.
-    with pytest.raises(FilingExportError) as refusal:
+    with (
+        pytest.raises(FilingExportError) as refusal,
+        bundled_indexed_authority().operation() as operation,
+    ):
         export_draft(
             draft,
             output_path=output,
             producer_snapshot=snapshot,
             schema_provider=unbuilt,
+            operation=operation,
         )
     assert refusal.value.translated_message == "application.filing.export.errors.layout_not_renderable"
     context = refusal.value.context

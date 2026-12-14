@@ -64,9 +64,15 @@ _MODELO_130_BINDING_INPUTS = {
 
 
 def test_compute_current_approval_basis_refuses_missing_runtime_session(tmp_path: Path) -> None:
-    with bundled_indexed_authority().operation() as _authority_operation_for_test:
+    with (
+        bundled_indexed_authority().operation() as _authority_operation_for_test,
+        bundled_indexed_authority().operation() as operation,
+    ):
         schema_provider = build_runtime_schema_provider(
-            modelos=("130",), filing_year=_Q1_2026.filing_year, period=_Q1_2026
+            modelos=("130",),
+            filing_year=_Q1_2026.filing_year,
+            period=_Q1_2026,
+            operation=operation,
         )
         draft = _ready_modelo_130_draft(operation=_authority_operation_for_test)
 
@@ -89,9 +95,15 @@ def test_compute_current_approval_basis_refuses_missing_runtime_session(tmp_path
 
 
 def test_approval_stale_reasons_reloads_transaction_catalogue_from_runtime_default(tmp_path: Path) -> None:
-    with bundled_indexed_authority().operation() as _authority_operation_for_test:
+    with (
+        bundled_indexed_authority().operation() as _authority_operation_for_test,
+        bundled_indexed_authority().operation() as operation,
+    ):
         schema_provider = build_runtime_schema_provider(
-            modelos=("130",), filing_year=_Q1_2026.filing_year, period=_Q1_2026
+            modelos=("130",),
+            filing_year=_Q1_2026.filing_year,
+            period=_Q1_2026,
+            operation=operation,
         )
         draft = _ready_modelo_130_draft(operation=_authority_operation_for_test)
 

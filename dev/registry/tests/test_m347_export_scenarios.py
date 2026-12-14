@@ -7,6 +7,7 @@ import pytest
 from cadrumo.application.filing.draft_construction import build_draft
 from cadrumo.application.filing.export import export_draft
 from cadrumo.application.filing.runtime import ModeloOperatorProfile, schema_provider_from_authority
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions
 from cadrumo.domain.submission.models import ModeloDraftStatus
@@ -37,12 +38,14 @@ def test_populated_scenario_exports_both_parties_and_excludes_below_threshold(re
         )
         assert draft.snapshot_ref.revision_id == revision_id
         sink = PayloadSink()
-        export_draft(
-            draft.model_copy(update={"status": ModeloDraftStatus.APROBADO}),
-            payload_consumer=sink,
-            producer_snapshot=scenario.producer_snapshot(),
-            schema_provider=provider,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            export_draft(
+                draft.model_copy(update={"status": ModeloDraftStatus.APROBADO}),
+                payload_consumer=sink,
+                producer_snapshot=scenario.producer_snapshot(),
+                schema_provider=provider,
+                operation=operation,
+            )
     assert sink.payload
     assert b"12345678Z" in sink.payload
     assert b"X0001502F" in sink.payload

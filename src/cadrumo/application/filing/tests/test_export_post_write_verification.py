@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.modelo import Modelo
 from ....core.prior_domiciliation_election import PriorDomiciliationElection
 from ....domain.calculations.export_field_kind import CasillaFieldKind
@@ -51,14 +53,16 @@ def _modelo_131_snapshot() -> FilingProducerSnapshot:
 
 def _export_modelo_131(output_path: Path) -> tuple[DeclaracionExportResult, RegistrySchemaAccessor]:
     provider = export_schema_provider(filing_year=2023, period="4T", modelos=("131",))
-    receipt = export_draft(
-        approved_modelo_131_historical_registry_draft(),
-        output_path=output_path,
-        producer_snapshot=_modelo_131_snapshot(),
-        product_software_identity=development_mock_software_identity(),
-        prior_domiciliation_election=PriorDomiciliationElection.KEEP,
-        schema_provider=provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        receipt = export_draft(
+            approved_modelo_131_historical_registry_draft(),
+            output_path=output_path,
+            producer_snapshot=_modelo_131_snapshot(),
+            product_software_identity=development_mock_software_identity(),
+            prior_domiciliation_election=PriorDomiciliationElection.KEEP,
+            schema_provider=provider,
+            operation=operation,
+        )
     return receipt, provider
 
 
@@ -66,11 +70,13 @@ def test_export_draft_returns_only_after_the_written_bytes_match_the_draft(tmp_p
     output_path = tmp_path / "modelo-131.txt"
     receipt, provider = _export_modelo_131(output_path)
 
-    verification = verify_export(
-        approved_modelo_131_historical_registry_draft(),
-        file_path=output_path,
-        schema_provider=provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        verification = verify_export(
+            approved_modelo_131_historical_registry_draft(),
+            file_path=output_path,
+            schema_provider=provider,
+            operation=operation,
+        )
 
     assert verification.verdict is DeclaracionVerifyVerdict.MATCH
     assert verification.file_sha256 == receipt.file_sha256
@@ -130,7 +136,8 @@ def test_post_write_tripwire_refuses_real_casilla_drift_and_preserves_the_artifa
     replacement = original[:-1] + (b"1" if original[-1:] != b"1" else b"2")
     output_path.write_bytes(payload[:start] + replacement + payload[end:])
 
-    verification = verify_export(draft, file_path=output_path, schema_provider=provider)
+    with bundled_indexed_authority().operation() as operation:
+        verification = verify_export(draft, file_path=output_path, schema_provider=provider, operation=operation)
     assert verification.verdict is DeclaracionVerifyVerdict.DRIFT
     assert verification.mismatched_casilla_ids == ("03",)
 
@@ -139,8 +146,11 @@ def test_post_write_tripwire_refuses_real_casilla_drift_and_preserves_the_artifa
     # so a regex over English text pinned a presentation detail while the
     # contract -- that the refusal names the drifted casilla -- lives in the
     # context and survives translation.
-    with pytest.raises(FilingExportError) as refusal:
-        verify_written_export(draft, file_path=output_path, schema_provider=provider)
+    with (
+        pytest.raises(FilingExportError) as refusal,
+        bundled_indexed_authority().operation() as operation,
+    ):
+        verify_written_export(draft, file_path=output_path, schema_provider=provider, operation=operation)
     assert refusal.value.translated_message == ("application.filing.export.errors.post_write_verification_refused")
     context = refusal.value.context
     assert context is not None, "the refusal must carry the context that names the drifted casilla"
@@ -208,14 +218,18 @@ def test_export_draft_itself_refuses_a_real_renderer_parser_disagreement(tmp_pat
     )
     output_path = tmp_path / "incompatible-modelo-131.txt"
 
-    with pytest.raises(
-        FilingExportError, match=re.escape("application.filing.export.errors.post_write_verification_refused")
+    with (
+        pytest.raises(
+            FilingExportError, match=re.escape("application.filing.export.errors.post_write_verification_refused")
+        ),
+        bundled_indexed_authority().operation() as operation,
     ):
         export_draft(
             approved_modelo_131_historical_registry_draft(),
             output_path=output_path,
             producer_snapshot=_modelo_131_snapshot(),
             schema_provider=provider,
+            operation=operation,
         )
 
     assert output_path.is_file()
@@ -228,12 +242,16 @@ def test_post_write_tripwire_types_an_unreadable_existing_path_as_missing(tmp_pa
     incompatible_path = tmp_path / "directory-not-a-declaration"
     incompatible_path.mkdir()
 
-    verification = verify_export(draft, file_path=incompatible_path, schema_provider=provider)
+    with bundled_indexed_authority().operation() as operation:
+        verification = verify_export(draft, file_path=incompatible_path, schema_provider=provider, operation=operation)
     assert verification.verdict is DeclaracionVerifyVerdict.MISSING
 
-    with pytest.raises(
-        FilingExportError, match=re.escape("application.filing.export.errors.post_write_verification_refused")
+    with (
+        pytest.raises(
+            FilingExportError, match=re.escape("application.filing.export.errors.post_write_verification_refused")
+        ),
+        bundled_indexed_authority().operation() as operation,
     ):
-        verify_written_export(draft, file_path=incompatible_path, schema_provider=provider)
+        verify_written_export(draft, file_path=incompatible_path, schema_provider=provider, operation=operation)
 
     assert incompatible_path.is_dir()

@@ -113,7 +113,7 @@ from cadrumo.core.external_constants import SUPPORTED_OUTPUT_LANGUAGES
 from cadrumo.core.period import Period
 from cadrumo.core.prior_domiciliation_election import PriorDomiciliationElection
 from cadrumo.core.resources.bundled_data import bundled_path
-from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import binding_source_modelo
 from cadrumo.domain.calculations.registry.errors import RegistryError
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
@@ -866,18 +866,20 @@ def _export_bytes_finding(
                 if producer_snapshot is None:
                     producer_snapshot = scenario.producer_snapshot()
                 sink = PayloadSink()
-                export_draft(
-                    draft,
-                    payload_consumer=sink,
-                    producer_snapshot=producer_snapshot,
-                    prior_domiciliation_election=scenario.prior_domiciliation_election,
-                    product_software_identity=(
-                        None
-                        if scenario.product_software_identity_factory is None
-                        else scenario.product_software_identity_factory()
-                    ),
-                    schema_provider=provider,
-                )
+                with bundled_indexed_authority().operation() as operation:
+                    export_draft(
+                        draft,
+                        payload_consumer=sink,
+                        producer_snapshot=producer_snapshot,
+                        prior_domiciliation_election=scenario.prior_domiciliation_election,
+                        product_software_identity=(
+                            None
+                            if scenario.product_software_identity_factory is None
+                            else scenario.product_software_identity_factory()
+                        ),
+                        schema_provider=provider,
+                        operation=operation,
+                    )
         except (CadrumoError, ValueError) as exc:
             return RoundTripFinding(
                 RoundTripFindingKind.EXPORT_REFUSED,

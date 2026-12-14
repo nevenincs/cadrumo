@@ -302,6 +302,7 @@ def test_contact_reaches_encrypted_revision_form_and_export_with_caller_preceden
             refund_account=None,
             charge_account=None,
         ),
+        operation=operation,
     )
     # Independent wire positions come from DR720, printed page 15. DR720 writes every
     # alphanumeric field in upper case without accents; the synthetic names carry none.

@@ -58,6 +58,7 @@ from ...core.hashing import sha256_hex
 from ...core.modelo import Modelo
 from ...core.prior_domiciliation_election import PriorDomiciliationElection
 from ...core.time.clock import now
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.export_shared_owner import canonical_export_layout
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.ids import (
@@ -274,11 +275,13 @@ def _prepare_export_draft(
     prior_domiciliation_election: PriorDomiciliationElection | None,
     product_software_identity: AeatProductSoftwareIdentity | None,
     schema_provider: RegistrySchemaAccessor | None,
+    operation: PinnedAuthorityOperation,
 ) -> _PreparedExportDraft:
     provider = schema_provider or build_runtime_schema_provider(
         modelos=(draft.modelo,),
         filing_year=draft.period.filing_year,
         period=draft.period,
+        operation=operation,
     )
     subview = provider.get_subview(draft.modelo)
     registry_snapshot = provider.get_snapshot(draft.modelo)
@@ -406,6 +409,7 @@ def _write_prepared_export(
     payload: bytes,
     casilla_provenance: tuple[ModeloCasillaProvenance, ...],
     mutation_writer: Callable[[Callable[[], None]], None] | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> DeclaracionExportResult:
     if mutation_writer is None:
         atomic_write_bytes(output_path, payload)
@@ -416,6 +420,7 @@ def _write_prepared_export(
             draft,
             file_path=output_path,
             schema_provider=prepared.provider,
+            operation=operation,
         )
     receipt = DeclaracionExportResult(
         draft_id=draft.draft_id,
@@ -478,6 +483,7 @@ def export_draft(
     schema_provider: RegistrySchemaAccessor | None = None,
     mutation_writer: Callable[[Callable[[], None]], None] | None = None,
     states_whole_return: bool = False,
+    operation: PinnedAuthorityOperation,
 ) -> DeclaracionExportResult: ...
 @overload
 def export_draft(
@@ -492,6 +498,7 @@ def export_draft(
     schema_provider: RegistrySchemaAccessor | None = None,
     mutation_writer: Callable[[Callable[[], None]], None] | None = None,
     states_whole_return: bool = False,
+    operation: PinnedAuthorityOperation,
 ) -> FilingExportConsumedResult: ...
 def export_draft(
     draft: ModeloDraft,
@@ -505,6 +512,7 @@ def export_draft(
     schema_provider: RegistrySchemaAccessor | None = None,
     mutation_writer: Callable[[Callable[[], None]], None] | None = None,
     states_whole_return: bool = False,
+    operation: PinnedAuthorityOperation,
 ) -> DeclaracionExportResult | FilingExportConsumedResult:
     """Write an approved draft to a local fichero-BOE file and return a receipt.
 
@@ -537,6 +545,7 @@ def export_draft(
         states_whole_return: The payload is a filer's whole return, so it is held to the
             required content of its official schema before reaching either destination.
             A bare draft render states only part of one and is judged on its values alone.
+        operation: Generation-pinned authority operation.
 
     Returns:
         A :class:`DeclaracionExportResult` with the output path, digest,
@@ -564,6 +573,7 @@ def export_draft(
         prior_domiciliation_election=prior_domiciliation_election,
         product_software_identity=product_software_identity,
         schema_provider=schema_provider,
+        operation=operation,
     )
     payload = _render_prepared_export(
         draft,
@@ -584,6 +594,7 @@ def export_draft(
             payload=payload,
             casilla_provenance=casilla_provenance,
             mutation_writer=mutation_writer,
+            operation=operation,
         )
     if payload_consumer is None:
         raise FilingExportDesignIntegrityError(

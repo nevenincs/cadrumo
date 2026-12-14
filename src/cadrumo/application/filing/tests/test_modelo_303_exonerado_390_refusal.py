@@ -256,6 +256,7 @@ def test_exonerado_complete_revision_evidence_exports_page_four_without_override
         product_software_identity=_product_software_identity(),
         prior_domiciliation_election=PriorDomiciliationElection.KEEP,
         schema_provider=provider,
+        operation=operation,
     )
 
     written = output.read_bytes()

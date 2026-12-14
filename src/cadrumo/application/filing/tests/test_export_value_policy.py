@@ -7,6 +7,8 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.filing_projection_ref import (
     M303Exonerado390ActivityField,
     M303Exonerado390ActivityProjectionRef,
@@ -46,11 +48,13 @@ _SOURCE_REFS = ("aeat-dr-303-2025",)
 
 def _filing_schema_provider() -> RegistrySchemaAccessor:
     """A real filing-grade provider, for source resolution only."""
-    return build_runtime_schema_provider(
-        filing_year=_FILING_YEAR,
-        period=Period.from_year_and_code(_FILING_YEAR, _PERIOD_CODE),
-        modelos=(_MODELO,),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_runtime_schema_provider(
+            filing_year=_FILING_YEAR,
+            period=Period.from_year_and_code(_FILING_YEAR, _PERIOD_CODE),
+            modelos=(_MODELO,),
+            operation=operation,
+        )
 
 
 def _field(

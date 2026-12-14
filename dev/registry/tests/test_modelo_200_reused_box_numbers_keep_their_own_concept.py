@@ -429,14 +429,16 @@ def rendered_edition(request: pytest.FixtureRequest):
                 schema_provider=provider,
             ).model_copy(update={"status": ModeloDraftStatus.APROBADO})
             sink = _PayloadSink()
-            export_draft(
-                draft,
-                payload_consumer=sink,
-                producer_snapshot=scenario.producer_snapshot(),
-                prior_domiciliation_election=scenario.prior_domiciliation_election,
-                product_software_identity=identity(),
-                schema_provider=provider,
-            )
+            with bundled_indexed_authority().operation() as operation:
+                export_draft(
+                    draft,
+                    payload_consumer=sink,
+                    producer_snapshot=scenario.producer_snapshot(),
+                    prior_domiciliation_election=scenario.prior_domiciliation_election,
+                    product_software_identity=identity(),
+                    schema_provider=provider,
+                    operation=operation,
+                )
             return sink.payload
 
         renders = tuple((half, render(half)) for half in halves)
@@ -729,14 +731,16 @@ def test_entity_flags_and_tax_adjustments_export_independently(filing_year: int,
         sink = _PayloadSink()
         identity = scenario.product_software_identity_factory
         assert identity is not None
-        export_draft(
-            draft,
-            payload_consumer=sink,
-            producer_snapshot=scenario.producer_snapshot(),
-            prior_domiciliation_election=scenario.prior_domiciliation_election,
-            product_software_identity=identity(),
-            schema_provider=provider,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            export_draft(
+                draft,
+                payload_consumer=sink,
+                producer_snapshot=scenario.producer_snapshot(),
+                prior_domiciliation_election=scenario.prior_domiciliation_election,
+                product_software_identity=identity(),
+                schema_provider=provider,
+                operation=operation,
+            )
         fields = {
             str(field.casilla_id): field
             for layout in revision.export_layouts
@@ -775,14 +779,16 @@ def _export(
         schema_provider=provider,
     ).model_copy(update={"status": ModeloDraftStatus.APROBADO})
     sink = _PayloadSink()
-    export_draft(
-        draft,
-        payload_consumer=sink,
-        producer_snapshot=scenario.producer_snapshot(),
-        prior_domiciliation_election=scenario.prior_domiciliation_election,
-        product_software_identity=identity(),
-        schema_provider=provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        export_draft(
+            draft,
+            payload_consumer=sink,
+            producer_snapshot=scenario.producer_snapshot(),
+            prior_domiciliation_election=scenario.prior_domiciliation_election,
+            product_software_identity=identity(),
+            schema_provider=provider,
+            operation=operation,
+        )
     return sink.payload
 
 
@@ -968,14 +974,16 @@ def _reused_box_renderer(
             schema_provider=provider,
         ).model_copy(update={"status": ModeloDraftStatus.APROBADO})
         sink = _PayloadSink()
-        export_draft(
-            draft,
-            payload_consumer=sink,
-            producer_snapshot=scenario.producer_snapshot(),
-            prior_domiciliation_election=scenario.prior_domiciliation_election,
-            product_software_identity=identity(),
-            schema_provider=provider,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            export_draft(
+                draft,
+                payload_consumer=sink,
+                producer_snapshot=scenario.producer_snapshot(),
+                prior_domiciliation_election=scenario.prior_domiciliation_election,
+                product_software_identity=identity(),
+                schema_provider=provider,
+                operation=operation,
+            )
         return sink.payload
 
     return render

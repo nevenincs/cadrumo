@@ -110,6 +110,7 @@ def _exported_elements(
         prior_domiciliation_election=PriorDomiciliationElection.KEEP,
         product_software_identity=None,
         schema_provider=provider,
+        operation=operation,
     )
     root = DefusedElementTree.fromstring(path.read_bytes())
     return {

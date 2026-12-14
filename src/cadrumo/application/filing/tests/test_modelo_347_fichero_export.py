@@ -250,6 +250,7 @@ def test_a_347_filer_without_leases_exports_a_fichero_that_reads_back(
         prior_domiciliation_election=PriorDomiciliationElection.KEEP,
         product_software_identity=None,
         schema_provider=provider,
+        operation=operation,
     )
 
     lines = output_path.read_bytes().decode("iso-8859-1").splitlines()
@@ -300,6 +301,7 @@ def _exported_lines(
         prior_domiciliation_election=PriorDomiciliationElection.KEEP,
         product_software_identity=None,
         schema_provider=provider,
+        operation=operation,
     )
     return output_path.read_bytes().decode("iso-8859-1").splitlines()
 
@@ -377,6 +379,7 @@ def _export_with_inputs(
         prior_domiciliation_election=PriorDomiciliationElection.KEEP,
         product_software_identity=None,
         schema_provider=provider,
+        operation=operation,
     )
     return output_path.read_bytes().decode("iso-8859-1").splitlines()
 
