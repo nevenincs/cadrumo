@@ -95,7 +95,8 @@ class _Cancellation:
 
 
 class _Resolver:
-    def resolve(self, *, provider_id: str, path: Path) -> None:
+    def resolve(self, *, provider_id: str, path: Path, operation: PinnedAuthorityOperation) -> None:
+        del operation
         raise AssertionError(f"prepare was replaced for {provider_id}:{path}")
 
 
@@ -197,8 +198,8 @@ def test_over_budget_file_is_refused_before_persist_and_later_small_file_fits(
     stored: list[LedgerImportExecutionResult] = []
     repository = ProfileOnlyCatalogueRepository[TransactionCatalogue](str(_PROFILE))
 
-    def prepare(command, *, ports, own_accounts):
-        del ports, own_accounts
+    def prepare(command, *, ports, own_accounts, operation):
+        del ports, own_accounts, operation
         assert not cancellation.active
         name = command.path.name
         prepared_paths.append(name)
@@ -259,8 +260,8 @@ def test_a_file_whose_parsed_bytes_differ_from_the_preview_digest_is_refused_bef
     stored: list[LedgerImportExecutionResult] = []
     repository = ProfileOnlyCatalogueRepository[TransactionCatalogue](str(_PROFILE))
 
-    def prepare(command, *, ports, own_accounts):
-        del ports, own_accounts
+    def prepare(command, *, ports, own_accounts, operation):
+        del ports, own_accounts, operation
         return SimpleNamespace(
             command=command,
             source=SimpleNamespace(statement_account=None, parsed_rows=_parsed_rows(2, digests[command.path.name])),
@@ -337,8 +338,8 @@ def test_each_source_is_staged_under_the_session_label_for_automation_and_the_pr
     actors: list[str] = []
     repository = ProfileOnlyCatalogueRepository[TransactionCatalogue](str(_PROFILE))
 
-    def prepare(command, *, ports, own_accounts):
-        del ports, own_accounts
+    def prepare(command, *, ports, own_accounts, operation):
+        del ports, own_accounts, operation
         actors.append(command.actor)
         return SimpleNamespace(
             command=command, source=SimpleNamespace(statement_account=None, parsed_rows=_parsed_rows(1, "a" * 64))
@@ -392,8 +393,8 @@ def _imported_once(operation: PinnedAuthorityOperation, monkeypatch: pytest.Monk
     repository = ProfileOnlyCatalogueRepository[TransactionCatalogue](str(_PROFILE))
     results: list[LedgerImportExecutionResult] = []
 
-    def prepare(command, *, ports, own_accounts):
-        del ports, own_accounts
+    def prepare(command, *, ports, own_accounts, operation):
+        del ports, own_accounts, operation
         return SimpleNamespace(
             command=command, source=SimpleNamespace(statement_account=None, parsed_rows=_parsed_rows(rows, "a" * 64))
         )

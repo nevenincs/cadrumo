@@ -176,7 +176,7 @@ def _taxpayer_profile_from_state(
     """
     from .user_profile.projections import projection_for_taxpayer
 
-    record = state.active_profile_record()
+    record = state.active_profile_record(operation=operation)
     if record is None:
         return projection_for_taxpayer({})
     # A read: an unanswered IVA question leaves the windows it decides undecided, not the projection failed.
@@ -920,6 +920,7 @@ def build_operator_state_projection(
         certificate_secret_backend_factory=certificate_secret_backend_factory,
         requested_provider=requested_provider,
         operator_scope_ports=operator_scope_ports,
+        operation=operation,
     ) as snapshot:
         return _assemble_operator_state_projection(
             snapshot.state or WorkflowState(),
@@ -985,6 +986,7 @@ def _assemble_operator_state_projection(
         probe_live_backend=probe_live_backend,
         credential_bucket_id=credential_bucket_id,
         certificate_credentials=certificate_credentials,
+        operation=operation,
     )
     active_profile = build_active_profile(profile_health)
 

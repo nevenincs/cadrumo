@@ -48,9 +48,7 @@ from cadrumo.application.workflow.persistence import workflow_state_repository
 from cadrumo.core.auth_provider import AuthProviderKind
 from cadrumo.core.bucket_pointer import BucketPointer, write_pointer
 from cadrumo.core.config import load_settings, override_settings
-from cadrumo.domain.calculations.registry.authority import (
-    bundled_indexed_authority,
-)
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.tests.certificates import CERTIFICATE_BUNDLE_INPUT, build_pkcs12_bundle
 
 from .certificate_sources_check_support import (
@@ -164,12 +162,14 @@ def test_explicit_settings_second_root_uses_its_own_cached_secret_store(
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 settings=settings_b,
                 operator_scope_ports=OPERATOR_SCOPE_PORTS,
+                operation=_certificate_authority_operation_for_test,
             )
             provider_b = select_provider(
                 AuthProviderKind.CERTIFICATE,
                 settings=settings_b,
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 operator_scope_ports=OPERATOR_SCOPE_PORTS,
+                operation=_certificate_authority_operation_for_test,
             ).describe()
             operator_test_b = run_operator_auth_test(
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
@@ -292,12 +292,14 @@ def test_explicit_settings_same_bucket_id_uses_target_root_and_restores_ambient_
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 settings=settings_b,
                 operator_scope_ports=OPERATOR_SCOPE_PORTS,
+                operation=_certificate_authority_operation_for_test,
             )
             degraded_provider = select_provider(
                 AuthProviderKind.CERTIFICATE,
                 settings=settings_b,
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 operator_scope_ports=OPERATOR_SCOPE_PORTS,
+                operation=_certificate_authority_operation_for_test,
             ).describe()
 
             assert degraded_credentials.certificate_path is None
@@ -494,6 +496,7 @@ def test_resolved_credential_snapshot_survives_an_intervening_source_selection(
         snapshot_a = resolve_active_certificate_credentials(
             certificate_secret_backend_factory=certificate_secret_backend_factory,
             operator_scope_ports=OPERATOR_SCOPE_PORTS,
+            operation=_certificate_authority_operation_for_test,
         )
 
         register_operator_certificate_source(
@@ -517,6 +520,7 @@ def test_resolved_credential_snapshot_survives_an_intervening_source_selection(
         snapshot_b = resolve_active_certificate_credentials(
             certificate_secret_backend_factory=certificate_secret_backend_factory,
             operator_scope_ports=OPERATOR_SCOPE_PORTS,
+            operation=_certificate_authority_operation_for_test,
         )
 
         probe_a = probe_provider_credentials(
@@ -525,6 +529,7 @@ def test_resolved_credential_snapshot_survives_an_intervening_source_selection(
             settings=load_settings(),
             certificate_credentials=snapshot_a,
             operator_probe_ports=OPERATOR_PROBE_PORTS,
+            operation=_certificate_authority_operation_for_test,
         )
         probe_b = probe_provider_credentials(
             AuthProviderKind.CERTIFICATE.value,
@@ -532,6 +537,7 @@ def test_resolved_credential_snapshot_survives_an_intervening_source_selection(
             settings=load_settings(),
             certificate_credentials=snapshot_b,
             operator_probe_ports=OPERATOR_PROBE_PORTS,
+            operation=_certificate_authority_operation_for_test,
         )
 
         assert snapshot_a.source_name == "source-a"
@@ -647,6 +653,7 @@ def test_auth_projection_span_pins_state_and_credentials_when_pointer_changes(
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 requested_provider=AuthProviderKind.CERTIFICATE.value,
                 operator_scope_ports=OPERATOR_SCOPE_PORTS,
+                operation=_certificate_authority_operation_for_test,
             ) as snapshot:
                 assert snapshot.bucket_id == BUCKET_ID
                 assert snapshot.state is not None
@@ -659,6 +666,7 @@ def test_auth_projection_span_pins_state_and_credentials_when_pointer_changes(
                 credentials_after_pointer_change = resolve_active_certificate_credentials(
                     certificate_secret_backend_factory=certificate_secret_backend_factory,
                     operator_scope_ports=OPERATOR_SCOPE_PORTS,
+                    operation=_certificate_authority_operation_for_test,
                 )
                 projection_after_pointer_change = build_operator_state_projection(
                     auth_snapshot=snapshot,
@@ -720,6 +728,7 @@ def test_auth_projection_span_pins_state_and_credentials_when_pointer_changes(
                 credentials_after_span = resolve_active_certificate_credentials(
                     certificate_secret_backend_factory=certificate_secret_backend_factory,
                     operator_scope_ports=OPERATOR_SCOPE_PORTS,
+                    operation=_certificate_authority_operation_for_test,
                 )
                 session_after_span = load_persisted_session(load_settings(), AuthProviderKind.CERTIFICATE)
             assert credentials_after_span.certificate_path == cert_b
@@ -819,6 +828,7 @@ def test_explicit_settings_provider_resolution_uses_target_bucket_and_restores_a
             certificate_secret_backend_factory=certificate_secret_backend_factory,
             settings=settings_b,
             operator_scope_ports=OPERATOR_SCOPE_PORTS,
+            operation=_certificate_authority_operation_for_test,
         )
         assert unauthenticated.certificate_path is None
         assert unauthenticated.password is None
@@ -829,12 +839,14 @@ def test_explicit_settings_provider_resolution_uses_target_bucket_and_restores_a
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 settings=settings_b,
                 operator_scope_ports=OPERATOR_SCOPE_PORTS,
+                operation=_certificate_authority_operation_for_test,
             )
             provider_description = select_provider(
                 AuthProviderKind.CERTIFICATE,
                 settings=settings_b,
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 operator_scope_ports=OPERATOR_SCOPE_PORTS,
+                operation=_certificate_authority_operation_for_test,
             ).describe()
             check_report = check_operator_certificate_sources(
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
@@ -859,6 +871,7 @@ def test_explicit_settings_provider_resolution_uses_target_bucket_and_restores_a
 def test_unreadable_explicit_settings_target_fails_closed_without_global_fallback(
     certificate_secret_backend_factory: InMemoryCertificateSecretBackendFactory,
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """An unreadable explicit bucket cannot inherit otherwise valid global credentials.
 
@@ -888,12 +901,14 @@ def test_unreadable_explicit_settings_target_fails_closed_without_global_fallbac
         certificate_secret_backend_factory=certificate_secret_backend_factory,
         settings=missing_settings,
         operator_scope_ports=OPERATOR_SCOPE_PORTS,
+        operation=operation,
     )
     provider_description = select_provider(
         AuthProviderKind.CERTIFICATE,
         settings=missing_settings,
         certificate_secret_backend_factory=certificate_secret_backend_factory,
         operator_scope_ports=OPERATOR_SCOPE_PORTS,
+        operation=operation,
     ).describe()
 
     assert credentials.certificate_path is None

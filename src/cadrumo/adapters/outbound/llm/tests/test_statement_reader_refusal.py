@@ -30,6 +30,7 @@ from .....application.ledger.statement_reading import bind_statement_reader_fact
 from .....application.operator_actions.models import PreconditionVerdict
 from .....application.reader_refusal_wording import statement_reader_refusal_reason
 from .....core.model_roles import ModelRole
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....tests.fixtures.settings import EnvFileFreeSettings
 from .....tests.inventory import FIXTURES_DIR
 from .....tests.pdf_fixtures import multi_page_text_pdf_bytes
@@ -73,12 +74,13 @@ def test_a_text_role_without_a_selection_is_declined_at_every_import_boundary(tm
     with (
         serving_agent(lookup_refusal=ModelRunRefusalCode.NO_SELECTION) as service,
         _pdf_provider(tmp_path) as provider,
+        bundled_indexed_authority().operation() as operation,
     ):
         validation = provider.validate_source(_STATEMENT)
-        detected = detect_provider(_STATEMENT)
-        boundary = FinancialProviderResolverAdapter().resolve(provider_id="pdf", path=_STATEMENT)
+        detected = detect_provider(_STATEMENT, operation=operation)
+        boundary = FinancialProviderResolverAdapter().resolve(provider_id="pdf", path=_STATEMENT, operation=operation)
         assert boundary is not None
-        crossed = boundary.validate_source(_STATEMENT)
+        crossed = boundary.validate_source(_STATEMENT, operation=operation)
         with pytest.raises(LedgerImportReaderUnavailableError) as refused:
             list(provider.ingest(_STATEMENT))
 
@@ -128,8 +130,9 @@ def test_a_scanned_page_whose_vision_role_is_refused_is_refused_for_that_role(tm
     with (
         serving_agent(lookup_refusal=ModelRunRefusalCode.LANE_UNAVAILABLE) as service,
         _pdf_provider(tmp_path) as provider,
+        bundled_indexed_authority().operation() as operation,
     ):
-        validation = provider.validate_source(source)
+        validation = provider.validate_source_with_operation(source, operation=operation)
 
     _model_run_refusal(
         validation.reader_unavailable_verdict, ModelRunRefusalCode.LANE_UNAVAILABLE, ModelRole.VISION_TRANSCRIPTION

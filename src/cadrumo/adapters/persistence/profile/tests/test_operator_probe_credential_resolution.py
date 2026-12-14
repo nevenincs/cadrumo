@@ -38,6 +38,7 @@ from cadrumo.application.tests.operator_scope_fakes import (
 from cadrumo.application.workflow.persistence import workflow_state_repository
 from cadrumo.core.auth_provider import AuthProviderKind
 from cadrumo.core.config import load_settings, override_settings
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 
 _OPERATOR_SCOPE_PORTS = build_inward_operator_scope_ports_for_active_route()
 
@@ -56,7 +57,7 @@ def _register_profile(**overrides: str) -> None:
     register_minimal_profile(profile_id=_BUCKET_ID, display_name=_PROFILE_LABEL, overrides=facts)
 
 
-def test_probe_reports_a_profile_borne_credential_as_configured() -> None:
+def test_probe_reports_a_profile_borne_credential_as_configured(operation: PinnedAuthorityOperation) -> None:
     """The environment holds nothing; the profile holds the identity.
 
     Before this, the probe read the setting and reported the credential
@@ -70,13 +71,14 @@ def test_probe_reports_a_profile_borne_credential_as_configured() -> None:
             AuthProviderKind.CLAVE_MOVIL,
             settings=settings,
             operator_probe_ports=_OPERATOR_PROBE_PORTS,
+            operation=operation,
         )
 
     assert credentials is not None
     assert credentials.dni_nie == _TAX_ID
 
 
-def test_backend_readiness_describes_the_profile_bound_clave_provider() -> None:
+def test_backend_readiness_describes_the_profile_bound_clave_provider(operation: PinnedAuthorityOperation) -> None:
     """The status backend sees the same effective credentials as live login.
 
     The encrypted profile is the only identity source. This exercises the
@@ -103,13 +105,14 @@ def test_backend_readiness_describes_the_profile_bound_clave_provider() -> None:
             operator_probe_ports=_OPERATOR_PROBE_PORTS,
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
             certificate_secret_backend_factory=build_certificate_secret_backend,
+            operation=operation,
         )
 
     assert readiness.provider == "clave_movil"
     assert readiness.configured is True
 
 
-def test_alignment_reports_a_match_for_a_profile_borne_credential() -> None:
+def test_alignment_reports_a_match_for_a_profile_borne_credential(operation: PinnedAuthorityOperation) -> None:
     """The alignment ladder has to see the resolved identity.
 
     A profile whose Cl@ve credential equals its tax identity is aligned.
@@ -123,6 +126,7 @@ def test_alignment_reports_a_match_for_a_profile_borne_credential() -> None:
             AuthProviderKind.CLAVE_MOVIL,
             settings=settings,
             operator_probe_ports=_OPERATOR_PROBE_PORTS,
+            operation=operation,
         )
 
     assert profile_present is True
@@ -130,7 +134,7 @@ def test_alignment_reports_a_match_for_a_profile_borne_credential() -> None:
     assert alignment == "matches"
 
 
-def test_identity_kind_classifies_a_profile_borne_credential() -> None:
+def test_identity_kind_classifies_a_profile_borne_credential(operation: PinnedAuthorityOperation) -> None:
     """The DNI/NIE classifier must see the resolved identity too.
 
     Reading the empty setting would report ``invalid_or_missing`` for a
@@ -143,12 +147,13 @@ def test_identity_kind_classifies_a_profile_borne_credential() -> None:
             AuthProviderKind.CLAVE_MOVIL,
             settings=settings,
             operator_probe_ports=_OPERATOR_PROBE_PORTS,
+            operation=operation,
         )
 
     assert kind == "DNI"
 
 
-def test_settings_still_win_when_the_profile_carries_nothing() -> None:
+def test_settings_still_win_when_the_profile_carries_nothing(operation: PinnedAuthorityOperation) -> None:
     """The environment-configured operator keeps their reported state.
 
     The fallback is what makes this change safe to land, so it is
@@ -162,6 +167,7 @@ def test_settings_still_win_when_the_profile_carries_nothing() -> None:
             AuthProviderKind.CLAVE_MOVIL,
             settings=settings,
             operator_probe_ports=_OPERATOR_PROBE_PORTS,
+            operation=operation,
         )
 
     assert provider_present is True
@@ -261,7 +267,7 @@ def test_preflight_report_carries_no_identity_material() -> None:
     assert _TAX_ID not in serialised
 
 
-def test_certificate_provider_is_not_probed_for_clave_credentials() -> None:
+def test_certificate_provider_is_not_probed_for_clave_credentials(operation: PinnedAuthorityOperation) -> None:
     """A certificate profile has no Cl@ve credential to resolve."""
 
     _register_profile()
@@ -270,6 +276,7 @@ def test_certificate_provider_is_not_probed_for_clave_credentials() -> None:
             AuthProviderKind.CERTIFICATE,
             settings=load_settings(),
             operator_probe_ports=_OPERATOR_PROBE_PORTS,
+            operation=operation,
         )
         is None
     )

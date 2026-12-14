@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol, runtime_checkable
 
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from .document_transcription import DocumentTranscription
 
 
@@ -95,6 +96,7 @@ class StatementReaderPort(Protocol):
         *,
         page_numbers: tuple[int, ...],
         source_content_sha256: str,
+        operation: PinnedAuthorityOperation,
     ) -> Mapping[int, DocumentTranscription]:
         """Transcribe the named one-based pages that carry no text layer.
 

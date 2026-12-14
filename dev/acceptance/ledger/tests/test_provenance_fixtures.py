@@ -19,6 +19,7 @@ from cadrumo.adapters.inbound.financial.providers.pdf_statement import PdfStatem
 from cadrumo.adapters.inbound.financial.providers.tests.statement_reader_support import LinePatternStatementReader
 from cadrumo.adapters.inbound.financial.providers.xlsx import XlsxProvider
 from cadrumo.application.invoices.bulk_import import read_bulk_invoice_import_source
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 
 from ..provenance_fixtures import ProvenanceCase, provenance_cases
 
@@ -32,9 +33,9 @@ _EXPLICIT_PROVIDERS: dict[str, type[FinancialProvider]] = {
 }
 
 
-def _provider(case: ProvenanceCase, path: Path) -> FinancialProvider:
+def _provider(case: ProvenanceCase, path: Path, *, operation: PinnedAuthorityOperation) -> FinancialProvider:
     if case.provider == "auto":
-        detected = detect_provider(path)
+        detected = detect_provider(path, operation=operation)
         assert detected is not None
         return detected
     assert case.provider is not None
@@ -51,10 +52,11 @@ def _provider(case: ProvenanceCase, path: Path) -> FinancialProvider:
 )
 def test_statement_fixture_stores_the_expected_locator(case: ProvenanceCase, tmp_path: Path) -> None:
     path = case.write(tmp_path)
-    provider = _provider(case, path)
+    with bundled_indexed_authority().operation() as operation:
+        provider = _provider(case, path, operation=operation)
 
-    assert provider.validate_source(path).is_valid
-    rows = list(provider.ingest(path))
+        assert provider.validate_source(path).is_valid
+        rows = list(provider.ingest(path))
     targets = [row for row in rows if row.raw.description == case.target_key]
 
     assert len(rows) == case.row_count

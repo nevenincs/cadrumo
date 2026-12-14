@@ -58,6 +58,7 @@ from .sessions import (
 
 if TYPE_CHECKING:
     from ...core.config import Settings
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
 
 _logger = get_logger(__name__)
@@ -148,6 +149,7 @@ async def resume_view_session(
     browser_session_factory: BrowserSessionFactoryPort,
     operator_scope_ports: OperatorScopePorts,
     profile_decode_context: ProfileDecodeContext,
+    authority_operation: PinnedAuthorityOperation,
     effect_guard: Callable[[], AbstractAsyncContextManager[None]],
     on_session_write: Callable[[OperationEffect], Awaitable[None]],
 ) -> ViewSessionSeed:
@@ -178,6 +180,7 @@ async def resume_view_session(
                 None,
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 operator_scope_ports=operator_scope_ports,
+                operation=authority_operation,
             )
             store = get_session_store()
             path = storage_state_paths(kind).storage_state
@@ -208,6 +211,7 @@ async def resume_view_session(
                     browser_session_factory=browser_session_factory,
                     certificate_credentials=None,
                     operator_scope_ports=operator_scope_ports,
+                    operation=authority_operation,
                 )
                 if not await _probe_stored_view_session(provider, expected_identity=expected_identity):
                     return signed_out
@@ -236,6 +240,7 @@ def view_context_provisioner(
     certificate_secret_backend_factory: CertificateSecretBackendFactory,
     browser_session_factory: BrowserSessionFactoryPort,
     operator_scope_ports: OperatorScopePorts,
+    authority_operation: PinnedAuthorityOperation,
 ) -> BrowserContextProvisioner | None:
     """Return what a view context must present at construction for the configured provider, if anything.
 
@@ -259,6 +264,7 @@ def view_context_provisioner(
             browser_session_factory=browser_session_factory,
             certificate_credentials=None,
             operator_scope_ports=operator_scope_ports,
+            operation=authority_operation,
         )
         if not isinstance(provider, _ViewContextProvisioningProvider):
             raise InternalInvariantError("the certificate provider cannot provision a view context")
@@ -278,6 +284,7 @@ async def publish_view_session_state(
     browser_session_factory: BrowserSessionFactoryPort,
     operator_scope_ports: OperatorScopePorts,
     profile_decode_context: ProfileDecodeContext,
+    authority_operation: PinnedAuthorityOperation,
     effect_guard: Callable[[], AbstractAsyncContextManager[None]],
     on_session_write: Callable[[OperationEffect], Awaitable[None]],
     certificate_credentials: ActiveCertificateCredentials | None = None,
@@ -322,6 +329,7 @@ async def publish_view_session_state(
                 browser_session_factory=browser_session_factory,
                 operator_scope_ports=operator_scope_ports,
                 profile_decode_context=profile_decode_context,
+                authority_operation=authority_operation,
                 effect_guard=effect_guard,
                 on_session_write=on_session_write,
                 certificate_credentials=certificate_credentials,
@@ -338,6 +346,7 @@ async def _publish_view_session_state_locked(
     browser_session_factory: BrowserSessionFactoryPort,
     operator_scope_ports: OperatorScopePorts,
     profile_decode_context: ProfileDecodeContext,
+    authority_operation: PinnedAuthorityOperation,
     effect_guard: Callable[[], AbstractAsyncContextManager[None]],
     on_session_write: Callable[[OperationEffect], Awaitable[None]],
     certificate_credentials: ActiveCertificateCredentials | None,
@@ -381,6 +390,7 @@ async def _publish_view_session_state_locked(
                 browser_session_factory=browser_session_factory,
                 certificate_credentials=certificate_credentials,
                 operator_scope_ports=operator_scope_ports,
+                operation=authority_operation,
             )
             refused = await _adopt_view_capture(provider, captured, expected_identity=expected_identity)
             if refused is not None:
@@ -402,6 +412,7 @@ async def assist_view_login(
     certificate_secret_backend_factory: CertificateSecretBackendFactory,
     operator_scope_ports: OperatorScopePorts,
     profile_decode_context: ProfileDecodeContext,
+    authority_operation: PinnedAuthorityOperation,
     effect_guard: Callable[[], AbstractAsyncContextManager[None]],
     on_session_write: Callable[[OperationEffect], Awaitable[None]],
     on_login_verified: Callable[[], None],
@@ -439,6 +450,7 @@ async def assist_view_login(
                 browser_session_factory=login_session_factory,
                 operator_scope_ports=operator_scope_ports,
                 profile_decode_context=profile_decode_context,
+                authority_operation=authority_operation,
             )
         except (AuthProfileIdentityMismatchError, ClaveCredentialsIncompleteError):
             return _standing(ViewSessionPublicationOutcome.VERIFICATION_FAILED, baseline)

@@ -394,6 +394,7 @@ def build_revision_workflow_engine(
             settings=cfg,
             certificate_secret_backend_factory=certificate_secret_backend_factory,
             operator_scope_ports=operator_scope_ports,
+            operation=operation,
         ),
         deadline_checker=build_revision_deadline_window_checker(profile=profile, engine=deadline_engine),
         settings=cfg,

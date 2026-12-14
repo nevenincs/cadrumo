@@ -304,6 +304,7 @@ def test_remove_source_clears_registration_and_active_selection(tmp_path: Path) 
                 cadrumo_certificate_password_secret=None,
             ),
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+            operation=_certificate_authority_operation_for_test,
         )
         assert credentials.certificate_path is None
         assert credentials.source_name is None

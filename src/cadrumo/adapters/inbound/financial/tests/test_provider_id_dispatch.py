@@ -12,6 +12,7 @@ from cadrumo.adapters.inbound.financial.providers.ofx import OfxProvider
 from cadrumo.adapters.inbound.financial.providers.pdf_statement import PdfStatementProvider
 from cadrumo.adapters.inbound.financial.providers.xls import XlsProvider
 from cadrumo.adapters.inbound.financial.providers.xlsx import XlsxProvider
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.transactions.errors import TransactionValidationError
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_inbound_adapter]
@@ -32,10 +33,12 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_inbound_adapter]
 def test_ledger_provider_id_dispatch_resolves_real_provider(provider: str, expected_type: type[object]) -> None:
     """Explicit provider IDs construct the concrete parser owned by this adapter."""
 
-    resolved = FinancialProviderResolverAdapter.resolve_concrete_provider(
-        provider_id=provider,
-        path=Path("statement.placeholder"),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolved = FinancialProviderResolverAdapter.resolve_concrete_provider(
+            provider_id=provider,
+            path=Path("statement.placeholder"),
+            operation=operation,
+        )
 
     assert isinstance(resolved, expected_type)
 
@@ -44,8 +47,9 @@ def test_ledger_provider_id_dispatch_resolves_real_provider(provider: str, expec
 def test_ledger_provider_id_dispatch_refuses_tokens_that_name_no_parser(provider: str) -> None:
     """A token that would silently run detection or a different parser is refused."""
 
-    with pytest.raises(TransactionValidationError):
+    with bundled_indexed_authority().operation() as operation, pytest.raises(TransactionValidationError):
         FinancialProviderResolverAdapter.resolve_concrete_provider(
             provider_id=provider,
             path=Path("statement.placeholder"),
+            operation=operation,
         )

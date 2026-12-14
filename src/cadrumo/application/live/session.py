@@ -76,6 +76,7 @@ async def ensure_live_authenticated_session(
     target_url: str | None,
     operator_scope_ports: OperatorScopePorts,
     profile_decode_context: ProfileDecodeContext,
+    authority_operation: PinnedAuthorityOperation,
     effect_guard: Callable[[], AbstractAsyncContextManager[None]] | None = None,
     on_session_write: SessionWriteReporter | None = None,
 ) -> AuthenticatedAeatSessionResult:
@@ -89,6 +90,7 @@ async def ensure_live_authenticated_session(
             target_url=target_url,
             operator_scope_ports=operator_scope_ports,
             profile_decode_context=profile_decode_context,
+            authority_operation=authority_operation,
         )
     with session_store().defer_writes() as staged:
         result = await ensure_authenticated_aeat_session(
@@ -99,6 +101,7 @@ async def ensure_live_authenticated_session(
             target_url=target_url,
             operator_scope_ports=operator_scope_ports,
             profile_decode_context=profile_decode_context,
+            authority_operation=authority_operation,
             effect_guard=effect_guard,
         )
         if staged.has_changes:
@@ -145,6 +148,7 @@ async def active_verified_session(
             target_url=target_url,
             operator_scope_ports=operator_scope_ports,
             profile_decode_context=pinned_operation.profile_decode_context(),
+            authority_operation=pinned_operation,
             effect_guard=effect_guard,
             on_session_write=on_session_write,
         )
@@ -178,6 +182,7 @@ async def open_live_view_session(
         browser_session_factory=browser_session_factory,
         operator_scope_ports=operator_scope_ports,
         profile_decode_context=authority_operation.profile_decode_context(),
+        authority_operation=authority_operation,
         effect_guard=effect_guard,
         on_session_write=on_session_write,
     )
@@ -213,6 +218,7 @@ async def publish_live_view_session(
         browser_session_factory=browser_session_factory,
         operator_scope_ports=operator_scope_ports,
         profile_decode_context=authority_operation.profile_decode_context(),
+        authority_operation=authority_operation,
         effect_guard=effect_guard,
         on_session_write=on_session_write,
         operation=operation,
@@ -247,6 +253,7 @@ async def assist_live_view_login(
         certificate_secret_backend_factory=certificate_secret_backend_factory,
         operator_scope_ports=operator_scope_ports,
         profile_decode_context=authority_operation.profile_decode_context(),
+        authority_operation=authority_operation,
         effect_guard=effect_guard,
         on_session_write=on_session_write,
         on_login_verified=on_login_verified,

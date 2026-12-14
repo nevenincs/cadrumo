@@ -598,7 +598,7 @@ def _read_review_view(
         _party_attribution_projection(party_advisory),
         _country_vocabulary_projection(country_advisory),
         nif_iva_prefix_country=_review_view_nif_iva_prefix_country(draft, operation),
-        off_host_read_offered=ports.off_host_read_askable(bucket_id=bucket_id),
+        off_host_read_offered=ports.off_host_read_askable(bucket_id=bucket_id, operation=operation),
     )
     if result.evidence_reference != payload.evidence_reference:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
@@ -708,7 +708,7 @@ class LedgerEvidenceConsentListExecutor:
         )
 
 
-def _confirm_precondition() -> EvidenceConfirmPreconditionProjection | None:
+def _confirm_precondition(*, operation: PinnedAuthorityOperation) -> EvidenceConfirmPreconditionProjection | None:
     """The profile fact every confirm reads and the active profile does not state, or ``None``.
 
     Read from the same profile record and through the same predicate the
@@ -718,7 +718,7 @@ def _confirm_precondition() -> EvidenceConfirmPreconditionProjection | None:
     # Call-time import: the workflow persistence reaches back into this package.
     from ..workflow.persistence import workflow_state_repository
 
-    if filer_postcode_declared(workflow_state_repository().load().active_profile_record()):
+    if filer_postcode_declared(workflow_state_repository().load().active_profile_record(operation=operation)):
         return None
     language = served_words_language()
     return EvidenceConfirmPreconditionProjection(
@@ -784,7 +784,7 @@ class LedgerEvidenceReviewListExecutor:
                 filters=_filters(payload),
                 items=rows,
                 next_cursor=next_cursor,
-                confirm_precondition=_confirm_precondition() if rows else None,
+                confirm_precondition=_confirm_precondition(operation=context.authority_operation) if rows else None,
             )
 
         return await _capture_result(

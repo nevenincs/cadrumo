@@ -17,6 +17,7 @@ from .operator_results import AuthConfigureResult, AuthStatusResult
 from .sessions import clave_auth_facts_from_profile_values, resolve_clave_credentials
 
 if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ..state_projection_models import OperatorStateProjection
     from ..workflow.state_models import WorkflowState
 
@@ -55,12 +56,13 @@ def auth_configure_result(
     state: WorkflowState,
     provider: str,
     certificate_path: Path | None,
+    operation: PinnedAuthorityOperation,
     changed: bool = True,
 ) -> AuthConfigureResult:
     """Build a redacted configuration result that exposes identity readiness."""
     from ..user_profile.projections import record_to_path_values
 
-    record = state.active_profile_record()
+    record = state.active_profile_record(operation=operation)
     values = record_to_path_values(record)
     profile_tax_id = tax_id_identity_token(values.get("identity.tax_id") or "")
     settings = load_settings()

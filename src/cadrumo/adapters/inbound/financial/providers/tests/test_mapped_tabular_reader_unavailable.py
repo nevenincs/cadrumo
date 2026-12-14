@@ -15,8 +15,8 @@ from ......application.ledger.preconditions import LedgerPreconditionCondition, 
 from ......tests.english_locale_fixture import english_locale_fixture
 from ......tests.inventory import FIXTURES_DIR
 from ..base import InvalidFinancialSourceError
-from ..detection import detect_provider
 from ..mapped_tabular import MappedTabularProvider
+from .provider_detection_support import detect_provider_with_test_operation
 
 __all__ = ["english_locale_fixture"]
 
@@ -64,9 +64,9 @@ def test_detection_hands_a_reader_blocked_file_to_its_lane() -> None:
     """The control is the same file under a declining mapper, which no provider claims."""
     unavailable = _reader_unavailable()
     with bind_column_role_mapping_resolver(lambda table: unavailable):
-        blocked = detect_provider(_UNREAD_VOCABULARY)
+        blocked = detect_provider_with_test_operation(_UNREAD_VOCABULARY)
     with bind_column_role_mapping_resolver(lambda table: None):
-        declined = detect_provider(_UNREAD_VOCABULARY)
+        declined = detect_provider_with_test_operation(_UNREAD_VOCABULARY)
 
     assert isinstance(blocked, MappedTabularProvider)
     assert declined is None

@@ -46,12 +46,16 @@ def test_login_cold_root_preserves_unnamed_certificate_before_no_bucket_refusal(
         cadrumo_certificate_password_secret=SecretStr(CERTIFICATE_BUNDLE_INPUT),
         cadrumo_live_tests_enabled="1",
     ) as settings:
-        with active_auth_projection_span(
-            settings=settings,
-            certificate_secret_backend_factory=_CERTIFICATE_SECRET_BACKEND_FACTORY,
-            requested_provider=AuthProviderKind.CERTIFICATE.value,
-            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-        ) as snapshot:
+        with (
+            bundled_indexed_authority().operation() as authority_operation,
+            active_auth_projection_span(
+                settings=settings,
+                certificate_secret_backend_factory=_CERTIFICATE_SECRET_BACKEND_FACTORY,
+                requested_provider=AuthProviderKind.CERTIFICATE.value,
+                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                operation=authority_operation,
+            ) as snapshot,
+        ):
             assert snapshot.bucket_id is None
             assert snapshot.provider is AuthProviderKind.CERTIFICATE
             assert snapshot.certificate_credentials is not None

@@ -108,10 +108,12 @@ def active_profile_output_language_from_storage() -> str | None:
     if profile_current_bucket_session() is None:
         return resolve_active_profile_output_language_hint()
 
+    from ...domain.calculations.registry.authority import bundled_indexed_authority
     from ..workflow.persistence import workflow_state_repository
     from .projections import record_to_path_values
 
-    record = workflow_state_repository().load().active_profile_record()
+    with bundled_indexed_authority().operation() as operation:
+        record = workflow_state_repository().load().active_profile_record(operation=operation)
     if record is None:
         return None
     from ...domain.user_profile.setup_answers import PROFILE_OUTPUT_LANGUAGE_PATH

@@ -18,6 +18,7 @@ from typing import Protocol, runtime_checkable
 from ...core.secure_object_write import SecureObjectWrite
 from ...domain.buckets.event import BucketEventHistoryCatalogue
 from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
 from ...domain.invoices.protocols import InvoiceCatalogueRepositoryProtocol
@@ -104,7 +105,7 @@ class FinancialProviderProtocol(Protocol):
     to the adapter implementation.
     """
 
-    def ingest(self, path: Path) -> Iterator[ParsedLedgerRowProtocol]:
+    def ingest(self, path: Path, *, operation: PinnedAuthorityOperation) -> Iterator[ParsedLedgerRowProtocol]:
         """Yield parsed ledger rows from ``path``.
 
         Each yielded item carries a magnitude :class:`RawTransaction` plus its
@@ -112,7 +113,7 @@ class FinancialProviderProtocol(Protocol):
         """
         ...
 
-    def validate_source(self, path: Path) -> ProviderValidationProtocol:
+    def validate_source(self, path: Path, *, operation: PinnedAuthorityOperation) -> ProviderValidationProtocol:
         """Validate ``path`` and return a structured validation result."""
         ...
 

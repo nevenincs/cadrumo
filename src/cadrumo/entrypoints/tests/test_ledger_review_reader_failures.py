@@ -86,7 +86,7 @@ def _suggest(profile: TestRuntimeProfile) -> LLMClassificationSuggestion:
             transaction_id=transaction.transaction_id,
             transaction_repository=repository,
             settings=profile.settings,
-            ports=compose_ledger_llm(bucket_id=_BUCKET_ID, settings=profile.settings).ports,
+            ports=compose_ledger_llm(bucket_id=_BUCKET_ID, settings=profile.settings, operation=operation).ports,
             operation=operation,
         )
 

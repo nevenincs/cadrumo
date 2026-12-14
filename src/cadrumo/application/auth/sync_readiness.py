@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from pydantic import BaseModel, model_validator
 
@@ -19,6 +19,9 @@ from .operator_probes import probe_certificate_bundle
 from .operator_scope_ports import OperatorScopePorts
 from .probes import ProviderProbeResult
 from .sessions import ClaveAuthFacts, ClaveCredentials, clave_auth_facts_from_profile_values, resolve_clave_credentials
+
+if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
 
 class AuthSyncRequirement(BaseModel):
@@ -54,6 +57,7 @@ def build_auth_sync_readiness(
     certificate_secret_backend_factory: CertificateSecretBackendFactory,
     operator_probe_ports: OperatorProbePorts,
     operator_scope_ports: OperatorScopePorts,
+    operation: PinnedAuthorityOperation,
     settings: Settings | None = None,
 ) -> AuthSyncReadiness:
     """Inspect saved profile credentials without contacting AEAT or exposing values."""
@@ -62,9 +66,14 @@ def build_auth_sync_readiness(
         certificate_secret_backend_factory=certificate_secret_backend_factory,
         requested_provider=provider,
         operator_scope_ports=operator_scope_ports,
+        operation=operation,
         settings=resolved,
     ) as snapshot:
-        values = record_to_path_values(snapshot.state.active_profile_record()) if snapshot.state is not None else {}
+        values = (
+            record_to_path_values(snapshot.state.active_profile_record(operation=operation))
+            if snapshot.state is not None
+            else {}
+        )
         return project_auth_sync_readiness(
             snapshot, values=values, settings=resolved, operator_probe_ports=operator_probe_ports
         )

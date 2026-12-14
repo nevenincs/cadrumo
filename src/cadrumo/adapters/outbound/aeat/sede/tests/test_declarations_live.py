@@ -74,6 +74,7 @@ async def _load_active_clave_session():
                 operation="sede-declarations-live-test",
                 operator_scope_ports=_OPERATOR_SCOPE_PORTS,
                 profile_decode_context=authority_operation.profile_decode_context(),
+                authority_operation=authority_operation,
             )
         return result.session
     except CadrumoError as exc:

@@ -18,11 +18,11 @@ from ......core.hashing import sha256_hex
 from ......tests.inventory import FIXTURES_DIR
 from ......tests.xls_fixtures import xls_workbook_bytes
 from ..base import MAX_SOURCE_BYTES, FinancialProvider, InvalidFinancialSourceError
-from ..detection import detect_provider
 from ..ofx import OfxProvider
 from ..pdf_statement import PdfStatementProvider
 from ..xls import XlsProvider
 from ..xlsx import XlsxProvider
+from .provider_detection_support import detect_provider_with_test_operation
 from .statement_reader_support import LinePatternStatementReader
 from .test_xls import xlsx_cell_values
 
@@ -79,7 +79,7 @@ def test_detection_refuses_an_oversized_source_before_any_provider_probe(tmp_pat
         handle.truncate(MAX_SOURCE_BYTES + 1)
 
     with pytest.raises(InvalidFinancialSourceError) as refusal:
-        detect_provider(oversized)
+        detect_provider_with_test_operation(oversized)
 
     assert refusal.value.translated_message == "errors.financial.source_file_too_large"
 
@@ -89,7 +89,7 @@ def test_detection_of_an_admissible_source_still_probes_providers(tmp_path: Path
     unknown = tmp_path / "statement.bin"
     unknown.write_bytes(b"\x00\x01 not a statement")
 
-    assert detect_provider(unknown) is None
+    assert detect_provider_with_test_operation(unknown) is None
 
 
 def _ofx() -> tuple[FinancialProvider, bytes]:

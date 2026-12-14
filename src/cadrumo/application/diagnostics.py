@@ -642,7 +642,7 @@ def _unset_profile_key_findings(
     if state is None:
         return ()
     try:
-        record = state.active_profile_record()
+        record = state.active_profile_record(operation=operation)
     except Exception:  # pragma: no cover
         # BROAD-EXCEPT-RATIONALE-DIAGNOSTICS-RECORD-READ:
         # record unreadability is handled by upstream storage checks.

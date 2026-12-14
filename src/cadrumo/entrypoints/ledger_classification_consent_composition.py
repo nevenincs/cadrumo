@@ -26,6 +26,7 @@ from ..application.user_profile.capabilities import cloud_evidence_upload_eligib
 from ..core.config import load_settings
 from ..core.hashing import sha256_hex
 from ..core.identity.bucket import canonical_bucket_id
+from ..domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..domain.evidence_consent.grant import (
     ConsentGrantLane,
     ConsentGrantStanding,
@@ -66,11 +67,12 @@ def _require_open_profile(bucket_id: str) -> None:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
 
 
-def classification_reads_askable() -> bool:
+def classification_reads_askable(*, operation: PinnedAuthorityOperation) -> bool:
     """Whether the standing bars let this profile grant off-host reads at all."""
     settings = load_settings()
     return off_host_evidence_read_askable(
-        settings, profile_eligible=cloud_evidence_upload_eligible_for_active_profile(settings=settings)
+        settings,
+        profile_eligible=cloud_evidence_upload_eligible_for_active_profile(settings=settings, operation=operation),
     )
 
 
@@ -89,11 +91,12 @@ class LedgerClassificationConsentGrants:
         scope: ClassificationConsentScope,
         job_id: str,
         surface: str,
+        operation: PinnedAuthorityOperation,
     ) -> ClassificationJobConsent:
         """Record the person's grant, or refuse with both remedies when a standing bar forbids off-host reads."""
         _require_open_profile(bucket_id)
         session_reference = profile_session_reference(bucket_id)
-        if not classification_reads_askable() or (
+        if not classification_reads_askable(operation=operation) or (
             scope is ClassificationConsentScope.AGENT_SESSION and session_reference is None
         ):
             raise off_host_consent_refused(consent_present=False)
@@ -108,10 +111,12 @@ class LedgerClassificationConsentGrants:
         entry = self._ledger.append_grant(provider=lane.provider_id, model=lane.model, surface=surface, grant=terms)
         return ClassificationJobConsent(scope=scope, consent_reference=terms.grant_id, granted_at=entry.recorded_at)
 
-    def standing_grant(self, *, bucket_id: str, lane: ClassificationJobLane) -> ClassificationJobConsent | None:
+    def standing_grant(
+        self, *, bucket_id: str, lane: ClassificationJobLane, operation: PinnedAuthorityOperation
+    ) -> ClassificationJobConsent | None:
         """Return the newest remembered grant, or grant for the agent session open now, that covers ``lane``."""
         _require_open_profile(bucket_id)
-        if not classification_reads_askable():
+        if not classification_reads_askable(operation=operation):
             return None
         entry = standing_consent_grant(
             self._ledger.load_entries(),

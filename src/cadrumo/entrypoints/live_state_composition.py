@@ -159,6 +159,7 @@ def preflight_filed_history_provider(profile_id: UUID, operation: PinnedAuthorit
         certificate_secret_backend_factory=ports.certificate_secret_backend_factory,
         operator_probe_ports=ports.operator_probe_ports,
         operator_scope_ports=ports.operator_scope_ports,
+        operation=operation,
     )
     if not report.ready:
         missing = tuple(item for item in report.requirements if not item.satisfied)
@@ -529,6 +530,7 @@ class AppIvaRemoteStatePort:
                 target_url=target_url,
                 operator_scope_ports=self._operator_scope_ports,
                 profile_decode_context=pinned_operation.profile_decode_context(),
+                authority_operation=pinned_operation,
                 effect_guard=effect_guard,
                 on_session_write=on_session_write,
             )

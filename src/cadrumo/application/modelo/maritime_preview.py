@@ -122,7 +122,7 @@ def _vessel_registry(
     return value
 
 
-def maritime_facts_from_active_profile() -> MaritimeWorkerFacts:
+def maritime_facts_from_active_profile(*, operation: PinnedAuthorityOperation) -> MaritimeWorkerFacts:
     """Build :class:`MaritimeWorkerFacts` from the active workflow profile.
 
     The profile store exposes encrypted fact values as raw strings, so this
@@ -138,7 +138,7 @@ def maritime_facts_from_active_profile() -> MaritimeWorkerFacts:
             Supplies the active profile record.
     """
     state = workflow_state_repository().load()
-    record = state.active_profile_record()
+    record = state.active_profile_record(operation=operation)
 
     def _raw(path: str) -> str | None:
         raw = fact_value(record, path)
@@ -220,7 +220,7 @@ def preview_maritime_exemption_for_active_profile(
         :class:`cadrumo.application.calculations.maritime_exemption_service.MaritimeExemptionResult`:
             Typed observation carrier stored on the preview.
     """
-    facts = maritime_facts_from_active_profile()
+    facts = maritime_facts_from_active_profile(operation=operation)
     resolved_on = None if filing_year is None else date(filing_year, 12, 31)
     try:
         result = resolve_maritime_exemption(

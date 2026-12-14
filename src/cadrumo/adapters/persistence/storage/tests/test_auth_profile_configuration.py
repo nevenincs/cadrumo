@@ -59,6 +59,7 @@ def test_configure_publishes_the_same_preference_the_backend_selects(profile_ope
         resolve_active_provider_kind(
             certificate_secret_backend_factory=build_certificate_secret_backend,
             operator_scope_ports=build_operator_scope_ports(),
+            operation=profile_operation,
         )
         is provider
     )
@@ -122,6 +123,7 @@ def test_reset_clears_the_profile_preference_as_well_as_operational_state(profil
         resolve_active_provider_kind(
             certificate_secret_backend_factory=build_certificate_secret_backend,
             operator_scope_ports=build_operator_scope_ports(),
+            operation=profile_operation,
         )
         is None
     )
@@ -142,6 +144,7 @@ def test_profile_intent_cannot_fall_through_to_another_operational_method(profil
         resolve_active_provider_kind(
             certificate_secret_backend_factory=build_certificate_secret_backend,
             operator_scope_ports=build_operator_scope_ports(),
+            operation=profile_operation,
         )
         is AuthProviderKind.CLAVE_PERMANENTE
     )

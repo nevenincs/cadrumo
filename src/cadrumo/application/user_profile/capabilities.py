@@ -26,6 +26,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 
@@ -37,6 +38,9 @@ from ...domain.user_profile.values import UserProfileRecord
 from .custody_ports import profile_is_persistence_failure
 from .login_session_port import profile_current_bucket_session
 from .projections import record_to_path_values
+
+if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
 __all__ = [
     "CapabilityDecision",
@@ -159,6 +163,7 @@ def resolve_capability_from_values(
 def resolve_active_capability(
     capability: ServiceCapability,
     *,
+    operation: PinnedAuthorityOperation,
     settings: Settings | None = None,
 ) -> CapabilityDecision:
     """Resolve ``capability`` for the active profile (or the global default when none).
@@ -173,11 +178,13 @@ def resolve_active_capability(
         The resolved :class:`CapabilityDecision` for the active profile.
     """
     resolved_settings = settings if settings is not None else load_settings()
-    record = _active_profile_record()
+    record = _active_profile_record(operation=operation)
     return resolve_capability(capability, profile_record=record, settings=resolved_settings)
 
 
-def cloud_evidence_upload_eligible_for_active_profile(*, settings: Settings | None = None) -> bool:
+def cloud_evidence_upload_eligible_for_active_profile(
+    *, operation: PinnedAuthorityOperation, settings: Settings | None = None
+) -> bool:
     """Whether the active profile is eligible to be OFFERED the off-host consent gate.
 
     The standing per-profile bar, distinct from the per-invocation
@@ -195,15 +202,18 @@ def cloud_evidence_upload_eligible_for_active_profile(*, settings: Settings | No
     A surface that skipped the check would still be unable to obtain a token.
 
     Args:
+        operation: The caller's pinned authority operation for profile reads.
         settings: Optional resolved settings override; loaded when omitted.
 
     Returns:
         ``True`` only when the profile's resolved capability posture permits it.
     """
-    return resolve_active_capability(ServiceCapability.CLOUD_EVIDENCE_UPLOAD, settings=settings).enabled
+    return resolve_active_capability(
+        ServiceCapability.CLOUD_EVIDENCE_UPLOAD, operation=operation, settings=settings
+    ).enabled
 
 
-def _active_profile_record() -> UserProfileRecord | None:
+def _active_profile_record(*, operation: PinnedAuthorityOperation) -> UserProfileRecord | None:
     """Return the active profile's record, or ``None`` when unavailable.
 
     Returns ``None`` — never raises — when there is no active session OR the secret
@@ -215,7 +225,7 @@ def _active_profile_record() -> UserProfileRecord | None:
             return None
         from ..workflow.persistence import workflow_state_repository
 
-        return workflow_state_repository().load().active_profile_record()
+        return workflow_state_repository().load().active_profile_record(operation=operation)
     except Exception as exc:
         if profile_is_persistence_failure(exc):
             return None

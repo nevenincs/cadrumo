@@ -795,7 +795,10 @@ async def test_pending_cleanup_refuses_central_live_session_writer(
         with open_test_profile_session(_BUCKET_ID):
             _seed_cleanup_intent(operation_kind=AuthCleanupOperationKind.RESET)
 
-            with pytest.raises(AuthCleanupInProgressError):
+            with (
+                pytest.raises(AuthCleanupInProgressError),
+                bundled_indexed_authority().operation() as authority_operation,
+            ):
                 _profile_create_context_for_test, profile_decode_context_for_test = profile_authority_contexts()
                 await ensure_authenticated_aeat_session(
                     load_settings(),
@@ -804,6 +807,7 @@ async def test_pending_cleanup_refuses_central_live_session_writer(
                     browser_session_factory=default_browser_session_factory,
                     operator_scope_ports=_OPERATOR_SCOPE_PORTS,
                     profile_decode_context=profile_decode_context_for_test,
+                    authority_operation=authority_operation,
                 )
 
             pending = workflow_state_repository().load()
@@ -850,20 +854,22 @@ def test_failed_reset_serializes_and_refuses_concurrent_central_session_writer(
             missing custody long before it could meet the cleanup intent this
             test is about.
             """
-            _profile_create_context_for_test, _profile_decode_context_for_test = profile_authority_contexts()
-            with open_test_profile_session(_BUCKET_ID):
-                writer_started.set()
-                asyncio.run(
-                    ensure_authenticated_aeat_session(
-                        load_settings(),
-                        certificate_secret_backend_factory=build_certificate_secret_backend,
-                        kind=AuthProviderKind.CERTIFICATE,
-                        fresh=True,
-                        browser_session_factory=default_browser_session_factory,
-                        operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-                        profile_decode_context=_profile_decode_context_for_test,
-                    ),
-                )
+            with bundled_indexed_authority().operation() as authority_operation:
+                _profile_create_context_for_test, profile_decode_context_for_test = profile_authority_contexts()
+                with open_test_profile_session(_BUCKET_ID):
+                    writer_started.set()
+                    asyncio.run(
+                        ensure_authenticated_aeat_session(
+                            load_settings(),
+                            certificate_secret_backend_factory=build_certificate_secret_backend,
+                            kind=AuthProviderKind.CERTIFICATE,
+                            fresh=True,
+                            browser_session_factory=default_browser_session_factory,
+                            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                            profile_decode_context=profile_decode_context_for_test,
+                            authority_operation=authority_operation,
+                        ),
+                    )
 
         contexts = (copy_context(), copy_context())
         with (

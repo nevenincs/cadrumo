@@ -197,6 +197,7 @@ def suggest_evidence_split(
         settings=resolved_settings,
         ports=ports,
         read_evidence=read_evidence,
+        operation=operation,
     )
     response, provenance = split_with_evidence(
         transaction,

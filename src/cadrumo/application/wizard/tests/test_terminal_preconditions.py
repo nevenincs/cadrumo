@@ -332,8 +332,8 @@ def test_wizard_status_next_action_declares_only_the_registered_resolved_login_a
 
 
 def test_missing_active_profile_has_an_exact_application_state_operator_decision_verdict() -> None:
-    with pytest.raises(WizardStatusError) as raised:
-        load_active_taxpayer_profile(WorkflowState())
+    with bundled_indexed_authority().operation() as operation, pytest.raises(WizardStatusError) as raised:
+        load_active_taxpayer_profile(WorkflowState(), operation=operation)
 
     _assert_terminal_contract(
         raised.value,

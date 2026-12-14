@@ -533,12 +533,16 @@ async def test_protected_authentication_password_is_persisted_and_reloaded(
         ),
     )
     assert await executor.execute(request, context) == "b" * 64
-    with active_auth_projection_span(
-        requested_provider=provider,
-        certificate_secret_backend_factory=build_certificate_secret_backend,
-        operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-        settings=load_settings(),
-    ) as snapshot:
+    with (
+        bundled_indexed_authority().operation() as operation,
+        active_auth_projection_span(
+            requested_provider=provider,
+            certificate_secret_backend_factory=build_certificate_secret_backend,
+            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+            settings=load_settings(),
+            operation=operation,
+        ) as snapshot,
+    ):
         if provider == "certificate":
             assert snapshot.certificate_credentials is not None
             actual = snapshot.certificate_credentials.password
@@ -560,11 +564,15 @@ async def test_protected_authentication_password_is_persisted_and_reloaded(
             operation=operation,
         )
     assert reset.removed_certificate_secrets == 1
-    with active_auth_projection_span(
-        requested_provider=provider,
-        certificate_secret_backend_factory=build_certificate_secret_backend,
-        operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-    ) as snapshot:
+    with (
+        bundled_indexed_authority().operation() as operation,
+        active_auth_projection_span(
+            requested_provider=provider,
+            certificate_secret_backend_factory=build_certificate_secret_backend,
+            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+            operation=operation,
+        ) as snapshot,
+    ):
         if provider == "certificate":
             assert snapshot.certificate_credentials is not None
             actual = snapshot.certificate_credentials.password
@@ -607,10 +615,12 @@ def test_certificate_path_edit_updates_the_selected_named_source(tmp_path: Path,
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
             operation=operation,
         )
-    credentials = resolve_active_certificate_credentials(
-        certificate_secret_backend_factory=build_certificate_secret_backend,
-        operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        credentials = resolve_active_certificate_credentials(
+            certificate_secret_backend_factory=build_certificate_secret_backend,
+            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+            operation=operation,
+        )
     assert credentials.source_name == "personal"
     assert credentials.certificate_path == replacement
     assert credentials.friendly_name == "Synthetic personal"

@@ -13,7 +13,7 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated, Literal, Protocol
+from typing import TYPE_CHECKING, Annotated, Literal, Protocol
 from uuid import UUID
 
 from pydantic import BaseModel, Field, NonNegativeInt, field_validator, model_validator
@@ -56,6 +56,9 @@ from .invoice_evidence_operation_dtos import (
     LabelReadingFallbackProjectionV1,
 )
 from .preconditions import LedgerPreconditionCondition
+
+if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
 LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID = "ledger.evidence.attachment_queue"
 
@@ -128,7 +131,7 @@ class ConsentDispatchPageReader(Protocol):
 class OffHostReadAskable(Protocol):
     """Whether the exact profile may be asked to acknowledge an off-host read."""
 
-    def __call__(self, *, bucket_id: str) -> bool:
+    def __call__(self, *, bucket_id: str, operation: PinnedAuthorityOperation) -> bool:
         """Answer the deployment and profile bars for ``bucket_id``; the acknowledgement stays per call."""
         ...
 

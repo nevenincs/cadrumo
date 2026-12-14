@@ -126,6 +126,7 @@ async def _acquire(state: LiveCaptureState, *, fresh: bool, operation: str, targ
             target_url=target_url,
             operator_scope_ports=build_operator_scope_ports(),
             profile_decode_context=authority_operation.profile_decode_context(),
+            authority_operation=authority_operation,
         )
     return result.session
 

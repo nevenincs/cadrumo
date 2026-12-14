@@ -19,7 +19,7 @@ from pydantic import SecretStr
 
 from ...core.aggregation import BindingSourceKind
 from ...core.filing_year import FOUR_DIGIT_YEAR_FIRST, FOUR_DIGIT_YEAR_LAST
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .operator_probe_fakes import fake_operator_probe_ports
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -155,12 +155,13 @@ def test_certificate_configuration_probe_does_not_swallow_unrelated_exceptions(t
     def raise_programmer_error(_request):
         raise RuntimeError("programmer failure")
 
-    with pytest.raises(RuntimeError, match="programmer failure"):
+    with bundled_indexed_authority().operation() as operation, pytest.raises(RuntimeError, match="programmer failure"):
         probe_provider_credentials(
             AuthProviderKind.CERTIFICATE.value,
             str(certificate_path),
             settings=settings,
             operator_probe_ports=fake_operator_probe_ports(certificate_evaluator=raise_programmer_error),
+            operation=operation,
         )
 
 

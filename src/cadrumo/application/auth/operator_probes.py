@@ -45,6 +45,7 @@ from .sessions import (
 _log = get_logger(__name__)
 
 if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ..workflow.state_models import WorkflowState
 
 
@@ -69,6 +70,7 @@ def active_profile_path_values(
     state: WorkflowState | None = None,
     *,
     operator_probe_ports: OperatorProbePorts,
+    operation: PinnedAuthorityOperation,
 ) -> dict[str, str]:
     """Return the active profile's schema-path values, empty when unreadable.
 
@@ -87,7 +89,7 @@ def active_profile_path_values(
         from ..workflow.persistence import workflow_state_repository
 
         resolved_state = state if state is not None else workflow_state_repository().load()
-        record = resolved_state.active_profile_record()
+        record = resolved_state.active_profile_record(operation=operation)
         return dict(record_to_path_values(record)) if record is not None else {}
     except (OSError, CadrumoError, AttributeError, LookupError):
         _log.debug("active profile read failed during an auth probe; treating as empty", exc_info=True)
@@ -100,6 +102,7 @@ def probe_clave_credentials(
     settings: Settings,
     state: WorkflowState | None = None,
     operator_probe_ports: OperatorProbePorts,
+    operation: PinnedAuthorityOperation,
 ) -> ClaveCredentials | None:
     """Resolve the credentials a readiness probe should report on.
 
@@ -115,7 +118,7 @@ def probe_clave_credentials(
         provider_kind,
         settings=settings,
         facts=clave_auth_facts_from_profile_values(
-            active_profile_path_values(state, operator_probe_ports=operator_probe_ports),
+            active_profile_path_values(state, operator_probe_ports=operator_probe_ports, operation=operation),
         ),
     )
 
@@ -126,6 +129,7 @@ def bind_profile_auth_settings(
     settings: Settings,
     state: WorkflowState | None = None,
     operator_probe_ports: OperatorProbePorts,
+    operation: PinnedAuthorityOperation,
 ) -> Settings:
     """Bind the profile credentials that the selected backend will actually use.
 
@@ -139,7 +143,7 @@ def bind_profile_auth_settings(
     ):
         return settings
     facts = clave_auth_facts_from_profile_values(
-        active_profile_path_values(state, operator_probe_ports=operator_probe_ports),
+        active_profile_path_values(state, operator_probe_ports=operator_probe_ports, operation=operation),
     )
     credentials = resolve_clave_credentials(provider_kind, settings=settings, facts=facts)
     if credentials is None:
@@ -157,11 +161,12 @@ def live_auth_identity_state(
     settings: Settings,
     state: WorkflowState | None = None,
     operator_probe_ports: OperatorProbePorts,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[bool, bool, str]:
     """Project whether the configured live-auth identity is usable."""
     if provider_kind is not AuthProviderKind.CLAVE_MOVIL:
         return False, provider_kind is AuthProviderKind.CERTIFICATE, "not_applicable"
-    values = active_profile_path_values(state, operator_probe_ports=operator_probe_ports)
+    values = active_profile_path_values(state, operator_probe_ports=operator_probe_ports, operation=operation)
     facts = clave_auth_facts_from_profile_values(values)
     credentials = resolve_clave_credentials(provider_kind, settings=settings, facts=facts)
     provider_identity = credentials.dni_nie if credentials is not None else ""
@@ -175,6 +180,7 @@ def live_auth_identity_kind(
     settings: Settings,
     state: WorkflowState | None = None,
     operator_probe_ports: OperatorProbePorts,
+    operation: PinnedAuthorityOperation,
 ) -> str:
     """Return the safe identity-kind label for the configured provider."""
     if provider_kind is not AuthProviderKind.CLAVE_MOVIL:
@@ -184,6 +190,7 @@ def live_auth_identity_kind(
         settings=settings,
         state=state,
         operator_probe_ports=operator_probe_ports,
+        operation=operation,
     )
     identity = credentials.dni_nie if credentials is not None else ""
     classification = operator_probe_ports.clave_identity.classify(identity)
@@ -305,6 +312,7 @@ def probe_provider_credentials(
     settings: Settings | None = None,
     certificate_credentials: ActiveCertificateCredentials | None = None,
     operator_probe_ports: OperatorProbePorts,
+    operation: PinnedAuthorityOperation,
 ) -> ProviderConfigurationProbe:
     """Probe one provider using the caller's already-resolved credential snapshot."""
     outcome = _probe_configured_provider(
@@ -313,6 +321,7 @@ def probe_provider_credentials(
         settings=settings,
         certificate_credentials=certificate_credentials,
         operator_probe_ports=operator_probe_ports,
+        operation=operation,
     )
     return ProviderConfigurationProbe(
         provider=provider,
@@ -328,6 +337,7 @@ def _probe_configured_provider(
     settings: Settings | None = None,
     certificate_credentials: ActiveCertificateCredentials | None = None,
     operator_probe_ports: OperatorProbePorts,
+    operation: PinnedAuthorityOperation,
 ) -> _ProviderProbeOutcome:
     """Run a real per-provider local probe and return a typed verdict.
 
@@ -361,6 +371,7 @@ def _probe_configured_provider(
         return _probe_clave_movil_identity(
             settings=settings,
             operator_probe_ports=operator_probe_ports,
+            operation=operation,
         )
     return _ProviderProbeOutcome(
         result=ProviderProbeResult.NO_PROVIDER,
@@ -506,6 +517,7 @@ def _probe_clave_movil_identity(
     *,
     settings: Settings | None = None,
     operator_probe_ports: OperatorProbePorts,
+    operation: PinnedAuthorityOperation,
 ) -> _ProviderProbeOutcome:
     """Classify the configured Cl@ve Móvil DNI/NIE through the real classifier.
 
@@ -518,6 +530,7 @@ def _probe_clave_movil_identity(
         AuthProviderKind.CLAVE_MOVIL,
         settings=resolved_settings,
         operator_probe_ports=operator_probe_ports,
+        operation=operation,
     )
     raw = credentials.dni_nie if credentials is not None else ""
     if not raw:

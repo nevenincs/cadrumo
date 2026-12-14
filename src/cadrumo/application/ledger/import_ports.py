@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 from pydantic import BaseModel, PositiveInt
 
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.enums import TransactionDirection
 from ...domain.transactions.errors import TransactionValidationError
 from ...domain.transactions.raw_transaction import RawTransaction
@@ -193,7 +194,9 @@ class LedgerImportInvalidRowsError(TransactionValidationError):
 class LedgerProviderResolverProtocol(Protocol):
     """Resolve one canonical provider ID to an application source port."""
 
-    def resolve(self, *, provider_id: str, path: Path) -> FinancialProviderProtocol | None:
+    def resolve(
+        self, *, provider_id: str, path: Path, operation: PinnedAuthorityOperation
+    ) -> FinancialProviderProtocol | None:
         """Return a source provider, or ``None`` when detection declines it.
 
         Implementations translate all provider-specific parser errors to the

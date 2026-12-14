@@ -41,7 +41,7 @@ def _build_engine(tmp_path: Path) -> SubmissionEngine:
     """Compose the engine with production persistence, deadline, and auth boundaries."""
     with bundled_indexed_authority().operation() as operation:
         return SubmissionEngine(
-            auth_provider=clave_movil_provider(identity="12345678Z"),
+            auth_provider=clave_movil_provider(identity="12345678Z", operation=operation),
             deadline_checker=deadline_checker(operation=operation),
             repository=SubmissionRepository(),
             settings=Settings(cadrumo_storage_root=_engine_root(tmp_path)),

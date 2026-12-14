@@ -24,6 +24,7 @@ from ......application.ledger.statement_reading import (
     ProposedStatementMovement,
     ProposedStatementPage,
 )
+from ......domain.calculations.registry.authority import PinnedAuthorityOperation
 
 __all__ = ["LinePatternStatementReader", "invented_movement"]
 
@@ -88,9 +89,10 @@ class LinePatternStatementReader:
         *,
         page_numbers: tuple[int, ...],
         source_content_sha256: str,
+        operation: PinnedAuthorityOperation,
     ) -> Mapping[int, DocumentTranscription]:
         """Return the configured transcriptions for the named pages."""
-        del pdf_bytes, source_content_sha256
+        del pdf_bytes, source_content_sha256, operation
         return {number: self.scanned[number] for number in page_numbers if number in self.scanned}
 
     def propose_page(self, transcription: DocumentTranscription) -> ProposedStatementPage:

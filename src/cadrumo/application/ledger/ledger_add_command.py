@@ -234,7 +234,9 @@ def _resolve_ledger_add_jurisdiction(
 
     state = workflow_state_repository().load()
     try:
-        taxpayer: TaxpayerProfile = load_active_taxpayer_profile(state, schema=operation.profile_schema())
+        taxpayer: TaxpayerProfile = load_active_taxpayer_profile(
+            state, operation=operation, schema=operation.profile_schema()
+        )
     except WizardStatusError as error:
         raise TransactionValidationError("ledger add requires an active taxpayer profile") from error
     jurisdiction = resolve_source_jurisdiction(

@@ -113,6 +113,7 @@ def test_native_censo_password_setup_persists_for_next_invocation(
             certificate_secret_backend_factory=build_certificate_secret_backend,
             operator_scope_ports=build_operator_scope_ports(),
             settings=load_settings(),
+            operation=authority_operation,
         ) as snapshot:
             if provider is AuthProviderKind.CERTIFICATE:
                 assert snapshot.certificate_credentials is not None

@@ -6,6 +6,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from pydantic import SecretStr
 
@@ -24,6 +25,9 @@ from .certificate_sources import active_certificate_source
 from .operator_scope import active_profile_storage_span
 from .operator_scope_ports import OperatorScopePorts
 from .preferences import profile_auth_provider
+
+if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
 CLAVE_PERMANENTE_PASSWORD_SECRET_NAME = "auth-provider:clave-permanente:password"  # noqa: S105 - storage key
 UNNAMED_CERTIFICATE_PASSWORD_SECRET_NAME = "auth-provider:certificate:password"  # noqa: S105 - storage key
@@ -143,11 +147,12 @@ def _witnessed_auth_projection_snapshot(
     requested_provider: str | None,
     fallback_provider: str | None,
     settings: Settings,
+    operation: PinnedAuthorityOperation,
 ) -> ActiveAuthProjectionSnapshot:
     """Build a credential projection from state loaded inside the active route."""
     from ..user_profile.projections import record_to_path_values
 
-    record = state.active_profile_record()
+    record = state.active_profile_record(operation=operation)
     preference = profile_auth_provider(record_to_path_values(record))
     persisted = state.auth.provider
     # A persisted selection the projection cannot honour stays unconfigured;
@@ -192,6 +197,7 @@ def active_auth_projection_span(
     requested_provider: str | None = None,
     fallback_provider: str | None = None,
     operator_scope_ports: OperatorScopePorts,
+    operation: PinnedAuthorityOperation,
 ) -> Generator[ActiveAuthProjectionSnapshot]:
     """Pin one active route while loading state, provider, credentials, and consumers.
 
@@ -235,6 +241,7 @@ def active_auth_projection_span(
                 requested_provider=requested_provider,
                 fallback_provider=fallback_provider,
                 settings=resolved,
+                operation=operation,
             )
             with override_settings(cadrumo_clave_permanente_password=snapshot.clave_permanente_password):
                 yield snapshot
@@ -247,6 +254,7 @@ def resolve_active_provider_kind(
     requested_provider: str | None = None,
     fallback_provider: str | None = None,
     operator_scope_ports: OperatorScopePorts,
+    operation: PinnedAuthorityOperation,
 ) -> AuthProviderKind | None:
     """Resolve the provider kind the operator's persisted selection names.
 
@@ -269,6 +277,7 @@ def resolve_active_provider_kind(
         requested_provider=requested_provider,
         fallback_provider=fallback_provider,
         operator_scope_ports=operator_scope_ports,
+        operation=operation,
     ) as snapshot:
         return snapshot.provider
 
@@ -278,6 +287,7 @@ def resolve_active_certificate_credentials(
     certificate_secret_backend_factory: CertificateSecretBackendFactory,
     settings: Settings | None = None,
     operator_scope_ports: OperatorScopePorts,
+    operation: PinnedAuthorityOperation,
 ) -> ActiveCertificateCredentials:
     """Resolve the exact certificate credential selected for the active profile."""
     resolved = settings or load_settings()
@@ -287,6 +297,7 @@ def resolve_active_certificate_credentials(
             settings=resolved,
             requested_provider="certificate",
             operator_scope_ports=operator_scope_ports,
+            operation=operation,
         ) as snapshot:
             if snapshot.state is None:
                 return unnamed_certificate_credentials(resolved)

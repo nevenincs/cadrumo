@@ -133,7 +133,7 @@ def _settle_and_read_detail(
         row = _stored_row(repository)
         ports = LedgerLlmOperationPorts(
             ledger=ledger,
-            llm=compose_ledger_llm(bucket_id=str(_PROFILE), settings=settings).ports,
+            llm=compose_ledger_llm(bucket_id=str(_PROFILE), settings=settings, operation=ledger.operation).ports,
             settings=settings,
         )
         definition = build_ledger_llm_review_definition(

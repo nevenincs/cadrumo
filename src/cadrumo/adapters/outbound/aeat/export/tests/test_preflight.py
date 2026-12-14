@@ -28,7 +28,7 @@ def _preflight(*, identity: str | None = "12345678Z") -> Preflight:
     with bundled_indexed_authority().operation() as operation:
         return Preflight(
             deadline_checker=deadline_checker(operation=operation),
-            auth_provider=clave_movil_provider(identity=identity),
+            auth_provider=clave_movil_provider(identity=identity, operation=operation),
         )
 
 

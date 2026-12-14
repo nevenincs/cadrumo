@@ -63,7 +63,7 @@ def build_invoice_evidence_operation_ports(
             raise LLMConsentError(context={"consent_outcome": outcome.value})
         return mint_evidence_consent_token(
             settings=settings,
-            profile_eligible=cloud_evidence_upload_eligible_for_active_profile(settings=settings),
+            profile_eligible=cloud_evidence_upload_eligible_for_active_profile(settings=settings, operation=operation),
             acknowledged=acknowledged,
             surface=surface,
             evidence_content_address=raw_content_sha256,

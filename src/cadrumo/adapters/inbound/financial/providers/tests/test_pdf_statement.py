@@ -37,12 +37,13 @@ from ......application.ledger.statement_reading import (
     bind_statement_reader_factory,
 )
 from ......core.hashing import sha256_hex
+from ......domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ......domain.transactions.enums import TransactionDirection
 from ......tests.inventory import FIXTURES_DIR
 from ......tests.pdf_fixtures import multi_page_text_pdf_bytes
 from ..base import ParsedLedgerRow
-from ..detection import detect_provider
 from ..pdf_statement import PdfStatementProvider
+from .provider_detection_support import detect_provider_with_test_operation
 from .statement_reader_support import LinePatternStatementReader, invented_movement
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_inbound_adapter]
@@ -197,11 +198,19 @@ class _ForgetsFirstMovement:
         self.decided_by = inner.decided_by
 
     def transcribe_scanned_pages(
-        self, pdf_bytes: bytes, *, page_numbers: tuple[int, ...], source_content_sha256: str
+        self,
+        pdf_bytes: bytes,
+        *,
+        page_numbers: tuple[int, ...],
+        source_content_sha256: str,
+        operation: PinnedAuthorityOperation,
     ) -> dict[int, DocumentTranscription]:
         return dict(
             self._inner.transcribe_scanned_pages(
-                pdf_bytes, page_numbers=page_numbers, source_content_sha256=source_content_sha256
+                pdf_bytes,
+                page_numbers=page_numbers,
+                source_content_sha256=source_content_sha256,
+                operation=operation,
             )
         )
 
@@ -262,7 +271,8 @@ def test_rows_carry_neutral_provenance_and_the_printed_forms() -> None:
     reader = _reader()
     source = _FIXTURES / _STATEMENTS[1][0]
 
-    rows = list(_provider(reader).ingest(source))
+    with bundled_indexed_authority().operation() as operation:
+        rows = list(_provider(reader).ingest_with_operation(source, operation=operation))
 
     first = rows[0].raw
     assert first.provenance.provider_name == "PDF provider"
@@ -300,7 +310,7 @@ def test_detection_offers_a_pdf_to_the_bound_reader() -> None:
     """With a composed reader, automatic detection reads a PDF statement."""
     reader = _reader()
     with bind_statement_reader_factory(lambda: reader):
-        provider = detect_provider(_FIXTURES / _STATEMENTS[0][0])
+        provider = detect_provider_with_test_operation(_FIXTURES / _STATEMENTS[0][0])
 
     assert isinstance(provider, PdfStatementProvider)
 
@@ -343,7 +353,8 @@ def test_a_page_without_text_is_read_from_its_transcription(tmp_path: Path) -> N
         scanned={2: transcription},
     )
 
-    rows = list(_provider(reader).ingest(source))
+    with bundled_indexed_authority().operation() as operation:
+        rows = list(_provider(reader).ingest_with_operation(source, operation=operation))
 
     assert _observed(rows) == [("2026-03-05", None, Decimal("-4.50"), "EUR")]
     assert rows[0].raw.raw_fields["page_number"] == "2"
@@ -351,7 +362,10 @@ def test_a_page_without_text_is_read_from_its_transcription(tmp_path: Path) -> N
 
 def test_a_page_that_could_not_be_transcribed_refuses_the_statement(tmp_path: Path) -> None:
     """An unread page would import the statement incomplete, so it is refused."""
-    validation = _provider(LinePatternStatementReader()).validate_source(_scanned_statement(tmp_path))
+    with bundled_indexed_authority().operation() as operation:
+        validation = _provider(LinePatternStatementReader()).validate_source_with_operation(
+            _scanned_statement(tmp_path), operation=operation
+        )
 
     assert not validation.is_valid
     assert any("carry no text layer and could not be transcribed" in w for w in validation.warnings)
@@ -382,11 +396,19 @@ class _MissesTheBankFeeAmount:
         self.decided_by = self._inner.decided_by
 
     def transcribe_scanned_pages(
-        self, pdf_bytes: bytes, *, page_numbers: tuple[int, ...], source_content_sha256: str
+        self,
+        pdf_bytes: bytes,
+        *,
+        page_numbers: tuple[int, ...],
+        source_content_sha256: str,
+        operation: PinnedAuthorityOperation,
     ) -> dict[int, DocumentTranscription]:
         return dict(
             self._inner.transcribe_scanned_pages(
-                pdf_bytes, page_numbers=page_numbers, source_content_sha256=source_content_sha256
+                pdf_bytes,
+                page_numbers=page_numbers,
+                source_content_sha256=source_content_sha256,
+                operation=operation,
             )
         )
 

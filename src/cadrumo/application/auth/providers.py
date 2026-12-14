@@ -17,6 +17,7 @@ from .session_types import AeatLoginAssertion, AeatSession
 
 if TYPE_CHECKING:
     from ...core.config import Settings
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
 
 @runtime_checkable
@@ -87,6 +88,7 @@ def select_provider(
     browser_session_factory: BrowserSessionFactoryPort | None = None,
     certificate_credentials: ActiveCertificateCredentials | None = None,
     operator_scope_ports: OperatorScopePorts,
+    operation: PinnedAuthorityOperation,
 ) -> AuthProvider:
     """Construct the concrete outbound provider for ``kind``.
 
@@ -102,6 +104,7 @@ def select_provider(
             certificate_secret_backend_factory=certificate_secret_backend_factory,
             settings=settings,
             operator_scope_ports=operator_scope_ports,
+            operation=operation,
         )
     return _auth_provider_selector()(
         kind,

@@ -173,7 +173,9 @@ class LedgerLlmComposition:
     bucket_event_repository: BucketEventHistoryRepositoryProtocol
 
 
-def compose_ledger_llm(*, bucket_id: str, settings: Settings) -> LedgerLlmComposition:
+def compose_ledger_llm(
+    *, bucket_id: str, settings: Settings, operation: PinnedAuthorityOperation
+) -> LedgerLlmComposition:
     """Bind storage, local readers, and run records for one CLI ledger invocation."""
     evidence_ports = build_ledger_evidence_ports(bucket_id=bucket_id)
     evidence_input_ports = EvidenceInputPorts(document_shape_probe=probe_document_shape)
@@ -330,6 +332,7 @@ def _granted_read_token(
     consent: ClassificationJobConsent | None,
     job_id: str,
     content_address: str,
+    operation: PinnedAuthorityOperation,
 ) -> EvidenceConsentToken:
     """Mint the consent of one off-host read from the job's grant, checked in the consent ledger now."""
     standing = (
@@ -341,7 +344,7 @@ def _granted_read_token(
     try:
         return mint_granted_consent_token(
             settings=settings,
-            profile_eligible=cloud_evidence_upload_eligible_for_active_profile(settings=settings),
+            profile_eligible=cloud_evidence_upload_eligible_for_active_profile(settings=settings, operation=operation),
             grant_covers_read=standing is ConsentGrantStanding.VALID,
             surface=LEDGER_CLASSIFY_JOB_RUN_DEFINITION_ID,
             evidence_content_address=content_address,
@@ -371,7 +374,7 @@ def classification_job_reader_factory(
         consent: ClassificationJobConsent | None,
         job_id: str,
     ) -> ClassificationJobReader:
-        llm = compose_ledger_llm(bucket_id=bucket_id, settings=settings).ports
+        llm = compose_ledger_llm(bucket_id=bucket_id, settings=settings, operation=operation).ports
         shared_reader = llm.run_reader
 
         def run_reader(role: ModelRole, run: Callable[[], object]) -> object:
@@ -381,7 +384,13 @@ def classification_job_reader_factory(
             if not lane.reads_off_host:
                 return replace(llm, run_reader=run_reader)
             token = _granted_read_token(
-                grants, bucket_id=bucket_id, lane=lane, consent=consent, job_id=job_id, content_address=content_address
+                grants,
+                bucket_id=bucket_id,
+                lane=lane,
+                consent=consent,
+                job_id=job_id,
+                content_address=content_address,
+                operation=operation,
             )
 
             def make_text_classifier(spec: PromptSpec, /) -> LLMClassifier:

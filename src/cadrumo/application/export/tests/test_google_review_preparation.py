@@ -11,6 +11,7 @@ import pytest
 from ....core.config import override_settings
 from ....core.errors.hierarchy import InternalInvariantError
 from ....core.external_constants import OutputLanguage
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...modelo.value_presentation import date_words
 from ...storage.calc_sheets.records import SheetExportPlan, SheetReviewMetadata, TabName
@@ -66,10 +67,12 @@ def _authorization(publication: PublicationReceipt) -> ReadableExportAuthorizati
 @pytest.fixture(autouse=True)
 def active_profile(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(google_operation, "require_active_bucket_id", lambda: str(UUID(int=1)))
-    monkeypatch.setattr(google_operation, "resolve_active_capability", lambda _: SimpleNamespace(enabled=True))
+    monkeypatch.setattr(
+        google_operation, "resolve_active_capability", lambda *_args, **_kwargs: SimpleNamespace(enabled=True)
+    )
 
 
-def test_preparation_binds_sealed_baseline_and_publication() -> None:
+def test_preparation_binds_sealed_baseline_and_publication(operation: PinnedAuthorityOperation) -> None:
     snapshot = review_snapshot()
     receipt = _publication(snapshot.snapshot_digest)
     plan = prepare_google_review_plan(
@@ -81,12 +84,13 @@ def test_preparation_binds_sealed_baseline_and_publication() -> None:
         label=review_label,
         language=OutputLanguage.ES,
         invoice_names={},
+        operation=operation,
     )
     assert plan.metadata.snapshot_digest == snapshot.snapshot_digest
     assert plan.metadata.publication_id == receipt.publication_id
 
 
-def test_stale_saved_revision_is_refused() -> None:
+def test_stale_saved_revision_is_refused(operation: PinnedAuthorityOperation) -> None:
     snapshot = review_snapshot()
     other = review_snapshot(amount="99.75")
     receipt = _publication(other.snapshot_digest)
@@ -100,10 +104,11 @@ def test_stale_saved_revision_is_refused() -> None:
             label=review_label,
             language=OutputLanguage.ES,
             invoice_names={},
+            operation=operation,
         )
 
 
-def test_exact_active_profile_is_required(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_exact_active_profile_is_required(monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation) -> None:
     snapshot = review_snapshot()
     receipt = _publication(snapshot.snapshot_digest)
     monkeypatch.setattr(google_operation, "require_active_bucket_id", lambda: str(UUID(int=9)))
@@ -117,10 +122,11 @@ def test_exact_active_profile_is_required(monkeypatch: pytest.MonkeyPatch) -> No
             label=review_label,
             language=OutputLanguage.ES,
             invoice_names={},
+            operation=operation,
         )
 
 
-def test_uncertain_create_is_not_reprepared_for_population() -> None:
+def test_uncertain_create_is_not_reprepared_for_population(operation: PinnedAuthorityOperation) -> None:
     snapshot = review_snapshot()
     receipt = _publication(snapshot.snapshot_digest).advance(
         PublicationState.UNCERTAIN, failure=PublicationFailure.CREATE_UNKNOWN
@@ -135,10 +141,11 @@ def test_uncertain_create_is_not_reprepared_for_population() -> None:
             label=review_label,
             language=OutputLanguage.ES,
             invoice_names={},
+            operation=operation,
         )
 
 
-def test_ledger_disclosure_is_required_for_supporting_rows() -> None:
+def test_ledger_disclosure_is_required_for_supporting_rows(operation: PinnedAuthorityOperation) -> None:
     snapshot = review_snapshot()
     receipt = _publication(snapshot.snapshot_digest)
     authorization = ReadableExportAuthorization.model_validate(
@@ -154,10 +161,11 @@ def test_ledger_disclosure_is_required_for_supporting_rows() -> None:
             label=review_label,
             language=OutputLanguage.ES,
             invoice_names={},
+            operation=operation,
         )
 
 
-def test_published_copy_cannot_be_reprepared_for_overwrite() -> None:
+def test_published_copy_cannot_be_reprepared_for_overwrite(operation: PinnedAuthorityOperation) -> None:
     snapshot = review_snapshot()
     receipt = _publication(snapshot.snapshot_digest)
     child = ArtifactCreationReceipt(
@@ -182,10 +190,11 @@ def test_published_copy_cannot_be_reprepared_for_overwrite() -> None:
             label=review_label,
             language=OutputLanguage.ES,
             invoice_names={},
+            operation=operation,
         )
 
 
-def test_wrong_root_disclosure_is_refused() -> None:
+def test_wrong_root_disclosure_is_refused(operation: PinnedAuthorityOperation) -> None:
     snapshot = review_snapshot()
     receipt = _publication(snapshot.snapshot_digest)
     authorization = ReadableExportAuthorization.model_validate(
@@ -201,6 +210,7 @@ def test_wrong_root_disclosure_is_refused() -> None:
             label=review_label,
             language=OutputLanguage.ES,
             invoice_names={},
+            operation=operation,
         )
 
 
@@ -219,7 +229,7 @@ class _ReceiptPort:
         return self.result
 
 
-def test_partial_transport_outcome_is_retained_as_partial() -> None:
+def test_partial_transport_outcome_is_retained_as_partial(operation: PinnedAuthorityOperation) -> None:
     snapshot = review_snapshot()
     receipt = _publication(snapshot.snapshot_digest)
     uncertain = receipt.advance(PublicationState.UNCERTAIN, failure=PublicationFailure.CREATE_UNKNOWN)
@@ -234,12 +244,13 @@ def test_partial_transport_outcome_is_retained_as_partial() -> None:
         label=review_label,
         language=OutputLanguage.ES,
         invoice_names={},
+        operation=operation,
     )
     assert result == uncertain
     assert port.calls == 1
 
 
-def test_unrelated_transport_receipt_cannot_be_settled_as_this_export() -> None:
+def test_unrelated_transport_receipt_cannot_be_settled_as_this_export(operation: PinnedAuthorityOperation) -> None:
     snapshot = review_snapshot()
     receipt = _publication(snapshot.snapshot_digest)
     port = _ReceiptPort(_publication("f" * 64))
@@ -254,10 +265,11 @@ def test_unrelated_transport_receipt_cannot_be_settled_as_this_export() -> None:
             label=review_label,
             language=OutputLanguage.ES,
             invoice_names={},
+            operation=operation,
         )
 
 
-def test_allocated_id_alone_is_not_a_completed_publication() -> None:
+def test_allocated_id_alone_is_not_a_completed_publication(operation: PinnedAuthorityOperation) -> None:
     snapshot = review_snapshot()
     receipt = _publication(snapshot.snapshot_digest)
     child = ArtifactCreationReceipt(
@@ -281,10 +293,11 @@ def test_allocated_id_alone_is_not_a_completed_publication() -> None:
             label=review_label,
             language=OutputLanguage.ES,
             invoice_names={},
+            operation=operation,
         )
 
 
-def test_prepared_label_cannot_hide_existing_artifact_effects() -> None:
+def test_prepared_label_cannot_hide_existing_artifact_effects(operation: PinnedAuthorityOperation) -> None:
     snapshot = review_snapshot()
     receipt = _publication(snapshot.snapshot_digest)
     child = ArtifactCreationReceipt(
@@ -309,11 +322,12 @@ def test_prepared_label_cannot_hide_existing_artifact_effects() -> None:
             label=review_label,
             language=OutputLanguage.ES,
             invoice_names={},
+            operation=operation,
         )
     assert port.calls == 0
 
 
-def test_a_linked_invoice_reaches_the_google_review_by_its_name() -> None:
+def test_a_linked_invoice_reaches_the_google_review_by_its_name(operation: PinnedAuthorityOperation) -> None:
     snapshot = review_snapshot()
     original = snapshot.ledger_rows[0]
     ledger = type(original).model_validate({**original.model_dump(), "invoice_id": "invoice-1"})
@@ -333,13 +347,16 @@ def test_a_linked_invoice_reaches_the_google_review_by_its_name() -> None:
         label=review_label,
         language=OutputLanguage.ES,
         invoice_names={"invoice-1": name},
+        operation=operation,
     )
     detail = [cell.value for cell in plan.value_cells if cell.address.tab is TabName.DETALLE]
     assert name in detail
     assert "invoice-1" not in detail
 
 
-def test_the_google_review_title_says_the_copy_date_and_time_in_words_without_an_identifier() -> None:
+def test_the_google_review_title_says_the_copy_date_and_time_in_words_without_an_identifier(
+    operation: PinnedAuthorityOperation,
+) -> None:
     snapshot = review_snapshot()
     receipt = _publication(snapshot.snapshot_digest)
     with override_settings(cadrumo_output_language="es"):
@@ -352,6 +369,7 @@ def test_the_google_review_title_says_the_copy_date_and_time_in_words_without_an
             label=review_label,
             language=OutputLanguage.ES,
             invoice_names={},
+            operation=operation,
         )
         title = plan.metadata.document_title
         local = plan.metadata.exported_at.astimezone(ZoneInfo("Europe/Madrid"))

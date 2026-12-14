@@ -38,6 +38,7 @@ import pytest
 from ....adapters.persistence.storage.tests.profile_capsule_runtime import set_active_test_profile_facts
 from ....application.ledger.filer_establishment import FILER_TAX_ID_FACT_PATH, resolve_filer_tax_id
 from ....application.workflow.persistence import workflow_state_repository
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.user_profile.values import UserProfileFact
 from .ledger_validation_fixtures import bucket
 
@@ -61,7 +62,8 @@ def test_the_reading_path_reads_the_identifier_the_profile_declares() -> None:
     repository = workflow_state_repository()
     set_active_test_profile_facts((UserProfileFact(path=FILER_TAX_ID_FACT_PATH, value=_DECLARED_NIF),))
 
-    declared = resolve_filer_tax_id(profile_record=repository.load().active_profile_record())
+    with bundled_indexed_authority().operation() as operation:
+        declared = resolve_filer_tax_id(profile_record=repository.load().active_profile_record(operation=operation))
 
     assert declared == _DECLARED_NIF
 

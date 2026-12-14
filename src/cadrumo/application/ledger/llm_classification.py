@@ -193,11 +193,12 @@ def resolve_requested_llm_evidence(
     settings: Settings,
     ports: LLMClassificationPorts,
     read_evidence: bool,
+    operation: PinnedAuthorityOperation,
 ) -> ResolvedEvidence | None:
     """Resolve linked evidence only when the caller opted into reading it."""
     if not read_evidence:
         return None
-    return resolve_llm_evidence(transaction, bucket_id=bucket_id, settings=settings, ports=ports)
+    return resolve_llm_evidence(transaction, bucket_id=bucket_id, settings=settings, ports=ports, operation=operation)
 
 
 def evidence_text_and_reference(evidence: ResolvedEvidence | None) -> tuple[str | None, str | None]:
@@ -275,6 +276,7 @@ def suggest_llm_classification(
         settings=resolved_settings,
         ports=ports,
         read_evidence=read_evidence,
+        operation=operation,
     )
     response, provenance = classify_with_evidence(
         transaction,
@@ -584,6 +586,7 @@ def saturate_llm_classification(
         settings=resolved_settings,
         ports=ports,
         read_evidence=read_evidence,
+        operation=operation,
     )
     response, provenance = classify_with_evidence(
         transaction,

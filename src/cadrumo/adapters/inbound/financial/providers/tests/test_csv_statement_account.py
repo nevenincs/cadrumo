@@ -15,7 +15,7 @@ from ......core.external_constants import CSV_EXTENSIONS
 from ......tests.inventory import FIXTURES_DIR
 from ..base import UNREADABLE_TABLE_REFUSAL, InvalidFinancialSourceError
 from ..csv import CsvProvider
-from ..detection import detect_provider
+from .provider_detection_support import detect_provider_with_test_operation
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_inbound_adapter]
 
@@ -89,7 +89,7 @@ def test_a_tab_separated_statement_is_read_as_the_same_table(tmp_path: Path) -> 
     tsv = tmp_path / "bbva.tsv"
     tsv.write_text(out.getvalue(), encoding="utf-8")
 
-    detected = detect_provider(tsv)
+    detected = detect_provider_with_test_operation(tsv)
 
     assert ".tsv" in CSV_EXTENSIONS
     assert isinstance(detected, CsvProvider)

@@ -64,7 +64,7 @@ def resolve_discovery_profile(operation: PinnedAuthorityOperation) -> TaxpayerPr
 
     state = workflow_state_repository().load()
     try:
-        return load_active_taxpayer_profile(state, schema=operation.profile_schema())
+        return load_active_taxpayer_profile(state, operation=operation, schema=operation.profile_schema())
     except (WizardStatusError, ProfileError):
         return None
 

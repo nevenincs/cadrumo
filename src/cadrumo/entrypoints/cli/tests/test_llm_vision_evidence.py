@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo_client.contracts.model_runs import ModelRunRefusalCode
 
 from ....adapters.outbound.llm.tests.model_run_support import serving_agent
@@ -49,14 +49,15 @@ _BUCKET_ID = "33333333-3333-4333-8333-333333333333"
 __all__ = ["profile"]
 
 
-def _llm_ports(profile: TestRuntimeProfile):
+def _llm_ports(profile: TestRuntimeProfile, operation: PinnedAuthorityOperation):
     """Compose the canonical evidence and reader ports for the profile."""
-    return compose_ledger_llm(bucket_id=profile.bucket_id, settings=profile.settings).ports
+    return compose_ledger_llm(bucket_id=profile.bucket_id, settings=profile.settings, operation=operation).ports
 
 
 def test_scan_only_pdf_resolves_to_images_under_the_off_host_bar_without_consent(
     profile: TestRuntimeProfile,
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """A scan-only PDF is rasterised on this computer to declared PNG page images, even when off-host reads are barred."""
     evidence_id = add_evidence(profile, tmp_path, name="scan.pdf", data=scan_only_pdf())
@@ -69,7 +70,8 @@ def test_scan_only_pdf_resolves_to_images_under_the_off_host_bar_without_consent
         vision_transaction(evidence_id),
         bucket_id=_BUCKET_ID,
         settings=barred,
-        ports=_llm_ports(profile),
+        ports=_llm_ports(profile, operation),
+        operation=operation,
     )
     assert resolved is not None
     assert resolved.text is None
@@ -83,7 +85,9 @@ def test_scan_only_pdf_resolves_to_images_under_the_off_host_bar_without_consent
     assert resolved.reference == evidence_id
 
 
-def test_image_evidence_resolves_to_images(profile: TestRuntimeProfile, tmp_path: Path) -> None:
+def test_image_evidence_resolves_to_images(
+    profile: TestRuntimeProfile, tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """An image invoice resolves to its bytes AND the type those bytes actually are.
 
     An attachment is whatever format the operator had, so unlike a rasterised
@@ -96,7 +100,8 @@ def test_image_evidence_resolves_to_images(profile: TestRuntimeProfile, tmp_path
         vision_transaction(evidence_id),
         bucket_id=_BUCKET_ID,
         settings=profile.settings,
-        ports=_llm_ports(profile),
+        ports=_llm_ports(profile, operation),
+        operation=operation,
     )
     assert resolved is not None
     assert resolved.text is None
@@ -114,6 +119,7 @@ def test_llm_vision_off_refuses_both_image_read_modes(
     tmp_path: Path,
     name: str,
     data_factory: Callable[[], bytes],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """An ``llm_vision=off`` profile refuses BOTH image read modes.
 
@@ -148,7 +154,8 @@ def test_llm_vision_off_refuses_both_image_read_modes(
             vision_transaction(evidence_id),
             bucket_id=_BUCKET_ID,
             settings=profile.settings,
-            ports=_llm_ports(profile),
+            ports=_llm_ports(profile, operation),
+            operation=operation,
         )
     assert "llm_vision" in str(raised.value)
     assert "on-host" not in str(raised.value)
@@ -171,12 +178,12 @@ def test_a_refused_vision_lookup_reaches_the_operator_as_a_typed_reader_refusal(
         text=None,
         images=(EvidenceImage.from_base64(base64.b64encode(png_image()).decode("ascii"), ImageMediaType.PNG),),
     )
-    ports = compose_ledger_llm(bucket_id=profile.bucket_id, settings=profile.settings).ports
     with (
         bundled_indexed_authority().operation() as operation,
         serving_agent(lookup_refusal=code) as service,
         pytest.raises(PurchaseInvoiceEvidenceReaderError) as raised,
     ):
+        ports = compose_ledger_llm(bucket_id=profile.bucket_id, settings=profile.settings, operation=operation).ports
         classify_with_evidence(
             vision_transaction("reader-unavailable"),
             evidence,

@@ -323,7 +323,7 @@ def import_ledger_source(
 ) -> LedgerSourceImportResult:
     """Import one source through the prepare and persist boundaries the registered operation uses."""
     return persist_prepared_ledger_source_import(
-        prepare_ledger_source_import(command, ports=ports),
+        prepare_ledger_source_import(command, ports=ports, operation=published_authority_operation()),
         transaction_repository=transaction_repository,
         bucket_event_repository=bucket_event_repository,
         currency_normalizer=currency_normalizer,

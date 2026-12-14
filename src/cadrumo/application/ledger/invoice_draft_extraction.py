@@ -253,7 +253,7 @@ def extract_invoice_draft_from_evidence(
     # it from candidacy, and the direction derivation asks which party's block
     # prints it. Neither could reach it before, so both were structurally
     # unreachable on the live path however completely they were built.
-    filer_tax_id = _active_filer_tax_id()
+    filer_tax_id = _active_filer_tax_id(operation=operation)
     evidence_input = ports.resolve_evidence_input(bucket_id, evidence_id, attachment_id, resolved_settings)
 
     _require_consent_token_binds_these_bytes(consent_token, evidence_input, ports)
@@ -403,7 +403,7 @@ def _refuse_with_unavailable_reader(
     ) from exc
 
 
-def _active_filer_tax_id() -> str | None:
+def _active_filer_tax_id(*, operation: PinnedAuthorityOperation) -> str | None:
     """Return the active profile's own tax identifier, or ``None``.
 
     Answers ``None`` for every reason a profile might not yield one -- none
@@ -425,7 +425,7 @@ def _active_filer_tax_id() -> str | None:
         state = workflow_state_repository().load()
     except Exception:
         return None
-    return resolve_filer_tax_id(profile_record=state.active_profile_record())
+    return resolve_filer_tax_id(profile_record=state.active_profile_record(operation=operation))
 
 
 def _proposed_supply_nature(
@@ -897,7 +897,7 @@ def _extract_invoice_fields_via_vision(
     operator with the refusal's own typed verdict; no other lane or model is
     tried. An unrasterisable PDF refuses as an unavailable reader.
     """
-    if not resolve_active_capability(ServiceCapability.LLM_VISION, settings=settings).enabled:
+    if not resolve_active_capability(ServiceCapability.LLM_VISION, settings=settings, operation=operation).enabled:
         facts = {"llm_vision_enabled": False}
         raise PurchaseInvoiceEvidenceInputError(
             context=facts,

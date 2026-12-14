@@ -472,6 +472,7 @@ async def _sync(
         target_url=None,
         operator_scope_ports=world.operator_scope_ports,
         profile_decode_context=operation.profile_decode_context(),
+        authority_operation=operation,
         effect_guard=host.effect_guard,
         on_session_write=host.report,
     )

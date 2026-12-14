@@ -23,7 +23,7 @@ from cadrumo.application.ledger.evidence import PurchaseInvoiceEvidence, Purchas
 from cadrumo.application.ledger.evidence_errors import PurchaseInvoiceEvidenceInputError
 from cadrumo.application.ledger.llm_classification import suggest_llm_classification
 from cadrumo.application.ledger.llm_evidence import resolve_llm_evidence
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
@@ -99,17 +99,18 @@ def _add_evidence(profile: TestRuntimeProfile, tmp_path: Path) -> str:
     return _add_evidence_record(profile, tmp_path).evidence_id
 
 
-def _llm_ports(profile: TestRuntimeProfile):
-    return compose_ledger_llm(bucket_id=profile.bucket_id, settings=profile.settings).ports
+def _llm_ports(profile: TestRuntimeProfile, operation: PinnedAuthorityOperation):
+    return compose_ledger_llm(bucket_id=profile.bucket_id, settings=profile.settings, operation=operation).ports
 
 
-def test_no_linked_evidence_returns_none(profile: TestRuntimeProfile) -> None:
+def test_no_linked_evidence_returns_none(profile: TestRuntimeProfile, operation: PinnedAuthorityOperation) -> None:
     txn = _transaction(evidence_id=None)
     resolved = resolve_llm_evidence(
         txn,
         bucket_id=_BUCKET_ID,
         settings=profile.settings,
-        ports=_llm_ports(profile),
+        ports=_llm_ports(profile, operation),
+        operation=operation,
     )
     assert resolved is None
 
@@ -117,6 +118,7 @@ def test_no_linked_evidence_returns_none(profile: TestRuntimeProfile) -> None:
 def test_text_layer_evidence_resolves_with_no_consent_posture_at_all(
     profile: TestRuntimeProfile,
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The default posture now RESOLVES a text-layer read instead of refusing it.
 
@@ -133,12 +135,20 @@ def test_text_layer_evidence_resolves_with_no_consent_posture_at_all(
     evidence_id = _add_evidence(profile, tmp_path)
     txn = _transaction(evidence_id=evidence_id)
 
-    resolved = resolve_llm_evidence(txn, bucket_id=_BUCKET_ID, settings=profile.settings, ports=_llm_ports(profile))
+    resolved = resolve_llm_evidence(
+        txn,
+        bucket_id=_BUCKET_ID,
+        settings=profile.settings,
+        ports=_llm_ports(profile, operation),
+        operation=operation,
+    )
 
     assert resolved is not None, "a text-layer read no longer needs a consent posture"
 
 
-def test_text_layer_read_returns_on_host_extracted_text(profile: TestRuntimeProfile, tmp_path: Path) -> None:
+def test_text_layer_read_returns_on_host_extracted_text(
+    profile: TestRuntimeProfile, tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """The resolved evidence carries on-host extracted text and its reference.
 
     Kept rather than folded into the case above: that one asserts the read is
@@ -152,7 +162,8 @@ def test_text_layer_read_returns_on_host_extracted_text(profile: TestRuntimeProf
         txn,
         bucket_id=_BUCKET_ID,
         settings=profile.settings,
-        ports=_llm_ports(profile),
+        ports=_llm_ports(profile, operation),
+        operation=operation,
     )
     assert resolved is not None
     assert resolved.text is not None
@@ -164,6 +175,7 @@ def test_text_layer_read_returns_on_host_extracted_text(profile: TestRuntimeProf
 def test_invoice_space_reference_reads_the_rows_own_attachment(
     profile: TestRuntimeProfile,
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """A reference outside the evidence-record space must not blind the reader.
 
@@ -180,7 +192,8 @@ def test_invoice_space_reference_reads_the_rows_own_attachment(
         txn,
         bucket_id=_BUCKET_ID,
         settings=profile.settings,
-        ports=_llm_ports(profile),
+        ports=_llm_ports(profile, operation),
+        operation=operation,
     )
 
     assert resolved is not None
@@ -191,6 +204,7 @@ def test_invoice_space_reference_reads_the_rows_own_attachment(
 
 def test_reference_without_bytes_or_attachments_refuses_naming_the_reference(
     profile: TestRuntimeProfile,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """With no bytes anywhere, the refusal must name the reference it could not read.
 
@@ -201,7 +215,13 @@ def test_reference_without_bytes_or_attachments_refuses_naming_the_reference(
     txn = _transaction("INV-2026-002-not-in-the-evidence-store")
 
     with pytest.raises(PurchaseInvoiceEvidenceInputError) as excinfo:
-        resolve_llm_evidence(txn, bucket_id=_BUCKET_ID, settings=profile.settings, ports=_llm_ports(profile))
+        resolve_llm_evidence(
+            txn,
+            bucket_id=_BUCKET_ID,
+            settings=profile.settings,
+            ports=_llm_ports(profile, operation),
+            operation=operation,
+        )
 
     assert excinfo.value.context == {"evidence_id": "INV-2026-002-not-in-the-evidence-store"}
 
@@ -239,7 +259,7 @@ def test_no_evidence_transaction_does_not_trigger_consent_gate_and_uploads_no_ev
             transaction_repository=repository,
             read_evidence=True,
             settings=profile.settings,
-            ports=_llm_ports(profile),
+            ports=_llm_ports(profile, _authority_operation_for_test),
             operation=_authority_operation_for_test,
         )
 

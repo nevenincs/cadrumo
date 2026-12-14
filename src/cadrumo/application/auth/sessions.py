@@ -56,6 +56,7 @@ from .session_types import AeatLoginAssertion, AeatSession
 
 if TYPE_CHECKING:
     from ...core.config import Settings
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
 
 _logger = get_logger(__name__)
@@ -369,6 +370,7 @@ async def ensure_authenticated_aeat_session(
     certificate_credentials: ActiveCertificateCredentials | None = None,
     operator_scope_ports: OperatorScopePorts,
     profile_decode_context: ProfileDecodeContext,
+    authority_operation: PinnedAuthorityOperation,
     effect_guard: Callable[[], AbstractAsyncContextManager[None]] | None = None,
 ) -> AuthenticatedAeatSessionResult:
     """Serialize and fail-close the central live-session writer."""
@@ -395,6 +397,7 @@ async def ensure_authenticated_aeat_session(
                 certificate_credentials=certificate_credentials,
                 operator_scope_ports=operator_scope_ports,
                 profile_decode_context=profile_decode_context,
+                authority_operation=authority_operation,
                 effect_guard=effect_guard,
             )
 
@@ -412,6 +415,7 @@ async def _ensure_authenticated_aeat_session_locked(
     certificate_credentials: ActiveCertificateCredentials | None = None,
     operator_scope_ports: OperatorScopePorts,
     profile_decode_context: ProfileDecodeContext,
+    authority_operation: PinnedAuthorityOperation,
     effect_guard: Callable[[], AbstractAsyncContextManager[None]] | None = None,
 ) -> AuthenticatedAeatSessionResult:
     """Return a verified AEAT session, authenticating only when required.
@@ -435,6 +439,7 @@ async def _ensure_authenticated_aeat_session_locked(
         kind,
         certificate_secret_backend_factory=certificate_secret_backend_factory,
         operator_scope_ports=operator_scope_ports,
+        operation=authority_operation,
     )
     if provider_kind is AuthProviderKind.CLAVE_PERMANENTE:
         from .credentials import active_auth_projection_span
@@ -444,6 +449,7 @@ async def _ensure_authenticated_aeat_session_locked(
             requested_provider=provider_kind.value,
             certificate_secret_backend_factory=certificate_secret_backend_factory,
             operator_scope_ports=operator_scope_ports,
+            operation=authority_operation,
         ) as snapshot:
             settings = settings.model_copy(
                 update={"cadrumo_clave_permanente_password": snapshot.clave_permanente_password}
@@ -467,6 +473,7 @@ async def _ensure_authenticated_aeat_session_locked(
             browser_session_factory=browser_session_factory,
             certificate_credentials=certificate_credentials,
             operator_scope_ports=operator_scope_ports,
+            operation=authority_operation,
         )
         if reused is not None:
             session, assertion = reused
@@ -495,6 +502,7 @@ async def _ensure_authenticated_aeat_session_locked(
                 browser_session_factory=browser_session_factory,
                 certificate_credentials=certificate_credentials,
                 operator_scope_ports=operator_scope_ports,
+                operation=authority_operation,
             )
             if reused is not None:
                 session, assertion = reused
@@ -517,6 +525,7 @@ async def _ensure_authenticated_aeat_session_locked(
             browser_session_factory=browser_session_factory,
             certificate_credentials=certificate_credentials,
             operator_scope_ports=operator_scope_ports,
+            operation=authority_operation,
         )
         async with provider_lifecycle(provider):
             session, assertion = await authenticate_and_verify_provider(
@@ -622,6 +631,7 @@ def resolve_provider_kind(
     *,
     certificate_secret_backend_factory: CertificateSecretBackendFactory,
     operator_scope_ports: OperatorScopePorts,
+    operation: PinnedAuthorityOperation,
 ) -> AuthProviderKind:
     """Resolve the provider this session should authenticate through.
 
@@ -640,6 +650,7 @@ def resolve_provider_kind(
         settings=settings,
         fallback_provider=fallback,
         operator_scope_ports=operator_scope_ports,
+        operation=operation,
     ) or (AuthProviderKind.CERTIFICATE)
 
 
@@ -1190,6 +1201,7 @@ async def _try_probe_verified_session(
     browser_session_factory: BrowserSessionFactoryPort,
     certificate_credentials: ActiveCertificateCredentials | None,
     operator_scope_ports: OperatorScopePorts,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[AeatSession, AeatLoginAssertion] | None:
     provider = build_provider(
         settings,
@@ -1198,6 +1210,7 @@ async def _try_probe_verified_session(
         browser_session_factory=browser_session_factory,
         certificate_credentials=certificate_credentials,
         operator_scope_ports=operator_scope_ports,
+        operation=operation,
     )
     async with provider_lifecycle(provider):
         try:
@@ -1218,6 +1231,7 @@ def build_provider(
     browser_session_factory: BrowserSessionFactoryPort,
     certificate_credentials: ActiveCertificateCredentials | None,
     operator_scope_ports: OperatorScopePorts,
+    operation: PinnedAuthorityOperation,
 ) -> AuthProvider:
     """Construct the configured authentication provider."""
     return select_provider(
@@ -1227,6 +1241,7 @@ def build_provider(
         browser_session_factory=browser_session_factory,
         certificate_credentials=certificate_credentials,
         operator_scope_ports=operator_scope_ports,
+        operation=operation,
     )
 
 

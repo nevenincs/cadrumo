@@ -30,6 +30,7 @@ from .....application.ledger.models import LedgerSourceImportCommand
 from .....application.operations.error_detail import build_operation_error_detail
 from .....core.model_roles import ModelRole
 from .....core.tabular import NormalizedTable
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .....domain.transactions.errors import TransactionValidationError
 from .....tests.fixtures.settings import EnvFileFreeSettings
 from .....tests.inventory import FIXTURES_DIR
@@ -45,6 +46,13 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_inbound_adapter]
 _UNKNOWN_FORMAT_FIXTURE = FIXTURES_DIR / "financial" / "tabular-dialects" / "expenses_app_export_2026.csv"
 
 
+@pytest.fixture
+def operation() -> Generator[PinnedAuthorityOperation]:
+    """Keep the reader refusal inside one pinned authority operation."""
+    with bundled_indexed_authority().operation() as pinned_operation:
+        yield pinned_operation
+
+
 @contextmanager
 def _composed_mapper(tmp_path: Path) -> Generator[None]:
     """Bind the production column-role resolver over the production client."""
@@ -58,10 +66,11 @@ def _composed_mapper(tmp_path: Path) -> Generator[None]:
         yield
 
 
-def _import_unknown_export() -> None:
+def _import_unknown_export(*, operation: PinnedAuthorityOperation) -> None:
     prepare_ledger_source_import(
         LedgerSourceImportCommand(path=_UNKNOWN_FORMAT_FIXTURE, provider="auto", dry_run=True),
         ports=build_ledger_import_ports(),
+        operation=operation,
     )
 
 
@@ -81,27 +90,31 @@ def _assert_refusal_names(error: LedgerImportReaderUnavailableError, code: Model
     assert projected.failed_condition_id == verdict.failed_condition_id
 
 
-def test_a_role_with_no_selection_refuses_the_import_with_its_typed_verdict(tmp_path: Path) -> None:
+def test_a_role_with_no_selection_refuses_the_import_with_its_typed_verdict(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     with (
         serving_agent(lane=ON_HOST_LANE, lookup_refusal=ModelRunRefusalCode.NO_SELECTION) as service,
         _composed_mapper(tmp_path),
         pytest.raises(LedgerImportReaderUnavailableError) as raised,
     ):
-        _import_unknown_export()
+        _import_unknown_export(operation=operation)
 
     _assert_refusal_names(raised.value, ModelRunRefusalCode.NO_SELECTION)
     assert isinstance(raised.value, TransactionValidationError), "callers handling import refusals keep handling it"
     assert service.runs == []
 
 
-def test_no_running_service_refuses_the_import_as_service_unavailable(tmp_path: Path) -> None:
+def test_no_running_service_refuses_the_import_as_service_unavailable(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     with _composed_mapper(tmp_path), pytest.raises(LedgerImportReaderUnavailableError) as raised:
-        _import_unknown_export()
+        _import_unknown_export(operation=operation)
 
     _assert_refusal_names(raised.value, ModelRunRefusalCode.SERVICE_UNAVAILABLE)
 
 
-def test_a_mapper_that_established_nothing_stays_an_unsupported_file() -> None:
+def test_a_mapper_that_established_nothing_stays_an_unsupported_file(operation: PinnedAuthorityOperation) -> None:
     """Control: a decline is not a missing component, so it names no setup."""
 
     def decline(table: NormalizedTable) -> ColumnRoleProposal | None:
@@ -109,7 +122,7 @@ def test_a_mapper_that_established_nothing_stays_an_unsupported_file() -> None:
         return None
 
     with bind_column_role_mapping_resolver(decline), pytest.raises(TransactionValidationError) as raised:
-        _import_unknown_export()
+        _import_unknown_export(operation=operation)
 
     assert not isinstance(raised.value, LedgerImportReaderUnavailableError)
     detail = build_operation_error_detail(raised.value)

@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from ......application.ledger.import_ports import LedgerParsedRow
+from ......domain.calculations.registry.authority import bundled_indexed_authority
 from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...ledger_import import FinancialProviderBoundary
 from ..csv import CsvProvider
@@ -19,7 +20,8 @@ _YEAR = filing_year_envelope().horizon
 def _parsed_rows(tmp_path: Path, header: str, row: str) -> list[LedgerParsedRow]:
     source = tmp_path / "statement.csv"
     source.write_text(f"{header}\n{row}\n", encoding="utf-8")
-    return list(FinancialProviderBoundary(CsvProvider()).ingest(source))
+    with bundled_indexed_authority().operation() as operation:
+        return list(FinancialProviderBoundary(CsvProvider()).ingest(source, operation=operation))
 
 
 def test_a_column_naming_the_devengo_is_the_operation_date(tmp_path: Path) -> None:

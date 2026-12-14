@@ -12,7 +12,7 @@ import json
 
 import pytest
 
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo_client.contracts.model_runs import ModelRunLane, ModelRunMediaKind, ModelRunRefusalCode
 
 from ....adapters.outbound.llm.tests.model_run_support import TEXT_ONLY_LANE, serving_agent
@@ -47,8 +47,8 @@ _VISION_LANE = ModelRunLane(
 )
 
 
-def _llm_ports(settings: Settings) -> LLMClassificationPorts:
-    return compose_ledger_llm(bucket_id=_BUCKET_ID, settings=settings).ports
+def _llm_ports(settings: Settings, operation: PinnedAuthorityOperation) -> LLMClassificationPorts:
+    return compose_ledger_llm(bucket_id=_BUCKET_ID, settings=settings, operation=operation).ports
 
 
 def _image_evidence() -> ResolvedEvidence:
@@ -82,7 +82,7 @@ def _classify(evidence: ResolvedEvidence):
             spec=prompt_spec_with_saturation_fields(year=2025, operation=operation),
             vision_classifier=None,
             settings=settings,
-            ports=_llm_ports(settings),
+            ports=_llm_ports(settings, operation),
         )
 
 

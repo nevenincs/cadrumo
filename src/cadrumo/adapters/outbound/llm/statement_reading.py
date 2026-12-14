@@ -57,6 +57,7 @@ from ....core.config_support import LLMProvider
 from ....core.image_media_type import ImageMediaType
 from ....core.model_roles import ModelRole
 from ....core.provenance_stamp import build_provenance_stamp
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .client import LLMClient
 from .errors import LLMConfigError, LLMConsentError
 from .evidence_draft_vision import VisionDocumentTranscriber
@@ -324,6 +325,7 @@ class StatementReader:
         *,
         page_numbers: tuple[int, ...],
         source_content_sha256: str,
+        operation: PinnedAuthorityOperation,
     ) -> Mapping[int, DocumentTranscription]:
         """Transcribe the named one-based pages with the vision transcription role.
 
@@ -334,7 +336,9 @@ class StatementReader:
         transcriptions: dict[int, DocumentTranscription] = {}
         if not page_numbers:
             return transcriptions
-        if not resolve_active_capability(ServiceCapability.LLM_VISION, settings=self._settings).enabled:
+        if not resolve_active_capability(
+            ServiceCapability.LLM_VISION, settings=self._settings, operation=operation
+        ).enabled:
             return transcriptions
         renders = rasterise_pdf_pages_to_base64_png(pdf_bytes)
         transcriber = self._vision()

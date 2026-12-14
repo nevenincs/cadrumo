@@ -42,7 +42,7 @@ def test_label_override_resolves_real_record_and_masks_dangling_pointer_repair(t
             ):
                 state = WorkflowState()
                 assert state.active_profile_bucket_id() == bucket_id
-                assert state.active_profile_record() is not None
+                assert state.active_profile_record(operation=_authority_operation_for_test) is not None
 
                 protected_health = assess_active_profile_health(state, operation=_authority_operation_for_test)
 

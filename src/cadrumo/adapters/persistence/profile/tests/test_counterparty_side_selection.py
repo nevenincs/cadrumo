@@ -47,6 +47,7 @@ from cadrumo.application.ledger.preconditions import LedgerPreconditionCondition
 from cadrumo.core.config import Settings
 from cadrumo.tests.pdf_fixtures import text_pdf_bytes
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.iva.schema import InvoiceKind
 from .confirm_from_evidence_support import confirm_invoice_draft_from_evidence
 from .invoice_confirmation_test_support import (
@@ -182,8 +183,8 @@ def test_the_guards_this_gate_deliberately_excludes_are_inert_here(
 
     # The refusal both guards swallow. Raising it here is what makes them return
     # without refusing, which is precisely the state this module needs.
-    with pytest.raises(WizardStatusError):
-        load_active_taxpayer_profile(workflow_state_repository().load())
+    with bundled_indexed_authority().operation() as operation, pytest.raises(WizardStatusError):
+        load_active_taxpayer_profile(workflow_state_repository().load(), operation=operation)
 
 
 def test_an_issued_document_records_the_billed_party_not_the_issuer(

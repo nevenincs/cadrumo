@@ -59,7 +59,7 @@ def require_review_request(
     from ...core.capabilities import ServiceCapability
     from ..user_profile.capabilities import resolve_active_capability
 
-    if not resolve_active_capability(ServiceCapability.GOOGLE_EXPORT).enabled:
+    if not resolve_active_capability(ServiceCapability.GOOGLE_EXPORT, operation=context.authority_operation).enabled:
         raise GoogleSheetsExportCapabilityDisabledError("Google Sheets export capability is disabled")
     return payload
 

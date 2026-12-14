@@ -19,9 +19,10 @@ from ......domain.transactions.enums import TransactionDirection
 from ......tests.inventory import FIXTURES_DIR
 from ..base import InvalidFinancialSourceError
 from ..csv import CsvProvider
-from ..detection import detect_provider, ordered_candidates
+from ..detection import ordered_candidates
 from ..mapped_tabular import MappedTabularProvider, default_tabular_mapping_resolver
 from ..tabular_projection import ColumnRoleMapping
+from .provider_detection_support import detect_provider_with_test_operation
 from .tabular_export_support import write_unknown_header_export
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_inbound_adapter]
@@ -102,7 +103,7 @@ def test_known_bank_fixture_still_takes_the_exact_provider() -> None:
     even with the lane ordered first. The shadowing guarantee lives in
     :func:`test_the_known_bank_export_matches_before_the_mapping_lane_is_reached`.
     """
-    provider = detect_provider(_KNOWN_BANK_FIXTURE)
+    provider = detect_provider_with_test_operation(_KNOWN_BANK_FIXTURE)
     assert isinstance(provider, CsvProvider)
     rows = list(provider.ingest(_KNOWN_BANK_FIXTURE))
     assert rows
