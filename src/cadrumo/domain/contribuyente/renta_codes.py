@@ -81,7 +81,11 @@ class RentaDisabilityGrade(RegistryCodedEnum):
         return _PROFILE_FORM_CODES_FACT, "disability_grade"
 
 
-def modelo100_ecivil_export_code(value: object) -> str:
+def modelo100_ecivil_export_code(
+    value: object,
+    *,
+    authority: GovernedFactSource | None = None,
+) -> str:
     """Return a validated official Modelo 100 ECIVIL export code.
 
     The registered-partnership marker is profile-only. The official ECIVIL field
@@ -89,7 +93,8 @@ def modelo100_ecivil_export_code(value: object) -> str:
     true official civil status instead of exporting that marker.
     """
     code = str(value).strip()
-    declared = resolve_form_codes(_PROFILE_FORM_CODES_FACT)
+    selected = require_governed_fact_authority(authority, subject="Modelo 100 ECIVIL export code")
+    declared = resolve_form_codes(_PROFILE_FORM_CODES_FACT, authority=selected)
     accepted = sorted(
         declared.code(f"marital_status.{member}") for member in declared.ordered_codes("marital_status_export.members")
     )
@@ -118,7 +123,11 @@ def renta_modelo100_ccaa_codigos(*, authority: GovernedFactSource | None = None)
     return MappingProxyType({catalogue.require(token): codigo for token, codigo in declared.items()})
 
 
-def modelo100_ccaa_codigo(value: CCAA | str) -> str:
+def modelo100_ccaa_codigo(
+    value: CCAA | str,
+    *,
+    authority: GovernedFactSource | None = None,
+) -> str:
     """Return the official Modelo 100 código for an autonomous community.
 
     Args:
@@ -126,6 +135,7 @@ def modelo100_ccaa_codigo(value: CCAA | str) -> str:
             canonical lowercase token (``"madrid"``). Any other string is a
             community this export cannot name, and is refused rather than
             resolved.
+        authority: Optional explicit governed-fact authority.
 
     Returns:
         The código AEAT's Modelo 100 schema accepts for ``value``.
@@ -137,13 +147,18 @@ def modelo100_ccaa_codigo(value: CCAA | str) -> str:
             while naming the wrong comunidad, so an absent código must fail the
             export rather than fall back to a default.
     """
+    from ..calculations.registry.ccaa_catalogue import resolve_ccaa_catalogue
+    from ..calculations.registry.errors import RegistryValidationError
+
+    selected = require_governed_fact_authority(authority, subject="Modelo 100 CCAA códigos")
+    catalogue = resolve_ccaa_catalogue(authority=selected)
     try:
-        community: CCAA | None = CCAA(value)
-    except ValueError:
+        community: CCAA | None = catalogue.require(value)
+    except RegistryValidationError:
         community = None
     if community is not None and not isinstance(value, CCAA) and str(community) != value:
         community = None
-    codigos = renta_modelo100_ccaa_codigos()
+    codigos = renta_modelo100_ccaa_codigos(authority=selected)
     codigo = codigos.get(community) if community is not None else None
     if codigo is None:
         valid = ", ".join(sorted(str(member) for member in codigos))

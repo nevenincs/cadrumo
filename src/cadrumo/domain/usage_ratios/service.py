@@ -18,12 +18,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ...core.identity.bucket import canonical_bucket_id
-from ..calculations.registry.governed_fact_scope import validating_governed_facts
 from ..categories.proportionality import effective_usage_ratio
 from ..categories.registry import resolve_category_profiles
 from ..categories.spending_category import HOME_OFFICE_FAMILIES, SpendingCategory, categories_for_family
 from .errors import UsageRatioPersistenceError, UsageRatioValidationError
-from .model import UsageRatioProfile
+from .model import UsageRatioProfile, create_usage_ratio_profile
 
 if TYPE_CHECKING:
     from ..calculations.registry.authority import PinnedAuthorityOperation
@@ -186,5 +185,4 @@ def derive_home_office_ratios_from_censo(
             if not profile.proportionality.kind.is_usage_ratio:
                 continue
             derived[category] = effective_usage_ratio(profile.proportionality, raw_afectacion_ratio)
-    with validating_governed_facts(operation):
-        return UsageRatioProfile(ratios=derived)
+    return create_usage_ratio_profile(authority=operation, ratios=derived)

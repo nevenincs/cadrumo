@@ -14,23 +14,34 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
+from typing import TYPE_CHECKING, Annotated, Self
 
-from pydantic import BaseModel, Field, NonNegativeInt, model_validator
-
-from cadrumo.domain.calculations.registry.tax_id_format import SubjectTaxId
+from pydantic import BaseModel, Field, NonNegativeInt, StringConstraints, model_validator
 
 from ...core.decimal.constants import ZERO
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.filing_year import FOUR_DIGIT_YEAR_FIRST, FOUR_DIGIT_YEAR_LAST, FilingYear
 from ...core.identity.aeat_expediente import AeatExpedienteId
 from ...core.identity.digest import ContentDigest
+from ...core.identity.documents import IdentityError
+from ...core.identity.tax_id import validate_spanish_tax_id
 from ...core.iva_compensation_provenance import IvaCompensationStateProvenance
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period, PeriodKind, StandardPeriodCode
 from ...core.time.utc import UtcInstant
 from ..calculations.registry.authority import PinnedAuthorityOperation
-from ..calculations.registry.form_codes import differs_from_role
+from ..calculations.registry.form_codes import form_for_role
+from ..calculations.registry.governed_fact_boundary import (
+    load_governed_model,
+    load_governed_model_json,
+    require_explicit_authority,
+    validate_governed_model,
+)
 from ..calculations.registry.schema_references import RegistrySnapshotRef
+from ..calculations.registry.tax_id_format import runtime_tax_id_format
+
+if TYPE_CHECKING:
+    from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from .carry_window import resolve_iva_compensation_carry_window_years
 from .errors import (
     IvaCompensationCarryForwardPolicyError,
@@ -61,16 +72,28 @@ class IvaCompensationExpiryReviewState(StrEnum):
     EXPIRED_REVIEW_REQUIRED = "expired_review_required"
 
 
+_StructuralTaxId = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32)]
+
+
+def _normalize_subject_tax_id(value: str | None, *, authority: GovernedFactSource) -> str | None:
+    if value is None:
+        return None
+    try:
+        return validate_spanish_tax_id(value, runtime_tax_id_format(authority=authority))
+    except IdentityError as exc:
+        raise ValueError(str(exc)) from exc
+
+
 class IvaCompensationPeriodState(BaseModel):
     """Latest known Modelo 303 compensation state for one filed period."""
 
     model_config = STRICT_FROZEN_CONFIG
 
-    taxpayer_nif: SubjectTaxId | None = Field(
+    taxpayer_nif: _StructuralTaxId | None = Field(
         default=None,
         description=(
             "The filing subject, validated through the canonical Spanish "
-            "tax-identifier authority. None is the declared 'subject not "
+            "tax-identifier authority at governed boundaries. None is the declared 'subject not "
             "carried' case: the annual-partition reconstruction rebuilds "
             "period states from casilla observations, which record no "
             "taxpayer, and those states are computational scaffold that is "
@@ -179,12 +202,19 @@ class IvaCompensationPeriodState(BaseModel):
             if self.provenance not in OPERATOR_DECLARED_PROVENANCES:
                 raise ValueError("only an opening balance the person stated may carry no registry design")
             return self
-        if (
-            differs_from_role(reference.modelo, "iva.periodic")
-            or reference.modelo_year != self.filing_year
-            or reference.period != self.period.registry_token
-        ):
+        if reference.modelo_year != self.filing_year or reference.period != self.period.registry_token:
             raise ValueError("registry_snapshot_ref must match the Modelo 303 period state coordinate")
+        return self
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate subject identity and period form role against ``authority``."""
+        selected = require_explicit_authority(authority, subject="IVA compensation period state")
+        normalized_nif = _normalize_subject_tax_id(self.taxpayer_nif, authority=selected)
+        reference = self.registry_snapshot_ref
+        if reference is not None and reference.modelo != form_for_role("iva.periodic", authority=selected):
+            raise ValueError("registry_snapshot_ref must match the Modelo 303 period state coordinate")
+        if normalized_nif != self.taxpayer_nif:
+            return self.model_copy(update={"taxpayer_nif": normalized_nif})
         return self
 
 
@@ -193,7 +223,7 @@ class IvaCompensationCarryForwardLot(BaseModel):
 
     model_config = STRICT_FROZEN_CONFIG
 
-    taxpayer_nif: SubjectTaxId | None = Field(
+    taxpayer_nif: _StructuralTaxId | None = Field(
         default=None,
         description=(
             "The filing subject carried through from the source period state; "
@@ -218,6 +248,90 @@ class IvaCompensationCarryForwardLot(BaseModel):
         if self.applied_amount + self.remaining_amount != self.generated_amount:
             raise ValueError("applied_amount + remaining_amount must equal generated_amount")
         return self
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate subject identity against ``authority``."""
+        selected = require_explicit_authority(authority, subject="IVA compensation carry-forward lot")
+        normalized_nif = _normalize_subject_tax_id(self.taxpayer_nif, authority=selected)
+        if normalized_nif != self.taxpayer_nif:
+            return self.model_copy(update={"taxpayer_nif": normalized_nif})
+        return self
+
+
+def validate_iva_compensation_period_state(
+    state: IvaCompensationPeriodState,
+    *,
+    authority: GovernedFactSource,
+) -> IvaCompensationPeriodState:
+    """Validate an :class:`IvaCompensationPeriodState` against ``authority``."""
+    return validate_governed_model(state, authority=authority)
+
+
+def create_iva_compensation_period_state(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> IvaCompensationPeriodState:
+    """Construct and govern-validate an :class:`IvaCompensationPeriodState`."""
+    return load_governed_model(IvaCompensationPeriodState, fields, authority=authority)
+
+
+def load_iva_compensation_period_state(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> IvaCompensationPeriodState:
+    """Decode and govern-validate an :class:`IvaCompensationPeriodState` from raw data."""
+    return load_governed_model(IvaCompensationPeriodState, data, authority=authority, strict=strict)
+
+
+def load_iva_compensation_period_state_json(
+    payload: str | bytes | bytearray,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> IvaCompensationPeriodState:
+    """Decode and govern-validate an :class:`IvaCompensationPeriodState` from JSON."""
+    return load_governed_model_json(IvaCompensationPeriodState, payload, authority=authority, strict=strict)
+
+
+def validate_iva_compensation_carry_forward_lot(
+    lot: IvaCompensationCarryForwardLot,
+    *,
+    authority: GovernedFactSource,
+) -> IvaCompensationCarryForwardLot:
+    """Validate an :class:`IvaCompensationCarryForwardLot` against ``authority``."""
+    return validate_governed_model(lot, authority=authority)
+
+
+def create_iva_compensation_carry_forward_lot(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> IvaCompensationCarryForwardLot:
+    """Construct and govern-validate an :class:`IvaCompensationCarryForwardLot`."""
+    return load_governed_model(IvaCompensationCarryForwardLot, fields, authority=authority)
+
+
+def load_iva_compensation_carry_forward_lot(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> IvaCompensationCarryForwardLot:
+    """Decode and govern-validate an :class:`IvaCompensationCarryForwardLot` from raw data."""
+    return load_governed_model(IvaCompensationCarryForwardLot, data, authority=authority, strict=strict)
+
+
+def load_iva_compensation_carry_forward_lot_json(
+    payload: str | bytes | bytearray,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> IvaCompensationCarryForwardLot:
+    """Decode and govern-validate an :class:`IvaCompensationCarryForwardLot` from JSON."""
+    return load_governed_model_json(IvaCompensationCarryForwardLot, payload, authority=authority, strict=strict)
 
 
 class IvaCompensationCarryForwardReport(BaseModel):
@@ -426,7 +540,8 @@ def _materialize_carry_forward_lots(
     operation: PinnedAuthorityOperation,
 ) -> tuple[IvaCompensationCarryForwardLot, ...]:
     return tuple(
-        IvaCompensationCarryForwardLot(
+        create_iva_compensation_carry_forward_lot(
+            authority=operation,
             taxpayer_nif=item.taxpayer_nif,
             source_filing_year=item.source_filing_year,
             source_period=item.source_period,
@@ -589,7 +704,15 @@ __all__ = [
     "IvaCompensationPeriodState",
     "IvaCompensationYearEndCarryPartition",
     "build_iva_compensation_carry_forward_report",
+    "create_iva_compensation_carry_forward_lot",
+    "create_iva_compensation_period_state",
     "derive_303_compensation_available",
     "derive_iva_compensation_year_end_carry_partition",
     "iva_compensation_year_opening_balance",
+    "load_iva_compensation_carry_forward_lot",
+    "load_iva_compensation_carry_forward_lot_json",
+    "load_iva_compensation_period_state",
+    "load_iva_compensation_period_state_json",
+    "validate_iva_compensation_carry_forward_lot",
+    "validate_iva_compensation_period_state",
 ]

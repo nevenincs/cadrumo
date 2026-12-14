@@ -9,16 +9,29 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import Any, cast
 
 import pytest
+from pydantic import TypeAdapter, ValidationError
 
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.core.errors.hierarchy import InternalInvariantError
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.eu_member_state_catalogue import resolve_eu_member_state_catalogue
+from cadrumo.domain.calculations.registry.governed_fact_boundary import validate_governed_model
+from cadrumo.domain.calculations.registry.tests.fact_scope import outside_governed_fact_validation
 
-from ..errors import IvaRateNotFoundError
+from ..errors import IvaRateNotFoundError, IvaValidationError
 from ..lookup import lookup_rate
 from ..rates import load_iva_rate_table
-from ..schema import EUMemberState, IvaRateKind
+from ..schema import (
+    EUMemberState,
+    IvaRateKind,
+    IvaRateRecord,
+    create_iva_rate_record,
+    validate_eu_member_state,
+    validate_iva_rate_record,
+)
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
@@ -144,3 +157,54 @@ def test_every_rate_window_is_well_ordered() -> None:
             for rate in rates:
                 if rate.effective_until is not None:
                     assert rate.effective_from <= rate.effective_until
+
+
+def test_eu_member_state_and_rate_record_validate_structurally_and_govern_explicitly(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """Structural parsing runs outside scope; governed checks require explicit authority."""
+    adapter = TypeAdapter(EUMemberState)
+    with outside_governed_fact_validation():
+        de = adapter.validate_python("DE")
+        assert de.value == "de"
+        unknown = adapter.validate_python("XX")
+        assert unknown.value == "xx"
+        with pytest.raises(ValidationError):
+            adapter.validate_python("D1")
+
+        assert validate_eu_member_state("DE", authority=operation) == de
+        assert validate_governed_model(de, authority=operation) is de
+        with pytest.raises(RegistryValidationError):
+            validate_eu_member_state(unknown, authority=operation)
+        with pytest.raises(InternalInvariantError, match="explicit GovernedFactSource"):
+            validate_eu_member_state(de, authority=cast(Any, None))
+
+        legal_ref = "boe-a-1992-28740:art-90-uno"
+        structural_es = IvaRateRecord(
+            member_state=EUMemberState.from_registry("es"),
+            kind=IvaRateKind("general"),
+            pct=Decimal("21"),
+            effective_from=date(2025, 1, 1),
+            legal_refs=(legal_ref,),
+        )
+        assert validate_iva_rate_record(structural_es, authority=operation) is structural_es
+
+        created = create_iva_rate_record(
+            authority=operation,
+            member_state="ES",
+            kind=IvaRateKind("general"),
+            pct=Decimal("21"),
+            effective_from=date(2025, 1, 1),
+            legal_refs=(legal_ref,),
+        )
+        assert created == structural_es
+
+        with pytest.raises(IvaValidationError, match="Spanish rates require binding registry legal_refs"):
+            create_iva_rate_record(
+                authority=operation,
+                member_state="ES",
+                kind=IvaRateKind("general"),
+                pct=Decimal("21"),
+                effective_from=date(2025, 1, 1),
+                source_refs=("iva.rate-source",),
+            )

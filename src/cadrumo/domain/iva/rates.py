@@ -17,7 +17,7 @@ from ..calculations.registry.facts.payloads import MappingFactPayload
 from ..calculations.registry.facts.resolution import ResolvedMappingFact
 from ..calculations.registry.iva_rate_kind_catalogue import require_iva_rate_kind
 from .errors import IvaCatalogueError
-from .schema import EUMemberState, IvaRateRecord
+from .schema import EUMemberState, IvaRateRecord, create_iva_rate_record
 
 if TYPE_CHECKING:
     from ..calculations.registry.authority import PinnedAuthorityOperation
@@ -60,7 +60,8 @@ def load_iva_rate_table(
         )
         payload = {str(entry.key): entry.value for entry in variant.payload.entries}
         table.setdefault(member_state, []).append(
-            IvaRateRecord(
+            create_iva_rate_record(
+                authority=operation,
                 member_state=member_state,
                 kind=require_iva_rate_kind(
                     str(selectors["kind"]),
@@ -87,7 +88,8 @@ def rate_record_from_fact(
     selectors = {selector.name: selector.value for selector in resolved.matched_selectors}
     payload = {str(entry.key): entry.value for entry in resolved.payload.entries}
     vocabulary_date = authority.supported_filing_years().date_envelope().clamp_coordinate(resolved.effective_date)
-    return IvaRateRecord(
+    return create_iva_rate_record(
+        authority=authority,
         member_state=require_eu_member_state(
             str(selectors["member_state"]),
             effective_date=vocabulary_date,

@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Final, Literal, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Final, Literal, Protocol, Self, runtime_checkable
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -31,8 +31,17 @@ from ...core.period import Period
 from ...core.time.clock import MADRID_TZ, now
 from ...core.time.utc import UtcInstant
 from ..calculations.registry.form_codes import form_for_role
+from ..calculations.registry.governed_fact_boundary import (
+    load_governed_model,
+    load_governed_model_json,
+    require_explicit_authority,
+    validate_governed_model,
+)
 from ..calculations.registry.schema_references import RegistrySnapshotRef
 from .errors import IvaCompensationReconciliationInputError, IvaWalletReconciliationError
+
+if TYPE_CHECKING:
+    from ..calculations.registry.governed_fact_scope import GovernedFactSource
 
 DEFAULT_MAX_WALLET_AGE_DAYS: Final[int] = 31
 _FILED_HISTORY_OBSERVATION: Final = "filed_history_observation"
@@ -222,6 +231,51 @@ class IvaCompensationReconciliationDecision(BaseModel):
         _validate_reconciliation_operator_explanation(self)
         return self
 
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate target form role against ``authority``."""
+        selected = require_explicit_authority(authority, subject="IVA compensation reconciliation decision")
+        if self.target_registry_snapshot_ref.modelo != form_for_role("iva.periodic", authority=selected):
+            raise ValueError("target_registry_snapshot_ref must match the Modelo 303 decision target")
+        return self
+
+
+def validate_iva_compensation_reconciliation_decision(
+    decision: IvaCompensationReconciliationDecision,
+    *,
+    authority: GovernedFactSource,
+) -> IvaCompensationReconciliationDecision:
+    """Validate an :class:`IvaCompensationReconciliationDecision` against ``authority``."""
+    return validate_governed_model(decision, authority=authority)
+
+
+def create_iva_compensation_reconciliation_decision(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> IvaCompensationReconciliationDecision:
+    """Construct and govern-validate an :class:`IvaCompensationReconciliationDecision`."""
+    return load_governed_model(IvaCompensationReconciliationDecision, fields, authority=authority)
+
+
+def load_iva_compensation_reconciliation_decision(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> IvaCompensationReconciliationDecision:
+    """Decode and govern-validate an :class:`IvaCompensationReconciliationDecision` from raw data."""
+    return load_governed_model(IvaCompensationReconciliationDecision, data, authority=authority, strict=strict)
+
+
+def load_iva_compensation_reconciliation_decision_json(
+    payload: str | bytes | bytearray,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> IvaCompensationReconciliationDecision:
+    """Decode and govern-validate an :class:`IvaCompensationReconciliationDecision` from JSON."""
+    return load_governed_model_json(IvaCompensationReconciliationDecision, payload, authority=authority, strict=strict)
+
 
 def _validate_empty_authority_source_periods(source: IvaCompensationAuthoritySource) -> None:
     if source.source_period_outside_support:
@@ -283,11 +337,7 @@ def _validate_reconciliation_target(decision: IvaCompensationReconciliationDecis
     if decision.target_period.filing_year != decision.target_year:
         raise ValueError("target_period.filing_year must match target_year")
     target_ref = decision.target_registry_snapshot_ref
-    if (
-        target_ref.modelo != form_for_role("iva.periodic")
-        or target_ref.modelo_year != decision.target_year
-        or target_ref.period != decision.target_period.registry_token
-    ):
+    if target_ref.modelo_year != decision.target_year or target_ref.period != decision.target_period.registry_token:
         raise ValueError("target_registry_snapshot_ref must match the Modelo 303 decision target")
 
 
@@ -458,6 +508,7 @@ def reconcile_iva_compensation_wallet(
     is_first_iva_period: bool = False,
     local_evidence_found_but_unusable: bool = False,
     local_calculation_refusal: IvaCompensationDecisionReason | None = None,
+    authority: GovernedFactSource | None = None,
 ) -> IvaCompensationReconciliationDecision:
     """Return the :class:`IvaCompensationReconciliationDecision` for casilla ``110``.
 
@@ -502,13 +553,16 @@ def reconcile_iva_compensation_wallet(
         decided_at=decided_at,
         max_wallet_age_days=max_wallet_age_days,
     )
-    return _reconcile_context(
+    decision = _reconcile_context(
         ctx,
         is_first_iva_period=is_first_iva_period,
         local_recurrence_source=local_recurrence_source,
         local_evidence_found_but_unusable=local_evidence_found_but_unusable,
         local_calculation_refusal=local_calculation_refusal,
     )
+    if authority is not None:
+        return validate_iva_compensation_reconciliation_decision(decision, authority=authority)
+    return decision
 
 
 def _resolve_local_recurrence_source(
@@ -1035,8 +1089,12 @@ __all__ = [
     "IvaCompensationReconciliationDecision",
     "IvaCompensationWalletObservationProtocol",
     "LocalIvaCompensationRecurrenceProtocol",
+    "create_iva_compensation_reconciliation_decision",
     "is_wallet_stale",
+    "load_iva_compensation_reconciliation_decision",
+    "load_iva_compensation_reconciliation_decision_json",
     "local_recurrence_authority_source",
     "reconcile_iva_compensation_wallet",
+    "validate_iva_compensation_reconciliation_decision",
     "validate_wallet_matches_snapshot",
 ]

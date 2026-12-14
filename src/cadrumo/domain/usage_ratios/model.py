@@ -21,17 +21,24 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping, Set
 from decimal import Decimal
 from types import MappingProxyType
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING, Self, override
 
-from pydantic import BaseModel, Field, PrivateAttr, field_serializer, field_validator, model_validator
+from pydantic import BaseModel, Field, PrivateAttr, field_serializer, field_validator
 
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.unit_proportion import is_unit_proportion
 from ..calculations.registry.errors import RegistryValidationError
+from ..calculations.registry.governed_fact_boundary import (
+    cache_for_authority,
+    create_governed_model,
+    load_governed_model,
+    load_governed_model_json,
+    require_explicit_authority,
+    validate_governed_model,
+)
 from ..calculations.registry.governed_fact_scope import (
     GovernedFactSource,
-    cache_governed_projection,
     require_governed_fact_authority,
 )
 from ..categories.proportionality import effective_usage_ratio
@@ -47,8 +54,13 @@ __all__ = [
     "ELIGIBLE_USAGE_RATIO_CATEGORIES",
     "UsageRatioProfile",
     "UsageRatioReference",
+    "create_usage_ratio_profile",
+    "eligible_usage_ratio_categories",
+    "load_usage_ratio_profile",
+    "load_usage_ratio_profile_json",
     "resolve_user_ratio",
     "validate_usage_ratio_bound",
+    "validate_usage_ratio_profile",
     "validate_usage_ratio_reference",
 ]
 
@@ -77,8 +89,8 @@ def validate_usage_ratio_bound(ratio: Decimal, *, label: str) -> Decimal:
     return ratio
 
 
-@cache_governed_projection(maxsize=16)
-def eligible_usage_ratio_categories(*, authority: GovernedFactSource) -> frozenset[SpendingCategory]:
+@cache_for_authority(maxsize=16)
+def eligible_usage_ratio_categories(authority: GovernedFactSource) -> frozenset[SpendingCategory]:
     """Return every category the shipped corpus makes eligible for a user ratio.
 
     Read from the undated corpus rather than from any resolved filing year. A
@@ -89,37 +101,34 @@ def eligible_usage_ratio_categories(*, authority: GovernedFactSource) -> frozens
     """
     from ..calculations.registry.authority import PinnedAuthorityOperation
 
-    if not isinstance(authority, PinnedAuthorityOperation):
+    selected = require_explicit_authority(authority, subject="usage-ratio eligibility")
+    if not isinstance(selected, PinnedAuthorityOperation):
         raise UsageRatioValidationError(
             "usage-ratio eligibility requires a generation-pinned authority operation",
         )
-    profiles = load_category_profiles(operation=authority)
+    profiles = load_category_profiles(operation=selected)
     return frozenset(category for category, profile in profiles.items() if profile.proportionality.kind.is_usage_ratio)
 
 
 class _EligibleUsageRatioCategories(Set[SpendingCategory]):
-    """Read-only set view resolved lazily inside the current authority generation."""
+    """Legacy ambient view retained until external Wave 2 callers migrate."""
 
     @override
     def __contains__(self, value: object) -> bool:
         return value in eligible_usage_ratio_categories(
-            authority=require_governed_fact_authority(None, subject="usage-ratio eligibility")
+            require_governed_fact_authority(None, subject="usage-ratio eligibility")
         )
 
     @override
     def __iter__(self) -> Iterator[SpendingCategory]:
         return iter(
-            eligible_usage_ratio_categories(
-                authority=require_governed_fact_authority(None, subject="usage-ratio eligibility")
-            )
+            eligible_usage_ratio_categories(require_governed_fact_authority(None, subject="usage-ratio eligibility"))
         )
 
     @override
     def __len__(self) -> int:
         return len(
-            eligible_usage_ratio_categories(
-                authority=require_governed_fact_authority(None, subject="usage-ratio eligibility")
-            )
+            eligible_usage_ratio_categories(require_governed_fact_authority(None, subject="usage-ratio eligibility"))
         )
 
 
@@ -157,7 +166,7 @@ class UsageRatioProfile(BaseModel):
     ratios: Mapping[SpendingCategory, Decimal] = Field(
         default_factory=lambda: dict[SpendingCategory, Decimal](),
     )
-    _eligibility: frozenset[SpendingCategory] = PrivateAttr(default=frozenset())
+    _eligibility: frozenset[SpendingCategory] | None = PrivateAttr(default=None)
 
     @field_validator("ratios", mode="after")
     @classmethod
@@ -177,39 +186,57 @@ class UsageRatioProfile(BaseModel):
     def _serialize_ratios(self, value: Mapping[SpendingCategory, Decimal]) -> dict[SpendingCategory, Decimal]:
         return dict(value)
 
-    @model_validator(mode="after")
-    @pydantic_validation_boundary
-    def _validate_eligibility(self) -> UsageRatioProfile:
-        authority = require_governed_fact_authority(None, subject="usage-ratio eligibility")
-        object.__setattr__(self, "_eligibility", eligible_usage_ratio_categories(authority=authority))
-        invalid = tuple(category for category in self.ratios if category not in self._eligibility)
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate persisted category keys and eligibility against ``authority``."""
+        selected = require_explicit_authority(authority, subject="usage-ratio eligibility")
+        for category in self.ratios:
+            require_spending_category(category.value, authority=selected)
+        eligibility = eligible_usage_ratio_categories(selected)
+        invalid = tuple(category for category in self.ratios if category not in eligibility)
         if invalid:
             names = ", ".join(sorted(c.value for c in invalid))
             raise UsageRatioValidationError(f"usage ratios may only target USAGE_RATIO_* categories; rejected: {names}")
+        object.__setattr__(self, "_eligibility", eligibility)
         return self
 
-    def with_ratio(self, category: SpendingCategory, ratio: Decimal) -> UsageRatioProfile:
+    def with_ratio(
+        self,
+        category: SpendingCategory,
+        ratio: Decimal,
+        *,
+        authority: GovernedFactSource | None = None,
+    ) -> UsageRatioProfile:
         """Return a new :class:`UsageRatioProfile` with one ratio set or replaced.
 
         Args:
             category: The spending category whose ratio to set.
             ratio: The replacement ratio in ``[0, 1]``.
+            authority: Optional explicit authority generation used when the
+                profile has not already cached eligibility from governed validation.
 
         Returns:
             A fresh frozen profile; the receiver is left unchanged.
         """
-        new_ratios = dict(self.ratios)
-        if category not in self._eligibility:
+        eligibility = self._eligibility
+        if authority is not None:
+            eligibility = eligible_usage_ratio_categories(authority)
+        elif eligibility is None:
+            scoped = require_governed_fact_authority(None, subject="usage-ratio eligibility")
+            eligibility = eligible_usage_ratio_categories(scoped)
+        if category not in eligibility:
             raise UsageRatioValidationError(f"category {category.value!r} is not eligible for usage ratios")
         validate_usage_ratio_bound(ratio, label=category.value)
+        new_ratios = dict(self.ratios)
         new_ratios[category] = ratio
-        return self.model_copy(
+        updated = self.model_copy(
             update={
                 "ratios": MappingProxyType(
                     {item: new_ratios[item] for item in sorted(new_ratios, key=lambda c: c.value)}
                 )
             }
         )
+        object.__setattr__(updated, "_eligibility", eligibility)
+        return updated
 
     def without_ratio(self, category: SpendingCategory) -> UsageRatioProfile:
         """Return a new :class:`UsageRatioProfile` with one ratio removed.
@@ -225,6 +252,46 @@ class UsageRatioProfile(BaseModel):
         new_ratios = dict(self.ratios)
         new_ratios.pop(category, None)
         return self.model_copy(update={"ratios": MappingProxyType(new_ratios)})
+
+
+def validate_usage_ratio_profile(
+    profile: UsageRatioProfile,
+    *,
+    authority: GovernedFactSource,
+) -> UsageRatioProfile:
+    """Validate an existing :class:`UsageRatioProfile` against ``authority``."""
+    return validate_governed_model(profile, authority=authority)
+
+
+def create_usage_ratio_profile(
+    *,
+    authority: GovernedFactSource,
+    ratios: Mapping[SpendingCategory, Decimal] | None = None,
+) -> UsageRatioProfile:
+    """Construct and govern-validate a :class:`UsageRatioProfile`."""
+    if ratios is None:
+        return create_governed_model(UsageRatioProfile, authority=authority)
+    return create_governed_model(UsageRatioProfile, authority=authority, ratios=ratios)
+
+
+def load_usage_ratio_profile(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> UsageRatioProfile:
+    """Decode and govern-validate a :class:`UsageRatioProfile` from raw data."""
+    return load_governed_model(UsageRatioProfile, data, authority=authority, strict=strict)
+
+
+def load_usage_ratio_profile_json(
+    payload: str | bytes | bytearray,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> UsageRatioProfile:
+    """Decode and govern-validate a :class:`UsageRatioProfile` from JSON."""
+    return load_governed_model_json(UsageRatioProfile, payload, authority=authority, strict=strict)
 
 
 def resolve_user_ratio(profile: UsageRatioProfile, category: SpendingCategory) -> Decimal | None:
@@ -295,7 +362,7 @@ def validate_usage_ratio_reference(
             "usage_ratio_id must match the ledger transaction category_id because "
             "usage-ratio profiles are category-keyed",
         )
-    if ratio_category not in ELIGIBLE_USAGE_RATIO_CATEGORIES:
+    if ratio_category not in eligible_usage_ratio_categories(operation):
         raise UsageRatioValidationError(f"usage_ratio_id {usage_ratio_id!r} is not eligible for usage ratios")
     ratio = resolve_user_ratio(profile, ratio_category)
     if ratio is None:

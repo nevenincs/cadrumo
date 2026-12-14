@@ -4,13 +4,19 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from decimal import Decimal
-from typing import cast
+from typing import TYPE_CHECKING, Self, cast
 
 from pydantic import BaseModel, Field, field_validator
 
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.text_bounds import CALENDAR_MONTH_MAX
+from ..calculations.registry.governed_fact_boundary import (
+    load_governed_model,
+    load_governed_model_json,
+    require_explicit_authority,
+    validate_governed_model,
+)
 from .constants import SUPPORTED_PROFILE_SCHEMA_VERSION, ProfileSchemaVersion
 from .descendant import DescendantInfo
 from .errors import ProfileValidationError
@@ -20,6 +26,9 @@ from .family_types import (
     RentaAscendantProfile,
     RentaDescendantProfile,
 )
+
+if TYPE_CHECKING:
+    from ..calculations.registry.governed_fact_scope import GovernedFactSource
 
 
 def _survivor_rank_by_position(eligible: Sequence[DescendantInfo], filing_year: int) -> dict[int, int]:
@@ -115,6 +124,11 @@ class RentaFamilyProfile(BaseModel):
             # nosemgrep: no-cast-in-domain-application
             return tuple(cast("list[object]", value))
         return value
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Verify explicit ``authority`` is supplied alongside recursive child validation."""
+        require_explicit_authority(authority, subject="renta family profile")
+        return self
 
     # ------------------------------------------------------------------
     # Derived properties for Art. 58 mínimo-por-descendientes
@@ -532,3 +546,37 @@ class RentaFamilyProfile(BaseModel):
                 second_filer_indicated=second_filer_indicated,
             )
         return total
+
+
+def validate_renta_family_profile(
+    profile: RentaFamilyProfile,
+    *,
+    authority: GovernedFactSource,
+) -> RentaFamilyProfile:
+    """Validate a :class:`RentaFamilyProfile` and its children against ``authority``."""
+    return validate_governed_model(profile, authority=authority)
+
+
+def create_renta_family_profile(*, authority: GovernedFactSource, **fields: object) -> RentaFamilyProfile:
+    """Construct and govern-validate a :class:`RentaFamilyProfile`."""
+    return load_governed_model(RentaFamilyProfile, fields, authority=authority)
+
+
+def load_renta_family_profile(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> RentaFamilyProfile:
+    """Decode and govern-validate a :class:`RentaFamilyProfile` from raw data."""
+    return load_governed_model(RentaFamilyProfile, data, authority=authority, strict=strict)
+
+
+def load_renta_family_profile_json(
+    payload: str | bytes | bytearray,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> RentaFamilyProfile:
+    """Decode and govern-validate a :class:`RentaFamilyProfile` from JSON."""
+    return load_governed_model_json(RentaFamilyProfile, payload, authority=authority, strict=strict)

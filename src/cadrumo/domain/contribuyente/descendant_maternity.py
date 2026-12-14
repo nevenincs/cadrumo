@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from datetime import date
+from typing import TYPE_CHECKING
+
 from ...core.descendant_relacion import DescendantRelacion
 from ..calculations.registry.descendant_relacion_catalogue import (
     descendant_relacion_default_token,
@@ -13,6 +16,9 @@ from .family_types import (
     MinimoDescendientesThresholds,
     months_of_year_between,
 )
+
+if TYPE_CHECKING:
+    from ..calculations.registry.governed_fact_scope import GovernedFactSource
 
 
 class DescendantMaternityMixin(DescendantRecordBase):
@@ -39,7 +45,10 @@ class DescendantMaternityMixin(DescendantRecordBase):
         months = self._maternidad_edad_months(filing_year, context=context) | self._maternidad_entry_window_months(
             filing_year, context=context
         )
-        anchor = self.art_58_2_entry_date()
+        anchor = self.art_58_2_entry_date(
+            effective_date=context.filing_period,
+            authority=context.authority,
+        )
         if anchor is None:
             return months
         return frozenset(month for month in months if (filing_year, month) >= (anchor.year, anchor.month))
@@ -66,7 +75,10 @@ class DescendantMaternityMixin(DescendantRecordBase):
         self, filing_year: int, *, context: FamilyFactResolutionContext
     ) -> frozenset[int]:
         """The months of *filing_year* covered by the Art. 81.1 entry-event limb."""
-        anchor = self.art_58_2_entry_date()
+        anchor = self.art_58_2_entry_date(
+            effective_date=context.filing_period,
+            authority=context.authority,
+        )
         if anchor is None:
             return frozenset[int]()
         return months_of_year_between(
@@ -140,7 +152,10 @@ class DescendantMaternityMixin(DescendantRecordBase):
         on this axis distinct, which is the property whose loss produced that
         defect.
         """
-        if self.relacion not in self.art_81_1_maternity_relations(context=context):
+        if self._resolved_relacion(
+            effective_date=context.filing_period,
+            authority=context.authority,
+        ) not in self.art_81_1_maternity_relations(context=context):
             return 0
         if not self.is_eligible_ordinary(
             filing_year,
@@ -160,7 +175,12 @@ def art_81_1_maternity_relations(
     return DescendantMaternityMixin.art_81_1_maternity_relations(context=context)
 
 
-def relacion_is_ambiguous_for_maternidad(relacion: DescendantRelacion) -> bool:
+def relacion_is_ambiguous_for_maternidad(
+    relacion: DescendantRelacion | None,
+    *,
+    effective_date: date | None = None,
+    authority: GovernedFactSource | None = None,
+) -> bool:
     """Whether a declared relación cannot distinguish an Art. 81.1 child from a mínimo-only descendant.
 
     ``DESCENDIENTE`` is the ONLY ambiguous value, and for ONE remaining
@@ -192,4 +212,6 @@ def relacion_is_ambiguous_for_maternidad(relacion: DescendantRelacion) -> bool:
     restated beside each. A member added to the axis for either population would
     have had to reach both.
     """
-    return relacion == descendant_relacion_default_token()
+    if relacion is None:
+        return True
+    return relacion == descendant_relacion_default_token(effective_date=effective_date, authority=authority)

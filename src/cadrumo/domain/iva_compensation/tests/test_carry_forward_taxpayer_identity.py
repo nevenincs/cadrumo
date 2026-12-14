@@ -19,20 +19,33 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any, cast
 
 import pytest
 from pydantic import ValidationError
 
+from ....core.errors.hierarchy import InternalInvariantError
 from ....core.iva_compensation_provenance import IvaCompensationStateProvenance
 from ....core.period import Period
+from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.schema_references import RegistrySnapshotRef
+from ...calculations.registry.tests.fact_scope import outside_governed_fact_validation
 from ..carry_forward import (
     IvaCompensationCarryForwardLot,
     IvaCompensationExpiryReviewState,
     IvaCompensationPeriodState,
+    create_iva_compensation_carry_forward_lot,
+    create_iva_compensation_period_state,
+    validate_iva_compensation_carry_forward_lot,
+    validate_iva_compensation_period_state,
+)
+from ..reconciliation import (
+    IvaCompensationReconciliationDecision,
+    reconcile_iva_compensation_wallet,
+    validate_iva_compensation_reconciliation_decision,
 )
 
-pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("operation")]
+pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 _VALID_NIF = "12345678Z"
 #: Same eight digits as ``_VALID_NIF`` with the wrong control letter, so only a
@@ -47,8 +60,9 @@ _REGISTRY_SNAPSHOT_REF = RegistrySnapshotRef(
 )
 
 
-def _period_state(taxpayer_nif: str) -> IvaCompensationPeriodState:
-    return IvaCompensationPeriodState(
+def _period_state(taxpayer_nif: str, *, authority: PinnedAuthorityOperation) -> IvaCompensationPeriodState:
+    return create_iva_compensation_period_state(
+        authority=authority,
         taxpayer_nif=taxpayer_nif,
         provenance=IvaCompensationStateProvenance.AEAT_CAPTURE,
         filing_year=2025,
@@ -63,8 +77,9 @@ def _period_state(taxpayer_nif: str) -> IvaCompensationPeriodState:
     )
 
 
-def _lot(taxpayer_nif: str) -> IvaCompensationCarryForwardLot:
-    return IvaCompensationCarryForwardLot(
+def _lot(taxpayer_nif: str, *, authority: PinnedAuthorityOperation) -> IvaCompensationCarryForwardLot:
+    return create_iva_compensation_carry_forward_lot(
+        authority=authority,
         taxpayer_nif=taxpayer_nif,
         source_filing_year=2025,
         source_period=Period.from_year_and_code(2025, "1T"),
@@ -78,30 +93,41 @@ def _lot(taxpayer_nif: str) -> IvaCompensationCarryForwardLot:
 
 
 @pytest.mark.parametrize("malformed", ["bad", _CHECKSUM_INVALID_NIF])
-def test_period_state_refuses_a_malformed_taxpayer_identity(malformed: str) -> None:
-    with pytest.raises(ValidationError):
-        _period_state(malformed)
+def test_period_state_refuses_a_malformed_taxpayer_identity(
+    malformed: str,
+    operation: PinnedAuthorityOperation,
+) -> None:
+    with outside_governed_fact_validation(), pytest.raises((ValidationError, ValueError)):
+        _period_state(malformed, authority=operation)
 
 
 @pytest.mark.parametrize("malformed", ["bad", _CHECKSUM_INVALID_NIF])
-def test_carry_forward_lot_refuses_a_malformed_taxpayer_identity(malformed: str) -> None:
-    with pytest.raises(ValidationError):
-        _lot(malformed)
+def test_carry_forward_lot_refuses_a_malformed_taxpayer_identity(
+    malformed: str,
+    operation: PinnedAuthorityOperation,
+) -> None:
+    with outside_governed_fact_validation(), pytest.raises((ValidationError, ValueError)):
+        _lot(malformed, authority=operation)
 
 
-def test_period_state_normalises_a_valid_whitespace_padded_identity() -> None:
-    assert _period_state(f"  {_VALID_NIF}  ").taxpayer_nif == _VALID_NIF
+def test_period_state_normalises_a_valid_whitespace_padded_identity(operation: PinnedAuthorityOperation) -> None:
+    with outside_governed_fact_validation():
+        assert _period_state(f"  {_VALID_NIF}  ", authority=operation).taxpayer_nif == _VALID_NIF
 
 
-def test_carry_forward_lot_normalises_a_valid_whitespace_padded_identity() -> None:
-    assert _lot(f"  {_VALID_NIF}  ").taxpayer_nif == _VALID_NIF
+def test_carry_forward_lot_normalises_a_valid_whitespace_padded_identity(operation: PinnedAuthorityOperation) -> None:
+    with outside_governed_fact_validation():
+        assert _lot(f"  {_VALID_NIF}  ", authority=operation).taxpayer_nif == _VALID_NIF
 
 
-def test_period_state_accepts_a_valid_identity_unchanged() -> None:
-    assert _period_state(_VALID_NIF).taxpayer_nif == _VALID_NIF
+def test_period_state_accepts_a_valid_identity_unchanged(operation: PinnedAuthorityOperation) -> None:
+    with outside_governed_fact_validation():
+        state = _period_state(_VALID_NIF, authority=operation)
+        assert state.taxpayer_nif == _VALID_NIF
+        assert validate_iva_compensation_period_state(state, authority=operation) is state
 
 
-def test_period_state_allows_an_explicitly_undeclared_subject() -> None:
+def test_period_state_allows_an_explicitly_undeclared_subject(operation: PinnedAuthorityOperation) -> None:
     """None is the declared 'subject not carried' case, distinct from malformed.
 
     The annual-partition reconstruction rebuilds period states from casilla
@@ -110,16 +136,79 @@ def test_period_state_allows_an_explicitly_undeclared_subject() -> None:
     than fabricating a label. This must stay distinguishable from the
     malformed cases above, which are still refused.
     """
-    state = IvaCompensationPeriodState(
-        taxpayer_nif=None,
-        provenance=IvaCompensationStateProvenance.CASILLA_RECONSTRUCTION,
-        filing_year=2025,
-        period=Period.from_year_and_code(2025, "1T"),
-        registry_snapshot_ref=_REGISTRY_SNAPSHOT_REF,
-        presented_at=_PRESENTED_AT,
-        generated_amount=Decimal("100.00"),
-        available_end_amount=Decimal("100.00"),
-        source_observation_key="303:2025:1T",
-    )
+    with outside_governed_fact_validation():
+        state = create_iva_compensation_period_state(
+            authority=operation,
+            taxpayer_nif=None,
+            provenance=IvaCompensationStateProvenance.CASILLA_RECONSTRUCTION,
+            filing_year=2025,
+            period=Period.from_year_and_code(2025, "1T"),
+            registry_snapshot_ref=_REGISTRY_SNAPSHOT_REF,
+            presented_at=_PRESENTED_AT,
+            generated_amount=Decimal("100.00"),
+            available_end_amount=Decimal("100.00"),
+            source_observation_key="303:2025:1T",
+        )
 
     assert state.taxpayer_nif is None
+
+
+def test_iva_compensation_models_enforce_form_role_and_lot_identity_at_explicit_authority(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """Option B boundaries validate outside ambient scope and reject invalid form roles or absent authority."""
+    wrong_ref = RegistrySnapshotRef(modelo="100", revision_id="2025", modelo_year=2025, period="1T")
+    with outside_governed_fact_validation():
+        bad_state = IvaCompensationPeriodState(
+            taxpayer_nif=_VALID_NIF,
+            provenance=IvaCompensationStateProvenance.CASILLA_RECONSTRUCTION,
+            filing_year=2025,
+            period=Period.from_year_and_code(2025, "1T"),
+            registry_snapshot_ref=wrong_ref,
+            presented_at=_PRESENTED_AT,
+            generated_amount=Decimal("100.00"),
+            available_end_amount=Decimal("100.00"),
+            source_observation_key="303:2025:1T",
+        )
+        with pytest.raises(ValueError, match="Modelo 303"):
+            validate_iva_compensation_period_state(bad_state, authority=operation)
+
+        lot = _lot(_VALID_NIF, authority=operation)
+        assert validate_iva_compensation_carry_forward_lot(lot, authority=operation) is lot
+
+        decision = reconcile_iva_compensation_wallet(
+            taxpayer_nif=_VALID_NIF,
+            target_year=2025,
+            target_period=Period.from_year_and_code(2025, "1T"),
+            target_registry_snapshot_ref=_REGISTRY_SNAPSHOT_REF,
+            wallet=None,
+            local_recurrence_amount=Decimal("0"),
+            is_first_iva_period=True,
+            decided_at=_PRESENTED_AT,
+            authority=operation,
+        )
+        assert isinstance(decision, IvaCompensationReconciliationDecision)
+        assert validate_iva_compensation_reconciliation_decision(decision, authority=operation) is decision
+
+        wrong_decision = IvaCompensationReconciliationDecision(
+            taxpayer_nif=_VALID_NIF,
+            target_year=2025,
+            target_period=Period.from_year_and_code(2025, "1T"),
+            target_registry_snapshot_ref=wrong_ref,
+            source_registry_snapshot_refs=(),
+            selected_authority="missing",
+            selected_amount=None,
+            wallet_amount=None,
+            local_recurrence_amount=None,
+            override_amount=None,
+            divergence="missing",
+            blocked=True,
+            stale_wallet=False,
+            reason_identity="no_usable_authority",
+            decided_at=_PRESENTED_AT,
+        )
+        with pytest.raises(ValueError, match="Modelo 303"):
+            validate_iva_compensation_reconciliation_decision(wrong_decision, authority=operation)
+
+        with pytest.raises(InternalInvariantError, match="explicit GovernedFactSource"):
+            bad_state.validate_governed_facts(cast(Any, None))
