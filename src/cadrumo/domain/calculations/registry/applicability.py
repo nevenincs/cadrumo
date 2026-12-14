@@ -81,7 +81,6 @@ from typing import TYPE_CHECKING, Final
 
 if TYPE_CHECKING:
     from .authority import PinnedAuthorityOperation, ValidatedRegistryAuthority
-    from .governed_fact_scope import GovernedFactSource
     from .schema import ModeloRevision
 
 from ....core.errors.hierarchy import InternalInvariantError
@@ -117,7 +116,8 @@ from .applicability_payer_facts import (
 from .applicability_routes import TaxRoute, tax_route_for_entity_type
 from .errors import RegistryValidationError
 from .form_codes import form_for_role, resolve_form_codes
-from .governed_fact_scope import cache_governed_projection, governed_facts_in_scope
+from .governed_fact_boundary import cache_for_authority
+from .governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from .ids import LegalRefId
 from .irpf_income_categories import (
     irpf_income_category_actividad_economica_token,
@@ -129,8 +129,13 @@ from .schema_revision_members import ApplicabilityExclusionDefinition, Applicabi
 from .third_party_declaration_roles import resolve_third_party_declaration_role_catalogue
 
 
-def _hydrate_applicability_exclusion(fragment: ApplicabilityExclusionDefinition) -> ModeloApplicabilityExclusion:
+def _hydrate_applicability_exclusion(
+    fragment: ApplicabilityExclusionDefinition,
+    *,
+    authority: GovernedFactSource | None = None,
+) -> ModeloApplicabilityExclusion:
     """Hydrate one exclusion, refusing a declared-no reading of a fact that cannot tell no from unanswered."""
+    selected = require_governed_fact_authority(authority, subject="applicability rule exclusion hydration")
     payer_fact = resolve_payer_fact(fragment.payer_fact) if fragment.payer_fact is not None else None
     three_state = payer_fact is not None and payer_fact_is_three_state(payer_fact)
     if payer_fact is not None and not three_state and not fragment.payer_fact_declared:
@@ -142,13 +147,15 @@ def _hydrate_applicability_exclusion(fragment: ApplicabilityExclusionDefinition)
     return ModeloApplicabilityExclusion(
         id=fragment.id,
         outcome=ApplicabilityVerdict(fragment.outcome),
-        entity_types=frozenset(require_entity_type(value) for value in fragment.entity_types),
-        iva_regimes=frozenset(require_iva_regime(value) for value in fragment.iva_regimes),
+        entity_types=frozenset(require_entity_type(value, authority=selected) for value in fragment.entity_types),
+        iva_regimes=frozenset(require_iva_regime(value, authority=selected) for value in fragment.iva_regimes),
         lacking_income_categories=frozenset(
-            require_irpf_income_category(value) for value in fragment.lacking_income_categories
+            require_irpf_income_category(value, authority=selected) for value in fragment.lacking_income_categories
         ),
         declaration_roles=(
-            None if selection is None else resolve_third_party_declaration_role_catalogue().roles_for_clave(selection)
+            None
+            if selection is None
+            else resolve_third_party_declaration_role_catalogue(authority=selected).roles_for_clave(selection)
         ),
         payer_fact=payer_fact,
         payer_fact_declared=fragment.payer_fact_declared,
@@ -157,7 +164,12 @@ def _hydrate_applicability_exclusion(fragment: ApplicabilityExclusionDefinition)
     )
 
 
-def hydrate_applicability_rule(modelo: Modelo, fragment: ApplicabilityRuleDefinition) -> ModeloApplicabilityRule:
+def hydrate_applicability_rule(
+    modelo: Modelo,
+    fragment: ApplicabilityRuleDefinition,
+    *,
+    authority: GovernedFactSource | None = None,
+) -> ModeloApplicabilityRule:
     """Hydrate a registry-authored applicability fragment into the runtime rule.
 
     The loader boundary for the ``applicability`` schema family: every
@@ -174,6 +186,8 @@ def hydrate_applicability_rule(modelo: Modelo, fragment: ApplicabilityRuleDefini
             carries no self-referential ``modelo`` field to avoid a value
             that could silently diverge from the revision it is nested in.
         fragment: The validated :class:`ApplicabilityRuleDefinition` to hydrate.
+        authority: Explicit governed-fact authority, or ``None`` during
+            transition to read the active validation scope.
 
     Returns:
         The equivalent :class:`ModeloApplicabilityRule`.
@@ -182,27 +196,35 @@ def hydrate_applicability_rule(modelo: Modelo, fragment: ApplicabilityRuleDefini
         RegistryValidationError: A field names a token not declared by the
             selected facts registry.
     """
+    selected = require_governed_fact_authority(authority, subject="applicability rule hydration")
     try:
         return ModeloApplicabilityRule(
             modelo=modelo.value,
-            applicable_entity_types=frozenset(require_entity_type(value) for value in fragment.applicable_entity_types),
+            applicable_entity_types=frozenset(
+                require_entity_type(value, authority=selected) for value in fragment.applicable_entity_types
+            ),
             required_income_categories=frozenset(
-                require_irpf_income_category(value) for value in fragment.required_income_categories
+                require_irpf_income_category(value, authority=selected) for value in fragment.required_income_categories
             ),
             required_estimation_regimes=frozenset(
-                require_irpf_estimation_regime(value) for value in fragment.required_estimation_regimes
+                require_irpf_estimation_regime(value, authority=selected)
+                for value in fragment.required_estimation_regimes
             ),
             applicable_fiscal_residencies=frozenset(
                 FiscalResidency.from_registry(value) for value in fragment.applicable_fiscal_residencies
             ),
-            applicable_iva_regimes=frozenset(require_iva_regime(value) for value in fragment.applicable_iva_regimes),
+            applicable_iva_regimes=frozenset(
+                require_iva_regime(value, authority=selected) for value in fragment.applicable_iva_regimes
+            ),
             required_payer_fact=resolve_payer_fact(fragment.required_payer_fact)
             if fragment.required_payer_fact is not None
             else None,
             applicable_reason=fragment.applicable_reason,
             not_applicable_reason=fragment.not_applicable_reason,
             cuota_bearing=fragment.cuota_bearing,
-            exclusions=tuple(_hydrate_applicability_exclusion(exclusion) for exclusion in fragment.exclusions),
+            exclusions=tuple(
+                _hydrate_applicability_exclusion(exclusion, authority=selected) for exclusion in fragment.exclusions
+            ),
             legal_refs=fragment.legal_refs,
         )
     except (ValueError, RegistryValidationError) as exc:
@@ -306,7 +328,7 @@ def resolve_applicability_rule_from_authority(
         modelo_codes=(modelo.value,),
     ):
         if revision.applicability:
-            return hydrate_applicability_rule(modelo, revision.applicability[0])
+            return hydrate_applicability_rule(modelo, revision.applicability[0], authority=authority)
     raise RegistryValidationError(f"no declared revision of modelo {modelo.value!r} carries an applicability rule")
 
 
@@ -320,16 +342,18 @@ def _declared_applicability_rule(
 
     if not isinstance(operation, PinnedAuthorityOperation):
         raise InternalInvariantError("applicability rule resolution requires a pinned registry authority operation")
-    return _hydrate_declared_applicability_rule(operation, modelo)
+    return _scoped_declared_applicability_rule(operation, modelo)
 
 
-@cache_governed_projection(maxsize=256)
-def _scoped_declared_applicability_rule(modelo: Modelo) -> ModeloApplicabilityRule | None:
+@cache_for_authority(maxsize=256)
+def _scoped_declared_applicability_rule(
+    operation: GovernedFactSource,
+    modelo: Modelo,
+) -> ModeloApplicabilityRule | None:
     from .authority import PinnedAuthorityOperation
 
-    operation = governed_facts_in_scope()
     if not isinstance(operation, PinnedAuthorityOperation):
-        raise InternalInvariantError("a shared applicability rule requires a pinned authority operation scope")
+        raise InternalInvariantError("a shared applicability rule requires a pinned authority operation")
     return _hydrate_declared_applicability_rule(operation, modelo)
 
 
@@ -345,7 +369,7 @@ def _hydrate_declared_applicability_rule(
     if not answered:
         declared = declared_applicability_fragment(operation, modelo.value)
         fragment = None if declared is None else declared[1]
-    return None if fragment is None else hydrate_applicability_rule(modelo, fragment)
+    return None if fragment is None else hydrate_applicability_rule(modelo, fragment, authority=operation)
 
 
 def _authority_revisions(authority: ValidatedRegistryAuthority, modelo: Modelo) -> Iterable[tuple[str, ModeloRevision]]:
@@ -430,7 +454,11 @@ def modelo_requires_iva_regime(modelo: str, *, operation: PinnedAuthorityOperati
     return rule is not None and bool(rule.applicable_iva_regimes)
 
 
-def taxpayer_model_required_facts(entity_type: str | None) -> tuple[TaxpayerModelFact, ...]:
+def taxpayer_model_required_facts(
+    entity_type: str | None,
+    *,
+    authority: GovernedFactSource | None = None,
+) -> tuple[TaxpayerModelFact, ...]:
     """Return every fact the taxpayer model needs, given the declared entity type.
 
     Every profile states its entity type. A natural person also states at
@@ -441,23 +469,32 @@ def taxpayer_model_required_facts(entity_type: str | None) -> tuple[TaxpayerMode
     than discovering the second only after answering the first.
     """
     # A blank entity type is as unstated as an absent one.
-    if bool(entity_type) and entity_type != entity_type_natural_person_token():
+    if bool(entity_type) and entity_type != entity_type_natural_person_token(
+        authority=require_governed_fact_authority(authority, subject="taxpayer model required facts")
+    ):
         return (TaxpayerModelFact.ENTITY_TYPE,)
     return (TaxpayerModelFact.ENTITY_TYPE, TaxpayerModelFact.IRPF_INCOME_CATEGORIES)
 
 
 def undeclared_taxpayer_model_facts(
-    entity_type: str | None, irpf_income_categories: Collection[object]
+    entity_type: str | None,
+    irpf_income_categories: Collection[object],
+    *,
+    authority: GovernedFactSource | None = None,
 ) -> tuple[TaxpayerModelFact, ...]:
     """Return the taxpayer-model facts the profile has not stated, all of them, in profile order."""
     stated = {
         TaxpayerModelFact.ENTITY_TYPE: bool(entity_type),
         TaxpayerModelFact.IRPF_INCOME_CATEGORIES: bool(irpf_income_categories),
     }
-    return tuple(fact for fact in taxpayer_model_required_facts(entity_type) if not stated[fact])
+    return tuple(fact for fact in taxpayer_model_required_facts(entity_type, authority=authority) if not stated[fact])
 
 
-def taxpayer_model_is_declared(profile: TaxpayerProfile) -> bool:
+def taxpayer_model_is_declared(
+    profile: TaxpayerProfile,
+    *,
+    authority: GovernedFactSource | None = None,
+) -> bool:
     """Return whether the profile carries a usable taxpayer model.
 
     The taxpayer model is "declared" when no fact of
@@ -467,8 +504,14 @@ def taxpayer_model_is_declared(profile: TaxpayerProfile) -> bool:
 
     Args:
         profile: The :class:`TaxpayerProfile` to inspect.
+        authority: Explicit governed-fact authority, or ``None`` during
+            transition to read the active validation scope.
     """
-    return not undeclared_taxpayer_model_facts(profile.entity_type, profile.irpf_income_categories)
+    return not undeclared_taxpayer_model_facts(
+        profile.entity_type,
+        profile.irpf_income_categories,
+        authority=authority,
+    )
 
 
 def derive_tax_route(profile: TaxpayerProfile) -> TaxRoute:

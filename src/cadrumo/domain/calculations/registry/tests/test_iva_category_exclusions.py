@@ -36,14 +36,16 @@ _CATALOGUE_FACT_ID = "iva-category-component-catalogue"
 
 
 @pytest.fixture(autouse=True)
-def _generation_pinned_authority() -> Iterator[None]:
+def _generation_pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Run every test inside one generation-pinned authority operation."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
-def test_modelo_347_excludes_goods_exports_and_imports_and_leaves_assimilated_exports_unsettled() -> None:
-    catalogue = resolve_iva_category_catalogue(effective_date=_ON_DATE)
+def test_modelo_347_excludes_goods_exports_and_imports_and_leaves_assimilated_exports_unsettled(
+    _generation_pinned_authority: PinnedAuthorityOperation,
+) -> None:
+    catalogue = resolve_iva_category_catalogue(effective_date=_ON_DATE, authority=_generation_pinned_authority)
 
     assert catalogue.exclusion(Modelo("347"), "export_third_country_zero_rated") is IvaCategoryExclusion.EXCLUDED
     assert catalogue.exclusion(Modelo("347"), "import_third_country") is IvaCategoryExclusion.EXCLUDED

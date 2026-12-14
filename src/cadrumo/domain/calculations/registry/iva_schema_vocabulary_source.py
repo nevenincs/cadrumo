@@ -9,7 +9,7 @@ from threading import Lock
 from typing import TYPE_CHECKING, Final
 from weakref import ReferenceType, ref
 
-from .facts.resolution import MappingFactQuery, ResolvedMappingFact, dated_facts_read_below_support
+from .facts.resolution import MappingFactQuery, ResolvedMappingFact
 from .facts.string_mapping import (
     MappingValueWhitespace,
     StringMappingFact,
@@ -17,6 +17,7 @@ from .facts.string_mapping import (
     require_resolved_mapping_fact,
     string_mapping_entries,
 )
+from .governed_fact_boundary import GovernedProjectionCache
 from .governed_fact_editions import governed_fact_edition_span
 from .governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from .schema_base import DateAxis
@@ -71,16 +72,16 @@ def _entry_projections(resolved: ResolvedMappingFact) -> SchemaVocabularyProject
     return projections
 
 
-#: Projections by authority incarnation, below-support reach and the first day
-#: of the edition span the read date falls in (``None`` for the undated
-#: envelope read). Every day of a span resolves to the same edition, so a ledger
-#: of thousands of dated rows resolves the vocabulary once per edition rather
-#: than once per day.
-BY_AUTHORITY: dict[
-    tuple[int, bool, date | None], tuple[ReferenceType[GovernedFactSource], SchemaVocabularyProjections]
-] = {}
-
 _BY_AUTHORITY_LIMIT = 1024
+
+#: Projections partitioned by explicit authority, below-support reach, and the
+#: first day of the edition span the read date falls in (``None`` for the
+#: undated envelope read). Every day of a span resolves to the same edition, so
+#: a ledger of thousands of dated rows resolves the vocabulary once per edition
+#: rather than once per day.
+BY_AUTHORITY: GovernedProjectionCache[date | None, SchemaVocabularyProjections] = GovernedProjectionCache(
+    maxsize=_BY_AUTHORITY_LIMIT,
+)
 
 
 def _resolve_projections(
@@ -88,27 +89,11 @@ def _resolve_projections(
     effective_date: date | None,
     authority: GovernedFactSource,
 ) -> SchemaVocabularyProjections:
-    key = (id(authority), dated_facts_read_below_support(), _edition_key(effective_date, authority))
-    with _PROJECTIONS_LOCK:
-        cached = BY_AUTHORITY.get(key)
-        if cached is not None and cached[0]() is authority:
-            return cached[1]
-    projections = _resolve_projections_uncached(effective_date=effective_date, authority=authority)
-
-    def forget(dead: ReferenceType[GovernedFactSource]) -> None:
-        with _PROJECTIONS_LOCK:
-            for stale in [held for held, (owner, _) in BY_AUTHORITY.items() if owner is dead]:
-                del BY_AUTHORITY[stale]
-
-    try:
-        owner = ref(authority, forget)
-    except TypeError:
-        return projections
-    with _PROJECTIONS_LOCK:
-        if len(BY_AUTHORITY) >= _BY_AUTHORITY_LIMIT:
-            BY_AUTHORITY.pop(next(iter(BY_AUTHORITY)))
-        BY_AUTHORITY[key] = (owner, projections)
-    return projections
+    return BY_AUTHORITY.get_or_compute(
+        authority,
+        _edition_key(effective_date, authority),
+        lambda: _resolve_projections_uncached(effective_date=effective_date, authority=authority),
+    )
 
 
 def _edition_key(effective_date: date | None, authority: GovernedFactSource) -> date | None:

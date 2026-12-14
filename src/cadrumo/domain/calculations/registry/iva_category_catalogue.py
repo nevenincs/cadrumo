@@ -19,11 +19,8 @@ from .facts.string_mapping import (
     StringMappingFact,
     StringMappingPolicy,
 )
-from .governed_fact_editions import answer_per_edition
-from .governed_fact_scope import (
-    GovernedFactSource,
-    cache_governed_projection,
-)
+from .governed_fact_boundary import answer_for_authority_edition, cache_for_authority
+from .governed_fact_scope import GovernedFactSource
 from .schema_base import DateAxis
 
 _ENTRY_SUBJECT: Final = "IVA category catalogue"
@@ -323,24 +320,15 @@ def _catalogue_from_entries(entries: Mapping[str, str]) -> IvaCategoryCatalogue:
     )
 
 
-@cache_governed_projection(maxsize=64)
-def _scoped_catalogue(effective_date: date) -> IvaCategoryCatalogue:
-    """Project the category catalogue once for the active authority scope.
-
-    Callers normally pass the pinned operation explicitly, but the operation
-    itself is also the ambient governed-fact scope for a runtime request.
-    Keeping the projection cache attached to that scope avoids reparsing the
-    same immutable mapping for every transaction while preserving generation
-    isolation: a different operation (including a candidate authority) gets
-    a different cache owner.
-    """
-    return _catalogue_from_entries(_ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=None))
+@cache_for_authority(maxsize=64)
+def _scoped_catalogue(authority: GovernedFactSource, effective_date: date) -> IvaCategoryCatalogue:
+    """Project the category catalogue once per authority partition and effective date."""
+    return _catalogue_from_entries(_ENTRIES_FACT.resolve_entries(authority, effective_date=effective_date))
 
 
 def _edition_catalogue(*, effective_date: date, authority: GovernedFactSource) -> IvaCategoryCatalogue:
     """Project the catalogue from the supplied authority on one day of an edition span."""
-    entries = _ENTRIES_FACT.resolve_entries(authority, effective_date=effective_date)
-    return _catalogue_from_entries(entries)
+    return _scoped_catalogue(authority, effective_date)
 
 
 def resolve_iva_category_catalogue(
@@ -350,7 +338,9 @@ def resolve_iva_category_catalogue(
 ) -> IvaCategoryCatalogue:
     """Resolve the complete IVA category vocabulary through fact 0084."""
     # Read once per edition span: every invoice asks on its own devengo date.
-    return answer_per_edition((_FACT_ID,), _edition_catalogue, effective_date=effective_date, authority=authority)
+    return answer_for_authority_edition(
+        (_FACT_ID,), _edition_catalogue, effective_date=effective_date, authority=authority
+    )
 
 
 def require_iva_category(

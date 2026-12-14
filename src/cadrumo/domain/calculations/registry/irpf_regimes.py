@@ -16,11 +16,8 @@ from .facts.string_mapping import (
     StringMappingPolicy,
     unique_mapping_legal_refs,
 )
-from .governed_fact_scope import (
-    GovernedFactSource,
-    cache_governed_projection,
-    validating_governed_facts,
-)
+from .governed_fact_boundary import cache_for_authority
+from .governed_fact_scope import GovernedFactSource
 from .schema_base import DateAxis
 
 _ENTRY_SUBJECT: Final = "IRPF regime vocabulary"
@@ -156,14 +153,16 @@ def resolve_irpf_regime_vocabulary(
     date the run date is never substituted: the vocabulary admits every token
     an edition inside the supported filing years declares.
     """
-    with validating_governed_facts(authority):
-        return _scoped_irpf_regime_vocabulary(effective_date)
+    return _scoped_irpf_regime_vocabulary(authority, effective_date)
 
 
-@cache_governed_projection(maxsize=64)
-def _scoped_irpf_regime_vocabulary(effective_date: date | None) -> IrpfRegimeVocabulary:
-    """Build the vocabulary once per scoped authority generation and coordinate."""
-    entries = _ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=None)
+@cache_for_authority(maxsize=64)
+def _scoped_irpf_regime_vocabulary(
+    authority: GovernedFactSource,
+    effective_date: date | None,
+) -> IrpfRegimeVocabulary:
+    """Build the vocabulary once per authority partition and coordinate."""
+    entries = _ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority)
     estimation_regimes: list[IrpfEstimationRegimeDefinition] = []
     for raw_token in unique_mapping_tokens(entries, _ESTIMATION_ORDER_KEY, subject=_ENTRY_SUBJECT):
         token = IrpfEstimationRegime(raw_token, _registry_validated=True)

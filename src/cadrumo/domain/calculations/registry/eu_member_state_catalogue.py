@@ -16,13 +16,8 @@ from .facts.string_mapping import (
     StringMappingFact,
     StringMappingPolicy,
 )
-from .governed_fact_scope import (
-    GovernedFactSource,
-    cache_governed_projection,
-    governed_facts_in_scope,
-    require_governed_fact_authority,
-    validating_governed_facts,
-)
+from .governed_fact_boundary import cache_for_authority
+from .governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from .schema_base import DateAxis
 
 _ENTRY_SUBJECT: Final = "EU member-state catalogue"
@@ -92,12 +87,15 @@ _ENTRIES_POLICY = StringMappingPolicy(subject=_ENTRY_SUBJECT, value_whitespace=M
 _ENTRIES_FACT = StringMappingFact(fact_id=_FACT_ID, date_axis=DateAxis.FILING_PERIOD, policy=_ENTRIES_POLICY)
 
 
-@cache_governed_projection(maxsize=512)
-def _scoped_catalogue(effective_date: date | None) -> EuMemberStateCatalogue:
+@cache_for_authority(maxsize=512)
+def _scoped_catalogue(
+    authority: GovernedFactSource,
+    effective_date: date | None,
+) -> EuMemberStateCatalogue:
     if effective_date is None:
-        raw_order, raw_aliases = _support_envelope_tokens()
+        raw_order, raw_aliases = _support_envelope_tokens(authority)
     else:
-        entries = _ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=None)
+        entries = _ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority)
         raw_order = unique_mapping_tokens(entries, _ORDER_KEY, subject=_ENTRY_SUBJECT)
         raw_aliases = unique_mapping_tokens(entries, _ALIASES_KEY, subject=_ENTRY_SUBJECT)
     aliases, aliases_by_token = _member_state_aliases(raw_aliases)
@@ -107,7 +105,7 @@ def _scoped_catalogue(effective_date: date | None) -> EuMemberStateCatalogue:
     return catalogue
 
 
-def _support_envelope_tokens() -> tuple[tuple[str, ...], tuple[str, ...]]:
+def _support_envelope_tokens(authority: GovernedFactSource) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """Merge every envelope edition's member states and aliases token by token.
 
     A dateless read admits every state any edition inside the supported filing
@@ -116,8 +114,7 @@ def _support_envelope_tokens() -> tuple[tuple[str, ...], tuple[str, ...]]:
     carry. The newest edition's order leads and earlier-only states follow in
     their own order. An alias keeps the newest edition's target.
     """
-    scope = require_governed_fact_authority(None, subject=_ENTRY_SUBJECT)
-    editions = _ENTRIES_FACT.resolve_support_envelope_edition_entries(scope)
+    editions = _ENTRIES_FACT.resolve_support_envelope_edition_entries(authority)
     order: dict[str, None] = {}
     targets: dict[str, str] = {}
     for entries in reversed(editions):
@@ -188,8 +185,7 @@ def resolve_eu_member_state_catalogue(
     state an edition inside the supported filing years declares, and the dated
     read that decides a tax fact refuses one its date does not carry.
     """
-    with validating_governed_facts(authority):
-        return _scoped_catalogue(effective_date)
+    return _scoped_catalogue(authority, effective_date)
 
 
 def require_eu_member_state(

@@ -5,6 +5,7 @@ from __future__ import annotations
 import gc
 from dataclasses import dataclass, field
 from datetime import date
+from weakref import ref
 
 import pytest
 
@@ -12,12 +13,13 @@ from ..authority import PinnedAuthorityOperation
 from ..facts.resolution import GovernedFactQuery, MappingFactQuery, ResolvedGovernedFact, ResolvedMappingFact
 from ..iva_cash_accounting_vocabulary import resolve_iva_cash_accounting_catalogue
 from ..iva_schema_vocabulary_source import (
-    BY_AUTHORITY,
     PROJECTIONS,
+    resolve_scoped_schema_projections,
 )
 from ..schema_base import DateAxis
 from ..snapshot_globals import SupportedFilingYearsCatalogue
 from .authored_editions import filing_year_envelope
+from .fact_scope import outside_governed_fact_validation
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
@@ -110,11 +112,24 @@ def test_the_same_authority_is_asked_again_for_another_date(operation: PinnedAut
 
 def test_a_collected_authority_releases_its_coordinates(operation: PinnedAuthorityOperation) -> None:
     authority = _FixedFact(_vocabulary(operation), operation.supported_filing_years())
-    key = (id(authority), False, _ON)
-    resolve_iva_cash_accounting_catalogue(effective_date=_ON, authority=authority)
-    assert key in BY_AUTHORITY
+    weak_authority = ref(authority)
+    with outside_governed_fact_validation():
+        first = resolve_iva_cash_accounting_catalogue(effective_date=_ON, authority=authority)
+        second = resolve_scoped_schema_projections(effective_date=_ON, authority=authority)
+    assert second.cash_accounting == [first]
 
     del authority
     gc.collect()
 
-    assert key not in BY_AUTHORITY
+    assert weak_authority() is None
+
+
+def test_published_operations_of_one_generation_share_schema_projections_outside_ambient_scope(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    sibling = PinnedAuthorityOperation(operation.reader, operation.generation)
+    with outside_governed_fact_validation():
+        first = resolve_scoped_schema_projections(effective_date=_ON, authority=operation)
+        second = resolve_scoped_schema_projections(effective_date=_ON, authority=sibling)
+
+    assert second is first

@@ -26,14 +26,12 @@ from typing import Self, override
 from pydantic import GetCoreSchemaHandler
 from pydantic_core import CoreSchema, core_schema
 
-from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
-
 from ....core.errors.hierarchy import CoreValidationError, pydantic_validation_boundary
 from .errors import RegistryValidationError
 from .facts.resolution import unique_mapping_tokens
 from .facts.string_mapping import MappingValueWhitespace, StringMappingFact, StringMappingPolicy
-from .governed_fact_editions import answer_per_edition
-from .governed_fact_scope import GovernedFactSource, governed_facts_in_scope
+from .governed_fact_boundary import answer_for_authority_edition, authority_from_context, require_explicit_authority
+from .governed_fact_scope import GovernedFactSource, governed_facts_in_scope, require_governed_fact_authority
 from .schema_base import DateAxis
 
 _ROLE_ROUTING_FACT = "modelo-role-routing"
@@ -86,7 +84,7 @@ def resolve_form_codes(
 ) -> FormCodes:
     """Resolve one form-code fact from the supplied governed-fact authority."""
     # Read once per edition span: validators and per-record routing ask again for every row.
-    return answer_per_edition(
+    return answer_for_authority_edition(
         (fact_id,), _scoped_form_codes, fact_id, effective_date=effective_date, authority=authority
     )
 
@@ -124,27 +122,52 @@ def form_codes_in_scope(fact_id: str = _FORM_ROW_CODES_FACT) -> FormCodes | None
     return None if authority is None else resolve_form_codes(fact_id, authority=authority)
 
 
+def exceeds_form_bound_for(count: int, key: str, *, authority: GovernedFactSource) -> bool:
+    """Return whether ``count`` is past the ``form-row-codes`` bound in ``authority``."""
+    selected = require_explicit_authority(authority, subject=f"exceeds_form_bound_for({key})")
+    codes = resolve_form_codes(_FORM_ROW_CODES_FACT, authority=selected)
+    return count > codes.integer(key)
+
+
+def require_form_width_for(value: str | None, key: str, *, authority: GovernedFactSource) -> str | None:
+    """Return ``value`` unless ``authority``'s ``form-row-codes`` fact declares another width for ``key``."""
+    selected = require_explicit_authority(authority, subject=f"require_form_width_for({key})")
+    if value is None:
+        return None
+    codes = resolve_form_codes(_FORM_ROW_CODES_FACT, authority=selected)
+    if str(len(value)) not in codes.codes(key):
+        raise CoreValidationError(f"a value does not have the width the form declares for {key}")
+    return value
+
+
+def require_form_fit_for(value: str | None, key: str, *, authority: GovernedFactSource) -> str | None:
+    """Return ``value`` unless it is longer than ``authority``'s ``form-row-codes`` fact declares for ``key``."""
+    selected = require_explicit_authority(authority, subject=f"require_form_fit_for({key})")
+    if value is not None and exceeds_form_bound_for(len(value), key, authority=selected):
+        raise CoreValidationError(f"a value is longer than the form declares for {key}")
+    return value
+
+
 def exceeds_form_bound(count: int, key: str) -> bool:
     """Return whether ``count`` is past the ``form-row-codes`` bound in the current scope."""
-    codes = form_codes_in_scope()
-    return codes is not None and count > codes.integer(key)
+    authority = governed_facts_in_scope()
+    return authority is not None and exceeds_form_bound_for(count, key, authority=authority)
 
 
 def require_form_width(value: str | None, key: str) -> str | None:
     """Return ``value`` unless the scope's ``form-row-codes`` fact declares another width for ``key``."""
     if value is None:
         return None
-    codes = form_codes_in_scope()
-    if codes is not None and str(len(value)) not in codes.codes(key):
-        raise CoreValidationError(f"a value does not have the width the form declares for {key}")
-    return value
+    authority = governed_facts_in_scope()
+    return value if authority is None else require_form_width_for(value, key, authority=authority)
 
 
 def require_form_fit(value: str | None, key: str) -> str | None:
     """Return ``value`` unless it is longer than the scope's ``form-row-codes`` fact declares for ``key``."""
-    if value is not None and exceeds_form_bound(len(value), key):
-        raise CoreValidationError(f"a value is longer than the form declares for {key}")
-    return value
+    if value is None:
+        return None
+    authority = governed_facts_in_scope()
+    return value if authority is None else require_form_fit_for(value, key, authority=authority)
 
 
 def form_width_validator(key: str) -> Callable[[str], str]:
@@ -188,10 +211,22 @@ def form_for_role_in_scope(role: str) -> str | None:
     return None if codes is None else codes.code(role)
 
 
+def differs_from_role_for(value: object, role: str, *, authority: GovernedFactSource) -> bool:
+    """Return whether ``authority`` names another form than ``value`` for ``role``."""
+    selected = require_explicit_authority(authority, subject=f"differs_from_role_for({role})")
+    return str(value) != form_for_role(role, authority=selected)
+
+
+def holds_role_for(value: object, role: str, *, authority: GovernedFactSource) -> bool:
+    """Return whether ``authority`` names ``value`` as the form for ``role``."""
+    selected = require_explicit_authority(authority, subject=f"holds_role_for({role})")
+    return str(value) == form_for_role(role, authority=selected)
+
+
 def differs_from_role(value: object, role: str) -> bool:
     """Return whether the scope's registry names another form than ``value`` for ``role``."""
-    form = form_for_role_in_scope(role)
-    return form is not None and str(value) != form
+    authority = governed_facts_in_scope()
+    return authority is not None and differs_from_role_for(value, role, authority=authority)
 
 
 def holds_role_in_scope(value: object, role: str) -> bool:
@@ -201,8 +236,8 @@ def holds_role_in_scope(value: object, role: str) -> bool:
     a validator that enforces a form's shape uses this, so a scope-free client
     does not apply the shape to every form.
     """
-    form = form_for_role_in_scope(role)
-    return form is not None and str(value) == form
+    authority = governed_facts_in_scope()
+    return authority is not None and holds_role_for(value, role, authority=authority)
 
 
 def form_role_validator(role: str) -> Callable[[str], str]:
@@ -260,6 +295,11 @@ class RegistryCodedEnum(StrEnum):
         """Return this member's code from the pinned scope."""
         return type(self).form_codes()[self]
 
+    def code_for(self, authority: GovernedFactSource) -> str:
+        """Return this member's code from the supplied governed-fact authority."""
+        selected = require_explicit_authority(authority, subject=f"{type(self).__name__}.code_for")
+        return type(self).form_codes(authority=selected)[self]
+
     @classmethod
     def from_code(
         cls,
@@ -281,21 +321,36 @@ class RegistryCodedEnum(StrEnum):
         return cls.from_code(value) if isinstance(value, str) else None
 
     @classmethod
-    def _validated(cls, value: object) -> Self:
+    def _validated(cls, value: object, info: core_schema.ValidationInfo) -> Self:
         if isinstance(value, cls):
             return value
         if isinstance(value, str):
+            if value in cls._value2member_map_:
+                return cls(value)
+            authority = authority_from_context(info.context)
+            if authority is not None:
+                return cls.from_code(value, authority=authority)
             return cls(value)
         raise CoreValidationError(f"{cls.__name__} must be a declared code")
 
     @classmethod
+    def _serialize_with_context(cls, member: object, info: core_schema.SerializationInfo) -> object:
+        if not isinstance(member, RegistryCodedEnum):
+            return member
+        authority = authority_from_context(info.context)
+        if authority is None:
+            authority = require_governed_fact_authority(None, subject=f"{cls.__name__} serialization")
+        return member.code_for(authority)
+
+    @classmethod
     def __get_pydantic_core_schema__(cls, _source_type: object, _handler: GetCoreSchemaHandler) -> CoreSchema:
         """Validate a member, semantic token or code, and serialize as the code."""
-        return core_schema.no_info_plain_validator_function(
+        return core_schema.with_info_plain_validator_function(
             pydantic_validation_boundary(cls._validated),
             json_schema_input_schema=core_schema.str_schema(),
             serialization=core_schema.plain_serializer_function_ser_schema(
-                lambda member: member.code if isinstance(member, RegistryCodedEnum) else member,
+                cls._serialize_with_context,
+                info_arg=True,
                 return_schema=core_schema.str_schema(),
             ),
         )
@@ -305,12 +360,17 @@ __all__ = [
     "FormCodes",
     "RegistryCodedEnum",
     "differs_from_role",
+    "differs_from_role_for",
     "exceeds_form_bound",
+    "exceeds_form_bound_for",
     "form_codes_in_scope",
     "form_for_role_in_scope",
     "form_role_validator",
+    "holds_role_for",
     "holds_role_in_scope",
     "require_form_fit",
+    "require_form_fit_for",
     "require_form_width",
+    "require_form_width_for",
     "resolve_form_codes",
 ]

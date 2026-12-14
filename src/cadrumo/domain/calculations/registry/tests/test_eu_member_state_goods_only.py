@@ -12,26 +12,31 @@ from datetime import date
 
 import pytest
 
-from ..authority import bundled_indexed_authority
+from ..authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ..eu_member_state_catalogue import require_eu_member_state
 from ..eu_member_state_goods_only import resolve_goods_only_identification
 from .authored_editions import filing_year_envelope
+from .fact_scope import outside_governed_fact_validation
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
-@pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+@pytest.fixture
+def authority_operation() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 @pytest.mark.parametrize("year", filing_year_envelope().years)
-def test_northern_ireland_reaches_the_349_for_goods_only_in_every_supported_year(year: int) -> None:
+def test_northern_ireland_reaches_the_349_for_goods_only_in_every_supported_year(
+    year: int,
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     on = date(year, 6, 30)
-    goods_only = resolve_goods_only_identification(effective_date=on)
-    xi = require_eu_member_state("XI", effective_date=on)
-    france = require_eu_member_state("FR", effective_date=on)
+    with outside_governed_fact_validation():
+        goods_only = resolve_goods_only_identification(effective_date=on, authority=authority_operation)
+        xi = require_eu_member_state("XI", effective_date=on, authority=authority_operation)
+        france = require_eu_member_state("FR", effective_date=on, authority=authority_operation)
 
     assert goods_only.member_states == frozenset({xi})
     assert goods_only.service_claves == frozenset({"S", "I"})
