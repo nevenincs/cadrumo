@@ -199,6 +199,7 @@ def _apportionment(*, regime: ProrrataRegisterRegime = _DEFAULT_PRORRATA_REGIME)
     return IvaLedgerProrrataApportionment(
         percentage=Decimal("50"),
         provenance=ProrrataProvisionalProvenance.from_registry("carried_prior_definitiva"),
+        regime=regime,
         sector_apportionments=(IvaLedgerSectorApportionment(sector_id="a", percentage=Decimal("50"), regime=regime),),
     )
 
@@ -344,6 +345,7 @@ def test_canonical_aggregation_emits_apportioned_sector_kind_contributions() -> 
             apportionment=IvaLedgerProrrataApportionment(
                 percentage=Decimal("50"),
                 provenance=ProrrataProvisionalProvenance.from_registry("carried_prior_definitiva"),
+                regime=ProrrataRegisterRegime.from_registry("especial"),
                 sector_apportionments=(
                     IvaLedgerSectorApportionment(
                         sector_id="a",
