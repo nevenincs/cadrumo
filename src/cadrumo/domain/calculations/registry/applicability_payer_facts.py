@@ -27,7 +27,7 @@ from .schema_base import DateAxis
 _ENTRY_SUBJECT: Final = "payer applicability fact"
 
 if TYPE_CHECKING:
-    from .authority import ValidatedRegistryAuthority
+    from .governed_fact_scope import GovernedFactSource
 
 __all__ = [
     "PayerFact",
@@ -426,12 +426,12 @@ def _catalogue(entries: Mapping[str, str]) -> tuple[PayerFactProjection, ...]:
 def resolve_payer_fact_catalogue(
     *,
     effective_date: date | None = None,
-    authority: ValidatedRegistryAuthority | None = None,
+    authority: GovernedFactSource | None = None,
 ) -> tuple[PayerFactProjection, ...]:
     """Resolve the selected dated payer-applicability entity set.
 
     Core types:
-    :class:`~cadrumo.domain.calculations.registry.authority.ValidatedRegistryAuthority`.
+    :class:`~cadrumo.domain.calculations.registry.governed_fact_scope.GovernedFactSource`.
     """
     return _catalogue(_ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority))
 
@@ -440,12 +440,12 @@ def resolve_payer_fact(
     value: str | PayerFact | PayerFactProjection,
     *,
     effective_date: date | None = None,
-    authority: ValidatedRegistryAuthority | None = None,
+    authority: GovernedFactSource | None = None,
 ) -> PayerFactValue:
     """Resolve a raw applicability token through mechanics or the dated fact.
 
     Core types:
-    :class:`~cadrumo.domain.calculations.registry.authority.ValidatedRegistryAuthority`.
+    :class:`~cadrumo.domain.calculations.registry.governed_fact_scope.GovernedFactSource`.
     """
     if isinstance(value, PayerFactProjection):
         return value

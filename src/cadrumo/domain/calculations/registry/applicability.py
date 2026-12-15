@@ -136,7 +136,9 @@ def _hydrate_applicability_exclusion(
 ) -> ModeloApplicabilityExclusion:
     """Hydrate one exclusion, refusing a declared-no reading of a fact that cannot tell no from unanswered."""
     selected = require_governed_fact_authority(authority, subject="applicability rule exclusion hydration")
-    payer_fact = resolve_payer_fact(fragment.payer_fact) if fragment.payer_fact is not None else None
+    payer_fact = (
+        resolve_payer_fact(fragment.payer_fact, authority=selected) if fragment.payer_fact is not None else None
+    )
     three_state = payer_fact is not None and payer_fact_is_three_state(payer_fact)
     if payer_fact is not None and not three_state and not fragment.payer_fact_declared:
         raise RegistryValidationError(
@@ -216,7 +218,7 @@ def hydrate_applicability_rule(
             applicable_iva_regimes=frozenset(
                 require_iva_regime(value, authority=selected) for value in fragment.applicable_iva_regimes
             ),
-            required_payer_fact=resolve_payer_fact(fragment.required_payer_fact)
+            required_payer_fact=resolve_payer_fact(fragment.required_payer_fact, authority=selected)
             if fragment.required_payer_fact is not None
             else None,
             applicable_reason=fragment.applicable_reason,
