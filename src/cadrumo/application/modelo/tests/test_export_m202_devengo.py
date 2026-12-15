@@ -379,6 +379,7 @@ def test_a_sociedad_stating_every_page_01_fact_exports_its_1p_instalment(
         producer_snapshot=snapshot,
         prior_domiciliation_election=PriorDomiciliationElection.KEEP,
         product_software_identity=None,
+        authority=operation,
     )
 
     record, field = _devengo_slot(tuple(layout.records))

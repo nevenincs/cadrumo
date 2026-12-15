@@ -379,12 +379,12 @@ _INCN_PATH = "taxpayer_type.incn_prior_12_months"
 NAVIERAS_TONELAJE_PATH = "taxpayer_type.regimen_entidades_navieras_tonelaje"
 
 
-def _entity_type_from_token(raw: str | None) -> EntityType | None:
+def _entity_type_from_token(raw: str | None, *, authority: GovernedFactSource) -> EntityType | None:
     """Map a raw ``taxpayer_type.entity_type`` token to :class:`EntityType`, or ``None``."""
     if raw is None or not raw:
         return None
     try:
-        return require_entity_type(raw)
+        return require_entity_type(raw, authority=authority)
     except RegistryValidationError:
         return None
 
@@ -403,7 +403,7 @@ def modelo_202_modality_from_path_values(
     """
     incn = values.get(_INCN_PATH)
     return modelo_202_modality_from_inputs(
-        entity_type=_entity_type_from_token(values.get(_ENTITY_TYPE_PATH)),
+        entity_type=_entity_type_from_token(values.get(_ENTITY_TYPE_PATH), authority=authority),
         incn_prior_12_months=None if incn is None or not incn else try_parse_canonical_decimal(incn),
         effective_date=date(filing_year, 12, 31),
         regimen_entidades_navieras_tonelaje=parse_bool(values.get(NAVIERAS_TONELAJE_PATH)),
