@@ -88,6 +88,7 @@ from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueReposi
 from cadrumo.adapters.persistence.profile.prorrata_register import ProrrataRegisterRepository
 from cadrumo.adapters.persistence.profile.tests.ready_profile_support import seed_ready_profile
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
+from cadrumo.adapters.persistence.storage.envelope.governed_fact_codec import encode_governed_envelope_payload
 from cadrumo.adapters.persistence.storage.secure_object_namespaces import TRANSACTION_CATALOGUE_NAMESPACE
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import upsert_test_profile_facts
@@ -476,15 +477,20 @@ def test_annual_renta_aggregation_reports_full_scan_latency(
     )
 
 
-def test_single_transaction_save_reports_write_path_latency(scale_bucket: SecureObjectRepository) -> None:
+def test_single_transaction_save_reports_write_path_latency(
+    scale_bucket: SecureObjectRepository,
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Report latency of saving one changed transaction in a 30k-row catalogue.
 
     The transaction repository no longer rewrites unchanged secure-object rows,
     but `_reconcile` still does O(n) catalogue work before it can discover the
     single changed row: a namespace hash scan plus serialisation and SHA-256 of
     every incoming transaction payload. This benchmark measures those two
-    components and the real `repo.save(updated_catalogue)` total against the
-    seeded encrypted SQLite bucket.
+    components (the row encode runs through the public governed envelope codec,
+    with the row's governed rules validated first, as the write boundary does)
+    and the real `repo.save(updated_catalogue)` total against the seeded
+    encrypted SQLite bucket.
     """
     repo = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=scale_bucket)
     original_catalogue = repo.load()
@@ -499,14 +505,23 @@ def test_single_transaction_save_reports_write_path_latency(scale_bucket: Secure
         namespace_hash_samples.append(time.perf_counter() - started)
         assert len(namespace_hashes) >= _TOTAL_TRANSACTIONS
 
-    serialise_hash_samples: list[float] = []
+    governed_row_encode_samples: list[float] = []
     for _ in range(_DIAGNOSTIC_SAMPLE_COUNT):
         started = time.perf_counter()
         payload_hashes = tuple(
-            sha256_hex(repo._serialise_transaction(transaction))
+            sha256_hex(
+                encode_governed_envelope_payload(
+                    transaction,
+                    classification=TRANSACTION_CATALOGUE_NAMESPACE.sensitivity,
+                    schema_version=TRANSACTION_CATALOGUE_NAMESPACE.schema_version,
+                    authority=authority_operation,
+                    written_at=transaction.modified_at,
+                    validate_before_encode=True,
+                )
+            )
             for transaction in original_catalogue.transactions.values()
         )
-        serialise_hash_samples.append(time.perf_counter() - started)
+        governed_row_encode_samples.append(time.perf_counter() - started)
         assert len(payload_hashes) == _TOTAL_TRANSACTIONS
 
     save_samples: list[float] = []
@@ -531,7 +546,7 @@ def test_single_transaction_save_reports_write_path_latency(scale_bucket: Secure
         repo.save(original_catalogue)
 
     namespace_p95 = p95(namespace_hash_samples)
-    serialise_hash_p95 = p95(serialise_hash_samples)
+    governed_row_encode_p95 = p95(governed_row_encode_samples)
     save_p95 = p95(save_samples)
     print(
         f"\n[bench] transaction_save_namespace_hash_scan: n={_DIAGNOSTIC_SAMPLE_COUNT} "
@@ -540,16 +555,16 @@ def test_single_transaction_save_reports_write_path_latency(scale_bucket: Secure
         f"namespace={TRANSACTION_CATALOGUE_NAMESPACE.namespace}",
     )
     print(
-        f"[bench] transaction_save_serialize_hash_all_rows: n={_DIAGNOSTIC_SAMPLE_COUNT} "
-        f"rows={_TOTAL_TRANSACTIONS} p95={serialise_hash_p95:.3f}s "
-        f"mean={statistics.mean(serialise_hash_samples):.3f}s "
-        f"min={min(serialise_hash_samples):.3f}s max={max(serialise_hash_samples):.3f}s",
+        f"[bench] transaction_save_governed_row_encode: n={_DIAGNOSTIC_SAMPLE_COUNT} "
+        f"rows={_TOTAL_TRANSACTIONS} p95={governed_row_encode_p95:.3f}s "
+        f"mean={statistics.mean(governed_row_encode_samples):.3f}s "
+        f"min={min(governed_row_encode_samples):.3f}s max={max(governed_row_encode_samples):.3f}s",
     )
     print(
         f"[bench] single_transaction_save: n={_DIAGNOSTIC_SAMPLE_COUNT} rows={_TOTAL_TRANSACTIONS} "
         f"changed_rows=1 p95={save_p95:.3f}s mean={statistics.mean(save_samples):.3f}s "
         f"min={min(save_samples):.3f}s max={max(save_samples):.3f}s "
-        f"serialize_hash_p95={serialise_hash_p95:.3f}s namespace_hash_scan_p95={namespace_p95:.3f}s",
+        f"governed_row_encode_p95={governed_row_encode_p95:.3f}s namespace_hash_scan_p95={namespace_p95:.3f}s",
     )
 
 
