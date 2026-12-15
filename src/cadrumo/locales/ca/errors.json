@@ -495,7 +495,6 @@
 "errors.integrity.filing_export_modelo100_comunidad_prefix_missing": "Falta el prefix del bloc de comunitat triat pel registre. L'aplicació ho deriva del seu propi disseny d'exportació, així que cap canvi a les teves dades ho corregeix.",
 "errors.integrity.filing_export_modelo100_comunidad_total_missing": "Falta la casella de total de comunitat triada pel registre. L'aplicació ho deriva del seu propi disseny d'exportació, així que cap canvi a les teves dades ho corregeix.",
 "errors.integrity.filing_export_modelo100_declarations_not_mapping": "Les declaracions XML del model 100 seleccionades no són un fet de tipus mapa. L'aplicació ho deriva del seu propi disseny d'exportació, així que cap canvi a les teves dades ho corregeix.",
-"errors.integrity.filing_export_modelo100_declarations_unpinned": "Les declaracions d'exportació XML del model 100 necessiten una operació fixada a una generació de l'autoritat. L'aplicació ho deriva del seu propi disseny d'exportació, així que cap canvi a les teves dades ho corregeix.",
 "errors.integrity.filing_export_modelo100_declarations_unresolved": "No es van resoldre les declaracions XML del model 100. L'aplicació ho deriva del seu propi disseny d'exportació, així que cap canvi a les teves dades ho corregeix.",
 "errors.integrity.filing_export_modelo100_sign_declarations_incomplete": "Les declaracions de signe XML triades pel registre estan incompletes. L'aplicació ho deriva del seu propi disseny d'exportació, així que cap canvi a les teves dades ho corregeix.",
 "errors.integrity.filing_export_payload_consumer_unavailable": "El consumidor del contingut de l'exportació no està disponible. L'aplicació ho deriva del seu propi disseny d'exportació, així que cap canvi a les teves dades ho corregeix.",
@@ -1129,5 +1128,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveïdor de llibre {provider!r} desconegut. Proveïdors reconeguts: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "35a7aea4a2d5a2e14024f01c159e652972067625d6dd100e94bcddc43c501b75"
+"source_sha256": "d9326e2ea7b33a628aae038a3dbf79605147795a1d397f0388c3b00523a6955b"
 }

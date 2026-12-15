@@ -495,7 +495,6 @@
 "errors.integrity.filing_export_modelo100_comunidad_prefix_missing": "A nyilvántartás által kiválasztott közösségi blokk előtagja hiányzik. Az alkalmazás ezt a saját exportálási tervéből származtatja, ezért az adataid módosítása nem javítja ki.",
 "errors.integrity.filing_export_modelo100_comunidad_total_missing": "A nyilvántartás által kiválasztott közösségi összesítő rovat hiányzik. Az alkalmazás ezt a saját exportálási tervéből származtatja, ezért az adataid módosítása nem javítja ki.",
 "errors.integrity.filing_export_modelo100_declarations_not_mapping": "A kiválasztott 100-as modell XML-megadások nem leképezés típusú tények. Az alkalmazás ezt a saját exportálási tervéből származtatja, ezért az adataid módosítása nem javítja ki.",
-"errors.integrity.filing_export_modelo100_declarations_unpinned": "A 100-as modell XML-exportálási megadásaihoz egy hitelesítő generációhoz rögzített művelet kell. Az alkalmazás ezt a saját exportálási tervéből származtatja, ezért az adataid módosítása nem javítja ki.",
 "errors.integrity.filing_export_modelo100_declarations_unresolved": "A 100-as modell XML-megadásai nem lettek feloldva. Az alkalmazás ezt a saját exportálási tervéből származtatja, ezért az adataid módosítása nem javítja ki.",
 "errors.integrity.filing_export_modelo100_sign_declarations_incomplete": "A nyilvántartás által kiválasztott XML-előjelmegadások hiányosak. Az alkalmazás ezt a saját exportálási tervéből származtatja, ezért az adataid módosítása nem javítja ki.",
 "errors.integrity.filing_export_payload_consumer_unavailable": "Az export tartalmát fogadó fél nem érhető el. Az alkalmazás ezt a saját exportálási tervéből származtatja, ezért az adataid módosítása nem javítja ki.",
@@ -1129,5 +1128,5 @@
 "errors.transaction.unknown_ledger_provider": "Ismeretlen főkönyv-szolgáltató: {provider!r}. Elismert szolgáltatók: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "7856911247bea7fc50caeafffb8d12b42ca22adfa33f21b66de5eaeb414eaba8"
+"source_sha256": "9451bd1670869de65716ec3185a6173b6ef4eed1e231d4083dde50ce247caef5"
 }

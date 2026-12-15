@@ -952,10 +952,6 @@ errors:
     filing_export_modelo100_declarations_not_mapping: A kiválasztott 100-as modell
       XML-megadások nem leképezés típusú tények. Az alkalmazás ezt a saját exportálási
       tervéből származtatja, ezért az adataid módosítása nem javítja ki.
-    filing_export_modelo100_declarations_unpinned: A 100-as modell XML-exportálási
-      megadásaihoz egy hitelesítő generációhoz rögzített művelet kell. Az alkalmazás
-      ezt a saját exportálási tervéből származtatja, ezért az adataid módosítása nem
-      javítja ki.
     filing_export_modelo100_declarations_unresolved: A 100-as modell XML-megadásai
       nem lettek feloldva. Az alkalmazás ezt a saját exportálási tervéből származtatja,
       ezért az adataid módosítása nem javítja ki.

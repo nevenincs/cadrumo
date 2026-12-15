@@ -930,9 +930,6 @@ errors:
     filing_export_modelo100_declarations_not_mapping: The selected Modelo 100 XML
       declarations are not a mapping fact. The application derives this from its own
       export design, so no change to your data repairs it.
-    filing_export_modelo100_declarations_unpinned: The Modelo 100 XML export declarations
-      need an operation pinned to one authority generation. The application derives
-      this from its own export design, so no change to your data repairs it.
     filing_export_modelo100_declarations_unresolved: The Modelo 100 XML declarations
       were not resolved. The application derives this from its own export design,
       so no change to your data repairs it.
