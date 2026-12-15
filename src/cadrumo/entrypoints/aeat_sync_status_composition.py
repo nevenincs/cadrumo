@@ -129,7 +129,7 @@ def compose_aeat_sync_status_ports(
         history = (
             artefact.captured_at
             for observation in FiledDeclaracionObservationRepository(objects=objects()).iter_records()
-            if observation.modelo == form_for_role("iva.periodic")
+            if observation.modelo == form_for_role("iva.periodic", authority=operation)
             for artefact in observation.artefacts
         )
         return max((*wallet, *history), default=None)

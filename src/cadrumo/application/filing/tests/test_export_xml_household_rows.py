@@ -150,6 +150,7 @@ def test_an_ascendant_without_a_nif_is_refused_for_the_nif_the_schema_requires(
             draft=draft,
             payload=payload,
             schema_provider=provider,
+            authority=operation,
         )
 
     assert is_xml_required_content_refusal(refused.value)

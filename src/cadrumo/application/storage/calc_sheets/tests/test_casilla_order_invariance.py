@@ -36,6 +36,7 @@ import pytest
 
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.schema import RegistrySnapshot
 from ....filing.runtime import collection_from_snapshot
 from ..engine import build_export_plan, registry_sha
@@ -71,7 +72,7 @@ def _reordered(snapshot: RegistrySnapshot) -> RegistrySnapshot:
 
 @pytest.mark.parametrize(("modelo", "year", "period", "on"), _COVERED)
 def test_declaration_order_does_not_change_the_calculation_surface(
-    modelo: str, year: int, period: str, on: date
+    modelo: str, year: int, period: str, on: date, operation: PinnedAuthorityOperation
 ) -> None:
     baseline = _snapshot(modelo, year, period, on)
     permuted = _reordered(baseline)
@@ -104,8 +105,8 @@ def test_declaration_order_does_not_change_the_calculation_surface(
     ), f"modelo {modelo}: reordering changed a casilla's number format"
 
     # The filing schema collection build_draft projects (sorted by canonical id).
-    assert [schema.casilla_id for schema in collection_from_snapshot(baseline).all()] == [
-        schema.casilla_id for schema in collection_from_snapshot(permuted).all()
+    assert [schema.casilla_id for schema in collection_from_snapshot(baseline, authority=operation).all()] == [
+        schema.casilla_id for schema in collection_from_snapshot(permuted, authority=operation).all()
     ], f"modelo {modelo}: reordering changed the filing schema collection"
 
 

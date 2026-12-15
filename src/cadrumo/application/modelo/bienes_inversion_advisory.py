@@ -124,7 +124,7 @@ def collect_bienes_inversion_regularizacion_diagnostics(
         for ``filing_year``, or a one-element ``storage_degraded`` diagnostic
         when the encrypted register cannot be read; an empty tuple otherwise.
     """
-    if modelo != form_for_role("iva.periodic"):
+    if modelo != form_for_role("iva.periodic", authority=operation):
         return ()
     if not is_m303_annual_settlement_period(Period.from_year_and_code(filing_year, period_token), authority=operation):
         return ()
@@ -163,6 +163,7 @@ def collect_bienes_inversion_regularizacion_diagnostics(
         regularizacion_year=filing_year,
         prorrata_definitiva_by_identifier={},
         parameters=parameters,
+        authority=operation,
     )
     if annual_diagnostic is not None:
         diagnostics.append(annual_diagnostic)
@@ -172,6 +173,7 @@ def collect_bienes_inversion_regularizacion_diagnostics(
         register,
         disposal_year=filing_year,
         parameters=parameters,
+        authority=operation,
     )
     if transmision_diagnostic is not None:
         diagnostics.append(transmision_diagnostic)

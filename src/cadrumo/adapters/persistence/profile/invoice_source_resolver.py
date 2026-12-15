@@ -129,7 +129,7 @@ class M349FiledDeclarationAdapter(M349FiledDeclarationReader):
             catalogue = self._repository.load(operation=self._operation)
         except (CalculationRevisionPersistenceError, *STORAGE_DEGRADATION_ERRORS) as exc:
             raise InvoiceSourcePersistenceError("m349_filed_declarations_load") from exc
-        modelo = form_for_role("iva.intracommunity_summary")
+        modelo = form_for_role("iva.intracommunity_summary", authority=self._operation)
         current: dict[Period, CalculationRevision] = {}
         for revision in catalogue.revisions.values():
             ref = revision.registry_snapshot_ref

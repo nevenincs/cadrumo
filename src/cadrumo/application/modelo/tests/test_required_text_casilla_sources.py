@@ -309,7 +309,9 @@ def _every_profile_fact(snapshot: RegistrySnapshot) -> dict[str, UserProfileFact
     return facts
 
 
-def _unsupplied_required_text_casillas(snapshot: RegistrySnapshot) -> frozenset[CasillaId]:
+def _unsupplied_required_text_casillas(
+    snapshot: RegistrySnapshot, *, operation: PinnedAuthorityOperation
+) -> frozenset[CasillaId]:
     """Required text casillas the calculation supplies but no canonical source answers.
 
     Runs the calculation's own assembly: the filing-context projection, every
@@ -330,7 +332,7 @@ def _unsupplied_required_text_casillas(snapshot: RegistrySnapshot) -> frozenset[
     ).text_casilla_inputs
     return frozenset(
         schema.casilla_id
-        for schema in collection_from_snapshot(snapshot).casillas
+        for schema in collection_from_snapshot(snapshot, authority=operation).casillas
         if schema.required
         and schema.value_type == "str"
         and not schema.operator_supplied
@@ -373,7 +375,7 @@ def test_every_required_calculation_supplied_text_casilla_has_a_source(*, operat
     refusals: set[str] = set()
     for snapshot in _calculable_snapshots(operation):
         try:
-            unsupplied = _unsupplied_required_text_casillas(snapshot)
+            unsupplied = _unsupplied_required_text_casillas(snapshot, operation=operation)
         except ModeloError:
             refusals.add(str(snapshot.modelo.id))
             continue
@@ -384,7 +386,7 @@ def test_every_required_calculation_supplied_text_casilla_has_a_source(*, operat
     assert sorted(refusals) == [], "revisions whose calculation refuses before any text casilla is assembled"
 
 
-def test_an_identity_casilla_left_unbound_is_caught() -> None:
+def test_an_identity_casilla_left_unbound_is_caught(*, operation: PinnedAuthorityOperation) -> None:
     """Detector teeth: the gate reports a declarant NIF that no binding answers any more."""
     snapshot = published_snapshot("100", filing_year=2024, period="0A")
     unbound = tuple(
@@ -395,8 +397,8 @@ def test_an_identity_casilla_left_unbound_is_caught() -> None:
     )
     defective = snapshot.model_copy(update={"revision": snapshot.revision.model_copy(update={"casillas": unbound})})
 
-    assert _DECLARANTE_NIF not in _unsupplied_required_text_casillas(snapshot)
-    assert _DECLARANTE_NIF in _unsupplied_required_text_casillas(defective)
+    assert _DECLARANTE_NIF not in _unsupplied_required_text_casillas(snapshot, operation=operation)
+    assert _DECLARANTE_NIF in _unsupplied_required_text_casillas(defective, operation=operation)
 
 
 def test_a_filing_year_role_on_a_typed_casilla_refuses_assembly(*, operation: PinnedAuthorityOperation) -> None:
@@ -415,6 +417,6 @@ def test_a_filing_year_role_on_a_typed_casilla_refuses_assembly(*, operation: Pi
     )
     defective = snapshot.model_copy(update={"revision": snapshot.revision.model_copy(update={"casillas": typed})})
 
-    _unsupplied_required_text_casillas(snapshot)
+    _unsupplied_required_text_casillas(snapshot, operation=operation)
     with pytest.raises(ModeloError):
-        _unsupplied_required_text_casillas(defective)
+        _unsupplied_required_text_casillas(defective, operation=operation)

@@ -235,6 +235,7 @@ def test_advisory_surfaces_proposed_casilla_43_for_in_window_goods() -> None:
         regularizacion_year=2024,
         prorrata_definitiva_by_identifier={"bi-2022-maquina": Decimal("60")},
         parameters=_params_for(2024),
+        authority=published_authority_operation(),
     )
     assert projection.proposed_casilla_43 == Decimal("200.00")
     assert diagnostic is not None
@@ -267,6 +268,7 @@ def test_advisory_fires_even_when_percentage_pending() -> None:
         regularizacion_year=2024,
         prorrata_definitiva_by_identifier={},
         parameters=_params_for(2024),
+        authority=published_authority_operation(),
     )
     assert projection.pending_percentage_count == 1
     assert projection.proposed_casilla_43 == Decimal("0.00")
@@ -282,6 +284,7 @@ def test_no_advisory_when_no_in_window_goods() -> None:
         regularizacion_year=2030,  # outside the 2023-2026 mueble window
         prorrata_definitiva_by_identifier={},
         parameters=_params_for(2030),
+        authority=published_authority_operation(),
     )
     assert projection.rows == ()
     assert diagnostic is None
@@ -581,6 +584,7 @@ def test_transmision_advisory_surfaces_proposed_casilla_43_for_disposed_good() -
         _disposed_register(),
         disposal_year=2024,
         parameters=_params_for(2024),
+        authority=published_authority_operation(),
     )
     assert projection.proposed_casilla_43 == Decimal("-2400.00")
     assert diagnostic is not None
@@ -608,6 +612,7 @@ def test_transmision_advisory_names_a_single_disposed_good_in_the_singular() -> 
             register,
             disposal_year=disposal_year,
             parameters=_params_for(disposal_year),
+            authority=published_authority_operation(),
         )
 
     assert diagnostic is not None
@@ -625,6 +630,7 @@ def test_transmision_advisory_applies_supplied_cap() -> None:
         disposal_year=2024,
         cuota_devengada_entrega_by_identifier={"bi-2022-furgoneta": Decimal("1500.00")},
         parameters=_params_for(2024),
+        authority=published_authority_operation(),
     )
     assert projection.proposed_casilla_43 == Decimal("-1500.00")
     assert diagnostic is not None
@@ -638,6 +644,7 @@ def test_no_transmision_advisory_when_no_disposal_in_year() -> None:
         _disposed_register(),
         disposal_year=2023,  # the recorded disposal is 2024
         parameters=_params_for(2023),
+        authority=published_authority_operation(),
     )
     assert projection.rows == ()
     assert diagnostic is None

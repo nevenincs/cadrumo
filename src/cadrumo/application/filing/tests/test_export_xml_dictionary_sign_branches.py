@@ -31,7 +31,6 @@ from defusedxml import ElementTree as DefusedElementTree
 from ....core.resources.bundled_data import bundled_path
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.export_xml_dictionary import XmlDictionaryEntry, xml_dictionary_entries
-from ....domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ....domain.calculations.registry.tests.registry_tree import bundled_registry_tree
 from ..export_verification import xml_dictionary_expected_wire_value
 from ..export_xml_dictionary_modelo100 import modelo_100_sign_branch_value, registry_modelo_100_xml_declarations
@@ -48,8 +47,7 @@ _NEGATIVE_BRANCH = "TCNN112"
 @pytest.fixture(scope="module")
 def _declarations(operation: PinnedAuthorityOperation) -> Mapping[str, str]:
     """Resolve Modelo 100 XML routing declarations through the pinned authority."""
-    with validating_governed_facts(operation):
-        return registry_modelo_100_xml_declarations()
+    return registry_modelo_100_xml_declarations(authority=operation)
 
 
 def _dictionary_entries() -> tuple[XmlDictionaryEntry, ...]:
@@ -117,6 +115,7 @@ def test_a_positive_amount_reaches_only_the_amount_to_pay_branch(_declarations: 
 
 def test_verifier_matches_the_selected_0695_branch(
     _declarations: Mapping[str, str],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """A selected 0695 branch renders the value the verifier expects."""
     entries = _branch_entries()
@@ -126,6 +125,7 @@ def test_verifier_matches_the_selected_0695_branch(
             Decimal("1234.56"),
             modelo="100",
             modelo_100_declarations=dict(_declarations),
+            authority=operation,
         )
         == "1234.56"
     )

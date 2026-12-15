@@ -1089,6 +1089,7 @@ def _relation_prefill_resolution(
         relation_values=relation_values,
         requirements_by_relation=requirements_by_relation,
         modelo_id=context.modelo,
+        authority=operation,
     )
     # The fold slot IS the binding now, so the resolved map is already the
     # binding-value map: no second materialisation step can disagree with it.

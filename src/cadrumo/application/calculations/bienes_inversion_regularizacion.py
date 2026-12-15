@@ -47,6 +47,7 @@ from ...domain.bienes_inversion.regularizacion_parameters import (
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
 from ...domain.calculations.registry.form_codes import form_for_role, forms_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId, LegalRefId, SourceRefId
 from ...domain.calculations.registry.prorrata_regularizacion_bindings import (
     prorrata_definitive_percentage_source_casilla_id,
@@ -428,6 +429,7 @@ def build_bienes_inversion_regularizacion_advisory(
     regularizacion_year: int,
     prorrata_definitiva_by_identifier: Mapping[str, Decimal],
     parameters: BienesInversionRegularizacionParameters,
+    authority: GovernedFactSource,
 ) -> tuple[RegistroRegularizacionResult, CalculationSourceDiagnostic | None]:
     """Project the register and build the fallback advisory diagnostic.
 
@@ -456,6 +458,7 @@ def build_bienes_inversion_regularizacion_advisory(
             percentages keyed by record identifier (absent keys are pending).
         parameters: Registry-resolved LIVA art-107/109 figures for the filing
             context; the arithmetic below cannot run without them.
+        authority: Generation-pinned authority the Modelo 303 role is resolved through.
 
     Returns:
         ``(projection, diagnostic)`` where ``projection`` is a
@@ -472,7 +475,7 @@ def build_bienes_inversion_regularizacion_advisory(
     if in_window == 0:
         return projection, None
 
-    target = _target_binding_and_casilla(revision, modelo=form_for_role("iva.periodic"))
+    target = _target_binding_and_casilla(revision, modelo=form_for_role("iva.periodic", authority=authority))
     target_casilla_id = target[1] if target is not None else None
 
     message = tr(
@@ -506,6 +509,7 @@ def build_bienes_inversion_transmision_advisory(
     *,
     disposal_year: int,
     parameters: BienesInversionRegularizacionParameters,
+    authority: GovernedFactSource,
     cuota_devengada_entrega_by_identifier: Mapping[str, Decimal] | None = None,
 ) -> tuple[RegistroTransmisionesResult, CalculationSourceDiagnostic | None]:
     """Project the register's art-110 disposals and build the advisory diagnostic.
@@ -533,6 +537,7 @@ def build_bienes_inversion_transmision_advisory(
             regla 1ª uncapped for that good.
         parameters: Registry-resolved LIVA art-107/109 figures for the filing
             context; the arithmetic below cannot run without them.
+        authority: Generation-pinned authority the Modelo 303 role is resolved through.
 
     Returns:
         ``(projection, diagnostic)`` where ``projection`` is a
@@ -548,7 +553,7 @@ def build_bienes_inversion_transmision_advisory(
     if projection.computed_count == 0:
         return projection, None
 
-    target = _target_binding_and_casilla(revision, modelo=form_for_role("iva.periodic"))
+    target = _target_binding_and_casilla(revision, modelo=form_for_role("iva.periodic", authority=authority))
     target_casilla_id = target[1] if target is not None else None
 
     message = tr(

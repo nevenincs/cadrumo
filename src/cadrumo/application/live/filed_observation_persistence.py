@@ -38,6 +38,7 @@ from ...core.period import Period, PeriodKind
 from ...core.time.clock import madrid_wall_clock_to_utc
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.iva_compensation.carry_forward import iva_compensation_period_sort_key
 from ...domain.justificante.schema import Justificante
 from ...domain.modelos.filing_kind_evidence import (
@@ -207,6 +208,8 @@ def persist_filed_calculation_observation(
 def select_latest_filed_observations_in_history_order(
     observations: tuple[FiledObservationProtocol, ...],
 ) -> tuple[FiledObservationProtocol, ...]:
+    *,
+    authority: GovernedFactSource,
     """Return the latest observation per (modelo, year, period) in deterministic history order.
 
     "Latest" is by :func:`_filed_observation_rank` (an ALTA registration beats a
@@ -230,7 +233,7 @@ def select_latest_filed_observations_in_history_order(
             key=lambda item: (
                 item[0][0],
                 item[0][1],
-                _filed_observation_history_period_sort_key(item[0][0], item[0][2]),
+                _filed_observation_history_period_sort_key(item[0][0], item[0][2], authority=authority),
             ),
         )
     )
@@ -482,7 +485,7 @@ def persistiva_compensation_history_observations_strict(
 
     keys: list[str] = []
     history_repo = ports.iva_history_repository
-    for observation in select_latest_filed_observations_in_history_order(observations):
+    for observation in select_latest_filed_observations_in_history_order(observations, authority=operation):
         if not _is_active_filed_observation(observation):
             continue
         try:
@@ -507,6 +510,8 @@ def latest_declarations_by_period(
     """Return the latest period-bearing declaration row per period."""
     latest: dict[Period, FiledDeclarationProtocol] = {}
     for declaration in declarations:
+    *,
+    authority: GovernedFactSource,
         current = latest.get(declaration.period)
         if current is None:
             latest[declaration.period] = declaration
@@ -519,14 +524,16 @@ def latest_declarations_by_period(
         declaration
         for _period, declaration in sorted(
             latest.items(),
-            key=lambda item: _filed_observation_history_period_sort_key(item[1].modelo, item[0]),
+            key=lambda item: _filed_observation_history_period_sort_key(item[1].modelo, item[0], authority=authority),
         )
     )
 
 
-def _filed_observation_history_period_sort_key(modelo: str, period: Period) -> tuple[int, str]:
+def _filed_observation_history_period_sort_key(
+    modelo: str, period: Period, *, authority: GovernedFactSource
+) -> tuple[int, str]:
     """Use IVA filing order for Modelo 303 and historic numeric order elsewhere."""
-    if modelo == form_for_role("iva.periodic"):
+    if modelo == form_for_role("iva.periodic", authority=authority):
         return iva_compensation_period_sort_key(period)
     if period.is_quarterly:
         quarter_ordinal = period.quarter_ordinal

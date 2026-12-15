@@ -905,7 +905,7 @@ def _stated_prior_compensation_decision(
     """
     work_unit = preparation.work_unit
     owned = iva_wallet_owned_binding_ids_for_revision(
-        modelo_id=str(work_unit.modelo), revision_id=preparation.snapshot.revision.id
+        modelo_id=str(work_unit.modelo), revision_id=preparation.snapshot.revision.id, authority=ports.operation
     )
     stated = [binding_id for binding_id in owned if binding_id in value_attestations]
     if not stated:

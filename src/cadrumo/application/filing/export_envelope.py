@@ -121,6 +121,7 @@ class FilingEnvelopeRenderRequest(BaseModel):
             registry_snapshot=snapshot,
             layout=self.layout,
             producer_snapshot=self.producer_snapshot,
+            authority=require_governed_fact_authority(None, subject="filing envelope render request"),
         )
         return self
 

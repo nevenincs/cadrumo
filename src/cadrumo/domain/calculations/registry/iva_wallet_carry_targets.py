@@ -16,6 +16,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Final
 
 from .form_codes import form_for_role
+from .governed_fact_scope import GovernedFactSource
 from .ids import BindingId, RevisionId
 
 if TYPE_CHECKING:
@@ -43,25 +44,30 @@ def is_iva_wallet_owned_carry_target(
     modelo_id: str,
     revision_id: RevisionId,
     binding_id: str,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether one exact binding coordinate belongs to the wallet."""
     del revision_id  # the carry keeps its binding id in every edition that declares it
-    return modelo_id == form_for_role("iva.periodic") and binding_id == MODELO_303_IVA_COMPENSATION_BINDING_ID
+    return (
+        modelo_id == form_for_role("iva.periodic", authority=authority)
+        and binding_id == MODELO_303_IVA_COMPENSATION_BINDING_ID
+    )
 
 
 def iva_wallet_owned_binding_ids_for_revision(
     *,
     modelo_id: str,
     revision_id: RevisionId,
+    authority: GovernedFactSource,
 ) -> frozenset[BindingId]:
     """Return wallet-owned binding ids within one exact revision coordinate."""
     del revision_id  # the carry keeps its binding id in every edition that declares it
-    if modelo_id != form_for_role("iva.periodic"):
+    if modelo_id != form_for_role("iva.periodic", authority=authority):
         return frozenset[BindingId]()
     return frozenset((MODELO_303_IVA_COMPENSATION_BINDING_ID,))
 
 
-def revision_offers_iva_wallet(*, modelo_id: str, revision: ModeloRevision) -> bool:
+def revision_offers_iva_wallet(*, modelo_id: str, revision: ModeloRevision, authority: GovernedFactSource) -> bool:
     """Return whether ``revision`` declares a binding the iva-wallet decision owns.
 
     The answer follows the revision's own bindings: a revision that carries the
@@ -70,5 +76,5 @@ def revision_offers_iva_wallet(*, modelo_id: str, revision: ModeloRevision) -> b
 
     ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
     """
-    owned = iva_wallet_owned_binding_ids_for_revision(modelo_id=modelo_id, revision_id=revision.id)
+    owned = iva_wallet_owned_binding_ids_for_revision(modelo_id=modelo_id, revision_id=revision.id, authority=authority)
     return any(binding.id in owned for binding in revision.bindings)

@@ -784,6 +784,7 @@ def _resolve_cross_period_families(
                 excluded_binding_ids=iva_wallet_owned_binding_ids_for_revision(
                     modelo_id=snapshot.modelo.id,
                     revision_id=snapshot.revision.id,
+                    authority=ports.operation,
                 )
                 | held_sources_set_aside,
                 operation=ports.operation,

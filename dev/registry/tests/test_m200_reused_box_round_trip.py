@@ -165,7 +165,7 @@ def _schema_provider(operation: PinnedAuthorityOperation, period: Period) -> Reg
         _M200, filing_year=period.filing_year, period=period.registry_token, grade=RegistryAuthorityGrade.CALCULATION
     )
     return RegistrySchemaAccessor(
-        collections={_M200: collection_from_snapshot(snapshot)},
+        collections={_M200: collection_from_snapshot(snapshot, authority=operation)},
         subviews={_M200: subview_from_snapshot(snapshot)},
         snapshots={_M200: snapshot},
         sources=snapshot.sources,

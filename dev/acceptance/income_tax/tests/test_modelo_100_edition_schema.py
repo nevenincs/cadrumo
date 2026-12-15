@@ -186,6 +186,7 @@ def test_activity_figures_without_the_activity_key_refuse_by_that_box(
             draft=draft,
             payload=payload,
             schema_provider=provider,
+            authority=operation,
         )
 
     assert str(refused.value.translated_message).endswith("xml_value_required_missing")

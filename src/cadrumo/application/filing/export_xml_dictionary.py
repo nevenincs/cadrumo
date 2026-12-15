@@ -112,11 +112,11 @@ def _modelo100_render_exclusions(
 ) -> tuple[Mapping[str, str] | None, frozenset[str]]:
     declarations: Mapping[str, str] | None = (
         registry_modelo_100_xml_declarations(authority=authority)
-        if draft.modelo == form_for_role("renta.annual")
+        if draft.modelo == form_for_role("renta.annual", authority=authority)
         else None
     )
     unfiled_paths = frozenset[str]()
-    if draft.modelo == form_for_role("renta.annual"):
+    if draft.modelo == form_for_role("renta.annual", authority=authority):
         if declarations is None:
             raise FilingExportDesignIntegrityError(
                 "Modelo 100 XML declarations were not resolved",
@@ -142,6 +142,7 @@ def _write_xml_dictionary_entries(
     declarations: Mapping[str, str] | None,
     value_schema: XmlValueSchema,
     element_order: dict[str, tuple[str, ...]],
+    authority: GovernedFactSource,
     repeated_rows: tuple[XmlDictionaryRepeatedRows, ...] = (),
 ) -> None:
     boxes: dict[str, dict[str, str]] = {}
@@ -156,6 +157,7 @@ def _write_xml_dictionary_entries(
             dictionary_values=dictionary_values,
             declarations=declarations,
             value_schema=value_schema,
+            authority=authority,
         )
         if rendered is None or rendered == "":
             continue
@@ -189,8 +191,9 @@ def _finish_xml_dictionary_root(
     *,
     optional_element_paths: frozenset[str],
     value_schema: XmlValueSchema,
+    authority: GovernedFactSource,
 ) -> None:
-    if draft.modelo == form_for_role("renta.annual"):
+    if draft.modelo == form_for_role("renta.annual", authority=authority):
         _stamp_toma_datos_nif(root, draft)
         _stamp_individual_return_titular(root)
         prune_zero_only_xml_subtrees(root, optional_element_paths=optional_element_paths)
@@ -279,9 +282,16 @@ def render_xml_dictionary_layout(
         declarations=declarations,
         value_schema=value_schema,
         element_order=element_order,
+        authority=authority,
         repeated_rows=repeated_rows,
     )
-    _finish_xml_dictionary_root(root, draft, optional_element_paths=optional_element_paths, value_schema=value_schema)
+    _finish_xml_dictionary_root(
+        root,
+        draft,
+        optional_element_paths=optional_element_paths,
+        value_schema=value_schema,
+        authority=authority,
+    )
     _refuse_values_outside_xsd(root, layout, entries=entries, schema_provider=schema_provider)
     return _serialize_xml_dictionary(root)
 
@@ -364,6 +374,7 @@ def refuse_incomplete_xml_dictionary_payload(
     draft: ModeloDraft,
     payload: bytes,
     schema_provider: RegistrySchemaAccessor,
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse a filer's rendered declaration that omits what its official XSD requires.
 
@@ -372,6 +383,7 @@ def refuse_incomplete_xml_dictionary_payload(
         draft: The approved draft the file states.
         payload: The rendered bytes.
         schema_provider: Resolves the layout's dictionary and XSD sources.
+        authority: Generation-pinned authority the modelo role is resolved through.
 
     Raises:
         ModeloApplicationError: Required content is absent, or a family minimum the
@@ -389,7 +401,7 @@ def refuse_incomplete_xml_dictionary_payload(
             layout, revision=schema_provider.get_snapshot(draft.modelo).revision, schema_provider=schema_provider
         ),
     )
-    if draft.modelo == form_for_role("renta.annual"):
+    if draft.modelo == form_for_role("renta.annual", authority=authority):
         refuse_family_minimum_without_its_rows(document)
 
 
@@ -605,8 +617,9 @@ def _modelo100_sign_routed_value(
     *,
     draft: ModeloDraft,
     declarations: Mapping[str, str] | None,
+    authority: GovernedFactSource,
 ) -> object | None:
-    if draft.modelo != form_for_role("renta.annual"):
+    if draft.modelo != form_for_role("renta.annual", authority=authority):
         return raw
     if declarations is None:
         raise FilingExportDesignIntegrityError(
@@ -658,13 +671,14 @@ def _xml_dictionary_rendered_value(
     dictionary_values: Mapping[str, object],
     declarations: Mapping[str, str] | None,
     value_schema: XmlValueSchema,
+    authority: GovernedFactSource,
 ) -> str | None:
     raw = _xml_dictionary_raw_value(
         entry, casilla_values=casilla_values, headers=headers, dictionary_values=dictionary_values
     )
     if raw is None:
         return None
-    routed = _modelo100_sign_routed_value(entry, raw, draft=draft, declarations=declarations)
+    routed = _modelo100_sign_routed_value(entry, raw, draft=draft, declarations=declarations, authority=authority)
     if routed is None:
         return None
     rendered = format_xml_dictionary_value(entry.data_type, routed)
