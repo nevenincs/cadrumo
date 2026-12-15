@@ -16,7 +16,6 @@ formula under test.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -25,6 +24,7 @@ from typing import Any
 
 import pytest
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....core.aggregation import LedgerIncomeGrounding, LedgerWithholdingDerivation
@@ -113,7 +113,8 @@ def _invoice(
     retention_rate: str = "0.15",
     number: str = "F-2024-001",
     iva_category: IvaCategory | None = _DEFAULT_IVA_CATEGORY,
- authority: GovernedFactSource) -> Invoice:
+    authority: GovernedFactSource,
+) -> Invoice:
     rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(_YEAR, 1, 1), authority=authority)
     assert rate is not None
     line = InvoiceLine(
@@ -151,14 +152,16 @@ def _linked(
     *,
     cash: str = "1060.00",
     retention_rate: str = "0.15",
-     authority: GovernedFactSource, **invoice_kwargs: Any,
+    authority: GovernedFactSource,
+    **invoice_kwargs: Any,
 ) -> tuple[TransactionCatalogue, InvoiceCatalogue]:
     transaction = _transaction(cash=cash)
     invoice = _invoice(
         linked_transaction_ids=(transaction.transaction_id,),
         retention_rate=retention_rate,
         **invoice_kwargs,  # type: ignore[arg-type]
-    , authority=authority)
+        authority=authority,
+    )
     catalogue = link_invoice(
         TransactionCatalogue.from_transactions((transaction,)),
         transaction.transaction_id,
@@ -235,7 +238,8 @@ def test_a_declared_retencion_is_never_screened_by_the_rate_advisory(operation: 
         cash="1086.55",
         retention_amount="123.45",
         retention_rate="0.12345",
-    , authority=operation)
+        authority=operation,
+    )
 
     observations = aggregate_renta_income_ledger(
         transactions,

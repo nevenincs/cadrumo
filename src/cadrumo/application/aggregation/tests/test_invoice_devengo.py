@@ -11,7 +11,6 @@ boundary case the whole mechanism exists for.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -19,6 +18,7 @@ from typing import Any
 
 import pytest
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.invoice_legal_classification import require_invoice_operation_date_role
 from cadrumo.domain.invoices.enums import resolve_iva_rate_token
 
@@ -56,7 +56,7 @@ def _line(authority: GovernedFactSource) -> InvoiceLine:
     )
 
 
-def _invoice(authority: GovernedFactSource**overrides: Any) -> Invoice:
+def _invoice(authority: GovernedFactSource, **overrides: Any) -> Invoice:
     payload: dict[str, Any] = {
         "kind": InvoiceKind.ISSUED,
         "invoice_number": "2026/DEV-1",
@@ -89,7 +89,8 @@ def test_a_recorded_operation_date_takes_precedence_over_the_issue_date(operatio
         _invoice(
             operation_date=date(_YEAR, 3, 28),
             operation_date_role=require_invoice_operation_date_role("OPERATION_PERFORMED"),
-        , authority=operation),
+            authority=operation,
+        ),
     )
 
     assert devengo.devengo_date == date(_YEAR, 3, 28)
@@ -107,7 +108,8 @@ def test_a_pago_anticipado_collection_date_is_read_identically(operation: Govern
         _invoice(
             operation_date=date(_YEAR, 4, 1),
             operation_date_role=require_invoice_operation_date_role("ADVANCE_PAYMENT_RECEIVED"),
-        , authority=operation),
+            authority=operation,
+        ),
     )
 
     assert devengo.devengo_date == date(_YEAR, 4, 1)
@@ -125,7 +127,8 @@ def test_an_operation_performed_in_q1_and_invoiced_in_q2_is_attributed_to_q1(ope
         issued_at=date(_YEAR, 4, 15),
         operation_date=date(_YEAR, 3, 28),
         operation_date_role=require_invoice_operation_date_role("OPERATION_PERFORMED"),
-    , authority=operation)
+        authority=operation,
+    )
     q1 = Period.from_year_and_code(_YEAR, "1T")
     q2 = Period.from_year_and_code(_YEAR, "2T")
 
@@ -154,7 +157,8 @@ def test_proxy_advisory_names_only_the_records_resting_on_a_substitute(operation
         invoice_number="2026/DEV-DECLARED",
         operation_date=date(_YEAR, 3, 28),
         operation_date_role=require_invoice_operation_date_role("OPERATION_PERFORMED"),
-    , authority=operation)
+        authority=operation,
+    )
     proxied = _invoice(invoice_number="2026/DEV-PROXY", authority=operation)
 
     diagnostics = devengo_proxy_attribution_diagnostics(
@@ -176,7 +180,8 @@ def test_a_period_built_only_on_declared_dates_raises_no_advisory(operation: Gov
     declared = _invoice(
         operation_date=date(_YEAR, 3, 28),
         operation_date_role=require_invoice_operation_date_role("OPERATION_PERFORMED"),
-    , authority=operation)
+        authority=operation,
+    )
 
     assert (
         devengo_proxy_attribution_diagnostics(

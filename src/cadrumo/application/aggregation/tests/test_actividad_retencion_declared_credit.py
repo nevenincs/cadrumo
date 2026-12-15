@@ -20,7 +20,6 @@ which no single rate over the 3.000,00 combined base reproduces.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -28,6 +27,7 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....core.aggregation import LedgerWithholdingDerivation
@@ -128,7 +128,8 @@ def _issued_invoice(
     linked_transaction_ids: tuple[str, ...],
     retention_amount: Decimal | None,
     retention_rate: Decimal | None,
- authority: GovernedFactSource) -> Invoice:
+    authority: GovernedFactSource,
+) -> Invoice:
     rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(_YEAR, 1, 1), authority=authority)
     assert rate is not None
     line = InvoiceLine(
@@ -174,14 +175,16 @@ def declared_pair(authority: GovernedFactSource) -> tuple[TransactionCatalogue, 
             linked_transaction_ids=(profesional.transaction_id,),
             retention_amount=_PROFESIONAL_RETENCION,
             retention_rate=Decimal("0.15"),
-        , authority=authority),
+            authority=authority,
+        ),
         _issued_invoice(
             number="F-2026-002",
             base=_REDUCED_BASE,
             linked_transaction_ids=(reduced.transaction_id,),
             retention_amount=_REDUCED_RETENCION,
             retention_rate=Decimal("0.07"),
-        , authority=authority),
+            authority=authority,
+        ),
     )
     for invoice, transaction in zip(invoices, (profesional, reduced), strict=True):
         catalogue = link_invoice(catalogue, transaction.transaction_id, invoice.invoice_id)
@@ -341,7 +344,9 @@ def test_employment_and_non_activity_rows_never_reach_the_credit(operation: Gove
     assert reported == set()
 
 
-def test_the_unrouted_quantity_screen_is_silent_while_a_binding_draws_the_retencion(operation: GovernedFactSource) -> None:
+def test_the_unrouted_quantity_screen_is_silent_while_a_binding_draws_the_retencion(
+    operation: GovernedFactSource,
+) -> None:
     """The screen reports only a retención no binding draws.
 
     Silence here is not a property of the rows: strip the retención binding from

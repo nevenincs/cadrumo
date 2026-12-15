@@ -21,7 +21,6 @@ and no single rate over the 1.500,00 combined base reproduces 185,00.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -30,6 +29,7 @@ from pathlib import Path
 import pytest
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.tests.authored_editions import newest_authored_edition
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
@@ -168,7 +168,8 @@ def _issued_invoice(
     linked_transaction_id: str,
     retention_amount: Decimal,
     retention_rate: Decimal,
- authority: GovernedFactSource) -> Invoice:
+    authority: GovernedFactSource,
+) -> Invoice:
     rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), _ACTIVITY_DATE, authority=authority)
     assert rate is not None
     line = InvoiceLine(
@@ -202,7 +203,9 @@ def _issued_invoice(
     )
 
 
-def _declared_ledger(*extra: Transaction, authority: GovernedFactSource) -> tuple[TransactionCatalogue, InvoiceCatalogue]:
+def _declared_ledger(
+    *extra: Transaction, authority: GovernedFactSource
+) -> tuple[TransactionCatalogue, InvoiceCatalogue]:
     """Two issued invoices whose retención each invoice states, at 15 % and 7 %, plus ``extra`` rows."""
     profesional = _transaction(provider_id="cobro-15", cash=_PROFESIONAL_CASH)
     reduced = _transaction(provider_id="cobro-07", cash=_REDUCED_CASH)
@@ -213,14 +216,16 @@ def _declared_ledger(*extra: Transaction, authority: GovernedFactSource) -> tupl
             linked_transaction_id=profesional.transaction_id,
             retention_amount=_PROFESIONAL_RETENCION,
             retention_rate=Decimal("0.15"),
-        , authority=authority),
+            authority=authority,
+        ),
         _issued_invoice(
             number="F-002",
             base=_REDUCED_BASE,
             linked_transaction_id=reduced.transaction_id,
             retention_amount=_REDUCED_RETENCION,
             retention_rate=Decimal("0.07"),
-        , authority=authority),
+            authority=authority,
+        ),
     )
     catalogue = TransactionCatalogue.from_transactions((profesional, reduced, *extra))
     for invoice, transaction in zip(invoices, (profesional, reduced), strict=True):
@@ -454,7 +459,8 @@ def test_an_undeterminable_retencion_is_unresolved_never_zero(
     cash: Decimal,
     taxable_base: Decimal | None,
     iva_category: IvaCategory | None,
- operation: GovernedFactSource) -> None:
+    operation: GovernedFactSource,
+) -> None:
     """A row whose retención is unknown is reported as unresolved and adds nothing to 0599."""
     unknown = _transaction(
         provider_id=f"cobro-{label}",

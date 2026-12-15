@@ -9,13 +9,14 @@ what the resolver computes:
   base and cuota.
 * France publishes 20 and 10; Poland publishes 23 and 8.
 """
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
+
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ....core.money.rounding import round_to_cents
 from ....core.period import Period
@@ -84,7 +85,8 @@ def oss_detail_sections_invoice(
     supply_date: date | None = _SUPPLY,
     issued_at: date | None = None,
     kind: str | None = None,
- authority: GovernedFactSource) -> Invoice:
+    authority: GovernedFactSource,
+) -> Invoice:
     dated: dict[str, object] = (
         {}
         if supply_date is None
@@ -196,10 +198,18 @@ def oss_detail_sections_row(
 
 def _two_states_two_tiers(regime: Regime, authority: GovernedFactSource) -> tuple[Invoice, ...]:
     return (
-        oss_detail_sections_invoice(regime, "SYNTHETIC-1", country="PL", tier="reduced", base="50.00", cuota="4.00", authority=authority),
-        oss_detail_sections_invoice(regime, "SYNTHETIC-2", country="FR", tier="general", base="100.00", cuota="20.00", authority=authority),
-        oss_detail_sections_invoice(regime, "SYNTHETIC-3", country="PL", tier="general", base="100.00", cuota="23.00", authority=authority),
-        oss_detail_sections_invoice(regime, "SYNTHETIC-4", country="FR", tier="reduced", base="20.00", cuota="2.00", authority=authority),
+        oss_detail_sections_invoice(
+            regime, "SYNTHETIC-1", country="PL", tier="reduced", base="50.00", cuota="4.00", authority=authority
+        ),
+        oss_detail_sections_invoice(
+            regime, "SYNTHETIC-2", country="FR", tier="general", base="100.00", cuota="20.00", authority=authority
+        ),
+        oss_detail_sections_invoice(
+            regime, "SYNTHETIC-3", country="PL", tier="general", base="100.00", cuota="23.00", authority=authority
+        ),
+        oss_detail_sections_invoice(
+            regime, "SYNTHETIC-4", country="FR", tier="reduced", base="20.00", cuota="2.00", authority=authority
+        ),
     )
 
 
@@ -230,11 +240,23 @@ def test_lines_at_one_destination_and_rate_sum_into_one_row(
         regime,
         (
             oss_detail_sections_invoice(
-                regime, "SYNTHETIC-1", country="FR", tier="general", base="100.00", cuota="20.00"
-            , authority=operation),
+                regime,
+                "SYNTHETIC-1",
+                country="FR",
+                tier="general",
+                base="100.00",
+                cuota="20.00",
+                authority=operation,
+            ),
             oss_detail_sections_invoice(
-                regime, "SYNTHETIC-2", country="FR", tier="general", base="50.00", cuota="10.00"
-            , authority=operation),
+                regime,
+                "SYNTHETIC-2",
+                country="FR",
+                tier="general",
+                base="50.00",
+                cuota="10.00",
+                authority=operation,
+            ),
         ),
     )
 
@@ -282,11 +304,24 @@ def test_union_goods_stay_unrouted_because_the_invoice_has_no_state_of_dispatch(
         UNION,
         (
             oss_detail_sections_invoice(
-                UNION, "SYNTHETIC-1", country="FR", tier="general", base="100.00", cuota="20.00"
-            , authority=operation),
+                UNION,
+                "SYNTHETIC-1",
+                country="FR",
+                tier="general",
+                base="100.00",
+                cuota="20.00",
+                authority=operation,
+            ),
             oss_detail_sections_invoice(
-                UNION, "SYNTHETIC-2", country="FR", tier="general", base="100.00", cuota="20.00", kind=kind
-            , authority=operation),
+                UNION,
+                "SYNTHETIC-2",
+                country="FR",
+                tier="general",
+                base="100.00",
+                cuota="20.00",
+                kind=kind,
+                authority=operation,
+            ),
         ),
     )
 
@@ -300,8 +335,14 @@ def test_a_line_of_another_regime_stays_unrouted_on_this_revision(operation: Pin
         EXTERIOR,
         (
             oss_detail_sections_invoice(
-                IMPORT, "SYNTHETIC-1", country="FR", tier="general", base="100.00", cuota="20.00"
-            , authority=operation),
+                IMPORT,
+                "SYNTHETIC-1",
+                country="FR",
+                tier="general",
+                base="100.00",
+                cuota="20.00",
+                authority=operation,
+            ),
         ),
     )
 
@@ -317,8 +358,14 @@ def test_union_services_in_the_state_of_identification_are_refused(operation: Pi
             UNION,
             (
                 oss_detail_sections_invoice(
-                    UNION, "SYNTHETIC-1", country="ES", tier="general", base="100.00", cuota="21.00"
-                , authority=operation),
+                    UNION,
+                    "SYNTHETIC-1",
+                    country="ES",
+                    tier="general",
+                    base="100.00",
+                    cuota="21.00",
+                    authority=operation,
+                ),
             ),
         )
     assert refused.value.translated_message == "aggregation.oss_ioss.errors.detail_consumption_state_excluded"
@@ -333,8 +380,14 @@ def test_spain_is_an_ordinary_state_of_consumption_outside_the_union_scheme(
         regime,
         (
             oss_detail_sections_invoice(
-                regime, "SYNTHETIC-1", country="ES", tier="general", base="100.00", cuota="21.00"
-            , authority=operation),
+                regime,
+                "SYNTHETIC-1",
+                country="ES",
+                tier="general",
+                base="100.00",
+                cuota="21.00",
+                authority=operation,
+            ),
         ),
     )
 
@@ -368,7 +421,8 @@ def test_a_date_before_the_published_rates_refuses_a_figure_the_projection_does_
                     base="100.00",
                     cuota="19.60",
                     supply_date=uncovered,
-                , authority=operation),
+                    authority=operation,
+                ),
             ),
             period=regime.period(uncovered),
         )
@@ -394,7 +448,8 @@ def test_union_rows_either_side_of_a_rate_change_carry_their_own_percentage(
                 base="100.00",
                 cuota=str(before_cuota),
                 supply_date=change.last_day_before,
-            , authority=operation),
+                authority=operation,
+            ),
             oss_detail_sections_invoice(
                 UNION,
                 "SYNTHETIC-AFTER",
@@ -403,7 +458,8 @@ def test_union_rows_either_side_of_a_rate_change_carry_their_own_percentage(
                 base="200.00",
                 cuota=str(after_cuota),
                 supply_date=change.first_day_after,
-            , authority=operation),
+                authority=operation,
+            ),
         ),
         period=UNION.period(change.first_day_after),
     )
@@ -433,7 +489,8 @@ def test_union_refuses_an_issue_date_standing_in_for_the_devengo_across_a_rate_c
                     cuota=str(cuota),
                     supply_date=None,
                     issued_at=change.first_day_after,
-                , authority=operation),
+                    authority=operation,
+                ),
             ),
             period=UNION.period(change.first_day_after),
         )
@@ -461,7 +518,8 @@ def test_importacion_files_by_month_so_each_side_of_a_change_is_its_own_return(
                 cuota=str(cuota),
                 supply_date=None,
                 issued_at=change.first_day_after,
-            , authority=operation),
+                authority=operation,
+            ),
         ),
         period=IMPORT.period(change.first_day_after),
     )
@@ -494,7 +552,8 @@ def _distinct_rows(operation: PinnedAuthorityOperation, regime: Regime, count: i
             tier=tier,
             base="100.00",
             cuota=str(round_to_cents(pct)),
-        , authority=operation)
+            authority=operation,
+        )
         for index, (state, tier, pct) in enumerate(sorted(tiers)[:count], start=1)
     )
 
