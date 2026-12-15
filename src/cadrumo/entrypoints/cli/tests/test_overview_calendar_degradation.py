@@ -50,7 +50,8 @@ def test_live_events_loader_degrades_to_notice() -> None:
 
 
 def test_modelo_record_events_loader_degrades_to_notice() -> None:
-    events, notice = local_modelo_record_calendar_events("bogus-bucket", _RANGE)
+    with bundled_indexed_authority().operation() as operation:
+        events, notice = local_modelo_record_calendar_events("bogus-bucket", _RANGE, operation=operation)
     assert events == ()
     assert notice is not None
     assert notice.severity is NoticeSeverity.WARNING

@@ -2666,6 +2666,7 @@ def _edit(work: Any, definition_id: str, document: dict[str, Any], *, operation_
         profile_id=UUID(work.work_unit.bucket_id),
         subject_ref=work.work_unit_id,
         input_json=json.dumps(document),
+        authority=work.operation,
     )
     identity = OperationIdentity(operation_id=operation_id, definition_id=definition_id, subject_ref=work.work_unit_id)
     executor = _registry().lookup(definition_id).executor_factory.create()
@@ -3323,7 +3324,7 @@ def _confirm_correction_receipt(work: Any, filing_record_id: str) -> None:
 
     unit = work.work_unit
     ports = build_filing_action_ports(bucket_id=unit.bucket_id, operation=work.operation)
-    record = ports.filing_repository.load().get(filing_record_id)
+    record = ports.filing_repository.load(operation=work.operation).get(filing_record_id)
     if record is None:
         raise SystemExit("the pending correction has no saved filing")
     revision = ports.calculation_repository.load(operation=work.operation).get(record.calculation_revision_id)
