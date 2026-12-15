@@ -44,7 +44,7 @@ def test_populated_scenario_exports_both_parties_and_excludes_below_threshold(re
             export_draft(
                 draft.model_copy(update={"status": ModeloDraftStatus.APROBADO}),
                 payload_consumer=sink,
-                producer_snapshot=scenario.producer_snapshot(),
+                producer_snapshot=scenario.producer_snapshot(operation),
                 schema_provider=provider,
                 operation=operation,
             )

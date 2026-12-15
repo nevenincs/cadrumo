@@ -814,8 +814,9 @@ def _render_scenario_payload(scenario, *, registry_root, authority, period) -> t
             filing_year=period.filing_year,
             period=period,
         )
+        pinned = pinned_operation_for_tests()
         draft = build_draft(
-            operation=pinned_operation_for_tests(),
+            operation=pinned,
             modelo="200",
             period=period,
             profile=ModeloOperatorProfile(tax_id=SYNTHETIC_TAX_ID, display_name="Modelo 200 projection pages"),
@@ -823,14 +824,14 @@ def _render_scenario_payload(scenario, *, registry_root, authority, period) -> t
             schema_provider=provider,
         ).model_copy(update={"status": ModeloDraftStatus.APROBADO})
         sink = _ScenarioPayloadSink()
-        producer_snapshot = scenario.producer_snapshot()
+        producer_snapshot = scenario.producer_snapshot(pinned)
         with bundled_indexed_authority().operation() as operation:
             export_draft(
                 draft,
                 payload_consumer=sink,
                 producer_snapshot=producer_snapshot,
                 prior_domiciliation_election=scenario.prior_domiciliation_election,
-                product_software_identity=scenario.product_software_identity_factory(),
+                product_software_identity=scenario.product_software_identity_factory(pinned),
                 schema_provider=provider,
                 operation=operation,
             )

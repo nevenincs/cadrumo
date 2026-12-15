@@ -141,9 +141,12 @@ def test_the_retired_below_floor_period_still_refuses() -> None:
 
 
 def test_modelo296_scenario_supplies_every_required_detail_family() -> None:
-    with modelo_fact_scope(bundled_path("registry", "aeat", "modelos", "296")):
+    with (
+        modelo_fact_scope(bundled_path("registry", "aeat", "modelos", "296")),
+        bundled_indexed_authority().operation() as operation,
+    ):
         scenario = edition_export_scenarios("296")[revision_covering("296", filing_year_envelope().horizon - 1).id]
-        profile = scenario.producer_snapshot().model_profile
+        profile = scenario.producer_snapshot(operation).model_profile
     assert isinstance(profile, Modelo296ProfileFacts)
     assert profile.ejercicio == str(scenario.period.filing_year)
     assert len(profile.perceptor_rows) == 1
@@ -153,12 +156,15 @@ def test_modelo296_scenario_supplies_every_required_detail_family() -> None:
 
 
 @pytest.mark.parametrize("modelo_id", tuple(_CORPORATE_SCENARIO_BUILDERS))
-def test_corporate_scenario_defers_software_identity_until_candidate_fact_scope(modelo_id: str) -> None:
+def test_corporate_scenario_builds_software_identity_from_the_rendering_operation(modelo_id: str) -> None:
     scenario = _CORPORATE_SCENARIO_BUILDERS[modelo_id](_open_ended_edition_period(modelo_id))
     assert scenario.product_software_identity_factory is not None
-    with modelo_fact_scope(bundled_path("registry", "aeat", "modelos", modelo_id)):
-        software = scenario.product_software_identity_factory()
-        profile = scenario.producer_snapshot().model_profile
+    with (
+        modelo_fact_scope(bundled_path("registry", "aeat", "modelos", modelo_id)),
+        bundled_indexed_authority().operation() as operation,
+    ):
+        software = scenario.product_software_identity_factory(operation)
+        profile = scenario.producer_snapshot(operation).model_profile
     assert software.program_identifier == f"C{modelo_id}"
     if modelo_id == "222":
         assert isinstance(profile, Modelo222ProfileFacts)
@@ -342,8 +348,8 @@ def test_m303_scenario_carries_the_lorca_reduction_exactly_when_the_official_ord
     granted = _annual_orden_grants_lorca(scenario.period.filing_year)
     if granted is None:
         pytest.fail(f"the corpus holds no single annual Orden for edition {revision_id}; list it as undecidable")
-    with bundled_indexed_authority().operation():
-        facts = scenario.producer_snapshot().m303_filing_facts
+    with bundled_indexed_authority().operation() as operation:
+        facts = scenario.producer_snapshot(operation).m303_filing_facts
         assert facts is not None
         carried = facts.regimen_simplificado.regimen_snapshot.orden.lorca_reduction is not None
     assert carried is granted
@@ -354,7 +360,7 @@ def test_m303_scenario_evidences_no_lorca_relief_and_missing_evidence_still_refu
     """Synthetic non-Lorca activities render, while missing required evidence still fails."""
     scenario = edition_export_scenarios("303")[revision_id]
     with bundled_indexed_authority().operation() as operation:
-        facts = scenario.producer_snapshot().m303_filing_facts
+        facts = scenario.producer_snapshot(operation).m303_filing_facts
         assert facts is not None
         evidence = facts.regimen_simplificado
         assert evidence.regimen_snapshot.orden.lorca_reduction is not None

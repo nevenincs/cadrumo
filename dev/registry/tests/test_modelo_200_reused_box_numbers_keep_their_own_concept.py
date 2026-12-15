@@ -435,9 +435,9 @@ def rendered_edition(request: pytest.FixtureRequest):
                 export_draft(
                     draft,
                     payload_consumer=sink,
-                    producer_snapshot=scenario.producer_snapshot(),
+                    producer_snapshot=scenario.producer_snapshot(operation),
                     prior_domiciliation_election=scenario.prior_domiciliation_election,
-                    product_software_identity=identity(),
+                    product_software_identity=identity(operation),
                     schema_provider=provider,
                     operation=operation,
                 )
@@ -738,9 +738,9 @@ def test_entity_flags_and_tax_adjustments_export_independently(filing_year: int,
             export_draft(
                 draft,
                 payload_consumer=sink,
-                producer_snapshot=scenario.producer_snapshot(),
+                producer_snapshot=scenario.producer_snapshot(operation),
                 prior_domiciliation_election=scenario.prior_domiciliation_election,
-                product_software_identity=identity(),
+                product_software_identity=identity(operation),
                 schema_provider=provider,
                 operation=operation,
             )
@@ -787,9 +787,9 @@ def _export(
         export_draft(
             draft,
             payload_consumer=sink,
-            producer_snapshot=scenario.producer_snapshot(),
+            producer_snapshot=scenario.producer_snapshot(operation),
             prior_domiciliation_election=scenario.prior_domiciliation_election,
-            product_software_identity=identity(),
+            product_software_identity=identity(operation),
             schema_provider=provider,
             operation=operation,
         )
@@ -984,9 +984,9 @@ def _reused_box_renderer(
             export_draft(
                 draft,
                 payload_consumer=sink,
-                producer_snapshot=scenario.producer_snapshot(),
+                producer_snapshot=scenario.producer_snapshot(operation),
                 prior_domiciliation_election=scenario.prior_domiciliation_election,
-                product_software_identity=identity(),
+                product_software_identity=identity(operation),
                 schema_provider=provider,
                 operation=operation,
             )

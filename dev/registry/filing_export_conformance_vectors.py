@@ -360,21 +360,23 @@ class PinnedConformanceVectorBuilder:
         """Construct and review public inputs under the selected candidate facts."""
         modelo_id = str(evidence.coordinate.modelo)
         scenario = _conformance_scenario(modelo_id, evidence.period)
-        producer_snapshot = scenario.producer_snapshot()
-        subject_name = producer_snapshot.taxpayer_identity.full_name
-        if subject_name is None:
-            raise RegistryValidationError("public conformance requires explicit subject identity")
         schema_provider = schema_provider_from_authority(
             authority,
             filing_year=evidence.filing_year,
             period=evidence.period,
             modelos=(modelo_id,),
         )
-        # The render contract requires an APPROVED draft, so the vector runs the
-        # canonical review path rather than stamping the status by hand. Every
-        # catalogue and fingerprint is supplied explicitly so no bucket-scoped
-        # secure repository is opened for a public mechanism proof.
+        # The producer snapshot, the draft, its review and the software identity
+        # all read one pinned operation, so the vector never mixes generations.
         with bundled_indexed_authority().operation() as operation:
+            producer_snapshot = scenario.producer_snapshot(operation)
+            subject_name = producer_snapshot.taxpayer_identity.full_name
+            if subject_name is None:
+                raise RegistryValidationError("public conformance requires explicit subject identity")
+            # The render contract requires an APPROVED draft, so the vector runs the
+            # canonical review path rather than stamping the status by hand. Every
+            # catalogue and fingerprint is supplied explicitly so no bucket-scoped
+            # secure repository is opened for a public mechanism proof.
             draft = build_draft(
                 operation=operation,
                 modelo=modelo_id,
@@ -394,7 +396,10 @@ class PinnedConformanceVectorBuilder:
                 profile_activity_fingerprint=_EMPTY_STATE_FINGERPRINT,
                 category_profiles={},
             )
-        software_identity_factory = scenario.product_software_identity_factory
+            software_identity_factory = scenario.product_software_identity_factory
+            product_software_identity = (
+                None if software_identity_factory is None else software_identity_factory(operation)
+            )
         return FilingExportConformanceRenderInputs(
             coordinate=evidence.coordinate,
             filing_year=evidence.filing_year,
@@ -402,7 +407,7 @@ class PinnedConformanceVectorBuilder:
             draft=approved,
             producer_snapshot=producer_snapshot,
             prior_domiciliation_election=scenario.prior_domiciliation_election,
-            product_software_identity=None if software_identity_factory is None else software_identity_factory(),
+            product_software_identity=product_software_identity,
         )
 
 

@@ -171,9 +171,9 @@ def _render(
             export_draft(
                 draft,
                 payload_consumer=sink,
-                producer_snapshot=scenario.producer_snapshot(),
+                producer_snapshot=scenario.producer_snapshot(operation),
                 prior_domiciliation_election=scenario.prior_domiciliation_election,
-                product_software_identity=identity_factory(),
+                product_software_identity=identity_factory(operation),
                 schema_provider=provider,
                 operation=operation,
             )

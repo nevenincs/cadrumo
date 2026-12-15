@@ -411,9 +411,9 @@ def test_modelo_200_first_reduced_rate_edition_calculates_and_exports_its_oracle
             export_draft(
                 draft,
                 payload_consumer=sink,
-                producer_snapshot=export_scenario.producer_snapshot(),
+                producer_snapshot=export_scenario.producer_snapshot(operation),
                 prior_domiciliation_election=export_scenario.prior_domiciliation_election,
-                product_software_identity=identity_factory(),
+                product_software_identity=identity_factory(operation),
                 schema_provider=provider,
                 operation=operation,
             )
