@@ -14,11 +14,12 @@ from ....modelos.calculation_revision import CalculationRevision
 from ....modelos.ledger_filing_snapshot import LedgerEvidenceRow
 from ....modelos.perceptor_clave_scope import ClaveScopeToken
 from ....prorrata_register.register import ProrrataActivityRow
-from ....transactions.m210_income_classification import M210IncomeClassification
+from ....transactions.m210_income_classification import M210IncomeClassification, default_m210_payer_mode
 from ..authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ..detail_record_bindings import AtributionMemberObservation
 from ..errors import RegistryValidationError
 from ..form_codes import require_form_fit, require_form_width, resolve_form_codes
+from ..governed_fact_boundary import GovernedFactValidated
 from ..withholding_bindings import WithholdingObservation
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -40,6 +41,25 @@ def _refused_field(model: type[BaseModel], field: str, value: object) -> bool:
         model.model_validate({field: value})
     except ValidationError as exc:
         return any(error["loc"][0] == field for error in exc.errors())
+    return False
+
+
+def _refused_by_width(
+    model: type[BaseModel],
+    key: str,
+    field: str,
+    value: object,
+    *,
+    authority: PinnedAuthorityOperation,
+    **others: object,
+) -> bool:
+    """Return whether the model's governed-fact validation refuses ``value`` for not having the width ``key`` declares."""
+    instance = model.model_construct(None, **{field: value}, **others)
+    assert isinstance(instance, GovernedFactValidated)
+    try:
+        instance.validate_governed_facts(authority)
+    except CoreValidationError as exc:
+        return key in str(exc)
     return False
 
 
@@ -65,8 +85,6 @@ def test_a_value_longer_than_the_declared_field_is_refused(_pinned_authority: Pi
         (AtributionMemberObservation, "codigo_provincia", "m184.row.provincia_digits"),
         (WithholdingObservation, "subclave", "withholding.subclave_max"),
         (WithholdingObservation, "codigo_emisor", "withholding.codigo_emisor_max"),
-        (M210IncomeClassification, "official_tipo_renta_code", "m210.tipo_renta_digits"),
-        (LedgerEvidenceRow, "m210_official_tipo_renta_code", "m210.tipo_renta_digits"),
     ],
 )
 def test_a_binding_row_refuses_a_code_past_the_declared_width(
@@ -78,6 +96,35 @@ def test_a_binding_row_refuses_a_code_past_the_declared_width(
     limit = _declared(key, authority=_pinned_authority)
     assert not _refused_field(model, field, "1" * limit)
     assert _refused_field(model, field, "1" * (limit + 1))
+
+
+def _rest_of_governed_row(model: type[BaseModel], authority: PinnedAuthorityOperation) -> dict[str, object]:
+    """Return the other attributes ``model``'s governed-fact validation reads once the code's width is accepted."""
+    if model is M210IncomeClassification:
+        return {"payer_mode": default_m210_payer_mode(authority=authority)}
+    if model is CalculationRevision:
+        return {"filing_instance_evidence": None, "ledger_filing_evidence": None, "rendering_snapshot": None}
+    return {}
+
+
+@pytest.mark.parametrize(
+    ("model", "field"),
+    [
+        (M210IncomeClassification, "official_tipo_renta_code"),
+        (LedgerEvidenceRow, "m210_official_tipo_renta_code"),
+        (CalculationRevision, "m210_official_tipo_renta_code"),
+    ],
+)
+def test_a_governed_row_refuses_a_tipo_renta_past_the_declared_width(
+    model: type[BaseModel],
+    field: str,
+    _pinned_authority: PinnedAuthorityOperation,
+) -> None:
+    key = "m210.tipo_renta_digits"
+    limit = _declared(key, authority=_pinned_authority)
+    rest = _rest_of_governed_row(model, _pinned_authority)
+    assert not _refused_by_width(model, key, field, "1" * limit, authority=_pinned_authority, **rest)
+    assert _refused_by_width(model, key, field, "1" * (limit + 1), authority=_pinned_authority, **rest)
 
 
 def test_an_ascendant_past_the_declared_descendant_count_is_refused(
@@ -114,14 +161,17 @@ def test_a_perceptor_scope_subclave_of_another_width_is_refused(_pinned_authorit
 
 
 def test_a_prorrata_cnae_of_another_width_is_refused(_pinned_authority: PinnedAuthorityOperation) -> None:
-    widths = resolve_form_codes("form-row-codes", authority=_pinned_authority).codes("m303.prorrata.cnae_digits")
+    key = "m303.prorrata.cnae_digits"
+    widths = resolve_form_codes("form-row-codes", authority=_pinned_authority).codes(key)
     for width in widths:
-        assert not _refused_field(ProrrataActivityRow, "cnae_code", "1" * int(width))
-    assert _refused_field(ProrrataActivityRow, "cnae_code", "1" * (max(int(width) for width in widths) + 1))
-
-
-def test_a_calculation_revision_refuses_a_tipo_renta_past_the_declared_width(
-    _pinned_authority: PinnedAuthorityOperation,
-) -> None:
-    limit = _declared("m210.tipo_renta_digits", authority=_pinned_authority)
-    assert _refused_field(CalculationRevision, "m210_official_tipo_renta_code", "1" * (limit + 1))
+        assert not _refused_by_width(
+            ProrrataActivityRow, key, "cnae_code", "1" * int(width), authority=_pinned_authority, slot=1
+        )
+    assert _refused_by_width(
+        ProrrataActivityRow,
+        key,
+        "cnae_code",
+        "1" * (max(int(width) for width in widths) + 1),
+        authority=_pinned_authority,
+        slot=1,
+    )
