@@ -598,9 +598,9 @@ class ProfileRecordStore:
             raise ProfileRecordConflictError("bucket event history changed before the profile record command committed")
         payload_bytes: bytes
         if writer.authority is not None:
-            from ...adapters.persistence.storage.envelope.governed_fact_codec import encode_governed_json
+            from ...domain.calculations.registry.governed_fact_boundary import dump_governed_model_json
 
-            payload_bytes = encode_governed_json(record, authority=writer.authority)
+            payload_bytes = dump_governed_model_json(record, authority=writer.authority).encode(UTF_8_ENCODING)
         else:
             payload_bytes = record.model_dump_json().encode(UTF_8_ENCODING)
         record_write = SecureObjectWrite(
@@ -676,10 +676,10 @@ def _decode_profile_record(
     """
     try:
         if authority is not None:
-            from ...adapters.persistence.storage.envelope.governed_fact_codec import decode_governed_json
+            from ...domain.calculations.registry.governed_fact_boundary import load_governed_model_json
             from ...domain.user_profile.values import profile_context_extra
 
-            return decode_governed_json(
+            return load_governed_model_json(
                 UserProfileRecord,
                 loaded.payload,
                 authority=authority,
