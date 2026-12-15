@@ -21,10 +21,17 @@ import {
   type ProfileSection,
   type UserProfile,
 } from "../../shell/userProfile";
-import { RequiredMark, Unset } from "./ProfileMarks";
+import { Missing, RequiredMark, Unset } from "./ProfileMarks";
 
 /** The status groups, in the order the page shows them. */
 export const STATUS_GROUPS = ["required", "unset", "filled"] as const;
+
+/** A detail's or an entry's line. The start edge is always reserved, so a
+ * value going missing or being filled in tints it without moving anything. */
+const rowFrame =
+  "group/row flex gap-3 rounded-md border-l-2 border-transparent px-2 outline-none hover:bg-accent focus-visible:bg-selected focus-visible:ring-2 focus-visible:ring-ring";
+/** What a required detail with no value adds to its line. */
+const missingTone = "rounded-l-none border-l-warning bg-warning/10";
 
 /**
  * The profile's details as the page shows them: grouped by section, by
@@ -92,6 +99,10 @@ export function ProfileDetails({
       onFocus: () => onActive(id),
     };
   };
+  /** A double-click edits; it does not also select the words under it. */
+  const keepSelection = (event: ReactMouseEvent<HTMLElement>) => {
+    if (event.detail > 1) event.preventDefault();
+  };
   const renderRow = (row: Row, prefix?: string) => {
     const { field } = row;
     const change = incoming.get(field.path);
@@ -113,6 +124,8 @@ export function ProfileDetails({
               : t("desktop.profile.not_set"),
         )}
         aria-keyshortcuts="Enter"
+        data-state={row.state}
+        onMouseDown={keepSelection}
         onDoubleClick={() => {
           if (writable) onEditRow(row);
         }}
@@ -123,16 +136,18 @@ export function ProfileDetails({
           onMenu({ x: event.clientX, y: event.clientY });
         }}
         className={cn(
-          "group/row relative flex min-h-control-xs cursor-default items-start gap-3 rounded-md px-2 py-0.5 break-inside-avoid outline-none",
-          "hover:bg-accent focus-visible:bg-selected focus-visible:ring-2 focus-visible:ring-ring",
-          change && "my-1 rounded-l-none border-l-2 border-foreground",
+          rowFrame,
+          "relative min-h-control-xs items-start py-0.5 break-inside-avoid",
+          writable && "cursor-pointer",
+          row.state === "required" && missingTone,
+          change && "my-1 rounded-l-none border-l-foreground",
         )}
       >
         <span
           data-part="label"
           className={cn(
             "min-w-0 shrink-0 basis-2/5 pt-px text-muted-foreground",
-            row.state === "required" && "font-medium text-foreground",
+            row.state === "required" && "text-foreground",
           )}
         >
           {prefix && (
@@ -156,9 +171,7 @@ export function ProfileDetails({
                 )}
               </>
             ) : row.state === "required" ? (
-              <span className="font-medium text-foreground italic">
-                {t("desktop.profile.missing")}
-              </span>
+              <Missing />
             ) : (
               <Unset />
             )}
@@ -189,9 +202,12 @@ export function ProfileDetails({
           disabled={!writable}
           aria-label={t("desktop.profile.edit_field", { field: field.label })}
           onClick={() => onEditRow(row)}
+          onDoubleClick={(event) => event.stopPropagation()}
           className={cn(
-            "flex size-control-xs shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground opacity-0 hover:bg-selected hover:text-foreground disabled:cursor-default",
-            "group-hover/row:opacity-100 group-focus-visible/row:opacity-100",
+            "flex size-control-xs shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-selected hover:text-foreground disabled:cursor-default",
+            row.state === "required" && writable
+              ? "text-foreground"
+              : "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100",
           )}
         >
           <Icon name="edit" size="xs" />
@@ -205,6 +221,7 @@ export function ProfileDetails({
     title,
     required,
     meta,
+    alert,
     extra,
     children,
     sectionKey,
@@ -213,6 +230,8 @@ export function ProfileDetails({
     title: string;
     required?: boolean;
     meta?: string;
+    /** Something the section asks for is still missing. */
+    alert?: boolean;
     extra?: ReactNode;
     children: ReactNode;
     sectionKey?: string;
@@ -247,7 +266,15 @@ export function ProfileDetails({
           </h3>
           {extra}
           {meta && (
-            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+            <span
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1 text-xs tabular-nums",
+                alert ? "font-medium text-foreground" : "text-muted-foreground",
+              )}
+            >
+              {alert && (
+                <Icon name="alert" size="xs" className="text-warning" />
+              )}
               {meta}
             </span>
           )}
@@ -306,6 +333,7 @@ export function ProfileDetails({
       sectionKey: section.key,
       title: section.title,
       meta: sectionMeta(section),
+      alert: sectionCounts(section, missing).missing > 0,
       extra: (
         <Button
           size="xs"
@@ -332,6 +360,8 @@ export function ProfileDetails({
                     {...navProps(id, "row", section.key)}
                     aria-label={`${index + 1}. ${(lead && shownValue(lead)) || t("desktop.profile.not_set")}`}
                     aria-keyshortcuts="Enter Delete"
+                    data-state={needs.length > 0 ? "required" : undefined}
+                    onMouseDown={keepSelection}
                     onDoubleClick={() => {
                       if (writable) onEditEntry(section, entry);
                     }}
@@ -341,7 +371,12 @@ export function ProfileDetails({
                       onActive(id);
                       onMenu({ x: event.clientX, y: event.clientY });
                     }}
-                    className="group/row flex items-center gap-3 rounded-md px-2 py-1 outline-none hover:bg-accent focus-visible:bg-selected focus-visible:ring-2 focus-visible:ring-ring"
+                    className={cn(
+                      rowFrame,
+                      "items-center py-1",
+                      writable && "cursor-pointer",
+                      needs.length > 0 && missingTone,
+                    )}
                   >
                     <span className="w-5 shrink-0 text-right text-xs text-faint tabular-nums">
                       {index + 1}
@@ -365,19 +400,28 @@ export function ProfileDetails({
                         ) || "–"}
                       </span>
                       {needs.length > 0 && (
-                        <span className="block text-sm font-medium text-foreground italic">
-                          {labelled(
-                            t,
-                            t("desktop.profile.missing"),
-                            listed(
+                        <span className="block text-sm">
+                          <Missing>
+                            {labelled(
                               t,
-                              needs.map((field) => field.label),
-                            ),
-                          )}
+                              t("desktop.profile.missing"),
+                              listed(
+                                t,
+                                needs.map((field) => field.label),
+                              ),
+                            )}
+                          </Missing>
                         </span>
                       )}
                     </span>
-                    <span className="flex shrink-0 gap-0.5 opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100">
+                    <span
+                      onDoubleClick={(event) => event.stopPropagation()}
+                      className={cn(
+                        "flex shrink-0 gap-0.5",
+                        !(needs.length > 0 && writable) &&
+                          "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100",
+                      )}
+                    >
                       <IconButton
                         size="xs"
                         variant="ghost"
@@ -439,6 +483,7 @@ export function ProfileDetails({
         title: section.title,
         required: requiredSection(section),
         meta: sectionMeta(section),
+        alert: sectionCounts(section, missing).missing > 0,
         children: detailList(rows),
       });
     });
@@ -452,6 +497,7 @@ export function ProfileDetails({
           title: t(`desktop.profile.view.status_${state}`),
           required: state === "required",
           meta: String(rows.length),
+          alert: state === "required",
           children: detailList(rows, true),
         });
       }),
