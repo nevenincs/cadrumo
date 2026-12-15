@@ -378,7 +378,8 @@ def test_a_category_the_catalogue_names_a_service_derives_services() -> None:
     Discovered from the catalogue rather than listed, so a member added later is
     covered without editing this file.
     """
-    category_catalogue = resolve_iva_category_catalogue(effective_date=_ON_DATE)
+    with bundled_indexed_authority().operation() as operation:
+        category_catalogue = resolve_iva_category_catalogue(effective_date=_ON_DATE, authority=operation)
     service_named = tuple(category for category in category_catalogue.all_categories if "service" in category.value)
     assert service_named, "the catalogue names no service member, so this case cannot discriminate"
 
@@ -416,7 +417,8 @@ def test_no_shipped_category_is_grounded_in_articles_that_disagree() -> None:
     operator can be asked about. Stated as a property so it keeps holding as
     articles and members are added.
     """
-    category_catalogue = resolve_iva_category_catalogue(effective_date=_ON_DATE)
+    with bundled_indexed_authority().operation() as operation:
+        category_catalogue = resolve_iva_category_catalogue(effective_date=_ON_DATE, authority=operation)
     for category in category_catalogue.all_categories:
         derivation = supply_nature_implied_by_category(category, catalogue=_CITATION_CATALOGUE)
         assert derivation.outcome is not SupplyNatureDerivationOutcome.CONTRADICTED, (

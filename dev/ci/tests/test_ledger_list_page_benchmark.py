@@ -150,7 +150,7 @@ def _read_page(
     )
     return LedgerListProjection(
         profile_id=request.profile_id,
-        items=tuple(ledger_list_row(item.transaction) for item in page.results),
+        items=tuple(ledger_list_row(item.transaction, operation=operation) for item in page.results),
         next_cursor=(
             None
             if page.next_after is None

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 import pytest
@@ -23,7 +24,7 @@ _DESCENDANTS = "renta_family.descendiente"
 _ASCENDANTS = "renta_family.ascendiente"
 
 
-def _owners() -> Any:
+def _owners() -> Mapping[str, RowLimitOwner]:
     return row_limit_owners(authority=require_governed_fact_authority(None, subject="household row owner tests"))
 
 

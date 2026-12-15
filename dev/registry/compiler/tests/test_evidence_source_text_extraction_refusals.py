@@ -9,6 +9,7 @@ type and message.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import NoReturn
 
 import pytest
 
@@ -44,7 +45,7 @@ def test_unrelated_xlsx_reader_failure_propagates_with_its_own_type_and_message(
     source = tmp_path / "record-design.xlsx"
     source.write_text("unread", encoding="utf-8")
 
-    def broken_open(path: str) -> object:
+    def broken_open(path: str) -> NoReturn:
         del path
         raise _UnrelatedReaderError("openpyxl worksheet helper was removed")
 
@@ -70,12 +71,12 @@ def test_unrelated_pdf_reader_failure_propagates_with_its_own_type_and_message(t
     source = tmp_path / "manual.pdf"
     source.write_text("unread", encoding="utf-8")
 
-    def broken_open(path: str) -> object:
+    def broken_open(path: str) -> NoReturn:
         del path
         raise _UnrelatedReaderError("pdfium text-page helper was removed")
 
     with pytest.raises(_UnrelatedReaderError) as caught:
-        extract_pdf_text_impl(str(source), open_document=broken_open)  # ty: ignore[invalid-argument-type]
+        extract_pdf_text_impl(str(source), open_document=broken_open)
 
     assert str(caught.value) == "pdfium text-page helper was removed"
     assert "could not extract text from manual PDF" not in str(caught.value)

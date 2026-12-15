@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import io
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -42,6 +43,9 @@ from ..pagefind_inject import inject_records
 from ..site_chrome import site_chrome
 from .http_serve_support import serve_directory
 from .test_palette_ranking import approved_concept_records
+
+if TYPE_CHECKING:
+    from pagefind.index import PagefindIndex
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
 
@@ -122,8 +126,8 @@ def test_search_page_renders_the_tier_ladder(tmp_path: Path) -> None:
 
     materialised = approved_concept_records()
 
-    async def inject(index: object) -> None:
-        await inject_records(index, materialised, {})  # type: ignore[arg-type]  # reason: pagefind index is dynamically typed
+    async def inject(index: PagefindIndex) -> None:
+        await inject_records(index, materialised, {})
 
     build_search_index(build, inject=inject)
 

@@ -90,8 +90,8 @@ def _stated(casillas: tuple[tuple[str, str], ...] = (), roles: tuple[tuple[str, 
 
 
 def _mismatches(value: ExpectedValue, payload: bytes, unchecked: tuple[str, ...] = ()) -> list[str]:
-    casillas = edition_identities(_MODELO, _year(), _PERIOD)
     with bundled_indexed_authority().operation() as operation:
+        casillas = edition_identities(_MODELO, _year(), _PERIOD, authority=operation)
         parsed = read_fields(_layout(), payload, modelo=_MODELO, year=_year(), period=_PERIOD, operation=operation)
     return readback_mismatches([value], casillas, unchecked, parsed)
 
@@ -124,7 +124,8 @@ def test_a_casilla_the_design_does_not_carry_is_not_reported() -> None:
 
 
 def test_a_role_resolved_to_a_carried_casilla_is_compared_in_the_edition() -> None:
-    casillas = edition_identities(_MODELO, _year(), _PERIOD)
+    with bundled_indexed_authority().operation() as operation:
+        casillas = edition_identities(_MODELO, _year(), _PERIOD, authority=operation)
     carried = set(_carried())
     keys = [
         (key, item)
