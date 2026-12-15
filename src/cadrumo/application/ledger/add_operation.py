@@ -151,7 +151,13 @@ class LedgerAddExecutor:
                     # the transaction/event even if a later attachment back-reference
                     # or projection step fails. Preserve that uncertainty.
                     await context.events.effect(OperationEffect.UNKNOWN)
-                    result = await asyncio.to_thread(commit_manual_transaction, prepared, ports=ports)
+                    try:
+                        result = await asyncio.to_thread(commit_manual_transaction, prepared, ports=ports)
+                    except TransactionValidationError as error:
+                        # The row's governed rules refuse it at the repository's encoder,
+                        # before the row and its event are written.
+                        await context.events.effect(OperationEffect.NONE)
+                        return await refuse(error)
                 else:
                     result = prepared
                 projected = build_ledger_add_operation_result(

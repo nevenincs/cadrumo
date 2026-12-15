@@ -705,7 +705,7 @@ class TransactionCatalogueRepository:
                 bucket_id=self._bucket_id,
                 transaction=transaction,
                 written_at=transaction.modified_at,
-                payload=self._serialise_transaction(transaction),
+                payload=self._serialise_transaction(transaction, validate=True),
                 expected_revision_id=ABSENT_SECURE_OBJECT_REVISION_ID,
             )
             for transaction in transactions
@@ -792,7 +792,7 @@ class TransactionCatalogueRepository:
                 bucket_id=self._bucket_id,
                 transaction=replacement,
                 written_at=replacement.modified_at,
-                payload=self._serialise_transaction(replacement),
+                payload=self._serialise_transaction(replacement, validate=True),
                 expected_revision_id=(old_revision if old_id == new_id else ABSENT_SECURE_OBJECT_REVISION_ID),
             )
         ]
@@ -997,7 +997,7 @@ class TransactionCatalogueRepository:
                     bucket_id=self._bucket_id,
                     transaction=row,
                     written_at=row.modified_at,
-                    payload=self._serialise_transaction(row),
+                    payload=self._serialise_transaction(row, validate=True),
                     expected_revision_id=expected_revision,
                 )
             )
@@ -1116,7 +1116,7 @@ class TransactionCatalogueRepository:
             bucket_id=self._bucket_id,
             transaction=corrected,
             written_at=occurred_at,
-            payload=self._serialise_transaction(corrected),
+            payload=self._serialise_transaction(corrected, validate=True),
             expected_revision_id=revision,
         )
 
@@ -1619,7 +1619,8 @@ class TransactionCatalogueRepository:
             cached_hash = self._serialized_hash_cache.get(id(transaction))
             if member and cached_hash is not None and stored_hashes.get(digest) == cached_hash:
                 continue
-            payload = self._serialise_transaction(transaction, authority=authority)
+            # Compared only: an unchanged stored row is never revalidated here.
+            payload = self._serialise_transaction(transaction, authority=authority, validate=False)
             if member and cached_hash is None and stored_hashes.get(digest) == sha256_hex(payload):
                 continue
             changed.append((transaction_id, transaction, payload, digest in stored_hashes))
@@ -1647,7 +1648,7 @@ class TransactionCatalogueRepository:
         writes: list[SecureObjectWrite] = []
         drops: dict[str, FigureDrop] = {}
         written: list[Transaction] = []
-        for transaction_id, transaction, payload, _is_stored in changed:
+        for transaction_id, transaction, _compared, _is_stored in changed:
             stored_row = holding.get(transaction_id)
             if stored_row is not None:
                 if transaction_id in current_ids and withhold_figures_without_business(stored_row) == transaction:
@@ -1659,7 +1660,7 @@ class TransactionCatalogueRepository:
                     bucket_id=self._bucket_id,
                     transaction=transaction,
                     written_at=transaction.modified_at,
-                    payload=payload,
+                    payload=self._serialise_transaction(transaction, authority=selected, validate=True),
                 ),
             )
             written.append(transaction)
@@ -2140,12 +2141,17 @@ class TransactionCatalogueRepository:
         transaction: Transaction,
         *,
         authority: GovernedFactSource | None = None,
+        validate: bool,
     ) -> bytes:
         """Serialise one transaction into stable encrypted-row envelope bytes.
 
         The envelope ``written_at`` is the transaction's own ``modified_at`` (not
         ``now()``), so an unchanged transaction serialises to identical bytes —
         and an identical ``payload_hash`` — letting the diff skip rewriting it.
+
+        ``validate`` runs the row's governed rules under ``authority`` and encodes
+        the validated copy, so a row about to be written is refused before any
+        byte is stored. Only the diff's comparison of a stored row passes false.
         """
         # The write boundary: a row built through its constructor was refused
         # already, and a copied row is refused here before any byte is written.
@@ -2157,6 +2163,7 @@ class TransactionCatalogueRepository:
             schema_version=TRANSACTION_CATALOGUE_NAMESPACE.schema_version,
             authority=selected,
             written_at=transaction.modified_at,
+            validate_before_encode=validate,
         )
 
 

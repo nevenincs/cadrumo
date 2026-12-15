@@ -1143,7 +1143,7 @@ def test_loaded_envelope_bytes_equal_fresh_serialization_of_the_same_instance(
         loaded = reload_repo.load()
         loaded_transaction = loaded.transactions[txn.transaction_id]
 
-        fresh_bytes = reload_repo._serialise_transaction(loaded_transaction)
+        fresh_bytes = reload_repo._serialise_transaction(loaded_transaction, validate=False)
 
     assert fresh_bytes == stored_record.payload
 
