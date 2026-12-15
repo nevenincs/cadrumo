@@ -425,7 +425,7 @@ def test_a_twenty_ninth_row_stops_the_calculation_before_any_byte(
     *,
     operation: PinnedAuthorityOperation,
 ) -> None:
-    invoices = _published_rows(scenario, operation, authority=operation)[:29]
+    invoices = _published_rows(scenario, operation)[:29]
     assert len(invoices) == 29, "the published schedule cannot overflow the page"
     with pytest.raises(AggregationValidationError) as refused:
         _calculate(objects, scenario, invoices, operation)
