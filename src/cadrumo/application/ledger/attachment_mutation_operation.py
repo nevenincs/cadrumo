@@ -68,6 +68,7 @@ from .id_resolution import open_stored_transaction
 from .manual_read import ledger_transaction_result_payload
 from .manual_update import attach_manual_transaction_evidence, detach_manual_transaction_attachments
 from .models import LedgerRemovalBlocker, ManualLedgerTransactionResult
+from .persistence_ports import LedgerWriteRefusedBeforeWriteError
 from .read_access import resolve_ledger_request_commit_access
 from .transaction_projection import LedgerTransactionProjection
 
@@ -308,7 +309,11 @@ class _LedgerAttachmentExecutor:
                         transaction_id=prepared.transaction_id,
                         actor=actor,
                     )
-                except (TransactionValidationError, TransactionNotFoundError) as error:
+                except (
+                    TransactionValidationError,
+                    TransactionNotFoundError,
+                    LedgerWriteRefusedBeforeWriteError,
+                ) as error:
                     await context.events.effect(OperationEffect.NONE)
                     return _validation_result(payload.profile_id, self._operation_id, error, payload.output_language)
                 except (AttachmentNotFoundError, AttachmentValidationError):

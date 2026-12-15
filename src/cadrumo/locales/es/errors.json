@@ -928,6 +928,7 @@
 "errors.refused.refused_ledger_evidence_reader_unreadable_answer": "El lector de documentos respondió en un formato que este comando no ha podido leer, así que no se ha tomado nada del documento. No se ha guardado nada; vuelve a ejecutar el comando y, si sigue ocurriendo, lo que hay que cambiar es el modelo lector.",
 "errors.refused.refused_ledger_import_rows_invalid": "El extracto tiene filas que no son movimientos válidos, así que no se ha importado.",
 "errors.refused.refused_ledger_own_account_register_validation": "Una cuenta bancaria propia o su designación no superó la validación.",
+"errors.refused.refused_ledger_write_invalid": "Este movimiento incumple una regla del libro, así que no se ha guardado nada. Corrígelo y vuelve a intentarlo.",
 "errors.refused.refused_live_borrador_snapshot_not_found": "No existe ningún snapshot del borrador de Modelo 100 con el identificador indicado.",
 "errors.refused.refused_live_expedientes_snapshot_not_found": "No existe ningún snapshot de expedientes con el identificador indicado.",
 "errors.refused.refused_live_justificante_capture_snapshot_not_found": "No existe ninguna captura de justificante",
@@ -1128,5 +1129,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveedor de libro {provider!r} desconocido. Proveedores reconocidos: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "6ae21efd0a646840e313dfc5cd7e9072f969c41029e92057c41b2d3fc69c7622"
+"source_sha256": "a2a5199ff904766783bc1fc28e2bbc876b0a875bca8e21276c6ee61baca35444"
 }

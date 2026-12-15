@@ -928,6 +928,7 @@
 "errors.refused.refused_ledger_evidence_reader_unreadable_answer": "The document reader answered in a form this command could not read, so nothing was taken from the document. Nothing was saved; run the command again, and if it keeps happening the reader model is the thing to change.",
 "errors.refused.refused_ledger_import_rows_invalid": "The statement has rows that are not valid movements, so it was not imported.",
 "errors.refused.refused_ledger_own_account_register_validation": "An own bank account or its designation failed validation.",
+"errors.refused.refused_ledger_write_invalid": "This entry breaks a ledger rule, so nothing was saved. Correct the entry and try again.",
 "errors.refused.refused_live_borrador_snapshot_not_found": "No Modelo 100 borrador snapshot exists with the identifier provided.",
 "errors.refused.refused_live_expedientes_snapshot_not_found": "No expedientes snapshot exists with the identifier provided.",
 "errors.refused.refused_live_justificante_capture_snapshot_not_found": "No captured justificante snapshot exists",
@@ -1128,5 +1129,5 @@
 "errors.transaction.unknown_ledger_provider": "Unknown ledger provider {provider!r}. Recognised providers: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d8049c34d09b8a031d8cf88be75f9568648c31bb25454f01357fdf98b0b79111"
+"source_sha256": "b5c9f17cf5c9695fece2bf1a4e74ddd340e5ef1fbf62ad583e77d302529e1669"
 }

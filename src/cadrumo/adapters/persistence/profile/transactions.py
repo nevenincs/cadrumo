@@ -22,6 +22,7 @@ from ....domain.bienes_inversion.register import (
     BienesInversionIvaRegister,
 )
 from ....domain.calculations.registry.errors import RegistryValidationError
+from ....domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ....domain.calculations.registry.governed_fact_scope import (
     GovernedFactSource,
     require_governed_fact_authority,
@@ -2152,18 +2153,28 @@ class TransactionCatalogueRepository:
         ``validate`` runs the row's governed rules under ``authority`` and encodes
         the validated copy, so a row about to be written is refused before any
         byte is stored. Only the diff's comparison of a stored row passes false.
+
+        Raises:
+            LedgerWriteRefusedBeforeWriteError: When the row's governed rules refuse it.
         """
         # The write boundary: a row built through its constructor was refused
         # already, and a copied row is refused here before any byte is written.
         require_no_figures_without_business(transaction)
         selected = self._resolve_authority(authority)
+        ready = transaction
+        if validate:
+            from ....application.ledger.persistence_ports import LedgerWriteRefusedBeforeWriteError
+
+            try:
+                ready = validate_governed_model(transaction, authority=selected)
+            except (TransactionValidationError, RegistryValidationError, ValueError) as error:
+                raise LedgerWriteRefusedBeforeWriteError(error) from error
         return encode_governed_envelope_payload(
-            transaction,
+            ready,
             classification=TRANSACTION_CATALOGUE_NAMESPACE.sensitivity,
             schema_version=TRANSACTION_CATALOGUE_NAMESPACE.schema_version,
             authority=selected,
             written_at=transaction.modified_at,
-            validate_before_encode=validate,
         )
 
 

@@ -49,6 +49,7 @@ from .ledger_add_results import (
     project_ledger_add_result,
 )
 from .own_account_ports import OwnAccountRepositoryFactory
+from .persistence_ports import LedgerWriteRefusedBeforeWriteError
 from .read_access import resolve_ledger_request_commit_access
 
 LEDGER_ADD_PHASE = "ledger.add"
@@ -153,7 +154,7 @@ class LedgerAddExecutor:
                     await context.events.effect(OperationEffect.UNKNOWN)
                     try:
                         result = await asyncio.to_thread(commit_manual_transaction, prepared, ports=ports)
-                    except TransactionValidationError as error:
+                    except (TransactionValidationError, LedgerWriteRefusedBeforeWriteError) as error:
                         # The row's governed rules refuse it at the repository's encoder,
                         # before the row and its event are written.
                         await context.events.effect(OperationEffect.NONE)

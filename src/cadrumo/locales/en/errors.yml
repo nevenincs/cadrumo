@@ -1885,6 +1885,8 @@ errors:
       movements, so it was not imported.
     refused_ledger_own_account_register_validation: An own bank account or its designation
       failed validation.
+    refused_ledger_write_invalid: This entry breaks a ledger rule, so nothing was
+      saved. Correct the entry and try again.
     refused_live_borrador_snapshot_not_found: No Modelo 100 borrador snapshot exists
       with the identifier provided.
     refused_live_expedientes_snapshot_not_found: No expedientes snapshot exists with

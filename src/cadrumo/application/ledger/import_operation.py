@@ -76,6 +76,7 @@ from .import_ports import (
 from .models import LedgerImportPreviewRow, LedgerSourceImportCommand, LedgerSourceImportResult
 from .own_account_operation import LEDGER_OWN_ACCOUNT_LABEL_MAX, LedgerOwnAccountRequest, apply_own_account_request
 from .own_account_ports import OwnAccountRepositoryProtocol
+from .persistence_ports import LedgerWriteRefusedBeforeWriteError
 from .protocols import (
     BucketEventHistoryCoCommitWriterProtocol,
     FinancialProviderProtocol,
@@ -1031,7 +1032,7 @@ def _persist_staged_imports(
             # A row read as a movement but the ledger does not hold it as one.
             refusals.append(_invalid_rows_refusal(path, exc))
             continue
-        except TransactionValidationError:
+        except (TransactionValidationError, LedgerWriteRefusedBeforeWriteError):
             refusals.append(
                 LedgerImportFileRefusal(
                     file_name=_safe_file_name(path),

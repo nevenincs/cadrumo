@@ -13,11 +13,14 @@ from collections.abc import Iterator
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import override
 
 import pytest
 
+from .....application.ledger.persistence_ports import LedgerWriteRefusedBeforeWriteError
 from .....core.classification.policies import SensitivityClass
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
 from .....domain.transactions.errors import TransactionValidationError
 from .....domain.transactions.models import Transaction, TransactionCatalogue
@@ -105,7 +108,7 @@ def test_save_refuses_a_changed_row_and_stores_nothing(tmp_path: Path) -> None:
         before = _stored_payload(profile.repository, profile.bucket_id, stored.transaction_id)
         fresh = _transaction("funnel-save-new", Decimal("40.00"))
 
-        with pytest.raises(TransactionValidationError):
+        with pytest.raises(LedgerWriteRefusedBeforeWriteError):
             repo.save(TransactionCatalogue.from_transactions([_gross_breaking(stored), fresh]))
 
         assert _stored_payload(profile.repository, profile.bucket_id, stored.transaction_id) == before
@@ -153,7 +156,7 @@ def test_insert_refuses_and_stores_nothing(tmp_path: Path) -> None:
         repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
         broken = _gross_breaking(_transaction("funnel-insert", Decimal("77.00")))
 
-        with pytest.raises(TransactionValidationError):
+        with pytest.raises(LedgerWriteRefusedBeforeWriteError):
             repo.insert_with_secure_object_writes((broken,), ())
 
         assert _stored_payload(profile.repository, profile.bucket_id, broken.transaction_id) is None
@@ -168,7 +171,7 @@ def test_replace_refuses_and_keeps_the_stored_row(tmp_path: Path) -> None:
         before = _stored_payload(profile.repository, profile.bucket_id, stored.transaction_id)
         current = repo.load().transactions[stored.transaction_id]
 
-        with pytest.raises(TransactionValidationError):
+        with pytest.raises(LedgerWriteRefusedBeforeWriteError):
             repo.replace_if_current_with_secure_object_writes(current, _gross_breaking(current), ())
 
         assert _stored_payload(profile.repository, profile.bucket_id, stored.transaction_id) == before
@@ -183,8 +186,58 @@ def test_replace_rows_refuses_the_whole_unit(tmp_path: Path) -> None:
         current = repo.load().transactions[stored.transaction_id]
         sibling = _transaction("funnel-rows-sibling", Decimal("40.00"))
 
-        with pytest.raises(TransactionValidationError):
+        with pytest.raises(LedgerWriteRefusedBeforeWriteError):
             repo.replace_rows_if_current_with_secure_object_writes((current,), (_gross_breaking(current), sibling), ())
 
         assert _stored_payload(profile.repository, profile.bucket_id, stored.transaction_id) == before
         assert _stored_payload(profile.repository, profile.bucket_id, sibling.transaction_id) is None
+
+
+def test_replace_rows_with_one_bad_row_among_several_stores_none_of_them(tmp_path: Path) -> None:
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
+        repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
+        stored = tuple(_transaction(f"funnel-many-{index}", Decimal("77.00")) for index in range(3))
+        repo.insert_with_secure_object_writes(stored, ())
+        ids = [row.transaction_id for row in stored]
+        before = {key: _stored_payload(profile.repository, profile.bucket_id, key) for key in ids}
+        opened = tuple(repo.load().transactions[key] for key in ids)
+        edited = (
+            opened[0].model_copy(update={"group_label": "kept apart", "modified_at": _EDITED_AT}),
+            _gross_breaking(opened[1]),
+            opened[2].model_copy(update={"group_label": "kept apart", "modified_at": _EDITED_AT}),
+        )
+
+        with pytest.raises(LedgerWriteRefusedBeforeWriteError) as refused:
+            repo.replace_rows_if_current_with_secure_object_writes(opened, edited, ())
+
+        assert refused.value.fault == "ERROR_TRANSACTION_VALIDATION"
+        assert isinstance(refused.value.__cause__, TransactionValidationError)
+        assert {key: _stored_payload(profile.repository, profile.bucket_id, key) for key in ids} == before
+
+
+class _CorrectionBreakingRepository(TransactionCatalogueRepository):
+    """Hand the real encoder a correction copy its governed rules refuse."""
+
+    @override
+    def _serialise_transaction(
+        self, transaction: Transaction, *, authority: GovernedFactSource | None = None, validate: bool
+    ) -> bytes:
+        if validate:
+            transaction = _gross_breaking(transaction)
+        return super()._serialise_transaction(transaction, authority=authority, validate=validate)
+
+
+def test_invoice_correction_is_refused_before_any_write_is_prepared(tmp_path: Path) -> None:
+    """The correction copies the stored row, so a copy its rules refuse yields no write to commit."""
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
+        TransactionCatalogueRepository(bucket_id=profile.bucket_id).insert_with_secure_object_writes(
+            (_transaction("funnel-correction", Decimal("77.00")),), ()
+        )
+        repo = _CorrectionBreakingRepository(bucket_id=profile.bucket_id)
+        current = next(iter(repo.load().transactions.values()))
+        before = _stored_payload(profile.repository, profile.bucket_id, current.transaction_id)
+
+        with pytest.raises(LedgerWriteRefusedBeforeWriteError):
+            repo.prepare_invoice_correction(current, corrected_invoice_id="f" * 64, occurred_at=_EDITED_AT)
+
+        assert _stored_payload(profile.repository, profile.bucket_id, current.transaction_id) == before

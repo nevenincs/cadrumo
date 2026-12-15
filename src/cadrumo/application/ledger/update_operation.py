@@ -49,6 +49,7 @@ from .models import (
     ManualLedgerTransactionResult,
 )
 from .own_account_ports import OwnAccountRepositoryFactory
+from .persistence_ports import LedgerWriteRefusedBeforeWriteError
 from .read_access import resolve_ledger_request_commit_access
 from .transaction_projection import LedgerTransactionProjection
 from .update_contracts import (
@@ -67,7 +68,12 @@ _log = get_logger(__name__)
 
 # Input refusals the canonical action raises while it still holds nothing to write: the
 # replacement is validated in full before its atomic catalogue and event commit.
-_UPDATE_INPUT_REFUSALS = (ValidationError, TransactionValidationError, RegistryValidationError)
+_UPDATE_INPUT_REFUSALS = (
+    ValidationError,
+    TransactionValidationError,
+    RegistryValidationError,
+    LedgerWriteRefusedBeforeWriteError,
+)
 
 
 class LedgerUpdateExecutor:

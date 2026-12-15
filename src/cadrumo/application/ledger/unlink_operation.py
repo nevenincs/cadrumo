@@ -71,6 +71,7 @@ from .invoice_unlink import (
     unlink_manual_transaction_invoice,
 )
 from .manual_read import ledger_transaction_result_payload
+from .persistence_ports import LedgerWriteRefusedBeforeWriteError
 from .transaction_projection import LedgerTransactionProjection
 
 LEDGER_UNLINK_OPERATION_DEFINITION_ID = "ledger.unlink"
@@ -265,6 +266,10 @@ class LedgerUnlinkExecutor:
                 except InvoiceUnlinkRefusedError as refusal:
                     await context.events.effect(OperationEffect.NONE)
                     return refusal
+                except LedgerWriteRefusedBeforeWriteError:
+                    # The repository refused a row before storing any byte of the one co-commit.
+                    await context.events.effect(OperationEffect.NONE)
+                    raise
                 await context.events.effect(OperationEffect.UPDATED)
                 unlinked = _unlinked_result(payload, result, bucket_id=bucket_id, invoice_id=invoice_id, actor=actor)
                 _check_result_size(LedgerUnlinkExecutionResult(result=unlinked))

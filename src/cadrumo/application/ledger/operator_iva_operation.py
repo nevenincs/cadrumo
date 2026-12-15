@@ -46,7 +46,7 @@ from .operator_iva_contracts import (
     LedgerOperatorIvaResult,
 )
 from .operator_iva_projection import project_operator_iva_result
-from .persistence_ports import LedgerPersistenceConflictError
+from .persistence_ports import LedgerPersistenceConflictError, LedgerWriteRefusedBeforeWriteError
 from .read_access import resolve_ledger_request_commit_access
 
 
@@ -129,7 +129,7 @@ class LedgerOperatorIvaExecutor:
 
                 try:
                     derivation = await asyncio.to_thread(derive)
-                except TransactionValidationError as error:
+                except (TransactionValidationError, LedgerWriteRefusedBeforeWriteError) as error:
                     await context.events.effect(OperationEffect.NONE)
                     return await refuse(error, transaction_id)
                 except LedgerPersistenceConflictError:

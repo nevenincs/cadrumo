@@ -72,6 +72,7 @@ from .lifecycle_projections import (
     require_lifecycle_result_size,
 )
 from .models import ManualLedgerTransactionResult
+from .persistence_ports import LedgerWriteRefusedBeforeWriteError
 from .protocols import TransactionCatalogueCoCommitWriterProtocol
 from .read_access import resolve_ledger_request_commit_access
 
@@ -263,8 +264,14 @@ class _LedgerLifecycleExecutor:
                         transaction_id=prepared.transaction_id,
                         actor=actor,
                     )
-                except (TransactionIdPrefixError, TransactionNotFoundError, TransactionValidationError) as error:
-                    if tracked.write_started.is_set():
+                except (
+                    TransactionIdPrefixError,
+                    TransactionNotFoundError,
+                    TransactionValidationError,
+                    LedgerWriteRefusedBeforeWriteError,
+                ) as error:
+                    # A refusal at the write boundary stored no byte of the action's one write.
+                    if tracked.write_started.is_set() and not isinstance(error, LedgerWriteRefusedBeforeWriteError):
                         raise
                     await context.events.effect(OperationEffect.NONE)
                     return project_lifecycle_validation_from_error(error, transaction_id=prepared.transaction_id)

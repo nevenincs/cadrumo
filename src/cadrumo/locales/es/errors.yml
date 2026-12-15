@@ -2042,6 +2042,8 @@ errors:
       válidos, así que no se ha importado.
     refused_ledger_own_account_register_validation: Una cuenta bancaria propia o su
       designación no superó la validación.
+    refused_ledger_write_invalid: Este movimiento incumple una regla del libro, así
+      que no se ha guardado nada. Corrígelo y vuelve a intentarlo.
     refused_live_borrador_snapshot_not_found: No existe ningún snapshot del borrador
       de Modelo 100 con el identificador indicado.
     refused_live_expedientes_snapshot_not_found: No existe ningún snapshot de expedientes

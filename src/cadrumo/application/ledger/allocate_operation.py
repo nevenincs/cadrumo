@@ -44,6 +44,7 @@ from .id_resolution import open_stored_transaction
 from .manual_read import ledger_transaction_result_payload
 from .manual_update import update_manual_transaction_fields
 from .models import LedgerTransactionResultPayload, ManualLedgerTransactionPatch, ManualLedgerTransactionResult
+from .persistence_ports import LedgerWriteRefusedBeforeWriteError
 from .read_access import resolve_ledger_request_commit_access
 from .transaction_projection import LedgerTransactionProjection
 
@@ -185,7 +186,12 @@ class LedgerAllocateExecutor:
         async def commit() -> str:
             async with context.cancellation.irreversible_section():
                 await context.events.effect(OperationEffect.UNKNOWN)
-                result = await asyncio.to_thread(allocate)
+                try:
+                    result = await asyncio.to_thread(allocate)
+                except LedgerWriteRefusedBeforeWriteError:
+                    # The repository refused a row before storing any byte of the one co-commit.
+                    await context.events.effect(OperationEffect.NONE)
+                    raise
                 projection = operation_result(payload.profile_id, result, language=payload.output_language)
                 await context.events.effect(
                     OperationEffect.UPDATED if result.bucket_event_ids else OperationEffect.NONE

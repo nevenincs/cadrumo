@@ -2064,6 +2064,8 @@ errors:
       així que no s'ha importat.
     refused_ledger_own_account_register_validation: Un compte bancari propi o la seva
       designació no ha superat la validació.
+    refused_ledger_write_invalid: Aquest moviment incompleix una regla del llibre,
+      així que no s'ha desat res. Corregeix-lo i torna-ho a provar.
     refused_live_borrador_snapshot_not_found: No existeix cap instantània de l'esborrany
       del Model 100 amb l'identificador indicat.
     refused_live_expedientes_snapshot_not_found: No existeix cap instantània d'expedients

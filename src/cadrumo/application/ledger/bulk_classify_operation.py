@@ -38,9 +38,12 @@ from .actions_classification import bulk_classify_from_csv
 from .commit_fence import (
     LedgerCommitAttemptTracker,
     RevisionGuardedTrackedLedgerTransactionRepository,
+    is_guaranteed_prewrite_failure,
+    is_refused_before_any_write,
     run_with_ledger_commit_fence,
 )
 from .models import BulkClassifyResult
+from .persistence_ports import LedgerWriteRefusedBeforeWriteError
 from .protocols import RevisionGuardedTransactionCatalogueCoCommitWriterProtocol
 from .read_access import resolve_ledger_request_commit_access
 from .validation_messages import ledger_refusal_messages
@@ -50,7 +53,13 @@ LEDGER_BULK_CLASSIFY_VALIDATION_REFUSAL_CODE = "REFUSED_CLI_VALIDATION_BOUNDARY"
 _CLI_SOURCE_COMMAND = "aeat app ledger classify --file"
 _MAX_VALIDATION_MESSAGES = 8
 """How many input refusals one rejected table reports."""
-_VALIDATION_ERRORS = (TransactionValidationError, RegistryValidationError, ValidationError, ValueError)
+_VALIDATION_ERRORS = (
+    TransactionValidationError,
+    RegistryValidationError,
+    ValidationError,
+    ValueError,
+    LedgerWriteRefusedBeforeWriteError,
+)
 
 
 def _require_complete_result(result: BulkClassifyResult) -> None:
@@ -188,7 +197,7 @@ class LedgerBulkClassifyExecutor:
                 task_name=LEDGER_BULK_CLASSIFY_OPERATION_DEFINITION_ID,
             )
         except _VALIDATION_ERRORS as error:
-            if tracker.attempt_count or tracker.has_possible_write:
+            if not (is_guaranteed_prewrite_failure(tracker) or is_refused_before_any_write(tracker)):
                 raise
             await context.events.effect(OperationEffect.NONE)
             projection = LedgerBulkClassifyProjection(

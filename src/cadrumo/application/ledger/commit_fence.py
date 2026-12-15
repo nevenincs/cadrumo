@@ -16,7 +16,7 @@ from ...core.secure_object_write import SecureObjectWrite
 from ...domain.transactions.date_partition import LedgerDatePartition
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..operations.owner import OperationExecutorContext
-from .persistence_ports import LedgerPersistenceConflictError
+from .persistence_ports import LedgerPersistenceConflictError, LedgerWriteRefusedBeforeWriteError
 from .protocols import (
     RevisionGuardedTransactionCatalogueCoCommitWriterProtocol,
     RevisionGuardedTransactionRowWriterProtocol,
@@ -35,6 +35,7 @@ class _WriterAttempt:
         self.succeeded = False
         self.wrote = False
         self.retryable_conflict = False
+        self.refused_before_write = False
 
     def authorize(self) -> None:
         self.allowed = True
@@ -67,6 +68,7 @@ class LedgerCommitAttemptTracker:
         self._attempt_count = 0
         self._confirmed_write = False
         self._uncertain_write = False
+        self._refused_before_write = False
         self._closed = False
         self._queued_listener: Callable[[], None] | None = None
 
@@ -87,6 +89,12 @@ class LedgerCommitAttemptTracker:
         """Report whether a writer raised an unclassified persistence failure."""
         with self._lock:
             return self._uncertain_write
+
+    @property
+    def refused_before_write(self) -> bool:
+        """Report whether the write boundary refused a row before storing any byte of its call."""
+        with self._lock:
+            return self._refused_before_write
 
     @property
     def has_possible_write(self) -> bool:
@@ -149,6 +157,12 @@ class LedgerCommitAttemptTracker:
             # The canonical repository contract uses this only for a rejected
             # revision-guarded co-commit, which is safe for the service retry.
             attempt.retryable_conflict = True
+            failure = error
+        except LedgerWriteRefusedBeforeWriteError as error:
+            # The repository refused a row before storing any byte of this call.
+            attempt.refused_before_write = True
+            with self._lock:
+                self._refused_before_write = True
             failure = error
         except BaseException as error:
             with self._lock:
@@ -346,7 +360,7 @@ def _final_attempt_effect(
     """Map a completed canonical writer outcome onto its honest effect axis."""
     if attempt.wrote:
         return OperationEffect.UPDATED
-    if not (attempt.succeeded or attempt.retryable_conflict):
+    if not (attempt.succeeded or attempt.retryable_conflict or attempt.refused_before_write):
         return None
     return OperationEffect.PARTIAL if prior_commit or tracker.confirmed_write else OperationEffect.NONE
 
@@ -449,3 +463,8 @@ async def run_with_ledger_commit_fence[ResultT](
 def is_guaranteed_prewrite_failure(tracker: LedgerCommitAttemptTracker) -> bool:
     """Return true only when no canonical persistence method was entered."""
     return tracker.attempt_count == 0 and not tracker.has_possible_write
+
+
+def is_refused_before_any_write(tracker: LedgerCommitAttemptTracker) -> bool:
+    """Return true when the write boundary refused a row and no call could have written."""
+    return tracker.refused_before_write and not tracker.has_possible_write
