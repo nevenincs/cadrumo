@@ -12,7 +12,11 @@ from pydantic import ValidationError
 
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.form_codes import resolve_form_codes
-from cadrumo.domain.calculations.registry.governed_fact_scope import CandidateFactAuthority, validating_governed_facts
+from cadrumo.domain.calculations.registry.governed_fact_scope import (
+    CandidateFactAuthority,
+    require_governed_fact_authority,
+    validating_governed_facts,
+)
 from cadrumo.domain.calculations.registry.prorrata_register_catalogue import resolve_prorrata_register_catalogue
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 
@@ -35,7 +39,9 @@ def _one_layout(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _codes() -> Any:
-    return resolve_form_codes("form-row-codes")
+    return resolve_form_codes(
+        "form-row-codes", authority=require_governed_fact_authority(None, subject="form geometry tests")
+    )
 
 
 def _modelo(*, prefix_fields: int, tipo_renta: tuple[str, ...] | None) -> Any:

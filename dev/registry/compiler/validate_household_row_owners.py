@@ -89,7 +89,7 @@ def validate_household_row_owners(modelos: Iterable[ModeloDefinition]) -> tuple[
     ):
         # A provider-free partial candidate may omit the entire family.
         return ()
-    return tuple(household_row_owner_failures(modelos, row_limit_owners()))
+    return tuple(household_row_owner_failures(modelos, row_limit_owners(authority=authority)))
 
 
 __all__ = ["household_row_owner_failures", "validate_household_row_owners"]

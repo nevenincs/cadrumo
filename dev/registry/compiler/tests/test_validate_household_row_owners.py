@@ -7,7 +7,11 @@ from typing import Any
 import pytest
 
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
-from cadrumo.domain.calculations.registry.governed_fact_scope import CandidateFactAuthority, validating_governed_facts
+from cadrumo.domain.calculations.registry.governed_fact_scope import (
+    CandidateFactAuthority,
+    require_governed_fact_authority,
+    validating_governed_facts,
+)
 from cadrumo.domain.calculations.registry.profile_row_limits import RowLimitOwner, row_limit_owners
 
 from ...compiler import validator as registry_validator
@@ -19,8 +23,12 @@ _DESCENDANTS = "renta_family.descendiente"
 _ASCENDANTS = "renta_family.ascendiente"
 
 
+def _owners() -> Any:
+    return row_limit_owners(authority=require_governed_fact_authority(None, subject="household row owner tests"))
+
+
 def _owner(object_path: str) -> RowLimitOwner:
-    return row_limit_owners()[object_path]
+    return _owners()[object_path]
 
 
 def _without_limit(modelos: Any, group_id: str) -> tuple[Any, ...]:
@@ -63,11 +71,11 @@ def _without_limit(modelos: Any, group_id: str) -> tuple[Any, ...]:
 def test_the_registry_names_one_capped_group_for_each_household_object(_worker_compiled_authority: Any) -> None:
     modelos = _worker_compiled_authority.modelos
 
-    assert dict(row_limit_owners()) == {
+    assert dict(_owners()) == {
         _DESCENDANTS: RowLimitOwner(form="100", group_id="hijo-rows"),
         _ASCENDANTS: RowLimitOwner(form="100", group_id="ascendiente-rows"),
     }
-    assert household_row_owner_failures(modelos, row_limit_owners()) == []
+    assert household_row_owner_failures(modelos, _owners()) == []
     assert validate_household_row_owners(modelos) == ()
 
 
@@ -83,7 +91,7 @@ def test_a_tree_that_reads_no_household_object_does_not_judge_its_owner(_worker_
     others = tuple(modelo for modelo in _worker_compiled_authority.modelos if str(modelo.id) != "100")
 
     assert others
-    assert household_row_owner_failures(others, row_limit_owners()) == []
+    assert household_row_owner_failures(others, _owners()) == []
     assert validate_household_row_owners(others) == ()
 
 
