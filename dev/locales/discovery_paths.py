@@ -150,6 +150,13 @@ def navigation_register_inputs() -> tuple[Path, ...]:
     return (Path(navigation.__file__).resolve().with_name("navigation.toml"),)
 
 
+def operation_contract_manifest_inputs() -> tuple[Path, ...]:
+    """The operation contract manifest the f-string registry reads for operation request descriptions."""
+    from cadrumo.core.resources.bundled_data import bundled_path
+
+    return (bundled_path("operations").resolve() / "contract_manifest.json",)
+
+
 def authority_identity() -> str:
     """The published authority generation the wizard descriptors are built against."""
     from cadrumo.domain.calculations.registry.authority_location import published_authority_generation
@@ -212,7 +219,11 @@ def _navigation_keys() -> Iterable[str]:
 
 
 DISCOVERY_PATHS: tuple[DiscoveryPath, ...] = (
-    DiscoveryPath("f-string registry", _fstring_keys, (tooling_inputs, product_source_inputs, docs_metadata_inputs)),
+    DiscoveryPath(
+        "f-string registry",
+        _fstring_keys,
+        (tooling_inputs, product_source_inputs, docs_metadata_inputs, operation_contract_manifest_inputs),
+    ),
     DiscoveryPath("command specs", _command_spec_keys, (tooling_inputs, product_source_inputs)),
     DiscoveryPath("category profile registry", _category_profile_keys, (tooling_inputs, registry_inputs)),
     DiscoveryPath("user-profile schema", _user_profile_schema_keys, (tooling_inputs, registry_inputs)),
