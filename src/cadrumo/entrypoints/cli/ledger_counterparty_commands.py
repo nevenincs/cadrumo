@@ -96,25 +96,13 @@ def _confirmed_answers(fact: CounterpartyFactProjection) -> str:
     )
 
 
-def _payload(ctx: typer.Context, fact: CounterpartyFactProjection) -> CounterpartyEstablishmentPayload:
+def _payload(fact: CounterpartyFactProjection) -> CounterpartyEstablishmentPayload:
     """Project the persisted fact onto its wire shape."""
     return CounterpartyEstablishmentPayload(
         counterparty_key=fact.counterparty_key,
         canonical_tax_identifier=fact.canonical_tax_identifier,
-        territorial_scope=(
-            require_iva_territorial_scope(
-                fact.territorial_scope,
-                effective_date=fact.asserted_at.date(),
-                operation=authority_operation(ctx),
-            )
-            if fact.territorial_scope is not None
-            else None
-        ),
-        identification_state=(
-            require_eu_member_state(fact.identification_state, authority=authority_operation(ctx))
-            if fact.identification_state is not None
-            else None
-        ),
+        territorial_scope=fact.territorial_scope,
+        identification_state=fact.identification_state,
         asserted_by=fact.asserted_by,
         asserted_at=fact.asserted_at,
         note=fact.note,
@@ -176,7 +164,7 @@ def counterparty_confirm(
     emit_envelope(
         ctx,
         command="ledger.counterparty.confirm",
-        result=CounterpartyConfirmResult(counterparty=_payload(ctx, fact), recorded=recorded),
+        result=CounterpartyConfirmResult(counterparty=_payload(fact), recorded=recorded),
         # Both facts are optional and either may stand alone, so the line names
         # what was answered rather than assuming a territory is present.
         lines=[
