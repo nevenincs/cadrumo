@@ -183,6 +183,7 @@ def _rebuilt(work: SeededOperatorWork, head: CalculationRevision, review: Modelo
         overridden_binding_ids=None if layer is None else frozenset(layer.binding_overrides),
         language=OutputLanguage.ES,
         aeat_data_imported_at=_IMPORTED_AT,
+        authority=work.operation,
     )
 
 

@@ -156,7 +156,7 @@ def _verify_collection_year(
     with m193_bucket(tmp_path, filing_year=CAPITAL_YEAR + 1, operation=operation) as bucket:
         persist_manual_row(bucket.objects, filing_year=CAPITAL_YEAR + 1)
         if capture:
-            capture_coupon_collected_next_year(bucket.objects)
+            capture_coupon_collected_next_year(bucket.objects, authority=operation)
         revision = calculate_m193_revision(bucket, operation=operation)
         return _verify(revision.calculation_revision_id, operation=operation)
 
@@ -184,7 +184,7 @@ def test_file_refuses_a_settled_row_revision_with_a_typed_reason_and_writes_noth
 ) -> None:
     """The refusal comes before every lifecycle check and leaves no filing record, pointer, event or state change."""
     with m193_bucket(tmp_path, filing_year=CAPITAL_YEAR + 1, operation=operation) as bucket:
-        capture_coupon_collected_next_year(bucket.objects)
+        capture_coupon_collected_next_year(bucket.objects, authority=operation)
         revision = calculate_m193_revision(bucket, operation=operation)
 
         with pytest.raises(Modelo193SettledRowAmountAuthorityUnresolvedError) as exc_info:
@@ -258,7 +258,7 @@ def test_a_pending_row_in_its_accrual_year_draws_no_finding_and_no_filing_refusa
 ) -> None:
     """The same coupon is a pending row of its accrual year: its persisted accrual year says so, and nothing refuses it."""
     with m193_bucket(tmp_path, filing_year=CAPITAL_YEAR, operation=operation) as bucket:
-        capture_coupon_collected_next_year(bucket.objects)
+        capture_coupon_collected_next_year(bucket.objects, authority=operation)
         revision = calculate_m193_revision(bucket, operation=operation)
         report = _verify(revision.calculation_revision_id, operation=operation)
 
@@ -279,7 +279,7 @@ def test_the_persisted_accrual_year_decides_the_settled_row_exactly(
 ) -> None:
     """A collection-year contributor accrued the year before is settled; one accrued that year is pending, though the year can hold both."""
     with m193_bucket(tmp_path, filing_year=CAPITAL_YEAR + 1, operation=operation) as bucket:
-        capture_coupon_collected_next_year(bucket.objects)
+        capture_coupon_collected_next_year(bucket.objects, authority=operation)
         revision = calculate_m193_revision(bucket, operation=operation)
         work_unit = _stored_work_unit(bucket)
 
@@ -303,7 +303,7 @@ def test_a_revision_persisted_without_the_accrual_year_keeps_the_conservative_ru
     """
     settled_rows = 1
     with m193_bucket(tmp_path, filing_year=filing_year, operation=operation) as bucket:
-        capture_coupon_collected_next_year(bucket.objects)
+        capture_coupon_collected_next_year(bucket.objects, authority=operation)
         revision = calculate_m193_revision(bucket, operation=operation)
         work_unit = _stored_work_unit(bucket)
 

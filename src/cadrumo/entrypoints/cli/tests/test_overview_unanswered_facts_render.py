@@ -45,9 +45,9 @@ def _horizon() -> int:
 
 def _activity_facts(*, declares_income: bool) -> dict[str, str]:
     """An economically active natural person who has not answered the payer facts."""
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation:
         facts = {
-            "taxpayer_type.entity_type": entity_type_natural_person_token().value,
+            "taxpayer_type.entity_type": entity_type_natural_person_token(authority=operation).value,
             "activities.description": "design",
             "iva.regime": "GENERAL",
             "tax_residence.jurisdiction_scope": "common_regime",

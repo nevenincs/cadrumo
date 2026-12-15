@@ -154,6 +154,7 @@ def test_m390_review_workbook_is_saved_with_the_calculated_figures(
         exported_at=datetime(YEAR + 1, 1, 30, tzinfo=UTC),
         label=ReviewWorkbookLabels(OutputLanguage.ES),
         language=OutputLanguage.ES,
+        authority=operation,
     )
     # The first page's declarant statements read under their own words on the form.
     form_text = {cell.value for cell in plan.value_cells if cell.address.tab is TabName.FORM}

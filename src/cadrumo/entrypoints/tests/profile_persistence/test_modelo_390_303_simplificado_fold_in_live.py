@@ -212,6 +212,7 @@ def _non_agricultural_source_evidence(
     regimen_snapshot = resolve_m303_regimen_simplificado_snapshot(
         registry_snapshot=registry_snapshot,
         scope_decision=scope,
+        authority=operation,
     )
     annual_activity = regimen_snapshot.orden.activities[0]
     assert annual_activity.kind == "no_agricola"
@@ -984,6 +985,7 @@ def test_agricultural_rows_remain_an_evidence_bearing_refusal_while_empty_cohort
     regimen_snapshot = resolve_m303_regimen_simplificado_snapshot(
         registry_snapshot=snapshot,
         scope_decision=scope,
+        authority=operation,
     )
     agricultural = ActividadAgricolaSimplificado(
         orden_id="test:s84:agricultural",

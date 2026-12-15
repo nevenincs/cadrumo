@@ -350,6 +350,7 @@ def _form_values(
         entered_casilla_ids=None,
         overridden_binding_ids=None,
         language=OutputLanguage.EN,
+        authority=operation,
     )
     return {address_key(field.address): field.value for field in form.fields()}
 

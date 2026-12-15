@@ -731,6 +731,7 @@ def test_carry_resolver_excludes_303_iva_compensation_binding(
         excluded_binding_ids=iva_wallet_owned_binding_ids_for_revision(
             modelo_id=str(snapshot.modelo.id),
             revision_id=str(snapshot.revision.id),
+            authority=operation,
         ),
         repository=CalculationObservationRepository(),
         iva_history_repository=IvaCompensationHistoryRepository(),
@@ -798,18 +799,21 @@ def test_source_mesh_excludes_303_iva_compensation_relation_binding(
 def test_source_resolution_keeps_reused_wallet_binding_outside_m303_coordinate() -> None:
     """The wallet carve-out is scoped to the exact M303 revision coordinate."""
 
-    snapshot = published_authority_operation().snapshot("100", filing_year=2025, period="0A")
+    operation = published_authority_operation()
+    snapshot = operation.snapshot("100", filing_year=2025, period="0A")
     reused_binding_id = MODELO_303_IVA_COMPENSATION_BINDING_ID
     assert (
         iva_wallet_owned_binding_ids_for_revision(
             modelo_id=snapshot.modelo.id,
             revision_id=snapshot.revision.id,
+            authority=operation,
         )
         == frozenset()
     )
     assert reused_binding_id not in iva_wallet_owned_binding_ids_for_revision(
         modelo_id=snapshot.modelo.id,
         revision_id=snapshot.revision.id,
+        authority=operation,
     )
 
 

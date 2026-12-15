@@ -89,6 +89,7 @@ def test_the_settled_row_advisory_reaches_the_collection_year_modelo_193_calcula
         ),
         applicable_year=CAPITAL_YEAR,
         cadence=quarterly_filer_cadence(CAPITAL_YEAR),
+        authority=authority_operation,
     )
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         objects = profile.repository
@@ -98,7 +99,9 @@ def test_the_settled_row_advisory_reaches_the_collection_year_modelo_193_calcula
             facts=(UserProfileFact(path="withholding.pays_capital_income_with_retencion", value=True),),
         )
         assert (
-            withholding_producer(objects).capture(capture.command, cadence=quarterly_filer_cadence_for(capture.command))
+            withholding_producer(objects).capture(
+                capture.command, cadence=quarterly_filer_cadence_for(capture.command), authority=authority_operation
+            )
             is not None
         )
         work_unit_repository = WorkUnitCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects)

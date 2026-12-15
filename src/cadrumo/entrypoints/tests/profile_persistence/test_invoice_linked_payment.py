@@ -369,7 +369,6 @@ def test_removing_the_link_takes_the_offer_away(
 def test_the_collection_of_an_issued_invoice_is_offered_the_business_classification(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    del operation
     issued = _invoice(objects, InvoiceKind.ISSUED, "2026-019")
     received = _invoice(objects, InvoiceKind.RECEIVED, "P-0042")
     collection = _movement(objects, "1210.00", TransactionDirection.INCOMING, "cliente")
@@ -383,7 +382,7 @@ def test_the_collection_of_an_issued_invoice_is_offered_the_business_classificat
     def reading(transaction_id: str) -> tuple[str, BusinessClassification | None] | None:
         stored = rows.get(transaction_id)
         assert stored is not None
-        found = ledger_list_row(stored, invoices=invoices).linked_invoice_classification
+        found = ledger_list_row(stored, invoices=invoices, operation=operation).linked_invoice_classification
         return None if found is None else (found.cause, found.offered)
 
     assert reading(collection) == ("issued_invoice_collected", BusinessClassification.BUSINESS)

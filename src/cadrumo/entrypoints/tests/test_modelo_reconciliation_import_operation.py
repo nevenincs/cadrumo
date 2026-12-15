@@ -284,11 +284,11 @@ class _PathSwappingParser(ReconciliationEvidenceParserPort):
         self.parsed: list[bytes] = []
 
     @override
-    def parse_justificante(self, source: Path) -> Justificante:
+    def parse_justificante(self, source: Path, *, operation: PinnedAuthorityOperation) -> Justificante:
         raise AssertionError("a justificante is parsed from its verified bytes, never from its path")
 
     @override
-    def parse_justificante_bytes(self, source: bytes) -> Justificante:
+    def parse_justificante_bytes(self, source: bytes, *, operation: PinnedAuthorityOperation) -> Justificante:
         raise AssertionError("this parser is asked for a declaración only")
 
     @override
@@ -344,8 +344,8 @@ def test_a_justificante_is_parsed_from_the_bytes_of_its_verified_handle(
 
     # The executor parses inside the pinned generation's governed-fact scope; so does this.
     with validating_governed_facts(operation):
-        verified = HandleVerifiedEvidenceParser(composed).parse_justificante(source)
-        expected = composed.parse_justificante_bytes(_JUSTIFICANTE_FIXTURE.read_bytes())
+        verified = HandleVerifiedEvidenceParser(composed).parse_justificante(source, operation=operation)
+        expected = composed.parse_justificante_bytes(_JUSTIFICANTE_FIXTURE.read_bytes(), operation=operation)
 
     assert (verified.modelo, verified.ejercicio, verified.period, verified.tax_id) == (
         expected.modelo,
@@ -356,7 +356,7 @@ def test_a_justificante_is_parsed_from_the_bytes_of_its_verified_handle(
 
 
 def test_a_source_the_guard_does_not_accept_never_reaches_a_parser(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
 ) -> None:
     source = tmp_path / "justificante.pdf"
     shutil.copyfile(_JUSTIFICANTE_FIXTURE, source)
@@ -373,11 +373,8 @@ def test_a_source_the_guard_does_not_accept_never_reaches_a_parser(
     for path, (reason, ceiling) in refused.items():
         guarded = HandleVerifiedEvidenceParser(parser, max_bytes=ceiling)
         with pytest.raises(ReconciliationEvidenceInvalidError) as justificante_refusal:
-            guarded.parse_justificante(path)
-        with (
-            pytest.raises(ReconciliationEvidenceInvalidError) as declaracion_refusal,
-            bundled_indexed_authority().operation() as operation,
-        ):
+            guarded.parse_justificante(path, operation=operation)
+        with pytest.raises(ReconciliationEvidenceInvalidError) as declaracion_refusal:
             guarded.parse_declaracion(path, modelo="130", filing_year=2024, period="1T", operation=operation)
 
         assert _refusal_reason(justificante_refusal.value) == reason

@@ -363,6 +363,7 @@ def test_an_edit_keeping_its_identity_blocks_the_draft(draft: _Draft, operation:
         patch=CatalogueInvoicePatch(operation_date=date(_YEAR, 2, 20)),
         ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
         occurred_at=_later(),
+        authority=operation,
     )
 
     assert _drift_counts(_verify(draft, revision)) == (1, 0, 0)
@@ -453,7 +454,7 @@ def _requires_recalculating(report: VerificationReport) -> None:
 
 
 def test_a_stored_version_one_draft_stays_readable_and_must_be_calculated_again(
-    draft: _Draft, operation: GovernedFactSource
+    draft: _Draft, operation: PinnedAuthorityOperation
 ) -> None:
     """Its scope leaves out what the figures rest on, so it cannot prove it is current, whether or not anything moved."""
     stored = _as_stored_by_the_previous_build(draft, _calculate(draft), operation=operation)
@@ -489,6 +490,7 @@ def _narrower(
             revision=operation.revision(draft.work_unit.modelo, draft.work_unit.revision_id),
             work_unit=draft.work_unit,
             criteria=ImputationCriteria(facts=_facts(criterion, regime), filings=filings or ImputationFilingHistory()),
+            authority=operation,
         )
 
 
@@ -556,6 +558,7 @@ def test_the_annual_scope_holds_the_year_and_not_the_next(draft: _Draft, operati
             ports=build_invoice_catalogue_read_ports(bucket_id=_BUCKET),
             captured_at=_later(),
             criteria=ImputationCriteria(facts=_facts("devengo", "directa_normal")),
+            authority=operation,
         )
     assert snapshot is not None
     assert {row.invoice_id for row in snapshot.rows} == {draft.invoice.invoice_id, late.invoice_id}
@@ -621,7 +624,7 @@ def test_under_cash_an_unpaid_received_invoice_is_out_of_scope(
 
 
 def test_a_draft_captured_before_the_expense_scope_must_be_calculated_again(
-    draft: _Draft, operation: GovernedFactSource
+    draft: _Draft, operation: PinnedAuthorityOperation
 ) -> None:
     """A version 2 draft cannot see a received invoice that entered its window, so it cannot prove it is current."""
     stored = _as_stored_by_the_previous_build(draft, _calculate(draft), draft.invoice, version=2, operation=operation)

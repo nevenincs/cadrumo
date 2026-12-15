@@ -190,6 +190,7 @@ def _correct_figures(invoice_id: str, operation: PinnedAuthorityOperation) -> st
         invoice_id=invoice_id,
         patch=CatalogueInvoicePatch(taxable_base=Decimal("250.00")),
         ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
+        authority=operation,
     ).invoice.invoice_id
 
 

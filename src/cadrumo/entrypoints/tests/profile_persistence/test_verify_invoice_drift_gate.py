@@ -345,6 +345,7 @@ def _rekey_invoice(m347: _M347, operation: PinnedAuthorityOperation) -> Invoice:
         patch=CatalogueInvoicePatch(taxable_base=Decimal("2000.00")),
         ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
         occurred_at=_later(),
+        authority=operation,
     ).invoice
 
 
@@ -856,6 +857,7 @@ def test_m347_material_edit_is_reported(
         patch=patch,
         ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
         occurred_at=_T1,
+        authority=operation,
     )
     assert _drift_counts(_verify_m347(m347, revision)) == (1, 0, 0)
 
@@ -879,6 +881,7 @@ def test_m347_display_only_edit_is_not_drift(
         patch=patch,
         ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
         occurred_at=_T1,
+        authority=operation,
     )
     assert not _with_key(_verify_m347(m347, revision), _DRIFT_KEY)
 
@@ -892,6 +895,7 @@ def test_an_edit_that_moves_no_figure_clears_on_recalculation(m347: _M347, opera
         patch=CatalogueInvoicePatch(payment_status=PaymentStatus.PENDING),
         ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
         occurred_at=_T1,
+        authority=operation,
     )
     assert _with_key(_verify_m347(m347, revision), _DRIFT_KEY)
 
@@ -993,6 +997,7 @@ def test_m303_invoice_moved_out_of_the_period_registers_and_back_in_clears(
             patch=CatalogueInvoicePatch(operation_date=date(2026, 4, 2)),
             ports=ports,
             occurred_at=_T1,
+            authority=operation,
         )
         assert _drift_counts(verify()) == (0, 1, 0)
 
@@ -1002,6 +1007,7 @@ def test_m303_invoice_moved_out_of_the_period_registers_and_back_in_clears(
             patch=CatalogueInvoicePatch(operation_date=date(2026, 2, 16)),
             ports=ports,
             occurred_at=_T1,
+            authority=operation,
         )
         assert _drift_counts(verify()) == (1, 0, 0)
 
@@ -1078,12 +1084,14 @@ def test_m303_paying_movement_reclassified_after_calculation_registers_as_invoic
             revision=registry_revision,
             work_unit=work_unit,
             criteria=declared_imputation_criteria(None),
+            authority=operation,
         )
         assert not fingerprint_scope_is_narrower(
             revision.invoice_fingerprint,
             revision=registry_revision,
             work_unit=work_unit,
             criteria=declared_imputation_criteria(None),
+            authority=operation,
         )
 
         # Above the art. 108 escaso-valor bound the invoice is no deduction authority of its own:
@@ -1123,6 +1131,7 @@ def test_m130_scope_is_the_invoices_linked_to_a_contributor(tmp_path: Path) -> N
                 ports=ports,
                 criteria=declared_imputation_criteria(None),
                 captured_at=_T1,
+                authority=operation,
             )
             assert snapshot is not None
             assert [row.invoice_id for row in snapshot.rows] == [linked.invoice_id]
@@ -1137,6 +1146,7 @@ def test_m130_scope_is_the_invoices_linked_to_a_contributor(tmp_path: Path) -> N
                 contributors=frozenset({contributor}),
                 ports=ports,
                 criteria=declared_imputation_criteria(None),
+                authority=operation,
             )
     assert verdict.changed == (linked.invoice_id,)
 
@@ -1169,6 +1179,7 @@ def test_m369_exterior_period_scope_has_no_issue_date_span(tmp_path: Path) -> No
                 ports=build_invoice_catalogue_read_ports(bucket_id=_BUCKET),
                 criteria=declared_imputation_criteria(None),
                 captured_at=_T1,
+                authority=operation,
             )
     assert snapshot is not None
     assert [row.invoice_id for row in snapshot.rows] == [inside.invoice_id]

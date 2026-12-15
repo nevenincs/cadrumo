@@ -168,7 +168,11 @@ def assert_invoice_evidence_confirmation_persisted(
     assert tuple(document.attachment_id for document in result.confirmation.invoice.documents) == (
         prepared.preparation.attachment_id,
     )
-    assert result.confirmation == InvoiceConfirmationProjectionV1.from_result(canonical, documents=documents)
+    with bundled_indexed_authority().operation() as projection_operation:
+        projection = InvoiceConfirmationProjectionV1.from_result(
+            canonical, documents=documents, authority=projection_operation
+        )
+    assert result.confirmation == projection
 
 
 __all__ = [

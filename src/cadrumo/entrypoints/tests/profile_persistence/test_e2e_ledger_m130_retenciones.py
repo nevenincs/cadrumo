@@ -367,7 +367,12 @@ def _review_notes_by_box(
         revision.calculation_revision_id, profile_id=UUID(_BUCKET_ID), operation=operation
     )
     plan = build_review_workbook(
-        snapshot, publication_id=UUID(int=7), exported_at=_T0, label=ReviewWorkbookLabels(language), language=language
+        snapshot,
+        publication_id=UUID(int=7),
+        exported_at=_T0,
+        label=ReviewWorkbookLabels(language),
+        language=language,
+        authority=operation,
     )
     cells = {
         address.qualified(): value for block in plan_value_blocks(plan) for address, value in block.addressed_values()

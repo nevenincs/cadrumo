@@ -548,14 +548,16 @@ def _clean_state_repair_verdict(
     )
 
 
-def test_cross_period_clean_state_blockers_remain_factual_without_recovery_prose() -> None:
+def test_cross_period_clean_state_blockers_remain_factual_without_recovery_prose(
+    *, operation: PinnedAuthorityOperation
+) -> None:
     evidence = _clean_state_repair_evidence(
         (CrossPeriodCleanStateBlocker.MISSING_EXPECTED_GROUP_MEMBER_ROSTER,),
         missing_member_nifs=(),
         unexpected_member_nifs=(),
     )
 
-    (finding,) = cross_period_clean_state_findings(_clean_state_repair_verdict(evidence))
+    (finding,) = cross_period_clean_state_findings(_clean_state_repair_verdict(evidence), authority=operation)
 
     assert finding.severity.value == "blocking"
     assert "missing_expected_group_member_roster" in str(finding.message_facts["blocker_codes"]).split("|")

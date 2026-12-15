@@ -257,14 +257,15 @@ def test_new_current_calculation_does_not_replace_historical_export_values(repos
         baseline = load_calculation_review_snapshot(
             first.calculation_revision_id, profile_id=UUID(repos[0].bucket_id), operation=operation
         )
-    assert baseline.calculation_lifecycle is not None and not baseline.calculation_lifecycle.is_current_calculation
-    plan = build_review_workbook(
-        baseline,
-        publication_id=UUID(int=1),
-        exported_at=datetime(2026, 10, 7, tzinfo=UTC),
-        label=ReviewWorkbookLabels(OutputLanguage.ES),
-        language=OutputLanguage.ES,
-    )
+        assert baseline.calculation_lifecycle is not None and not baseline.calculation_lifecycle.is_current_calculation
+        plan = build_review_workbook(
+            baseline,
+            publication_id=UUID(int=1),
+            exported_at=datetime(2026, 10, 7, tzinfo=UTC),
+            label=ReviewWorkbookLabels(OutputLanguage.ES),
+            language=OutputLanguage.ES,
+            authority=operation,
+        )
     form_values = [cell.value for cell in plan.value_cells if cell.address.tab is TabName.FORM]
     assert Decimal("1000") in form_values and Decimal("2000") not in form_values
     assert not plan.formula_cells
@@ -277,13 +278,14 @@ def test_real_saved_form_uses_same_native_transport_plan_and_preserves_notes(rep
         baseline = load_calculation_review_snapshot(
             revision.calculation_revision_id, profile_id=profile_id, operation=operation
         )
-    plan = build_review_workbook(
-        baseline,
-        publication_id=UUID(int=123),
-        exported_at=datetime(2026, 10, 7, 14, 30, tzinfo=UTC),
-        label=ReviewWorkbookLabels(OutputLanguage.ES),
-        language=OutputLanguage.ES,
-    )
+        plan = build_review_workbook(
+            baseline,
+            publication_id=UUID(int=123),
+            exported_at=datetime(2026, 10, 7, 14, 30, tzinfo=UTC),
+            label=ReviewWorkbookLabels(OutputLanguage.ES),
+            language=OutputLanguage.ES,
+            authority=operation,
+        )
     assert baseline.saved_form is not None and not plan.formula_cells
     with (
         isolated_runtime_profile(tmp_path=tmp_path / "native-receipts", bucket_id=str(profile_id)) as profile,
@@ -339,14 +341,15 @@ def _saved_review_plan(repos: Repos) -> tuple[CalculationRevision, SheetExportPl
         baseline = load_calculation_review_snapshot(
             revision.calculation_revision_id, profile_id=UUID(repos[0].bucket_id), operation=operation
         )
-    assert baseline.saved_form is not None
-    plan = build_review_workbook(
-        baseline,
-        publication_id=UUID(int=9),
-        exported_at=datetime(filing_year_envelope().horizon, 1, 1, tzinfo=UTC),
-        label=ReviewWorkbookLabels(OutputLanguage.ES),
-        language=OutputLanguage.ES,
-    )
+        assert baseline.saved_form is not None
+        plan = build_review_workbook(
+            baseline,
+            publication_id=UUID(int=9),
+            exported_at=datetime(filing_year_envelope().horizon, 1, 1, tzinfo=UTC),
+            label=ReviewWorkbookLabels(OutputLanguage.ES),
+            language=OutputLanguage.ES,
+            authority=operation,
+        )
     return revision, plan
 
 
@@ -447,13 +450,14 @@ def test_saved_review_workbook_writes_rates_as_percent_numbers(isolated_backend:
         baseline = load_calculation_review_snapshot(
             verified.calculation_revision_id, profile_id=UUID(bucket_id), operation=operation
         )
-    plan = build_review_workbook(
-        baseline,
-        publication_id=UUID(int=9),
-        exported_at=datetime(filing_year_envelope().horizon, 1, 1, tzinfo=UTC),
-        label=ReviewWorkbookLabels(OutputLanguage.ES),
-        language=OutputLanguage.ES,
-    )
+        plan = build_review_workbook(
+            baseline,
+            publication_id=UUID(int=9),
+            exported_at=datetime(filing_year_envelope().horizon, 1, 1, tzinfo=UTC),
+            label=ReviewWorkbookLabels(OutputLanguage.ES),
+            language=OutputLanguage.ES,
+            authority=operation,
+        )
     book = load_workbook(BytesIO(materialize_export_plan(plan)))
     sheet = book[TabName.CALCULOS.value]
     header = [cell.value for cell in sheet[4]]

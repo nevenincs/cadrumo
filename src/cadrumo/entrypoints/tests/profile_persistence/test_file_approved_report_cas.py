@@ -15,7 +15,6 @@ from cadrumo.adapters.persistence.profile.tests.cross_period_seeding import seed
 from cadrumo.adapters.persistence.storage.errors import SecureObjectRevisionConflictError
 from cadrumo.adapters.persistence.storage.operator_scope import build_operator_scope_ports
 from cadrumo.adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
-from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.modelo.action_errors import CalculationRevisionStateError, VerificationReportNotFoundError
 from cadrumo.application.modelo.calculation_bucket_actions import (
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
@@ -24,6 +23,7 @@ from cadrumo.application.modelo.filing_actions import ModeloFilingResult, file_m
 from cadrumo.core.secure_object_write import SecureObjectRevisionAssertion, SecureObjectWrite, SecureObjectWriteUnit
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.modelos.calculation_revision import CalculationRevisionCatalogue, CalculationRevisionState
 from cadrumo.domain.modelos.filing_record import ModeloRecordCatalogue
 from cadrumo.domain.modelos.verification_report import (
@@ -128,6 +128,7 @@ class _FilingRevisionChangedBeforeCommit(ModeloRecordCatalogueRepository):
         *,
         expected_revision_id: str | None = None,
         assertions: tuple[SecureObjectRevisionAssertion, ...] = (),
+        authority: GovernedFactSource | None = None,
     ) -> None:
         """Keep the old row but change its persistence revision before commit."""
         self.save(self.load())
@@ -136,6 +137,7 @@ class _FilingRevisionChangedBeforeCommit(ModeloRecordCatalogueRepository):
             extra_writes,
             expected_revision_id=expected_revision_id,
             assertions=assertions,
+            authority=authority,
         )
 
 
@@ -143,10 +145,10 @@ class _FilingRevisionChangedBeforePersistenceRead(ModeloRecordCatalogueRepositor
     """Change the encrypted filing lineage between preflight and persistence."""
 
     @override
-    def load_revisioned(self) -> tuple[ModeloRecordCatalogue, str]:
+    def load_revisioned(self, *, authority: GovernedFactSource | None = None) -> tuple[ModeloRecordCatalogue, str]:
         """Advance lineage on each read while retaining the same safe content."""
         self.save(self.load())
-        return super().load_revisioned()
+        return super().load_revisioned(authority=authority)
 
 
 def _verified_target(repos: Repos):

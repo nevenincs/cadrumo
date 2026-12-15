@@ -281,7 +281,7 @@ def test_project_ledger_list_renders_canonical_sort_from_real_encrypted_reposito
             ports=ports,
         )
         projection = project_ledger_list(
-            tuple(ledger_list_row(item.transaction) for item in canonical_page.results),
+            tuple(ledger_list_row(item.transaction, operation=authority_operation) for item in canonical_page.results),
             bucket_id=profile.bucket_id,
             total=canonical_page.total,
             by_group=False,
@@ -332,7 +332,7 @@ def test_project_ledger_list_renders_imported_terminal_controls_inert(
             ports=ports,
         )
         projection = project_ledger_list(
-            tuple(ledger_list_row(item.transaction) for item in canonical_page.results),
+            tuple(ledger_list_row(item.transaction, operation=authority_operation) for item in canonical_page.results),
             bucket_id=profile.bucket_id,
             total=canonical_page.total,
             by_group=False,

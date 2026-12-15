@@ -133,6 +133,7 @@ def test_invoice_liability_revision_is_stable_across_unrelated_catalogue_revisio
         request=_request(invoice),
         applicable_year=2025,
         cadence=quarterly_filer_cadence(2025),
+        authority=operation,
     )
     later = build_invoice_withholding_capture(
         invoice,
@@ -140,6 +141,7 @@ def test_invoice_liability_revision_is_stable_across_unrelated_catalogue_revisio
         request=_request(invoice),
         applicable_year=2025,
         cadence=quarterly_filer_cadence(2025),
+        authority=operation,
     )
 
     assert first.catalogue_read_revision_id != later.catalogue_read_revision_id
@@ -176,6 +178,7 @@ def test_capital_cli_evidence_derives_the_123_exigibility_period_without_a_payme
         request=request,
         applicable_year=2025,
         cadence=quarterly_filer_cadence(2025),
+        authority=operation,
     )
 
     assert capture.scope.modelo == "123"
@@ -252,6 +255,7 @@ def test_rent_cli_evidence_refuses_missing_property_detail(operation: GovernedFa
             request=request,
             applicable_year=2025,
             cadence=quarterly_filer_cadence(2025),
+            authority=operation,
         )
 
 
@@ -267,4 +271,5 @@ def test_professional_cli_evidence_refuses_missing_modelo_190_detail(operation: 
             request=request,
             applicable_year=2025,
             cadence=quarterly_filer_cadence(2025),
+            authority=operation,
         )

@@ -82,7 +82,7 @@ def _listed(tmp_path: Path, operation: PinnedAuthorityOperation, rows: list[Tran
             ports=compose_ledger_action_ports(bucket_id=profile.bucket_id, operation=operation),
         )
         return project_ledger_list(
-            tuple(ledger_list_row(item.transaction) for item in page.results),
+            tuple(ledger_list_row(item.transaction, operation=operation) for item in page.results),
             bucket_id=profile.bucket_id,
             total=page.total,
             by_group=False,

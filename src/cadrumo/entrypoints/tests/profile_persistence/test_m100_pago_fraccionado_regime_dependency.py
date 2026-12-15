@@ -145,9 +145,11 @@ def _sources(verdict: CrossPeriodCleanStateVerdict, modelo: str, *, scoped_out: 
     }
 
 
-def _blocking_sources(verdict: CrossPeriodCleanStateVerdict) -> dict[str, set[str]]:
+def _blocking_sources(
+    verdict: CrossPeriodCleanStateVerdict, *, authority: PinnedAuthorityOperation
+) -> dict[str, set[str]]:
     blocking: dict[str, set[str]] = {}
-    for finding in cross_period_clean_state_findings(verdict, activity_start_date=None):
+    for finding in cross_period_clean_state_findings(verdict, activity_start_date=None, authority=authority):
         if finding.severity is ModeloVerificationFindingSeverity.BLOCKING and "source_modelo" in finding.message_facts:
             blocking.setdefault(str(finding.message_facts["source_modelo"]), set()).add(finding.message_locale_key)
     return blocking
@@ -156,7 +158,7 @@ def _blocking_sources(verdict: CrossPeriodCleanStateVerdict) -> dict[str, set[st
 _QUARTERS = {"1T", "2T", "3T", "4T"}
 
 
-def test_a_directa_filer_waits_on_the_modelo_130_only(tmp_path: Path) -> None:
+def test_a_directa_filer_waits_on_the_modelo_130_only(tmp_path: Path, *, operation: PinnedAuthorityOperation) -> None:
     # The persona is in estimación directa; simplificada, with the art. 109 exception left
     # unanswered, is the profile whose undecided Modelo 130 let the Modelo 131 block.
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
@@ -172,7 +174,7 @@ def test_a_directa_filer_waits_on_the_modelo_130_only(tmp_path: Path) -> None:
         assert _sources(verdict, _OBJETIVA, scoped_out=True) == _QUARTERS, filing_year
         assert _sources(verdict, _OBJETIVA, scoped_out=False) == set(), filing_year
         assert _sources(verdict, _DIRECTA, scoped_out=False) == _QUARTERS, filing_year
-        blocking = _blocking_sources(verdict)
+        blocking = _blocking_sources(verdict, authority=operation)
         assert _OBJETIVA not in blocking, filing_year
         assert _DIRECTA in blocking, filing_year
         # The Modelo 130 itself still waits on the art. 109 answer, and its blockers name that detail.
@@ -180,15 +182,17 @@ def test_a_directa_filer_waits_on_the_modelo_130_only(tmp_path: Path) -> None:
         assert verdict.undecided_source_profile_fields == {_DIRECTA: (_ART109_PATH,)}, filing_year
         named = {
             finding.message_facts["profile_fields"]
-            for finding in cross_period_clean_state_findings(verdict)
+            for finding in cross_period_clean_state_findings(verdict, authority=operation)
             if finding.message_locale_key == _UNDECIDED_KEY
         }
         assert named == {_ART109_PATH}, filing_year
-        keys = {finding.message_locale_key for finding in cross_period_clean_state_findings(verdict)}
+        keys = {
+            finding.message_locale_key for finding in cross_period_clean_state_findings(verdict, authority=operation)
+        }
         assert _NOT_APPLICABLE_KEY in keys, filing_year
 
 
-def test_an_objetiva_filer_waits_on_the_modelo_131_only(tmp_path: Path) -> None:
+def test_an_objetiva_filer_waits_on_the_modelo_131_only(tmp_path: Path, *, operation: PinnedAuthorityOperation) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         _seed(profile.bucket_id, stated=(UserProfileFact(path=_REGIME_PATH, value="objetiva"),), without=())
         verdicts = _verdicts(profile.bucket_id)
@@ -198,14 +202,16 @@ def test_an_objetiva_filer_waits_on_the_modelo_131_only(tmp_path: Path) -> None:
         assert _sources(verdict, _DIRECTA, scoped_out=True) == _QUARTERS, filing_year
         assert _sources(verdict, _DIRECTA, scoped_out=False) == set(), filing_year
         assert _sources(verdict, _OBJETIVA, scoped_out=False) == _QUARTERS, filing_year
-        blocking = _blocking_sources(verdict)
+        blocking = _blocking_sources(verdict, authority=operation)
         assert _DIRECTA not in blocking, filing_year
         assert _OBJETIVA in blocking, filing_year
         assert _UNDECIDED_KEY not in blocking[_OBJETIVA], filing_year
         assert verdict.undecided_source_profile_fields == {}, filing_year
 
 
-def test_an_unstated_regime_keeps_both_blocking_and_names_the_regime(tmp_path: Path) -> None:
+def test_an_unstated_regime_keeps_both_blocking_and_names_the_regime(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         # A completed setup always states the regime, so the declarations are made first and the
         # profile is then taken back to an incomplete setup that no longer states it.
@@ -221,7 +227,7 @@ def test_an_unstated_regime_keeps_both_blocking_and_names_the_regime(tmp_path: P
             assert verdict.undecided_source_profile_fields[modelo] == (_REGIME_PATH,), filing_year
         undecided = [
             finding
-            for finding in cross_period_clean_state_findings(verdict)
+            for finding in cross_period_clean_state_findings(verdict, authority=operation)
             if finding.message_locale_key == _UNDECIDED_KEY
         ]
         assert {str(finding.message_facts["source_modelo"]) for finding in undecided} == {_DIRECTA, _OBJETIVA}

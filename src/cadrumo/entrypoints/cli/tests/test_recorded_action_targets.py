@@ -173,7 +173,9 @@ def test_the_opening_balance_action_resolves_to_the_live_leaf_with_its_required_
     assert set(served.missing_argument_names) == set(leaf.input_schema.required_input_names)
 
 
-def _refused_wallet_verdict(reason_code: str, carry_period: Period) -> PreconditionVerdict:
+def _refused_wallet_verdict(
+    reason_code: str, carry_period: Period, *, operation: PinnedAuthorityOperation
+) -> PreconditionVerdict:
     """Raise the real 303 wallet gate refusal for ``reason_code`` and return the verdict it records."""
     with pytest.raises(ModeloIvaWalletReconciliationBlockedError) as refused:
         raise_iva_wallet_precondition(
@@ -182,8 +184,9 @@ def _refused_wallet_verdict(reason_code: str, carry_period: Period) -> Precondit
             translated_message="application.modelo.errors.iva_wallet_not_seeded",
             evidence_values={"reason": reason_code},
             carry_period=carry_period,
+            authority=operation,
             carry_revision=published_snapshot(
-                form_for_role("iva.periodic"),
+                form_for_role("iva.periodic", authority=operation),
                 filing_year=carry_period.filing_year,
                 period=carry_period.registry_token,
             ).revision,
@@ -200,7 +203,9 @@ def test_each_real_opening_balance_refusal_records_an_action_that_resolves_to_th
     carry_period = Period.from_year_and_code(envelope.horizon, "1T")
 
     for reason_code in sorted(IVA_WALLET_OPENING_BALANCE_SCENARIOS):
-        served = resolve_recorded_precondition_action(_refused_wallet_verdict(reason_code, carry_period))
+        served = resolve_recorded_precondition_action(
+            _refused_wallet_verdict(reason_code, carry_period, operation=operation)
+        )
         (leaf,) = operator_surface_target_reconciliation("modelo.iva_wallet.seed").leaves
 
         assert served.action is not None, reason_code
@@ -234,6 +239,7 @@ def test_each_real_override_refusal_records_an_action_prefilled_with_the_period_
                 evidence_values={"reason": reason_code},
                 carry_period=carry_period,
                 local_amount=local_amount,
+                authority=operation,
             )
         served = resolve_recorded_precondition_action(refused.value.precondition_failure.verdict)
         (leaf,) = operator_surface_target_reconciliation("modelo.iva_wallet.override").leaves
@@ -269,6 +275,7 @@ def test_a_carry_from_a_calculated_return_records_the_override_prefilled_at_veri
                     evidence_values={"reason": reason_code},
                     carry_period=carry_period,
                     local_amount=Decimal("0"),
+                    authority=operation,
                 )
             served = resolve_recorded_precondition_action(refused.value.precondition_failure.verdict)
 
@@ -281,7 +288,9 @@ def test_a_carry_from_a_calculated_return_records_the_override_prefilled_at_veri
             assert set(served.missing_argument_names) == {"reason", "evidence_locator"}
 
 
-def test_an_override_refusal_without_a_local_amount_leaves_the_amount_to_supply() -> None:
+def test_an_override_refusal_without_a_local_amount_leaves_the_amount_to_supply(
+    operation: PinnedAuthorityOperation,
+) -> None:
     envelope = published_supported_filing_years()
     assert envelope is not None
     carry_period = Period.from_year_and_code(envelope.horizon, "4T")
@@ -292,6 +301,7 @@ def test_an_override_refusal_without_a_local_amount_leaves_the_amount_to_supply(
             translated_message="application.iva_wallet.decision_reason.local_recurrence_requires_override",
             evidence_values={"reason": "local_recurrence_requires_override"},
             carry_period=carry_period,
+            authority=operation,
         )
     verdict = refused.value.precondition_failure.verdict
     assert verdict.action is not None
@@ -299,7 +309,7 @@ def test_an_override_refusal_without_a_local_amount_leaves_the_amount_to_supply(
     assert set(verdict.missing_argument_names) == {"amount", "reason", "evidence_locator"}
 
 
-def test_an_override_refusal_without_its_period_is_an_invariant_breach() -> None:
+def test_an_override_refusal_without_its_period_is_an_invariant_breach(operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(InternalInvariantError):
         raise_iva_wallet_precondition(
             subject_leaf_key="modelo.work.calculate",
@@ -307,6 +317,7 @@ def test_an_override_refusal_without_its_period_is_an_invariant_breach() -> None
             translated_message="application.iva_wallet.decision_reason.local_recurrence_requires_override",
             evidence_values={"reason": "local_recurrence_requires_override"},
             local_amount=Decimal("325.50"),
+            authority=operation,
         )
 
 

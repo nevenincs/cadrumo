@@ -44,6 +44,7 @@ from cadrumo.core.identity.hex_ids import CalculationRevisionId
 from cadrumo.core.operator_action_enums import NoRecoveryOutcome
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.modelos.calculation_revision import CalculationRevision, CalculationRevisionState
 from cadrumo.domain.modelos.verification_report import VerificationReport
 from cadrumo.domain.modelos.work_unit import WorkUnit
@@ -128,7 +129,7 @@ def _stored_reports(bucket: _Bucket) -> dict[str, VerificationReport]:
     return dict(VerificationReportCatalogueRepository(bucket_id=_BUCKET_ID, objects=bucket.objects).load().reports)
 
 
-def _capture_capital_coupon(objects: SecureObjectRepository) -> None:
+def _capture_capital_coupon(objects: SecureObjectRepository, *, authority: GovernedFactSource) -> None:
     transaction = capital_payment()
     capture = build_ledger_payment_withholding_capture(
         transaction,
@@ -136,11 +137,14 @@ def _capture_capital_coupon(objects: SecureObjectRepository) -> None:
         request=capital_request(transaction),
         applicable_year=CAPITAL_YEAR,
         cadence=quarterly_filer_cadence(CAPITAL_YEAR),
+        authority=authority,
     )
     assert capture.scope.modelo == "123"
     assert capture.scope.period == _ACCRUAL_Q2
     assert (
-        withholding_producer(objects).capture(capture.command, cadence=quarterly_filer_cadence_for(capture.command))
+        withholding_producer(objects).capture(
+            capture.command, cadence=quarterly_filer_cadence_for(capture.command), authority=authority
+        )
         is not None
     )
 
@@ -150,7 +154,7 @@ def test_captured_capital_evidence_refuses_the_123_calculation_and_persists_noth
 ) -> None:
     """The count-authority refusal is typed, has no command action, and leaves no revision behind."""
     with _m123_bucket(tmp_path, operation=operation) as bucket:
-        _capture_capital_coupon(bucket.objects)
+        _capture_capital_coupon(bucket.objects, authority=operation)
 
         with pytest.raises(Modelo123CountAuthorityUnresolvedError) as exc_info:
             _calculate(bucket)
@@ -216,7 +220,7 @@ def test_evidence_captured_after_calculation_refuses_verification_and_persists_n
     """A draft calculated before capture cannot be verified once the window holds evidence."""
     with _m123_bucket(tmp_path, operation=operation) as bucket:
         revision_id = _calculate(bucket)
-        _capture_capital_coupon(bucket.objects)
+        _capture_capital_coupon(bucket.objects, authority=operation)
 
         with pytest.raises(Modelo123CountAuthorityUnresolvedError) as exc_info:
             _verify(revision_id, operation=operation)
@@ -239,7 +243,7 @@ def test_evidence_captured_after_verification_refuses_filing_and_export(
         revision_id = _calculate(bucket)
         granted = _verify(revision_id, operation=operation)
         assert granted.granted_verificado_completo is True
-        _capture_capital_coupon(bucket.objects)
+        _capture_capital_coupon(bucket.objects, authority=operation)
 
         with pytest.raises(Modelo123CountAuthorityUnresolvedError) as file_info:
             file_modelo_revision(

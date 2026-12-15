@@ -496,7 +496,9 @@ def assert_ledger_invoice_add_outcome(ctx: ExecutorOutcome) -> None:
     invoice = catalogue.invoices[created.invoice.invoice_id]
     assert invoice.invoice_number == "CONFORMANCE-INVOICE-2025-ADD"
     assert invoice.grand_total == Decimal("121.00")
-    assert created.invoice == CatalogueInvoiceSnapshot.from_invoice(invoice, documents=_stored_documents(ctx))
+    assert created.invoice == CatalogueInvoiceSnapshot.from_invoice(
+        invoice, documents=_stored_documents(ctx), authority=ctx.operation
+    )
 
 
 def assert_ledger_invoice_preview_outcome(ctx: ExecutorOutcome) -> None:
@@ -539,7 +541,7 @@ def assert_invoice_list_outcome(ctx: ExecutorOutcome) -> None:
     assert ctx.invoice_catalogue_before is not None
     assert tuple(inventory.items) == tuple(
         CatalogueInvoiceSnapshot.from_invoice(
-            invoice, documents=_stored_documents(ctx), transactions=_stored_movements(ctx)
+            invoice, documents=_stored_documents(ctx), transactions=_stored_movements(ctx), authority=ctx.operation
         )
         for invoice in ctx.invoice_catalogue_before.values()
     )
@@ -561,6 +563,7 @@ def assert_invoice_view_outcome(ctx: ExecutorOutcome) -> None:
         ctx.invoice_catalogue_before.invoices[ctx.payload.invoice_id],
         documents=_stored_documents(ctx),
         transactions=_stored_movements(ctx),
+        authority=ctx.operation,
     )
     assert_invoice_catalogue_unchanged(ctx)
 
@@ -574,7 +577,9 @@ def assert_invoice_remove_outcome(ctx: ExecutorOutcome) -> None:
     assert removal.invoice_id == ctx.payload.invoice_id
     assert ctx.invoice_catalogue_before is not None
     removed_invoice = ctx.invoice_catalogue_before.invoices[ctx.payload.invoice_id]
-    assert removal.invoice == CatalogueInvoiceSnapshot.from_invoice(removed_invoice, documents=_stored_documents(ctx))
+    assert removal.invoice == CatalogueInvoiceSnapshot.from_invoice(
+        removed_invoice, documents=_stored_documents(ctx), authority=ctx.operation
+    )
     expected_catalogue = InvoiceCatalogue(
         invoices={
             invoice_id: invoice

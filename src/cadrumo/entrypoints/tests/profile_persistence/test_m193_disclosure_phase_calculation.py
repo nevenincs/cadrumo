@@ -106,6 +106,7 @@ from cadrumo.domain.calculations.registry.bindings import resolve_available_boun
 from cadrumo.domain.calculations.registry.casilla_membership import text_family_casilla_ids
 from cadrumo.domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from cadrumo.domain.calculations.registry.formula_runtime import calculate_registry_snapshot
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.schema_input_kind import InputKind
 from cadrumo.domain.deadlines.models import IVARegime, TaxpayerProfile
 from cadrumo.domain.identifiers import canonical_decimal_string
@@ -191,6 +192,7 @@ def _coupon_capture(
     exigible_on: date,
     paid_on: date,
     pending: bool,
+    authority: GovernedFactSource,
 ) -> LedgerPaymentWithholdingCapture:
     """Build the capture of one synthetic key B coupon, with pending-payment evidence when ``pending``."""
     transaction = capital_payment(provider_id=f"coupon-{exigible_on.isoformat()}", booked_date=paid_on)
@@ -206,20 +208,31 @@ def _coupon_capture(
         request=capital_request(transaction, **update),
         applicable_year=exigible_on.year,
         cadence=quarterly_filer_cadence(exigible_on.year),
+        authority=authority,
     )
 
 
-def _capture(objects: SecureObjectRepository, capture: LedgerPaymentWithholdingCapture) -> None:
+def _capture(
+    objects: SecureObjectRepository, capture: LedgerPaymentWithholdingCapture, *, authority: GovernedFactSource
+) -> None:
     assert (
-        withholding_producer(objects).capture(capture.command, cadence=quarterly_filer_cadence_for(capture.command))
+        withholding_producer(objects).capture(
+            capture.command, cadence=quarterly_filer_cadence_for(capture.command), authority=authority
+        )
         is not None
     )
 
 
-def _capture_pending_coupon(objects: SecureObjectRepository) -> None:
+def _capture_pending_coupon(objects: SecureObjectRepository, *, authority: GovernedFactSource) -> None:
     _capture(
         objects,
-        _coupon_capture(exigible_on=date(CAPITAL_YEAR, 12, 15), paid_on=date(CAPITAL_YEAR + 1, 1, 20), pending=True),
+        _coupon_capture(
+            exigible_on=date(CAPITAL_YEAR, 12, 15),
+            paid_on=date(CAPITAL_YEAR + 1, 1, 20),
+            pending=True,
+            authority=authority,
+        ),
+        authority=authority,
     )
 
 
@@ -286,7 +299,7 @@ def test_a_manual_row_and_a_pending_capture_total_the_accrual_year_declarant_fro
 ) -> None:
     """Both sources become type-2 rows, and the type-1 totals count and sum exactly those rows."""
     with _m193_bucket(tmp_path, filing_year=CAPITAL_YEAR, operation=authority_operation) as bucket:
-        _capture_pending_coupon(bucket.objects)
+        _capture_pending_coupon(bucket.objects, authority=authority_operation)
         _persist_manual_accrual_year_row(bucket.objects)
         result = _calculate(bucket)
 
@@ -331,7 +344,13 @@ def test_a_same_year_payment_gives_no_phase_row_and_the_zero_stays_loud(
     with _m193_bucket(tmp_path, filing_year=CAPITAL_YEAR, operation=authority_operation) as bucket:
         _capture(
             bucket.objects,
-            _coupon_capture(exigible_on=date(CAPITAL_YEAR, 6, 30), paid_on=date(CAPITAL_YEAR, 7, 2), pending=False),
+            _coupon_capture(
+                exigible_on=date(CAPITAL_YEAR, 6, 30),
+                paid_on=date(CAPITAL_YEAR, 7, 2),
+                pending=False,
+                authority=authority_operation,
+            ),
+            authority=authority_operation,
         )
         result = _calculate(bucket)
 
@@ -394,7 +413,12 @@ def test_the_capture_refuses_an_accrual_below_the_support_floor_and_writes_nothi
     floor = authority_operation.supported_filing_years().floor
     with _m193_bucket(tmp_path, filing_year=floor, operation=authority_operation) as bucket:
         with pytest.raises(FilingYearOutsideSupportEnvelopeError):
-            _coupon_capture(exigible_on=date(floor - 1, 12, 15), paid_on=date(floor, 1, 20), pending=True)
+            _coupon_capture(
+                exigible_on=date(floor - 1, 12, 15),
+                paid_on=date(floor, 1, 20),
+                pending=True,
+                authority=authority_operation,
+            )
         stored = RetencionObservationRepositoryAdapter(objects=bucket.objects).load_source_observations_through_year(
             "123", floor
         )
@@ -422,7 +446,7 @@ def test_the_source_resolved_directly_and_the_live_calculation_agree(
 ) -> None:
     """Resolving the withholding source and running the formula engine gives what calculate persisted."""
     with _m193_bucket(tmp_path, filing_year=CAPITAL_YEAR, operation=authority_operation) as bucket:
-        _capture_pending_coupon(bucket.objects)
+        _capture_pending_coupon(bucket.objects, authority=authority_operation)
         _persist_manual_accrual_year_row(bucket.objects)
         live = _calculate(bucket).revision
         snapshot = authority_operation.snapshot("193", filing_year=CAPITAL_YEAR, period="0A")
@@ -486,7 +510,7 @@ def test_a_settled_prior_accrual_row_refuses_the_collection_year_export(
     """The captured coupon settles in the next year, so exporting that return refuses before any byte is written."""
     export_path = tmp_path / f"modelo-193-{CAPITAL_YEAR + 1}-0A.txt"
     with _m193_bucket(tmp_path, filing_year=CAPITAL_YEAR + 1, operation=authority_operation) as bucket:
-        _capture_pending_coupon(bucket.objects)
+        _capture_pending_coupon(bucket.objects, authority=authority_operation)
         result = _calculate(bucket)
         assert [d.reason for d in result.source_diagnostics if d.reason == _UNRESOLVED_AMOUNTS] == [_UNRESOLVED_AMOUNTS]
         with pytest.raises(Modelo193SettledRowAmountAuthorityUnresolvedError) as raised:

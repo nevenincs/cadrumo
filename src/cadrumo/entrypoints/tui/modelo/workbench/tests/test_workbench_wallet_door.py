@@ -115,7 +115,11 @@ def _not_seeded() -> ServedRefusalV1:
 
 def _blocked(reason: str, work_unit_id: str = _WORK_UNIT) -> ServedRefusalV1:
     """A blocked-decision refusal of the calculation, with the Saldo de IVA of ``work_unit_id`` as its door."""
-    with pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised, iva_wallet_door(work_unit_id):
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised,
+        iva_wallet_door(work_unit_id),
+    ):
         raise_iva_wallet_precondition(
             subject_leaf_key="modelo.work.calculate",
             reason_code=reason,
@@ -123,6 +127,7 @@ def _blocked(reason: str, work_unit_id: str = _WORK_UNIT) -> ServedRefusalV1:
             evidence_values={"reason": reason},
             carry_period=Period.from_year_and_code(_supported_year(), "2T"),
             local_amount=_LOCAL_AMOUNT,
+            authority=operation,
         )
     return _detail_refusal(raised.value)
 

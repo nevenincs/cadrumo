@@ -193,11 +193,13 @@ def assert_invoice_withholding_conformance_write(
             request=evidence,
             applicable_year=seed.period.filing_year,
             cadence=cadence,
+            authority=operation,
         )
         command = capture.command
         recognition = derive_withholding_recognition(
             command.recognition_evidence,
             modelo=capture.scope.modelo,
+            authority=operation,
         )
         expected_retencion = RetencionObservation(
             source_kind=command.source_kind,

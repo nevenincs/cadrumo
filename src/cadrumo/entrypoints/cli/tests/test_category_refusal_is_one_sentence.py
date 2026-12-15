@@ -29,6 +29,7 @@ import pytest
 import typer
 import yaml
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.categories.spending_category_catalogue import spending_category_tokens
 from .. import ledger_commands, ledger_support
 from ..ledger_support import validate_category_id
@@ -67,9 +68,9 @@ def test_every_command_taking_the_flag_reaches_one_implementation() -> None:
     assert definers == ["ledger_support.py"]
 
 
-def test_a_known_category_is_returned_unchanged() -> None:
+def test_a_known_category_is_returned_unchanged(authority_operation: PinnedAuthorityOperation) -> None:
     """The positive control: the validator admits the taxonomy it guards."""
-    known = spending_category_tokens()[0].value
+    known = spending_category_tokens(authority=authority_operation)[0].value
 
     assert validate_category_id(known) == known
 
@@ -84,7 +85,9 @@ def test_an_absent_or_blank_value_is_not_a_refusal() -> None:
     assert validate_category_id("   ") is None
 
 
-def test_a_compound_key_is_refused_with_an_example_and_the_catalogue_guidance() -> None:
+def test_a_compound_key_is_refused_with_an_example_and_the_catalogue_guidance(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The two properties the surviving refusal was written to have.
 
     The observed mistake was a family-prefixed guess, so a refusal that only
@@ -102,7 +105,7 @@ def test_a_compound_key_is_refused_with_an_example_and_the_catalogue_guidance() 
 
     message = str(raised.value)
     assert "office:material_oficina" in message
-    assert any(category.value in message for category in spending_category_tokens())
+    assert any(category.value in message for category in spending_category_tokens(authority=authority_operation))
 
 
 def test_the_displaced_wording_is_gone_from_every_catalogue() -> None:

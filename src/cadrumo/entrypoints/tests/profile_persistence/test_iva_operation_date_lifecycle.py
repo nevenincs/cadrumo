@@ -498,12 +498,13 @@ def _refused_edit(invoice: Invoice, patch: CatalogueInvoicePatch, operation: Pin
             patch=patch,
             ports=build_catalogue_lifecycle_ports(bucket_id=BUCKET_ID, operation=operation),
             occurred_at=_AT,
+            authority=operation,
         )
     assert "sealed_invoice_refused" in str(refused.value.translated_message)
 
 
 def test_a_verified_revision_refuses_the_invoice_edit_and_exports_its_figures(
-    tmp_path: Path, operation: GovernedFactSource
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         revision, invoice, _report = _sealed_with_invoice(profile.repository, authority=operation)
@@ -517,7 +518,7 @@ def test_a_verified_revision_refuses_the_invoice_edit_and_exports_its_figures(
 
 
 def test_a_filed_revision_keeps_its_history_and_refuses_edit_and_removal(
-    tmp_path: Path, operation: GovernedFactSource
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         objects = profile.repository
@@ -540,7 +541,7 @@ def test_a_filed_revision_keeps_its_history_and_refuses_edit_and_removal(
 
 
 def test_a_sealed_revision_passes_an_edit_that_moves_nothing_it_read_and_a_later_collection(
-    tmp_path: Path, operation: GovernedFactSource
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         _revision, invoice, _report = _sealed_with_invoice(profile.repository, authority=operation)
@@ -550,5 +551,6 @@ def test_a_sealed_revision_passes_an_edit_that_moves_nothing_it_read_and_a_later
             patch=CatalogueInvoicePatch(notes="revisada", payment_status=PaymentStatus.PAID),
             ports=build_catalogue_lifecycle_ports(bucket_id=BUCKET_ID, operation=operation),
             occurred_at=_AT,
+            authority=operation,
         )
         assert updated.invoice.payment_status is PaymentStatus.PAID
