@@ -244,11 +244,18 @@ def test_confirmation_boundary_refuses_a_reader_or_operator_self_counterparty(
         "workflow_state_repository",
         lambda: SimpleNamespace(load=lambda: object()),
     )
-    monkeypatch.setattr(
-        wizard_status,
-        "load_active_taxpayer_profile",
-        lambda _state, *, schema: profile,
-    )
+    pinned_operation = operation
+
+    def load_active_taxpayer_profile(
+        _state: object,
+        *,
+        operation: PinnedAuthorityOperation,
+        schema: object = None,
+    ) -> TaxpayerProfile:
+        assert operation is pinned_operation
+        return profile
+
+    monkeypatch.setattr(wizard_status, "load_active_taxpayer_profile", load_active_taxpayer_profile)
     draft = InvoiceDraft(
         supplier_tax_id=_COUNTERPARTY,
         supplier_name="El propio contribuyente",
