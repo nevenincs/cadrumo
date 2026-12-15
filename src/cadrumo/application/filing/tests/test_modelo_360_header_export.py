@@ -28,6 +28,7 @@ from ....core.period import Period
 from ....core.prior_domiciliation_election import PriorDomiciliationElection
 from ....core.refund_election import RefundElection
 from ....core.result_disposition import ResultDisposition
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.deadlines.models import RefundAccount
 from ....domain.filing.protocols import ModeloInputValue
@@ -38,7 +39,6 @@ from ..export_producer import filing_producer_values
 from ..producer_snapshot import (
     FilingElectionFacts,
     FilingProducerSnapshot,
-    FilingProducerSnapshotError,
     GeneralFilingProfileFacts,
     PresenterIdentity,
     TaxpayerIdentityFacts,
@@ -526,29 +526,30 @@ def test_the_solicitud_account_renders_under_the_export_paths_fallback_dispositi
     }
 
 
-def test_an_account_page_account_is_refused_on_a_modelo_that_carries_none() -> None:
+def test_an_account_page_account_is_refused_on_a_modelo_that_carries_none(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Outside 303 Nota 3 and modelo 360, a non-refund disposition must not retain an account."""
-    with pytest.raises(FilingProducerSnapshotError, match="must not retain one"):
-        build_filing_producer_snapshot(
-            modelo=Modelo("151"),
-            taxpayer_tax_id=_TAX_ID,
-            taxpayer_identity=TaxpayerIdentityFacts(
-                legal_name=None, given_name="Ana", surnames="Prueba", full_name=None
-            ),
-            presenter=PresenterIdentity(tax_id=_REPRESENTANTE_TAX_ID, full_name="Gestoria Prueba"),
-            model_profile=GeneralFilingProfileFacts(),
-            elections=FilingElectionFacts(
-                result_disposition=ResultDisposition.INGRESO,
-                payment=PaymentElection.INGRESO,
-                refund=RefundElection.COMPENSAR,
-                prior_domiciliation=PriorDomiciliationElection.KEEP,
-            ),
-            amendment_evidence=None,
-            refund_account=_refund_account(),
-            charge_account=None,
-            m303_filing_facts=None,
-            account_page_refund_account=True,
-        )
+    snapshot = build_filing_producer_snapshot(
+        modelo=Modelo("151"),
+        taxpayer_tax_id=_TAX_ID,
+        taxpayer_identity=TaxpayerIdentityFacts(legal_name=None, given_name="Ana", surnames="Prueba", full_name=None),
+        presenter=PresenterIdentity(tax_id=_REPRESENTANTE_TAX_ID, full_name="Gestoria Prueba"),
+        model_profile=GeneralFilingProfileFacts(),
+        elections=FilingElectionFacts(
+            result_disposition=ResultDisposition.INGRESO,
+            payment=PaymentElection.INGRESO,
+            refund=RefundElection.COMPENSAR,
+            prior_domiciliation=PriorDomiciliationElection.KEEP,
+        ),
+        amendment_evidence=None,
+        refund_account=_refund_account(),
+        charge_account=None,
+        m303_filing_facts=None,
+        account_page_refund_account=True,
+    )
+    with pytest.raises(ValueError, match="must not retain one"):
+        snapshot.validate_governed_facts(operation)
 
 
 def test_the_refund_period_dates_reach_the_draft_as_dates_and_render_ddmmaaaa() -> None:
@@ -574,21 +575,24 @@ def test_a_refund_period_date_that_is_not_iso_is_refused() -> None:
     assert exc_info.value.translated_message == "application.filing.build_draft.errors.date_binding_not_iso"
 
 
-def test_a_360_without_its_typed_facts_is_refused() -> None:
-    with pytest.raises(FilingProducerSnapshotError, match="modelo 360 requires Modelo360ProfileFacts"):
-        _snapshot(GeneralFilingProfileFacts())
+def test_a_360_without_its_typed_facts_is_refused(operation: PinnedAuthorityOperation) -> None:
+    snapshot = _snapshot(GeneralFilingProfileFacts())
+    with pytest.raises(ValueError, match="modelo 360 requires Modelo360ProfileFacts"):
+        snapshot.validate_governed_facts(operation)
 
 
-def test_a_360_without_a_refund_account_is_refused() -> None:
+def test_a_360_without_a_refund_account_is_refused(operation: PinnedAuthorityOperation) -> None:
     """DR360 campos 113-117, datos bancarios, are obligatorio."""
-    with pytest.raises(FilingProducerSnapshotError, match="modelo 360 requires a selected refund account"):
-        _snapshot(_minimal_profile(), disposition=ResultDisposition.NEGATIVA)
+    snapshot = _snapshot(_minimal_profile(), disposition=ResultDisposition.NEGATIVA)
+    with pytest.raises(ValueError, match="modelo 360 requires a selected refund account"):
+        snapshot.validate_governed_facts(operation)
 
 
-def test_a_360_refund_account_without_a_bic_is_refused() -> None:
+def test_a_360_refund_account_without_a_bic_is_refused(operation: PinnedAuthorityOperation) -> None:
     """DR360 campo 116, banco-BIC, is obligatorio."""
-    with pytest.raises(FilingProducerSnapshotError, match="banco-BIC"):
-        _snapshot(_minimal_profile(), refund_account=_refund_account(swift_bic=""))
+    snapshot = _snapshot(_minimal_profile(), refund_account=_refund_account(swift_bic=""))
+    with pytest.raises(ValueError, match="banco-BIC"):
+        snapshot.validate_governed_facts(operation)
 
 
 def test_another_modelo_resolves_every_m360_key_to_nothing() -> None:
