@@ -10,12 +10,14 @@ from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.deadlines.models import IVARegime, M303RegimeComposition, M303TaxTerritory
 
+from ....core.errors.hierarchy import CoreValidationError
 from ....core.field_origin import FieldOrigin
 from ....core.filing_producer_key import FilingProducerKey
 from ....core.modelo import Modelo
 from ....core.period import Period
 from ....core.result_disposition import ResultDisposition
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_boundary import load_governed_model_json
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope, revision_serving_period
 from ....domain.deadlines.models import (
@@ -144,19 +146,34 @@ def test_taxpayer_name_facts_are_required_and_not_derived_from_presenter() -> No
 
 
 def test_modelo_111_unknown_profile_fact_refuses_snapshot_but_false_is_valid() -> None:
+    operation = pinned_operation_for_tests()
+    unknown = build_filing_producer_snapshot(
+        modelo=Modelo("111"),
+        taxpayer_tax_id=TAXPAYER_TAX_ID,
+        taxpayer_identity=taxpayer_identity(),
+        presenter=producer_snapshot_presenter(),
+        model_profile=Modelo111ProfileFacts(colegio_concertado=None),
+        elections=elections(ResultDisposition.NEGATIVA),
+        amendment_evidence=None,
+        refund_account=None,
+        charge_account=None,
+        m303_filing_facts=None,
+    )
     with pytest.raises(FilingProducerSnapshotError, match="colegio_concertado"):
-        build_filing_producer_snapshot(
-            modelo=Modelo("111"),
-            taxpayer_tax_id=TAXPAYER_TAX_ID,
-            taxpayer_identity=taxpayer_identity(),
-            presenter=producer_snapshot_presenter(),
-            model_profile=Modelo111ProfileFacts(colegio_concertado=None),
-            elections=elections(ResultDisposition.NEGATIVA),
-            amendment_evidence=None,
-            refund_account=None,
-            charge_account=None,
-            m303_filing_facts=None,
-        )
+        unknown.validate_governed_facts(operation)
+    declared_no = build_filing_producer_snapshot(
+        modelo=Modelo("111"),
+        taxpayer_tax_id=TAXPAYER_TAX_ID,
+        taxpayer_identity=taxpayer_identity(),
+        presenter=producer_snapshot_presenter(),
+        model_profile=Modelo111ProfileFacts(colegio_concertado=False, colegio_concertado_origin=FieldOrigin.OPERATOR),
+        elections=elections(ResultDisposition.NEGATIVA),
+        amendment_evidence=None,
+        refund_account=None,
+        charge_account=None,
+        m303_filing_facts=None,
+    )
+    assert declared_no.validate_governed_facts(operation) is declared_no
 
 
 def test_a_derived_colegio_concertado_no_is_accepted_and_emits_blank() -> None:
@@ -215,7 +232,9 @@ def test_modelo_202_uses_canonical_taxpayer_profile_without_scalarising_repeatab
             taxpayer_profile=taxpayer_profile,
             activities=(Modelo202ActivityFacts(cnae="6201"), Modelo202ActivityFacts(cnae="6202")),
         )
-        round_tripped = Modelo202ProducerProfile.model_validate_json(facts.model_dump_json())
+        round_tripped = load_governed_model_json(
+            Modelo202ProducerProfile, facts.model_dump_json(), authority=pinned_operation_for_tests()
+        )
     assert round_tripped == facts
     assert facts.taxpayer_profile is taxpayer_profile
     assert tuple(activity.cnae for activity in facts.activities) == ("6201", "6202")
@@ -452,20 +471,23 @@ def test_missing_required_account_refuses_and_unneeded_accounts_are_not_retained
     assert _CHARGE_IBAN not in snapshot.model_dump_json()
 
 
-@pytest.mark.parametrize(
-    ("receipt", "refusal"),
-    [
-        ("123456789012", "aeat.receipt_digits"),
-        ("12345678901234", "aeat.receipt_digits"),
-        ("123456789012A", "string_pattern_mismatch"),
-    ],
-)
-def test_amendment_evidence_requires_original_aeat_thirteen_digit_receipt(receipt: str, refusal: str) -> None:
-    with pytest.raises(ValidationError, match=refusal):
+@pytest.mark.parametrize("receipt", ["123456789012", "12345678901234"])
+def test_amendment_evidence_requires_original_aeat_thirteen_digit_receipt(receipt: str) -> None:
+    evidence = AmendmentEvidence(
+        kind=FilingDeclarationKind.RECTIFICATIVA,
+        m303_rectificativa_motive=None,
+        original_aeat_receipt=receipt,
+    )
+    with pytest.raises(CoreValidationError, match=r"aeat\.receipt_digits"):
+        evidence.validate_governed_facts(pinned_operation_for_tests())
+
+
+def test_amendment_evidence_refuses_a_receipt_that_is_not_digits() -> None:
+    with pytest.raises(ValidationError, match="string_pattern_mismatch"):
         AmendmentEvidence(
             kind=FilingDeclarationKind.RECTIFICATIVA,
             m303_rectificativa_motive=None,
-            original_aeat_receipt=receipt,
+            original_aeat_receipt="123456789012A",
         )
 
 
