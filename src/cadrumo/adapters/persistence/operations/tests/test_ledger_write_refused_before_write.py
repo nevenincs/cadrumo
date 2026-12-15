@@ -14,20 +14,27 @@ from collections.abc import Callable, Generator
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
-from typing import override
 from uuid import UUID
 
 import pytest
 from pydantic import BaseModel
 
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
+from cadrumo.adapters.persistence.profile.purchase_invoice_evidence import LedgerEvidenceRepositoryAdapter
 from cadrumo.adapters.persistence.profile.tests.classification_origin_support import BUCKET_ID, synthetic_invoice
+from cadrumo.adapters.persistence.profile.tests.evidence_test_support import store_evidence
+from cadrumo.adapters.persistence.profile.tests.governed_rule_breaking_support import (
+    RuleBreakingTransactionRepository,
+    gross_breaking,
+)
 from cadrumo.adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
+from cadrumo.adapters.persistence.storage.attachment import AttachmentStore
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from cadrumo.application.ledger.action_ports import LedgerActionPorts
 from cadrumo.application.ledger.actions_split_merge import split_transaction
+from cadrumo.application.ledger.evidence import MediaKind, PurchaseInvoiceEvidence
 from cadrumo.application.ledger.lifecycle_contracts import (
     LEDGER_ARCHIVE_OPERATION_DEFINITION_ID,
     LEDGER_LIFECYCLE_VALIDATION_REFUSAL_CODE,
@@ -43,6 +50,7 @@ from cadrumo.application.ledger.link_operation import (
     build_ledger_link_definition,
     build_ledger_link_registration,
 )
+from cadrumo.application.ledger.manual_update import attach_manual_transaction_evidence
 from cadrumo.application.ledger.merge_operation import (
     LEDGER_MERGE_OPERATION_DEFINITION_ID,
     LedgerMergeRequest,
@@ -51,6 +59,12 @@ from cadrumo.application.ledger.merge_operation import (
 )
 from cadrumo.application.ledger.models import SplitChildCommand
 from cadrumo.application.ledger.persistence_ports import LedgerWriteRefusedBeforeWriteError
+from cadrumo.application.ledger.purchase_evidence_release_operation import (
+    LEDGER_PURCHASE_EVIDENCE_RELEASE_OPERATION_DEFINITION_ID,
+    LedgerPurchaseEvidenceReleaseRequest,
+    build_ledger_purchase_evidence_release_definition,
+    build_ledger_purchase_evidence_release_registration,
+)
 from cadrumo.application.ledger.split_operation import (
     LEDGER_SPLIT_OPERATION_DEFINITION_ID,
     LedgerSplitChildRequest,
@@ -63,8 +77,9 @@ from cadrumo.application.operations.operation_definition import OperationDefinit
 from cadrumo.application.operations.registry import OperationPublicDefinitionRegistrationV1, OperationRegistry
 from cadrumo.core.errors.error_codes import get_registered_error_code
 from cadrumo.core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
+from cadrumo.domain.attachments.enums import AttachmentKind, AttachmentSource
+from cadrumo.domain.attachments.service import AttachmentBytesContent, AttachmentIngestionRequest, add_attachment
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
 from cadrumo.domain.transactions.errors import TransactionValidationError
@@ -79,31 +94,6 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
 _PROFILE = UUID(BUCKET_ID)
 _SHARED_REFUSAL = get_registered_error_code(LedgerWriteRefusedBeforeWriteError).code
 _EDITED_AT = datetime(2024, 5, 2, 8, 0, tzinfo=UTC)
-
-
-def _gross_breaking(row: Transaction) -> Transaction:
-    """Copy ``row`` with a base and IVA that do not reconstitute its gross, as a copy skips validation."""
-    return row.model_copy(update={"taxable_base": Decimal("10.00"), "iva_amount": Decimal("2.10")})
-
-
-class _RuleBreakingRepository(TransactionCatalogueRepository):
-    """Hand the real encoder one row that breaks a governed rule whenever that row is written."""
-
-    def __init__(self, *, bucket_id: str, objects: SecureObjectRepository, breaks: str) -> None:
-        super().__init__(bucket_id=bucket_id, objects=objects)
-        self._breaks = breaks
-
-    @override
-    def _serialise_transaction(
-        self,
-        transaction: Transaction,
-        *,
-        authority: GovernedFactSource | None = None,
-        validate: bool,
-    ) -> bytes:
-        if validate and transaction.transaction_id == self._breaks:
-            transaction = _gross_breaking(transaction)
-        return super()._serialise_transaction(transaction, authority=authority, validate=validate)
 
 
 def _business_row(key: str) -> Transaction:
@@ -163,7 +153,9 @@ class _Profile:
         with ledger_ports_for_test(
             bucket_id=BUCKET_ID,
             objects=self.objects,
-            transaction_repository=_RuleBreakingRepository(bucket_id=BUCKET_ID, objects=self.objects, breaks=breaks),
+            transaction_repository=RuleBreakingTransactionRepository(
+                bucket_id=BUCKET_ID, objects=self.objects, breaks=breaks
+            ),
             invoice_repository=InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=self.objects),
         ) as ports:
 
@@ -224,7 +216,7 @@ def test_the_handed_row_breaks_a_governed_rule(profile: _Profile) -> None:
         ledger_ports_for_test(bucket_id=BUCKET_ID, objects=profile.objects) as ports,
         pytest.raises(TransactionValidationError),
     ):
-        _gross_breaking(_business_row("probe")).validate_governed_facts(ports.operation)
+        gross_breaking(_business_row("probe")).validate_governed_facts(ports.operation)
 
 
 def _assert_refused_unwritten(
@@ -332,3 +324,66 @@ def test_lifecycle_keeps_its_validation_refusal_and_stores_nothing(profile: _Pro
     _assert_refused_unwritten(
         settled, code=LEDGER_LIFECYCLE_VALIDATION_REFUSAL_CODE, before=before, after=profile.revision()
     )
+
+
+def _row_with_purchase_evidence(profile: _Profile, evidence_id: str) -> str:
+    """Store a business movement carrying stored purchase evidence, as an earlier attach leaves it."""
+    attachment = add_attachment(
+        AttachmentStore(objects=profile.objects),
+        content=AttachmentBytesContent(data=b"%PDF-1.7\nsynthetic-release-evidence\n%%EOF\n"),
+        request=AttachmentIngestionRequest(
+            kind=AttachmentKind.INVOICE_PDF,
+            source=AttachmentSource.LOCAL_FILE,
+            source_reference="synthetic-evidence",
+            mime_type="application/pdf",
+            captured_at=_EDITED_AT,
+            bucket_id=BUCKET_ID,
+        ),
+    )
+    store_evidence(
+        LedgerEvidenceRepositoryAdapter(objects=profile.objects),
+        BUCKET_ID,
+        PurchaseInvoiceEvidence(
+            evidence_id=evidence_id,
+            bucket_id=BUCKET_ID,
+            source_path="synthetic/invoice.pdf",
+            source_sha256=attachment.attachment_id,
+            attachment_id=attachment.attachment_id,
+            media_kind=MediaKind.PDF,
+            created_at=_EDITED_AT,
+            updated_at=_EDITED_AT,
+        ),
+    )
+    movement = profile.store(_business_row("release-movement"))
+    with ledger_ports_for_test(bucket_id=BUCKET_ID, objects=profile.objects) as ports:
+        attach_manual_transaction_evidence(
+            bucket_id=BUCKET_ID,
+            transaction_id=movement,
+            purchase_invoice_evidence_id=evidence_id,
+            actor="operator",
+            ports=ports,
+        )
+    return movement
+
+
+def test_purchase_evidence_release_refuses_with_the_shared_code_and_stores_nothing(profile: _Profile) -> None:
+    movement = _row_with_purchase_evidence(profile, "5e5e5e5e5e5e5e5e")
+    stored = profile.repository().load().get(movement)
+    assert stored is not None
+    before = profile.revision()
+
+    settled = profile.settle(
+        breaks=movement,
+        build=build_ledger_purchase_evidence_release_definition,
+        register=build_ledger_purchase_evidence_release_registration,
+        definition_id=LEDGER_PURCHASE_EVIDENCE_RELEASE_OPERATION_DEFINITION_ID,
+        payload=LedgerPurchaseEvidenceReleaseRequest(
+            profile_id=_PROFILE,
+            transaction_id=movement[:12],
+            expected_purchase_invoice_evidence_id="5e5e5e5e5e5e5e5e",
+            expected_modified_at=stored.modified_at.isoformat(),
+            disposition="detach",
+        ),
+    )
+
+    _assert_refused_unwritten(settled, code=_SHARED_REFUSAL, before=before, after=profile.revision())

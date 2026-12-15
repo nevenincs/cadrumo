@@ -17,7 +17,10 @@ from pathlib import Path
 
 import pytest
 
-from cadrumo.core.errors.error_codes import ErrorCategory, get_error_exit_code
+from cadrumo.adapters.persistence.profile.tests.governed_rule_breaking_support import rule_breaking_serialiser
+from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
+from cadrumo.application.ledger.persistence_ports import LedgerWriteRefusedBeforeWriteError
+from cadrumo.core.errors.error_codes import ErrorCategory, get_error_exit_code, get_registered_error_code
 from cadrumo.core.i18n.render import tr
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.tests.pdf_fixtures import text_pdf_bytes
@@ -217,4 +220,33 @@ def test_parts_whose_bases_do_not_add_up_split_nothing(tmp_path: Path) -> None:
             parts=str(_BASE - Decimal("10.00")),
         )
         assert served in refused.output, refused.output
+        assert purchase in _candidates()
+
+
+def test_a_purchase_the_ledger_write_boundary_refuses_settles_the_shared_refusal_and_splits_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with runtime_cli_profile(tmp_path=tmp_path, label="split acquisition write refused") as profile:
+        seed_direct_normal_profile(profile.storage_root, profile.bucket_id)
+        purchase = _two_tool_purchase(tmp_path)
+        viewed = cli_result(["app", "ledger", "view", purchase])["transaction"]
+        monkeypatch.setattr(
+            TransactionCatalogueRepository,
+            "_serialise_transaction",
+            rule_breaking_serialiser(TransactionCatalogueRepository._serialise_transaction, {purchase}),
+        )
+
+        refused = invoke_cached_cli(
+            [
+                *("--format", "json", "app", "ledger", "actividad-asset", "split-acquisition", purchase),
+                *("--parts-json", json.dumps([_part(*_DRILL), _part(*_SANDER)])),
+            ]
+        )
+
+        monkeypatch.undo()
+        assert refused.exit_code == get_error_exit_code(ErrorCategory.REFUSED), refused.output
+        error = json.loads(refused.output)["error"]
+        assert error["code"] == get_registered_error_code(LedgerWriteRefusedBeforeWriteError).code, refused.output
+        assert (error["context"]["terminal_condition"], error["context"]["effect"]) == ("refused", "none"), error
+        assert cli_result(["app", "ledger", "view", purchase])["transaction"] == viewed
         assert purchase in _candidates()

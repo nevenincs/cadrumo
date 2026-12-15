@@ -101,7 +101,7 @@ from .classification_job_repository import (
 from .classification_job_run import movement_revision_id
 from .llm_classification_ports import LLMClassificationSuggestion
 from .llm_review_execution import apply_reviewed_classification
-from .persistence_ports import LedgerPersistenceConflictError
+from .persistence_ports import LedgerPersistenceConflictError, LedgerWriteRefusedBeforeWriteError
 from .read_access import resolve_ledger_commit_access
 
 __all__ = [
@@ -241,7 +241,8 @@ def _apply_one(
     except TransactionPersistenceError:
         # Storage failed: what was applied before stays applied, and the operation reports the failure.
         raise
-    except (TransactionCatalogueError, TransactionValidationError):
+    except (TransactionCatalogueError, TransactionValidationError, LedgerWriteRefusedBeforeWriteError):
+        # A refusal at the write boundary stored no byte of this movement's one write.
         return _Decided(movement_id, LedgerClassifyJobApplyRefusal.REJECTED)
     return _Decided(movement_id)
 

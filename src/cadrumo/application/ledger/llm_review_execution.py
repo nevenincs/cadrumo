@@ -67,7 +67,7 @@ from .llm_review_writer_projection import (
     project_ledger_llm_writer_result,
     validate_ledger_llm_writer_effect,
 )
-from .persistence_ports import LedgerPersistenceConflictError
+from .persistence_ports import LedgerPersistenceConflictError, LedgerWriteRefusedBeforeWriteError
 
 
 def ledger_llm_review_schemas(
@@ -291,7 +291,12 @@ async def _commit_reviewed_decision(
 
         try:
             written = await asyncio.to_thread(write)
-        except (LedgerPersistenceConflictError, TransactionNotFoundError, TransactionValidationError):
+        except (
+            LedgerPersistenceConflictError,
+            TransactionNotFoundError,
+            TransactionValidationError,
+            LedgerWriteRefusedBeforeWriteError,
+        ):
             await context.events.effect(OperationEffect.NONE)
             raise
         effect = validate_ledger_llm_writer_effect(

@@ -27,6 +27,7 @@ from cadrumo.adapters.persistence.operations.journal import OperationJournalRepo
 from cadrumo.adapters.persistence.operations.lease import OperationLeaseFilesystemRepository
 from cadrumo.adapters.persistence.operations.secure_references import operation_secure_reference_repository
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
+from cadrumo.adapters.persistence.profile.tests.governed_rule_breaking_support import RuleBreakingTransactionRepository
 from cadrumo.adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
@@ -49,6 +50,7 @@ from cadrumo.application.ledger.llm_review_results import LedgerLlmOperationResu
 from cadrumo.application.ledger.llm_review_workflow import LlmReviewInvocationOrigin
 from cadrumo.application.ledger.manual_update import update_manual_transaction_fields
 from cadrumo.application.ledger.models import ManualLedgerTransactionPatch
+from cadrumo.application.ledger.persistence_ports import LedgerWriteRefusedBeforeWriteError
 from cadrumo.application.ledger.view_operation import (
     LEDGER_VIEW_OPERATION_DEFINITION_ID,
     LedgerViewProjection,
@@ -227,7 +229,9 @@ class _Case:
 
 
 @contextmanager
-def _case(tmp_path: Path, authority_operation: PinnedAuthorityOperation) -> Generator[_Case]:
+def _case(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation, *, breaking_reviewed_row: bool = False
+) -> Generator[_Case]:
     with (
         validating_governed_facts(authority_operation),
         isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_PROFILE) as profile,
@@ -255,6 +259,10 @@ def _case(tmp_path: Path, authority_operation: PinnedAuthorityOperation) -> Gene
                 spec=spec,
             )
 
+        if breaking_reviewed_row:
+            repository = RuleBreakingTransactionRepository(
+                bucket_id=_PROFILE, objects=profile.repository, breaks=baseline.transaction_id
+            )
         with (
             ledger_ports_for_test(
                 bucket_id=_PROFILE, objects=profile.repository, transaction_repository=repository
@@ -505,6 +513,32 @@ def test_stale_review_refuses_cas_without_overwrite_or_partial_audit(
             finally:
                 await services.shutdown()
                 await fresh.shutdown()
+
+        asyncio.run(run())
+
+
+def test_a_reviewed_row_the_write_boundary_refuses_settles_the_shared_refusal_and_stores_nothing(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
+    with _case(tmp_path, authority_operation, breaking_reviewed_row=True) as case:
+        services = case.services()
+
+        async def run() -> None:
+            try:
+                submission, waiting = await _publish(case, services)
+                catalogue = case.ports.ledger.transaction_repository.load()
+                history = case.ports.ledger.bucket_event_repository.load()
+                await _apply(services, submission, waiting)
+                terminal = await services.submission.supervisor.await_terminal(waiting.identity.operation_id)
+                receipt = terminal.terminal_receipt
+                assert receipt is not None
+                assert receipt.condition is OperationTerminalCondition.REFUSED
+                assert receipt.effect is OperationEffect.NONE
+                assert receipt.refusal_ref == get_registered_error_code(LedgerWriteRefusedBeforeWriteError).code
+                assert case.ports.ledger.transaction_repository.load() == catalogue
+                assert case.ports.ledger.bucket_event_repository.load() == history
+            finally:
+                await services.shutdown()
 
         asyncio.run(run())
 

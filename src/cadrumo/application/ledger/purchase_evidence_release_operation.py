@@ -44,7 +44,7 @@ from .attachment_mutation_operation import LedgerAttachmentStaleRevisionProjecti
 from .id_resolution import resolve_stored_transaction_id
 from .manual_read import ledger_transaction_result_payload
 from .models import ManualLedgerTransactionResult
-from .persistence_ports import LedgerPersistenceConflictError
+from .persistence_ports import LedgerPersistenceConflictError, LedgerWriteRefusedBeforeWriteError
 from .purchase_evidence_release import (
     PurchaseEvidenceDisposition,
     PurchaseEvidenceReleaseCause,
@@ -252,6 +252,10 @@ class LedgerPurchaseEvidenceReleaseExecutor:
                     # stored one and rolls the whole batch back on a change.
                     await context.events.effect(OperationEffect.NONE)
                     return PurchaseEvidenceReleaseRefusedError(PurchaseEvidenceReleaseCause.TRANSACTION_CHANGED)
+                except LedgerWriteRefusedBeforeWriteError:
+                    # The repository refused a row before storing any byte of the one batch.
+                    await context.events.effect(OperationEffect.NONE)
+                    raise
                 await context.events.effect(OperationEffect.UPDATED)
                 released = _released_result(payload, result)
                 _check_result_size(LedgerPurchaseEvidenceReleaseExecutionResult(result=released))

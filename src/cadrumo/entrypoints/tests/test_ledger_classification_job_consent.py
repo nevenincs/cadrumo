@@ -34,6 +34,8 @@ from cadrumo_client.contracts.model_runs import ModelRunBody, ModelRunLane
 from ...adapters.outbound.llm.tests.model_run_support import DEFAULT_LANE, ON_HOST_LANE
 from ...adapters.persistence.llm.consent_ledger import EvidenceConsentLedger
 from ...adapters.persistence.profile.classification_jobs import ClassificationJobRepositoryAdapter
+from ...adapters.persistence.profile.tests.governed_rule_breaking_support import rule_breaking_serialiser
+from ...adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from ...adapters.persistence.storage.master_key.active_session import current_active_bucket_session
 from ...adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from ...adapters.persistence.storage.tests.profile_capsule_runtime import upsert_test_profile_facts
@@ -590,6 +592,33 @@ def test_an_apply_at_a_stale_job_revision_is_refused_and_writes_nothing(on_host:
 
     assert on_host.catalogue() == catalogue
     assert on_host.jobs().get(job.job_id) == job
+
+
+def test_a_movement_the_write_boundary_refuses_is_refused_as_rejected_and_the_others_apply(
+    on_host: _Queue, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    job = on_host.ran(on_host.enqueued().job_id)
+    refused = on_host.movements[0]
+    before = on_host.catalogue().transactions[refused]
+    monkeypatch.setattr(
+        TransactionCatalogueRepository,
+        "_serialise_transaction",
+        rule_breaking_serialiser(TransactionCatalogueRepository._serialise_transaction, {refused}),
+    )
+
+    result = on_host.applied(job, (_accepted(job, 0), _accepted(job, 2)))
+
+    assert [(item.outcome, item.refusal) for item in result.items] == [
+        ("refused", LedgerClassifyJobApplyRefusal.REJECTED),
+        ("applied", None),
+    ]
+    monkeypatch.undo()
+    assert on_host.catalogue().transactions[refused] == before
+    assert _states(on_host.jobs().get(job.job_id)) == [
+        ClassificationItemState.PROPOSED,
+        ClassificationItemState.PROPOSED,
+        ClassificationItemState.APPLIED,
+    ]
 
 
 # -- profile isolation ---------------------------------------------------------------------------------------------------------

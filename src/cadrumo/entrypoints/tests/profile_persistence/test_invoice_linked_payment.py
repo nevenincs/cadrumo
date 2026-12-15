@@ -29,6 +29,7 @@ from pydantic import BaseModel
 from ....adapters.persistence.operations.secure_references import operation_secure_reference_repository
 from ....adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from ....adapters.persistence.profile.invoices import InvoiceCatalogueRepository
+from ....adapters.persistence.profile.tests.governed_rule_breaking_support import rule_breaking_serialiser
 from ....adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
 from ....adapters.persistence.profile.tests.ledger_action_persistence_support import (
     persist_verified_revision_citing_transaction,
@@ -67,6 +68,7 @@ from ....application.ledger.actions_manual import link_manual_transaction_invoic
 from ....application.ledger.invoice_unlink import unlink_manual_transaction_invoice
 from ....application.ledger.list_operation import ledger_list_row
 from ....application.ledger.models import ManualLedgerTransactionCommand
+from ....application.ledger.persistence_ports import LedgerWriteRefusedBeforeWriteError
 from ....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from ....application.operations.frontend_requests import (
     OperationResultProjectionRequestV1,
@@ -82,6 +84,7 @@ from ....application.tests.operation_host_fakes import (
     RecordingOperands,
     executor_context,
 )
+from ....core.errors.error_codes import get_registered_error_code
 from ....core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ....core.time.clock import now
 from ....domain.attachments.enums import AttachmentKind, AttachmentSource
@@ -762,6 +765,45 @@ def test_registered_figure_update_replays_its_exact_encrypted_commit_projection(
         assert objects.content_epoch() == after
 
     asyncio.run(submit_twice())
+
+
+def test_a_linked_movement_the_write_boundary_refuses_settles_the_shared_refusal_and_corrects_nothing(
+    objects: SecureObjectRepository,
+    tmp_path: Path,
+    operation: PinnedAuthorityOperation,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    old_id, first, _ = _linked_payments(objects)
+    definition = build_invoice_update_definition(build_invoice_lifecycle_ports)
+    registry = OperationRegistry(
+        definitions=(definition,), public_registrations=(build_invoice_update_registration(definition),)
+    )
+    rig = build_supervised_operation(
+        tmp_path=tmp_path, objects=objects, authority=operation, registry=registry, now=now()
+    )
+    transactions = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
+    invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
+    rows_before, invoices_before = transactions.load(), invoices.load()
+    monkeypatch.setattr(
+        TransactionCatalogueRepository,
+        "_serialise_transaction",
+        rule_breaking_serialiser(TransactionCatalogueRepository._serialise_transaction, {first}),
+    )
+
+    async def settle() -> None:
+        operation_id = await rig.supervisor.submit(_figure_request(old_id))
+        terminal = await run_to_terminal(rig.supervisor, operation_id)
+        receipt = terminal.terminal_receipt
+        assert receipt is not None
+        assert receipt.condition is OperationTerminalCondition.REFUSED
+        assert receipt.effect is OperationEffect.NONE
+        assert receipt.refusal_ref == get_registered_error_code(LedgerWriteRefusedBeforeWriteError).code
+
+    asyncio.run(settle())
+
+    monkeypatch.undo()
+    assert transactions.load() == rows_before
+    assert invoices.load() == invoices_before
 
 
 @pytest.mark.parametrize("cancel", [True, False], ids=["cancel-after-commit", "operand-write-failure"])

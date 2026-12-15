@@ -54,6 +54,7 @@ from ...domain.transactions.tipo_actividad_partitions import tipo_actividad_code
 from ...domain.user_profile.plantilla_media import plantilla_media_years
 from ..aggregation.renta_ledger import resident_territory
 from ..calculations.actividad_asset_schedule import forecast_activity_asset_charge
+from ..ledger.persistence_ports import LedgerWriteRefusedBeforeWriteError
 from ..operations.models import OperationRequest
 from ..operations.owner import OperationExecutorContext
 from ..operations.refusal_evidence import OperationRefusalEvidence
@@ -702,16 +703,21 @@ class ActivityAssetSplitAcquisitionExecutor:
                         error=error,
                     )
                 await context.events.effect(OperationEffect.UNKNOWN)
-                split, history = await asyncio.to_thread(
-                    apply_acquisition_split,
-                    prepared,
-                    operations=operations,
-                    ledger_actions=ledger_actions,
-                    bucket_id=bucket_id,
-                    actor="operator",
-                    recorded_at=now(),
-                    origin=ACTIVITY_ASSET_SPLIT_ACQUISITION_OPERATION_DEFINITION_ID,
-                )
+                try:
+                    split, history = await asyncio.to_thread(
+                        apply_acquisition_split,
+                        prepared,
+                        operations=operations,
+                        ledger_actions=ledger_actions,
+                        bucket_id=bucket_id,
+                        actor="operator",
+                        recorded_at=now(),
+                        origin=ACTIVITY_ASSET_SPLIT_ACQUISITION_OPERATION_DEFINITION_ID,
+                    )
+                except LedgerWriteRefusedBeforeWriteError:
+                    # The ledger refused a row before storing any byte of the split, the first write.
+                    await context.events.effect(OperationEffect.NONE)
+                    raise
                 result = ActivityAssetSplitAcquisitionResult(
                     profile_id=payload.profile_id,
                     authority=authority,
