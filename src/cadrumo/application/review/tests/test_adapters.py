@@ -31,7 +31,7 @@ from ....domain.filing.schema import (
     compute_modelo_draft_id,
     registry_schema_version,
 )
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
 from ....domain.submission.models import ModeloDraftStatus
@@ -272,6 +272,7 @@ def _invoice(
     line = _invoice_line()
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "kind": InvoiceKind.ISSUED,
             "invoice_number": invoice_number,
             "issued_at": date(2026, 4, 1),
