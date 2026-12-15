@@ -173,18 +173,17 @@ _OVERRIDE_FREE_PAYLOADS = _OverrideFreePayloadDigests()
 class _ValidationInputs:
     """Everything one catalogue validation reads, compared by identity or value.
 
-    The pinned operation and the governed-fact scope are compared by identity,
-    so a validation is never reused under another authority reader or
-    governed-fact source; the parent authorities by value, as read for this
-    call. The result is held by one repository, which composition builds for
-    each operation's ports, and by :class:`_SessionValidatedCatalogues` for the
-    later operations of the same bucket session.
+    The pinned operation is compared by identity, so a validation is never
+    reused under another operation, whatever scope encloses the read; the
+    parent authorities by value, as read for this call. The result is held by
+    one repository, which composition builds for each operation's ports, and by
+    :class:`_SessionValidatedCatalogues` for the later operations of the same
+    bucket session.
     """
 
     revision_id: str
     payload_digest: str
     operation: PinnedAuthorityOperation
-    governed_facts: GovernedFactSource | None
     validated_on: date
     aggregate_context: CalculationRevisionAggregateContext
     rendering_rows: tuple[tuple[str, str | None], ...]
@@ -196,7 +195,6 @@ class _ValidationInputs:
             self.revision_id == other.revision_id
             and self.payload_digest == other.payload_digest
             and self.operation is other.operation
-            and self.governed_facts is other.governed_facts
             and self.validated_on == other.validated_on
             and self.aggregate_context == other.aggregate_context
             and self.rendering_rows == other.rendering_rows
@@ -223,19 +221,15 @@ class _ValidatedCatalogue:
     ) -> dict[str, CalculationRevision]:
         """The validated revisions ``stored`` may reuse because their stored JSON is unchanged.
 
-        A revision is reused only under the same pinned operation, governed
-        facts and day, and only when the body of its rendering was itself
-        reused rather than read again. A revision whose validation reads the
+        A revision is reused only under the same pinned operation and day, and
+        only when the body of its rendering was itself reused rather than read
+        again. A revision whose validation reads the
         aggregate context, a rectificativa, is reused only under an equal one:
         every write of a work unit moves that context, and the other revisions
         validate the same under any.
         """
         held = self.inputs
-        if (
-            held.operation is not inputs.operation
-            or held.governed_facts is not inputs.governed_facts
-            or held.validated_on != inputs.validated_on
-        ):
+        if held.operation is not inputs.operation or held.validated_on != inputs.validated_on:
             return {}
         same_aggregate = held.aggregate_context == inputs.aggregate_context
         reusable: dict[str, CalculationRevision] = {}
@@ -254,15 +248,11 @@ class _ValidatedCatalogue:
         """The verified bodies ``inputs`` may reuse without reading their rows again.
 
         A rendering row is content addressed: a body is reused only under the
-        same pinned operation, governed facts and day, and only for a digest
-        whose row still has the revision it was verified at.
+        same pinned operation and day, and only for a digest whose row still has
+        the revision it was verified at.
         """
         held = self.inputs
-        if (
-            held.operation is not inputs.operation
-            or held.governed_facts is not inputs.governed_facts
-            or held.validated_on != inputs.validated_on
-        ):
+        if held.operation is not inputs.operation or held.validated_on != inputs.validated_on:
             return {}
         verified_rows = {row for row in held.rendering_rows if row[1] is not None}
         return {
@@ -634,7 +624,6 @@ class CalculationRevisionCatalogueRepository:
             revision_id=record.revision_id,
             payload_digest=payload_digest,
             operation=operation,
-            governed_facts=operation,
             validated_on=today_madrid(),
             aggregate_context=aggregate_context,
             rendering_rows=tuple((digest, rendering_revisions.get(digest)) for digest in referenced),
