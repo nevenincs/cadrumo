@@ -210,7 +210,11 @@ def test_prorrata_advisory_facts_are_resolved_from_the_requested_profile_before_
     class EmptyProrrataRepository:
         bucket_id = str(_PROFILE)
 
-        def load(self) -> ProrrataRegister:
+        def __init__(self) -> None:
+            self.loaded_operations: list[PinnedAuthorityOperation] = []
+
+        def load(self, *, operation: PinnedAuthorityOperation) -> ProrrataRegister:
+            self.loaded_operations.append(operation)
             return ProrrataRegister()
 
     repository = EmptyProrrataRepository()
@@ -251,3 +255,5 @@ def test_prorrata_advisory_facts_are_resolved_from_the_requested_profile_before_
 
     assert requested_buckets == [str(_PROFILE)]
     assert facts == (True, True)
+    assert repository.loaded_operations
+    assert all(loaded is operation for loaded in repository.loaded_operations)
