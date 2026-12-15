@@ -223,8 +223,7 @@ def ledger_categories(ctx: typer.Context) -> None:
     from .state_projection_support import authority_operation
 
     # The category catalogue is registry authority, read under the command's lease.
-    authority_operation(ctx)
-    result = read_ledger_categories()
+    result = read_ledger_categories(operation=authority_operation(ctx))
     emit_envelope(ctx, command="ledger.categories", result=result, lines=_category_lines(result))
 
 
