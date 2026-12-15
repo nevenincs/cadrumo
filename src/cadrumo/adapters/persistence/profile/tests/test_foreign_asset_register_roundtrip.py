@@ -34,6 +34,7 @@ from ...storage.sql.tables import secure_objects_table
 from ...storage.tests.secure_sql import isolated_runtime_profile, mutate_encrypted_secure_object_json
 from ..foreign_assets import ForeignAssetRegisterRepository
 from .foreign_asset_authoring import declare_foreign_asset, register_asset
+from .published_authority_support import published_authority_operation
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
@@ -82,11 +83,11 @@ def _declarations() -> tuple[ForeignAssetDeclarationEntry, ...]:
 
 
 def _populate(repository: ForeignAssetRegisterRepository) -> ForeignAssetRegister:
-    register_asset(repository, _account())
-    register_asset(repository, _real_estate())
-    current = repository.load()
+    register_asset(repository, _account(), operation=published_authority_operation())
+    register_asset(repository, _real_estate(), operation=published_authority_operation())
+    current = repository.load(operation=published_authority_operation())
     for declaration in _declarations():
-        current = declare_foreign_asset(repository, declaration)
+        current = declare_foreign_asset(repository, declaration, operation=published_authority_operation())
     return current
 
 
@@ -99,7 +100,9 @@ def _register_row():
 
 def test_an_absent_register_loads_empty(tmp_path: Path) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="5b1c9f0e-3a2d-4c7e-9f10-7208a1b2c3d4"):
-        assert ForeignAssetRegisterRepository().load() == ForeignAssetRegister()
+        assert (
+            ForeignAssetRegisterRepository().load(operation=published_authority_operation()) == ForeignAssetRegister()
+        )
 
 
 def test_the_register_survives_encrypted_storage_field_for_field(tmp_path: Path) -> None:
@@ -107,7 +110,7 @@ def test_the_register_survives_encrypted_storage_field_for_field(tmp_path: Path)
         repository = ForeignAssetRegisterRepository()
         written = _populate(repository)
 
-        loaded = ForeignAssetRegisterRepository().load()
+        loaded = ForeignAssetRegisterRepository().load(operation=published_authority_operation())
 
         assert loaded == written
         assert loaded == ForeignAssetRegister(assets=(_account(), _real_estate()), declarations=_declarations())
@@ -116,12 +119,12 @@ def test_the_register_survives_encrypted_storage_field_for_field(tmp_path: Path)
 def test_registering_the_same_official_identifier_twice_is_refused(tmp_path: Path) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="7d3e1b2a-5c4f-4e90-9b32-7208c3d4e5f6"):
         repository = ForeignAssetRegisterRepository()
-        register_asset(repository, _account())
+        register_asset(repository, _account(), operation=published_authority_operation())
         duplicate = _account().model_copy(update={"asset_ref": "m720a_" + "c" * 32})
 
         with pytest.raises(ValueError, match="same official identifier"):
-            register_asset(repository, duplicate)
-        assert repository.load().assets == (_account(),)
+            register_asset(repository, duplicate, operation=published_authority_operation())
+        assert repository.load(operation=published_authority_operation()).assets == (_account(),)
 
 
 def test_declaring_an_unregistered_asset_is_refused(tmp_path: Path) -> None:
@@ -129,8 +132,8 @@ def test_declaring_an_unregistered_asset_is_refused(tmp_path: Path) -> None:
         repository = ForeignAssetRegisterRepository()
 
         with pytest.raises(ValueError, match="unregistered assets"):
-            declare_foreign_asset(repository, _declarations()[0])
-        assert repository.load() == ForeignAssetRegister()
+            declare_foreign_asset(repository, _declarations()[0], operation=published_authority_operation())
+        assert repository.load(operation=published_authority_operation()) == ForeignAssetRegister()
 
 
 def test_a_rewritten_participation_surfaces_on_reload(tmp_path: Path) -> None:
@@ -144,7 +147,7 @@ def test_a_rewritten_participation_surfaces_on_reload(tmp_path: Path) -> None:
 
         mutate_encrypted_secure_object_json(get_engine(profile.settings), row_statement=_register_row(), mutate=mutate)
 
-        reloaded = repository.load()
+        reloaded = repository.load(operation=published_authority_operation())
         assert reloaded != written
         assert reloaded.declarations[0].participation_pct == Decimal("25.00")
 
@@ -160,4 +163,4 @@ def test_a_deleted_required_field_refuses_the_load(tmp_path: Path) -> None:
         mutate_encrypted_secure_object_json(get_engine(profile.settings), row_statement=_register_row(), mutate=mutate)
 
         with pytest.raises(pydantic.ValidationError, match="country_code"):
-            repository.load()
+            repository.load(operation=published_authority_operation())

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.foreign_assets.register import (
     ForeignAssetDeclarationEntry,
     ForeignAssetRegister,
@@ -16,17 +16,17 @@ def register_asset(
     self: ForeignAssetRegisterRepository,
     entry: ForeignAssetRegisterEntry,
     *,
-    authority: GovernedFactSource | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ForeignAssetRegister:
     """Atomically add one asset; the document refuses a repeated ref or official identifier."""
-    return self.mutate(lambda current: with_asset(current, entry), authority=authority)
+    return self.mutate(lambda current: with_asset(current, entry), operation=operation)
 
 
 def declare_foreign_asset(
     self: ForeignAssetRegisterRepository,
     entry: ForeignAssetDeclarationEntry,
     *,
-    authority: GovernedFactSource | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ForeignAssetRegister:
     """Atomically add one declaration; an unknown asset or a repeated key is refused."""
-    return self.mutate(lambda current: with_declaration(current, entry), authority=authority)
+    return self.mutate(lambda current: with_declaration(current, entry), operation=operation)

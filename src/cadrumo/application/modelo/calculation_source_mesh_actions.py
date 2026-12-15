@@ -713,7 +713,7 @@ def _resolve_observation_families(
             ForeignAssetsAggregationSourceResolver(
                 observations=foreign_asset_observations,
                 row_observations=foreign_asset_row_observations,
-                register_loader=ports.foreign_asset_register_repository.load,
+                register_loader=lambda: ports.foreign_asset_register_repository.load(operation=ports.operation),
             )
         ),
         resolve_declared(AtribucionMemberSourceResolver()),
