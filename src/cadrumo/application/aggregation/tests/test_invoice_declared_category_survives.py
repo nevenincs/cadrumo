@@ -41,7 +41,7 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.ledger_iva_bindings import IvaLedgerObservation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
-from ....domain.invoices.enums import IvaRate
+from ....domain.invoices.enums import IvaRate, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice
 from ....domain.iva.deduction_facts import IvaDeductionClassificationProvenance
 from ....domain.iva.flow import IvaFlowDirection, is_devengada_flow
@@ -105,6 +105,7 @@ def _received_reverse_charge(
             "grand_total": format(total, "f"),
             "currency": "EUR",
             "payment_status": "PENDING",
+            "invoice_class": invoice_class_ordinaria(authority=_pinned_operation()),
             "iva_category": IvaCategory("domestic_reverse_charge").value,
             "lines": [
                 {
@@ -370,6 +371,7 @@ def _unlinked_purchase(*, base: str, cuota: str, currency: str = "EUR", fx_rate:
         "grand_total": format(Decimal(base) + Decimal(cuota), "f"),
         "currency": currency,
         "payment_status": "PENDING",
+        "invoice_class": invoice_class_ordinaria(authority=_pinned_operation()),
         "lines": [
             {
                 "description": "Servicio",
@@ -473,6 +475,7 @@ def _received_intra_eu_service(*, linked_to: str | None = None) -> Invoice:
             "grand_total": format(_BASE + _INTRA_EU_CUOTA, "f"),
             "currency": "EUR",
             "payment_status": "PENDING",
+            "invoice_class": invoice_class_ordinaria(authority=_pinned_operation()),
             "iva_category": _INTRA_EU_SERVICE.value,
             "linked_transaction_ids": () if linked_to is None else (linked_to,),
             "lines": [

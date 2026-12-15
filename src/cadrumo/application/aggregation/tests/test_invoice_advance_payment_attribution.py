@@ -27,7 +27,7 @@ from ....core.period import Period
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.invoice_legal_classification import require_invoice_operation_date_role
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import PaymentStatus, resolve_iva_rate_token
+from ....domain.invoices.enums import PaymentStatus, invoice_class_ordinaria, resolve_iva_rate_token
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.lookup import coexisting_tier_rates
 from ....domain.iva.schema import InvoiceKind, IvaRateKind, spanish_eu_member_state
@@ -95,6 +95,7 @@ def _stored_record(
                 ),
             ),
             "payment_status": PaymentStatus.PAID,
+            "invoice_class": invoice_class_ordinaria(authority=authority),
             "operation_date": advance_collected,
             "operation_date_role": require_invoice_operation_date_role("ADVANCE_PAYMENT_RECEIVED"),
         },

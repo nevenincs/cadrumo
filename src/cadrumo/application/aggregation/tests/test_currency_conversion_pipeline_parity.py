@@ -105,7 +105,7 @@ from ....domain.categories.registry import resolve_category_profiles
 from ....domain.categories.spending_category import SpendingCategory
 from ....domain.currency.models import EurRateLookup, EurRateLookupStatus
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.classification import TransactionKind
 from ....domain.iva.oss import OssIossRegime
@@ -313,6 +313,7 @@ def test_renta_ledger_m100_expense_linked_invoice_evidence_is_converted(
             "fx_rate_source": "ecb_reference",
             "lines": (line,),
             "payment_status": PaymentStatus.PAID,
+            "invoice_class": invoice_class_ordinaria(authority=operation),
             "linked_transaction_ids": (tx_id,),
         },
     )
@@ -470,6 +471,7 @@ def _converted_usd_invoice(
             "fx_rate_source": "ecb_reference",
             "lines": (line,),
             "payment_status": PaymentStatus.PAID,
+            "invoice_class": invoice_class_ordinaria(authority=_pinned_operation()),
             "oss_ioss_regime": oss_ioss_regime,
             "oss_transaction_kind": oss_transaction_kind,
         },

@@ -31,7 +31,13 @@ from ....domain.calculations.registry.tests.authored_editions import (
 from ....domain.categories.spending_category import SpendingCategory
 from ....domain.contribuyente.inventory.records import InventoryLedgerDocument
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import InvoiceOperationDateRole, IvaRate, PaymentStatus
+from ....domain.invoices.enums import (
+    InvoiceClass,
+    InvoiceOperationDateRole,
+    IvaRate,
+    PaymentStatus,
+    invoice_class_ordinaria,
+)
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind as CatalogueInvoiceKind
 from ....domain.modelos.work_unit import WorkUnit
@@ -323,6 +329,14 @@ def m303_revision() -> ModeloRevision:
     return published_snapshot("303", filing_year=_YEAR, period="1T").revision
 
 
+def scoped_ordinary_invoice_class() -> InvoiceClass:
+    """The registry's ordinary invoice class under the leased authority operation in scope."""
+    operation = governed_facts_in_scope()
+    if not isinstance(operation, PinnedAuthorityOperation):
+        raise LookupError("an invoice class requires a leased authority operation in scope")
+    return invoice_class_ordinaria(authority=operation)
+
+
 def ledger_source_mesh_invoice(tx_id: str, *, bucket_id: str = BUCKET_ID) -> Invoice:
     line = InvoiceLine(
         description="Asesoria fiscal",
@@ -347,6 +361,7 @@ def ledger_source_mesh_invoice(tx_id: str, *, bucket_id: str = BUCKET_ID) -> Inv
             "currency": "EUR",
             "lines": (line,),
             "payment_status": PaymentStatus.PAID,
+            "invoice_class": scoped_ordinary_invoice_class(),
             "linked_transaction_ids": (tx_id,),
         },
     )
@@ -389,6 +404,7 @@ def domestic_iva_invoice(
             "currency": "EUR",
             "lines": (line,),
             "payment_status": PaymentStatus.PAID,
+            "invoice_class": scoped_ordinary_invoice_class(),
             "linked_transaction_ids": linked_transaction_ids,
             **(
                 {}
@@ -433,6 +449,7 @@ def exempt_intracommunity_invoice(
             "currency": "EUR",
             "lines": (line,),
             "payment_status": PaymentStatus.PAID,
+            "invoice_class": scoped_ordinary_invoice_class(),
         },
     )
 

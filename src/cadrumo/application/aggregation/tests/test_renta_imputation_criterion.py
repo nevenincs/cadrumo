@@ -51,6 +51,7 @@ from .ledger_source_mesh_support import (
     m130_box,
     resolve_m100,
     resolve_m130,
+    scoped_ordinary_invoice_class,
 )
 from .ledger_transaction_support import ledger_raw_transaction
 from .renta_income_aggregation_support import catalogue_read_ports
@@ -176,6 +177,7 @@ def issued(
             "currency": "EUR",
             "lines": (line,),
             "payment_status": PaymentStatus.PAID if linked else PaymentStatus.PENDING,
+            "invoice_class": scoped_ordinary_invoice_class(),
             "iva_category": IvaCategory("domestic_general"),
             "retention_rate": Decimal("0.15"),
             "retention_amount": RETENCION,
@@ -689,6 +691,7 @@ def received(accrued: date, *, linked: tuple[str, ...]) -> Invoice:
             "currency": "EUR",
             "lines": (line,),
             "payment_status": PaymentStatus.PAID if linked else PaymentStatus.PENDING,
+            "invoice_class": scoped_ordinary_invoice_class(),
             "linked_transaction_ids": linked,
         },
     )
