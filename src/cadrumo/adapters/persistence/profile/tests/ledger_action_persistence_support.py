@@ -289,6 +289,7 @@ def _persist_verified_revision_citing_transaction(
     WorkUnitCatalogueRepository(objects=objects).save(build_work_unit_catalogue((work_unit,)))
     CalculationRevisionCatalogueRepository(objects=objects).save(
         CalculationRevisionCatalogue(revisions={revision_id: revision}),
+        operation=operation,
     )
 
 

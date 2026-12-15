@@ -36,7 +36,7 @@ class ProfileOnlyCatalogueRepository[CatalogueT: BaseModel]:
     def partition_by_date_range(self, start: object, end: object) -> LedgerDatePartition:
         raise AssertionError("this unit test does not partition transactions")
 
-    def save(self, catalogue: object) -> Never:
+    def save(self, catalogue: object, **_kwargs: object) -> Never:
         raise AssertionError("this unit test does not save this catalogue")
 
     def mutate(self, mutation: object) -> CatalogueT:

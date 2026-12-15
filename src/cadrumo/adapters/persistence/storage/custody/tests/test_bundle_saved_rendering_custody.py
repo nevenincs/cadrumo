@@ -53,7 +53,7 @@ def _converted_source(profile: TestRuntimeProfile) -> CalculationRevisionCatalog
     operation = published_authority_operation()
     install_embedded_rendering_fixture(profile)
     repository = CalculationRevisionCatalogueRepository(objects=profile.repository)
-    repository.save(repository.load(operation=operation))
+    repository.save(repository.load(operation=operation), operation=operation)
     return CalculationRevisionCatalogueRepository(objects=profile.repository).load(operation=operation)
 
 
@@ -93,7 +93,8 @@ def test_a_full_bundle_carries_saved_renderings_whole_and_imports_them_by_refere
         CalculationRevisionCatalogueRepository(objects=target.repository).save(
             CalculationRevisionCatalogue(
                 revisions={revision.calculation_revision_id: revision for revision in imported.calculation_revisions}
-            )
+            ),
+            operation=operation,
         )
         restored = CalculationRevisionCatalogueRepository(objects=target.repository).load(operation=operation)
         restored_snapshot_keys = target.repository.list_keys(_SNAPSHOTS.namespace)

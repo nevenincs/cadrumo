@@ -558,6 +558,7 @@ def _prepare_publication(
                 work_unit=work_unit,
                 catalogue=catalogue,
                 repos=repos,
+                operation=operation,
             )
 
     finding_preconditions = project_verification_findings(
@@ -638,6 +639,7 @@ def _verified_revision_writes(
     work_unit: WorkUnit,
     catalogue: TransactionCatalogue,
     repos: VerificationRepositoryBundle,
+    operation: PinnedAuthorityOperation,
 ) -> SecureObjectWriteUnit:
     filing_snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=target.source_transaction_ids,
@@ -668,7 +670,9 @@ def _verified_revision_writes(
         revision_state=CalculationRevisionState.VERIFICADO_COMPLETO,
         participation_index_repository=repos.participation_index,
     )
-    unit = repos.calculation.to_secure_object_write_unit(updated_catalogue, expected_revision_id=revisions_revision_id)
+    unit = repos.calculation.to_secure_object_write_unit(
+        updated_catalogue, expected_revision_id=revisions_revision_id, operation=operation
+    )
     return SecureObjectWriteUnit(
         writes=(*unit.writes, *participation_writes),
         assertions=unit.assertions,

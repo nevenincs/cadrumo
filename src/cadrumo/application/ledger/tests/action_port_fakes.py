@@ -273,7 +273,8 @@ class EmptyCalculationRepository(CalculationRevisionCatalogueRepositoryProtocol)
         return self._catalogue, self._revision_id
 
     @override
-    def save(self, catalogue: CalculationRevisionCatalogue) -> None:
+    def save(self, catalogue: CalculationRevisionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
+        del operation
         self._catalogue = catalogue
 
     @override
@@ -283,8 +284,9 @@ class EmptyCalculationRepository(CalculationRevisionCatalogueRepositoryProtocol)
         *,
         expected_revision_id: str | None = None,
         work_unit_update: tuple[WorkUnitCatalogue, str] | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> SecureObjectWriteUnit:
-        del expected_revision_id
+        del expected_revision_id, operation
         assert work_unit_update is None
         return SecureObjectWriteUnit(
             writes=(
@@ -306,8 +308,9 @@ class EmptyCalculationRepository(CalculationRevisionCatalogueRepositoryProtocol)
         extra_writes: tuple[SecureObjectWrite, ...],
         *,
         expected_revision_id: str | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> None:
-        del extra_writes, expected_revision_id
+        del extra_writes, expected_revision_id, operation
         self._catalogue = catalogue
 
 

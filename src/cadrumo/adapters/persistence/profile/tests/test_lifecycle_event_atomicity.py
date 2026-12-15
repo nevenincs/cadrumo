@@ -183,7 +183,7 @@ def test_split_import_write_shape_commits_between_catalogues(
     recorder = WriteUnitRecorder(fixture.engine)
 
     with recorder.recording():
-        fixture.calculations.save(revisions)
+        fixture.calculations.save(revisions, operation=operation)
         fixture.filings.save(filings)
         fixture.work_units.save(work_units)
         fixture.events.save(events)
@@ -250,7 +250,7 @@ def test_event_write_failure_rolls_back_every_import_catalogue(
         expected_revision_id=_STALE_REVISION_ID,
     )
 
-    revisions_unit = fixture.calculations.to_secure_object_write_unit(baseline_revisions)
+    revisions_unit = fixture.calculations.to_secure_object_write_unit(baseline_revisions, operation=operation)
     with pytest.raises(SecureObjectRevisionConflictError):
         fixture.filings.save_with_secure_object_writes(
             baseline_filings,

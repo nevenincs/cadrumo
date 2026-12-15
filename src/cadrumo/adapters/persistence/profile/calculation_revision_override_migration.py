@@ -388,6 +388,7 @@ def migrate_stored_relation_overrides_to_binding_ids(
         result.catalogue,
         (),
         expected_revision_id=expected_revision_id,
+        operation=operation,
     )
     _SETTLED_REPOSITORIES.add(repository)
     _LOGGER.info(

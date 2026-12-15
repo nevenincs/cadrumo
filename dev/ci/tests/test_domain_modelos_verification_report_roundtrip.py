@@ -24,6 +24,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runti
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.classification.policies import SensitivityClass
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.schema_references import RegistrySnapshotRef
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope, open_ended_revision
 from cadrumo.domain.modelos.calculation_revision import (
@@ -79,7 +80,7 @@ _REGISTRY_SNAPSHOT_REF = RegistrySnapshotRef(
 )
 
 
-def _persist_parent_revision() -> str:
+def _persist_parent_revision(operation: PinnedAuthorityOperation) -> str:
     """Persist the calculation revision the reports under test assess, and return its id.
 
     A verification report is a decision about one calculation revision, and
@@ -126,6 +127,7 @@ def _persist_parent_revision() -> str:
     )
     CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).save(
         CalculationRevisionCatalogue(revisions={revision_id: revision}),
+        operation=operation,
     )
     return revision_id
 
@@ -179,11 +181,12 @@ def _populated_report(revision_id: str) -> VerificationReport:
 
 def test_verification_report_catalogue_survives_encrypted_storage(
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """A populated VerificationReportCatalogue roundtrips strictly."""
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        report = _populated_report(_persist_parent_revision())
+        report = _populated_report(_persist_parent_revision(operation))
         catalogue = VerificationReportCatalogue(
             reports={report.verification_report_id: report},
         )
@@ -243,13 +246,14 @@ def test_verification_report_refuses_non_utc_run_at(run_at: datetime) -> None:
 def test_verification_report_catalogue_refuses_non_utc_run_at_at_encrypted_load(
     tmp_path: Path,
     persisted_run_at: str,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Encrypted report storage cannot rehydrate an ambiguous run instant."""
 
     import json as _json
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        report = _populated_report(_persist_parent_revision())
+        report = _populated_report(_persist_parent_revision(operation))
         repo = VerificationReportCatalogueRepository(bucket_id=_BUCKET_ID)
         repo.save(VerificationReportCatalogue(reports={report.verification_report_id: report}))
         record = profile.repository.load(
@@ -489,6 +493,7 @@ def test_report_id_diverges_when_findings_change() -> None:
 
 def test_verification_report_flipped_grant_invariant_surfaces_at_load(
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Anti-tautology proof: flipping granted_verificado_completo on BLOCKED must surface.
 
@@ -514,7 +519,7 @@ def test_verification_report_flipped_grant_invariant_surfaces_at_load(
     import json as _json
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        report = _populated_report(_persist_parent_revision())
+        report = _populated_report(_persist_parent_revision(operation))
         catalogue = VerificationReportCatalogue(
             reports={report.verification_report_id: report},
         )
@@ -625,6 +630,7 @@ def test_verification_report_catalogue_unsupported_storage_version_is_localized(
 
 def test_report_for_a_revision_outside_this_bucket_is_refused_at_save(
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """A report whose parent revision is not in this bucket is not persistable.
 
@@ -635,7 +641,7 @@ def test_report_for_a_revision_outside_this_bucket_is_refused_at_save(
     """
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
-        _persist_parent_revision()
+        _persist_parent_revision(operation)
         foreign = _populated_report("f" * 64)
         catalogue = VerificationReportCatalogue(reports={foreign.verification_report_id: foreign})
 
@@ -651,6 +657,7 @@ def test_report_for_a_revision_outside_this_bucket_is_refused_at_save(
 
 def test_report_for_a_missing_revision_is_refused_at_load(
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Anti-tautology proof: the binding is durable, not construction-time only.
 
@@ -661,7 +668,7 @@ def test_report_for_a_missing_revision_is_refused_at_load(
     """
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
-        revision_id = _persist_parent_revision()
+        revision_id = _persist_parent_revision(operation)
         report = _populated_report(revision_id)
         VerificationReportCatalogueRepository(bucket_id=_BUCKET_ID).save(
             VerificationReportCatalogue(reports={report.verification_report_id: report}),
@@ -675,7 +682,9 @@ def test_report_for_a_missing_revision_is_refused_at_load(
             == report
         )
 
-        CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).save(CalculationRevisionCatalogue())
+        CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).save(
+            CalculationRevisionCatalogue(), operation=operation
+        )
 
         with pytest.raises(VerificationReportPersistenceError) as raised:
             VerificationReportCatalogueRepository(bucket_id=_BUCKET_ID).load()

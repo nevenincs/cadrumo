@@ -524,7 +524,9 @@ async def prepare_and_maybe_commit(
         await context.events.phase(phase_prefix + ".commit")
         await context.events.effect(OperationEffect.UNKNOWN)
         try:
-            await asyncio.to_thread(migration.commit, calculation_repository, plan)
+            await asyncio.to_thread(
+                migration.commit, calculation_repository, plan, operation=context.authority_operation
+            )
         except LedgerPersistenceConflictError:
             # A guarded CAS conflict occurs before this singleton write.
             await context.events.effect(OperationEffect.NONE)

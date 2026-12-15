@@ -165,7 +165,8 @@ class _InMemoryCalculationRevisionRepository:
     ) -> tuple[CalculationRevisionCatalogue, str]:
         return self._catalogue, _REPOSITORY_REVISION_ID
 
-    def save(self, catalogue: CalculationRevisionCatalogue) -> None:
+    def save(self, catalogue: CalculationRevisionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
+        del operation
         self._catalogue = catalogue
 
     def to_secure_object_write_unit(
@@ -174,7 +175,9 @@ class _InMemoryCalculationRevisionRepository:
         *,
         expected_revision_id: str | None = None,
         work_unit_update: tuple[WorkUnitCatalogue, str] | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> SecureObjectWriteUnit:
+        del operation
         assert work_unit_update is None
         return SecureObjectWriteUnit(
             writes=(
@@ -193,8 +196,9 @@ class _InMemoryCalculationRevisionRepository:
         extra_writes: tuple[SecureObjectWrite, ...],
         *,
         expected_revision_id: str | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> None:
-        del extra_writes, expected_revision_id
+        del extra_writes, expected_revision_id, operation
         self._catalogue = catalogue
 
 
@@ -284,7 +288,7 @@ def _persist_revision(
     operation: PinnedAuthorityOperation,
 ) -> CalculationRevision:
     revision = _build_revision(work_unit, casilla_values, operation=operation)
-    repository.save(upsert_calculation_revision(repository.load(operation=operation), revision))
+    repository.save(upsert_calculation_revision(repository.load(operation=operation), revision), operation=operation)
     return revision
 
 
@@ -519,7 +523,7 @@ def test_stale_sibling_registry_coordinate_refuses_comparison(repositories, oper
             "registry_snapshot_ref": sibling.registry_snapshot_ref.model_copy(update={"revision_id": "stale-revision"})
         }
     )
-    revisions.save(upsert_calculation_revision(revisions.load(operation=operation), stale))
+    revisions.save(upsert_calculation_revision(revisions.load(operation=operation), stale), operation=operation)
     target = _build_revision(m303, _m303_values(adquisiciones=Decimal("0"), entregas=Decimal("0")), operation=operation)
     with pytest.raises(ModeloValidationError, match="does not belong"):
         _reconcile(m303, target, work_unit_repository=units, calculation_repository=revisions, operation=operation)

@@ -35,7 +35,7 @@ def test_prepare_then_commit_migrates_the_observed_encrypted_row(tmp_path: Path)
         seed_parent_work_unit(profile)
         repository = CalculationRevisionCatalogueRepository(objects=profile.repository)
         legacy = revision(relation_overrides={RETIRED_RELATION_ID: OVERRIDE_VALUE})
-        repository.save(override_migration_catalogue(legacy))
+        repository.save(override_migration_catalogue(legacy), operation=operation)
         observed = repository.load_revisioned(operation=operation)
         migration = GuardedCalculationRevisionMigration()
 
@@ -51,7 +51,7 @@ def test_prepare_then_commit_migrates_the_observed_encrypted_row(tmp_path: Path)
         assert plan.revision_id_pairs == ((legacy.calculation_revision_id, migrated.calculation_revision_id),)
         assert plan.override_key_pairs == ((RETIRED_RELATION_ID, ABSORBING_BINDING_ID),)
 
-        migration.commit(repository, plan)
+        migration.commit(repository, plan, operation=operation)
 
         committed = repository.load_revisioned(operation=operation)
         assert committed[0] == plan.catalogue
@@ -62,7 +62,7 @@ def test_prepare_then_commit_migrates_the_observed_encrypted_row(tmp_path: Path)
         assert unchanged.revision_id_pairs == ()
         assert unchanged.override_key_pairs == ()
         with pytest.raises(ValueError, match="an unchanged calculation catalogue has no migration write"):
-            migration.commit(repository, unchanged)
+            migration.commit(repository, unchanged, operation=operation)
         assert repository.load_revisioned(operation=operation) == committed
 
 
@@ -74,17 +74,18 @@ def test_commit_refuses_a_real_intervening_catalogue_write(tmp_path: Path) -> No
         seed_parent_work_unit(profile)
         repository = CalculationRevisionCatalogueRepository(objects=profile.repository)
         repository.save(
-            override_migration_catalogue(revision(relation_overrides={RETIRED_RELATION_ID: OVERRIDE_VALUE}))
+            override_migration_catalogue(revision(relation_overrides={RETIRED_RELATION_ID: OVERRIDE_VALUE})),
+            operation=operation,
         )
         migration = GuardedCalculationRevisionMigration()
         plan = migration.prepare(repository, operation=operation)
         intervening = override_migration_catalogue(revision(relation_overrides={}))
-        repository.save(intervening)
+        repository.save(intervening, operation=operation)
         observed = repository.load_revisioned(operation=operation)
         assert observed[1] != plan.expected_revision_id
 
         with pytest.raises(SecureObjectRevisionConflictError):
-            migration.commit(repository, plan)
+            migration.commit(repository, plan, operation=operation)
 
         assert repository.load_revisioned(operation=operation) == observed
         assert observed[0] == intervening
@@ -97,11 +98,12 @@ def test_assert_current_refuses_a_new_legacy_row_without_writing(tmp_path: Path)
     ):
         seed_parent_work_unit(profile)
         repository = CalculationRevisionCatalogueRepository(objects=profile.repository)
-        repository.save(override_migration_catalogue(revision(relation_overrides={})))
+        repository.save(override_migration_catalogue(revision(relation_overrides={})), operation=operation)
         migration = GuardedCalculationRevisionMigration()
         assert not migration.prepare(repository, operation=operation).changed
         repository.save(
-            override_migration_catalogue(revision(relation_overrides={RETIRED_RELATION_ID: OVERRIDE_VALUE}))
+            override_migration_catalogue(revision(relation_overrides={RETIRED_RELATION_ID: OVERRIDE_VALUE})),
+            operation=operation,
         )
         observed = repository.load_revisioned(operation=operation)
 
@@ -122,7 +124,9 @@ def test_prepare_preserves_orphan_refusal_and_the_encrypted_row(tmp_path: Path) 
         seed_parent_work_unit(profile)
         repository = CalculationRevisionCatalogueRepository(objects=profile.repository)
         orphan = "modelo-303-rel-self-this-relation-never-existed"
-        repository.save(override_migration_catalogue(revision(relation_overrides={orphan: OVERRIDE_VALUE})))
+        repository.save(
+            override_migration_catalogue(revision(relation_overrides={orphan: OVERRIDE_VALUE})), operation=operation
+        )
         observed = repository.load_revisioned(operation=operation)
 
         with pytest.raises(OrphanedRelationOverrideError) as refusal:

@@ -11,6 +11,7 @@ import pytest
 from .....core.errors.hierarchy import CoreValidationError
 from .....core.period import Period
 from .....core.prorrata_register import ProrrataProvisionalProvenance, ProrrataRegisterRegime
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.irnr_tipo_renta import m210_tipo_renta_code_projection
 from .....domain.calculations.registry.schema_references import RegistrySnapshotRef
@@ -78,7 +79,7 @@ def test_modelos_filing_repository_roundtrips_with_explicit_authority(
 
 def test_modelos_calculation_repository_roundtrips_with_explicit_authority(
     tmp_path: Path,
-    operation: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """CalculationRevisionCatalogueRepository validates and serializes under explicit authority."""
     valid_code = next(iter(sorted(m210_tipo_renta_code_projection(authority=operation))))
@@ -139,8 +140,8 @@ def test_modelos_calculation_repository_roundtrips_with_explicit_authority(
         outside_governed_fact_validation(),
     ):
         WorkUnitCatalogueRepository(objects=profile.repository).save(build_work_unit_catalogue((work_unit,)))
-        repo = CalculationRevisionCatalogueRepository(objects=profile.repository, authority=operation)
-        repo.save(catalogue, authority=operation)
+        repo = CalculationRevisionCatalogueRepository(objects=profile.repository)
+        repo.save(catalogue, operation=operation)
         reloaded, _revision_id = repo.load_revisioned(operation=operation)
         assert reloaded == catalogue
 
@@ -166,7 +167,7 @@ def test_modelos_calculation_repository_roundtrips_with_explicit_authority(
             updated_at=timestamp,
         )
         with pytest.raises(CoreValidationError):
-            repo.save(CalculationRevisionCatalogue(revisions={bad_id: bad_revision}), authority=operation)
+            repo.save(CalculationRevisionCatalogue(revisions={bad_id: bad_revision}), operation=operation)
 
 
 def test_prorrata_register_repository_roundtrips_with_explicit_authority(

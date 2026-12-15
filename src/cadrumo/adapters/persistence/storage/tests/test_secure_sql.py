@@ -157,7 +157,7 @@ def test_isolated_cli_runtime_profile_routes_workflow_and_modelo_repositories_to
         revisions = CalculationRevisionCatalogueRepository()
 
         work_units.save(work_units.load())
-        revisions.save(revisions.load(operation=operation))
+        revisions.save(revisions.load(operation=operation), operation=operation)
 
         active_bucket = workflow_repository.load().active_profile_bucket_id()
         database_path = profile.paths.database_file

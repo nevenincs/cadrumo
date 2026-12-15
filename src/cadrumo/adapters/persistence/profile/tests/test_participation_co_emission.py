@@ -163,7 +163,7 @@ def seed_borrador(
         filing_instance_evidence=None,
         source_provenance=(),
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision), operation=operation)
     return revision, work_unit
 
 
@@ -205,6 +205,7 @@ def seed_verified_participation(
         updated_catalogue,
         tuple(participation_writes),
         expected_revision_id=revisions_revision_id,
+        operation=operation,
     )
 
 

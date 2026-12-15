@@ -120,7 +120,7 @@ def test_exportable_selector_refuses_verified_fallback_when_current_draft_confli
         source_provenance=(),
     )
     catalogue = upsert_calculation_revision(calc_repo.load(operation=operation), verified)
-    calc_repo.save(upsert_calculation_revision(catalogue, draft))
+    calc_repo.save(upsert_calculation_revision(catalogue, draft), operation=operation)
     work_unit = work_unit.model_copy(update={"current_calculation_revision_id": draft.calculation_revision_id})
     work_repo.save(upsert_work_unit(work_repo.load(), work_unit))
 

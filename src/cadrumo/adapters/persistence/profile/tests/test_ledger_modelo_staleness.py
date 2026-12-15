@@ -247,6 +247,7 @@ def test_finalized_modelo_blocks_destructive_ledger_edit(
     WorkUnitCatalogueRepository(objects=objects).save(build_work_unit_catalogue((work_unit,)))
     CalculationRevisionCatalogueRepository(objects=objects).save(
         CalculationRevisionCatalogue(revisions={revision.calculation_revision_id: revision}),
+        operation=operation,
     )
 
     # The row now feeds a VERIFICADO_COMPLETO revision: editing it is refused.

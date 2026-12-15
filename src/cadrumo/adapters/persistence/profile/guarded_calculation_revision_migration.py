@@ -42,6 +42,8 @@ class GuardedCalculationRevisionMigration:
         self,
         repository: CalculationRevisionCatalogueRepositoryProtocol,
         plan: ProjectionMigrationPlan,
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Publish exactly the prepared catalogue or propagate the CAS conflict."""
         if not plan.changed:
@@ -50,6 +52,7 @@ class GuardedCalculationRevisionMigration:
             plan.catalogue,
             (),
             expected_revision_id=plan.expected_revision_id,
+            operation=operation,
         )
 
     def assert_current(

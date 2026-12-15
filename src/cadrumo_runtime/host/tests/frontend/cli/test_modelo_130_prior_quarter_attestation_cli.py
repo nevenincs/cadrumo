@@ -146,7 +146,8 @@ def _present_first_quarter_locally(profile_id: UUID, authority_operation: Pinned
                     update={"state": CalculationRevisionState.PRESENTADO, "filed_at": filed_at, "filed_by": actor}
                 ),
             }
-        )
+        ),
+        operation=authority_operation,
     )
     unit_id = revision.work_unit_id
     unit = WorkUnitCatalogueRepository().load().get(unit_id)

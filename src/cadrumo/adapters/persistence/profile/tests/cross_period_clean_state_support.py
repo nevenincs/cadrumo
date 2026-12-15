@@ -317,6 +317,7 @@ def _seed_member_322_filing(
     calculation_catalogue = calculation_repository.load(operation=operation)
     calculation_repository.save(
         CalculationRevisionCatalogue(revisions={**dict(calculation_catalogue.revisions), revision_id: revision}),
+        operation=operation,
     )
 
     evidence_reference_id = f"JUST322{member_nif}"
@@ -714,6 +715,7 @@ def _seed_source_filing_record_without_import_flow(
     calculation_catalogue = calculation_repository.load(operation=operation)
     calculation_repository.save(
         CalculationRevisionCatalogue(revisions={**dict(calculation_catalogue.revisions), revision_id: revision}),
+        operation=operation,
     )
 
     filing_id = derive_filing_record_id(

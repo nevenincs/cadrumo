@@ -129,7 +129,7 @@ def seed_work_unit_with_draft_revision(*, operation: PinnedAuthorityOperation) -
         source_provenance=(),
     )
     cr_repo = CalculationRevisionCatalogueRepository()
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision), operation=operation)
     if revision.verified_at is not None:
         seed_filing_gate_report(revision, VerificationReportCatalogueRepository())
     return work_unit_id, calculation_revision_id
@@ -196,7 +196,7 @@ def seed_verified_revision_without_inputs(
         screen_stamp=screen_stamp,
     )
     cr_repo = CalculationRevisionCatalogueRepository()
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision), operation=operation)
     if revision.verified_at is not None:
         seed_filing_gate_report(revision, VerificationReportCatalogueRepository())
     return work_unit_id, calculation_revision_id
@@ -389,7 +389,7 @@ def seed_modelo_111_revisions(
     catalogue = cr_repo.load(operation=operation)
     for revision in revisions:
         catalogue = upsert_calculation_revision(catalogue, revision)
-    cr_repo.save(catalogue)
+    cr_repo.save(catalogue, operation=operation)
     reports = VerificationReportCatalogueRepository()
     for revision in revisions:
         if revision.verified_at is not None:
@@ -477,7 +477,7 @@ def seed_exportable_modelo_202_pre_b2_revision(*, operation: PinnedAuthorityOper
         screen_stamp=screen_stamp,
     )
     cr_repo = CalculationRevisionCatalogueRepository()
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision), operation=operation)
     if revision.verified_at is not None:
         seed_filing_gate_report(revision, VerificationReportCatalogueRepository())
     return work_unit_id, calculation_revision_id

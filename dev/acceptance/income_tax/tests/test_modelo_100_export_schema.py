@@ -289,7 +289,8 @@ def _sealed(revision: CalculationRevision, objects: SecureObjectRepository) -> N
     repository.save(
         catalogue.model_copy(
             update={"revisions": {**catalogue.revisions, revision.calculation_revision_id: sealed}},
-        )
+        ),
+        operation=operation,
     )
 
 

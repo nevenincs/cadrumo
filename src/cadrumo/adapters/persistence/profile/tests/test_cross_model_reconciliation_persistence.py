@@ -102,7 +102,8 @@ def test_cross_model_reconciliation_from_encrypted_catalogues(tmp_path, case):
         calculation_repository.save(
             CalculationRevisionCatalogue(
                 revisions={revision.calculation_revision_id: revision for revision in calculations}
-            )
+            ),
+            operation=operation,
         )
         target = calculation_repository.load(operation=operation).get(calculations[0].calculation_revision_id)
         assert target is not None

@@ -122,6 +122,7 @@ def seed_revision_citing_transaction(
     merged[revision_id] = revision
     CalculationRevisionCatalogueRepository(objects=objects).save(
         CalculationRevisionCatalogue(revisions=merged),
+        operation=operation,
     )
     return revision_id
 

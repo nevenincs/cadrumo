@@ -225,7 +225,9 @@ def _seed_verified_m303_settlement(
         current_calculation_revision_id=calculation_revision_id,
     )
     work_unit_repository.save(upsert_work_unit(work_unit_repository.load(), work_unit))
-    calculation_repository.save(upsert_calculation_revision(calculation_repository.load(operation=operation), revision))
+    calculation_repository.save(
+        upsert_calculation_revision(calculation_repository.load(operation=operation), revision), operation=operation
+    )
     return revision, work_unit
 
 

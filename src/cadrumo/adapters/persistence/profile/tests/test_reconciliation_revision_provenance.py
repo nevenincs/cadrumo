@@ -62,7 +62,7 @@ def test_exact_revision_selection_and_historical_provenance(operation: PinnedAut
             "updated_at": filed.updated_at + timedelta(days=1),
         }
     )
-    repository.save(upsert_calculation_revision(catalogue, draft))
+    repository.save(upsert_calculation_revision(catalogue, draft), operation=operation)
 
     def prepare(revision_id: str | None = None):
         return prepare_parsed_justificante(

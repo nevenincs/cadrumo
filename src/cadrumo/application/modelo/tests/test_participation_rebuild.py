@@ -122,8 +122,9 @@ class _CalculationRepository(CalculationRevisionCatalogueRepositoryProtocol):
         return self._catalogue, _REPOSITORY_REVISION_ID
 
     @override
-    def save(self, catalogue: CalculationRevisionCatalogue) -> None:
+    def save(self, catalogue: CalculationRevisionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         """Replace the in-memory calculation catalogue."""
+        del operation
         self._catalogue = catalogue
 
     @override
@@ -133,8 +134,10 @@ class _CalculationRepository(CalculationRevisionCatalogueRepositoryProtocol):
         *,
         expected_revision_id: str | None = None,
         work_unit_update: tuple[WorkUnitCatalogue, str] | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> SecureObjectWriteUnit:
         """Prepare a typed calculation-catalogue write without persistence."""
+        del operation
         assert work_unit_update is None
         return SecureObjectWriteUnit(
             writes=(
@@ -154,9 +157,10 @@ class _CalculationRepository(CalculationRevisionCatalogueRepositoryProtocol):
         extra_writes: tuple[SecureObjectWrite, ...],
         *,
         expected_revision_id: str | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Persist the catalogue while accepting the co-write contract."""
-        del extra_writes, expected_revision_id
+        del extra_writes, expected_revision_id, operation
         self._catalogue = catalogue
 
 
@@ -442,7 +446,7 @@ def test_rebuild_includes_finalized_excludes_borrador_and_carries_filing_record(
     revisions = cr_repo.load(operation=operation)
     for rev in (filed_rev, verified_rev, borrador_rev):
         revisions = upsert_calculation_revision(revisions, rev)
-    cr_repo.save(revisions)
+    cr_repo.save(revisions, operation=operation)
 
     # A filing record bound to the filed revision so rebuild can attach filing_record_id.
     filing_id = derive_filing_record_id(
@@ -588,7 +592,7 @@ def test_rebuild_prunes_only_transactions_the_catalogue_dropped(*, operation: Pi
         txids=(_TX_VERIFIED,),
     )
     wu_repo.save(upsert_work_unit(wu_repo.load(), kept_wu))
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), kept_rev))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), kept_rev), operation=operation)
 
     # A stale object for a transaction no revision references any more.
     participation_repo.save(TransactionRevisionParticipationIndex(transaction_id=_TX_BORRADOR))

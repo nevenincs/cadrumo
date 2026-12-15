@@ -154,7 +154,8 @@ def _seed(authority: PinnedAuthorityOperation):
                         )
                     }
                 ),
-            )
+            ),
+            operation=authority,
         )
         return _Seeded(
             catalogue=catalogue,

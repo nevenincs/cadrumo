@@ -129,7 +129,7 @@ def test_evidence_roundtrips_through_encrypted_revision(
         secure_objects=secure_objects,
     )
     repo = CalculationRevisionCatalogueRepository(objects=secure_objects)
-    repo.save(CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}))
+    repo.save(CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}), operation=operation)
 
     loaded = CalculationRevisionCatalogueRepository(objects=secure_objects).load(operation=operation)
     loaded_revision = loaded.revisions[original.calculation_revision_id]

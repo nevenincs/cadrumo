@@ -181,6 +181,7 @@ def persist_filed_revision(
                 source_provenance=(),
             ),
         ),
+        operation=operation,
     )
 
 

@@ -80,7 +80,7 @@ from ....core.time.clock import now, today_madrid
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.form_codes import form_for_role
 from ....domain.calculations.registry.governed_fact_boundary import authority_context, validate_governed_model
-from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.modelos.calculation_repository import CalculationRevisionPersistenceError
@@ -507,12 +507,10 @@ class CalculationRevisionCatalogueRepository:
         bucket_id: str | None = None,
         objects: SecureObjectRepository | None = None,
         m303_rectificativa_taxpayer_tax_id: SubjectTaxId | None = None,
-        authority: GovernedFactSource | None = None,
     ) -> None:
         """Bind the repository to a bucket id and/or an explicit secure-object store."""
         self._bucket_id = bucket_id.strip() if bucket_id is not None else None
         self._m303_rectificativa_taxpayer_tax_id = m303_rectificativa_taxpayer_tax_id
-        self._authority = authority
         self._last_validated: _ValidatedCatalogue | None = None
         if objects is not None:
             self._objects = objects
@@ -585,15 +583,6 @@ class CalculationRevisionCatalogueRepository:
         """
         catalogue, _revision_id = self._load_revisioned(operation=operation)
         return catalogue
-
-    def _authority_scope(self, authority: GovernedFactSource | None):
-        selected = authority if authority is not None else self._authority
-        if selected is not None:
-            return contextlib.nullcontext(selected)
-        scoped = governed_facts_in_scope()
-        if scoped is not None:
-            return contextlib.nullcontext(scoped)
-        return bundled_indexed_authority().operation()
 
     def _load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[CalculationRevisionCatalogue, str]:
         """Validate one fresh record with one captured parent catalogue for either read door.
@@ -991,7 +980,7 @@ class CalculationRevisionCatalogueRepository:
         self,
         catalogue: CalculationRevisionCatalogue,
         *,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Persist the calculation-revision catalogue to encrypted storage.
 
@@ -1004,9 +993,9 @@ class CalculationRevisionCatalogueRepository:
         Args:
             catalogue: The :class:`CalculationRevisionCatalogue` to serialise and
                 store.
-            authority: Optional governed-fact authority pinning validation.
+            operation: The pinned operation whose authority validates the write.
         """
-        unit = self.to_secure_object_write_unit(catalogue, authority=authority)
+        unit = self.to_secure_object_write_unit(catalogue, operation=operation)
         self._objects.apply_batch(unit.writes, assertions=unit.assertions)
 
     def load_revisioned(
@@ -1039,7 +1028,7 @@ class CalculationRevisionCatalogueRepository:
         *,
         expected_revision_id: str | None = None,
         work_unit_update: tuple[WorkUnitCatalogue, str] | None = None,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> SecureObjectWriteUnit:
         """Return the writes and assertions that persist ``catalogue``, without committing them.
 
@@ -1074,39 +1063,38 @@ class CalculationRevisionCatalogueRepository:
                     work_units, expected_revision_id=work_units_revision_id
                 ),
             )
-        with self._authority_scope(authority) as active_authority:
-            validate_governed_model(catalogue, authority=active_authority)
-            catalogue_write = self._storage.to_secure_object_write(
-                catalogue,
-                expected_revision_id=expected_revision_id,
-                serialization_context=authority_context(active_authority),
-            )
-            _OVERRIDE_FREE_PAYLOADS.remember(catalogue_write.payload, catalogue)
-            renderings: dict[str, CalculationRenderingSnapshot] = {}
-            for revision in catalogue.values():
-                rendering = revision.rendering_snapshot
-                if rendering is not None:
-                    renderings.setdefault(rendering.rendering_digest, rendering)
-            definition = MODELO_CALCULATION_RENDERING_SNAPSHOT_NAMESPACE
-            stored = self._objects.peek_many_revision_ids(definition.namespace, renderings) if renderings else {}
-            body_writes: list[SecureObjectWrite] = []
-            assertions: list[SecureObjectRevisionAssertion] = []
-            for digest, rendering in sorted(renderings.items()):
-                if digest not in stored:
-                    body_writes.append(self._rendering_body_write(digest, rendering, authority=active_authority))
-                    continue
-                stored_revision = stored[digest]
-                if stored_revision is None:
-                    raise _persistence_refusal(
-                        "saved rendering snapshot row carries no revision", "rendering_snapshot_unreadable"
-                    )
-                assertions.append(
-                    SecureObjectRevisionAssertion(
-                        namespace=definition.namespace,
-                        object_key=digest,
-                        expected_revision_id=stored_revision,
-                    )
+        validate_governed_model(catalogue, authority=operation)
+        catalogue_write = self._storage.to_secure_object_write(
+            catalogue,
+            expected_revision_id=expected_revision_id,
+            serialization_context=authority_context(operation),
+        )
+        _OVERRIDE_FREE_PAYLOADS.remember(catalogue_write.payload, catalogue)
+        renderings: dict[str, CalculationRenderingSnapshot] = {}
+        for revision in catalogue.values():
+            rendering = revision.rendering_snapshot
+            if rendering is not None:
+                renderings.setdefault(rendering.rendering_digest, rendering)
+        definition = MODELO_CALCULATION_RENDERING_SNAPSHOT_NAMESPACE
+        stored = self._objects.peek_many_revision_ids(definition.namespace, renderings) if renderings else {}
+        body_writes: list[SecureObjectWrite] = []
+        assertions: list[SecureObjectRevisionAssertion] = []
+        for digest, rendering in sorted(renderings.items()):
+            if digest not in stored:
+                body_writes.append(self._rendering_body_write(digest, rendering, authority=operation))
+                continue
+            stored_revision = stored[digest]
+            if stored_revision is None:
+                raise _persistence_refusal(
+                    "saved rendering snapshot row carries no revision", "rendering_snapshot_unreadable"
                 )
+            assertions.append(
+                SecureObjectRevisionAssertion(
+                    namespace=definition.namespace,
+                    object_key=digest,
+                    expected_revision_id=stored_revision,
+                )
+            )
         _catalogue_phase("encode_end")
         return SecureObjectWriteUnit(writes=(*work_writes, catalogue_write, *body_writes), assertions=tuple(assertions))
 
@@ -1144,7 +1132,7 @@ class CalculationRevisionCatalogueRepository:
         extra_writes: tuple[SecureObjectWrite, ...],
         *,
         expected_revision_id: str | None = None,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Persist ``catalogue`` plus related secure objects in one unit of work.
 
@@ -1166,12 +1154,12 @@ class CalculationRevisionCatalogueRepository:
                 run added between the read and this call is discarded -- and a
                 dropped calculation revision is a dropped tax computation. Omit
                 only when the catalogue was not derived from a read.
-            authority: Optional governed-fact authority pinning validation.
+            operation: The pinned operation whose authority validates the write.
         """
         unit = self.to_secure_object_write_unit(
             catalogue,
             expected_revision_id=expected_revision_id,
-            authority=authority,
+            operation=operation,
         )
         self._objects.apply_batch((*unit.writes, *extra_writes), assertions=unit.assertions)
 

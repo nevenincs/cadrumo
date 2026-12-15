@@ -1026,7 +1026,10 @@ def _aeat_content_writes(
     ports = context.ports
     revisions, revisions_revision_id = draft_revisions
     revisions_unit = ports.calculation_repository.to_secure_object_write_unit(
-        revisions, expected_revision_id=revisions_revision_id, work_unit_update=work_units
+        revisions,
+        expected_revision_id=revisions_revision_id,
+        work_unit_update=work_units,
+        operation=context.operation,
     )
     writes = list(revisions_unit.writes)
     observation_payload = build_external_filing_observation_payload(

@@ -250,7 +250,7 @@ def seed_revision(
         screen_stamp=screen_stamp,
     )
     cr_repo = CalculationRevisionCatalogueRepository()
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision), operation=operation)
     # Persisting a calculation points its work unit at the revision it saved;
     # export, verification and filing read the work unit's current revision.
     WorkUnitCatalogueRepository().save(

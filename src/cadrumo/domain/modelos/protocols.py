@@ -77,8 +77,8 @@ class CalculationRevisionCatalogueRepositoryProtocol(Protocol):
         """
         ...
 
-    def save(self, catalogue: CalculationRevisionCatalogue) -> None:
-        """Persist ``catalogue`` as the encrypted singleton object."""
+    def save(self, catalogue: CalculationRevisionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
+        """Persist ``catalogue`` as the encrypted singleton object, validated under ``operation``."""
         ...
 
     def to_secure_object_write_unit(
@@ -87,6 +87,7 @@ class CalculationRevisionCatalogueRepositoryProtocol(Protocol):
         *,
         expected_revision_id: str | None = None,
         work_unit_update: tuple[WorkUnitCatalogue, str] | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> SecureObjectWriteUnit:
         """Return the writes and assertions that persist ``catalogue``, without committing them.
 
@@ -114,8 +115,9 @@ class CalculationRevisionCatalogueRepositoryProtocol(Protocol):
         extra_writes: tuple[SecureObjectWrite, ...],
         *,
         expected_revision_id: str | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> None:
-        """Persist ``catalogue`` plus co-emitted secure-object writes atomically."""
+        """Persist ``catalogue`` plus co-emitted secure-object writes atomically, validated under ``operation``."""
         ...
 
 

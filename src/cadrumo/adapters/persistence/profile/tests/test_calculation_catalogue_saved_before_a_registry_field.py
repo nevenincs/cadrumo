@@ -144,7 +144,7 @@ def test_a_catalogue_saved_before_a_registry_field_existed_is_written_again_unch
         legacy = CalculationRevisionCatalogueRepository(objects=profile.repository).load(operation=operation)
         # The next ordinary write re-serializes every saved snapshot with the
         # current models; the digests it was saved under must still hold.
-        CalculationRevisionCatalogueRepository(objects=profile.repository).save(legacy)
+        CalculationRevisionCatalogueRepository(objects=profile.repository).save(legacy, operation=operation)
         reread = CalculationRevisionCatalogueRepository(objects=profile.repository).load(operation=operation)
         record = profile.repository.load(
             MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.namespace,
@@ -176,7 +176,7 @@ def test_a_catalogue_saved_while_absent_fields_were_written_as_null_loads_and_is
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=EMBEDDED_RENDERING_FIXTURE_BUCKET_ID) as profile:
         install_embedded_rendering_fixture(profile)
         loaded = CalculationRevisionCatalogueRepository(objects=profile.repository).load(operation=operation)
-        CalculationRevisionCatalogueRepository(objects=profile.repository).save(loaded)
+        CalculationRevisionCatalogueRepository(objects=profile.repository).save(loaded, operation=operation)
         reread = CalculationRevisionCatalogueRepository(objects=profile.repository).load(operation=operation)
         record = profile.repository.load(
             MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.namespace,
