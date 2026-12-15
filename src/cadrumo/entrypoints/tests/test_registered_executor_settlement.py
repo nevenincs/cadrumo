@@ -266,7 +266,8 @@ def test_amendment_co_commit_refuses_each_stale_catalogue_without_partial_writes
                                 **catalogue.revisions,
                                 calculation_revision_id: concurrent_revision,
                             }
-                        )
+                        ),
+                        operation=operation,
                     )
                     raced_calculation_instants.append(updated_at)
                     raced.append(raced_catalogue)

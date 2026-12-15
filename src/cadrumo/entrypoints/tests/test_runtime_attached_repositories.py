@@ -509,7 +509,7 @@ def test_modelo_catalogue_defaults_isolate_bucket_writes(tmp_path: Path, operati
         WorkUnitCatalogueRepository(bucket_id=BUCKET_A_ID).save(
             WorkUnitCatalogue(work_units={work_a.work_unit_id: work_a}),
         )
-        CalculationRevisionCatalogueRepository(bucket_id=BUCKET_A_ID).save(calc_a)
+        CalculationRevisionCatalogueRepository(bucket_id=BUCKET_A_ID).save(calc_a, operation=operation)
         ModeloRecordCatalogueRepository(bucket_id=BUCKET_A_ID).save(filing_a)
         VerificationReportCatalogueRepository(bucket_id=BUCKET_A_ID).save(verification_a)
 
@@ -521,7 +521,7 @@ def test_modelo_catalogue_defaults_isolate_bucket_writes(tmp_path: Path, operati
         WorkUnitCatalogueRepository(bucket_id=BUCKET_B_ID).save(
             WorkUnitCatalogue(work_units={work_b.work_unit_id: work_b}),
         )
-        CalculationRevisionCatalogueRepository(bucket_id=BUCKET_B_ID).save(calc_b)
+        CalculationRevisionCatalogueRepository(bucket_id=BUCKET_B_ID).save(calc_b, operation=operation)
         ModeloRecordCatalogueRepository(bucket_id=BUCKET_B_ID).save(filing_b)
         VerificationReportCatalogueRepository(bucket_id=BUCKET_B_ID).save(verification_b)
 

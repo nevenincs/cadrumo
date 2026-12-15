@@ -269,7 +269,10 @@ def test_a_revision_without_recorded_reads_is_disclosed_not_refused(tmp_path: Pa
         )
 
         repository = work.ports.calculation_repository
-        repository.save(upsert_calculation_revision(repository.load(operation=work.operation), old))
+        repository.save(
+            upsert_calculation_revision(repository.load(operation=work.operation), old),
+            operation=work.operation,
+        )
         _edit(work, _ELDER, date(_year() - 30, 3, 4))
         findings = _verify(work, old)
 

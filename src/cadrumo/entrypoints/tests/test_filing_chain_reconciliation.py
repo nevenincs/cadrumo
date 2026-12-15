@@ -245,7 +245,7 @@ def _seed_local_filing(
         operation=operation,
         justificante_repository=profile.ports.justificante_repository,
     )
-    profile.revisions.save(draft.revisions)
+    profile.revisions.save(draft.revisions, operation=operation)
     profile.observations.save(
         profile.observations.prepare_observation_envelope(
             RegistryModeloObservation(
@@ -461,7 +461,7 @@ def test_missing_pending_calculation_cannot_be_treated_as_disagreement(
     work_unit = _work_unit(profile, operation)
     _seed_local_filing(profile, operation, work_unit, {_C01: Decimal("1500")}, at=_T1)
     revisions = profile.revisions.load(operation=operation)
-    profile.revisions.save(revisions.model_copy(update={"revisions": {}}))
+    profile.revisions.save(revisions.model_copy(update={"revisions": {}}), operation=operation)
     filings_before = profile.filings.load()
     events_before = profile.events.load()
     layers_before = profile.observations.load_observation_layers("130", _PERIOD)
