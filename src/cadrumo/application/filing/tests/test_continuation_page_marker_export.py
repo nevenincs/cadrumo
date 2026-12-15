@@ -41,6 +41,7 @@ from cadrumo.domain.calculations.registry.tests.published_authority import publi
 from ....core.casilla_id import validated_casilla_id
 from ....core.modelo import Modelo
 from ....core.prior_domiciliation_election import PriorDomiciliationElection
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.schema_exports import (
     ExportFieldDefinition,
@@ -109,7 +110,14 @@ def test_the_page_indicator_is_the_continuation_marker_at_its_design_position(
 @pytest.mark.parametrize(("modelo", "filing_year", "period", "record_id", "field_id"), _PAGE_INDICATORS)
 @pytest.mark.parametrize(("occurrence", "expected"), [(1, _PRINCIPAL), (2, _CONTINUATION)], ids=("first", "next"))
 def test_a_complementaria_writes_blank_on_its_first_page_and_c_on_a_further_one(
-    modelo: str, filing_year: int, period: str, record_id: str, field_id: str, occurrence: int, expected: str
+    modelo: str,
+    filing_year: int,
+    period: str,
+    record_id: str,
+    field_id: str,
+    occurrence: int,
+    expected: str,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     snapshot, layout, record, field = _shipped(modelo, filing_year, period, record_id, field_id)
     context = FilingRecordRenderContext(registry_snapshot=snapshot, layout=layout, record=record, occurrence=occurrence)
@@ -117,7 +125,7 @@ def test_a_complementaria_writes_blank_on_its_first_page_and_c_on_a_further_one(
     assert complementaria.amendment_evidence is not None
     assert complementaria.amendment_evidence.is_complementaria
 
-    marker = continuation_page_marker(_approved_131_draft(("722",)), complementaria, context)
+    marker = continuation_page_marker(_approved_131_draft(("722",)), complementaria, context, authority=operation)
 
     assert format_field(field, marker) == expected
 
@@ -197,7 +205,7 @@ def test_a_modelo_131_complementaria_export_marks_only_its_second_dpa_page(tmp_p
 )
 @pytest.mark.parametrize(("occurrence", "expected"), [(1, _PRINCIPAL), (2, _CONTINUATION)], ids=("first", "next"))
 def test_dr369_page_indicator_follows_the_page_even_for_amendment_evidence(
-    revision_id: str, period: str, record_id: str, occurrence: int, expected: str
+    revision_id: str, period: str, record_id: str, occurrence: int, expected: str, operation: PinnedAuthorityOperation
 ) -> None:
     """Position 55 of the first page of each regime, mandatory, printed ``[blanco | constante "C"]``."""
     snapshot = published_snapshot("369", filing_year=2026, period=period, revision_id=revision_id)
@@ -208,7 +216,7 @@ def test_dr369_page_indicator_follows_the_page_even_for_amendment_evidence(
     context = FilingRecordRenderContext(registry_snapshot=snapshot, layout=layout, record=record, occurrence=occurrence)
 
     marker = continuation_page_marker(
-        _approved_131_draft(("722",)), typed_producer_snapshot(complementaria=True), context
+        _approved_131_draft(("722",)), typed_producer_snapshot(complementaria=True), context, authority=operation
     )
 
     assert format_field(field, marker if marker is not None else " ") == expected

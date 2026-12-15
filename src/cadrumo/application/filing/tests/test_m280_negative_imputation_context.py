@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.filing.m280_context_validation import require_m280_negative_imputation_context
 from cadrumo.application.filing.producer_snapshot import FilingProducerSnapshot
@@ -101,6 +102,7 @@ def _render_application_record(
         render_context=None,
         projection_values={},
         source_digests=source_digests,
+        authority=pinned_operation_for_tests(),
     )
 
 
@@ -115,7 +117,9 @@ def test_application_renderer_preserves_present_zero_and_missing_key_two_distinc
         wire = _render_application_record(record, key=key, amount=amount)
         assert len(wire) == 500
         assert wire[175:186] == expected
-        require_m280_negative_imputation_context(record, wire, source_digests=_SOURCE_DIGESTS)
+        require_m280_negative_imputation_context(
+            record, wire, source_digests=_SOURCE_DIGESTS, authority=pinned_operation_for_tests()
+        )
 
     with pytest.raises(FilingExportValidationError, match="requires key 2"):
         _render_application_record(record, key="2", amount=None)
@@ -125,7 +129,9 @@ def test_application_renderer_treats_empty_optional_amount_as_absent() -> None:
     record = _renderable_record()
     ordinary_wire = _render_application_record(record, key="1", amount="")
     assert ordinary_wire[175:186] == "00000000000"
-    require_m280_negative_imputation_context(record, ordinary_wire, source_digests=_SOURCE_DIGESTS)
+    require_m280_negative_imputation_context(
+        record, ordinary_wire, source_digests=_SOURCE_DIGESTS, authority=pinned_operation_for_tests()
+    )
 
     with pytest.raises(FilingExportValidationError, match="requires key 2"):
         _render_application_record(record, key="2", amount="")
@@ -155,14 +161,18 @@ def test_renderer_and_guard_accept_absent_ordinary_row_and_negative_key_two() ->
         assert len(wire) == 500
         assert wire[136] == key
         assert wire[175:186] == expected
-        require_m280_negative_imputation_context(record, wire, source_digests=_SOURCE_DIGESTS)
+        require_m280_negative_imputation_context(
+            record, wire, source_digests=_SOURCE_DIGESTS, authority=pinned_operation_for_tests()
+        )
 
     missing_key_two = render_fixed_width_export_record_body(
         record,
         field_values={"extincion-plan": "2", "rendimientos-negativos-imputables": None},
     ).decode("ascii")
     with pytest.raises(FilingExportValidationError, match="requires key 2"):
-        require_m280_negative_imputation_context(record, missing_key_two, source_digests=_SOURCE_DIGESTS)
+        require_m280_negative_imputation_context(
+            record, missing_key_two, source_digests=_SOURCE_DIGESTS, authority=pinned_operation_for_tests()
+        )
     with pytest.raises(RegistryValidationError, match="required export field"):
         render_fixed_width_export_field(record.fields[0].model_copy(update={"required": True}), None)
 
@@ -170,13 +180,22 @@ def test_renderer_and_guard_accept_absent_ordinary_row_and_negative_key_two() ->
 def test_exact_key_two_negative_imputation_and_other_key_zero_fill() -> None:
     record = _record()
     require_m280_negative_imputation_context(
-        record, _wire(key="2", sign="N", magnitude="0000000001"), source_digests=_SOURCE_DIGESTS
+        record,
+        _wire(key="2", sign="N", magnitude="0000000001"),
+        source_digests=_SOURCE_DIGESTS,
+        authority=pinned_operation_for_tests(),
     )
     require_m280_negative_imputation_context(
-        record, _wire(key="1", sign="0", magnitude="0000000000"), source_digests=_SOURCE_DIGESTS
+        record,
+        _wire(key="1", sign="0", magnitude="0000000000"),
+        source_digests=_SOURCE_DIGESTS,
+        authority=pinned_operation_for_tests(),
     )
     require_m280_negative_imputation_context(
-        record, _wire(key="2", sign="N", magnitude="0000000000"), source_digests=_SOURCE_DIGESTS
+        record,
+        _wire(key="2", sign="N", magnitude="0000000000"),
+        source_digests=_SOURCE_DIGESTS,
+        authority=pinned_operation_for_tests(),
     )
     for wire in (
         _wire(key="1", sign="N", magnitude="0000000001"),
@@ -184,14 +203,18 @@ def test_exact_key_two_negative_imputation_and_other_key_zero_fill() -> None:
         _wire(key="2", sign="N", magnitude="00000000A0"),
     ):
         with pytest.raises(FilingExportValidationError, match="requires key 2"):
-            require_m280_negative_imputation_context(record, wire, source_digests=_SOURCE_DIGESTS)
+            require_m280_negative_imputation_context(
+                record, wire, source_digests=_SOURCE_DIGESTS, authority=pinned_operation_for_tests()
+            )
 
 
 def test_negative_imputation_refuses_changed_source_and_component() -> None:
     record = _record()
     wire = _wire(key="2", sign="N", magnitude="0000000001")
     with pytest.raises(FilingExportValidationError, match="reviewed source"):
-        require_m280_negative_imputation_context(record, wire, source_digests={"aeat-dr-280-2022": "0" * 64})
+        require_m280_negative_imputation_context(
+            record, wire, source_digests={"aeat-dr-280-2022": "0" * 64}, authority=pinned_operation_for_tests()
+        )
     changed = record.model_copy(
         update={
             "fields": tuple(
@@ -201,7 +224,9 @@ def test_negative_imputation_refuses_changed_source_and_component() -> None:
         }
     )
     with pytest.raises(FilingExportValidationError, match="reviewed source"):
-        require_m280_negative_imputation_context(changed, wire, source_digests=_SOURCE_DIGESTS)
+        require_m280_negative_imputation_context(
+            changed, wire, source_digests=_SOURCE_DIGESTS, authority=pinned_operation_for_tests()
+        )
 
 
 def test_guard_reads_the_key_and_amount_where_the_layout_declares_them() -> None:
@@ -217,14 +242,21 @@ def test_guard_reads_the_key_and_amount_where_the_layout_declares_them() -> None
     wire = list(_wire(key="1", sign="0", magnitude="0" * 10))
     wire[299] = "2"
     with pytest.raises(FilingExportValidationError, match="requires key 2"):
-        require_m280_negative_imputation_context(moved, "".join(wire), source_digests=_SOURCE_DIGESTS)
+        require_m280_negative_imputation_context(
+            moved, "".join(wire), source_digests=_SOURCE_DIGESTS, authority=pinned_operation_for_tests()
+        )
     wire[175] = "N"
-    require_m280_negative_imputation_context(moved, "".join(wire), source_digests=_SOURCE_DIGESTS)
+    require_m280_negative_imputation_context(
+        moved, "".join(wire), source_digests=_SOURCE_DIGESTS, authority=pinned_operation_for_tests()
+    )
 
 
 def test_guard_refuses_a_wire_that_is_not_the_declared_record_width() -> None:
     record = _renderable_record()
     with pytest.raises(FilingExportValidationError, match="record is incomplete"):
         require_m280_negative_imputation_context(
-            record, _wire(key="1", sign="0", magnitude="0" * 10)[:-1], source_digests=_SOURCE_DIGESTS
+            record,
+            _wire(key="1", sign="0", magnitude="0" * 10)[:-1],
+            source_digests=_SOURCE_DIGESTS,
+            authority=pinned_operation_for_tests(),
         )

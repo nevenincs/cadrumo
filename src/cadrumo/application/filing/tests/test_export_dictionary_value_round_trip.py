@@ -10,6 +10,7 @@ import pytest
 
 from ....core.export_layout_format import ExportLayoutFormat
 from ....core.resources.bundled_data import resolve_corpus_binary
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.export_parse import parse_export_payload
 from ....domain.calculations.registry.export_xml_dictionary import XML_DICTIONARY_BOOLEAN_TYPES, xml_dictionary_entries
 from ....domain.calculations.registry.tests.published_authority import (
@@ -24,7 +25,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixt
 
 
 @pytest.mark.parametrize("boolean_value", (True, False))
-def test_every_xml_dictionary_can_export_populated_values(boolean_value: bool) -> None:
+def test_every_xml_dictionary_can_export_populated_values(
+    boolean_value: bool, operation: PinnedAuthorityOperation
+) -> None:
     modelos = published_revision_definitions()
     checked: set[tuple[str, str, str]] = set()
     for modelo in modelos:
@@ -56,7 +59,7 @@ def test_every_xml_dictionary_can_export_populated_values(boolean_value: bool) -
                         value = "declarante"
                     else:
                         value = "A"
-                    raw = format_xml_dictionary_value(entry.data_type, value)
+                    raw = format_xml_dictionary_value(entry.data_type, value, authority=operation)
                     set_xml_dictionary_path(root, entry.path, raw, element_order={})
                     expected[entry.field_id] = raw
                     checked.add((str(modelo.id), str(revision.id), entry.field_id))
@@ -70,7 +73,10 @@ def test_every_xml_dictionary_can_export_populated_values(boolean_value: bool) -
                 assert {field.field_id: field.raw for field in parsed.fields} == expected
                 types = {entry.field_id: entry.data_type for entry in entries}
                 for field in parsed.fields:
-                    assert format_xml_dictionary_value(types[field.field_id], field.value) == field.raw
+                    assert (
+                        format_xml_dictionary_value(types[field.field_id], field.value, authority=operation)
+                        == field.raw
+                    )
     assert checked, "no XML dictionary field was exercised"
 
 

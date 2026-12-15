@@ -207,6 +207,7 @@ def _pagina_1(snapshot: FilingProducerSnapshot, *, extra_inputs: dict[str, Model
             occurrence=1,
         ),
         projection_values={},
+        authority=pinned_operation_for_tests(),
     )
     assert len(pagina_1.encode(record.encoding)) == _PAGINA_1_LENGTH
     assert pagina_1.startswith("<T360010>")
@@ -240,7 +241,13 @@ def test_pagina_2_campo_2_marks_a_continuation_page_never_an_amendment(occurrenc
         occurrence=occurrence,
     )
     rendered = format_field(
-        field, continuation_page_marker(_draft_stub(provider), _snapshot(_minimal_profile()), context)
+        field,
+        continuation_page_marker(
+            _draft_stub(provider),
+            _snapshot(_minimal_profile()),
+            context,
+            authority=pinned_operation_for_tests(),
+        ),
     )
     assert rendered == marker
 

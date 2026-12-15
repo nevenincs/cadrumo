@@ -12,6 +12,7 @@ from ...domain.calculations.registry.export_value_policy import (
     project_export_value,
 )
 from ...domain.calculations.registry.form_codes import resolve_form_codes
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema_exports import ExportFieldDefinition, ExportRecordDefinition
 from ...domain.filing.errors import FilingExportDesignIntegrityError, FilingExportValidationError
 from .export_refusal_doors import ExportRefusalReason, export_design_terminal, export_input_decision
@@ -113,15 +114,15 @@ def _require_m280_source_digest(sign: ExportFieldDefinition, source_digests: Map
         )
 
 
-def _m280_negative_imputation_key() -> str:
+def _m280_negative_imputation_key(*, authority: GovernedFactSource) -> str:
     """Return the extinction key under which negative returns are imputed."""
-    return resolve_form_codes(_M280_EXTINCION_FORM_CODES).code("extinction.other_circumstances")
+    return resolve_form_codes(_M280_EXTINCION_FORM_CODES, authority=authority).code("extinction.other_circumstances")
 
 
-def _m280_wire_matches(key: str, sign_byte: str, magnitude: str) -> bool:
+def _m280_wire_matches(key: str, sign_byte: str, magnitude: str, *, authority: GovernedFactSource) -> bool:
     if not magnitude.isascii() or not magnitude.isdigit():
         return False
-    if key == _m280_negative_imputation_key():
+    if key == _m280_negative_imputation_key(authority=authority):
         return sign_byte == _M280_NEGATIVE_SIGN
     return sign_byte == _M280_ABSENT_SIGN and magnitude == "0" * len(magnitude)
 
@@ -181,6 +182,7 @@ def _require_m280_wire(
     integer: ExportFieldDefinition,
     fraction: ExportFieldDefinition,
     key: ExportFieldDefinition,
+    authority: GovernedFactSource,
 ) -> None:
     if len(wire) != max(_span(field)[1] - 1 for field in record.fields):
         raise FilingExportValidationError(
@@ -190,7 +192,7 @@ def _require_m280_wire(
             precondition_verdict=export_design_terminal(ExportRefusalReason.RECORD_INCOMPLETE),
         )
     magnitude = _field_wire(wire, integer) + _field_wire(wire, fraction)
-    if not _m280_wire_matches(_field_wire(wire, key), _field_wire(wire, sign), magnitude):
+    if not _m280_wire_matches(_field_wire(wire, key), _field_wire(wire, sign), magnitude, authority=authority):
         raise FilingExportValidationError(
             "modelo 280 negative imputation requires key 2 and N or other-key zero fill",
             translated_message="application.filing.export.errors.m280_negative_imputation_key_invalid",
@@ -215,6 +217,7 @@ def m280_contextual_sign_byte(
     key_wire: str,
     raw_amount: object,
     source_digests: Mapping[str, str] | None,
+    authority: GovernedFactSource,
 ) -> str:
     """Use N for an explicitly supplied zero under M280's key-2 source rule."""
     if record.id != "modelo-280-declarado" or field.id != _M280_SIGN_ID:
@@ -227,7 +230,7 @@ def m280_contextual_sign_byte(
     by_id = {item.id: item for item in record.fields}
     integer, fraction = _require_m280_component_declaration(field, *_m280_components(record, field))
     _require_m280_evidence_declaration(field, integer, fraction, by_id.get(_M280_KEY_ID), source_digests)
-    if key_wire != _m280_negative_imputation_key() or raw_amount is None or raw_amount == "":
+    if key_wire != _m280_negative_imputation_key(authority=authority) or raw_amount is None or raw_amount == "":
         return rendered
     if str(project_export_value(ExportValuePolicy.SIGNED_COMPONENT_ZERO_SIGN, raw_amount)) == _M280_ABSENT_SIGN:
         if rendered != _M280_ABSENT_SIGN:
@@ -240,7 +243,11 @@ def m280_contextual_sign_byte(
 
 
 def require_m280_negative_imputation_context(
-    record: ExportRecordDefinition, wire: str, *, source_digests: Mapping[str, str] | None = None
+    record: ExportRecordDefinition,
+    wire: str,
+    *,
+    source_digests: Mapping[str, str] | None = None,
+    authority: GovernedFactSource,
 ) -> None:
     """M280 prints N only for a key-2 extinction and zeros otherwise."""
     if record.id != "modelo-280-declarado":
@@ -251,4 +258,4 @@ def require_m280_negative_imputation_context(
         return
     integer, fraction = _require_m280_component_declaration(sign, *_m280_components(record, sign))
     key = _require_m280_evidence_declaration(sign, integer, fraction, by_id.get(_M280_KEY_ID), source_digests)
-    _require_m280_wire(record, wire, sign=sign, integer=integer, fraction=fraction, key=key)
+    _require_m280_wire(record, wire, sign=sign, integer=integer, fraction=fraction, key=key, authority=authority)

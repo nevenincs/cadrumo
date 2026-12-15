@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.errors.error_codes import ErrorCategory, get_registered_error_code, resolve_error_message
 from ....core.external_constants import OutputLanguage
@@ -139,7 +140,9 @@ def _prefix_refusal(role: FilingEnvelopePrefixRole) -> FilingExportDesignIntegri
 def _sepa_refusal() -> FilingExportDesignIntegrityError:
     snapshot = FilingProducerSnapshot.model_construct(selected_account=object())
     with pytest.raises(FilingExportDesignIntegrityError) as refused:
-        COMPUTED_VALUE_PRODUCERS[ExportComputedKey.SEPA_MARCA](ModeloDraft.model_construct(), snapshot, None)
+        COMPUTED_VALUE_PRODUCERS[ExportComputedKey.SEPA_MARCA](
+            ModeloDraft.model_construct(), snapshot, None, authority=pinned_operation_for_tests()
+        )
     return refused.value
 
 

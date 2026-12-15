@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.filing.producer_snapshot import FilingProducerSnapshot
 from cadrumo.application.filing.record_field_renderer import render_record
@@ -109,6 +110,7 @@ def test_printed_summary_and_filing_ignore_obsolete_manual_amounts(year, amount,
         row=RecordRenderRow(None, frozenset(b.id for b in old_bindings)),
         render_context=None,
         projection_values={},
+        authority=pinned_operation_for_tests(),
     )
     # Independent 17-character signed-money oracle: 15 integers and two decimals.
     expected_wire = {

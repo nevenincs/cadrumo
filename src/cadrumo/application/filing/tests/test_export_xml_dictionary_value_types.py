@@ -32,6 +32,7 @@ import pytest
 from defusedxml import ElementTree as DefusedElementTree
 
 from ....core.resources.bundled_data import bundled_path
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.filing.errors import FilingExportValidationError
 from ..export_xml_dictionary_values import format_xml_dictionary_value
 
@@ -112,14 +113,19 @@ def test_the_xsd_oracle_rejects_what_it_should_accept_nothing_of() -> None:
 def test_boolean_rows_render_the_token_their_declared_type_accepts(
     dictionary_type: str,
     xsd_type: str,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     for value in (True, False):
-        rendered = format_xml_dictionary_value(dictionary_type, value)
+        rendered = format_xml_dictionary_value(dictionary_type, value, authority=operation)
         assert _accepts(xsd_type, rendered), (
             f"{dictionary_type} row rendered {rendered!r} for {value!r}, which {xsd_type} rejects"
         )
-    assert format_xml_dictionary_value("LGC", True) != format_xml_dictionary_value("LGC", False)
-    assert format_xml_dictionary_value("S_N", True) != format_xml_dictionary_value("S_N", False)
+    assert format_xml_dictionary_value("LGC", True, authority=operation) != format_xml_dictionary_value(
+        "LGC", False, authority=operation
+    )
+    assert format_xml_dictionary_value("S_N", True, authority=operation) != format_xml_dictionary_value(
+        "S_N", False, authority=operation
+    )
 
 
 @pytest.mark.parametrize(
@@ -131,8 +137,10 @@ def test_boolean_rows_render_the_token_their_declared_type_accepts(
         ("P040", "tipo_Integer1a9999"),
     ],
 )
-def test_integer_rows_render_without_fractional_digits(dictionary_type: str, xsd_type: str) -> None:
-    rendered = format_xml_dictionary_value(dictionary_type, Decimal("3"))
+def test_integer_rows_render_without_fractional_digits(
+    dictionary_type: str, xsd_type: str, operation: PinnedAuthorityOperation
+) -> None:
+    rendered = format_xml_dictionary_value(dictionary_type, Decimal("3"), authority=operation)
 
     assert _accepts(xsd_type, rendered), f"{dictionary_type} rendered {rendered!r}, which {xsd_type} rejects"
     assert "." not in rendered
@@ -148,14 +156,16 @@ def test_integer_rows_render_without_fractional_digits(dictionary_type: str, xsd
         ("N102", "tipo_ImpNegativo"),
     ],
 )
-def test_two_decimal_rows_keep_their_two_decimals(dictionary_type: str, xsd_type: str) -> None:
-    rendered = format_xml_dictionary_value(dictionary_type, Decimal("1.5"))
+def test_two_decimal_rows_keep_their_two_decimals(
+    dictionary_type: str, xsd_type: str, operation: PinnedAuthorityOperation
+) -> None:
+    rendered = format_xml_dictionary_value(dictionary_type, Decimal("1.5"), authority=operation)
 
     assert rendered == "1.50"
     assert _accepts(xsd_type, rendered)
 
 
-def test_the_scale_is_read_off_the_type_code_rather_than_enumerated() -> None:
+def test_the_scale_is_read_off_the_type_code_rather_than_enumerated(operation: PinnedAuthorityOperation) -> None:
     """A type code this module never names still renders at its declared scale.
 
     The dictionary's numeric codes carry their own fractional-digit count in the
@@ -163,16 +173,16 @@ def test_the_scale_is_read_off_the_type_code_rather_than_enumerated() -> None:
     renderer being edited. Asserting that here keeps the property from being
     quietly replaced by a lookup table over today's codes.
     """
-    assert format_xml_dictionary_value("P083", Decimal("1.2394")) == "1.239"
-    assert format_xml_dictionary_value("P060", Decimal("1.6")) == "2"
+    assert format_xml_dictionary_value("P083", Decimal("1.2394"), authority=operation) == "1.239"
+    assert format_xml_dictionary_value("P060", Decimal("1.6"), authority=operation) == "2"
 
 
-def test_a_non_numeric_row_is_left_alone() -> None:
-    assert format_xml_dictionary_value("X", "12345678Z") == "12345678Z"
-    assert format_xml_dictionary_value("TIT", Decimal("2")) == "2"
+def test_a_non_numeric_row_is_left_alone(operation: PinnedAuthorityOperation) -> None:
+    assert format_xml_dictionary_value("X", "12345678Z", authority=operation) == "12345678Z"
+    assert format_xml_dictionary_value("TIT", Decimal("2"), authority=operation) == "2"
 
 
-def test_a_numeric_row_refuses_an_amount_it_cannot_read() -> None:
+def test_a_numeric_row_refuses_an_amount_it_cannot_read(operation: PinnedAuthorityOperation) -> None:
     """An unreadable amount refuses rather than rendering as zero.
 
     The renderer previously coerced with ``default=Decimal("0")``, so a value it
@@ -188,22 +198,22 @@ def test_a_numeric_row_refuses_an_amount_it_cannot_read() -> None:
     """
     for unreadable in ("1.234,56", "-1.234,56", "abc", ""):
         with pytest.raises(FilingExportValidationError, match="could not be read"):
-            format_xml_dictionary_value("P102", unreadable)
+            format_xml_dictionary_value("P102", unreadable, authority=operation)
 
 
-def test_the_refusal_does_not_reach_a_value_the_row_can_read() -> None:
+def test_the_refusal_does_not_reach_a_value_the_row_can_read(operation: PinnedAuthorityOperation) -> None:
     """Positive control: the refusal is not simply rejecting everything.
 
     Without this, a renderer that raised on every numeric row would satisfy the
     refusal test above while breaking every export.
     """
-    assert format_xml_dictionary_value("P102", Decimal("1234.56")) == "1234.56"
-    assert format_xml_dictionary_value("P102", "1234.56") == "1234.56"
-    assert format_xml_dictionary_value("P102", 0) == "0.00"
-    assert format_xml_dictionary_value("X", "1.234,56") == "1.234,56"
+    assert format_xml_dictionary_value("P102", Decimal("1234.56"), authority=operation) == "1234.56"
+    assert format_xml_dictionary_value("P102", "1234.56", authority=operation) == "1234.56"
+    assert format_xml_dictionary_value("P102", 0, authority=operation) == "0.00"
+    assert format_xml_dictionary_value("X", "1.234,56", authority=operation) == "1.234,56"
 
 
-def test_a_text_amount_that_could_be_a_thousands_group_is_refused() -> None:
+def test_a_text_amount_that_could_be_a_thousands_group_is_refused(operation: PinnedAuthorityOperation) -> None:
     """``1.000`` on a euro-cent row is ambiguous, so it refuses.
 
     That text is either one euro or one thousand, and no parser in the tree can
@@ -214,10 +224,10 @@ def test_a_text_amount_that_could_be_a_thousands_group_is_refused() -> None:
     the renderer applying it.
     """
     with pytest.raises(FilingExportValidationError, match="could not be read"):
-        format_xml_dictionary_value("P102", "1.000")
+        format_xml_dictionary_value("P102", "1.000", authority=operation)
 
 
-def test_the_cap_is_a_precision_rule_and_ambiguity_is_refused_separately() -> None:
+def test_the_cap_is_a_precision_rule_and_ambiguity_is_refused_separately(operation: PinnedAuthorityOperation) -> None:
     """Two independent refusals, and the row's scale relaxes only one of them.
 
     The CAP is precision and never falls below two: capping an integer row at
@@ -233,13 +243,13 @@ def test_the_cap_is_a_precision_rule_and_ambiguity_is_refused_separately() -> No
     euro-cent ``P102``. Resolving it either way would misstate a filed amount by
     a factor of one thousand.
     """
-    assert format_xml_dictionary_value("P060", "1.6") == "2"
+    assert format_xml_dictionary_value("P060", "1.6", authority=operation) == "2"
     for data_type in ("P060", "P083", "P102"):
         with pytest.raises(FilingExportValidationError, match="could not be read"):
-            format_xml_dictionary_value(data_type, "1.000")
+            format_xml_dictionary_value(data_type, "1.000", authority=operation)
 
 
-def test_the_ambiguity_guard_keys_on_shape_not_on_fraction_count() -> None:
+def test_the_ambiguity_guard_keys_on_shape_not_on_fraction_count(operation: PinnedAuthorityOperation) -> None:
     """The actual contract, which nothing previously stated.
 
     A token is refused when it could open a Spanish thousands run: a lead of one
@@ -252,25 +262,25 @@ def test_the_ambiguity_guard_keys_on_shape_not_on_fraction_count() -> None:
     is the accepting half that distinguishes an ambiguity rule from a precision
     rule, and only these cases exercise it.
     """
-    assert format_xml_dictionary_value("P083", "0.239") == "0.239"
-    assert format_xml_dictionary_value("P083", "1234.239") == "1234.239"
-    assert format_xml_dictionary_value("P083", "1000.000") == "1000.000"
+    assert format_xml_dictionary_value("P083", "0.239", authority=operation) == "0.239"
+    assert format_xml_dictionary_value("P083", "1234.239", authority=operation) == "1234.239"
+    assert format_xml_dictionary_value("P083", "1000.000", authority=operation) == "1000.000"
     for ambiguous in ("1.239", "123.000", "1.000"):
         with pytest.raises(FilingExportValidationError, match="could not be read"):
-            format_xml_dictionary_value("P083", ambiguous)
+            format_xml_dictionary_value("P083", ambiguous, authority=operation)
 
 
-def test_an_already_typed_amount_skips_the_text_grammar() -> None:
+def test_an_already_typed_amount_skips_the_text_grammar(operation: PinnedAuthorityOperation) -> None:
     """A value that arrives typed carries no ambiguity to resolve.
 
     The grammar exists to read *text*. A ``Decimal`` or ``int`` already says
     what it is, so routing it through a text parser could only lose information.
     """
-    assert format_xml_dictionary_value("P102", Decimal("1.000")) == "1.00"
-    assert format_xml_dictionary_value("P102", 0) == "0.00"
+    assert format_xml_dictionary_value("P102", Decimal("1.000"), authority=operation) == "1.00"
+    assert format_xml_dictionary_value("P102", 0, authority=operation) == "0.00"
 
 
-def test_a_row_aeat_does_not_declare_boolean_refuses_a_boolean() -> None:
+def test_a_row_aeat_does_not_declare_boolean_refuses_a_boolean(operation: PinnedAuthorityOperation) -> None:
     """A boolean renders on the two boolean row types and nowhere else.
 
     The boolean branch is evaluated before every other, so it used to claim any
@@ -294,10 +304,10 @@ def test_a_row_aeat_does_not_declare_boolean_refuses_a_boolean() -> None:
     for dictionary_type in ("P102", "N102", "P010", "P012", "X", "FEC", "TIT", "MOD", "AAA"):
         for value in (True, False):
             with pytest.raises(FilingExportValidationError, match="cannot carry the boolean"):
-                format_xml_dictionary_value(dictionary_type, value)
+                format_xml_dictionary_value(dictionary_type, value, authority=operation)
 
 
-def test_the_boolean_refusal_spares_the_rows_declared_boolean() -> None:
+def test_the_boolean_refusal_spares_the_rows_declared_boolean(operation: PinnedAuthorityOperation) -> None:
     """Positive control: the two rows AEAT declares boolean still render.
 
     A guard that refused every boolean would satisfy the refusal test above while
@@ -309,15 +319,15 @@ def test_the_boolean_refusal_spares_the_rows_declared_boolean() -> None:
     """
     for dictionary_type, xsd_type in (("LGC", "tipo_logico"), ("S_N", "tipo_SINO_Exclusivo")):
         for value in (True, False):
-            rendered = format_xml_dictionary_value(dictionary_type, value)
+            rendered = format_xml_dictionary_value(dictionary_type, value, authority=operation)
             assert _accepts(xsd_type, rendered), (
                 f"{dictionary_type} row rendered {rendered!r} for {value!r}, which {xsd_type} rejects"
             )
-    assert format_xml_dictionary_value("P102", Decimal("1")) == "1.00"
-    assert format_xml_dictionary_value("X", "12345678Z") == "12345678Z"
+    assert format_xml_dictionary_value("P102", Decimal("1"), authority=operation) == "1.00"
+    assert format_xml_dictionary_value("X", "12345678Z", authority=operation) == "12345678Z"
 
 
-def test_a_row_type_aeat_adds_later_refuses_a_boolean_by_default() -> None:
+def test_a_row_type_aeat_adds_later_refuses_a_boolean_by_default(operation: PinnedAuthorityOperation) -> None:
     """The claim list is positive, so an unlisted row type is refused, not rendered.
 
     This is the property that makes the guard survive AEAT extending its type
@@ -327,10 +337,10 @@ def test_a_row_type_aeat_adds_later_refuses_a_boolean_by_default() -> None:
     the dictionary declares today.
     """
     with pytest.raises(FilingExportValidationError, match="cannot carry the boolean"):
-        format_xml_dictionary_value("ZZZ", True)
+        format_xml_dictionary_value("ZZZ", True, authority=operation)
 
 
-def test_a_date_row_refuses_text_that_is_not_in_aeats_form() -> None:
+def test_a_date_row_refuses_text_that_is_not_in_aeats_form(operation: PinnedAuthorityOperation) -> None:
     """An ISO date on a date row refuses rather than rendering verbatim.
 
     Reachable, unlike the boolean guard above, and measured end to end: all 42
@@ -350,10 +360,10 @@ def test_a_date_row_refuses_text_that_is_not_in_aeats_form() -> None:
     """
     for unusable in ("1980-01-02", "02-01-1980", "1980/01/02", "2/1/80", "notadate", ""):
         with pytest.raises(FilingExportValidationError, match="not in the form AEAT accepts"):
-            format_xml_dictionary_value("FEC", unusable)
+            format_xml_dictionary_value("FEC", unusable, authority=operation)
 
 
-def test_a_date_row_accepts_the_form_aeat_declares() -> None:
+def test_a_date_row_accepts_the_form_aeat_declares(operation: PinnedAuthorityOperation) -> None:
     """Positive control: AEAT's own pattern decides what passes.
 
     A guard that refused every string would satisfy the refusal test above while
@@ -363,7 +373,7 @@ def test_a_date_row_accepts_the_form_aeat_declares() -> None:
     facet allows both.
     """
     for usable in ("2/1/1980", "02/01/1980", "31/12/2024"):
-        rendered = format_xml_dictionary_value("FEC", usable)
+        rendered = format_xml_dictionary_value("FEC", usable, authority=operation)
         assert _accepts("tipo_Fecha", rendered), f"tipo_Fecha rejects {rendered!r}"
-    assert format_xml_dictionary_value("FEC", date(1980, 1, 2)) == "2/1/1980"
-    assert _accepts("tipo_Fecha", format_xml_dictionary_value("FEC", date(1980, 1, 2)))
+    assert format_xml_dictionary_value("FEC", date(1980, 1, 2), authority=operation) == "2/1/1980"
+    assert _accepts("tipo_Fecha", format_xml_dictionary_value("FEC", date(1980, 1, 2), authority=operation))

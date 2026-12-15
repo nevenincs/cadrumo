@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from typing import Protocol
 
 from ...core.casilla_id import CasillaId
 from ...core.filing_producer_key import FilingProducerKey
@@ -22,6 +23,7 @@ from ...domain.calculations.registry.fixed_width_codec import (
     render_fixed_width_export_field,
 )
 from ...domain.calculations.registry.form_codes import resolve_form_codes
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.schema_exports import ExportFieldDefinition, ExportRecordDefinition
 from ...domain.filing.errors import (
@@ -62,6 +64,7 @@ def render_record(
     projection_values: Mapping[ProjectionAddress, object],
     source_digests: Mapping[str, str] | None = None,
     clave_scope: PerceptorClaveScope | None = None,
+    authority: GovernedFactSource,
 ) -> str:
     """Render one registry record, positioned when every field declares an offset.
 
@@ -81,6 +84,7 @@ def render_record(
             projection_values=projection_values,
             source_digests=source_digests,
             clave_scope=clave_scope,
+            authority=authority,
         )
     return _render_unpositioned_record(
         record,
@@ -92,6 +96,7 @@ def render_record(
         row=row,
         render_context=render_context,
         projection_values=projection_values,
+        authority=authority,
     )
 
 
@@ -106,6 +111,7 @@ def _render_unpositioned_record(
     row: RecordRenderRow,
     render_context: FilingRecordRenderContext | None,
     projection_values: Mapping[ProjectionAddress, object],
+    authority: GovernedFactSource,
 ) -> str:
     return "".join(
         _render_field(
@@ -119,6 +125,7 @@ def _render_unpositioned_record(
             row_index=row.row_index,
             render_context=render_context,
             projection_values=projection_values,
+            authority=authority,
         )
         for field in record.fields
         if _field_is_active_for_row(field, row)
@@ -138,6 +145,7 @@ def _render_positioned_record(
     projection_values: Mapping[ProjectionAddress, object],
     source_digests: Mapping[str, str] | None,
     clave_scope: PerceptorClaveScope | None,
+    authority: GovernedFactSource,
 ) -> str:
     length = max((field.offset or 0) + (field.length or 0) - 1 for field in record.fields)
     buffer = [" "] * length
@@ -160,6 +168,7 @@ def _render_positioned_record(
             render_context=render_context,
             projection_values=projection_values,
             source_digests=source_digests,
+            authority=authority,
         )
         end = start + len(rendered)
         if any(char != " " for char in buffer[start:end]):
@@ -172,7 +181,7 @@ def _render_positioned_record(
     wire = "".join(buffer)
     require_m190_signed_reintegro_context(record, wire, clave_scope=clave_scope, source_digests=source_digests)
     require_m193_perceptor_devengo_context(record, wire)
-    require_m280_negative_imputation_context(record, wire, source_digests=source_digests)
+    require_m280_negative_imputation_context(record, wire, source_digests=source_digests, authority=authority)
     return wire
 
 
@@ -200,6 +209,7 @@ def _render_positioned_field_bytes(
     render_context: FilingRecordRenderContext | None,
     projection_values: Mapping[ProjectionAddress, object],
     source_digests: Mapping[str, str] | None,
+    authority: GovernedFactSource,
 ) -> tuple[int, str]:
     offset = field.offset
     if offset is None:
@@ -219,6 +229,7 @@ def _render_positioned_field_bytes(
         row=row,
         render_context=render_context,
         projection_values=projection_values,
+        authority=authority,
     )
     rendered = m280_contextual_sign_byte(
         record,
@@ -227,6 +238,7 @@ def _render_positioned_field_bytes(
         key_wire=m280_key_wire(record, buffer),
         raw_amount=casilla_values.get(field.casilla_id) if field.casilla_id is not None else None,
         source_digests=source_digests,
+        authority=authority,
     )
     return offset - 1, rendered
 
@@ -243,6 +255,7 @@ def _render_positioned_field(
     row: RecordRenderRow,
     render_context: FilingRecordRenderContext | None,
     projection_values: Mapping[ProjectionAddress, object],
+    authority: GovernedFactSource,
 ) -> str:
     if field.offset is None:
         raise FilingExportDesignIntegrityError(
@@ -261,6 +274,7 @@ def _render_positioned_field(
         row_index=row.row_index,
         render_context=render_context,
         projection_values=projection_values,
+        authority=authority,
     )
 
 
@@ -284,6 +298,7 @@ def _render_field(
     row_index: int | None,
     render_context: FilingRecordRenderContext | None,
     projection_values: Mapping[ProjectionAddress, object],
+    authority: GovernedFactSource,
 ) -> str:
     if field.length is None:
         raise FilingExportDesignIntegrityError(
@@ -301,6 +316,7 @@ def _render_field(
         row_index=row_index,
         render_context=render_context,
         projection_values=projection_values,
+        authority=authority,
     )
     if field.required_with is not None and _is_blank(casilla_values.get(field.required_with)):
         # The block carries no occurrence; _casilla_field_value refused any stray campo.
@@ -333,8 +349,10 @@ def _computed_slot_value(
     draft: ModeloDraft,
     producer_snapshot: FilingProducerSnapshot,
     render_context: FilingRecordRenderContext | None,
+    *,
+    authority: GovernedFactSource,
 ) -> object:
-    computed = _computed_field_value(field, draft, producer_snapshot, render_context)
+    computed = _computed_field_value(field, draft, producer_snapshot, render_context, authority=authority)
     # The blank is the slot's populated negative answer, not a missing byte.
     return " " if computed is None and field.presence_marker is not None else computed
 
@@ -350,6 +368,7 @@ def _field_value(
     row_index: int | None,
     render_context: FilingRecordRenderContext | None,
     projection_values: Mapping[ProjectionAddress, object],
+    authority: GovernedFactSource,
 ) -> object:
     derived_period_value = _scheme_period_field_value(field, draft, binding_values, row_index)
     if derived_period_value is not None:
@@ -370,7 +389,7 @@ def _field_value(
         case CasillaFieldKind.DRAFT:
             return _draft_value(field, draft, producer_snapshot)
         case CasillaFieldKind.COMPUTED:
-            return _computed_slot_value(field, draft, producer_snapshot, render_context)
+            return _computed_slot_value(field, draft, producer_snapshot, render_context, authority=authority)
         case _:
             raise FilingExportIntegrityError(
                 f"unsupported export field kind {field.kind!r}",
@@ -535,8 +554,11 @@ def _envelope_closing_tag(
     draft: ModeloDraft,
     snapshot: FilingProducerSnapshot,
     context: FilingRecordRenderContext | None = None,
+    /,
+    *,
+    authority: GovernedFactSource,
 ) -> str:
-    del context
+    del context, authority
     year = str(draft.period.filing_year)
     period_code = _draft_period_code(draft, snapshot)
     return f"</T{draft.modelo}0{year}{period_code}0000>"
@@ -580,8 +602,11 @@ def _sepa_marca(
     draft: ModeloDraft,
     snapshot: FilingProducerSnapshot,
     context: FilingRecordRenderContext | None = None,
+    /,
+    *,
+    authority: GovernedFactSource,
 ) -> str | None:
-    del draft, context
+    del draft, context, authority
     selected = snapshot.selected_account
     if selected is None or isinstance(selected, ChargeAccountSelection):
         return None
@@ -600,6 +625,9 @@ def continuation_page_marker(
     draft: ModeloDraft,
     snapshot: FilingProducerSnapshot,
     context: FilingRecordRenderContext | None = None,
+    /,
+    *,
+    authority: GovernedFactSource,
 ) -> str | None:
     """Render the declared marker on a continuation page of its record and blank on the principal page.
 
@@ -614,20 +642,23 @@ def continuation_page_marker(
     del draft, snapshot
     if context is None or context.occurrence <= 1:
         return None
-    return resolve_form_codes(_FORM_ROW_CODES_FACT).code("aeat.page.continuation_marker")
+    return resolve_form_codes(_FORM_ROW_CODES_FACT, authority=authority).code("aeat.page.continuation_marker")
 
 
 def m303_complementaria_marker(
     draft: ModeloDraft,
     snapshot: FilingProducerSnapshot,
     context: FilingRecordRenderContext | None = None,
+    /,
+    *,
+    authority: GovernedFactSource,
 ) -> str | None:
     """Render the official binary amendment marker from immutable amendment evidence.
 
     Core types:
     :class:`~cadrumo.domain.filing.schema.ModeloDraft`.
     """
-    del draft, context
+    del draft, context, authority
     return "X" if snapshot.amendment_evidence and snapshot.amendment_evidence.is_complementaria else None
 
 
@@ -635,20 +666,34 @@ def m303_no_activity_marker(
     draft: ModeloDraft,
     snapshot: FilingProducerSnapshot,
     context: FilingRecordRenderContext | None = None,
+    /,
+    *,
+    authority: GovernedFactSource,
 ) -> str | None:
     """Render ``X`` only for the closed Modelo 303 no-activity disposition.
 
     Core types:
     :class:`~cadrumo.domain.filing.schema.ModeloDraft`.
     """
-    del draft, context
+    del draft, context, authority
     return "X" if snapshot.elections.result_disposition is ResultDisposition.NEGATIVA else None
 
 
-COMPUTED_VALUE_PRODUCERS: Mapping[
-    ExportComputedKey,
-    Callable[[ModeloDraft, FilingProducerSnapshot, FilingRecordRenderContext | None], str | None],
-] = {
+class ComputedValueProducer(Protocol):
+    """One registered computed export value, derived under the caller's governed-fact authority."""
+
+    def __call__(
+        self,
+        draft: ModeloDraft,
+        snapshot: FilingProducerSnapshot,
+        context: FilingRecordRenderContext | None,
+        /,
+        *,
+        authority: GovernedFactSource,
+    ) -> str | None: ...
+
+
+COMPUTED_VALUE_PRODUCERS: Mapping[ExportComputedKey, ComputedValueProducer] = {
     ExportComputedKey.ENVELOPE_CLOSING_TAG: _envelope_closing_tag,
     ExportComputedKey.SEPA_MARCA: _sepa_marca,
     ExportComputedKey.M303_COMPLEMENTARIA_MARKER: m303_complementaria_marker,
@@ -669,6 +714,8 @@ def _computed_field_value(
     draft: ModeloDraft,
     producer_snapshot: FilingProducerSnapshot,
     render_context: FilingRecordRenderContext | None,
+    *,
+    authority: GovernedFactSource,
 ) -> str | None:
     if field.computed_key is None:
         raise FilingExportDesignIntegrityError(
@@ -676,7 +723,7 @@ def _computed_field_value(
             translated_message="errors.integrity.filing_export_field_computed_key_undeclared",
             context={"field": field.id},
         )
-    return COMPUTED_VALUE_PRODUCERS[field.computed_key](draft, producer_snapshot, render_context)
+    return COMPUTED_VALUE_PRODUCERS[field.computed_key](draft, producer_snapshot, render_context, authority=authority)
 
 
 def _draft_value(field: ExportFieldDefinition, draft: ModeloDraft, snapshot: FilingProducerSnapshot) -> str:

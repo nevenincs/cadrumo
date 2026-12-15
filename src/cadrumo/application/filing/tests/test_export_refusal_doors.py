@@ -9,6 +9,7 @@ from __future__ import annotations
 import pytest
 
 from ....core.operator_action_enums import NoRecoveryOutcome
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.schema_base import CasillaDataType
 from ....domain.calculations.registry.schema_exports import ExportFieldDefinition
 from ....domain.filing.errors import (
@@ -34,9 +35,11 @@ def _outcome(error: BaseException) -> NoRecoveryOutcome | None:
     return verdict.no_recovery_outcome
 
 
-def test_a_value_the_filer_stated_in_an_unreadable_form_is_the_filers_decision() -> None:
+def test_a_value_the_filer_stated_in_an_unreadable_form_is_the_filers_decision(
+    operation: PinnedAuthorityOperation,
+) -> None:
     with pytest.raises(FilingExportValidationError) as raised:
-        format_xml_dictionary_value("P102", "abc")
+        format_xml_dictionary_value("P102", "abc", authority=operation)
 
     assert _outcome(raised.value) is NoRecoveryOutcome.OPERATOR_DECISION
 

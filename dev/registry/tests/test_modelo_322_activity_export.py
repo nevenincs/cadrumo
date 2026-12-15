@@ -5,6 +5,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.filing.record_field_renderer import render_record
 from cadrumo.application.filing.record_types import RecordRenderRow
@@ -98,6 +99,7 @@ def test_activity_byte_reads_only_the_explicit_fact(
         row=RecordRenderRow(None, frozenset()),
         render_context=None,
         projection_values={},
+        authority=pinned_operation_for_tests(),
     )
     assert len(payload) == offset
     assert payload[offset - 1] == expected

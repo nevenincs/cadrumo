@@ -10,6 +10,7 @@ from ...core.decimal.coercion import coerce_decimal
 from ...core.decimal.grammar import try_parse_canonical_decimal
 from ...domain.calculations.registry.export_xml_dictionary import SINO_DICTIONARY_TYPE, XML_DICTIONARY_BOOLEAN_TYPES
 from ...domain.calculations.registry.form_codes import resolve_form_codes
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.filing.errors import FilingExportDesignIntegrityError, FilingExportValidationError
 from .export_refusal_doors import ExportRefusalReason, export_input_decision
 
@@ -44,7 +45,7 @@ def is_xml_dictionary_numeric_type(data_type: str) -> bool:
     return _NUMERIC_DICTIONARY_TYPE.match(data_type.upper()) is not None
 
 
-def format_xml_dictionary_value(data_type: str, value: object) -> str:
+def format_xml_dictionary_value(data_type: str, value: object, *, authority: GovernedFactSource) -> str:
     """Render one value in the form the dictionary row's declared type accepts.
 
     The row's ``data_type`` decides the rendering, not the Python type of the
@@ -58,6 +59,7 @@ def format_xml_dictionary_value(data_type: str, value: object) -> str:
     Args:
         data_type: The dictionary row's declared type code.
         value: The scalar to render.
+        authority: The governed-fact authority the holder codes resolve from.
 
     Returns:
         The rendered text for the XML element or attribute.
@@ -72,7 +74,7 @@ def format_xml_dictionary_value(data_type: str, value: object) -> str:
         return _format_xml_dictionary_numeric_value(data_type, value, numeric)
     if normalized_type == _HOLDER_DICTIONARY_TYPE:
         holder = str(value).strip().casefold()
-        holder_codes = resolve_form_codes(_HOLDER_CODES_FACT).under("holder")
+        holder_codes = resolve_form_codes(_HOLDER_CODES_FACT, authority=authority).under("holder")
         if holder in holder_codes.values():
             return holder
         try:

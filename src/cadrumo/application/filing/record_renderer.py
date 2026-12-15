@@ -122,6 +122,7 @@ def render_layout_records(
                         source_digests=source_digests,
                         clave_scope=clave_scope,
                         revision=registry_snapshot.revision,
+                        authority=authority,
                     ),
                 )
             )
@@ -223,6 +224,7 @@ def _render_record_bytes(
     source_digests: Mapping[str, str],
     clave_scope: PerceptorClaveScope | None,
     revision: ModeloRevision,
+    authority: GovernedFactSource,
 ) -> bytes:
     require_declared_party_names(
         record, modelo=str(draft.modelo), revision=revision, binding_values=binding_values, row=row
@@ -240,6 +242,7 @@ def _render_record_bytes(
             projection_values=projection_values,
             source_digests=source_digests,
             clave_scope=clave_scope,
+            authority=authority,
         )
     except (FilingExportValueOverflowError, FilingExportUnrepresentableCharacterError) as exc:
         # The slot knows its field; only the record knows which design record it is.

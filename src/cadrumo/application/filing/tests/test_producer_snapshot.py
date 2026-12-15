@@ -15,7 +15,7 @@ from ....core.filing_producer_key import FilingProducerKey
 from ....core.modelo import Modelo
 from ....core.period import Period
 from ....core.result_disposition import ResultDisposition
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope, revision_serving_period
 from ....domain.deadlines.models import (
@@ -498,7 +498,9 @@ def test_amendment_flags_are_derived_from_one_typed_kind() -> None:
     assert values[FilingProducerKey.AMENDMENT_ORIGINAL_AEAT_RECEIPT] == "1234567890123"
 
 
-def test_m303_source_markers_share_immutable_amendment_and_disposition_evidence() -> None:
+def test_m303_source_markers_share_immutable_amendment_and_disposition_evidence(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The 303 complementaria and no-activity markers read one immutable amendment and disposition state."""
     amendment = AmendmentEvidence(
         kind=FilingDeclarationKind.COMPLEMENTARIA,
@@ -531,10 +533,10 @@ def test_m303_source_markers_share_immutable_amendment_and_disposition_evidence(
     )
 
     draft = _marker_draft()
-    assert m303_complementaria_marker(draft, complemented) == "X"
-    assert m303_no_activity_marker(draft, complemented) == "X"
-    assert m303_complementaria_marker(draft, ordinary) is None
-    assert m303_no_activity_marker(draft, ordinary) is None
+    assert m303_complementaria_marker(draft, complemented, authority=operation) == "X"
+    assert m303_no_activity_marker(draft, complemented, authority=operation) == "X"
+    assert m303_complementaria_marker(draft, ordinary, authority=operation) is None
+    assert m303_no_activity_marker(draft, ordinary, authority=operation) is None
 
 
 def test_taxpayer_tax_id_is_a_distinct_producer_without_presenter_fallback() -> None:

@@ -178,6 +178,7 @@ def _assert_each_record_renders_exactly_500_positions(rendered) -> None:
             ),
             render_context=None,
             projection_values={},
+            authority=pinned_operation_for_tests(),
         )
         assert len(wire.encode(record.encoding)) == 500
         assert wire[:4] == {"type_1": "1720", "type_2": "2720"}[record.record_type]

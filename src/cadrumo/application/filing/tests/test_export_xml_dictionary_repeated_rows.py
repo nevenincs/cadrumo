@@ -305,7 +305,9 @@ def test_a_value_on_another_box_of_a_lone_sale_refuses_rather_than_landing_on_it
     with pytest.raises(FilingExportCasillaValueRefusedError) as refused:
         _render(provider, draft)
     assert refused.value.casilla_id == "1652"
-    (rows,) = xml_dictionary_repeated_rows(layout, draft=draft, entries=entries, schema_provider=provider)
+    (rows,) = xml_dictionary_repeated_rows(
+        layout, draft=draft, entries=entries, schema_provider=provider, authority=operation
+    )
     assert rows.element_path == element
     assert len(rows.occurrences) == 1
     assert stray.path not in rows.occurrences[0]

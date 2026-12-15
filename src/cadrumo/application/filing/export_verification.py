@@ -523,7 +523,11 @@ def _mismatched_xml_dictionary_casilla_ids(
     )
     entries = {entry.field_id: entry for entry in (*declared_entries, *admitted_entries)}
     repeated_rows = xml_dictionary_repeated_rows(
-        layout, draft=draft, entries=(*declared_entries, *admitted_entries), schema_provider=schema_provider
+        layout,
+        draft=draft,
+        entries=(*declared_entries, *admitted_entries),
+        schema_provider=schema_provider,
+        authority=authority,
     )
     values = {value.casilla_id: value.value for value in draft.values}
     modelo_100_declarations = (
@@ -587,7 +591,7 @@ def _verification_wire_value(
     authority: GovernedFactSource,
 ) -> str:
     """Return the token the payload should carry: the stamped titular when no value was filed, else the render."""
-    stamped = stamped_individual_return_titular(entry, payload) if expected is None else None
+    stamped = stamped_individual_return_titular(entry, payload, authority=authority) if expected is None else None
     return stamped or _xml_dictionary_checked_wire_value(
         entry,
         expected,
@@ -649,7 +653,7 @@ def xml_dictionary_expected_wire_value(
         )
         if value is None:
             return ""
-    return format_xml_dictionary_value(entry.data_type, value)
+    return format_xml_dictionary_value(entry.data_type, value, authority=authority)
 
 
 def _mismatched_root_fields(
