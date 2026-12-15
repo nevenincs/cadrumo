@@ -36,6 +36,7 @@ from typing import TYPE_CHECKING
 
 from ...core.decimal.constants import ZERO
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.calculations.registry.ledger_iva_bindings import (
     IvaLedgerObservation,
     LedgerIvaProvider,
@@ -182,19 +183,21 @@ def _row_observation(
         category=category,
         invoice_direction=InvoiceKind.ISSUED,
         effective_date=priced_on,
+        authority=operation,
     )
-    observation = IvaLedgerObservation(
-        ledger_id=f"invoice:{rectificativa.invoice_id}:rectification:{row_index}",
-        transaction_date=rectification_declaration_date(declared_on, period),
-        category=category,
-        rate_kind=classification.rate_kind,
-        flow_direction=flow,
-        base_amount=rectification_amount_eur(rectificativa, row.base, row_index=row_index),
-        iva_amount=rectification_amount_eur(rectificativa, row.cuota, row_index=row_index),
-        applied_rate=iva_rate_percentage(row.iva_rate, priced_on),
-        recargo_amount=rectification_amount_eur(rectificativa, recargo, row_index=row_index),
-        observation_role=IvaLedgerObservationRole.RECTIFICATION_MODIFICATION,
-        rectifies_ledger_id=None if original is None else f"invoice:{original.invoice_id}",
-    )
+    with validating_governed_facts(operation):
+        observation = IvaLedgerObservation(
+            ledger_id=f"invoice:{rectificativa.invoice_id}:rectification:{row_index}",
+            transaction_date=rectification_declaration_date(declared_on, period),
+            category=category,
+            rate_kind=classification.rate_kind,
+            flow_direction=flow,
+            base_amount=rectification_amount_eur(rectificativa, row.base, row_index=row_index),
+            iva_amount=rectification_amount_eur(rectificativa, row.cuota, row_index=row_index),
+            applied_rate=iva_rate_percentage(row.iva_rate, priced_on, authority=operation),
+            recargo_amount=rectification_amount_eur(rectificativa, recargo, row_index=row_index),
+            observation_role=IvaLedgerObservationRole.RECTIFICATION_MODIFICATION,
+            rectifies_ledger_id=None if original is None else f"invoice:{original.invoice_id}",
+        )
     admitted = any(iva_build_matcher(selector)(observation) for selector in binding_selectors)
     return observation if admitted else IssuedRectificationDeclarationRefusal.NO_BINDING

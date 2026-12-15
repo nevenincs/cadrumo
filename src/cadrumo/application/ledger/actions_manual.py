@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Literal
 from ...core.hashing import content_hash_hex
 
 if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ..invoices.transaction_linking import InvoiceTransactionLinkResult
 
 from ...core.aggregation import BindingSourceKind
@@ -194,6 +195,7 @@ def prepare_manual_transaction(
         occurred_at=now,
         currency_normalizer=currency_normalizer,
         evidence_records=ports.purchase_invoice_evidence_records,
+        operation=ports.operation,
     )
     verify_evidence_references(
         command,
@@ -233,6 +235,7 @@ def prepare_manual_transaction(
         bucket_event_id=event.event_id,
         currency_normalizer=currency_normalizer,
         evidence_records=ports.purchase_invoice_evidence_records,
+        operation=ports.operation,
     )
     return PreparedManualTransaction(
         command=command,
@@ -477,6 +480,7 @@ def _invoice_evidence_provenance(
     command: ManualLedgerTransactionCommand,
     *,
     evidence_records: Iterable[PurchaseInvoiceEvidence],
+    operation: PinnedAuthorityOperation,
 ) -> IvaDeductionClassificationProvenance | None:
     """Derive the deduction's evidence pointer from its linked purchase invoice.
 
@@ -500,6 +504,7 @@ def _invoice_evidence_provenance(
     authority = purchase_document_deduction_authority(
         command.deduction_fact_kind,
         effective_date=command.operation_date or command.value_date or command.booked_date,
+        authority=operation,
     )
     if authority is None:
         return None
@@ -554,6 +559,7 @@ def transaction_from_command(
     evidence_records: Iterable[PurchaseInvoiceEvidence] = (),
     predecessor: Transaction | None = None,
     classification_decided: bool = False,
+    operation: PinnedAuthorityOperation,
 ) -> Transaction:
     """Build a transaction from a manual command and its provenance.
 
@@ -645,7 +651,9 @@ def transaction_from_command(
         "iva_category": command.iva_category,
         "exemption_article": command.exemption_article,
         "deduction_fact_kind": command.deduction_fact_kind,
-        "deduction_provenance": _invoice_evidence_provenance(command, evidence_records=evidence_records),
+        "deduction_provenance": _invoice_evidence_provenance(
+            command, evidence_records=evidence_records, operation=operation
+        ),
         "investment_asset_id": command.investment_asset_id,
         "iva_vehicle_use": command.iva_vehicle_use,
         "regularized_year": command.regularized_year,

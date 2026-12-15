@@ -76,6 +76,7 @@ def candidate_for_invoice_line(
     line_index: int,
     devengo_date: date,
     period_last_day: date,
+    operation: PinnedAuthorityOperation,
     effect: OssLineEffect = OssLineEffect.SUPPLY,
 ) -> OssIossLedgerCandidate | None:
     """Project one invoice line into an OSS/IOSS candidate, or ``None`` when not applicable.
@@ -92,7 +93,7 @@ def candidate_for_invoice_line(
     destination = invoice.counterparty_eu_member_state
     if destination is None:
         return None
-    rate_kind = line.oss_rate_kind or iva_rate_kind(line.iva_rate, devengo_date)
+    rate_kind = line.oss_rate_kind or iva_rate_kind(line.iva_rate, devengo_date, authority=operation)
     if rate_kind is None:
         raise AggregationValidationError(
             tr("aggregation.oss_ioss.errors.invoice_line_rate_kind_unclassifiable"),
@@ -193,7 +194,11 @@ def _refuse_earlier_correction_it_cannot_state(
 
 
 def _corrected_invoice_devengo(
-    invoice: Invoice, catalogue: InvoiceCatalogue, projection_period: Period
+    invoice: Invoice,
+    catalogue: InvoiceCatalogue,
+    projection_period: Period,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[date, Period | None]:
     """Return the devengo of the invoice a correction names and, when earlier, the period holding it."""
     context = {"invoice_id": invoice.invoice_id, "invoice_number": invoice.invoice_number}
@@ -219,7 +224,7 @@ def _corrected_invoice_devengo(
             context=context,
         )
     devengo_date = resolve_invoice_devengo(target).devengo_date
-    if invoice_devengo_in_period(target, period=projection_period):
+    if invoice_devengo_in_period(target, period=projection_period, operation=operation):
         return devengo_date, None
     if devengo_date > projection_period.end_date:
         raise AggregationValidationError(
@@ -231,7 +236,11 @@ def _corrected_invoice_devengo(
 
 
 def _project_oss_invoice(
-    invoice: Invoice, projection_period: Period, catalogue: InvoiceCatalogue
+    invoice: Invoice,
+    projection_period: Period,
+    catalogue: InvoiceCatalogue,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> list[OssIossLedgerCandidate]:
     if invoice.kind is not InvoiceKind.ISSUED or invoice.oss_ioss_regime is None:
         return []
@@ -240,12 +249,12 @@ def _project_oss_invoice(
     made_here = (
         projection_period.contains(invoice.issued_at)
         if corrects
-        else invoice_devengo_in_period(invoice, period=projection_period)
+        else invoice_devengo_in_period(invoice, period=projection_period, operation=operation)
     )
     if not made_here:
         return []
     devengo_date, corrected_period = (
-        _corrected_invoice_devengo(invoice, catalogue, projection_period)
+        _corrected_invoice_devengo(invoice, catalogue, projection_period, operation=operation)
         if corrects
         else (resolve_invoice_devengo(invoice).devengo_date, None)
     )
@@ -259,6 +268,7 @@ def _project_oss_invoice(
                 line_index=index,
                 devengo_date=devengo_date,
                 period_last_day=projection_period.end_date,
+                operation=operation,
                 effect=OssLineEffect.CORRECTION if corrects else OssLineEffect.SUPPLY,
             )
         )
@@ -270,6 +280,7 @@ def project_oss_ioss_invoices_from_repositories(
     *,
     period: Period,
     ports: InvoiceCatalogueReadPorts,
+    operation: PinnedAuthorityOperation,
 ) -> OssIossInvoiceProjection:
     """Project OSS/IOSS-tagged issued invoices into Modelo 369 ledger candidates.
 
@@ -283,6 +294,7 @@ def project_oss_ioss_invoices_from_repositories(
         period: Filing period whose date span filters issued invoices.
         ports: Required application-owned catalogue read capabilities for the
             composed profile bucket.
+        operation: Existing generation-pinned authority operation.
 
     Returns:
         The candidates for the period beside the invoices they were projected
@@ -295,7 +307,7 @@ def project_oss_ioss_invoices_from_repositories(
     contributing: list[Invoice] = []
     catalogue = ports.invoice_reader.load()
     for invoice in catalogue:
-        projected = _project_oss_invoice(invoice, window, catalogue)
+        projected = _project_oss_invoice(invoice, window, catalogue, operation=operation)
         if projected:
             candidates.extend(projected)
             contributing.append(invoice)
@@ -316,6 +328,7 @@ def oss_ioss_candidates_from_repositories(
     *,
     period: Period,
     ports: InvoiceCatalogueReadPorts,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[OssIossLedgerCandidate, ...]:
     """Return only the Modelo 369 candidates for the period.
 
@@ -328,6 +341,7 @@ def oss_ioss_candidates_from_repositories(
         period: Filing period whose date span filters issued invoices.
         ports: Required application-owned catalogue read capabilities for the
             composed profile bucket.
+        operation: Existing generation-pinned authority operation.
 
     Returns:
         A tuple of :class:`OssIossLedgerCandidate` rows projected from issued
@@ -336,6 +350,7 @@ def oss_ioss_candidates_from_repositories(
     return project_oss_ioss_invoices_from_repositories(
         period=period,
         ports=ports,
+        operation=operation,
     ).candidates
 
 
@@ -357,7 +372,7 @@ def aggregate_oss_ioss_from_repositories(
     """
     return aggregate_oss_ioss_bindings(
         revision,
-        oss_ioss_candidates_from_repositories(period=period, ports=ports),
+        oss_ioss_candidates_from_repositories(period=period, ports=ports, operation=operation),
         operation=operation,
     )
 
@@ -490,6 +505,7 @@ class OssIossLedgerSourceResolver:
                     project_oss_ioss_invoices_from_repositories(
                         period=context.period,
                         ports=self._ports,
+                        operation=indexed_operation,
                     )
                     if self._candidates is None
                     else OssIossInvoiceProjection(candidates=self._candidates)

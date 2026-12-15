@@ -45,6 +45,7 @@ from pydantic import BaseModel, model_validator
 from ...core.decimal.constants import ZERO
 from ...core.iva_deduction_fact import IvaDeductionFactKind
 from ...core.models import STRICT_FROZEN_CONFIG
+from ..calculations.registry.governed_fact_scope import require_governed_fact_authority, validating_governed_facts
 from .classification import domestic_categories_by_rate_kind
 from .deduction_facts import IvaDeductionClassificationProvenance
 from .flow import (
@@ -109,6 +110,9 @@ class IvaInvoiceClassification(BaseModel):
             recompute it.
         effective_date: Date whose flow vocabulary the classification was
             resolved under.
+
+    Validation reads the governed facts of the enclosing
+    :func:`validating_governed_facts` scope and is refused outside one.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -121,7 +125,11 @@ class IvaInvoiceClassification(BaseModel):
 
     @model_validator(mode="after")
     def _validate_settlement_sides_match_flow(self) -> IvaInvoiceClassification:
-        expected = settlement_sides_for_flow(self.flow_direction, effective_date=self.effective_date)
+        expected = settlement_sides_for_flow(
+            self.flow_direction,
+            effective_date=self.effective_date,
+            authority=require_governed_fact_authority(None, subject="IvaInvoiceClassification settlement sides"),
+        )
         if self.settlement_sides != expected:
             raise _invoice_validation_error(
                 f"settlement_sides {sorted(s.value for s in self.settlement_sides)!r} "
@@ -173,6 +181,7 @@ def classify_invoice_line_for_iva(
             received (purchase).
         on_date: Date selecting the registry rate-tier table: the operation's
             devengo date.
+        authority: The operation's governed-fact source resolving the rate, category and flow vocabularies.
 
     Returns:
         A frozen :class:`IvaInvoiceClassification` with the derived
@@ -184,7 +193,7 @@ def classify_invoice_line_for_iva(
     """
     from ..invoices.enums import iva_rate_kind
 
-    rate_kind = iva_rate_kind(iva_rate, on_date)
+    rate_kind = iva_rate_kind(iva_rate, on_date, authority=authority)
     if rate_kind is None:
         raise _invoice_validation_error(
             "classify_invoice_line_for_iva does not handle an out-of-scope IVA slot — "
@@ -195,14 +204,15 @@ def classify_invoice_line_for_iva(
     # One canonical rate-kind to domestic-category table, composed with the
     # public rate-kind accessor.
     category = domestic_categories_by_rate_kind(_scoped_rate_categories(on_date, authority=authority))[rate_kind]
-    flow_direction = flow_direction_for_invoice_kind(invoice_kind, effective_date=on_date)
-    return IvaInvoiceClassification(
-        category=category,
-        rate_kind=rate_kind,
-        flow_direction=flow_direction,
-        settlement_sides=settlement_sides_for_flow(flow_direction, effective_date=on_date),
-        effective_date=on_date,
-    )
+    flow_direction = flow_direction_for_invoice_kind(invoice_kind, effective_date=on_date, authority=authority)
+    with validating_governed_facts(authority):
+        return IvaInvoiceClassification(
+            category=category,
+            rate_kind=rate_kind,
+            flow_direction=flow_direction,
+            settlement_sides=settlement_sides_for_flow(flow_direction, effective_date=on_date, authority=authority),
+            effective_date=on_date,
+        )
 
 
 def invoice_line_to_iva_observation(
@@ -246,6 +256,7 @@ def invoice_line_to_iva_observation(
         invoice_kind: Whether the invoice was issued or received.
         iva_rate: Registry-governed IvaRate slot for the line. An out-of-scope
             slot raises (the substrate-NULL category needs explicit construction).
+        authority: The operation's governed-fact source resolving the classification and applied rate.
         base_amount: Taxable base in EUR.
         iva_amount: IVA amount in EUR.
         deduction_fact_kind: Exact statutory deduction family for a received
@@ -292,29 +303,30 @@ def invoice_line_to_iva_observation(
     )
     if classification.rate_kind is None:
         raise _invoice_validation_error("standard IVA invoice observations require a rate_kind")
-    return IvaLedgerObservation(
-        ledger_id=invoice_id,
-        transaction_date=issued_at,
-        category=classification.category,
-        rate_kind=classification.rate_kind,
-        flow_direction=classification.flow_direction,
-        base_amount=base_amount,
-        iva_amount=iva_amount,
-        recargo_amount=recargo_amount,
-        deduction_fact_kind=deduction_fact_kind,
-        deduction_provenance=deduction_provenance,
-        investment_asset_id=investment_asset_id,
-        rectifies_ledger_id=rectifies_ledger_id,
-        input_classification=input_classification,
-        prorrata_sector_id=prorrata_sector_id,
-        # The applied rate is measured, not inferred. Transitional food slots can
-        # coexist with an ordinary tier, so iva_rate_percentage reads the selected
-        # slot's own authority record and confirms it was in force on issued_at
-        # rather than consulting the tier default. Withholding the rate would drop
-        # the line out of its rate-specific return bucket.
-        applied_rate=iva_rate_percentage(iva_rate, issued_at),
-        observation_role=IvaLedgerObservationRole.SETTLEMENT,
-    )
+    with validating_governed_facts(authority):
+        return IvaLedgerObservation(
+            ledger_id=invoice_id,
+            transaction_date=issued_at,
+            category=classification.category,
+            rate_kind=classification.rate_kind,
+            flow_direction=classification.flow_direction,
+            base_amount=base_amount,
+            iva_amount=iva_amount,
+            recargo_amount=recargo_amount,
+            deduction_fact_kind=deduction_fact_kind,
+            deduction_provenance=deduction_provenance,
+            investment_asset_id=investment_asset_id,
+            rectifies_ledger_id=rectifies_ledger_id,
+            input_classification=input_classification,
+            prorrata_sector_id=prorrata_sector_id,
+            # The applied rate is measured, not inferred. Transitional food slots can
+            # coexist with an ordinary tier, so iva_rate_percentage reads the selected
+            # slot's own authority record and confirms it was in force on issued_at
+            # rather than consulting the tier default. Withholding the rate would drop
+            # the line out of its rate-specific return bucket.
+            applied_rate=iva_rate_percentage(iva_rate, issued_at, authority=authority),
+            observation_role=IvaLedgerObservationRole.SETTLEMENT,
+        )
 
 
 __all__ = [

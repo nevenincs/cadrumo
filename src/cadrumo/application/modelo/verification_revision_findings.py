@@ -632,6 +632,7 @@ def _append_source_evidence_findings(
         rectification_evidence_recordable=rectification_evidence_recordable,
         findings=findings,
         failures_by_finding_id=failures_by_finding_id,
+        operation=operation,
     )
     append_iva_compensation_annual_source_evidence_finding(
         work_unit=work_unit,

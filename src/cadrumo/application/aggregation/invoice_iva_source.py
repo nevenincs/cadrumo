@@ -266,12 +266,18 @@ def refuse_contradicting_linked_movements(contradicted: Sequence[Invoice]) -> No
         )
 
 
-def _outside_window_ids(invoices: Sequence[Invoice], *, period: Period, window_ids: set[str]) -> set[str]:
+def _outside_window_ids(
+    invoices: Sequence[Invoice],
+    *,
+    period: Period,
+    window_ids: set[str],
+    operation: PinnedAuthorityOperation,
+) -> set[str]:
     """Return the movement ids that invoices accruing in ``period`` name outside the window."""
     return {
         transaction_id
         for invoice in invoices
-        if invoice_devengo_in_period(invoice, period=period)
+        if invoice_devengo_in_period(invoice, period=period, operation=operation)
         for transaction_id in invoice.linked_transaction_ids
         if transaction_id not in window_ids
     }
@@ -283,6 +289,7 @@ def linked_movements_for_period(
     period: Period,
     window: TransactionCatalogue,
     repository: TransactionCatalogueByIdReader,
+    operation: PinnedAuthorityOperation,
 ) -> TransactionCatalogue:
     """Read the movements an invoice names that this period needs.
 
@@ -295,7 +302,9 @@ def linked_movements_for_period(
     """
     named = {transaction_id for invoice in invoices for transaction_id in invoice.linked_transaction_ids}
     in_window = [transaction for transaction in window if transaction.transaction_id in named]
-    outside = _outside_window_ids(invoices, period=period, window_ids={t.transaction_id for t in in_window})
+    outside = _outside_window_ids(
+        invoices, period=period, window_ids={t.transaction_id for t in in_window}, operation=operation
+    )
     if not outside:
         return TransactionCatalogue.from_transactions(in_window)
     return TransactionCatalogue.from_transactions((*in_window, *repository.load_by_ids(outside)))
@@ -484,7 +493,9 @@ def period_invoice_iva_side(
     payments = partition_invoice_payments(
         invoices,
         bucket_id=bucket_id,
-        linked_movements=linked_movements_for_period(invoices, period=period, window=window, repository=repository),
+        linked_movements=linked_movements_for_period(
+            invoices, period=period, window=window, repository=repository, operation=operation
+        ),
         operation=operation,
     )
     unpaid_window = TransactionCatalogue.from_transactions(
@@ -600,6 +611,7 @@ def _double_count_findings(
     bucket_id: str,
     period: Period,
     unlinked_movements: Sequence[Transaction],
+    operation: PinnedAuthorityOperation,
 ) -> list[InvoiceIvaFinding]:
     """Return a finding per unlinked self-figured movement the matcher pairs with an in-period invoice."""
     from .modelo_bindings_invoice_iva import invoice_iva_in_period
@@ -607,7 +619,7 @@ def _double_count_findings(
     in_period = tuple(
         invoice
         for invoice in partition.source_invoices
-        if invoice_iva_in_period(invoice, bucket_id=bucket_id, period=period)
+        if invoice_iva_in_period(invoice, bucket_id=bucket_id, period=period, operation=operation)
     )
     self_figured = tuple(
         movement
@@ -645,7 +657,13 @@ def invoice_iva_source(
     )
     findings = _screen_findings(screen)
     findings.extend(
-        _double_count_findings(partition, bucket_id=bucket_id, period=period, unlinked_movements=unlinked_movements)
+        _double_count_findings(
+            partition,
+            bucket_id=bucket_id,
+            period=period,
+            unlinked_movements=unlinked_movements,
+            operation=operation,
+        )
     )
     return InvoiceIvaSource(observations=screen.observations, findings=tuple(findings), screen=screen)
 

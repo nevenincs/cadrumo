@@ -93,14 +93,15 @@ def validate_migrated_deduction_fact(transaction: Transaction, *, operation: Pin
     # direction refused that stored row here while the live aggregation admits
     # it, so the two read the registry through the one helper.
     rectification_flow = (
-        rectification_settlement_flow(category=fact.category, effective_date=operation_date)
-        if is_rectification_deduction_kind(fact.kind, effective_date=operation_date)
+        rectification_settlement_flow(category=fact.category, effective_date=operation_date, authority=operation)
+        if is_rectification_deduction_kind(fact.kind, effective_date=operation_date, authority=operation)
         else None
     )
     flow_direction = rectification_flow or derive_flow_for_classification(
         category=fact.category,
         invoice_direction=invoice_kind,
         effective_date=operation_date,
+        authority=operation,
     )
     validate_iva_deduction_fact(
         kind=fact.kind,
@@ -113,6 +114,7 @@ def validate_migrated_deduction_fact(transaction: Transaction, *, operation: Pin
         investment_asset_id=transaction.investment_asset_id,
         rectifies_ledger_id=transaction.rectifies_ledger_id,
         effective_date=operation_date,
+        authority=operation,
     )
 
 

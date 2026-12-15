@@ -506,6 +506,7 @@ def prepare_manual_transaction_update(
         modified_at=now,
         evidence_records=ports.purchase_invoice_evidence_records,
         predecessor=current,
+        operation=ports.operation,
         classification_decided=decides_classification,
     )
     replacement = carry_forward_invoice_link(current, carry_forward_fx(current, replacement))
@@ -554,6 +555,7 @@ def prepare_manual_transaction_update(
         modified_at=now,
         evidence_records=ports.purchase_invoice_evidence_records,
         predecessor=current,
+        operation=ports.operation,
         classification_decided=decides_classification,
     )
     replacement = carry_forward_invoice_link(current, carry_forward_fx(current, replacement))

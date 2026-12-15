@@ -37,6 +37,7 @@ from typing import TYPE_CHECKING
 from ...core.decimal.constants import ZERO
 from ...core.i18n.translatable import Translatable as tr
 from ...core.iva_deduction_fact import IvaDeductionFactKind
+from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.calculations.registry.iva_deduction_catalogue import resolve_iva_deduction_catalogue
 from ...domain.calculations.registry.ledger_iva_bindings import IvaLedgerObservation
 from ...domain.invoices.enums import iva_rate_percentage
@@ -185,23 +186,24 @@ def _row_observation(
     if classification.rate_kind is None:
         return None
     category = row.iva_category or original.iva_category or classification.category
-    flow = rectification_settlement_flow(category=category, effective_date=declared_on)
+    flow = rectification_settlement_flow(category=category, effective_date=declared_on, authority=operation)
     if flow is None:
         return None
-    return IvaLedgerObservation(
-        ledger_id=f"invoice:{rectificativa.invoice_id}:rectification:{row_index}",
-        transaction_date=rectification_declaration_date(declared_on, period),
-        category=category,
-        rate_kind=classification.rate_kind,
-        flow_direction=flow,
-        base_amount=base_amount,
-        iva_amount=iva_amount,
-        applied_rate=iva_rate_percentage(row.iva_rate, original_devengo),
-        observation_role=IvaLedgerObservationRole.SETTLEMENT,
-        deduction_fact_kind=deduction_fact_kind,
-        deduction_provenance=provenance,
-        rectifies_ledger_id=f"invoice:{original.invoice_id}",
-    )
+    with validating_governed_facts(operation):
+        return IvaLedgerObservation(
+            ledger_id=f"invoice:{rectificativa.invoice_id}:rectification:{row_index}",
+            transaction_date=rectification_declaration_date(declared_on, period),
+            category=category,
+            rate_kind=classification.rate_kind,
+            flow_direction=flow,
+            base_amount=base_amount,
+            iva_amount=iva_amount,
+            applied_rate=iva_rate_percentage(row.iva_rate, original_devengo, authority=operation),
+            observation_role=IvaLedgerObservationRole.SETTLEMENT,
+            deduction_fact_kind=deduction_fact_kind,
+            deduction_provenance=provenance,
+            rectifies_ledger_id=f"invoice:{original.invoice_id}",
+        )
 
 
 def rectification_declaration_date(declared_on: date, period: Period) -> date:

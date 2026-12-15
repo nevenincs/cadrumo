@@ -15,6 +15,7 @@ from ...core.iva_deduction_fact import IvaDeductionFactKind
 from ...core.period import Period
 from ...core.prorrata_exclusions import Art104TresExclusion
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.calculations.registry.ledger_iva_bindings import IvaLedgerObservation
 from ...domain.iva.deduction_facts import (
     IvaDeductionClassificationProvenance,
@@ -53,6 +54,7 @@ def inadmissible_deduction_issue(
     flow_direction: IvaFlowDirection,
     base_amount: Decimal,
     iva_amount: Decimal,
+    operation: PinnedAuthorityOperation,
 ) -> IvaLedgerAggregationIssue | None:
     """Return why a PRESENT deduction classification is inadmissible, or ``None``.
 
@@ -91,11 +93,12 @@ def inadmissible_deduction_issue(
         # half-declaration is itself the error. Falling through, it reached the
         # operator as a payload-boundary defect from the observation's validator.
         if is_deducible_flow(
-            flow_direction, effective_date=transaction_operation_date(transaction)
+            flow_direction, effective_date=transaction_operation_date(transaction), authority=operation
         ) and admits_iva_deduction_classification(
             category=category,
             flow_direction=flow_direction,
             effective_date=transaction_operation_date(transaction),
+            authority=operation,
         ):
             return None
         return IvaLedgerAggregationIssue(
@@ -125,6 +128,7 @@ def inadmissible_deduction_issue(
             investment_asset_id=transaction.investment_asset_id,
             rectifies_ledger_id=transaction.rectifies_ledger_id,
             effective_date=transaction_operation_date(transaction),
+            authority=operation,
         )
     except IvaValidationError as exc:
         return IvaLedgerAggregationIssue(
@@ -167,28 +171,29 @@ def iva_observation(
     """Build an observation from the admitted transaction facts."""
     if cash_accounting_treatment is None:
         cash_accounting_treatment = default_iva_cash_accounting_treatment(transaction_date, authority=operation)
-    return IvaLedgerObservation(
-        ledger_id=ledger_id,
-        transaction_date=transaction_date,
-        category=category,
-        exemption_article=exemption_article,
-        rate_kind=rate_kind,
-        applied_rate=applied_rate,
-        flow_direction=flow_direction,
-        base_amount=base_amount,
-        iva_amount=iva_amount,
-        recargo_amount=recargo_amount,
-        prorrata_reference_id=prorrata_reference_id,
-        cash_accounting_treatment=cash_accounting_treatment,
-        observation_role=observation_role,
-        input_classification=input_classification,
-        prorrata_sector_id=prorrata_sector_id,
-        deduction_fact_kind=deduction_fact_kind,
-        deduction_provenance=deduction_provenance,
-        investment_asset_id=investment_asset_id,
-        rectifies_ledger_id=rectifies_ledger_id,
-        art_104_tres_exclusion=art_104_tres_exclusion,
-    )
+    with validating_governed_facts(operation):
+        return IvaLedgerObservation(
+            ledger_id=ledger_id,
+            transaction_date=transaction_date,
+            category=category,
+            exemption_article=exemption_article,
+            rate_kind=rate_kind,
+            applied_rate=applied_rate,
+            flow_direction=flow_direction,
+            base_amount=base_amount,
+            iva_amount=iva_amount,
+            recargo_amount=recargo_amount,
+            prorrata_reference_id=prorrata_reference_id,
+            cash_accounting_treatment=cash_accounting_treatment,
+            observation_role=observation_role,
+            input_classification=input_classification,
+            prorrata_sector_id=prorrata_sector_id,
+            deduction_fact_kind=deduction_fact_kind,
+            deduction_provenance=deduction_provenance,
+            investment_asset_id=investment_asset_id,
+            rectifies_ledger_id=rectifies_ledger_id,
+            art_104_tres_exclusion=art_104_tres_exclusion,
+        )
 
 
 def cash_accounting_observations(
@@ -232,6 +237,7 @@ def cash_accounting_observations(
             flow_direction=flow_direction,
             base_amount=base_amount,
             iva_amount=iva_amount * proportionality,
+            operation=operation,
         )
         if inadmissible_deduction is not None:
             return inadmissible_deduction
@@ -343,6 +349,7 @@ def resolve_iva_prorrata_attachment(
     operation_date: date,
     base_amount: Decimal,
     iva_amount: Decimal,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[ProrrataLedgerReference | None, IvaLedgerAggregationIssue | None, str | None]:
     """Resolve the (prorrata-reference, prorrata-issue, linked-id) triple.
 
@@ -360,7 +367,9 @@ def resolve_iva_prorrata_attachment(
         return None, raw_reference, None
     if raw_reference is None:
         return None, None, None
-    if flow_direction != received_flow_direction(effective_date=transaction_operation_date(transaction)):
+    if flow_direction != received_flow_direction(
+        effective_date=transaction_operation_date(transaction), authority=operation
+    ):
         return (
             None,
             IvaLedgerAggregationIssue(

@@ -367,6 +367,7 @@ def invoice_source_document_findings(
     transaction_repository: TransactionCatalogueRepositoryProtocol,
     attachment_store: AttachmentStoreProtocol,
     registry_revision: ModeloRevision,
+    operation: PinnedAuthorityOperation,
 ) -> list[ModeloVerificationFinding]:
     """Block a deduction a declared received invoice claims without its factura.
 
@@ -389,8 +390,12 @@ def invoice_source_document_findings(
     """
     fingerprint = target.invoice_fingerprint
     revision_date = registry_revision.valid_from
-    deducts = _declares_iva_flow(registry_revision, lambda flow: is_deducible_flow(flow, effective_date=revision_date))
-    accrues = _declares_iva_flow(registry_revision, lambda flow: is_devengada_flow(flow, effective_date=revision_date))
+    deducts = _declares_iva_flow(
+        registry_revision, lambda flow: is_deducible_flow(flow, effective_date=revision_date, authority=operation)
+    )
+    accrues = _declares_iva_flow(
+        registry_revision, lambda flow: is_devengada_flow(flow, effective_date=revision_date, authority=operation)
+    )
     if fingerprint is None or not fingerprint.rows or not (deducts or accrues):
         return []
     catalogue = invoice_repository.load()
@@ -498,6 +503,7 @@ def _append_invoice_source_document_findings(
             filing_year=work_unit.filing_year,
             period=work_unit.period.registry_token,
         ).revision,
+        operation=operation,
     ):
         findings.append(finding)
         if finding.kind is not ModeloVerificationFindingKind.BLOCKING_RULE:

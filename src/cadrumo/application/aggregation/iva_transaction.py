@@ -639,7 +639,7 @@ def _resolved_iva_transaction_amounts(
     # declare the deductible bases "sin prorratear" (IVA Deducible), and for
     # bienes de inversion state that the base goes unreduced even where the
     # deduction percentage for partial affectation (LIVA art. 95.Tres) applies.
-    sign = _rectification_substrate_sign(transaction, operation_date=operation_date)
+    sign = _rectification_substrate_sign(transaction, operation_date=operation_date, operation=operation)
     return _IvaTransactionAmounts(
         rate_kind=rate_kind,
         base_amount=taxable_base * sign,
@@ -648,7 +648,12 @@ def _resolved_iva_transaction_amounts(
     )
 
 
-def _rectification_substrate_sign(transaction: Transaction, *, operation_date: date) -> Decimal:
+def _rectification_substrate_sign(
+    transaction: Transaction,
+    *,
+    operation_date: date,
+    operation: PinnedAuthorityOperation,
+) -> Decimal:
     """Return the sign a declared rectificacion de deducciones gives this row's substrate.
 
     A rectification row settles on the input side whatever way the money moved
@@ -667,7 +672,7 @@ def _rectification_substrate_sign(transaction: Transaction, *, operation_date: d
     carry signed negative IVA evidence for a rectification and for nothing else.
     """
     kind = transaction.deduction_fact_kind
-    if kind is None or not is_rectification_deduction_kind(kind, effective_date=operation_date):
+    if kind is None or not is_rectification_deduction_kind(kind, effective_date=operation_date, authority=operation):
         return Decimal("1")
     return Decimal("-1") if transaction.direction is TransactionDirection.INCOMING else Decimal("1")
 
@@ -717,7 +722,7 @@ def _compensation_rate_kind(
     if components.cuota_settlement != compensation:
         return None
     matched = reagp_compensation_activity_for_rate(iva_rate, effective_date=operation_date, authority=operation)
-    rate_kind = compensation_rate_kind(category, effective_date=operation_date)
+    rate_kind = compensation_rate_kind(category, effective_date=operation_date, authority=operation)
     if matched is not None and rate_kind is not None:
         return rate_kind
     percentages = reagp_compensation_percentages(effective_date=operation_date, authority=operation)
@@ -902,6 +907,7 @@ def _declared_rectification_flow(
     *,
     category: IvaCategory,
     effective_date: date,
+    operation: PinnedAuthorityOperation,
 ) -> IvaFlowDirection | None:
     """Return the side fact 0085 settles this row's declared rectification on, else ``None``.
 
@@ -916,9 +922,9 @@ def _declared_rectification_flow(
     with the row named, rather than raising through the run.
     """
     kind = transaction.deduction_fact_kind
-    if kind is None or not is_rectification_deduction_kind(kind, effective_date=effective_date):
+    if kind is None or not is_rectification_deduction_kind(kind, effective_date=effective_date, authority=operation):
         return None
-    return rectification_settlement_flow(category=category, effective_date=effective_date)
+    return rectification_settlement_flow(category=category, effective_date=effective_date, authority=operation)
 
 
 def _resolve_iva_transaction_classification(
@@ -944,11 +950,13 @@ def _resolve_iva_transaction_classification(
         transaction,
         category=effective_category,
         effective_date=operation_date,
+        operation=operation,
     )
     flow_direction = rectification_flow or derive_flow_for_classification(
         category=effective_category,
         invoice_direction=invoice_kind,
         effective_date=operation_date,
+        authority=operation,
     )
     # The category gate asks which SIDE the row settles on. A declared
     # rectification settles on the registry's side, so judging it by the cash
@@ -958,7 +966,8 @@ def _resolve_iva_transaction_classification(
     # direction gives it, so no ordinary refusal moves.
     settlement_kind = (
         InvoiceKind.RECEIVED
-        if rectification_flow is not None and is_deducible_flow(rectification_flow, effective_date=operation_date)
+        if rectification_flow is not None
+        and is_deducible_flow(rectification_flow, effective_date=operation_date, authority=operation)
         else invoice_kind
     )
     declared_issue = _declared_transaction_category_issue(
@@ -987,9 +996,10 @@ def _resolve_iva_transaction_classification(
         transaction_id=transaction_id,
         category=effective_category,
         flow_direction=flow_direction,
+        operation=operation,
     )
     if missing_deduction_issue is not None:
-        if is_devengada_flow(flow_direction, effective_date=operation_date):
+        if is_devengada_flow(flow_direction, effective_date=operation_date, authority=operation):
             # The recipient's self-assessed cuota accrues with the operation
             # (LIVA arts. 75 and 84.Uno.2.º); only its deduction needs the
             # factura (art. 97.Uno). The row declares its devengo and the
@@ -1008,6 +1018,7 @@ def _resolve_iva_transaction_classification(
         flow_direction=flow_direction,
         base_amount=amounts.base_amount,
         iva_amount=amounts.iva_amount,
+        operation=operation,
     )
     if inadmissible_deduction is not None:
         return _IvaTransactionOutcome(gate_issue=inadmissible_deduction)
@@ -1088,11 +1099,13 @@ def _missing_deduction_document_reason(
     transaction: Transaction,
     *,
     effective_date: date,
+    operation: PinnedAuthorityOperation,
 ) -> IvaLedgerAggregationIssueReason:
     authority = deduction_evidence_authority_for_row(
         kind=transaction.deduction_fact_kind,
         category=transaction.iva_category,
         effective_date=effective_date,
+        authority=operation,
     )
     if authority is None:
         return IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE
@@ -1107,6 +1120,7 @@ def _missing_deduction_classification_issue(
     transaction_id: str,
     category: IvaCategory,
     flow_direction: IvaFlowDirection,
+    operation: PinnedAuthorityOperation,
 ) -> IvaLedgerAggregationIssue | None:
     # Input IVA is deductible only on an exact fact kind with immutable
     # provenance; refusing here reports the row instead of failing the run.
@@ -1117,11 +1131,12 @@ def _missing_deduction_classification_issue(
     # sujeta row remains in the domestic family and still requires its identity.
     effective_date = transaction_operation_date(transaction)
     if not (
-        is_deducible_flow(flow_direction, effective_date=effective_date)
+        is_deducible_flow(flow_direction, effective_date=effective_date, authority=operation)
         and admits_iva_deduction_classification(
             category=category,
             flow_direction=flow_direction,
             effective_date=effective_date,
+            authority=operation,
         )
         and (transaction.deduction_fact_kind is None or transaction.deduction_provenance is None)
     ):
@@ -1129,7 +1144,7 @@ def _missing_deduction_classification_issue(
     if transaction.deduction_provenance is None and transaction.purchase_invoice_evidence_id is None:
         # Nothing on the row can justify the deduction, so the document its kind
         # requires is what is missing, not a classification the person could choose.
-        reason = _missing_deduction_document_reason(transaction, effective_date=effective_date)
+        reason = _missing_deduction_document_reason(transaction, effective_date=effective_date, operation=operation)
         return IvaLedgerAggregationIssue(
             transaction_id=transaction_id,
             reason=reason,
@@ -1282,6 +1297,7 @@ def _project_iva_transaction(
         operation_date=context.operation_date,
         base_amount=amounts.base_amount,
         iva_amount=amounts.iva_amount,
+        operation=operation,
     )
     if not is_iva_cash_accounting_none(context.cash_treatment, context.operation_date, authority=operation):
         observations = cash_accounting_observations(
