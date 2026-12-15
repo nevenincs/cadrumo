@@ -39,7 +39,7 @@ import pytest
 from ....application.calculations.maritime_exemption_service import resolve_maritime_exemption
 from ....core.errors.error_codes import get_registered_error_code
 from ....core.i18n.render import tr
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import latest_period_end
 from ....domain.calculations.registry.tests.published_authority import published_profile_schema
 from ....domain.renta.maritime_exemption import (
@@ -54,10 +54,10 @@ _DEVENGO = latest_period_end()
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
-    """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+def pinned_operation() -> Iterator[PinnedAuthorityOperation]:
+    """Hold the generation-pinned operation the runtime holds and hand it to the service."""
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _rebeca_vessel_registry() -> str:
@@ -94,7 +94,7 @@ class TestWorkerClassProfileFactAcceptance:
 class TestMaritimeExemptionEnvelopeCarriesLegalRefs:
     """contract — emit envelope from the resolution service carries legal_refs."""
 
-    def test_art_7p_envelope_carries_boe_anchor(self) -> None:
+    def test_art_7p_envelope_carries_boe_anchor(self, pinned_operation: PinnedAuthorityOperation) -> None:
         result = resolve_maritime_exemption(
             facts=MaritimeWorkerFacts(
                 worker_class="trabajador_del_mar",
@@ -103,6 +103,7 @@ class TestMaritimeExemptionEnvelopeCarriesLegalRefs:
             ),
             annual_salary=Decimal("36500"),
             qualifying_days=100,
+            authority=pinned_operation,
             devengo_date=_DEVENGO,
             filing_period=_DEVENGO,
         )
@@ -110,13 +111,14 @@ class TestMaritimeExemptionEnvelopeCarriesLegalRefs:
         obs = result.observations[0]
         assert obs.legal_refs == ("ley-35-2006:art-7",)
 
-    def test_rebeca_envelope_carries_boe_anchor(self) -> None:
+    def test_rebeca_envelope_carries_boe_anchor(self, pinned_operation: PinnedAuthorityOperation) -> None:
         result = resolve_maritime_exemption(
             facts=MaritimeWorkerFacts(
                 worker_class="trabajador_del_mar",
                 vessel_registry=_rebeca_vessel_registry(),
             ),
             gross_navigation_income=Decimal("30000"),
+            authority=pinned_operation,
             devengo_date=_DEVENGO,
             filing_period=_DEVENGO,
         )
@@ -124,7 +126,7 @@ class TestMaritimeExemptionEnvelopeCarriesLegalRefs:
         obs = result.observations[0]
         assert obs.legal_refs == ("ley-19-1994:art-75",)
 
-    def test_envelope_flat_view_matches_typed_observations(self) -> None:
+    def test_envelope_flat_view_matches_typed_observations(self, pinned_operation: PinnedAuthorityOperation) -> None:
         # The CLI emit layer often surfaces the flat casilla_values view
         # alongside the typed observations. The flat view must be a
         # faithful projection of the typed contract.
@@ -134,6 +136,7 @@ class TestMaritimeExemptionEnvelopeCarriesLegalRefs:
                 vessel_registry=_rebeca_vessel_registry(),
             ),
             gross_navigation_income=Decimal("30000"),
+            authority=pinned_operation,
             devengo_date=_DEVENGO,
             filing_period=_DEVENGO,
         )
@@ -174,7 +177,7 @@ class TestRetmarMandatoryFilingWarningSurface:
         assert "DA 41" in message
         assert "BOE-A-2006-20764" in message
 
-    def test_retmar_gate_fires_for_registered_worker(self) -> None:
+    def test_retmar_gate_fires_for_registered_worker(self, pinned_operation: PinnedAuthorityOperation) -> None:
         # The service path raises ProfileCompletenessError when the
         # worker is RETMAR-registered. A CLI verb that invokes the
         # service will pass this through to the error boundary, which
@@ -182,6 +185,7 @@ class TestRetmarMandatoryFilingWarningSurface:
         with pytest.raises(ProfileCompletenessError) as exc_info:
             resolve_maritime_exemption(
                 facts=MaritimeWorkerFacts(retmar_registered=True),
+                authority=pinned_operation,
             )
         assert "RETMAR" in str(exc_info.value)
         assert "BOE-A-2006-20764" in str(exc_info.value)
