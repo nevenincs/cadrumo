@@ -207,9 +207,9 @@ def persist_filed_calculation_observation(
 
 def select_latest_filed_observations_in_history_order(
     observations: tuple[FiledObservationProtocol, ...],
-) -> tuple[FiledObservationProtocol, ...]:
     *,
     authority: GovernedFactSource,
+) -> tuple[FiledObservationProtocol, ...]:
     """Return the latest observation per (modelo, year, period) in deterministic history order.
 
     "Latest" is by :func:`_filed_observation_rank` (an ALTA registration beats a
@@ -262,7 +262,9 @@ def enroll_filed_justificante_evidence(
     if not _is_active_filed_observation(observation):
         return FiledJustificanteEnrollmentResult()
 
-    saved_csvs, notices, receipts = _persist_matching_justificante_receipts(observation, ports=ports)
+    saved_csvs, notices, receipts = _persist_matching_justificante_receipts(
+        observation, ports=ports, operation=operation
+    )
     results = _reconcile_matching_justificante_receipts(
         observation, receipts=receipts, bucket_id=bucket_id, ports=ports, operation=operation
     )
@@ -273,6 +275,7 @@ def _persist_matching_justificante_receipts(
     observation: FiledObservationProtocol,
     *,
     ports: FiledObservationPersistencePorts,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[
     list[str],
     list[Notice],
@@ -285,7 +288,7 @@ def _persist_matching_justificante_receipts(
     for artefact in observation.artefacts:
         if artefact.kind != "justificante_pdf" or artefact.storage_ref is None:
             continue
-        parsed = _parse_matching_filed_justificante(observation, artefact, ports)
+        parsed = _parse_matching_filed_justificante(observation, artefact, ports, operation=operation)
         if parsed.justificante is None:
             if parsed.reason is not None:
                 notices.append(_unreached_justificante_notice(observation, parsed.reason))
@@ -506,12 +509,12 @@ def persistiva_compensation_history_observations_strict(
 
 def latest_declarations_by_period(
     declarations: tuple[FiledDeclarationProtocol, ...],
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[FiledDeclarationProtocol, ...]:
     """Return the latest period-bearing declaration row per period."""
     latest: dict[Period, FiledDeclarationProtocol] = {}
     for declaration in declarations:
-    *,
-    authority: GovernedFactSource,
         current = latest.get(declaration.period)
         if current is None:
             latest[declaration.period] = declaration
@@ -552,6 +555,8 @@ def _parse_matching_filed_justificante(
     observation: FiledObservationProtocol,
     artefact: FiledObservationArtefactProtocol,
     ports: FiledObservationPersistencePorts,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> _FiledJustificanteParse:
     """Parse one stored justificante artefact, or name the reason there is no receipt.
 
@@ -585,7 +590,7 @@ def _parse_matching_filed_justificante(
         )
         return _FiledJustificanteParse(reason=FiledJustificanteUnreachedReason.MANIFEST_MISMATCH)
     try:
-        justificante = ports.parser.parse_justificante(body)
+        justificante = ports.parser.parse_justificante(body, operation=operation)
     except Exception:
         logger.warning(
             "filed observation: ignored unparsable justificante artefact %s",
