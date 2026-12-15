@@ -63,7 +63,7 @@ class CatalogueTransactionRepository(TransactionCatalogueRepositoryProtocol):
     def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
         return TransactionCatalogue.from_transactions(
             transaction
-            for transaction in self._catalogue
+            for transaction in self._catalogue.transactions.values()
             if start <= (transaction.raw.value_date or transaction.raw.booked_date) <= end
         )
 
@@ -71,12 +71,14 @@ class CatalogueTransactionRepository(TransactionCatalogueRepositoryProtocol):
     def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
         requested = frozenset(transaction_ids)
         return TransactionCatalogue.from_transactions(
-            transaction for transaction in self._catalogue if transaction.transaction_id in requested
+            transaction
+            for transaction in self._catalogue.transactions.values()
+            if transaction.transaction_id in requested
         )
 
     @override
     def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
-        return partition_by_filing_date(self._catalogue, start, end)
+        return partition_by_filing_date(self._catalogue.transactions.values(), start, end)
 
     @override
     def save(self, catalogue: TransactionCatalogue) -> None:
