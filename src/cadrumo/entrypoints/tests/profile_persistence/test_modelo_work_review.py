@@ -286,7 +286,9 @@ def _persist_m100_revision_with_override(repos: Repos, raw_value: str, operation
         filing_instance_evidence=None,
         source_provenance=(),
     )
-    calculation_repo.save(upsert_calculation_revision(calculation_repo.load(operation=operation), revision))
+    calculation_repo.save(
+        upsert_calculation_revision(calculation_repo.load(operation=operation), revision), operation=operation
+    )
     pointed = unit.model_copy(update={"current_calculation_revision_id": revision_id})
     work_repo.save(upsert_work_unit(work_repo.load(), pointed))
     return pointed
@@ -442,7 +444,9 @@ def test_work_review_refuses_a_persisted_revision_with_divergent_registry_coordi
         source_provenance=(),
     )
     with pytest.raises(CalculationRevisionPersistenceError):
-        calculation_repo.save(upsert_calculation_revision(calculation_repo.load(operation=operation), stale))
+        calculation_repo.save(
+            upsert_calculation_revision(calculation_repo.load(operation=operation), stale), operation=operation
+        )
 
 
 def test_review_progress_is_undefined_without_a_revision_manifest(repos: Repos) -> None:
@@ -520,7 +524,9 @@ def test_review_progress_reads_a_persisted_blocking_verdict(
         filing_instance_evidence=None,
         source_provenance=(),
     )
-    calculation_repo.save(upsert_calculation_revision(calculation_repo.load(operation=operation), revision))
+    calculation_repo.save(
+        upsert_calculation_revision(calculation_repo.load(operation=operation), revision), operation=operation
+    )
     work_repo.save(
         upsert_work_unit(
             work_repo.load(),
@@ -603,7 +609,9 @@ def _persist_303_revision(
         source_provenance=(),
         source_issues=issues,
     )
-    calculation_repo.save(upsert_calculation_revision(calculation_repo.load(operation=operation), revision))
+    calculation_repo.save(
+        upsert_calculation_revision(calculation_repo.load(operation=operation), revision), operation=operation
+    )
     work_repo.save(
         upsert_work_unit(
             work_repo.load(),
@@ -928,7 +936,9 @@ def test_real_review_projects_only_fingerprint_for_persisted_row_identity(
     amended = amended.model_copy(
         update={"calculation_revision_id": derive_calculation_revision_id_from_revision(amended)},
     )
-    calculation_repo.save(upsert_calculation_revision(calculation_repo.load(operation=operation), amended))
+    calculation_repo.save(
+        upsert_calculation_revision(calculation_repo.load(operation=operation), amended), operation=operation
+    )
     stored_work = work_repo.load().get(work_unit.work_unit_id)
     assert stored_work is not None
     work_repo.save(
@@ -1003,7 +1013,9 @@ def test_review_reads_persisted_date_bindings_without_decimal_reinterpretation(
         filing_instance_evidence=None,
         source_provenance=(),
     )
-    calculation_repo.save(upsert_calculation_revision(calculation_repo.load(operation=operation), revision))
+    calculation_repo.save(
+        upsert_calculation_revision(calculation_repo.load(operation=operation), revision), operation=operation
+    )
     work_repo.save(
         upsert_work_unit(
             work_repo.load(),

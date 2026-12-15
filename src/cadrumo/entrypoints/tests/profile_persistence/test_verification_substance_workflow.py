@@ -304,7 +304,7 @@ def test_m130_c15_cap_predicate_fires_blocking_rule_when_carry_forward_exceeds_c
         source_provenance=(),
         screen_stamp=revision.screen_stamp,
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), invalid_revision))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), invalid_revision), operation=operation)
 
     report = _verify_modelo_revision(
         invalid_revision.calculation_revision_id,
@@ -457,7 +457,8 @@ def test_observation_tampering_is_detected_by_verify_path(repos: Repos, *, opera
     cr_repo.save(
         CalculationRevisionCatalogue.model_construct(
             revisions={**stored.revisions, tampered_revision.calculation_revision_id: tampered_revision},
-        )
+        ),
+        operation=operation,
     )
 
     # The public verify action must refuse the tampered persisted revision; the

@@ -255,7 +255,7 @@ def _verify_and_export(shape: _Revision, expense: Transaction, tmp_path: Path) -
                 ),
             },
         )
-        revisions.save(upsert_calculation_revision(revisions.load(operation=operation), sealed))
+        revisions.save(upsert_calculation_revision(revisions.load(operation=operation), sealed), operation=operation)
 
         findings = missing_evidence_findings(
             target=sealed,

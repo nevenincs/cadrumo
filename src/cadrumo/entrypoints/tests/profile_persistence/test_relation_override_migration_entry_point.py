@@ -212,7 +212,7 @@ def test_calculation_read_path_migrates_the_stored_catalogue(
         _seed_parent_work_unit(profile)
         repository = CalculationRevisionCatalogueRepository(objects=profile.repository)
         stored = _revision(relation_overrides={_RETIRED_RELATION_ID: _OVERRIDE_VALUE})
-        repository.save(override_migration_catalogue(stored))
+        repository.save(override_migration_catalogue(stored), operation=operation)
 
         work_unit = WorkUnitCatalogueRepository(objects=profile.repository).load().get(_work_unit_id())
         assert work_unit is not None

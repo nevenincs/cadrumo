@@ -111,6 +111,7 @@ def _persist_pre_withdrawal_revisions(
                 overridden.calculation_revision_id: overridden,
             },
         ),
+        operation=operation,
     )
     return current.work_unit_id, folded, overridden
 

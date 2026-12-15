@@ -435,7 +435,9 @@ def _as_stored_by_the_previous_build(
             )
         }
     )
-    draft.calculations.save(upsert_calculation_revision(draft.calculations.load(operation=operation), old))
+    draft.calculations.save(
+        upsert_calculation_revision(draft.calculations.load(operation=operation), old), operation=operation
+    )
     stored = draft.calculations.load(operation=operation).get(old.calculation_revision_id)
     assert stored is not None
     assert stored.invoice_fingerprint == old.invoice_fingerprint

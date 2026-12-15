@@ -308,7 +308,7 @@ def _store_draft_revision(
         filing_instance_evidence=filing_instance_evidence,
         source_provenance=(),
     )
-    repository.save(upsert_calculation_revision(repository.load(operation=operation), revision))
+    repository.save(upsert_calculation_revision(repository.load(operation=operation), revision), operation=operation)
     return revision_id
 
 

@@ -385,7 +385,7 @@ def _persist_presentado_source(
         confirmation=AeatConfirmationState.PENDIENTE,
         declaration_kind=FilingDeclarationKind.ORIGINAL,
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), source_revision))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), source_revision), operation=operation)
     filing_repo.save(ModeloRecordCatalogue(records={filing.filing_record_id: filing}))
     source_work_unit = source_work_unit.model_copy(
         update={
@@ -477,7 +477,9 @@ def _replace_source_with_new_filed_revision(
             "superseded_by_filing_record_id": replacement_filing_id,
         },
     )
-    calculations.save(upsert_calculation_revision(calculations.load(operation=operation), replacement))
+    calculations.save(
+        upsert_calculation_revision(calculations.load(operation=operation), replacement), operation=operation
+    )
     filings.save(
         ModeloRecordCatalogue(
             records={
@@ -725,7 +727,9 @@ def test_m390_refuses_a_non_presentado_source_calculation_revision(
                 "filed_by": None,
             },
         )
-        calculations.save(upsert_calculation_revision(calculations.load(operation=operation), non_presentado))
+        calculations.save(
+            upsert_calculation_revision(calculations.load(operation=operation), non_presentado), operation=operation
+        )
 
         with pytest.raises(M303RegimenSimplificadoAnnualSummaryHandoffError, match="PRESENTADO"):
             verify_modelo_revision_with_preconditions(
@@ -879,7 +883,9 @@ def test_m390_revalidates_source_result_and_evidence_replacement_before_verify_f
             "updated_at": _T2,
         },
     )
-    calculations.save(upsert_calculation_revision(calculations.load(operation=operation), verified_target))
+    calculations.save(
+        upsert_calculation_revision(calculations.load(operation=operation), verified_target), operation=operation
+    )
     # This isolated filing-gate scenario deliberately supplies the prerequisite
     # report for its synthetic verified revision; it does not claim the stale
     # source would earn a fresh verifier grant.

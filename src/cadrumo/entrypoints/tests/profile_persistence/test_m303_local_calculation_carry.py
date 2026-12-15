@@ -333,7 +333,8 @@ def _sealed(
         stamps |= {"filed_at": at, "filed_by": "operator"}
     repository = CalculationRevisionCatalogueRepository()
     repository.save(
-        upsert_calculation_revision(repository.load(operation=operation), revision.model_copy(update=stamps))
+        upsert_calculation_revision(repository.load(operation=operation), revision.model_copy(update=stamps)),
+        operation=operation,
     )
 
 
