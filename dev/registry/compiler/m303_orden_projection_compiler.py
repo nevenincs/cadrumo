@@ -9,7 +9,7 @@ from cadrumo.core.identity.digest import ContentDigest
 from cadrumo.core.text_fold import ascii_slug
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.form_codes import resolve_form_codes
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.ids import LegalRefId, RevisionId, SourceRefId
 from cadrumo.domain.calculations.registry.m303_orden_constants import M303_2022_ORDEN_SOURCE_REF
 from cadrumo.domain.calculations.registry.m303_orden_projection_models import M303AnnualOrdenProjection
@@ -91,7 +91,7 @@ def compile_m303_annual_orden_projection(
     authority: GovernedFactSource,
 ) -> M303AnnualOrdenProjection:
     """Compile one validated source census into its immutable registry projection."""
-    require_declared_orden_shape(census)
+    require_declared_orden_shape(census, authority=authority)
     expected_legal_keys = annual_orden_legal_keys(census)
     if set(legal_refs) != expected_legal_keys:
         raise RegistryValidationError(
@@ -109,7 +109,7 @@ def compile_m303_annual_orden_projection(
         raise RegistryValidationError(f"annual Orden difficult justification must cite {required_axes} legal axes")
     auxiliary_indicators = resolve_annual_orden_auxiliary_activity_indicators(
         effective_date=date(census.ejercicio, 1, 1),
-        authority=governed_facts_in_scope(),
+        authority=authority,
     )
     activities = tuple(
         _compile_actividad_orden_anual(

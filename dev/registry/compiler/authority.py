@@ -546,12 +546,14 @@ def compile_registry_tree(
     supported_filing_years = catalogues.supported_filing_years
     if supported_filing_years is None:
         raise RegistryValidationError("registry has no supported_filing_years catalogue")
-    with validating_governed_facts(CandidateFactAuthority(facts, supported_filing_years)):
+    candidate = CandidateFactAuthority(facts, supported_filing_years)
+    with validating_governed_facts(candidate):
         supplementary_ordenes = compile_supplementary_ordenes(
             root,
             source_root=sources_root,
             modelos=modelos,
             sources=catalogues.sources,
+            authority=candidate,
             supported_filing_years=supported_filing_years.years,
         )
     duplicate_legal_refs = set(catalogues.legal).intersection(supplementary_ordenes.legal)
