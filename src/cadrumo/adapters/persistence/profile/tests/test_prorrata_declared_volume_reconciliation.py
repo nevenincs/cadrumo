@@ -158,7 +158,7 @@ def test_unreadable_register_keeps_its_degraded_storage_advisory(tmp_path: Path,
         bundled_indexed_authority().operation() as operation,
     ):
         prorrata = ProrrataRegisterRepository(bucket_id=_BUCKET, objects=profile.repository)
-        prorrata.save(ProrrataRegister())
+        prorrata.save(ProrrataRegister(), operation=operation)
         with session_scope(get_engine(profile.settings)) as session:
             tampered = session.execute(
                 update(secure_objects_table)

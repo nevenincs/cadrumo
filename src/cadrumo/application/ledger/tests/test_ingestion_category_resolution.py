@@ -95,7 +95,7 @@ def _resolve(
         assembly = assemble_classification_criteria(
             transaction_date=transaction_date,
             direction=InvoiceKind.RECEIVED,
-            inputs=collect_classifier_inputs(InvoiceDraft(), profile=None),
+            inputs=collect_classifier_inputs(InvoiceDraft(), operation=_authority_operation_for_test, profile=None),
             declared=declared,
             rate_tier=rate_tier,
             operation=_authority_operation_for_test,
@@ -312,7 +312,7 @@ def test_a_domestic_case_derives_with_the_supply_nature_unknown_and_asks_nothing
         assembly = assemble_classification_criteria(
             transaction_date=_WHEN,
             direction=InvoiceKind.RECEIVED,
-            inputs=collect_classifier_inputs(InvoiceDraft(), profile=None),
+            inputs=collect_classifier_inputs(InvoiceDraft(), operation=_authority_operation_for_test, profile=None),
             declared=declared,
             rate_tier=IvaRateKind("general"),
             operation=_authority_operation_for_test,
@@ -371,7 +371,7 @@ def _relief(
         assembly = assemble_classification_criteria(
             transaction_date=_WHEN,
             direction=direction,
-            inputs=collect_classifier_inputs(InvoiceDraft(), profile=None),
+            inputs=collect_classifier_inputs(InvoiceDraft(), operation=_authority_operation_for_test, profile=None),
             declared=declared,
             operation=_authority_operation_for_test,
         )
@@ -448,7 +448,7 @@ def test_a_resolved_export_to_a_genuine_third_country_is_honoured() -> None:
         assembly = assemble_classification_criteria(
             transaction_date=_WHEN,
             direction=InvoiceKind.ISSUED,
-            inputs=collect_classifier_inputs(InvoiceDraft(), profile=None),
+            inputs=collect_classifier_inputs(InvoiceDraft(), operation=_authority_operation_for_test, profile=None),
             declared=declared,
             operation=_authority_operation_for_test,
         )
@@ -569,7 +569,7 @@ def _record_relief(
         assembly = assemble_classification_criteria(
             transaction_date=_WHEN,
             direction=direction,
-            inputs=collect_classifier_inputs(InvoiceDraft(), profile=None),
+            inputs=collect_classifier_inputs(InvoiceDraft(), operation=_authority_operation_for_test, profile=None),
             declared=declared,
             operation=_authority_operation_for_test,
         )
@@ -653,7 +653,7 @@ def test_a_catalogued_alpha3_export_is_honoured_outright() -> None:
         assembly = assemble_classification_criteria(
             transaction_date=_WHEN,
             direction=InvoiceKind.ISSUED,
-            inputs=collect_classifier_inputs(InvoiceDraft(), profile=None),
+            inputs=collect_classifier_inputs(InvoiceDraft(), operation=_authority_operation_for_test, profile=None),
             declared=declared,
             operation=_authority_operation_for_test,
         )
@@ -703,7 +703,7 @@ def _counterparty_only_relief(
         assembly = assemble_classification_criteria(
             transaction_date=_WHEN,
             direction=direction,
-            inputs=collect_classifier_inputs(InvoiceDraft(), profile=None),
+            inputs=collect_classifier_inputs(InvoiceDraft(), operation=_authority_operation_for_test, profile=None),
             declared=declared,
             operation=_authority_operation_for_test,
         )

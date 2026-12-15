@@ -26,6 +26,7 @@ from ...domain.calculations.registry.bienes_inversion_catalogue import (
     require_bien_inversion_kind,
 )
 from ...domain.calculations.registry.errors import RegistryValidationError
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ..operations.models import OperationRequest
 from ..operations.owner import OperationExecutorContext
@@ -206,18 +207,21 @@ class BienesInversionOperationExecutor:
                 if request.disposal_regime is not None
                 else None
             )
-            command = BienInversionDeclarationCommand(
-                identifier=request.identifier,
-                description=request.description,
-                acquisition_year=request.acquisition_year,
-                acquisition_ledger_id=request.acquisition_ledger_id,
-                cuota_soportada=Decimal(request.cuota_soportada.decimal),
-                prorrata_inicial_pct=Decimal(request.prorrata_inicial_pct.decimal),
-                kind=kind,
-                art108_elegible=request.art108_elegible,
-                prorrata_sector_id=request.prorrata_sector_id,
-                disposal_year=request.disposal_year,
-                disposal_regime=disposal_regime,
+            command = validate_governed_model(
+                BienInversionDeclarationCommand(
+                    identifier=request.identifier,
+                    description=request.description,
+                    acquisition_year=request.acquisition_year,
+                    acquisition_ledger_id=request.acquisition_ledger_id,
+                    cuota_soportada=Decimal(request.cuota_soportada.decimal),
+                    prorrata_inicial_pct=Decimal(request.prorrata_inicial_pct.decimal),
+                    kind=kind,
+                    art108_elegible=request.art108_elegible,
+                    prorrata_sector_id=request.prorrata_sector_id,
+                    disposal_year=request.disposal_year,
+                    disposal_regime=disposal_regime,
+                ),
+                authority=context.authority_operation,
             )
             return command, build_bien_inversion_record(command)
 

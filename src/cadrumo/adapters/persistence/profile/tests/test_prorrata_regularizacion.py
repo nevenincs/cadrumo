@@ -365,7 +365,7 @@ def test_settlement_writeback_persists_observation_that_seeds_next_year_carried_
                 operation=_authority_operation_for_test,
             )
 
-            settled_entry = prorrata_repository.load().entry_for(_SETTLEMENT_YEAR)
+            settled_entry = prorrata_repository.load(operation=operation).entry_for(_SETTLEMENT_YEAR)
             seed_evaluation = evaluate_carried_prior_definitiva_seed_from_observations(
                 ejercicio=_CARRY_YEAR,
                 observations=tuple(observation_repository.iter_modelo(Modelo("303").value)),

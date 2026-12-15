@@ -153,12 +153,14 @@ def _build_prorrata_settlement_write(
     # Revisioned: the write this returns joins the caller's co-commit batch, so
     # it cannot self-commit, and an unguarded read would put the whole register
     # back over a sector entry another writer added in between.
-    register, register_revision_id = prorrata_register_repository.load_revisioned()
+    register, register_revision_id = prorrata_register_repository.load_revisioned(operation=operation)
     register = require_prorrata_register_coordinates_current(register, operation=operation)
     settled = settled_prorrata_register(register, revision=filed_target, work_unit=work_unit, operation=operation)
     if settled is None:
         return None
-    return prorrata_register_repository.to_secure_object_write(settled, expected_revision_id=register_revision_id)
+    return prorrata_register_repository.to_secure_object_write(
+        settled, expected_revision_id=register_revision_id, operation=operation
+    )
 
 
 def _new_local_filing_record(

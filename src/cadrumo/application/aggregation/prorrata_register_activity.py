@@ -96,7 +96,9 @@ class ProrrataRegisterActivitySourceResolver:
         if self._repository is None:
             return self._unresolved(binding_ids, state="storage_unavailable", message="no prorrata register store")
         with source_context_operation(context) as operation:
-            register = require_prorrata_register_coordinates_current(self._repository.load(), operation=operation)
+            register = require_prorrata_register_coordinates_current(
+                self._repository.load(operation=operation), operation=operation
+            )
         return self._resolve_rows(register, bindings, ejercicio=context.filing_year)
 
     def _resolve_rows(

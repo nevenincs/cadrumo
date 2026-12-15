@@ -115,7 +115,9 @@ def prorrata_seed_verification_findings(
     """
     if target.state is not CalculationRevisionState.BORRADOR or not _gate_applies(work_unit, authority=operation):
         return ()
-    register = require_prorrata_register_coordinates_current(prorrata_register_repository.load(), operation=operation)
+    register = require_prorrata_register_coordinates_current(
+        prorrata_register_repository.load(operation=operation), operation=operation
+    )
     settlement = _settlement_coverage_finding(work_unit, register, target, operation=operation)
     if register.sector_definitions:
         return settlement
@@ -243,7 +245,9 @@ def require_filed_prorrata_seed_current(
     """
     if target.state is not CalculationRevisionState.PRESENTADO or not _gate_applies(work_unit, authority=operation):
         return
-    register = require_prorrata_register_coordinates_current(prorrata_register_repository.load(), operation=operation)
+    register = require_prorrata_register_coordinates_current(
+        prorrata_register_repository.load(operation=operation), operation=operation
+    )
     if register.sector_definitions:
         return
     recorded, current = _recorded_and_current(target, register, work_unit.filing_year, operation=operation)

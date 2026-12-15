@@ -158,13 +158,20 @@ class _Register:
     def __init__(self, register: ProrrataRegister) -> None:
         self._register = register
 
-    def load(self) -> ProrrataRegister:
+    def load(self, *, operation: PinnedAuthorityOperation) -> ProrrataRegister:
+        del operation
         return self._register
 
-    def load_revisioned(self) -> tuple[ProrrataRegister, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[ProrrataRegister, str]:
         raise NotImplementedError
 
-    def to_secure_object_write(self, register: ProrrataRegister, *, expected_revision_id: str | None = None):
+    def to_secure_object_write(
+        self,
+        register: ProrrataRegister,
+        *,
+        expected_revision_id: str | None = None,
+        operation: PinnedAuthorityOperation,
+    ):
         raise NotImplementedError
 
 

@@ -51,8 +51,13 @@ _FRENCH_IVA_NUMBER = "FR40303265045"
 _DATE = date(2026, 4, 2)
 
 
+def _collect_inputs(draft: InvoiceDraft):
+    with bundled_indexed_authority().operation() as operation:
+        return collect_classifier_inputs(draft, operation=operation)
+
+
 def _inputs(*, printed_identifier: str | None = _CUSTOMER_NIF):
-    return collect_classifier_inputs(InvoiceDraft(customer_tax_id=printed_identifier))
+    return _collect_inputs(InvoiceDraft(customer_tax_id=printed_identifier))
 
 
 _ASSERTED = ClassifierInputSource.OPERATOR_ASSERTION
@@ -695,7 +700,7 @@ def test_a_bare_spanish_company_identifier_never_reaches_the_peninsula() -> None
     assembly = _assemble_with_declared(
         transaction_date=_DATE,
         direction=InvoiceKind.ISSUED,
-        inputs=collect_classifier_inputs(draft),
+        inputs=_collect_inputs(draft),
         supply_nature=SupplyNature.GOODS,
         issuer_country_code=None,
         issuer_postal_code=None,
@@ -728,7 +733,7 @@ def test_no_reachable_evidence_shape_ever_defaults_a_residency_to_the_peninsula(
             assembly = _assemble_with_declared(
                 transaction_date=_DATE,
                 direction=InvoiceKind.ISSUED,
-                inputs=collect_classifier_inputs(InvoiceDraft(supplier_tax_id=tax_id)),
+                inputs=_collect_inputs(InvoiceDraft(supplier_tax_id=tax_id)),
                 supply_nature=SupplyNature.GOODS,
                 issuer_country_code=None,
                 issuer_postal_code=postal,

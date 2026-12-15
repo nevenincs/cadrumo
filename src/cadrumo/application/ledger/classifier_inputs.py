@@ -40,7 +40,8 @@ from pydantic import BaseModel, Field, model_validator
 from ...core.classifier_input_source import ClassifierInputSource, CounterpartyTaxablePersonStatus
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.models import STRICT_FROZEN_CONFIG
-from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority, validate_governed_model
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.iva_regime_vocabulary import require_iva_regime
 
@@ -160,6 +161,7 @@ def _printed_counterparty_identifier(draft: InvoiceDraft) -> str | None:
 def collect_classifier_inputs(
     draft: InvoiceDraft,
     *,
+    operation: PinnedAuthorityOperation,
     profile: TaxpayerProfile | None = None,
 ) -> ClassifierInputs:
     """Collect the classification facts from a read document and the filer's profile.
@@ -172,6 +174,8 @@ def collect_classifier_inputs(
 
     Args:
         draft: The read document. Only its printed identifiers are consulted.
+        operation: The caller's pinned authority operation, against which the
+            collected inputs' governed facts are validated.
         profile: The filer's own :class:`TaxpayerProfile`, when one is
             resolvable. ``None`` records no regime fact rather than assuming a
             regime — guessing the filer's regime would change the tax on every
@@ -210,8 +214,11 @@ def collect_classifier_inputs(
             ),
         )
 
-    return ClassifierInputs(
-        counterparty_taxable_person=counterparty,
-        filer_iva_regime=regime,
-        facts=tuple(facts),
+    return validate_governed_model(
+        ClassifierInputs(
+            counterparty_taxable_person=counterparty,
+            filer_iva_regime=regime,
+            facts=tuple(facts),
+        ),
+        authority=operation,
     )

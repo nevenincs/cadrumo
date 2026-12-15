@@ -172,7 +172,7 @@ def test_modelos_calculation_repository_roundtrips_with_explicit_authority(
 
 def test_prorrata_register_repository_roundtrips_with_explicit_authority(
     tmp_path: Path,
-    operation: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """ProrrataRegisterRepository encodes and decodes under explicit authority outside ambient scope."""
     entry = ProrrataRegisterEntry(
@@ -190,9 +190,9 @@ def test_prorrata_register_repository_roundtrips_with_explicit_authority(
         isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile,
         outside_governed_fact_validation(),
     ):
-        repo = ProrrataRegisterRepository(objects=profile.repository, authority=operation)
-        repo.save(register, authority=operation)
-        loaded = repo.load(authority=operation)
+        repo = ProrrataRegisterRepository(objects=profile.repository)
+        repo.save(register, operation=operation)
+        loaded = repo.load(operation=operation)
         assert loaded == register
 
         invalid_entry = ProrrataRegisterEntry(
@@ -205,4 +205,4 @@ def test_prorrata_register_repository_roundtrips_with_explicit_authority(
             source_registry_snapshot_refs=(),
         )
         with pytest.raises(ProrrataRegisterValidationError, match="requires an authorisation_reference"):
-            repo.save(ProrrataRegister(entries=(invalid_entry,)), authority=operation)
+            repo.save(ProrrataRegister(entries=(invalid_entry,)), operation=operation)

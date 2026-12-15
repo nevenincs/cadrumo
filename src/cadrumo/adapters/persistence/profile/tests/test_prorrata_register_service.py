@@ -62,7 +62,7 @@ def test_declare_especial_transition_persists_typed_option(
         )
 
         updated = service.declare_especial_transition(entry)
-        loaded = repository.load()
+        loaded = repository.load(operation=published_authority_operation())
 
     assert updated == loaded
     persisted = loaded.entry_for(2026)
@@ -97,7 +97,7 @@ def test_record_aeat_autorizada_persists_authorised_override(
             provisional_percentage=Decimal("63.5"),
             authorisation_reference="AEAT-AUTH-2026-0007",
         )
-        loaded = repository.load()
+        loaded = repository.load(operation=published_authority_operation())
 
     assert updated == loaded
     assert len(loaded.entries) == 1

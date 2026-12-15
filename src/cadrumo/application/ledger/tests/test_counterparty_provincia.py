@@ -106,6 +106,29 @@ def test_a_code_the_catalogue_does_not_declare_is_refused(
     assert _stored(repository, operation=operation) is None
 
 
+def test_the_built_fact_is_validated_against_the_operation_that_builds_it(
+    *, operation: PinnedAuthorityOperation
+) -> None:
+    """The factory itself refuses an undeclared provincia, not only the recording path before it."""
+    with pytest.raises(ValueError, match="is not a provincia code the INE catalogue declares"):
+        ConfirmedCounterpartyFacts.create(
+            tax_identifier=_SUPPLIER_CIF,
+            asserted_by="operator",
+            provincia_code="99",
+            asserted_at=_ASSERTED_AT,
+            operation=operation,
+        )
+
+    built = ConfirmedCounterpartyFacts.create(
+        tax_identifier=_SUPPLIER_CIF,
+        asserted_by="operator",
+        provincia_code="08",
+        asserted_at=_ASSERTED_AT,
+        operation=operation,
+    )
+    assert built.provincia_code == "08"
+
+
 def test_a_provincia_keeps_the_confirmed_territory_and_a_new_one_corrects_it(
     repository: CounterpartyEstablishmentRepositoryProtocol,
 ) -> None:

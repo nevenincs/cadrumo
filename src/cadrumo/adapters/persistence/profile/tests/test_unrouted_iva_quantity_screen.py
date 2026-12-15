@@ -490,7 +490,9 @@ def _resolve_exempt(
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
         repository.save(TransactionCatalogue.from_transactions((row,)))
         if register is not None:
-            ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=profile.repository).save(register)
+            ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=profile.repository).save(
+                register, operation=published_authority_operation()
+            )
         with bundled_indexed_authority().operation() as operation:
             resolution = _resolver(repository).resolve(
                 CalculationSourceContext(

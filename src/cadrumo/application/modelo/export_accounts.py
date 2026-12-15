@@ -1055,7 +1055,7 @@ def resolve_m303_filing_facts_from_arrivals(
     """
     prorrata_register_repository = arrivals.prorrata_register
     prorrata_register = require_prorrata_register_coordinates_current(
-        prorrata_register_repository.load(),
+        prorrata_register_repository.load(operation=operation),
         operation=operation,
     )
     settled_register = settled_prorrata_register(

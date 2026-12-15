@@ -59,10 +59,13 @@ def _entry(ejercicio: int, *, percentage: str) -> ProrrataRegisterEntry:
 
 def test_sequential_upserts_for_distinct_ejercicios_accumulate() -> None:
     """Baseline: nothing about two repository instances loses an entry."""
-    ProrrataRegisterRepository().upsert_entry(_entry(2024, percentage="80"))
-    ProrrataRegisterRepository().upsert_entry(_entry(2025, percentage="70"))
+    ProrrataRegisterRepository().upsert_entry(_entry(2024, percentage="80"), operation=published_authority_operation())
+    ProrrataRegisterRepository().upsert_entry(_entry(2025, percentage="70"), operation=published_authority_operation())
 
-    ejercicios = [entry.ejercicio for entry in ProrrataRegisterRepository().load().entries]
+    ejercicios = [
+        entry.ejercicio
+        for entry in ProrrataRegisterRepository().load(operation=published_authority_operation()).entries
+    ]
     assert sorted(ejercicios) == [2024, 2025]
 
 
@@ -81,7 +84,9 @@ def test_a_concurrent_upsert_does_not_discard_the_other_entry() -> None:
         nonlocal interloper_written
         if not interloper_written:
             interloper_written = True
-            ProrrataRegisterRepository().upsert_entry(_entry(2025, percentage="70"))
+            ProrrataRegisterRepository().upsert_entry(
+                _entry(2025, percentage="70"), operation=published_authority_operation()
+            )
         return ProrrataRegister(
             entries=(*current.entries, _entry(2024, percentage="80")),
             sector_definitions=current.sector_definitions,
@@ -89,9 +94,12 @@ def test_a_concurrent_upsert_does_not_discard_the_other_entry() -> None:
 
     # The guarded mutation is driven directly, not through an upsert method: the
     # point is to interleave INSIDE one guarded read-modify-write.
-    repo.mutate(_apply_2024_while_2025_lands)
+    repo.mutate(_apply_2024_while_2025_lands, operation=published_authority_operation())
 
-    ejercicios = [entry.ejercicio for entry in ProrrataRegisterRepository().load().entries]
+    ejercicios = [
+        entry.ejercicio
+        for entry in ProrrataRegisterRepository().load(operation=published_authority_operation()).entries
+    ]
     assert sorted(ejercicios) == [2024, 2025]
 
 
@@ -103,9 +111,9 @@ def test_replacing_an_existing_key_still_replaces_rather_than_duplicates() -> No
     REPLACE. Without this, the concurrency fix could have been "keep both",
     which would silently duplicate a provisional and a definitive settlement.
     """
-    ProrrataRegisterRepository().upsert_entry(_entry(2024, percentage="80"))
-    ProrrataRegisterRepository().upsert_entry(_entry(2024, percentage="65"))
+    ProrrataRegisterRepository().upsert_entry(_entry(2024, percentage="80"), operation=published_authority_operation())
+    ProrrataRegisterRepository().upsert_entry(_entry(2024, percentage="65"), operation=published_authority_operation())
 
-    entries = ProrrataRegisterRepository().load().entries
+    entries = ProrrataRegisterRepository().load(operation=published_authority_operation()).entries
     assert len(entries) == 1
     assert entries[0].provisional_percentage == Decimal("65")

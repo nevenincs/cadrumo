@@ -129,7 +129,9 @@ def _unrendered_activity_rows(
         operation.revision(work_unit.modelo, registry_revision_id), operation=operation
     ):
         return None
-    register = require_prorrata_register_coordinates_current(prorrata_register_repository.load(), operation=operation)
+    register = require_prorrata_register_coordinates_current(
+        prorrata_register_repository.load(operation=operation), operation=operation
+    )
     if not register_applies_to_ejercicio(register, work_unit.filing_year):
         return None
     return len(register.activity_rows_for_ejercicio(work_unit.filing_year))

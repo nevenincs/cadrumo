@@ -98,6 +98,7 @@ def _save_general_prorrata_entry(secure_objects: SecureObjectRepository) -> None
             definitive_volume_sin_derecho=Decimal("3000"),
             source_registry_snapshot_refs=(_prior_m303_snapshot_ref(),),
         ),
+        operation=published_authority_operation(),
     )
 
 
@@ -353,6 +354,7 @@ def test_repository_wrapper_ninguna_prorrata_regime_is_byte_identical_to_absent_
             especial_transition=None,
             source_registry_snapshot_refs=(),
         ),
+        operation=published_authority_operation(),
     )
 
     with bundled_indexed_authority().operation() as operation:

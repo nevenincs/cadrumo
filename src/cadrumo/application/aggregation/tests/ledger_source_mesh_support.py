@@ -254,10 +254,12 @@ class InMemoryProrrataRegisterRepository:
     def bucket_id(self) -> str:
         return self._bucket_id
 
-    def load(self) -> ProrrataRegister:
+    def load(self, *, operation: PinnedAuthorityOperation) -> ProrrataRegister:
+        del operation
         return self._register
 
-    def load_revisioned(self) -> tuple[ProrrataRegister, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[ProrrataRegister, str]:
+        del operation
         return self._register, "fixture-revision"
 
     def to_secure_object_write(
@@ -265,6 +267,7 @@ class InMemoryProrrataRegisterRepository:
         register: ProrrataRegister,
         *,
         expected_revision_id: str | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> SecureObjectWrite:
         del register, expected_revision_id
         raise AssertionError("source-mesh prorrata fake does not support secure-object writes")

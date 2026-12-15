@@ -241,7 +241,9 @@ def test_two_sectors_apportion_at_own_percentage_with_common_use_split(
                 ),
             ),
         )
-        ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=objects).save(register_2026)
+        ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=objects).save(
+            register_2026, operation=authority_operation
+        )
 
         aggregation = aggregate_iva_ledger_observations_from_repositories(
             bucket_id=_BUCKET_ID,

@@ -22,7 +22,7 @@ from cadrumo.core.prorrata_register import (
     ProrrataProvisionalProvenance,
     ProrrataRegisterRegime,
 )
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_grade_exercises
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
@@ -57,10 +57,12 @@ class _Register:
     def bucket_id(self) -> str:
         return "operator"
 
-    def load(self) -> ProrrataRegister:
+    def load(self, *, operation: PinnedAuthorityOperation) -> ProrrataRegister:
+        del operation
         return self.register
 
-    def load_revisioned(self) -> tuple[ProrrataRegister, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[ProrrataRegister, str]:
+        del operation
         return self.register, "test-revision"
 
     def to_secure_object_write(
@@ -68,6 +70,7 @@ class _Register:
         register: ProrrataRegister,
         *,
         expected_revision_id: str | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> SecureObjectWrite:
         del register, expected_revision_id
         raise AssertionError("the prorrata activity resolver never writes the register")

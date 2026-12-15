@@ -218,7 +218,7 @@ def _resolve(
     observation_repository = CalculationObservationRepository(objects=profile_repository)
     transaction_repository = TransactionCatalogueRepository(bucket_id=bucket_id, objects=profile_repository)
     if register is not None:
-        register_repository.save(register)
+        register_repository.save(register, operation=published_authority_operation())
     if transactions:
         transaction_repository.save(TransactionCatalogue.from_transactions(transactions))
     for filed_period, casilla_values in (filed or {}).items():

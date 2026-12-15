@@ -1075,7 +1075,7 @@ def _active_prorrata_apportionment(
     with no whole-entity entry).
     """
     register = require_prorrata_register_coordinates_current(
-        prorrata_register_repository.load(),
+        prorrata_register_repository.load(operation=operation),
         operation=operation,
     )
     base = sector_scoped_apportionment(register, ejercicio, sector_id=None, operation=operation)

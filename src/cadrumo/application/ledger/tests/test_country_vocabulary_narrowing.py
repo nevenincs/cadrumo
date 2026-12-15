@@ -137,7 +137,9 @@ def _issued_goods_to(customer_country_code: str, *, operation: PinnedAuthorityOp
         ),
         transaction_date=_DATE,
         direction=InvoiceKind.ISSUED,
-        inputs=collect_classifier_inputs(InvoiceDraft(customer_tax_id="12345678Z", invoice_date=_ON_DATE.isoformat())),
+        inputs=collect_classifier_inputs(
+            InvoiceDraft(customer_tax_id="12345678Z", invoice_date=_ON_DATE.isoformat()), operation=operation
+        ),
         customer_country_code=customer_country_code,
         operation=operation,
     )

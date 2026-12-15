@@ -470,7 +470,7 @@ class RegularisedPeriodLedger:
         payloads = self._filed_payloads(periods, source_modelo=source_modelo)
         if isinstance(payloads, RegularisedPeriodRefusal):
             return payloads
-        register = self._prorrata_register_repository.load()
+        register = self._prorrata_register_repository.load(operation=self._operation)
         collected: list[RegularisedPeriodTotals] = []
         for period, payload in payloads.items():
             period_totals = self._period_totals(

@@ -141,7 +141,7 @@ def _draft(
         updated_at=_AT,
     )
     apportionment = sector_scoped_apportionment(
-        ProrrataRegisterRepository().load(), _YEAR, sector_id=None, operation=operation
+        ProrrataRegisterRepository().load(operation=operation), _YEAR, sector_id=None, operation=operation
     )
     provenance = (
         ()
@@ -393,7 +393,7 @@ def test_a_register_with_differentiated_sectors_takes_no_whole_entity_carry() ->
 
     assert refused.value.reason == "source_blocked"
     assert [finding.code for finding in refused.value.findings] == [PRORRATA_DIFFERENTIATED_SECTOR]
-    assert ProrrataRegisterRepository().load().entry_for(_YEAR) is None
+    assert ProrrataRegisterRepository().load(operation=published_authority_operation()).entry_for(_YEAR) is None
 
 
 def _last_return_findings() -> tuple[ProrrataSeedVerificationFinding, ...]:
@@ -404,7 +404,7 @@ def _last_return_findings() -> tuple[ProrrataSeedVerificationFinding, ...]:
 
 def test_a_last_return_of_the_year_settles_into_the_register_without_a_prior_declaration() -> None:
     assert _last_return_findings() == ()
-    assert ProrrataRegisterRepository().load().entry_for(_YEAR) is None
+    assert ProrrataRegisterRepository().load(operation=published_authority_operation()).entry_for(_YEAR) is None
 
 
 def test_a_last_return_after_an_especial_year_with_no_declaration_blocks_before_export() -> None:
@@ -426,7 +426,7 @@ def test_a_last_return_after_an_especial_year_with_no_declaration_blocks_before_
     assert item.finding.legal_refs == ("ley-37-1992:art-105",)
     assert item.failure is not None
     assert item.failure.scenario_id == "modelo.work.verify.prorrata_settlement.especial_continuation"
-    assert ProrrataRegisterRepository().load().entry_for(_YEAR) is None
+    assert ProrrataRegisterRepository().load(operation=published_authority_operation()).entry_for(_YEAR) is None
 
 
 def test_a_last_return_with_an_undeclared_sector_blocks_before_export() -> None:
@@ -456,7 +456,7 @@ def test_a_stated_figure_gives_way_to_the_held_prior_return_on_reseeding() -> No
 
     assert not commit.seed.operator_stated
     assert commit.seed.source_modelo == form_for_role("iva.annual_summary", authority=published_authority_operation())
-    entry = ProrrataRegisterRepository().load().entry_for(_YEAR)
+    entry = ProrrataRegisterRepository().load(operation=published_authority_operation()).entry_for(_YEAR)
     assert entry is not None
     assert entry.provisional_percentage == _SECOND
     assert entry.provisional_provenance == carried_prior_definitiva_prorrata_provenance()

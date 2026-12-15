@@ -159,7 +159,7 @@ class ProrrataRegisterService:
             The updated :class:`ProrrataRegister`.
         """
         require_prorrata_entry_coordinates_current(entry, operation=self._operation)
-        return self._repository.upsert_entry(entry)
+        return self._repository.upsert_entry(entry, operation=self._operation)
 
     def declare_especial_transition(self, entry: ProrrataRegisterEntry) -> ProrrataRegister:
         """Persist one current-period prorrata-especial option or revocation.
@@ -172,7 +172,7 @@ class ProrrataRegisterService:
         if entry.especial_transition is None:
             raise ProrrataRegisterValidationError("prorrata especial transition declaration requires typed evidence")
         require_prorrata_entry_coordinates_current(entry, operation=self._operation)
-        return self._repository.upsert_entry(entry)
+        return self._repository.upsert_entry(entry, operation=self._operation)
 
     def declare_sector(self, definition: SectorDefinition) -> ProrrataRegister:
         """Atomically add or replace a differentiated-sector definition by ``sector_id``.
@@ -188,7 +188,7 @@ class ProrrataRegisterService:
         Returns:
             The updated :class:`ProrrataRegister`.
         """
-        return self._repository.upsert_sector_definition(definition)
+        return self._repository.upsert_sector_definition(definition, operation=self._operation)
 
     def seed_sector_carried(self, ejercicio: int, sector_id: str) -> tuple[ProrrataRegister, ProrrataRegisterEntry]:
         """Commit a sector carry derived from its latest prior definitive entry."""
@@ -196,6 +196,7 @@ class ProrrataRegisterService:
             ejercicio,
             sector_id,
             validate_entry=lambda entry: require_prorrata_entry_coordinates_current(entry, operation=self._operation),
+            operation=self._operation,
         )
 
     def seed_whole_carried(
@@ -215,7 +216,7 @@ class ProrrataRegisterService:
         is resolved.
         """
         for attempt in range(_LAST_SEED_ATTEMPT + 1):
-            current, register_revision = self._repository.load_revisioned()
+            current, register_revision = self._repository.load_revisioned(operation=self._operation)
             if current.sector_definitions:
                 raise ProrrataWholeSeedUnavailableError(
                     "source_blocked",
@@ -249,6 +250,7 @@ class ProrrataRegisterService:
                 expected_revision_id=register_revision,
                 source=source,
                 attempt=attempt,
+                operation=self._operation,
             ):
                 continue
             return ProrrataWholeSeedCommit(register=next_register, seed=seed, findings=findings)
@@ -271,6 +273,7 @@ class ProrrataRegisterService:
             sin_derecho_volume=sin_derecho_volume,
             producing_snapshot_ref=producing_snapshot_ref,
             validate_entry=lambda entry: require_prorrata_entry_coordinates_current(entry, operation=self._operation),
+            operation=self._operation,
         )
 
     def rewrite_gross_declarations(
@@ -283,7 +286,7 @@ class ProrrataRegisterService:
         questions against each compare-and-swap candidate and may raise to
         refuse; the register's own invariants are re-validated on the rebuild.
         """
-        return self._repository.rewrite_gross_declarations(rewrite)
+        return self._repository.rewrite_gross_declarations(rewrite, operation=self._operation)
 
     def list_all(self) -> ProrrataRegister:
         """Return the full active-profile register.
@@ -292,7 +295,7 @@ class ProrrataRegisterService:
             A :class:`ProrrataRegister`; empty when nothing has been declared.
         """
         return require_prorrata_register_coordinates_current(
-            self._repository.load(),
+            self._repository.load(operation=self._operation),
             operation=self._operation,
         )
 
@@ -428,6 +431,7 @@ def _commit_whole_seed_candidate(
     expected_revision_id: str,
     source: ProrrataPriorSettlementSourceSnapshot,
     attempt: int,
+    operation: PinnedAuthorityOperation,
 ) -> bool:
     try:
         repository.commit_whole_carried_seed(
@@ -435,6 +439,7 @@ def _commit_whole_seed_candidate(
             ejercicio=ejercicio,
             expected_revision_id=expected_revision_id,
             source_snapshot=source,
+            operation=operation,
         )
     except LedgerPersistenceConflictError:
         if attempt == _LAST_SEED_ATTEMPT:

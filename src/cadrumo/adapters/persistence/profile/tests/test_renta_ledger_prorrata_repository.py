@@ -239,6 +239,7 @@ def test_repository_wrapper_general_prorrata_register_joins_the_non_deductible_s
             definitive_volume_sin_derecho=Decimal("3000"),
             source_registry_snapshot_refs=(_prior_m303_snapshot_ref(),),
         ),
+        operation=published_authority_operation(),
     )
 
     result = _aggregate_2025_expenses(secure_objects)
@@ -275,6 +276,7 @@ def _save_priced_row_with_prorrata(
             definitive_volume_con_derecho=settled,
             definitive_volume_sin_derecho=None if settled is None else Decimal("100") - settled,
         ),
+        operation=published_authority_operation(),
     )
 
 
@@ -369,6 +371,7 @@ def test_repository_wrapper_ninguna_prorrata_regime_is_byte_identical_to_absent_
             especial_transition=None,
             source_registry_snapshot_refs=(),
         ),
+        operation=published_authority_operation(),
     )
 
     result = _aggregate_2025_expenses(secure_objects)
@@ -419,7 +422,8 @@ def test_repository_wrapper_uses_the_explicit_secondary_prorrata_store_while_pri
                     definitive_volume_con_derecho=Decimal("8000"),
                     definitive_volume_sin_derecho=Decimal("2000"),
                     source_registry_snapshot_refs=(_prior_m303_snapshot_ref(),),
-                )
+                ),
+                operation=published_authority_operation(),
             )
 
             with bundled_indexed_authority().operation() as operation:
@@ -436,7 +440,7 @@ def test_repository_wrapper_uses_the_explicit_secondary_prorrata_store_while_pri
                     operation=operation,
                 )
 
-        assert primary_prorrata_repository.load().entries == ()
+        assert primary_prorrata_repository.load(operation=operation).entries == ()
 
     assert result.issues == ()
     assert result.observations[0].deductible_amount == Decimal("1042.00")

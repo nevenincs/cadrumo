@@ -535,7 +535,7 @@ def resolve_confirmed_establishment(
         # beside the others rather than aborting the confirm.
         transaction_date=transaction_date,
         direction=kind,
-        inputs=collect_classifier_inputs(draft, profile=profile),
+        inputs=collect_classifier_inputs(draft, operation=operation, profile=profile),
         declared=declared,
         rate_tier=rate_tier,
         # No printed country, postal code or identifier is handed through. Both

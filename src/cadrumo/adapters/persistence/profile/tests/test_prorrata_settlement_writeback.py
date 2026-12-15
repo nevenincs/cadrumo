@@ -248,7 +248,7 @@ def test_m303_settlement_creates_prorrata_register_entry_when_none_exists(
             operation=operation,
         )
 
-        entry = prorrata_repository.load().entry_for(2026)
+        entry = prorrata_repository.load(operation=operation).entry_for(2026)
         filed_revision = calculation_repository.load(operation=operation).get(revision.calculation_revision_id)
 
     assert entry is not None
@@ -291,7 +291,7 @@ def test_m303_settlement_preserves_existing_register_facts(
         filing_repository = ModeloRecordCatalogueRepository(bucket_id=_BUCKET_ID)
         work_unit_repository = WorkUnitCatalogueRepository(bucket_id=_BUCKET_ID)
         prorrata_repository = ProrrataRegisterRepository(bucket_id=_BUCKET_ID)
-        prorrata_repository.save(ProrrataRegister(entries=(existing, sector_entry)))
+        prorrata_repository.save(ProrrataRegister(entries=(existing, sector_entry)), operation=operation)
         revision, work_unit = _seed_verified_m303_revision(
             calculation_repository=calculation_repository,
             work_unit_repository=work_unit_repository,
@@ -308,7 +308,7 @@ def test_m303_settlement_preserves_existing_register_facts(
             operation=operation,
         )
 
-        register = prorrata_repository.load()
+        register = prorrata_repository.load(operation=operation)
 
     carried = register.entry_for(2026)
     retained_sector = register.entry_for(2026, sector_id="arrendamiento")
@@ -349,7 +349,9 @@ def test_m303_settlement_preserves_existing_activity_rows(
         filing_repository = ModeloRecordCatalogueRepository(bucket_id=_BUCKET_ID)
         work_unit_repository = WorkUnitCatalogueRepository(bucket_id=_BUCKET_ID)
         prorrata_repository = ProrrataRegisterRepository(bucket_id=_BUCKET_ID)
-        prorrata_repository.save(ProrrataRegister(entries=(general_entry,), activity_rows=(activity_row,)))
+        prorrata_repository.save(
+            ProrrataRegister(entries=(general_entry,), activity_rows=(activity_row,)), operation=operation
+        )
         revision, work_unit = _seed_verified_m303_revision(
             calculation_repository=calculation_repository,
             work_unit_repository=work_unit_repository,
@@ -366,7 +368,7 @@ def test_m303_settlement_preserves_existing_activity_rows(
             operation=operation,
         )
 
-        persisted = prorrata_repository.load()
+        persisted = prorrata_repository.load(operation=operation)
 
     assert persisted.activity_rows == (activity_row,)
     settled_entry = persisted.entry_for(2026)
@@ -401,6 +403,6 @@ def test_non_settlement_period_does_not_write_prorrata_register(
             operation=operation,
         )
 
-        register = prorrata_repository.load()
+        register = prorrata_repository.load(operation=operation)
 
     assert register.entries == ()

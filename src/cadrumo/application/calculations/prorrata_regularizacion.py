@@ -976,7 +976,7 @@ class ProrrataRegularizacionSourceResolver:
             )
 
         register = require_prorrata_register_coordinates_current(
-            self._prorrata_register_repository.load(),
+            self._prorrata_register_repository.load(operation=self._operation),
             operation=self._operation,
         )
         applicability = derive_prorrata_applicability(

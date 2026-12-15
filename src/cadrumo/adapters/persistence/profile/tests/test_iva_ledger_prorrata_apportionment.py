@@ -259,6 +259,7 @@ def test_non_prorrata_register_keeps_fully_taxable_deducible_aggregation_byte_id
                     ),
                 ),
             ),
+            operation=published_authority_operation(),
         )
         non_prorrata = aggregate_iva_ledger_observations_from_repositories(
             bucket_id=_BUCKET_ID,
@@ -326,6 +327,7 @@ def test_general_prorrata_register_reduces_deducible_cuota_without_reducing_base
                     ),
                 ),
             ),
+            operation=published_authority_operation(),
         )
         apportioned = aggregate_iva_ledger_observations_from_repositories(
             bucket_id=_BUCKET_ID,
@@ -373,6 +375,7 @@ def _seed_register(
                 ),
             ),
         ),
+        operation=published_authority_operation(),
     )
 
 
@@ -667,6 +670,7 @@ def test_single_sector_all_inputs_equals_whole_entity_general_byte_identical(
                     ),
                 ),
             ),
+            operation=published_authority_operation(),
         )
         sectored = aggregate_iva_ledger_observations_from_repositories(
             bucket_id=_BUCKET_ID,
@@ -696,6 +700,7 @@ def test_single_sector_all_inputs_equals_whole_entity_general_byte_identical(
         )
         ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=objects).save(
             ProrrataRegister(entries=(_sector_entry(None, Decimal("80")),)),
+            operation=published_authority_operation(),
         )
         whole_entity = aggregate_iva_ledger_observations_from_repositories(
             bucket_id=_BUCKET_ID,
@@ -768,6 +773,7 @@ def test_each_input_routes_to_its_own_sector_percentage(
                     ),
                 ),
             ),
+            operation=published_authority_operation(),
         )
         aggregation = aggregate_iva_ledger_observations_from_repositories(
             bucket_id=_BUCKET_ID,
@@ -867,7 +873,8 @@ def test_sectorized_register_refuses_missing_inactive_or_unresolved_sector_entry
                         member_activity_codes=("4711",),
                     ),
                 ),
-            )
+            ),
+            operation=published_authority_operation(),
         )
         tx_repo = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
         with pytest.raises(AggregationValidationError, match=message):
@@ -977,6 +984,7 @@ def test_sectorized_settlement_applies_each_sector_definitive_and_refuses_a_part
                     ),
                 ),
             ),
+            operation=published_authority_operation(),
         )
         aggregation = aggregate_iva_ledger_observations_from_repositories(
             bucket_id=_BUCKET_ID,

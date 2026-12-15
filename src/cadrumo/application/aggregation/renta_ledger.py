@@ -476,7 +476,9 @@ def _iva_deduction_source(
     if profile_exempt_ratio is not None:
         return _IvaDeductionSource(percentage_divisor=percentage_divisor, exempt_ratio=profile_exempt_ratio)
 
-    register = require_prorrata_register_coordinates_current(prorrata_register_repository.load(), operation=operation)
+    register = require_prorrata_register_coordinates_current(
+        prorrata_register_repository.load(operation=operation), operation=operation
+    )
     entry = register.entry_for(ejercicio, sector_id=None)
     if entry is None or not regime_apportions_deduction(entry.regime):
         return _IvaDeductionSource(percentage_divisor=percentage_divisor)

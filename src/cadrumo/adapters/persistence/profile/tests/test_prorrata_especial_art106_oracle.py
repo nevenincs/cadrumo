@@ -161,6 +161,7 @@ def _seed_register(objects: SecureObjectRepository, regime: ProrrataRegisterRegi
                 ),
             ),
         ),
+        operation=published_authority_operation(),
     )
 
 

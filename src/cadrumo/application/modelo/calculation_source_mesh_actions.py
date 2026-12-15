@@ -436,7 +436,7 @@ def _settlement_with_sector_definitives(
     """
     try:
         register = require_prorrata_register_coordinates_current(
-            ports.prorrata_register_repository.load(),
+            ports.prorrata_register_repository.load(operation=ports.operation),
             operation=ports.operation,
         )
     except (PersistenceDegradationError, ProrrataRegisterError):

@@ -363,7 +363,7 @@ def _missing_carry_diagnostics(
 
     try:
         register = require_prorrata_register_coordinates_current(
-            prorrata_register_repository.load(),
+            prorrata_register_repository.load(operation=operation),
             operation=operation,
         )
     except ProrrataRegisterError as exc:

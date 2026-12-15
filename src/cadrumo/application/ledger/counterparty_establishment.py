@@ -65,7 +65,11 @@ from ...core.identity.digest import ContentDigest
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.time.clock import now, today_madrid
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.governed_fact_boundary import authority_from_context, require_explicit_authority
+from ...domain.calculations.registry.governed_fact_boundary import (
+    authority_from_context,
+    require_explicit_authority,
+    validate_governed_model,
+)
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ine_provincia_catalogue import is_ine_provincia_code
 from ...domain.filing.declared_party_name import DeclaredPartyFilingName, DeclaredPartyKind, DeclaredPartyNameRendering
@@ -345,19 +349,22 @@ class ConfirmedCounterpartyFacts(BaseModel):
             )
         stamped_at = asserted_at or now()
         named = declared_filing_name is not None
-        return cls(
-            counterparty_key=sha256_hex(token.encode()),
-            canonical_tax_identifier=token,
-            territorial_scope=territorial_scope,
-            identification_state=identification_state,
-            source=ClassifierInputSource.OPERATOR_ASSERTION,
-            asserted_by=asserted_by,
-            asserted_at=stamped_at,
-            note=note,
-            provincia_code=provincia_code,
-            declared_filing_name=declared_filing_name,
-            filing_name_asserted_by=asserted_by if named else None,
-            filing_name_asserted_at=stamped_at if named else None,
+        return validate_governed_model(
+            cls(
+                counterparty_key=sha256_hex(token.encode()),
+                canonical_tax_identifier=token,
+                territorial_scope=territorial_scope,
+                identification_state=identification_state,
+                source=ClassifierInputSource.OPERATOR_ASSERTION,
+                asserted_by=asserted_by,
+                asserted_at=stamped_at,
+                note=note,
+                provincia_code=provincia_code,
+                declared_filing_name=declared_filing_name,
+                filing_name_asserted_by=asserted_by if named else None,
+                filing_name_asserted_at=stamped_at if named else None,
+            ),
+            authority=operation,
         )
 
     @model_validator(mode="after")
