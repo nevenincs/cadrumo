@@ -46,11 +46,12 @@ from ...core.time.clock import now
 from ...domain.attachments.models import Attachment
 from ...domain.buckets.event import BucketEvent, BucketEventType
 from ...domain.buckets.event_repository import build_bucket_event
+from ...domain.calculations.registry.governed_fact_boundary import authority_context
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.enums import InvoiceClass, PaymentStatus, advance_payment_received_role
 from ...domain.invoices.errors import InvoiceValidationError
-from ...domain.invoices.models import INVOICE_WRITE_ADMISSION, Invoice
+from ...domain.invoices.models import Invoice, validate_invoice
 from ...domain.iva.schema import IvaCategory
 from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.modelos.work_unit import WorkUnit
@@ -431,12 +432,15 @@ def _admitted_correction(
     payload["linked_transaction_ids"] = existing.linked_transaction_ids
     payload["updated_at"] = updated_at
     try:
-        corrected = Invoice.model_validate(payload, context=INVOICE_WRITE_ADMISSION)
+        corrected = Invoice.model_validate(payload, context=authority_context(authority))
     except ValidationError as error:
         refusal = _registered_refusal(error)
         if refusal is None:
             raise
         raise refusal from error
+    # The governed rules run only under the authority, so the correction is
+    # admitted as the add admits a new invoice, before anything is written.
+    corrected = validate_invoice(corrected, authority=authority, write_admission=True)
     _require_sealed_revisions_undisturbed(existing, corrected, ports, authority=authority)
     return corrected
 
