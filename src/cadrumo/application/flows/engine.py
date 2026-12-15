@@ -44,7 +44,7 @@ from .definition import (
     iter_flow_conditions,
 )
 from .errors import FlowAnswerError, FlowNavigationError
-from .validators import ValidationVerdict, resolve_cross_field_validator, run_answer_validation
+from .validators import CrossFieldChecks, ValidationVerdict, run_answer_validation
 
 SECTION_VERDICT_PREFIX = "section:"
 """Key prefix under which section-exit verdicts land in ``FlowState.verdicts``."""
@@ -198,7 +198,7 @@ def answer(definition: FlowDefinition, state: FlowState, page_key: str, raw: str
     )
 
 
-def next_page(definition: FlowDefinition, state: FlowState) -> FlowState:
+def next_page(definition: FlowDefinition, state: FlowState, *, checks: CrossFieldChecks) -> FlowState:
     """Advance the cursor to the next visible page.
 
     Crossing out of a section runs that section's exit validators; any
@@ -213,7 +213,7 @@ def next_page(definition: FlowDefinition, state: FlowState) -> FlowState:
     current = sequence[position]
     target = sequence[position + 1]
     if target.section_id != current.section_id:
-        failures = _run_section_exit(definition, current.section_id, state.answers)
+        failures = _run_section_exit(definition, current.section_id, state.answers, checks=checks)
         if failures:
             new_verdicts = dict(state.verdicts)
             new_verdicts[f"{SECTION_VERDICT_PREFIX}{current.section_id}"] = failures
@@ -436,13 +436,15 @@ def _run_section_exit(
     definition: FlowDefinition,
     section_id: str,
     answers: Mapping[str, str],
+    *,
+    checks: CrossFieldChecks,
 ) -> tuple[ValidationVerdict, ...]:
     section = _section_by_id(definition, section_id)
     if section is None:
         return ()
     failures: list[ValidationVerdict] = []
     for validator_id in section.exit_validator_ids:
-        for verdict in resolve_cross_field_validator(validator_id)(answers):
+        for verdict in checks.run(validator_id, answers):
             if not verdict.ok:
                 failures.append(verdict)
     return tuple(failures)

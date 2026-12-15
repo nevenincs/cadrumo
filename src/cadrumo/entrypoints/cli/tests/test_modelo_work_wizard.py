@@ -51,6 +51,7 @@ from cadrumo.application.flows.copy import assemble_page_copy
 from cadrumo.application.flows.definition import FlowDefinition, FlowPage
 from cadrumo.application.flows.errors import FlowCopyResolutionError
 from cadrumo.application.flows.scripted import run_scripted_flow
+from cadrumo.application.flows.validators import NO_CROSS_FIELD_CHECKS
 from cadrumo.application.modelo.action_errors import modelo_work_wizard_retry_exhausted_precondition
 from cadrumo.application.modelo.work_wizard import (
     ModeloWorkWizardStep,
@@ -153,8 +154,13 @@ def _scripted_manual_answers(
             unit, steps=discover_modelo_work_wizard_steps(unit, operation=operation)
         ) as wizard:
             definition = wizard.definition_for()
+            # The CLI runs this flow with NO_CROSS_FIELD_CHECKS, so it must name no cross-field validator.
+            assert definition.flow_validator_ids == ()
+            assert all(section.exit_validator_ids == () for section in definition.sections)
             tokens = ["0"] * len(wizard.steps)
-            state, projection = run_scripted_flow(definition, tokens, mode=FlowMode.CREATE)
+            state, projection = run_scripted_flow(
+                definition, tokens, mode=FlowMode.CREATE, checks=NO_CROSS_FIELD_CHECKS
+            )
             assert projection.submit_eligible
             return list(wizard.answer_pairs(state))
 

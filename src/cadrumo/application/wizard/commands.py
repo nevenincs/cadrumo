@@ -59,6 +59,7 @@ from ..flows.definition import FlowDefinition, FlowPage, FlowSection
 from ..flows.engine import start_flow, visible_sequence
 from ..flows.errors import FlowAnswerError, FlowSubmitError
 from ..flows.scripted import run_scripted_flow
+from ..flows.validators import CrossFieldChecks
 from ..flows.wizard_projection import flow_definition_from_wizard_flow
 from .command_parameters import (
     canonical_from_flag_value,
@@ -302,7 +303,13 @@ def run_scripted_walk(
         if question.default is not None
     }
     try:
-        state, _projection = run_scripted_flow(definition, tokens, mode=flow_mode, defaults=defaults)
+        state, _projection = run_scripted_flow(
+            definition,
+            tokens,
+            mode=flow_mode,
+            checks=CrossFieldChecks.governed(authority=operation),
+            defaults=defaults,
+        )
     except (FlowAnswerError, FlowSubmitError):
         answers_model_from_canonical(flow, intended)
         raise

@@ -19,15 +19,20 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from pathlib import Path
+from typing import Final, Protocol, final
 
 from pydantic import BaseModel, Field
 
 from ...core.decimal.grammar import try_parse_canonical_decimal
+from ...core.errors.hierarchy import InternalInvariantError
 from ...core.flows import DEFER_TOKEN, FlowWidgetKind
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.parsing.dates import parse_date
 from ...core.parsing.utils import parse_bool
 from ...core.redaction.rules import redact_validation_context
+from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from ..operator_actions.invariant_verdicts import internal_invariant_verdict
 from .definition import FlowPage
 from .errors import FlowValidatorRegistryError
 
@@ -60,8 +65,20 @@ class ValidationVerdict(BaseModel):
 type AnswerValidator = Callable[[FlowPage, str], ValidationVerdict]
 """Commit-time validator over one page's canonical raw token."""
 
-type CrossFieldValidator = Callable[[Mapping[str, str]], tuple[ValidationVerdict, ...]]
-"""Section-exit / flow-scope validator over the canonical answer map."""
+
+class CrossFieldValidator(Protocol):
+    """Section-exit / flow-scope validator over the canonical answer map."""
+
+    def __call__(
+        self,
+        answers: Mapping[str, str],
+        /,
+        *,
+        authority: GovernedFactSource,
+    ) -> tuple[ValidationVerdict, ...]:
+        """Return the verdicts for ``answers``, reading any governed fact from ``authority``."""
+        ...
+
 
 _ANSWER_VALIDATORS: dict[str, AnswerValidator] = {}
 _CROSS_FIELD_VALIDATORS: dict[str, CrossFieldValidator] = {}
@@ -108,6 +125,53 @@ def _resolve[ValidatorT](registry: Mapping[str, ValidatorT], validator_id: str) 
             context={"validator_id": validator_id, "registered_count": len(registry)},
         )
     return validator
+
+
+_CONSTRUCTION_KEY: Final = object()
+
+
+@final
+class CrossFieldChecks:
+    """How one flow run executes the section-exit and flow-scope validators its definition names.
+
+    A caller that holds an authority runs them against it with :meth:`governed`.
+    A caller whose flow names no cross-field validator states so with
+    :data:`NO_CROSS_FIELD_CHECKS`; that variant resolves nothing and refuses if a
+    definition names a validator after all.
+    """
+
+    __slots__ = ("_authority",)
+
+    def __init__(self, authority: GovernedFactSource | None, *, construction_key: object) -> None:
+        """Bind the authority; only :meth:`governed` and :data:`NO_CROSS_FIELD_CHECKS` construct one."""
+        if construction_key is not _CONSTRUCTION_KEY:
+            raise InternalInvariantError(
+                "cross-field checks are constructed only through CrossFieldChecks.governed",
+                precondition_verdict=internal_invariant_verdict("cross_field_checks.constructed"),
+            )
+        self._authority = authority
+
+    @classmethod
+    def governed(cls, *, authority: GovernedFactSource) -> CrossFieldChecks:
+        """Return checks that run every named validator against ``authority``."""
+        return cls(
+            require_explicit_authority(authority, subject="cross-field checks"),
+            construction_key=_CONSTRUCTION_KEY,
+        )
+
+    def run(self, validator_id: str, answers: Mapping[str, str]) -> tuple[ValidationVerdict, ...]:
+        """Resolve ``validator_id`` and return its verdicts over ``answers``."""
+        if self._authority is None:
+            raise InternalInvariantError(
+                f"cross-field validator {validator_id!r} is named by a flow run without cross-field checks",
+                context={"validator_id": validator_id},
+                precondition_verdict=internal_invariant_verdict("cross_field_checks.declared"),
+            )
+        return resolve_cross_field_validator(validator_id)(answers, authority=self._authority)
+
+
+NO_CROSS_FIELD_CHECKS: Final = CrossFieldChecks(None, construction_key=_CONSTRUCTION_KEY)
+"""Checks for a flow whose definition names no section-exit or flow-scope validator."""
 
 
 def validate_widget_shape(page: FlowPage, raw: str) -> tuple[str, ValidationVerdict]:
@@ -316,7 +380,9 @@ def run_answer_validation(page: FlowPage, raw: str) -> tuple[str, tuple[Validati
 
 
 __all__ = [
+    "NO_CROSS_FIELD_CHECKS",
     "AnswerValidator",
+    "CrossFieldChecks",
     "CrossFieldValidator",
     "ValidationVerdict",
     "register_answer_validator",

@@ -43,7 +43,7 @@ from ...domain.auth.apoderamientos.catalogue import ApoderamientosCatalogue
 from ...domain.calculations.registry.tax_id_runtime import validate_runtime_identity
 from ..flows.definition import FlowChoice, FlowDefinition, FlowPage, FlowSection
 from ..flows.engine import FlowState
-from ..flows.validators import ValidationVerdict, register_answer_validator
+from ..flows.validators import NO_CROSS_FIELD_CHECKS, ValidationVerdict, register_answer_validator
 from .apoderado_scopes import apoderado_scope_label_key
 
 # Duplicated deliberately from the wizard package's format-hints leaf, one of four
@@ -199,7 +199,9 @@ def collect_apoderado_flow_answers(
     from ..flows.line_frontend import LineFlowFrontend
 
     definition = build_apoderado_flow_definition(catalogue)
-    state, _projection = LineFlowFrontend(definition, input=input, output=output).run(mode=FlowMode.MODIFY)
+    state, _projection = LineFlowFrontend(definition, input=input, output=output).run(
+        mode=FlowMode.MODIFY, checks=NO_CROSS_FIELD_CHECKS
+    )
     return apoderado_answers_from_state(state)
 
 

@@ -51,6 +51,7 @@ from ....core.json_contract import NoticeSeverity
 from ...flows.checkpoint import checkpoint_available
 from ...flows.definition import CopyRef, FlowDefinition, FlowPage, FlowSection
 from ...flows.line_frontend import LineFlowFrontend
+from ...flows.validators import NO_CROSS_FIELD_CHECKS
 from ...flows.wizard_projection import flow_definition_from_wizard_flow
 from ..command_success import MODIFY_DESCENDANTS_DOOR_CODE, MODIFY_NO_RESUME_CODE, emit_wizard_success
 from ..commands import SETUP_CHECKPOINT, setup_flow_definition
@@ -108,7 +109,7 @@ def test_modify_review_renders_save_unavailable_refusal() -> None:
     with create_pipe_input() as pipe:
         pipe.send_text("alpha\r\r")
         frontend = LineFlowFrontend(_one_page_definition(), input=pipe, output=PlainTextOutput(buffer))
-        state, _projection = frontend.run(mode=FlowMode.MODIFY)
+        state, _projection = frontend.run(mode=FlowMode.MODIFY, checks=NO_CROSS_FIELD_CHECKS)
 
     rendered = buffer.getvalue()
     assert dict(state.answers) == {"p_a": "alpha"}

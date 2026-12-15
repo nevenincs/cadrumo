@@ -22,7 +22,9 @@ from typing import Any
 
 import pytest
 from pydantic import BaseModel, ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
+from ....core.errors.hierarchy import InternalInvariantError
 from ....core.flows import (
     DEFER_TOKEN,
     CheckpointAvailability,
@@ -30,6 +32,7 @@ from ....core.flows import (
     FlowWidgetKind,
     PageStatus,
 )
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..definition import FlowCondition, FlowDefinition, FlowRepeatingGroup, FlowSection
 from ..engine import (
     SECTION_VERDICT_PREFIX,
@@ -46,7 +49,7 @@ from ..engine import (
 )
 from ..errors import FlowNavigationError, FlowSubmitError
 from ..review import ReviewProjection, assert_submit_eligible, review
-from ..validators import ValidationVerdict, register_cross_field_validator
+from ..validators import NO_CROSS_FIELD_CHECKS, CrossFieldChecks, ValidationVerdict, register_cross_field_validator
 from .flow_definition_support import copy_ref, flow_choice, flow_page
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -54,8 +57,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 _SECTION_EXIT_VALIDATOR_ID = "test.engine.section_exit"
 
 
-def _section_exit(answers: Mapping[str, str]) -> tuple[ValidationVerdict, ...]:
+def _section_exit(answers: Mapping[str, str], /, *, authority: GovernedFactSource) -> tuple[ValidationVerdict, ...]:
     """Pass once page ``p_a`` carries a non-blank answer; fail otherwise."""
+    del authority
     if answers.get("p_a", "").strip():
         return (ValidationVerdict.passed(),)
     return (ValidationVerdict.failed("test.engine.section_incomplete"),)
@@ -132,18 +136,18 @@ def test_next_and_boundary_stop_track_the_cursor() -> None:
     definition = _nav_definition()
     state = start_flow(definition, mode=FlowMode.CREATE)
 
-    state = next_page(definition, state)
+    state = next_page(definition, state, checks=NO_CROSS_FIELD_CHECKS)
     assert state.cursor == "p_kind"
-    state = next_page(definition, state)
+    state = next_page(definition, state, checks=NO_CROSS_FIELD_CHECKS)
     assert state.cursor == "p_confirm"  # p_detail hidden, skipped
     assert state.visited[-3:] == ("p_name", "p_kind", "p_confirm")
 
     # Walk to the final page; next_page at the end is a no-op.
     walked = state
     for _ in range(10):
-        walked = next_page(definition, walked)
+        walked = next_page(definition, walked, checks=NO_CROSS_FIELD_CHECKS)
     assert walked.cursor == "p_num"
-    assert next_page(definition, walked).cursor == "p_num"
+    assert next_page(definition, walked, checks=NO_CROSS_FIELD_CHECKS).cursor == "p_num"
 
 
 def test_jump_to_visible_page_and_refusal_on_hidden_target() -> None:
@@ -200,7 +204,7 @@ def test_changing_a_gating_answer_marks_dependent_stale_and_review_lists_it() ->
     assert "p_detail" in state.stale
     assert "p_detail" not in _visible_keys(definition, state)
 
-    projection = review(definition, state)
+    projection = review(definition, state, checks=NO_CROSS_FIELD_CHECKS)
     stale_rows = [row for row in projection.rows if row.key == "p_detail"]
     assert len(stale_rows) == 1
     assert stale_rows[0].status is PageStatus.STALE
@@ -225,7 +229,7 @@ def test_restart_wipes_state() -> None:
     state = start_flow(definition, mode=FlowMode.CREATE)
     state = answer(definition, state, "p_kind", "alpha")
     state = answer(definition, state, "p_detail", "d")
-    state = next_page(definition, state)
+    state = next_page(definition, state, checks=NO_CROSS_FIELD_CHECKS)
 
     restarted = restart_flow(definition, state)
     assert restarted.answers == {}
@@ -311,16 +315,16 @@ def test_compare_select_defer_marks_deferred_and_blocks_submission() -> None:
     assert state.answers["p_cmp"] == DEFER_TOKEN
     assert page_status(state, "p_cmp") is PageStatus.DEFERRED
 
-    projection = review(definition, state)
+    projection = review(definition, state, checks=NO_CROSS_FIELD_CHECKS)
     assert not projection.submit_eligible
     assert any(verdict.message_key == "flows.review.page_deferred" for verdict in projection.blocking)
     with pytest.raises(FlowSubmitError):
-        assert_submit_eligible(definition, state)
+        assert_submit_eligible(definition, state, checks=NO_CROSS_FIELD_CHECKS)
 
     # Resolving the deferral to a real candidate clears the block.
     resolved = answer(definition, state, "p_cmp", "cand_a")
     assert page_status(resolved, "p_cmp") is PageStatus.ANSWERED
-    assert review(definition, resolved).submit_eligible
+    assert review(definition, resolved, checks=NO_CROSS_FIELD_CHECKS).submit_eligible
 
 
 # ── Section-exit gating across a section boundary ────────────────────────────
@@ -344,20 +348,30 @@ def _section_exit_definition() -> FlowDefinition:
 
 def test_section_exit_validator_blocks_boundary_then_clears_after_fix() -> None:
     definition = _section_exit_definition()
+    checks = CrossFieldChecks.governed(authority=pinned_operation_for_tests())
     state = start_flow(definition, mode=FlowMode.CREATE)
     assert state.cursor == "p_a"
 
     # p_a unanswered -> crossing into s_b runs the exit validator, which fails.
-    blocked = next_page(definition, state)
+    blocked = next_page(definition, state, checks=checks)
     assert blocked.cursor == "p_a"  # cursor held at the boundary
     section_key = f"{SECTION_VERDICT_PREFIX}s_a"
     assert section_key in blocked.verdicts
 
     # Answer p_a; the boundary now clears and the cursor advances.
     fixed = answer(definition, blocked, "p_a", "present")
-    advanced = next_page(definition, fixed)
+    advanced = next_page(definition, fixed, checks=checks)
     assert advanced.cursor == "p_b"
     assert section_key not in advanced.verdicts
+
+
+def test_a_run_without_cross_field_checks_refuses_a_definition_that_names_a_validator() -> None:
+    """The no-checks variant never resolves a validator; a named one is a program fault."""
+    definition = _section_exit_definition()
+    state = start_flow(definition, mode=FlowMode.CREATE)
+
+    with pytest.raises(InternalInvariantError, match=_SECTION_EXIT_VALIDATOR_ID):
+        next_page(definition, state, checks=NO_CROSS_FIELD_CHECKS)
 
 
 # ── Submit gate ──────────────────────────────────────────────────────────────
@@ -372,10 +386,10 @@ def test_submit_gate_refuses_until_required_pages_are_answered() -> None:
     state = start_flow(definition, mode=FlowMode.CREATE)
 
     with pytest.raises(FlowSubmitError):
-        assert_submit_eligible(definition, state)
+        assert_submit_eligible(definition, state, checks=NO_CROSS_FIELD_CHECKS)
 
     answered = answer(definition, state, "p_only", "value")
-    projection = assert_submit_eligible(definition, answered)
+    projection = assert_submit_eligible(definition, answered, checks=NO_CROSS_FIELD_CHECKS)
     assert projection.submit_eligible
     assert projection.required_remaining == 0
 
@@ -383,7 +397,7 @@ def test_submit_gate_refuses_until_required_pages_are_answered() -> None:
 def test_review_projection_refuses_contradictory_derived_state() -> None:
     """Direct construction cannot contradict the review rows or their failures."""
     definition = _submit_definition()
-    projection = review(definition, start_flow(definition, mode=FlowMode.CREATE))
+    projection = review(definition, start_flow(definition, mode=FlowMode.CREATE), checks=NO_CROSS_FIELD_CHECKS)
     document: dict[str, Any] = dict(projection.model_dump())
 
     with pytest.raises(ValidationError, match="answered_count"):
@@ -401,7 +415,7 @@ def test_review_projection_refuses_contradictory_derived_state() -> None:
 def test_review_projection_preserves_flow_verdict_refusal_precedence() -> None:
     """The first validator stage remains the flow-verdict coherence guard."""
     definition = _submit_definition()
-    projection = review(definition, start_flow(definition, mode=FlowMode.CREATE))
+    projection = review(definition, start_flow(definition, mode=FlowMode.CREATE), checks=NO_CROSS_FIELD_CHECKS)
     document: dict[str, Any] = dict(projection.model_dump())
 
     with pytest.raises(ValidationError, match="flow_verdicts"):
@@ -421,7 +435,7 @@ def test_derived_review_projection_round_trips() -> None:
     """A production-derived complete review remains valid through JSON round-trip."""
     definition = _submit_definition()
     state = answer(definition, start_flow(definition, mode=FlowMode.CREATE), "p_only", "value")
-    projection = review(definition, state)
+    projection = review(definition, state, checks=NO_CROSS_FIELD_CHECKS)
 
     assert ReviewProjection.model_validate_json(projection.model_dump_json()) == projection
 

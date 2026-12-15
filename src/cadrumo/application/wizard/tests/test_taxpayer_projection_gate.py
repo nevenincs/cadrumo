@@ -23,7 +23,7 @@ import pytest
 
 from cadrumo.application.wizard.models import WizardFlow
 from cadrumo.application.wizard.tests.registry_setup_flow_support import registry_setup_flow as registry_setup_flow
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 
 from ....core.flows import FlowMode
 from ....core.i18n.render import tr
@@ -32,6 +32,7 @@ from ...flows.engine import FlowState, answer, first_unanswered_key, jump_to, ne
 from ...flows.errors import FlowSubmitError
 from ...flows.review import ReviewProjection, review
 from ...flows.scripted import run_scripted_flow
+from ...flows.validators import CrossFieldChecks
 from ..commands import project_scripted_answers, setup_flow_definition
 from ..flow_validators import TAXPAYER_PROJECTION_VALIDATOR_ID
 from .test_setup_runtime import default_tokens, individual_declaration_canonical
@@ -49,7 +50,13 @@ def _canonical(**overrides: str) -> dict[str, str]:
     return canonical
 
 
-def _walk(canonical: Mapping[str, str], *, registry_setup_flow: WizardFlow) -> tuple[FlowDefinition, FlowState]:
+def _walk(
+    canonical: Mapping[str, str],
+    *,
+    registry_setup_flow: WizardFlow,
+    checks: CrossFieldChecks,
+    operation: PinnedAuthorityOperation,
+) -> tuple[FlowDefinition, FlowState]:
     """Walk the live setup definition to completion through the real engine.
 
     Mirrors the production non-interactive projection (each visible page
@@ -57,8 +64,7 @@ def _walk(canonical: Mapping[str, str], *, registry_setup_flow: WizardFlow) -> t
     commit) but stops short of the submit assertion, so the review
     projection can be inspected for a blocked run as well as a passing one.
     """
-    with bundled_indexed_authority().operation() as operation:
-        definition = setup_flow_definition(registry_setup_flow, operation=operation)
+    definition = setup_flow_definition(registry_setup_flow, operation=operation)
     _tokens, intended = project_scripted_answers(definition, canonical, mode=FlowMode.CREATE)
     state = start_flow(definition, mode=FlowMode.CREATE)
     while True:
@@ -67,23 +73,31 @@ def _walk(canonical: Mapping[str, str], *, registry_setup_flow: WizardFlow) -> t
             return definition, state
         state = jump_to(definition, state, target)
         state = answer(definition, state, target, intended.get(target, ""))
-        state = next_page(definition, state)
+        state = next_page(definition, state, checks=checks)
 
 
 def _review(canonical: Mapping[str, str], *, registry_setup_flow: WizardFlow) -> ReviewProjection:
-    definition, state = _walk(canonical, registry_setup_flow=registry_setup_flow)
-    return review(definition, state)
+    with bundled_indexed_authority().operation() as operation:
+        checks = CrossFieldChecks.governed(authority=operation)
+        definition, state = _walk(
+            canonical, registry_setup_flow=registry_setup_flow, checks=checks, operation=operation
+        )
+        return review(definition, state, checks=checks)
 
 
 def _submit_refusal(canonical: Mapping[str, str], *, registry_setup_flow: WizardFlow) -> FlowSubmitError:
     """Drive the production scripted path and return its submit refusal."""
     with bundled_indexed_authority().operation() as operation:
         definition = setup_flow_definition(registry_setup_flow, operation=operation)
-    tokens, _intended = project_scripted_answers(definition, canonical, mode=FlowMode.CREATE)
-    with pytest.raises(FlowSubmitError) as caught:
-        run_scripted_flow(
-            definition, tokens, mode=FlowMode.CREATE, defaults=default_tokens(registry_setup_flow=registry_setup_flow)
-        )
+        tokens, _intended = project_scripted_answers(definition, canonical, mode=FlowMode.CREATE)
+        with pytest.raises(FlowSubmitError) as caught:
+            run_scripted_flow(
+                definition,
+                tokens,
+                mode=FlowMode.CREATE,
+                checks=CrossFieldChecks.governed(authority=operation),
+                defaults=default_tokens(registry_setup_flow=registry_setup_flow),
+            )
     return caught.value
 
 
@@ -165,6 +179,7 @@ def test_legally_complete_profiles_still_reach_submit(*, registry_setup_flow: Wi
                 definition,
                 tokens,
                 mode=FlowMode.CREATE,
+                checks=CrossFieldChecks.governed(authority=_authority_operation_for_test),
                 defaults=default_tokens(registry_setup_flow=registry_setup_flow),
             )
 

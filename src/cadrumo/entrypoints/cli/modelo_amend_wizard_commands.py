@@ -59,6 +59,7 @@ from ...application.flows.copy import register_copy_source
 from ...application.flows.definition import CopyRef, FlowChoice, FlowCondition, FlowDefinition, FlowPage, FlowSection
 from ...application.flows.engine import FlowState
 from ...application.flows.line_frontend import LineFlowFrontend
+from ...application.flows.validators import NO_CROSS_FIELD_CHECKS
 from ...application.modelo.action_errors import (
     AmendmentEvidenceMissingError,
     ModeloRecordNotFoundError,
@@ -283,7 +284,7 @@ def _run_flow(definition: FlowDefinition) -> FlowState:
     environment guard preserves the canonical typed refusal on a
     non-interactive or unsupported console.
     """
-    state, _projection = LineFlowFrontend(definition).run(mode=FlowMode.CREATE)
+    state, _projection = LineFlowFrontend(definition).run(mode=FlowMode.CREATE, checks=NO_CROSS_FIELD_CHECKS)
     return state
 
 

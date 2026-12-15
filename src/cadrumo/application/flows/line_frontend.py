@@ -58,6 +58,7 @@ from .engine import (
 )
 from .errors import FlowCheckpointError, FlowRunAbandonedError, FlowUnsupportedConsoleError
 from .review import ReviewProjection, assert_submit_eligible, review
+from .validators import CrossFieldChecks
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -121,7 +122,13 @@ class LineFlowFrontend:
                 translated_message="flows.errors.unsupported_console",
             ) from exc
 
-    def run(self, *, mode: FlowMode, resume_state: FlowState | None = None) -> tuple[FlowState, ReviewProjection]:
+    def run(
+        self,
+        *,
+        mode: FlowMode,
+        checks: CrossFieldChecks,
+        resume_state: FlowState | None = None,
+    ) -> tuple[FlowState, ReviewProjection]:
         """Walk the flow to a submitted state and return it with its projection.
 
         ``resume_state`` continues a projection built by ``resume_flow``;
@@ -148,13 +155,13 @@ class LineFlowFrontend:
             self._emit(intro)
 
         while True:
-            state = self._walk_unanswered(state)
-            action, state, done = self._review_round(state)
+            state = self._walk_unanswered(state, checks=checks)
+            action, state, done = self._review_round(state, checks=checks)
             if done:
                 projection = (
-                    assert_submit_eligible(self._definition, state)
+                    assert_submit_eligible(self._definition, state, checks=checks)
                     if action == _REVIEW_ACTION_SUBMIT
-                    else review(self._definition, state)
+                    else review(self._definition, state, checks=checks)
                 )
                 if action == _REVIEW_ACTION_SUBMIT and self._store is not None:
                     # A submitted flow must not stay resumable: save-and-exit
@@ -163,14 +170,14 @@ class LineFlowFrontend:
                     discard_checkpoint(self._definition, self._store)
                 return state, projection
 
-    def _walk_unanswered(self, state: FlowState) -> FlowState:
+    def _walk_unanswered(self, state: FlowState, *, checks: CrossFieldChecks) -> FlowState:
         while True:
             target = self._first_unanswered(state)
             if target is None:
                 return state
             state = jump_to(self._definition, state, target.key)
             state = self._ask_page(state, target)
-            state = next_page(self._definition, state)
+            state = next_page(self._definition, state, checks=checks)
             state = self._render_section_blocks(state)
 
     def _first_unanswered(self, state: FlowState) -> VisiblePage | None:
@@ -366,13 +373,13 @@ class LineFlowFrontend:
                     self._emit(tr(verdict.message_key, **verdict.context))
         return state
 
-    def _review_round(self, state: FlowState) -> tuple[str, FlowState, bool]:
+    def _review_round(self, state: FlowState, *, checks: CrossFieldChecks) -> tuple[str, FlowState, bool]:
         """Render the review listing, ask for one action, and apply it.
 
         Returns the chosen action, the resulting state, and whether the
         review loop is finished.
         """
-        projection = review(self._definition, state)
+        projection = review(self._definition, state, checks=checks)
         self._emit(tr("flows.review.header", answered=projection.answered_count))
         rows_by_number = self._render_review_listing(state, projection)
         action = self._ask_review_action(state, projection)

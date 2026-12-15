@@ -30,6 +30,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from ...domain.calculations.registry.errors import RegistryValidationError
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.situacion_familiar_catalogue import (
     require_situacion_familiar,
     situacion_familiar_monoparental_required,
@@ -62,14 +63,16 @@ _MONOPARENTAL_FIELDS = ("taxation_type", "situacion_familiar", "family_minor_chi
 _TRUE_TOKENS = frozenset({"true", "yes", "1", "y"})
 
 
-def _parse_situacion(token: str) -> SituacionFamiliar | None:
+def _parse_situacion(token: str, *, authority: GovernedFactSource) -> SituacionFamiliar | None:
     try:
-        return require_situacion_familiar(token)
+        return require_situacion_familiar(token, authority=authority)
     except RegistryValidationError:
         return None
 
 
-def validate_unidad_familiar_conjunta(answers: Mapping[str, str]) -> tuple[ValidationVerdict, ...]:
+def validate_unidad_familiar_conjunta(
+    answers: Mapping[str, str], /, *, authority: GovernedFactSource
+) -> tuple[ValidationVerdict, ...]:
     """Enforce the Art. 82.1.2ª monoparental children requirement.
 
     A joint declaration (``taxation-type`` == JOINT) whose ``situacion-familiar``
@@ -87,10 +90,10 @@ def validate_unidad_familiar_conjunta(answers: Mapping[str, str]) -> tuple[Valid
     axis later requires widening this predicate and the registry signal
     together, not relaxing this gate alone.
     """
-    if answers.get(_TAXATION_TYPE_PAGE, "") != RentaDeclaracionType.JOINT.code:
+    if answers.get(_TAXATION_TYPE_PAGE, "") != RentaDeclaracionType.JOINT.code_for(authority):
         return (ValidationVerdict.passed(),)
-    situacion = _parse_situacion(answers.get(_SITUACION_FAMILIAR_PAGE, ""))
-    if situacion is None or not situacion_familiar_monoparental_required(situacion):
+    situacion = _parse_situacion(answers.get(_SITUACION_FAMILIAR_PAGE, ""), authority=authority)
+    if situacion is None or not situacion_familiar_monoparental_required(situacion, authority=authority):
         return (ValidationVerdict.passed(),)
     if answers.get(_MINOR_CHILDREN_PAGE, "").strip().lower() in _TRUE_TOKENS:
         return (ValidationVerdict.passed(),)

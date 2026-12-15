@@ -73,6 +73,7 @@ if TYPE_CHECKING:
     from datetime import date
 
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 
 #: Repeating-group id; instance answers key as ``descendientes#<index>.<page>``.
@@ -412,7 +413,9 @@ register_answer_validator(DESCENDANT_RENTAS_VALIDATOR_ID, _validate_rentas_nonne
 register_answer_validator(DESCENDANT_GASTOS_MENSUALES_VALIDATOR_ID, _validate_gastos_mensuales_grammar)
 
 
-def _validate_descendant_guarderia_spend(answers: Mapping[str, str]) -> tuple[ValidationVerdict, ...]:
+def _validate_descendant_guarderia_spend(
+    answers: Mapping[str, str], /, *, authority: GovernedFactSource
+) -> tuple[ValidationVerdict, ...]:
     """Flow-scope guard: one guardería spend authority per descendant.
 
     Art. 81.2 spend may be stated as an annual total or as a month map, never
@@ -426,6 +429,7 @@ def _validate_descendant_guarderia_spend(answers: Mapping[str, str]) -> tuple[Va
     drop. Pointing at the field the operator should clear is the difference
     between a verdict they can act on and one that only says something is wrong.
     """
+    del authority
     prefix_root = f"{DESCENDANTS_GROUP_ID}{REPEATING_INSTANCE_SEPARATOR}"
     verdicts = [
         ValidationVerdict.failed(
@@ -456,7 +460,9 @@ def _declares_both_guarderia_shapes(answers: Mapping[str, str], *, prefix: str) 
 register_cross_field_validator(DESCENDANT_GUARDERIA_SPEND_VALIDATOR_ID, _validate_descendant_guarderia_spend)
 
 
-def _validate_descendant_entry_event_dates(answers: Mapping[str, str]) -> tuple[ValidationVerdict, ...]:
+def _validate_descendant_entry_event_dates(
+    answers: Mapping[str, str], /, *, authority: GovernedFactSource
+) -> tuple[ValidationVerdict, ...]:
     """Flow-scope guard for the per-instance Art. 58.2 entry-event invariants.
 
     Both rules span pages inside one instance, so neither can be a per-answer

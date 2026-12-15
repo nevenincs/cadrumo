@@ -24,6 +24,7 @@ from pydantic import ValidationError
 
 from ...core.flows import REPEATING_INSTANCE_SEPARATOR
 from ...core.type_adapters import OBJECT_TUPLE_ADAPTER
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.user_profile.errors import ProfileFactUnreadableError
 from ..flows.definition import FlowDefinition, iter_flow_pages
 from ..flows.validators import ValidationVerdict, register_cross_field_validator
@@ -100,6 +101,8 @@ def _verdicts_from_validation_error(error: ValidationError) -> tuple[ValidationV
 def _verdicts_for_answers(
     domain_keys: Mapping[str, str],
     answers: Mapping[str, str],
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[ValidationVerdict, ...]:
     """Re-run the real constructor over the staged answers and map failures.
 
@@ -119,7 +122,7 @@ def _verdicts_for_answers(
             continue
         mapping[key] = value
     try:
-        projection_for_taxpayer(mapping)
+        projection_for_taxpayer(mapping, authority=authority)
     except ValidationError as error:
         return _verdicts_from_validation_error(error)
     except ProfileFactUnreadableError as error:
@@ -138,8 +141,10 @@ def _verdicts_for_answers(
 _ENROLLED_DOMAIN_KEYS: dict[str, str] = {}
 
 
-def _validate_enrolled_taxpayer_projection(answers: Mapping[str, str]) -> tuple[ValidationVerdict, ...]:
-    return _verdicts_for_answers(_ENROLLED_DOMAIN_KEYS, answers)
+def _validate_enrolled_taxpayer_projection(
+    answers: Mapping[str, str], /, *, authority: GovernedFactSource
+) -> tuple[ValidationVerdict, ...]:
+    return _verdicts_for_answers(_ENROLLED_DOMAIN_KEYS, answers, authority=authority)
 
 
 register_cross_field_validator(TAXPAYER_PROJECTION_VALIDATOR_ID, _validate_enrolled_taxpayer_projection)

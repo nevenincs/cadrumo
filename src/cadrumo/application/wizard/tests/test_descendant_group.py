@@ -287,7 +287,7 @@ def test_declaring_both_spend_shapes_blocks_submit_and_names_the_annual_page(
     state = answer(definition, state, "descendientes#0.gastos-guarderia-mensuales", "1:100")
 
     validator = resolve_cross_field_validator(DESCENDANT_GUARDERIA_SPEND_VALIDATOR_ID)
-    verdicts = validator(state.answers)
+    verdicts = validator(state.answers, authority=authority_operation)
 
     assert [v.message_key for v in verdicts] == [GASTOS_BOTH_DECLARED_LOCALE_KEY]
     assert all(v.context.get("page") == "gastos-guarderia" for v in verdicts)
@@ -308,7 +308,7 @@ def test_a_zero_annual_answer_does_not_collide_with_a_monthly_map(
 
     validator = resolve_cross_field_validator(DESCENDANT_GUARDERIA_SPEND_VALIDATOR_ID)
 
-    assert all(v.passed for v in validator(state.answers))
+    assert all(v.passed for v in validator(state.answers, authority=authority_operation))
 
 
 def test_the_guarderia_spend_validator_is_named_on_the_attached_definition(
@@ -533,35 +533,38 @@ def test_negative_rentas_refuses_as_a_verdict(authority_operation: PinnedAuthori
     assert "descendientes#0.rentas-anuales" not in rejected.answers
 
 
-def test_adoption_before_birth_refuses_at_flow_scope() -> None:
+def test_adoption_before_birth_refuses_at_flow_scope(authority_operation: PinnedAuthorityOperation) -> None:
     validator = resolve_cross_field_validator(DESCENDANT_ENTRY_EVENT_VALIDATOR_ID)
     verdicts = validator(
         {
             "descendientes#0.birth-date": "2020-05-10",
             "descendientes#0.inscripcion-registro-civil": "2010-01-01",
         },
+        authority=authority_operation,
     )
     assert [v.message_key for v in verdicts if not v.ok] == [ENTRY_BEFORE_BIRTH_LOCALE_KEY]
 
 
-def test_adoption_in_future_refuses_at_flow_scope() -> None:
+def test_adoption_in_future_refuses_at_flow_scope(authority_operation: PinnedAuthorityOperation) -> None:
     validator = resolve_cross_field_validator(DESCENDANT_ENTRY_EVENT_VALIDATOR_ID)
     verdicts = validator(
         {
             "descendientes#0.birth-date": "2020-05-10",
             "descendientes#0.inscripcion-registro-civil": "2999-01-01",
         },
+        authority=authority_operation,
     )
     assert [v.message_key for v in verdicts if not v.ok] == [ENTRY_IN_FUTURE_LOCALE_KEY]
 
 
-def test_valid_adoption_pair_passes_flow_scope() -> None:
+def test_valid_adoption_pair_passes_flow_scope(authority_operation: PinnedAuthorityOperation) -> None:
     validator = resolve_cross_field_validator(DESCENDANT_ENTRY_EVENT_VALIDATOR_ID)
     verdicts = validator(
         {
             "descendientes#0.birth-date": "2015-03-01",
             "descendientes#0.inscripcion-registro-civil": "2016-06-01",
         },
+        authority=authority_operation,
     )
     assert all(v.ok for v in verdicts)
 
