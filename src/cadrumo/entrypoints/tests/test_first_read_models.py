@@ -14,8 +14,9 @@ pytestmark = [pytest.mark.hex_entrypoint]
 def test_every_named_first_read_model_is_a_model_of_its_own_module_and_is_built() -> None:
     prepare_first_read_models()
 
-    for module_name, names in FIRST_READ_MODELS.items():
-        for name, model in zip(names, named_models({module_name: names}), strict=True):
+    for declaration in FIRST_READ_MODELS:
+        module_name, names = declaration.module, declaration.names
+        for name, model in zip(names, named_models((declaration,)), strict=True):
             assert model.__module__ == module_name, f"{module_name}.{name} is defined in {model.__module__}"
             assert model.__name__ == name, f"{module_name}.{name} is named {model.__name__}"
             assert not name.startswith("_"), f"{module_name}.{name} is private to its module"
@@ -40,6 +41,6 @@ def test_the_first_views_schema_models_are_exactly_what_their_operations_groups_
         for definition_id in composed_together
         for binding in registry.lookup_public_registration(definition_id).schema_bindings
     }
-    named = {(module_name, name) for module_name, names in FIRST_VIEW_SCHEMA_MODELS.items() for name in names}
+    named = {(declaration.module, name) for declaration in FIRST_VIEW_SCHEMA_MODELS for name in declaration.names}
 
     assert named == bound

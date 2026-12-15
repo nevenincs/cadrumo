@@ -51,6 +51,7 @@ from cadrumo.application.operations.secret_submission import OperationSecretRequ
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
 from cadrumo.core.async_cleanup import await_cancellation_complete
 from cadrumo.core.config import override_settings
+from cadrumo.core.deferred_models import DeferredModels, build_deferred_models
 from cadrumo.core.diagnostic_log import diagnostic_error_fields, diagnostic_event
 from cadrumo.core.logging import get_logger
 from cadrumo.core.operations import OperationDurability, OperationEffect, OperationLifecycle
@@ -128,30 +129,39 @@ _COMPOSITION_MODULES = (
 )
 
 
-_RUNTIME_FIRST_READ_MODELS = {
-    "cadrumo_client.contracts.access_vocabulary": (
-        "OperationAccessRequest",
-        "OperationAccessPolicy",
-        "AccessScope",
-        "DisclosurePermission",
+_RUNTIME_FIRST_READ_MODELS: tuple[DeferredModels, ...] = (
+    DeferredModels(
+        "cadrumo_client.contracts.access_vocabulary",
+        (
+            "OperationAccessRequest",
+            "OperationAccessPolicy",
+            "AccessScope",
+            "DisclosurePermission",
+        ),
     ),
-    "cadrumo_client.contracts.projection_pages": ("ProjectionPage",),
-    "cadrumo_runtime.contracts.profile_worker": (
-        "ProfileWorkerOperationContract",
-        "ProfileWorkerSubmission",
-        "ProfileWorkerOperationReceipt",
-        "ProfileWorkerObservation",
-        "ProfileWorkerProjectionPage",
+    DeferredModels("cadrumo_client.contracts.projection_pages", ("ProjectionPage",)),
+    DeferredModels(
+        "cadrumo_runtime.contracts.profile_worker",
+        (
+            "ProfileWorkerOperationContract",
+            "ProfileWorkerSubmission",
+            "ProfileWorkerOperationReceipt",
+            "ProfileWorkerObservation",
+            "ProfileWorkerProjectionPage",
+        ),
     ),
-    "cadrumo_runtime.contracts.worker_authorization": (
-        "WorkerAuthorizationRequest",
-        "WorkerAuthorityCheck",
-        "WorkerRetirementWatch",
-        "WorkerRetirementBeat",
-        "WorkerOperationsAdvanced",
-        "WorkerAuthorizationAcknowledgement",
+    DeferredModels(
+        "cadrumo_runtime.contracts.worker_authorization",
+        (
+            "WorkerAuthorizationRequest",
+            "WorkerAuthorityCheck",
+            "WorkerRetirementWatch",
+            "WorkerRetirementBeat",
+            "WorkerOperationsAdvanced",
+            "WorkerAuthorizationAcknowledgement",
+        ),
     ),
-}
+)
 """The runtime's and client's own contract models a person's first read builds, by defining module."""
 
 
@@ -403,7 +413,6 @@ class ProfileWorkerOperationHost:
 
     def _prepare_first_read_models(self) -> None:
         """Build the models a person's first reads build, while nobody is waiting for them."""
-        from cadrumo.core.deferred_models import build_deferred_models
         from cadrumo.entrypoints.first_read_models import prepare_first_read_models
 
         with startup_phase(_log, "worker_first_read_models"):

@@ -34,7 +34,7 @@ from cadrumo.entrypoints.first_read_models import FIRST_READ_MODELS
 from cadrumo_client.contracts.automation_codes import AutomationCustodyError
 
 from .. import operation_host
-from ..operation_host import ProfileWorkerOperationHost
+from ..operation_host import _RUNTIME_FIRST_READ_MODELS, ProfileWorkerOperationHost
 
 if TYPE_CHECKING:
     from cadrumo.adapters.persistence.storage.master_key.profile_worker_custody import ProfileWorkerCustody
@@ -213,8 +213,7 @@ def test_an_idle_worker_imports_every_operation_family_and_stops_once_a_person_i
     assert engine.DEADLINE_WINDOW_INDEX, "an idle worker left the first calendar its deadline windows to derive"
     deferred = [
         f"{model.__module__}.{model.__name__}"
-        for named in (FIRST_READ_MODELS, operation_host._RUNTIME_FIRST_READ_MODELS)
-        for model in named_models(named)
+        for model in named_models((*FIRST_READ_MODELS, *_RUNTIME_FIRST_READ_MODELS))
         if not model.__pydantic_complete__
     ]
     assert not deferred, f"an idle worker left a first read to build {deferred}"

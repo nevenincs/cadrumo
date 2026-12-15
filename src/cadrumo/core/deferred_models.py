@@ -10,38 +10,51 @@ to a moment nobody waits on.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
 from importlib import import_module
 
 from pydantic import BaseModel
 
 
-def named_models(models: Mapping[str, tuple[str, ...]]) -> Iterator[type[BaseModel]]:
-    """Yield each named model, keyed by defining module, in order.
+@dataclass(frozen=True, slots=True)
+class DeferredModels:
+    """The named models of one defining module.
+
+    Each declaration names its module literally, so the modules a caller can
+    have imported form a finite set its source declares.
+    """
+
+    module: str
+    names: tuple[str, ...]
+
+
+def named_models(declarations: Iterable[DeferredModels]) -> Iterator[type[BaseModel]]:
+    """Yield each declared model, in order.
 
     Raises:
         TypeError: A name does not name a Pydantic model in its module.
     """
-    for module_name, names in models.items():
-        module = import_module(module_name)
-        for name in names:
+    for declaration in declarations:
+        module = import_module(declaration.module)
+        for name in declaration.names:
             model: object = getattr(module, name)
             if not (isinstance(model, type) and issubclass(model, BaseModel)):
-                raise TypeError(f"{module_name}.{name} is not a Pydantic model")
+                raise TypeError(f"{declaration.module}.{name} is not a Pydantic model")
             yield model
 
 
-def build_deferred_models(models: Mapping[str, tuple[str, ...]]) -> int:
-    """Build every named model, keyed by defining module, that is still deferred; return how many were built.
+def build_deferred_models(declarations: Iterable[DeferredModels]) -> int:
+    """Build every declared model that is still deferred; return how many were built.
 
     Raises:
         TypeError: A name does not name a Pydantic model in its module.
     """
     return sum(
         1
-        for model in named_models(models)
+        for model in named_models(declarations)
         if not model.__pydantic_complete__ and model.model_rebuild(raise_errors=False) is True
     )
 
 
-__all__ = ["build_deferred_models", "named_models"]
+__all__ = ["DeferredModels", "build_deferred_models", "named_models"]

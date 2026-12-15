@@ -13,8 +13,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 def test_every_named_first_operation_model_is_a_model_of_its_own_module_and_is_built() -> None:
     prepare_first_operation_models()
-    for module_name, names in FIRST_OPERATION_MODELS.items():
-        for name, model in zip(names, named_models({module_name: names}), strict=True):
+    for declaration in FIRST_OPERATION_MODELS:
+        module_name, names = declaration.module, declaration.names
+        for name, model in zip(names, named_models((declaration,)), strict=True):
             assert model.__module__ == module_name, f"{module_name}.{name} is defined in {model.__module__}"
             assert model.__name__ == name, f"{module_name}.{name} is named {model.__name__}"
             assert not name.startswith("_"), f"{module_name}.{name} is private to its module"

@@ -7,48 +7,59 @@ profile for its sign-in builds them first, while nobody waits.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from typing import Final
 
-from cadrumo.core.deferred_models import build_deferred_models
+from cadrumo.core.deferred_models import DeferredModels, build_deferred_models
 
-FIRST_OPERATION_MODELS: Final[Mapping[str, tuple[str, ...]]] = {
-    "cadrumo.application.operations.frontend_requests": (
-        "OperationObservationRequestV1",
-        "OperationResultProjectionRequestV1",
-        "OperationResultProjectionSuccessV1",
+FIRST_OPERATION_MODELS: Final[tuple[DeferredModels, ...]] = (
+    DeferredModels(
+        "cadrumo.application.operations.frontend_requests",
+        (
+            "OperationObservationRequestV1",
+            "OperationResultProjectionRequestV1",
+            "OperationResultProjectionSuccessV1",
+        ),
     ),
-    "cadrumo.application.operations.registry": ("OperationPublicDefinitionDescriptionV1",),
-    "cadrumo_client.contracts.operation_access": (
-        "OperationContract",
-        "OperationContractReply",
-        "OperationSubmit",
-        "OperationSubmitted",
-        "OperationControl",
-        "OperationAcknowledged",
-        "OperationObserve",
-        "OperationObserved",
-        "OperationResultPage",
-        "OperationPage",
+    DeferredModels("cadrumo.application.operations.registry", ("OperationPublicDefinitionDescriptionV1",)),
+    DeferredModels(
+        "cadrumo_client.contracts.operation_access",
+        (
+            "OperationContract",
+            "OperationContractReply",
+            "OperationSubmit",
+            "OperationSubmitted",
+            "OperationControl",
+            "OperationAcknowledged",
+            "OperationObserve",
+            "OperationObserved",
+            "OperationResultPage",
+            "OperationPage",
+        ),
     ),
-    "cadrumo_client.contracts.projection_pages": ("ProjectionPageRequest",),
-    "cadrumo_client.contracts.session_events": ("OperationChanged",),
-    "cadrumo_runtime.contracts.profile_worker": (
-        "ProfileWorkerContractRequest",
-        "ProfileWorkerSubmitRequest",
-        "ProfileWorkerOperationRequest",
-        "ProfileWorkerObserveRequest",
-        "ProfileWorkerProjectPageRequest",
+    DeferredModels("cadrumo_client.contracts.projection_pages", ("ProjectionPageRequest",)),
+    DeferredModels("cadrumo_client.contracts.session_events", ("OperationChanged",)),
+    DeferredModels(
+        "cadrumo_runtime.contracts.profile_worker",
+        (
+            "ProfileWorkerContractRequest",
+            "ProfileWorkerSubmitRequest",
+            "ProfileWorkerOperationRequest",
+            "ProfileWorkerObserveRequest",
+            "ProfileWorkerProjectPageRequest",
+        ),
     ),
-    "cadrumo_runtime.contracts.worker_authorization": (
-        "WorkerAuthorityChecked",
-        "WorkerRetirementBeat",
-        "WorkerAuthorizationAcknowledgement",
-        "WorkerAuthorizationPermit",
-        "WorkerAuthorizationRelease",
-        "WorkerAuthorizationReleased",
+    DeferredModels(
+        "cadrumo_runtime.contracts.worker_authorization",
+        (
+            "WorkerAuthorityChecked",
+            "WorkerRetirementBeat",
+            "WorkerAuthorizationAcknowledgement",
+            "WorkerAuthorizationPermit",
+            "WorkerAuthorizationRelease",
+            "WorkerAuthorizationReleased",
+        ),
     ),
-}
+)
 """Each defining module and the models in it the runtime builds relaying a first read."""
 
 
