@@ -13,11 +13,12 @@ from cadrumo.application.aggregation.source_mesh import CalculationSourceContext
 from cadrumo.application.invoices.source_resolver import M349_CLAVE_INFERRED_REASON
 from cadrumo.core.aggregation import IntracomOperationType
 from cadrumo.core.period import Period
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.temporal import select_revision
 from cadrumo.domain.calculations.registry.tests.registry_tree import bundled_registry_tree
 from cadrumo.domain.currency.service import ECB_RATE_SOURCE_ID
-from cadrumo.domain.invoices.models import Invoice
+from cadrumo.domain.invoices.errors import InvoiceValidationError
+from cadrumo.domain.invoices.models import Invoice, validate_invoice
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.schema import IvaCategory
 from cadrumo.domain.modelos.row_models import Modelo349OperadorRow
@@ -425,6 +426,7 @@ def test_m349_declarable_facts_are_reachable_on_the_canonical_path(
 
 def test_canonical_invoice_refuses_the_tax_id_country_mismatch_slim_permits(
     secure_profile: TestRuntimeProfile,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The mechanism by which canonical conserves M349 party identity.
 
@@ -442,19 +444,20 @@ def test_canonical_invoice_refuses_the_tax_id_country_mismatch_slim_permits(
     can disagree about who was invoiced -- on the axis where a disagreement is
     a mis-declared intra-community operator.
     """
-    from pydantic import ValidationError
+    mismatched = source_resolver_invoice(
+        bucket_id=secure_profile.bucket_id,
+        kind=InvoiceKind.RECEIVED,
+        invoice_number="IT-SERV-2026-002",
+        issued_at=date(2026, 3, 11),
+        counterparty_tax_id="B00015016",
+        counterparty_name="Servizi SRL",
+        counterparty_country="DE",
+        base_total=Decimal("3000.00"),
+        iva_category=IvaCategory("intra_community_service_acquisition_reverse_charge"),
+    )
 
     # Matched on the message, not merely on the exception type: the point is
-    # that the COUNTRY/TAX-ID coupling fired, not that some validator did.
-    with pytest.raises(ValidationError, match="DE"):
-        source_resolver_invoice(
-            bucket_id=secure_profile.bucket_id,
-            kind=InvoiceKind.RECEIVED,
-            invoice_number="IT-SERV-2026-002",
-            issued_at=date(2026, 3, 11),
-            counterparty_tax_id="B00015016",
-            counterparty_name="Servizi SRL",
-            counterparty_country="DE",
-            base_total=Decimal("3000.00"),
-            iva_category=IvaCategory("intra_community_service_acquisition_reverse_charge"),
-        )
+    # that the COUNTRY/TAX-ID coupling fired, not that some validator did. The
+    # coupling is a governed rule, so it fires where a record is admitted.
+    with pytest.raises(InvoiceValidationError, match="DE"):
+        validate_invoice(mismatched, authority=operation)
