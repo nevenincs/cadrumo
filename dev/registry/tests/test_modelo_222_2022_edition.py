@@ -20,7 +20,7 @@ from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.casilla_id import validated_casilla_id_map
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.formula_runtime import calculate_registry_snapshot
 from cadrumo.domain.calculations.registry.schema import FormulaDefinition, ModeloDefinition, ModeloRevision
 from cadrumo.domain.calculations.registry.schema_base import NUMERIC_CASILLA_DATA_TYPES
@@ -38,10 +38,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 _DESIGN = "aeat-dr-222-2019-2022"

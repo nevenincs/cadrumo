@@ -53,10 +53,10 @@ _YEAR = newest_authored_edition("100")
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _two_elements_without_claims() -> tuple[CalculationSourceDiagnostic, ...]:

@@ -71,7 +71,7 @@ import pytest
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ....core.aggregation import IntracomOperationType
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.errors import RegistryValidationError
 from ....domain.calculations.registry.iva_category_catalogue import resolve_iva_category_catalogue
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -91,10 +91,10 @@ _REFUSAL = "clave de operación"
 
 
 @pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
+def _authority_operation() -> Iterator[PinnedAuthorityOperation]:
     """Validate invoices under the generation-pinned authority production uses."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _payload(

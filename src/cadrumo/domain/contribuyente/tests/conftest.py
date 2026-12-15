@@ -6,11 +6,11 @@ from collections.abc import Iterator
 
 import pytest
 
-from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 
 
 @pytest.fixture(scope="module", autouse=True)
-def governed_fact_scope() -> Iterator[None]:
+def governed_fact_scope() -> Iterator[PinnedAuthorityOperation]:
     """Project registry tokens through one pinned authority generation per module."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation

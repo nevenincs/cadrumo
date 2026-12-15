@@ -47,10 +47,10 @@ secure_profile = bucket_scoped_runtime_profile_fixture(BUCKET_ID, autouse=False,
 
 
 @pytest.fixture(autouse=True)
-def generation_pinned_authority() -> Iterator[None]:
+def generation_pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Run every test inside one generation-pinned authority operation."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def source_resolver(

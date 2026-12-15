@@ -494,10 +494,10 @@ def test_terminal_projector_binds_exact_success_and_refusal_receipts() -> None:
 
 
 @pytest.fixture
-def pinned_authority() -> Iterator[None]:
+def pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Build domain transactions under the same governed-fact lease as production."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _stored_row(

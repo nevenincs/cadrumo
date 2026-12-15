@@ -47,9 +47,9 @@ def schema() -> ProfileSchemaDefinition:
 
 
 @pytest.fixture(autouse=True)
-def _governed_facts_in_scope(operation: PinnedAuthorityOperation) -> Iterator[None]:
+def _governed_facts_in_scope(operation: PinnedAuthorityOperation) -> Iterator[PinnedAuthorityOperation]:
     with validating_governed_facts(operation):
-        yield
+        yield operation
 
 
 #: The taxpayer model facts a ready profile states: without them the calendar cannot

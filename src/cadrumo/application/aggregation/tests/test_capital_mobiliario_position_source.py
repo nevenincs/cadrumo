@@ -15,7 +15,7 @@ from decimal import Decimal
 
 import pytest
 
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.binding_targets import sole_bound_casilla
 from ....domain.calculations.registry.capital_mobiliario_position_bindings import (
     capital_mobiliario_position_bindings,
@@ -50,9 +50,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _notes(resolution: CalculationSourceResolution) -> dict[str, set[CalculationNoteSentence]]:

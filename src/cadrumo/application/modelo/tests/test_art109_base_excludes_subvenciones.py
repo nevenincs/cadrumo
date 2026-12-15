@@ -30,7 +30,7 @@ import pytest
 from ....core.concepto_ingreso import ConceptoIngreso
 from ....core.period import Period
 from ....core.tipos_actividad import TipoActividad
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.facts.payloads import EntitySetFactPayload
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
@@ -60,10 +60,10 @@ _IN_WINDOW = datetime(_YEAR, 2, 10, 12, 0, tzinfo=UTC).date()
 
 
 @pytest.fixture(autouse=True)
-def _generation_pinned_authority() -> Iterator[None]:
+def _generation_pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Run every test inside one generation-pinned authority operation."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _activity_irpf_category() -> str:

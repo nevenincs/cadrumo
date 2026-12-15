@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from .....domain.calculations.registry.authority import bundled_indexed_authority
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .....domain.transactions.errors import StoredTransactionDriftError
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from .....domain.transactions.repository import transaction_object_key
@@ -36,9 +36,9 @@ _BUCKET_ID = "17171717-1717-4171-8171-171717171717"
 
 
 @pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _authority_operation() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _shape(transaction: Transaction) -> tuple[str, str, frozenset[str]]:

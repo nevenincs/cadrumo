@@ -41,7 +41,7 @@ import pytest
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
 from ....core.period import Period
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
 )
@@ -88,10 +88,10 @@ _CASILLA_MODIFICACION_RECARGO = "iva.modificacion-recargo"
 
 
 @pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
+def _authority_operation() -> Iterator[PinnedAuthorityOperation]:
     """Screen invoices under the generation-pinned authority production uses."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _line(base: Decimal, cuota: Decimal) -> InvoiceLine:

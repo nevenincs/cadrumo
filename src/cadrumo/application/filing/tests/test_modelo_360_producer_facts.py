@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterator
 import pytest
 from pydantic import ValidationError
 
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ..producer_snapshot_m360 import (
     M360AmbitoEstablecimiento,
     M360CausaPresentacion,
@@ -34,10 +34,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so a row reads its design's widths."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _solicitud(

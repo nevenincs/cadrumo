@@ -6,7 +6,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.iva_regime_vocabulary import require_iva_regime
 from ....domain.deadlines.models import TaxpayerProfile
 from ..action_errors import ModeloProfileReadinessError
@@ -19,10 +19,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
 @pytest.fixture(autouse=True)
-def _generation_pinned_authority() -> Iterator[None]:
+def _generation_pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Run every test inside one generation-pinned authority operation."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def test_a_profile_projection_without_an_iva_block_blocks_m303_scope_resolution() -> None:

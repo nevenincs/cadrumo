@@ -56,9 +56,9 @@ _QUESTIONS: Final = (
 
 
 @pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _authority_operation() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _suggested(found: tuple[PaymentSuggestion, ...], names: Mapping[str, str]) -> list[tuple[str, str]]:

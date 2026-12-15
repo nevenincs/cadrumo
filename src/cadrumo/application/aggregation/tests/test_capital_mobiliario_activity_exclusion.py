@@ -47,9 +47,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _business(row: Transaction, *, linked: bool) -> Transaction:

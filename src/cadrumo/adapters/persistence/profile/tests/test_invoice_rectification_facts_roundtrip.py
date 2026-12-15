@@ -36,7 +36,7 @@ import pytest
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from .....core.classification.policies import SensitivityClass
-from .....domain.calculations.registry.authority import bundled_indexed_authority
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .....domain.calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
 )
@@ -70,10 +70,10 @@ _RECTIFICATION_KEYS = (
 
 
 @pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
+def _authority_operation() -> Iterator[PinnedAuthorityOperation]:
     """Build and decode invoices under the generation-pinned authority production uses."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _served_tokens() -> tuple[str, str, str]:

@@ -66,9 +66,9 @@ class _FilingNames:
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _resolver(filing_names: _FilingNames | None) -> WithholdingSourceResolver:

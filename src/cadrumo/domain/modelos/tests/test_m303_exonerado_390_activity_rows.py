@@ -11,6 +11,7 @@ from pydantic import ValidationError
 from ....core.casilla_id import validated_casilla_id
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...filing_evidence import FilingEvidenceReference
 from ..calculation_revision_m303_evidence import (
     M303Exonerado390ActivityRowEvidence,
@@ -23,10 +24,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _reference() -> FilingEvidenceReference:

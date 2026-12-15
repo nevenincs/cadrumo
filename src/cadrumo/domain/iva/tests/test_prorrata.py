@@ -28,7 +28,7 @@ from pydantic import ValidationError
 
 from ....core.directory_scan import scan_directory
 from ....core.filing_year import FOUR_DIGIT_YEAR_FIRST, FOUR_DIGIT_YEAR_LAST
-from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...calculations.registry.schema_base import ThresholdComparison
 from ...calculations.registry.tests.published_authority import PublishedGovernedFactSource
 from ..errors import ProrrataInputError
@@ -52,9 +52,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
 @pytest.fixture(scope="module", autouse=True)
-def _registry_authority_scope() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _registry_authority_scope() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 #: An explicit resolved margin. These tests exercise the PREDICATE and the

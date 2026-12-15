@@ -8,6 +8,7 @@ from datetime import date
 import pytest
 
 from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ..family_profile import RentaFamilyProfile
 from ..family_types import RentaAscendantProfile, RentaDescendantProfile
@@ -18,10 +19,10 @@ EXERCISE = filing_year_envelope().horizon
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def test_renta_family_profile_round_trips_descendants_and_ascendants() -> None:

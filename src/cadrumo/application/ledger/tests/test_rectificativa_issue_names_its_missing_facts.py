@@ -31,7 +31,7 @@ import pytest
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import normalise_supported_language, output_language, tr
 from ....core.period import Period
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
 )
@@ -73,10 +73,10 @@ def _amount_words(amount: Decimal) -> str:
 
 
 @pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
+def _authority_operation() -> Iterator[PinnedAuthorityOperation]:
     """Screen invoices under the generation-pinned authority production uses."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _period() -> Period:

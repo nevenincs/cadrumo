@@ -38,7 +38,11 @@ from cadrumo.application.filing.runtime import ModeloOperatorProfile, schema_pro
 from cadrumo.core.export_layout_format import ExportLayoutFormat
 from cadrumo.core.period import Period
 from cadrumo.core.resources.bundled_data import bundled_path
-from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import (
+    PinnedAuthorityOperation,
+    ValidatedRegistryAuthority,
+    bundled_indexed_authority,
+)
 from cadrumo.domain.calculations.registry.export_parse import parse_export_payload
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
@@ -71,10 +75,10 @@ assert _LAYOUT_REVISIONS, "the registry authors no Modelo 200 revision with a fi
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _fixed_width_layout(revision: ModeloRevision) -> ExportLayoutDefinition:

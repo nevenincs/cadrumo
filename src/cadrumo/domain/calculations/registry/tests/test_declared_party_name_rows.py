@@ -54,9 +54,9 @@ _PRINTED = "NOMBRE IMPRESO EN LA FACTURA SL"
 
 
 @pytest.fixture(autouse=True)
-def _generation_pinned_authority() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _generation_pinned_authority() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _name_field(revision: ModeloRevision, binding_id: str) -> ExportFieldDefinition:

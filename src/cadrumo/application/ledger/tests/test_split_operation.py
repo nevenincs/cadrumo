@@ -48,10 +48,10 @@ _OTHER_PROFILE = UUID("6bb00000-0000-4000-8000-0000000000bb")
 
 
 @pytest.fixture(autouse=True)
-def _generation_pinned_authority() -> Iterator[None]:
+def _generation_pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Build domain transactions under the same governed-fact lease as production."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _request(*, profile_id: UUID = _PROFILE) -> operation.LedgerSplitRequest:

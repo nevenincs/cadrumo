@@ -11,7 +11,7 @@ import pydantic
 import pytest
 
 from ....core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
-from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...calculations.registry.ledger_iva_bindings import IvaLedgerObservation
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ...iva.deduction_facts import IvaDeductionClassificationProvenance
@@ -39,9 +39,9 @@ _MID = _ACQ + 2
 
 
 @pytest.fixture(scope="module", autouse=True)
-def _governed_fact_scope() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _governed_fact_scope() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _record(identifier: str = "bi-2022-furgoneta", **overrides: object) -> BienInversionIvaRecord:

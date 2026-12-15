@@ -12,7 +12,7 @@ from typing import Any, override
 import pytest
 from sqlalchemy import update
 
-from .....domain.calculations.registry.authority import bundled_indexed_authority
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .....domain.transactions import models as transaction_models
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
 from .....domain.transactions.errors import LedgerStorageError, StoredTransactionDriftError
@@ -33,10 +33,10 @@ _BUCKET_ID = "34343434-3434-4343-8343-343434343434"
 
 
 @pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
+def _authority_operation() -> Iterator[PinnedAuthorityOperation]:
     """Transactions resolve their IVA vocabulary inside a caller-held operation."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _transaction(provider_id: str) -> Transaction:

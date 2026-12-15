@@ -30,9 +30,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
 @pytest.fixture(autouse=True)
-def _authority_scope(operation: PinnedAuthorityOperation) -> Iterator[None]:
+def _authority_scope(operation: PinnedAuthorityOperation) -> Iterator[PinnedAuthorityOperation]:
     with validating_governed_facts(operation):
-        yield
+        yield operation
 
 
 def test_the_axis_carries_exactly_the_two_members_the_rate_table_can_consume(

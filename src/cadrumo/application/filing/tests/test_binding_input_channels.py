@@ -39,10 +39,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
 @pytest.fixture(autouse=True)
-def _authority_scope(operation: PinnedAuthorityOperation) -> Iterator[None]:
+def _authority_scope(operation: PinnedAuthorityOperation) -> Iterator[PinnedAuthorityOperation]:
     """Exercise NIF coercion under the same pinned fact scope as the filing door."""
     with validating_governed_facts(operation):
-        yield
+        yield operation
 
 
 def _binding(data_type: str | None = None, row_field: str | None = None) -> BindingDefinition:

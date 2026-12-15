@@ -25,7 +25,7 @@ from datetime import date
 import pytest
 
 from cadrumo.core.resources.bundled_data import bundled_path
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.iva_category_catalogue import resolve_iva_category_catalogue
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.iva.schema import IvaCategory
@@ -54,9 +54,9 @@ with bundled_indexed_authority().operation() as _module_operation:
 
 
 @pytest.fixture(scope="module", autouse=True)
-def _citation_authority_scope() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _citation_authority_scope() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 # Words the statute itself uses for each limb. The check below reads the bundled

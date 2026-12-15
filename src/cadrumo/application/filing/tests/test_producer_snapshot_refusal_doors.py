@@ -15,7 +15,7 @@ from ....core.errors.error_codes import resolve_error_message
 from ....core.modelo import Modelo
 from ....core.operator_action_enums import NoRecoveryOutcome
 from ....core.result_disposition import ResultDisposition
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.deadlines.models import RefundAccount
 from ...cli_exception_preconditions import nested_terminal_precondition_verdict
 from ..producer_snapshot import (
@@ -40,9 +40,9 @@ _LOCALES = ("es", "ca", "en", "hu")
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _build_303(

@@ -76,7 +76,7 @@ def committed_published_authority() -> RunPublishedAuthority:
 
 
 @pytest.fixture
-def governed_fact_scope(_worker_compiled_authority: ValidatedRegistryAuthority) -> Iterator[None]:
+def governed_fact_scope(_worker_compiled_authority: ValidatedRegistryAuthority) -> Iterator[ValidatedRegistryAuthority]:
     """Resolve registry tokens in one requesting test against the compiled authored facts.
 
     Governed-fact resolvers refuse to run without an explicit authority scope.
@@ -86,7 +86,7 @@ def governed_fact_scope(_worker_compiled_authority: ValidatedRegistryAuthority) 
     from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 
     with validating_governed_facts(_worker_compiled_authority):
-        yield
+        yield _worker_compiled_authority
 
 
 @pytest.fixture(scope="session")

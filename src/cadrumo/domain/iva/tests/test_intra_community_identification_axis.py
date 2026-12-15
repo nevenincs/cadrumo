@@ -74,9 +74,9 @@ def operation() -> Iterator[PinnedAuthorityOperation]:
 
 
 @pytest.fixture(scope="module", autouse=True)
-def _registry_authority_scope() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _registry_authority_scope() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 _DATE = date(2025, 6, 15)

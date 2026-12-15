@@ -29,9 +29,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
 @pytest.fixture(autouse=True)
-def _governed_facts_in_scope(operation: PinnedAuthorityOperation) -> Iterator[None]:
+def _governed_facts_in_scope(operation: PinnedAuthorityOperation) -> Iterator[PinnedAuthorityOperation]:
     with validating_governed_facts(operation):
-        yield
+        yield operation
 
 
 _BASE_VALUES: dict[str, str] = {

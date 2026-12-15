@@ -32,7 +32,7 @@ from cadrumo.domain.categories.spending_category import SpendingCategory
 
 from ....core.i18n.translatable import Translatable as tr
 from ....tests.aeat_literal_fixtures import RENTA_DEDUCIBILIDAD_CITATION_URL_FIXTURE
-from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...categories.profile import CategoryProfile
 from ...categories.proportionality import (
     CategoryCitation,
@@ -81,9 +81,9 @@ _PROFILE_DATE = date(2025, 12, 31)
 
 
 @pytest.fixture(scope="module", autouse=True)
-def _governed_fact_scope() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _governed_fact_scope() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 @pytest.fixture(scope="module")

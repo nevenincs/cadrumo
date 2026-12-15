@@ -22,7 +22,7 @@ from decimal import Decimal
 
 import pytest
 
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.modelos.calculation_revision import derive_calculation_revision_id
 from ....domain.modelos.row_models import Modelo232VinculadaRow, ModeloDetailRow
@@ -42,10 +42,10 @@ with bundled_indexed_authority().operation():
 
 
 @pytest.fixture(autouse=True)
-def _generation_pinned_authority() -> Iterator[None]:
+def _generation_pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Run every test inside one generation-pinned authority operation."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _revision_id(*, detail_rows: Sequence[ModeloDetailRow] | None = None) -> str:

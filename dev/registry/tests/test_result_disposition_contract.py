@@ -23,9 +23,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
 @pytest.fixture(autouse=True)
-def _pinned_generation() -> Iterator[None]:
+def _pinned_generation() -> Iterator[PinnedAuthorityOperation]:
     with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
-        yield
+        yield operation
 
 
 _ANY_PERIOD = Period.from_year_and_code(filing_year_envelope().horizon, "1T")

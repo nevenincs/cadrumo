@@ -49,10 +49,10 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_persistence_adapter]
 
 
 @pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
+def _authority_operation() -> Iterator[PinnedAuthorityOperation]:
     """Build and read invoices under the generation-pinned authority production uses."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 _BUCKET_ID = "20202020-2020-4202-8202-202020202020"

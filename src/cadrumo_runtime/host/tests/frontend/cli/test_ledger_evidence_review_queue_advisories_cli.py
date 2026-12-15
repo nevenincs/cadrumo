@@ -160,7 +160,7 @@ def _clean_draft(*, legends: tuple[RegimeLegend, ...], operation: PinnedAuthorit
 
 
 @pytest.fixture
-def seeded_queue(tmp_path: Path) -> Iterator[None]:
+def seeded_queue(tmp_path: Path) -> Iterator[PinnedAuthorityOperation]:
     """A live bucket carrying one draft per advisory kind plus one carrying none."""
     with open_ledger_ux_session(tmp_path), bundled_indexed_authority().operation() as operation:
         bucket_id = resolve_active_bucket_id()
@@ -180,7 +180,7 @@ def seeded_queue(tmp_path: Path) -> Iterator[None]:
                 extractor="text_layer",
                 settings=settings,
             )
-        yield
+        yield operation
 
 
 def _listed(*args: str) -> dict[str, object]:

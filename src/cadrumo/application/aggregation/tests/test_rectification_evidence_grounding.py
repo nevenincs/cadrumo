@@ -64,10 +64,10 @@ _NO_MOVEMENTS = TransactionCatalogue.from_transactions(())
 
 
 @pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
+def _authority_operation() -> Iterator[PinnedAuthorityOperation]:
     """Read invoices under the generation-pinned authority production uses."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _invoice(**overrides: Any) -> Invoice:

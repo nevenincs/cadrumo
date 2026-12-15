@@ -80,6 +80,7 @@ from cadrumo.domain.renta.actividad_asset.schedule import (
     schedule_charge,
 )
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .ledger_support import MemoryLedger, acquisition_transaction
 from .register_support import MemoryRepository, memory_register_authority
 
@@ -87,10 +88,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 ACQUISITION = acquisition_transaction()

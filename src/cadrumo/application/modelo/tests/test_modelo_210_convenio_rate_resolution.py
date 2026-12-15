@@ -29,6 +29,7 @@ from decimal import Decimal
 
 import pytest
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .m210_snapshot_fixture import m210_snapshot
 
 __all__ = ["m210_snapshot"]
@@ -68,10 +69,10 @@ _DEVENGO_DATE = date(2025, 12, 31)
 
 
 @pytest.fixture(autouse=True)
-def _generation_pinned_authority() -> Iterator[None]:
+def _generation_pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Run every test inside one generation-pinned authority operation."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _iva_regime() -> IVARegime:

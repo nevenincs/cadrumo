@@ -36,7 +36,7 @@ import pytest
 
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
-from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
 )
@@ -58,10 +58,10 @@ _RATE_10 = IvaRate.from_registry("RATE_10")
 
 
 @pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
+def _authority_operation() -> Iterator[PinnedAuthorityOperation]:
     """Derive under the generation-pinned authority production uses."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _line(*, base: Decimal, cuota: Decimal, rate: IvaRate = _RATE_21) -> InvoiceLine:

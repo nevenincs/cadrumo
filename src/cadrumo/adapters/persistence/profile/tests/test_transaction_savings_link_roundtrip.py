@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from .....domain.calculations.registry.authority import bundled_indexed_authority
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .....domain.transactions.models import TransactionCatalogue
 from .....domain.transactions.tests.savings_link_rows import savings_row
 from ...storage.tests.secure_sql import isolated_runtime_profile
@@ -19,9 +19,9 @@ _BUCKET_ID = "18181818-1818-4181-8181-181818181818"
 
 
 @pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _authority_operation() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def test_savings_links_round_trip_through_the_store(tmp_path: Path) -> None:

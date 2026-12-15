@@ -15,7 +15,7 @@ from uuid import UUID
 import pytest
 
 from ....core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.models import Transaction
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
@@ -34,10 +34,10 @@ _EVENT_ID = "e" * 64
 
 
 @pytest.fixture
-def pinned_authority() -> Iterator[None]:
+def pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Build domain transactions under the same governed-fact lease as production."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _row(state: TransactionLifecycleState) -> Transaction:

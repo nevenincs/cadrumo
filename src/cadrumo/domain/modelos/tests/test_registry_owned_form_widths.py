@@ -10,7 +10,7 @@ import pytest
 from pydantic import ValidationError
 
 from ....core.errors.hierarchy import CoreValidationError
-from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ..m156_rows import Modelo156AfiliadoRow, Modelo156MonthlyContribution, create_modelo156_afiliado_row
 from ..row_models import Modelo232VinculadaRow, create_modelo232_vinculada_row
@@ -19,9 +19,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _vinculada(**codes: str) -> Modelo232VinculadaRow:

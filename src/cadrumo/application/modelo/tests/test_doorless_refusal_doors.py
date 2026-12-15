@@ -19,7 +19,7 @@ from pydantic import ValidationError
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.operations import profile_operation_subject
 from ....core.operator_action_enums import ActionArgumentStatus, NoRecoveryOutcome
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.casilla_membership import (
     casilla_noncanonical_reference_tokens,
     declared_casilla_ids,
@@ -62,10 +62,10 @@ _YEAR = filing_year_envelope().horizon
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _verdict(error: BaseException) -> PreconditionVerdict:

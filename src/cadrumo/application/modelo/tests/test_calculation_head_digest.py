@@ -20,7 +20,7 @@ from ....core.hashing import (
     sha256_hex,
 )
 from ....core.period import Period
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.modelos.calculation_revision import (
@@ -41,9 +41,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
 @pytest.fixture(autouse=True)
-def _governed_fact_scope() -> Iterator[None]:
+def _governed_fact_scope() -> Iterator[PinnedAuthorityOperation]:
     with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
-        yield
+        yield operation
 
 
 class _CustomHead(CalculationRevision):

@@ -90,9 +90,9 @@ COMPONENT_CATALOGUE, CATEGORY_CATALOGUE, _CUOTA_LESS_CATEGORIES = _registry_cata
 
 
 @pytest.fixture(scope="module", autouse=True)
-def _component_authority_scope() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _component_authority_scope() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _category_id(category: IvaCategory) -> str:

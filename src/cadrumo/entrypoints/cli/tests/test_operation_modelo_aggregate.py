@@ -43,7 +43,7 @@ from ....core.hashing import content_hash_hex
 from ....core.json_contract import Notice, NoticeSeverity
 from ....core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ....core.period import Period
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .. import modelo_aggregate_commands as aggregate_cli
 from .. import operation_modelo_aggregate as bridge
 from ..modelo_query_results import ModeloAggregateResult
@@ -52,10 +52,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 _PROFILE = UUID("35353535-3535-4353-8353-353535353535")

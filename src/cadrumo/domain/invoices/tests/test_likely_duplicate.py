@@ -11,7 +11,7 @@ from typing import Final, cast
 
 import pytest
 
-from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...iva.schema import InvoiceKind
 from ..duplicates import LikelyDuplicate, likely_duplicate_invoice
 from .duplicate_recording_support import recorded_duplicate_answer, stored_invoice
@@ -39,9 +39,9 @@ _EXPECTED: Final[dict[str, tuple[str | None, str | None]]] = {
 
 
 @pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _authority_operation() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def test_the_committed_questions_are_the_ones_the_expectations_state() -> None:

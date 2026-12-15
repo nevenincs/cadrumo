@@ -38,9 +38,9 @@ _NATURAL_PERSON = {
 
 
 @pytest.fixture(autouse=True)
-def _authority_scope(operation: PinnedAuthorityOperation) -> Iterator[None]:
+def _authority_scope(operation: PinnedAuthorityOperation) -> Iterator[PinnedAuthorityOperation]:
     with validating_governed_facts(operation):
-        yield
+        yield operation
 
 
 def _refusal(values: dict[str, str]) -> ProfileFactUnreadableError:

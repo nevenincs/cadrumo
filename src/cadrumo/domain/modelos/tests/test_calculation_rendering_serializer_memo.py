@@ -13,7 +13,7 @@ from pydantic_core import SchemaSerializer
 
 from ....core.hashing import content_hash_hex
 from ....core.models import STRICT_FROZEN_CONFIG
-from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...calculations.registry.governed_fact_scope import validating_governed_facts
 from ...calculations.registry.schema import MODELO_REVISION_IDS_CONTEXT, RegistrySnapshot
 from .. import calculation_revision_rendering as rendering
@@ -23,9 +23,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
 @pytest.fixture(autouse=True)
-def _governed_fact_scope() -> Iterator[None]:
+def _governed_fact_scope() -> Iterator[PinnedAuthorityOperation]:
     with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
-        yield
+        yield operation
 
 
 def _cold_memos(monkeypatch: pytest.MonkeyPatch) -> None:

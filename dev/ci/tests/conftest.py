@@ -11,7 +11,7 @@ from cadrumo.domain.calculations.registry.governed_fact_scope import validating_
 
 
 @pytest.fixture
-def governed_fact_scope(operation: PinnedAuthorityOperation) -> Iterator[None]:
+def governed_fact_scope(operation: PinnedAuthorityOperation) -> Iterator[PinnedAuthorityOperation]:
     """Resolve registry-validated values in one requesting test against the published lease."""
     with validating_governed_facts(operation):
-        yield
+        yield operation

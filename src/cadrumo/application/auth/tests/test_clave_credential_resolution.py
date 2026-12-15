@@ -75,7 +75,7 @@ def _profile_fact_operation() -> Iterator[PinnedAuthorityOperation]:
 def _bind_profile_facts(
     monkeypatch: pytest.MonkeyPatch,
     _profile_fact_operation: PinnedAuthorityOperation,
-) -> Iterator[None]:
+) -> Iterator[PinnedAuthorityOperation]:
     """Inject one explicit application-owned profile-facts capability per test."""
 
     global _ACTIVE_PROFILE_FACTS
@@ -86,7 +86,7 @@ def _bind_profile_facts(
         lambda **_: _ACTIVE_PROFILE_FACTS,
     )
     with validating_governed_facts(_profile_fact_operation):
-        yield
+        yield _profile_fact_operation
 
 
 @pytest.mark.parametrize(

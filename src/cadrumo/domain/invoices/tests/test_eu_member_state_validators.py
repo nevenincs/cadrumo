@@ -25,9 +25,9 @@ _ON = date(_ENVELOPE_YEAR, 6, 15)
 
 
 @pytest.fixture(autouse=True)
-def _authority_scope(operation: PinnedAuthorityOperation) -> Iterator[None]:
+def _authority_scope(operation: PinnedAuthorityOperation) -> Iterator[PinnedAuthorityOperation]:
     with validating_governed_facts(operation):
-        yield
+        yield operation
 
 
 def test_eu_member_state_codes_match_substrate_catalogue_27_states(

@@ -21,7 +21,7 @@ from .....core.aggregation import RetencionClave
 from ....filing.declared_party_name import DeclaredPartyFilingName, DeclaredPartyKind
 from ....filing.declared_party_name_filing import DECLARED_PARTY_NAME_DOOR_ACTION_ID, PartyNameRefusals
 from ....filing.errors import FilingExportDeclaredPartyNameMissingError, FilingExportDeclaredPartyNameTooWideError
-from ..authority import bundled_indexed_authority
+from ..authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ..party_name_composition import PartyNameComponent
 from ..schema import ModeloRevision
 from ..schema_exports import ExportFieldDefinition
@@ -49,9 +49,9 @@ _NATURAL = DeclaredPartyFilingName(
 
 
 @pytest.fixture(autouse=True)
-def _generation_pinned_authority() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _generation_pinned_authority() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _exercise(revision: ModeloRevision) -> int:
