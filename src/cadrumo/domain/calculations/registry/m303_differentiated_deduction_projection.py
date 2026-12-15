@@ -22,6 +22,7 @@ from ...bienes_inversion.register import RegistroRegularizacionResult
 from ...prorrata_register.register import ProrrataRegister
 from .errors import RegistryValidationError
 from .form_codes import exceeds_form_bound, resolve_form_codes
+from .governed_fact_scope import GovernedFactSource
 from .iva_deduction_catalogue import is_iva_deduction_kind, iva_deduction_fact_kinds
 from .prorrata_register_catalogue import regime_apportions_deduction
 
@@ -86,10 +87,11 @@ def project_m303_differentiated_deduction_rows(
     ejercicio: int,
     contributions: Iterable[IvaDifferentiatedDeductionContributionProtocol],
     regularisation_result: RegistroRegularizacionResult | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[M303DifferentiatedDeductionRowProjection, ...]:
     """Project the two canonical sector rows, refusing every incomplete authority."""
-    endpoints = _endpoint_matrix(projection_refs)
-    sector_ids = _sector_ids(register)
+    endpoints = _endpoint_matrix(projection_refs, authority=authority)
+    sector_ids = _sector_ids(register, authority=authority)
     if not sector_ids:
         return ()
     apportioned = tuple(contributions)
@@ -108,16 +110,17 @@ def project_m303_differentiated_deduction_rows(
             apportioned=apportioned,
             regularisations=regularisations,
             endpoints=endpoints[slot],
+            authority=authority,
         )
         for slot, sector_id in enumerate(sector_ids, 1)
     )
 
 
-def _sector_ids(register: ProrrataRegister) -> tuple[str, ...]:
+def _sector_ids(register: ProrrataRegister, *, authority: GovernedFactSource) -> tuple[str, ...]:
     definitions = register.sector_definitions
     if not definitions:
         return ()
-    row_slots = int(resolve_form_codes("form-row-codes").code("m303.differentiated.row_slots"))
+    row_slots = int(resolve_form_codes("form-row-codes", authority=authority).code("m303.differentiated.row_slots"))
     if len(definitions) != row_slots:
         raise RegistryValidationError(f"modelo 303 differentiated deductions require exactly {row_slots} sectors")
     return tuple(item.sector_id for item in definitions)
@@ -217,6 +220,7 @@ def _project_sector_row(
         M303DifferentiatedDeductionProjectionField,
         M303DifferentiatedDeductionProjectionRef,
     ],
+    authority: GovernedFactSource,
 ) -> M303DifferentiatedDeductionRowProjection:
     entry = register.entry_for(ejercicio, sector_id=sector_id)
     if entry is None or entry.interrupted or not regime_apportions_deduction(entry.regime):
@@ -228,6 +232,7 @@ def _project_sector_row(
         apportioned,
         regularisations,
         effective_date=date(ejercicio, 12, 31),
+        authority=authority,
     )
     return M303DifferentiatedDeductionRowProjection(
         slot=slot,
@@ -246,10 +251,11 @@ def _sector_amounts(
     regularisations: tuple[_RegularisationContributionProtocol, ...],
     *,
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> tuple[Decimal, ...]:
     amounts: list[Decimal] = []
     total = Decimal("0")
-    for kind in iva_deduction_fact_kinds(effective_date=effective_date):
+    for kind in iva_deduction_fact_kinds(effective_date=effective_date, authority=authority):
         selected = tuple(
             item for item in contributions if item.sector_id == sector_id and item.deduction_fact_kind == kind
         )
@@ -266,7 +272,7 @@ def _sector_amounts(
 
 
 def _endpoint_matrix(
-    refs: tuple[M303DifferentiatedDeductionProjectionRef, ...],
+    refs: tuple[M303DifferentiatedDeductionProjectionRef, ...], *, authority: GovernedFactSource
 ) -> dict[int, dict[M303DifferentiatedDeductionProjectionField, M303DifferentiatedDeductionProjectionRef]]:
     resolved: dict[
         int,
@@ -281,7 +287,7 @@ def _endpoint_matrix(
                 f"duplicate differentiated deduction projection reference {ref.slot}/{ref.field.value}",
             )
         resolved[ref.slot][ref.field] = ref
-    row_slots = int(resolve_form_codes("form-row-codes").code("m303.differentiated.row_slots"))
+    row_slots = int(resolve_form_codes("form-row-codes", authority=authority).code("m303.differentiated.row_slots"))
     expected = {slot: set(_FIELDS) for slot in range(1, row_slots + 1)}
     if {slot: set(fields) for slot, fields in resolved.items()} != expected:
         raise RegistryValidationError(

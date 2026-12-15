@@ -248,6 +248,7 @@ def project_filing_record(
             record=record,
             refs=refs,
             facts=facts,
+            authority=authority,
         )
     if ref_types == {M303ProrrataActivityProjectionRef}:
         return _project_prorrata_record(
@@ -256,6 +257,7 @@ def project_filing_record(
             record=record,
             refs=refs,
             facts=facts,
+            authority=authority,
         )
     if ref_types == {M303DifferentiatedDeductionProjectionRef}:
         return _project_differentiated_record(
@@ -264,6 +266,7 @@ def project_filing_record(
             record=record,
             refs=refs,
             facts=facts,
+            authority=authority,
         )
     if ref_types.issubset(
         {
@@ -303,6 +306,7 @@ def _project_prorrata_and_differentiated_record(
     record: ExportRecordDefinition,
     refs: tuple[FilingProjectionRef, ...],
     facts: M303FilingFacts,
+    authority: GovernedFactSource,
 ) -> tuple[tuple[FilingRecordRenderContext, ...], tuple[FilingProjectionValue, ...]]:
     """Compose the two independent DP30305 value families into its one occurrence.
 
@@ -317,6 +321,7 @@ def _project_prorrata_and_differentiated_record(
         record=record,
         refs=refs,
         facts=facts,
+        authority=authority,
     )
     differentiated_contexts, differentiated_values = _project_differentiated_record(
         registry_snapshot=registry_snapshot,
@@ -324,6 +329,7 @@ def _project_prorrata_and_differentiated_record(
         record=record,
         refs=refs,
         facts=facts,
+        authority=authority,
     )
     contexts = _compose_single_occurrence_contexts(
         record=record,
@@ -388,12 +394,14 @@ def _project_prorrata_record(
     record: ExportRecordDefinition,
     refs: tuple[FilingProjectionRef, ...],
     facts: M303FilingFacts,
+    authority: GovernedFactSource,
 ) -> tuple[tuple[FilingRecordRenderContext, ...], tuple[FilingProjectionValue, ...]]:
     _require_nonrepeated_projection_record(record)
     projected = project_m303_prorrata_activity_rows(
         projection_refs=tuple(ref for ref in refs if isinstance(ref, M303ProrrataActivityProjectionRef)),
         register=facts.prorrata_register,
         ejercicio=facts.period.filing_year,
+        authority=authority,
     )
     fields = tuple(endpoint for row in projected for endpoint in row.endpoints)
     return _single_occurrence_projection(registry_snapshot, layout, record, fields)
@@ -406,6 +414,7 @@ def _project_differentiated_record(
     record: ExportRecordDefinition,
     refs: tuple[FilingProjectionRef, ...],
     facts: M303FilingFacts,
+    authority: GovernedFactSource,
 ) -> tuple[tuple[FilingRecordRenderContext, ...], tuple[FilingProjectionValue, ...]]:
     _require_nonrepeated_projection_record(record)
     projected = project_m303_differentiated_deduction_rows(
@@ -414,6 +423,7 @@ def _project_differentiated_record(
         ejercicio=facts.period.filing_year,
         contributions=facts.differentiated_contributions,
         regularisation_result=facts.regularisation_result,
+        authority=authority,
     )
     fields = tuple(endpoint for row in projected for endpoint in row.endpoints)
     return _single_occurrence_projection(registry_snapshot, layout, record, fields)

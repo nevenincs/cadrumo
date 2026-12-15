@@ -22,6 +22,7 @@ from ....core.models import STRICT_FROZEN_CONFIG
 from ...prorrata_register.register import ProrrataActivityRow, ProrrataRegister
 from .errors import RegistryValidationError
 from .form_codes import exceeds_form_bound, resolve_form_codes
+from .governed_fact_scope import GovernedFactSource
 
 _FIELDS = frozenset(M303ProrrataActivityProjectionField)
 
@@ -67,6 +68,7 @@ def project_m303_prorrata_activity_rows(
     projection_refs: tuple[M303ProrrataActivityProjectionRef, ...],
     register: ProrrataRegister,
     ejercicio: int,
+    authority: GovernedFactSource,
 ) -> tuple[M303ProrrataActivityRowProjection, ...]:
     """Project an applicable register's five row children into a revision's endpoints.
 
@@ -77,16 +79,16 @@ def project_m303_prorrata_activity_rows(
     """
     if not register.requires_activity_rows_for(ejercicio):
         if projection_refs:
-            _validate_projection_refs(projection_refs)
+            _validate_projection_refs(projection_refs, authority=authority)
         return ()
     if not register.activity_rows_complete_for(ejercicio):
         raise RegistryValidationError.for_prorrata_activity_rows_incomplete(ejercicio=ejercicio)
-    refs = _validate_projection_refs(projection_refs)
+    refs = _validate_projection_refs(projection_refs, authority=authority)
     return tuple(_project_row(row, refs=refs[row.slot]) for row in register.activity_rows_for_ejercicio(ejercicio))
 
 
 def _validate_projection_refs(
-    refs: tuple[M303ProrrataActivityProjectionRef, ...],
+    refs: tuple[M303ProrrataActivityProjectionRef, ...], *, authority: GovernedFactSource
 ) -> dict[int, dict[M303ProrrataActivityProjectionField, M303ProrrataActivityProjectionRef]]:
     resolved: dict[int, dict[M303ProrrataActivityProjectionField, M303ProrrataActivityProjectionRef]] = {}
     casilla_ids = tuple(ref.casilla_id for ref in refs)
@@ -99,7 +101,7 @@ def _validate_projection_refs(
                 f"m303 prorrata projection has duplicate reference for slot {ref.slot} field {ref.field.value!r}",
             )
         by_field[ref.field] = ref
-    activity_slots = int(resolve_form_codes("form-row-codes").code("m303.prorrata.activity_slots"))
+    activity_slots = int(resolve_form_codes("form-row-codes", authority=authority).code("m303.prorrata.activity_slots"))
     expected = {slot: set(_FIELDS) for slot in range(1, activity_slots + 1)}
     actual = {slot: set(by_field) for slot, by_field in resolved.items()}
     if actual != expected:
