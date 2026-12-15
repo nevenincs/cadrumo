@@ -1678,6 +1678,7 @@ desktop:
       attention: A naptár adatai figyelmet igényelnek
     observed: Bevallási előzmények és üzenetek
     open_tui: Megnyitás a munkaterületen
+    past: Múltbeli
     payment_cutoff: 'Beszedési megbízás eddig: {date}'
     refresh: Frissítés
     show_all: Összes megjelenítése
@@ -1934,8 +1935,20 @@ desktop:
     messages_attention: '{count} igényel figyelmet'
     modelo: Modelo {modelo}
     observed: '(utolsó beolvasás: {date})'
+    panes:
+      attention: Itt valami a figyelmedet igényli
+      filters: Szűrők
+      filters_resize: Szűrők átméretezése
+      label: A kezdőlap panelei
+      status: Állapot és üzenetek
+      status_resize: Az állapot és az üzenetek átméretezése
     refresh: Frissítés
     signed_out: Jelentkezz be a Kezdőlap megtekintéséhez.
+    tabs:
+      aeat_sync: AEAT-szinkronizálás
+      calendar: Naptár
+      label: A kezdőlap nézetei
+      past_filings: Korábbi bevallások
     title: Kezdőlap
     unworded: Még nincs leírás a te nyelveden.
   host:
@@ -5709,6 +5722,20 @@ desktop:
     restore: Elrendezés visszaállítása
   panel:
     label: Alsó panel
+  past_filings:
+    all_modelos: Minden modelo
+    all_years: Minden év
+    empty: Még nincs benyújtott nyilatkozat. Itt jelennek meg azok a nyilatkozatok,
+      amelyeket benyújtottként rögzítesz, vagy amelyeket az AEAT benyújtottként mutat.
+    empty_filtered: Ezekhez a szűrőkhöz nincs benyújtott nyilatkozat.
+    filters: Korábbi benyújtások szűrése
+    label: Korábbi benyújtások
+    match:
+      aeat_only: Csak az AEAT-nál
+      differing: Eltér a nyilvántartásodtól
+      local_only: Nem található az AEAT-nál
+      matched: Egyezik a nyilvántartásoddal
+    no_year: Nincs év
   profile:
     action:
       about: 'Tudnivalók: {field}'

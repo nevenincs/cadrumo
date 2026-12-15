@@ -1696,6 +1696,7 @@ desktop:
       attention: La informació del calendari necessita atenció
     observed: Historial de presentacions i missatges
     open_tui: Obre a l'espai de treball
+    past: Passades
     payment_cutoff: Domiciliació fins al {date}
     refresh: Actualitza
     show_all: Mostra-ho tot
@@ -1954,8 +1955,20 @@ desktop:
     messages_attention: '{count} requereixen atenció'
     modelo: Modelo {modelo}
     observed: (darrera lectura el {date})
+    panes:
+      attention: Alguna cosa d'aquí necessita la teva atenció
+      filters: Filtres
+      filters_resize: Canvia la mida dels filtres
+      label: Taulers de l'inici
+      status: Estat i missatges
+      status_resize: Canvia la mida de l'estat i els missatges
     refresh: Actualitza
     signed_out: Inicia la sessió per veure l'Inici.
+    tabs:
+      aeat_sync: Sincronització amb l'AEAT
+      calendar: Calendari
+      label: Vistes de l'inici
+      past_filings: Presentacions anteriors
     title: Inici
     unworded: Encara no hi ha descripció en el teu idioma.
   host:
@@ -5728,6 +5741,20 @@ desktop:
     restore: Restaura la disposició
   panel:
     label: Panell inferior
+  past_filings:
+    all_modelos: Tots els modelos
+    all_years: Tots els anys
+    empty: Encara no hi ha res presentat. Aquí apareixen les declaracions que registris
+      com a presentades o que l'AEAT mostri com a presentades.
+    empty_filtered: No hi ha declaracions presentades per a aquests filtres.
+    filters: Filtra les presentacions anteriors
+    label: Presentacions anteriors
+    match:
+      aeat_only: Només a l'AEAT
+      differing: Difereix del teu registre
+      local_only: No trobada a l'AEAT
+      matched: Coincideix amb el teu registre
+    no_year: Sense any
   profile:
     action:
       about: Informació sobre {field}

@@ -1703,6 +1703,7 @@ desktop:
       attention: La información del calendario necesita atención
     observed: Historial de presentaciones y mensajes
     open_tui: Abrir en el espacio de trabajo
+    past: Pasadas
     payment_cutoff: Domiciliación hasta el {date}
     refresh: Actualizar
     show_all: Mostrar todo
@@ -1961,8 +1962,20 @@ desktop:
     messages_attention: '{count} requieren atención'
     modelo: Modelo {modelo}
     observed: (última lectura el {date})
+    panes:
+      attention: Algo aquí necesita tu atención
+      filters: Filtros
+      filters_resize: Cambiar el tamaño de los filtros
+      label: Paneles del inicio
+      status: Estado y mensajes
+      status_resize: Cambiar el tamaño del estado y los mensajes
     refresh: Actualizar
     signed_out: Inicia sesión para ver el Inicio.
+    tabs:
+      aeat_sync: Sincronización con la AEAT
+      calendar: Calendario
+      label: Vistas del inicio
+      past_filings: Presentaciones anteriores
     title: Inicio
     unworded: Aún no hay descripción en tu idioma.
   host:
@@ -5733,6 +5746,20 @@ desktop:
     restore: Restaurar la disposición
   panel:
     label: Panel inferior
+  past_filings:
+    all_modelos: Todos los modelos
+    all_years: Todos los años
+    empty: Aún no hay nada presentado. Aquí aparecen las declaraciones que registres
+      como presentadas o que la AEAT muestre como presentadas.
+    empty_filtered: No hay declaraciones presentadas para estos filtros.
+    filters: Filtrar presentaciones anteriores
+    label: Presentaciones anteriores
+    match:
+      aeat_only: Solo en la AEAT
+      differing: Difiere de tu registro
+      local_only: No encontrada en la AEAT
+      matched: Coincide con tu registro
+    no_year: Sin año
   profile:
     action:
       about: Información sobre {field}

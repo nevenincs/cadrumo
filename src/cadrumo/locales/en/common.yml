@@ -1642,6 +1642,7 @@ desktop:
       attention: Calendar information needs attention
     observed: Filing history and messages
     open_tui: Open in workspace
+    past: Past
     payment_cutoff: Direct debit until {date}
     refresh: Refresh
     show_all: Show all
@@ -1889,8 +1890,20 @@ desktop:
     messages_attention: '{count} requiring attention'
     modelo: Modelo {modelo}
     observed: (last observed {date})
+    panes:
+      attention: Something here needs your attention
+      filters: Filters
+      filters_resize: Resize the filters
+      label: Home panels
+      status: Status and messages
+      status_resize: Resize the status and messages
     refresh: Refresh
     signed_out: Sign in to see Home.
+    tabs:
+      aeat_sync: AEAT sync
+      calendar: Calendar
+      label: Home views
+      past_filings: Past filings
     title: Home
     unworded: No description in your language yet.
   host:
@@ -5617,6 +5630,20 @@ desktop:
     restore: Restore the layout
   panel:
     label: Bottom panel
+  past_filings:
+    all_modelos: All modelos
+    all_years: All years
+    empty: Nothing filed yet. Declarations you record as filed, or that AEAT shows
+      as filed, appear here.
+    empty_filtered: No filed declarations for these filters.
+    filters: Filter past filings
+    label: Past filings
+    match:
+      aeat_only: Only at AEAT
+      differing: Differs from your record
+      local_only: Not found at AEAT
+      matched: Matches your record
+    no_year: No year
   profile:
     action:
       about: About {field}
