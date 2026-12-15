@@ -17,12 +17,13 @@ published authority. No mocks, stubs, skips or xfail.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
 
 import pytest
+
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ....core.period import Period
 from ....domain.calculations.registry.authority import bundled_indexed_authority
@@ -115,7 +116,9 @@ def _declared_values(screen: ScreenedInvoiceIva, year: int) -> dict[str, Decimal
 
 @pytest.mark.parametrize("year", _YEARS)
 @pytest.mark.parametrize("kind", [InvoiceKind.ISSUED, InvoiceKind.RECEIVED])
-def test_a_rectificativa_contributes_to_no_rate_row(year: int, kind: InvoiceKind, operation: GovernedFactSource) -> None:
+def test_a_rectificativa_contributes_to_no_rate_row(
+    year: int, kind: InvoiceKind, operation: GovernedFactSource
+) -> None:
     invoice = _invoice(year, kind=kind, rectificativa=True, authority=operation)
 
     screened = _screen(invoice, year)
@@ -127,7 +130,9 @@ def test_a_rectificativa_contributes_to_no_rate_row(year: int, kind: InvoiceKind
 
 @pytest.mark.parametrize("year", _YEARS)
 @pytest.mark.parametrize("kind", [InvoiceKind.ISSUED, InvoiceKind.RECEIVED])
-def test_an_ordinaria_still_declares_its_base_and_cuota(year: int, kind: InvoiceKind, operation: GovernedFactSource) -> None:
+def test_an_ordinaria_still_declares_its_base_and_cuota(
+    year: int, kind: InvoiceKind, operation: GovernedFactSource
+) -> None:
     """The control: the same figures as an ordinaria keep reaching the rate rows unchanged."""
     invoice = _invoice(year, kind=kind, rectificativa=False, authority=operation)
 
@@ -144,7 +149,9 @@ def test_an_ordinaria_still_declares_its_base_and_cuota(year: int, kind: Invoice
 
 @pytest.mark.parametrize("year", _YEARS)
 @pytest.mark.parametrize("kind", [InvoiceKind.ISSUED, InvoiceKind.RECEIVED])
-def test_a_rectificativa_blocks_the_period_with_a_door_to_the_invoice(year: int, kind: InvoiceKind, operation: GovernedFactSource) -> None:
+def test_a_rectificativa_blocks_the_period_with_a_door_to_the_invoice(
+    year: int, kind: InvoiceKind, operation: GovernedFactSource
+) -> None:
     invoice = _invoice(year, kind=kind, rectificativa=True, authority=operation)
     window = TransactionCatalogue.from_transactions(())
 

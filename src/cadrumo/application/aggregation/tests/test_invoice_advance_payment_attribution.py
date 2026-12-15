@@ -14,13 +14,14 @@ catalogue decode does.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
 import pytest
+
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ....core.period import Period
 from ....domain.calculations.registry.authority import bundled_indexed_authority
@@ -64,7 +65,9 @@ def _quarter_of(day: date) -> Period:
     return Period.from_year_and_code(day.year, f"{(day.month - 1) // 3 + 1}T")
 
 
-def _stored_record(advance_collected: date, payment_status: PaymentStatus, authority: GovernedFactSource) -> dict[str, Any]:
+def _stored_record(
+    advance_collected: date, payment_status: PaymentStatus, authority: GovernedFactSource
+) -> dict[str, Any]:
     """Return a stored invoice record: base 1,000 at the temporary rate, advance-dated."""
     cuota = (_BASE * _RATE).quantize(Decimal("0.01"))
     admitted = Invoice.model_validate(

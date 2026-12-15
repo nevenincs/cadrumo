@@ -23,7 +23,6 @@ implementations and unauthorised CLI surfaces.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -32,6 +31,7 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.tests.published_authority import published_revision
 
 from ....core.directory_scan import scan_directory
@@ -146,7 +146,9 @@ class _EmptyTransactionReader:
         return LedgerDatePartition(in_window=TransactionCatalogue(), index_complete=True)
 
 
-def _historical_two_percent_oss_invoice(*, devengo_date: date, authority: GovernedFactSource) -> tuple[Invoice, IvaRate]:
+def _historical_two_percent_oss_invoice(
+    *, devengo_date: date, authority: GovernedFactSource
+) -> tuple[Invoice, IvaRate]:
     rate = resolve_iva_rate_slot(Decimal("2"), devengo_date, authority=authority)
     line = InvoiceLine(
         description="Bien OSS de tasa temporal",
@@ -181,9 +183,8 @@ def _historical_two_percent_oss_invoice(*, devengo_date: date, authority: Govern
 
 @pytest.mark.parametrize("observation_date", [date(2024, 9, 30), date(2025, 1, 1)])
 def test_repository_projection_passes_invoice_devengo_to_rate_tier_classifier(
-    monkeypatch: pytest.MonkeyPatch,
-    observation_date: date,
- operation: GovernedFactSource) -> None:
+    monkeypatch: pytest.MonkeyPatch, observation_date: date, operation: GovernedFactSource
+) -> None:
     """Pass the invoice devengo to the real tier classifier as the observation clock changes."""
     devengo_date = date(2024, 10, 1)
     invoice, rate = _historical_two_percent_oss_invoice(devengo_date=devengo_date, authority=operation)

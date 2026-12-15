@@ -445,17 +445,13 @@ def _turnover_marks(
         return {}
     marks: dict[str, object] = {}
     if _K.M202_CIFRA_NEGOCIOS_DOCE_MESES_UMBRAL in cited:
-        marks["cifra_negocios_doce_meses_umbral"] = _above_art_40_3_threshold(
-            incn, effective_date, authority=authority
-        )
+        marks["cifra_negocios_doce_meses_umbral"] = _above_art_40_3_threshold(incn, effective_date, authority=authority)
     if _K.M202_IMPORTE_NETO_CIFRA_NEGOCIOS_TRAMO in cited:
         marks["importe_neto_cifra_negocios_tramo"] = _turnover_band(incn)
     return marks
 
 
-def _above_art_40_3_threshold(
-    incn: Decimal, effective_date: date, *, authority: PinnedAuthorityOperation
-) -> bool:
+def _above_art_40_3_threshold(incn: Decimal, effective_date: date, *, authority: PinnedAuthorityOperation) -> bool:
     """Whether the turnover is "superior a 6.000.000 euros", against the governed LIS art. 40.3 threshold."""
     with pinned_registry_scope(authority):
         threshold = resolve_modelo_202_art_40_3_incn_threshold(effective_date=effective_date)

@@ -1,10 +1,11 @@
 """Complete Exterior service membership comes from a bound catalogue and wire layout."""
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
 
 import pytest
+
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ....core.period import Period
 from ....domain.calculations.record_row_membership import ClosedRecordRowSet
@@ -67,7 +68,8 @@ def _invoice(
     supply_date: date = _DATE,
     regime: str = "external_scheme",
     transaction_kind: str = "external_scheme_services",
- authority: GovernedFactSource) -> Invoice:
+    authority: GovernedFactSource,
+) -> Invoice:
     amount = Decimal(base)
     quota = amount * (Decimal("0.19") if country == "DE" else Decimal("0.20"))
     return Invoice.model_validate(

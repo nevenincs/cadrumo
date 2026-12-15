@@ -927,9 +927,7 @@ def require_every_profile_fact_stated(
     refuse_overlong_profile_text(record, schema=profile_decode_context.schema)
     asked = tuple(f"{item.section_key}.{item.field_key}" for item in missing)
     with _governed_facts_scope(operation):
-        followup_paths = conditional_profile_followup_paths(
-            record_to_path_values(record), asked, authority=operation
-        )
+        followup_paths = conditional_profile_followup_paths(record_to_path_values(record), asked, authority=operation)
     # The filer's name holds back verification and export rather than this
     # work, so it is not asked here; it is named so it is not a surprise later.
     identity_paths = filer_identity_missing_paths(record, schema=profile_decode_context.schema)
@@ -1029,9 +1027,7 @@ def _require_profile_setup_complete(
     # Schema-required and conditional gaps alike: a setup owing only a
     # conditional fact (the large-company answer a claimed IVA block owes)
     # otherwise reached the generic refusal naming nothing to fill in.
-    missing_paths = profile_completeness_gaps(
-        schema, record_to_path_values(record), authority=operation
-    ).paths
+    missing_paths = profile_completeness_gaps(schema, record_to_path_values(record), authority=operation).paths
     if missing_paths:
         grounding = grounding_index or {}
         requirements = tuple(

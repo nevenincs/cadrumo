@@ -18,12 +18,13 @@ skips or xfail.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
 
 import pytest
+
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ....core.operator_action_enums import OperatorActionAxis
 from ....core.period import Period
@@ -151,7 +152,9 @@ def _findings(invoices: tuple[Invoice, ...], year: int) -> tuple[tuple[InvoiceIv
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_an_issued_rebu_sale_reaches_no_rate_row_and_blocks_the_period(year: int, operation: GovernedFactSource) -> None:
+def test_an_issued_rebu_sale_reaches_no_rate_row_and_blocks_the_period(
+    year: int, operation: GovernedFactSource
+) -> None:
     invoice = _rebu_invoice(year, kind=InvoiceKind.ISSUED, authority=operation)
 
     screened = _screen((invoice,), year)
@@ -180,7 +183,9 @@ def test_a_received_rebu_purchase_deducts_nothing_and_finds_nothing(year: int, o
 
 @pytest.mark.parametrize("year", _YEARS)
 @pytest.mark.parametrize("kind", [InvoiceKind.ISSUED, InvoiceKind.RECEIVED])
-def test_an_ordinary_invoice_beside_a_rebu_one_still_declares_its_base_and_cuota(year: int, kind: InvoiceKind, operation: GovernedFactSource) -> None:
+def test_an_ordinary_invoice_beside_a_rebu_one_still_declares_its_base_and_cuota(
+    year: int, kind: InvoiceKind, operation: GovernedFactSource
+) -> None:
     """The control: an ordinaria in the same period keeps reaching its rate rows unchanged."""
     ordinary = _ordinary_invoice(year, kind=kind, authority=operation)
     rebu = _rebu_invoice(year, kind=kind, authority=operation)

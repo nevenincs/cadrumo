@@ -17,12 +17,13 @@ over the published authority. No mocks, stubs, skips or xfail.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
 
 import pytest
+
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ....core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
 from ....core.period import Period
@@ -121,7 +122,9 @@ def _declared(screen: ScreenedInvoiceIva, year: int) -> dict[str, Decimal]:
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_the_self_assessment_is_declared_while_the_deduction_waits_for_its_family(year: int, operation: GovernedFactSource) -> None:
+def test_the_self_assessment_is_declared_while_the_deduction_waits_for_its_family(
+    year: int, operation: GovernedFactSource
+) -> None:
     invoice = _invoice(year, authority=operation)
 
     screen = _screen(invoice, year, ())
@@ -134,7 +137,9 @@ def test_the_self_assessment_is_declared_while_the_deduction_waits_for_its_famil
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_once_the_payment_states_the_family_the_cuota_is_also_deducted(year: int, operation: GovernedFactSource) -> None:
+def test_once_the_payment_states_the_family_the_cuota_is_also_deducted(
+    year: int, operation: GovernedFactSource
+) -> None:
     movement = _paying_movement()
     invoice = _invoice(year, linked=(movement.transaction_id,), authority=operation)
 

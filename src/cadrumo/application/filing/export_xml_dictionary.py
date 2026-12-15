@@ -256,9 +256,7 @@ def render_xml_dictionary_layout(
     )
     append_declaration_aux(root, layout, aux_version=aux_version)
     casilla_values: dict[CasillaId, object] = {value.casilla_id: value.value for value in draft.values}
-    declarations, unfiled_paths = _modelo100_render_exclusions(
-        draft, entries, casilla_values, authority=authority
-    )
+    declarations, unfiled_paths = _modelo100_render_exclusions(draft, entries, casilla_values, authority=authority)
     repeated_rows = xml_dictionary_repeated_rows(layout, draft=draft, entries=entries, schema_provider=schema_provider)
     require_row_totals_stated(
         revision,

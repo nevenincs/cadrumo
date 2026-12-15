@@ -499,9 +499,7 @@ class LedgerIvaAggregationSourceResolver:
         )
         # A consumed row can still carry an unrouted quantity, except a base the prorrata accounts for.
         unrouted_quantities = _without_prorrata_only_exempt_bases(
-            unrouted_ledger_iva_quantities(
-                context.revision, aggregation.observations, authority=context.operation
-            ),
+            unrouted_ledger_iva_quantities(context.revision, aggregation.observations, authority=context.operation),
             exempt_output,
         )
         # Check taxpayer-relevant categories that cannot route a base.
@@ -720,9 +718,7 @@ def _present_unroutable_iva_categories(
     }
     return tuple(
         category
-        for category in structurally_unroutable_iva_base_categories(
-            context.revision, authority=context.operation
-        )
+        for category in structurally_unroutable_iva_base_categories(context.revision, authority=context.operation)
         if category in present_categories
     )
 

@@ -14,12 +14,13 @@ published authority. No mocks, stubs, skips or xfail.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
 
 import pytest
+
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ....core.period import Period
 from ....domain.calculations.registry.authority import bundled_indexed_authority
@@ -46,7 +47,9 @@ def _issued_on(year: int) -> date:
     return date(year, 5, 12)
 
 
-def _invoice(year: int, *, recargo: str, kind: InvoiceKind = InvoiceKind.ISSUED, authority: GovernedFactSource) -> Invoice:
+def _invoice(
+    year: int, *, recargo: str, kind: InvoiceKind = InvoiceKind.ISSUED, authority: GovernedFactSource
+) -> Invoice:
     on = _issued_on(year)
     line = InvoiceLine(
         description="General",
@@ -94,7 +97,9 @@ def _screen(invoice: Invoice, year: int) -> ScreenedInvoiceIva:
 
 @pytest.mark.parametrize("year", _YEARS)
 @pytest.mark.parametrize("recargo", ["52.00", "52.01", "51.99"])
-def test_a_recargo_within_a_cent_of_the_published_rate_is_declared_as_recorded(year: int, recargo: str, operation: GovernedFactSource) -> None:
+def test_a_recargo_within_a_cent_of_the_published_rate_is_declared_as_recorded(
+    year: int, recargo: str, operation: GovernedFactSource
+) -> None:
     invoice = _invoice(year, recargo=recargo, authority=operation)
 
     screened = _screen(invoice, year)
@@ -124,7 +129,12 @@ def test_a_recargo_off_the_published_rate_is_named(year: int, recargo: str, oper
 
 @pytest.mark.parametrize("year", _YEARS)
 def test_a_received_invoice_keeps_the_recargo_its_supplier_charged(year: int, operation: GovernedFactSource) -> None:
-    assert _screen(_invoice(year, recargo="14.00", kind=InvoiceKind.RECEIVED, authority=operation), year).recargo_not_declarable == ()
+    assert (
+        _screen(
+            _invoice(year, recargo="14.00", kind=InvoiceKind.RECEIVED, authority=operation), year
+        ).recargo_not_declarable
+        == ()
+    )
 
 
 @pytest.mark.parametrize("year", _YEARS)

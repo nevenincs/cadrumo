@@ -19,9 +19,9 @@ from ...core.gasto_capital_inmobiliario import GastoCapitalInmobiliario
 from ...core.i18n.render import tr
 from ...core.ledger_sort import LedgerSortField, LedgerSortOrder
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..aggregation.iva_ledger_classification import is_received_outside_iva_scope, iva_category_by_spending_category
 from ..aggregation.received_invoice_withholding import (

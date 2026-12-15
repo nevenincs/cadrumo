@@ -21,7 +21,6 @@ correction over the published authority. No mocks, stubs, skips or xfail.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 import json
 from datetime import date, timedelta
@@ -131,7 +130,9 @@ def test_an_add_request_stating_no_fact_still_creates_the_rectificativa(
     assert invoice.rectification_cause is None
     assert invoice.rectification_direction is None
     assert invoice.document_received_on is None
-    assert missing_rectification_facts(invoice, authority=operation) == required_rectification_facts(InvoiceKind.RECEIVED)
+    assert missing_rectification_facts(invoice, authority=operation) == required_rectification_facts(
+        InvoiceKind.RECEIVED
+    )
 
 
 def test_an_add_request_with_a_reception_date_on_an_issued_invoice_is_refused(

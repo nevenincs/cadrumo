@@ -1,13 +1,13 @@
 """Tests for repository-backed Renta ledger expense aggregation."""
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.tests.published_authority import (
     leased_profile_create_context,
 )
@@ -79,7 +79,8 @@ def _invoice(
     issued_at: date = date(2025, 4, 1),
     grand_total: Decimal = Decimal("121.00"),
     linked_transaction_ids: tuple[str, ...] | None = None,
- authority: GovernedFactSource) -> Invoice:
+    authority: GovernedFactSource,
+) -> Invoice:
     base_total = grand_total - Decimal("21.00")
     line = InvoiceLine(
         description="Asesoria fiscal",
@@ -349,7 +350,9 @@ def test_linked_invoice_issue_date_controls_period_filtering(operation: Governed
 def test_multi_transaction_invoice_link_is_excluded_from_first_slice(operation: GovernedFactSource) -> None:
     first = ledger_expense_transaction("row-partial-a")
     second = ledger_expense_transaction("row-partial-b", amount=Decimal("60.50"))
-    invoice = _invoice(first.transaction_id, linked_transaction_ids=(first.transaction_id, second.transaction_id), authority=operation)
+    invoice = _invoice(
+        first.transaction_id, linked_transaction_ids=(first.transaction_id, second.transaction_id), authority=operation
+    )
     linked = ledger_expense_transaction("row-partial-a", purchase_invoice_evidence_id=invoice.invoice_id)
 
     with bundled_indexed_authority().operation() as operation:

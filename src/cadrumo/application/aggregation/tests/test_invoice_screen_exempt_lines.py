@@ -29,13 +29,13 @@ from the invoice's own category the way the bank-transaction path already does.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.invoices.enums import resolve_iva_rate_token
 from cadrumo.domain.iva.schema import IvaCategory
 
@@ -68,9 +68,7 @@ def test_a_zero_cuota_category_still_requires_its_base(category: IvaCategory) ->
     the declaration despite carrying no cuota.
     """
     with bundled_indexed_authority().operation() as operation:
-        components = category_components(
-            category, InvoiceKind.ISSUED, effective_date=_ON_DATE, authority=operation
-        )
+        components = category_components(category, InvoiceKind.ISSUED, effective_date=_ON_DATE, authority=operation)
 
     assert components.base.value == "required", f"{category.value} should require a base"
     assert components.cuota.value == "zero_by_law", f"{category.value} should carry no cuota by law"

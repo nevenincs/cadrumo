@@ -59,9 +59,9 @@ from ...core.modelo import Modelo
 from ...core.prior_domiciliation_election import PriorDomiciliationElection
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.export_shared_owner import canonical_export_layout
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     BindingId,
 )
@@ -672,6 +672,7 @@ def refuse_xml_export_content(
         draft: The draft the revision would export.
         dictionary_values: Values addressed by dictionary field id, as the export composes them.
         schema_provider: Resolves the layout's dictionary and XSD sources.
+        authority: The governed-fact source the XML dictionary render resolves its facts through.
 
     Raises:
         ModeloApplicationError: A value breaks its schema, or required content is absent.

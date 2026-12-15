@@ -16,7 +16,6 @@ formula is under test here.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -24,6 +23,7 @@ from decimal import Decimal
 import pytest
 
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
 from ....core.aggregation import BindingSourceKind, RetencionScheme
@@ -62,7 +62,8 @@ def _invoice(
     currency: str = "EUR",
     fx_rate: str | None = None,
     category: IvaCategory = _DEFAULT_IVA_CATEGORY,
- authority: GovernedFactSource) -> Invoice:
+    authority: GovernedFactSource,
+) -> Invoice:
     subtotal = Decimal(base)
     rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(_YEAR, 1, 1), authority=authority)
     assert rate is not None
@@ -143,14 +144,18 @@ def test_an_issued_invoice_never_enters_the_retenedor_store(operation: GovernedF
 
 def test_an_invoice_declaring_no_retencion_routes_nothing(operation: GovernedFactSource) -> None:
     """Most received invoices withhold nothing; that is not a defect in the data."""
-    defects = invoice_retencion_liability_defects(_invoice(retention_amount=None, retention_rate=None, authority=operation))
+    defects = invoice_retencion_liability_defects(
+        _invoice(retention_amount=None, retention_rate=None, authority=operation)
+    )
 
     assert defects == (InvoiceRetencionProjectionDefect.NO_RETENCION_DECLARED,)
 
 
 def test_a_zero_retencion_routes_nothing_rather_than_an_empty_row(operation: GovernedFactSource) -> None:
     """A declared zero is still nothing to remit; the store stays free of noise."""
-    defects = invoice_retencion_liability_defects(_invoice(retention_amount="0.00", retention_rate="0.00", authority=operation))
+    defects = invoice_retencion_liability_defects(
+        _invoice(retention_amount="0.00", retention_rate="0.00", authority=operation)
+    )
 
     assert defects == (InvoiceRetencionProjectionDefect.NO_RETENCION_DECLARED,)
 
@@ -168,7 +173,9 @@ def test_a_non_resident_supplier_is_excluded_rather_than_filed_under_modelo_111(
 
 def test_an_unconverted_foreign_invoice_is_excluded_rather_than_approximated(operation: GovernedFactSource) -> None:
     """The store holds euro figures, and this invoice has none."""
-    defects = invoice_retencion_liability_defects(_invoice(country="US", tax_id="US-TAX-1", currency="USD", authority=operation))
+    defects = invoice_retencion_liability_defects(
+        _invoice(country="US", tax_id="US-TAX-1", currency="USD", authority=operation)
+    )
 
     assert InvoiceRetencionProjectionDefect.FX_UNRESOLVED in defects
 
@@ -186,8 +193,13 @@ def test_defects_accumulate_so_one_pass_shows_everything_wrong(operation: Govern
     """An issued, retención-less, non-resident invoice reports all three."""
     defects = invoice_retencion_liability_defects(
         _invoice(
-            kind=InvoiceKind.ISSUED, retention_amount=None, retention_rate=None, country="FR", tax_id="FR12345678901"
-        , authority=operation)
+            kind=InvoiceKind.ISSUED,
+            retention_amount=None,
+            retention_rate=None,
+            country="FR",
+            tax_id="FR12345678901",
+            authority=operation,
+        )
     )
 
     assert defects == (
@@ -229,7 +241,9 @@ def test_the_role_is_read_from_the_axis_a_table_not_from_the_invoice_kind(operat
     re-derivation the module refuses; this case is what separates the two
     implementations.
     """
-    received_no_liability = _invoice(category=IvaCategory("intra_community_acquisition_reverse_charge"), authority=operation)
+    received_no_liability = _invoice(
+        category=IvaCategory("intra_community_acquisition_reverse_charge"), authority=operation
+    )
     role = category_components(
         IvaCategory("intra_community_acquisition_reverse_charge"),
         InvoiceKind.RECEIVED,

@@ -16,8 +16,8 @@ from typing import NoReturn
 
 from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...core.period import Period
-from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.iva_category_catalogue import registry_category_projection
 from ...domain.iva.schema import IvaCategory
 from ...domain.modelos.row_models import Modelo349OperadorRow, ModeloDetailRow

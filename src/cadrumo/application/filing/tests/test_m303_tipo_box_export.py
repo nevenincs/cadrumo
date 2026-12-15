@@ -18,7 +18,6 @@ no stated rate is reported as in the next design.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Mapping
 from datetime import UTC, date, datetime, time, timedelta
@@ -30,6 +29,7 @@ import pytest
 from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.tests.published_authority import published_supported_filing_years
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
@@ -462,7 +462,11 @@ def test_electricity_at_five_percent_shares_rows_01_to_03_and_box_02_states_the_
 
     assert values[_BOX_01] == Decimal(four[0]) + Decimal(five[0])
     assert values[_BOX_03] == Decimal(four[1]) + Decimal(five[1])
-    expected = _electricity_rate(start, authority=operation) if larger == "five" else _ordinary_rate(_BOX_02, period, operation)
+    expected = (
+        _electricity_rate(start, authority=operation)
+        if larger == "five"
+        else _ordinary_rate(_BOX_02, period, operation)
+    )
     assert values[_BOX_02] == expected
 
     payload, layout = _rendered(period, draft, operation)
@@ -551,7 +555,11 @@ def test_the_rate_stated_for_equal_cuotas_is_box_02_and_its_filed_rate(
 ) -> None:
     start = _electricity_track_start(operation)
     period = _quarter_of(start)
-    rate = _electricity_rate(start, authority=operation) if stated == "five" else _ordinary_rate(_BOX_02, period, operation)
+    rate = (
+        _electricity_rate(start, authority=operation)
+        if stated == "five"
+        else _ordinary_rate(_BOX_02, period, operation)
+    )
     inputs = _electricity_inputs(period, operation, four=_TIE_FOUR, five=_TIE_FIVE)
     inputs[_TIE_RATE] = rate
 

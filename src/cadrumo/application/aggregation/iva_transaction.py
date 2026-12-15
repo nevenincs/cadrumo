@@ -1226,9 +1226,9 @@ def _admit_iva_transaction(
 ) -> _IvaTransactionAdmission | _IvaTransactionOutcome:
     """Run every pre-observation gate, yielding the facts projection needs."""
     _resolve_iva_registry_declarations(effective_date=resolved_period.end_date, operation=operation)
-    if is_payment_outside_iva_scope(transaction, operation=operation) or received_outside_iva_scope_without_declarable_figures(
+    if is_payment_outside_iva_scope(
         transaction, operation=operation
-    ):
+    ) or received_outside_iva_scope_without_declarable_figures(transaction, operation=operation):
         # No IVA soportado arises and no box takes the payment: nothing to observe or report, and no
         # base, tipo, cuota or euro figure is owed for it.
         return _IvaTransactionOutcome()
