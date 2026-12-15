@@ -14,8 +14,6 @@ import {
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Icon, type IconName } from "@/components/ui/icon";
-import { IconButton } from "@/components/ui/icon-button";
-import { ResizablePane } from "@/components/ui/resizable-pane";
 import { Spinner } from "@/components/ui/spinner";
 import { chordMatches, type ChordKeys } from "@/shared/chords";
 import type { Action, Chord } from "../../shell/actions";
@@ -28,7 +26,6 @@ import {
   useNavigationGuard,
   useViewParams,
 } from "../../shell/navigation/hooks";
-import { usePanePreference } from "../../shell/panePreference";
 import { useCensoSync, type CensoSnapshot } from "../../shell/profileCenso";
 import {
   columns,
@@ -56,6 +53,11 @@ import {
   type UserProfile,
 } from "../../shell/userProfile";
 import type { MenuEntry, OpenMenu } from "../ContextMenu";
+import {
+  PageSidePaneFrame,
+  SidePaneToggles,
+  usePageSidePanes,
+} from "../panes/PageSidePanes";
 import { AeatAccessEditor } from "./AeatAccessEditor";
 import {
   AEAT_ACCESS_KEY,
@@ -106,15 +108,11 @@ export const PROFILE_PANE_IDS = {
 } as const;
 // Each pane's default, least and most in rem, and the most of the page's
 // width it takes; the details keep at least `DETAILS_LEAST` rem between them.
-const SECTIONS_PANE = { size: 15, min: 10, max: 24, share: 0.3 };
-const STATUS_PANE = { size: 20, min: 14, max: 32, share: 0.4 };
+// The sections pane always starts shown; the status pane starts shown beside
+// the details from a page 64 rem wide, until the person chooses.
+const SECTIONS_PANE = { size: 15, min: 10, max: 24, share: 0.3, opens: true };
+const STATUS_PANE = { size: 20, min: 14, max: 32, share: 0.4, opens: 64 };
 const DETAILS_LEAST = 20;
-// Width in rem from which, until the person chooses, the status pane starts
-// shown beside the details. The sections pane always starts shown.
-const STATUS_ROOM_REM = 64;
-
-const remPx = () =>
-  parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 
 export const UserProfilePage = memo(function UserProfilePage({
   host,
@@ -215,26 +213,22 @@ export const UserProfilePage = memo(function UserProfilePage({
   // The panes beside the details: the sections at the start, and at the end
   // everything the page has to say about the profile's state, so nothing
   // that comes or goes is drawn over the details or moves them.
-  const sectionsPane = usePanePreference(PROFILE_PANE_IDS.sections);
-  const statusPane = usePanePreference(PROFILE_PANE_IDS.status);
-  const sectionsId = useId();
-  const statusId = useId();
-  const body = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState<number | null>(null);
-  useLayoutEffect(() => {
-    const element = body.current;
-    if (!element) return;
-    const measure = () => setRoom(element.clientWidth);
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    measure();
-    return () => observer.disconnect();
-  }, []);
-  const rem = remPx();
-  const sectionsOpen = sectionsPane.preference.open ?? true;
-  const statusOpen =
-    statusPane.preference.open ??
-    (room === null || room >= STATUS_ROOM_REM * rem);
+  const panes = usePageSidePanes({
+    start: {
+      ...SECTIONS_PANE,
+      preference: PROFILE_PANE_IDS.sections,
+      label: t("desktop.profile.sections"),
+      resizeLabel: t("desktop.profile.panes.sections_resize"),
+    },
+    end: {
+      ...STATUS_PANE,
+      preference: PROFILE_PANE_IDS.status,
+      label: t("desktop.profile.panes.status"),
+      resizeLabel: t("desktop.profile.panes.status_resize"),
+    },
+    contentLeast: DETAILS_LEAST,
+  });
+  const sectionsOpen = panes.start?.open ?? false;
   const { show, group, sort } = view;
   const collapsed = useMemo(() => new Set(view.collapsed), [view.collapsed]);
   const needle = profileText(useDeferredValue(search).trim());
@@ -1155,46 +1149,12 @@ export const UserProfilePage = memo(function UserProfilePage({
   // The controls that show and hide the panes, as the declaration workspace
   // draws its own: together, beside the page's menu, drawn whatever is shown.
   const paneToggles = (
-    <div
-      role="group"
-      aria-label={t("desktop.profile.panes.label")}
-      data-pane-toggles=""
-      className="flex flex-none items-center gap-1"
-    >
-      <IconButton
-        label={t("desktop.profile.sections")}
-        size="sm"
-        aria-pressed={sectionsOpen}
-        aria-controls={sectionsOpen ? sectionsId : undefined}
-        data-pane-toggle="side"
-        onClick={() => sectionsPane.setOpen(!sectionsOpen)}
-      >
-        <Icon name="panelLeft" />
-      </IconButton>
-      <IconButton
-        label={t("desktop.profile.panes.status")}
-        hint={
-          !statusOpen && attention
-            ? t("desktop.profile.panes.attention")
-            : undefined
-        }
-        size="sm"
-        aria-pressed={statusOpen}
-        aria-controls={statusOpen ? statusId : undefined}
-        data-pane-toggle="details"
-        className="relative"
-        onClick={() => statusPane.setOpen(!statusOpen)}
-      >
-        <Icon name="panelRight" />
-        {!statusOpen && attention && (
-          <span
-            aria-hidden="true"
-            data-attention=""
-            className="absolute top-1 right-1 size-1.5 rounded-full bg-warning"
-          />
-        )}
-      </IconButton>
-    </div>
+    <SidePaneToggles
+      panes={panes}
+      label={t("desktop.profile.panes.label")}
+      attention={attention}
+      attentionHint={t("desktop.profile.panes.attention")}
+    />
   );
 
   return (
@@ -1246,32 +1206,20 @@ export const UserProfilePage = memo(function UserProfilePage({
           </>
         }
       />
-      <div ref={body} className="flex min-h-0 flex-1">
-        {sectionsOpen && (
-          <ResizablePane
-            edge="start"
-            id={sectionsId}
-            aria-label={t("desktop.profile.sections")}
-            handleLabel={t("desktop.profile.panes.sections_resize")}
-            size={sectionsPane.preference.side}
-            onSize={(size) => sectionsPane.setSize("side", size)}
-            defaultSize={SECTIONS_PANE.size * rem}
-            min={SECTIONS_PANE.min * rem}
-            max={SECTIONS_PANE.max * rem}
-            maxShare={SECTIONS_PANE.share}
-            keep={((statusOpen ? STATUS_PANE.min : 0) + DETAILS_LEAST) * rem}
-            className="overflow-y-auto bg-chrome"
-          >
-            {data && (
-              <ProfileSectionIndex
-                sections={data.sections}
-                missing={missing}
-                current={current}
-                onGoToSection={goToSection}
-              />
-            )}
-          </ResizablePane>
-        )}
+      <PageSidePaneFrame
+        panes={panes}
+        start={
+          data && (
+            <ProfileSectionIndex
+              sections={data.sections}
+              missing={missing}
+              current={current}
+              onGoToSection={goToSection}
+            />
+          )
+        }
+        end={status}
+      >
         <div
           ref={scroller}
           role="group"
@@ -1354,27 +1302,7 @@ export const UserProfilePage = memo(function UserProfilePage({
             )}
           </div>
         </div>
-        {statusOpen && (
-          <ResizablePane
-            edge="end"
-            id={statusId}
-            aria-label={t("desktop.profile.panes.status")}
-            handleLabel={t("desktop.profile.panes.status_resize")}
-            size={statusPane.preference.side}
-            onSize={(size) => statusPane.setSize("side", size)}
-            defaultSize={STATUS_PANE.size * rem}
-            min={STATUS_PANE.min * rem}
-            max={STATUS_PANE.max * rem}
-            maxShare={STATUS_PANE.share}
-            keep={
-              ((sectionsOpen ? SECTIONS_PANE.min : 0) + DETAILS_LEAST) * rem
-            }
-            className="overflow-y-auto bg-chrome"
-          >
-            {status}
-          </ResizablePane>
-        )}
-      </div>
+      </PageSidePaneFrame>
       {draft && (
         <ProfileEditor
           key={`${draft.kind}:${draft.fields.map((field) => field.path).join(" ")}`}
