@@ -29,7 +29,7 @@ from .binding_selector_utils import (
 )
 from .errors import RegistryValidationError
 from .form_codes import exceeds_form_bound, require_form_fit, require_form_width
-from .governed_fact_scope import GovernedFactSource, require_governed_fact_authority
+from .governed_fact_scope import GovernedFactSource, governed_facts_in_scope, require_governed_fact_authority
 from .ids import BindingId
 from .invoice_row_materialization import invoice_party_reference
 from .party_name_rows import RowValues, file_party_names
@@ -490,7 +490,9 @@ class WithholdingObservation(BaseModel):
     def _declared_form_codes(self) -> WithholdingObservation:
         """Refuse a code or count the published record design does not declare."""
         populated = {name: getattr(self, name) for name in OBSERVATION_CODE_FIELDS}
-        validate_observation_form_codes(populated, self.financial_asset_origin, self.clave_codigo)
+        validate_observation_form_codes(
+            populated, self.financial_asset_origin, self.clave_codigo, authority=governed_facts_in_scope()
+        )
         return self
 
     @model_validator(mode="after")
@@ -503,6 +505,7 @@ class WithholdingObservation(BaseModel):
             self.financial_asset_disposal_value,
             self.base_retenciones,
             self.retencion_practicada,
+            authority=governed_facts_in_scope(),
         )
         return self
 

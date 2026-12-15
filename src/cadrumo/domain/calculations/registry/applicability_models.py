@@ -505,8 +505,10 @@ class ModeloApplicabilityRule(BaseModel):
             return self._not_applicable()
         return None
 
-    def _natural_person_axes_result(self, profile: TaxpayerProfile) -> ModeloApplicability | None:
-        if profile.entity_type != entity_type_natural_person_token():
+    def _natural_person_axes_result(
+        self, profile: TaxpayerProfile, operation: PinnedAuthorityOperation
+    ) -> ModeloApplicability | None:
+        if profile.entity_type != entity_type_natural_person_token(authority=operation):
             return None
         if self.required_income_categories:
             if not profile.irpf_income_categories:
@@ -697,7 +699,7 @@ class ModeloApplicabilityRule(BaseModel):
             return result
         if self.applicable_iva_regimes and profile.iva_regime not in self.applicable_iva_regimes:
             return self._not_applicable()
-        return self._natural_person_axes_result(profile)
+        return self._natural_person_axes_result(profile, operation)
 
     def evaluate(
         self,
