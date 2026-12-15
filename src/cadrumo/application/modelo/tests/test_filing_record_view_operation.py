@@ -135,12 +135,25 @@ def _observation_layers() -> ObservationLayers:
 
 
 class Repository:
+    """The calculation repository: it reads under the operation the caller passes."""
+
     def __init__(self, bucket_id: str, catalogue: BaseModel) -> None:
         self.bucket_id = bucket_id
         self._catalogue = catalogue
 
     def load(self, *, operation: PinnedAuthorityOperation) -> BaseModel:
         del operation
+        return self._catalogue
+
+
+class _PinnedRepository:
+    """A filing or work-unit repository: the bundle factory pinned it, so ``load`` takes no authority."""
+
+    def __init__(self, bucket_id: str, catalogue: BaseModel) -> None:
+        self.bucket_id = bucket_id
+        self._catalogue = catalogue
+
+    def load(self) -> BaseModel:
         return self._catalogue
 
 
@@ -172,14 +185,14 @@ def filing_record_view_operation_bundle(
         cast(
             object,
             SimpleNamespace(
-                filing=Repository(
+                filing=_PinnedRepository(
                     filing_bucket_id or str(PROFILE),
                     filing_catalogue
                     or ModeloRecordCatalogue(
                         records={selected_record.filing_record_id: selected_record} if include_record else {}
                     ),
                 ),
-                work_unit=Repository(
+                work_unit=_PinnedRepository(
                     work_bucket_id or str(PROFILE),
                     WorkUnitCatalogue(work_units={selected_unit.work_unit_id: selected_unit}),
                 ),
