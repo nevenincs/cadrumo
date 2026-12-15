@@ -55,7 +55,7 @@ from cadrumo.application.workflow.run_models import (
 from cadrumo.core.operations import OperationEffect, profile_operation_subject
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.schema import InvoiceKind
@@ -762,6 +762,7 @@ def _received_invoice(bucket_id: str, *, number: str, issued_at: date) -> Invoic
     base_total, iva_total = Decimal("2479.34"), Decimal("520.66")
     grand_total = base_total + iva_total
     return Invoice(
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         invoice_id=derive_invoice_id(
             kind=InvoiceKind.RECEIVED,
             invoice_number=number,

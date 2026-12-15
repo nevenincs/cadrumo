@@ -57,10 +57,15 @@ from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.export_parse import parse_export_payload
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
-from cadrumo.domain.calculations.registry.invoice_legal_classification import invoice_class_rectificativa
 from cadrumo.domain.calculations.registry.manual_input_selector import ManualInputProvider
 from cadrumo.domain.deadlines.models import IVARegime, TaxpayerProfile
-from cadrumo.domain.invoices.enums import InvoiceOperationDateRole, IvaRate, PaymentStatus, invoice_class_simplificada
+from cadrumo.domain.invoices.enums import (
+    InvoiceOperationDateRole,
+    IvaRate,
+    PaymentStatus,
+    invoice_class_rectificativa,
+    invoice_class_simplificada,
+)
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.classification import TransactionKind

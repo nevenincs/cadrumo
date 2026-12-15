@@ -47,7 +47,7 @@ from ....core.errors.hierarchy import CadrumoError
 from ....core.prior_domiciliation_election import PriorDomiciliationElection
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.deadlines.models import M303RegimeComposition, M303TaxTerritory, ModeloIVAProfile
-from ....domain.invoices.enums import IvaRate, PaymentStatus, operation_performed_role
+from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus, operation_performed_role
 from ....domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from ....domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from ....domain.iva.schema import InvoiceKind, IvaCategory
@@ -199,6 +199,7 @@ def _issued_invoice(*, issued_at: date = date(2026, 3, 30), authority: GovernedF
     base, iva = Decimal("1000.00"), Decimal("210.00")
     grand_total = base + iva
     return Invoice(
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         invoice_id=derive_invoice_id(
             kind=InvoiceKind.ISSUED,
             invoice_number="V-075",

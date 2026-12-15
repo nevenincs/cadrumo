@@ -935,10 +935,10 @@ def test_public_export_requires_injected_persisted_justificante_authority(
         assert raised.value.context["cause"] == "amendment export requires injected justificante repository authority"
 
 
-@pytest.mark.usefixtures("operation")
-def test_m303_motive_is_refused_for_another_modelo_snapshot() -> None:
+def test_m303_motive_is_refused_for_another_modelo_snapshot(operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(FilingProducerSnapshotError, match="valid only for modelo 303"):
         build_filing_producer_snapshot(
+            authority=operation,
             modelo=Modelo("111"),
             taxpayer_tax_id="12345678Z",
             taxpayer_identity=TaxpayerIdentityFacts(

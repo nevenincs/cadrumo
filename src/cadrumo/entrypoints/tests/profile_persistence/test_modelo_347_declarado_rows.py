@@ -38,7 +38,7 @@ from cadrumo.application.user_profile.tests.persona_profile_facts import persona
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.filing.declared_party_name import DeclaredPartyFilingName, DeclaredPartyKind
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.modelos.calculation_revision import CalculationRevision
@@ -87,6 +87,7 @@ def _invoice(
 ) -> Invoice:
     grand_total = base_total + iva_total
     return Invoice(
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         invoice_id=derive_invoice_id(
             kind=kind,
             invoice_number=number,

@@ -43,7 +43,7 @@ from ...core.operations import OperationEffect, profile_operation_subject
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...domain.invoices.catalogue import InvoiceCatalogue
-from ...domain.invoices.enums import IvaRate, PaymentStatus
+from ...domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ...domain.invoices.models import Invoice, InvoiceLine
 from ...domain.iva.schema import InvoiceKind
 from ...domain.renta.actividad_asset.election import (
@@ -63,7 +63,7 @@ from ...domain.renta.actividad_asset.lifecycle import (
     OpeningHistoryStatus,
 )
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
-from ...domain.transactions.m210_income_classification import M210IncomeClassification
+from ...domain.transactions.m210_income_classification import create_m210_income_classification
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ..invoice_inspection_composition import build_invoice_inspection_read_ports
@@ -125,6 +125,7 @@ def _invoice(number: str, *, name: str, tax_id: str | None, issued: date) -> Inv
     return Invoice.model_validate(
         {
             "kind": InvoiceKind.RECEIVED,
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": _BUCKET,
             "invoice_number": number,
             "issued_at": issued,
@@ -389,7 +390,8 @@ def test_m210_values_and_asset_references_come_from_their_own_stated_fields(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     """The nonresident payer and asset read from the classification; references read from the revisions."""
-    classification = M210IncomeClassification(
+    classification = create_m210_income_classification(
+        authority=authority_operation,
         official_tipo_renta_code="01",
         gross_income_amount=Decimal("100"),
         applicable_rate=Decimal("0.19"),

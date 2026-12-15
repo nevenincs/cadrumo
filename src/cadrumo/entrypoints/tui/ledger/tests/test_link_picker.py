@@ -200,9 +200,13 @@ async def test_a_failed_read_offers_no_picker_and_says_so() -> None:
         assert notes == [tr("tui.ledger.link_picker.unavailable")]
 
 
-def _held_by(row_fields: dict[str, str]) -> dict[str, str]:
-    """The links a real ledger row with ``row_fields`` serves, read the way the transaction door serves them."""
-    projection = LedgerTransactionProjection.from_payload(ledger_transaction_payload(rental_row(**row_fields)))
+def _held_by(*, inmueble_ref: str, gasto_capital_inmobiliario: str) -> dict[str, str]:
+    """The links a real ledger row holding these two rental facts serves, read the way the transaction door serves them."""
+    projection = LedgerTransactionProjection.from_payload(
+        ledger_transaction_payload(
+            rental_row(inmueble_ref=inmueble_ref, gasto_capital_inmobiliario=gasto_capital_inmobiliario)
+        )
+    )
     return held_links(projection)
 
 
@@ -225,7 +229,7 @@ async def test_a_picker_for_a_linked_row_starts_at_the_link_the_row_holds_in_its
     options = _options(authority_operation, rows=True)
     prop = _served(options, "inmueble_ref")[0][1]
     concept = _served(options, "gasto_capital_inmobiliario")[0][1]
-    held = _held_by({"inmueble_ref": prop, "gasto_capital_inmobiliario": concept})
+    held = _held_by(inmueble_ref=prop, gasto_capital_inmobiliario=concept)
     assert held == {"inmueble_ref": prop, "gasto_capital_inmobiliario": concept}
 
     async def read() -> dict[str, str]:

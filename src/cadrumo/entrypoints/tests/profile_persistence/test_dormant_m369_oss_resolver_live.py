@@ -60,7 +60,7 @@ from cadrumo.domain.calculations.registry.ledger_oss_bindings import OssIossLedg
 from cadrumo.domain.calculations.registry.schema_exports import ExportLayoutDefinition
 from cadrumo.domain.deadlines.models import IVARegime, TaxpayerProfile
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
-from cadrumo.domain.invoices.enums import InvoiceOperationDateRole, IvaRate, PaymentStatus
+from cadrumo.domain.invoices.enums import InvoiceClass, InvoiceOperationDateRole, IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.oss import OssIossRegime
@@ -298,6 +298,7 @@ def _m369_invoice(
         grand_total=base_amount + iva_amount,
     )
     return Invoice(
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         invoice_id=invoice_id,
         kind=InvoiceKind.ISSUED,
         invoice_number=invoice_number,

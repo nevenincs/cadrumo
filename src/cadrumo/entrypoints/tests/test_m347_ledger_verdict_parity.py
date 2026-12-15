@@ -29,7 +29,7 @@ from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.time.clock import today_madrid
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.user_profile.tests.profile_creation_authority import profile_creation_context_for_test
@@ -65,6 +65,7 @@ def _sale_above_the_floor() -> Invoice:
     grand_total = base_total + iva_total
     issued_at = date(_FILING_YEAR, 6, 10)
     return Invoice(
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         invoice_id=derive_invoice_id(
             kind=InvoiceKind.ISSUED,
             invoice_number="V-347",

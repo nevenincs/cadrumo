@@ -285,6 +285,7 @@ def test_contact_reaches_encrypted_revision_form_and_export_with_caller_preceden
         output_path=output,
         schema_provider=provider,
         producer_snapshot=build_filing_producer_snapshot(
+            authority=operation,
             modelo=Modelo("720"),
             taxpayer_tax_id=presenter.tax_id,
             taxpayer_identity=taxpayer,

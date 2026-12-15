@@ -64,7 +64,7 @@ from ...domain.filing.schema import (
     registry_schema_version,
 )
 from ...domain.identifiers import ModeloIdentifier
-from ...domain.invoices.enums import IvaRate, PaymentStatus
+from ...domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ...domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from ...domain.iva.schema import InvoiceKind
 from ...domain.iva_compensation.carry_forward import IvaCompensationPeriodState
@@ -271,6 +271,7 @@ def invoice(label: str) -> Invoice:
         grand_total=Decimal("121.00"),
     )
     return Invoice(
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         invoice_id=invoice_id,
         kind=InvoiceKind.ISSUED,
         invoice_number=f"INV-{label.upper()}",

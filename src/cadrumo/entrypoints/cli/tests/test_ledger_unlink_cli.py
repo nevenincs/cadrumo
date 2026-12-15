@@ -53,9 +53,9 @@ _PROFILE = UUID("5aa00000-0000-4000-8000-0000000000aa")
 _CTX = cast(typer.Context, cast(object, None))
 
 
-def _transaction(**fields: object) -> LedgerTransactionProjection:
+def _transaction() -> LedgerTransactionProjection:
     return LedgerTransactionProjection.from_payload(
-        ledger_transaction_payload(rental_row(provider_id="unlink-target", **fields)), language=OutputLanguage.EN
+        ledger_transaction_payload(rental_row(provider_id="unlink-target")), language=OutputLanguage.EN
     )
 
 
