@@ -715,7 +715,7 @@ class TestThirdPartyDeclarationRoleOrthogonality:
             entity_type=EntityType.from_registry("legal_entity"),
             iva_regime=IVARegime("GENERAL"),
         )
-        assert derive_tax_route(baseline) is TaxRoute.IMPUESTO_SOCIEDADES
+        assert derive_tax_route(baseline, authority=operation) is TaxRoute.IMPUESTO_SOCIEDADES
 
         role_choices = third_party_declaration_role_choices(effective_date=date(_YEAR, 12, 31), authority=operation)
         all_roles = frozenset(role_choices)
@@ -727,7 +727,7 @@ class TestThirdPartyDeclarationRoleOrthogonality:
                 iva_regime=IVARegime("GENERAL"),
                 declaration_roles=roles,
             )
-            assert derive_tax_route(colegio_profesional) is TaxRoute.IMPUESTO_SOCIEDADES
+            assert derive_tax_route(colegio_profesional, authority=operation) is TaxRoute.IMPUESTO_SOCIEDADES
             assert colegio_profesional.entity_type == EntityType.from_registry("legal_entity")
 
     def test_every_role_combination_leaves_the_natural_person_tax_route_unchanged(
@@ -744,4 +744,4 @@ class TestThirdPartyDeclarationRoleOrthogonality:
                 iva_regime=IVARegime("GENERAL"),
                 declaration_roles=roles,
             )
-            assert derive_tax_route(profile) is TaxRoute.IRPF
+            assert derive_tax_route(profile, authority=operation) is TaxRoute.IRPF

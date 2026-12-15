@@ -374,7 +374,7 @@ class _OverviewReadPorts:
             applicability_evidence=evidence,
         )
         steps.finish()
-        history = overview_no_aeat_history_notice(tax_route=derive_tax_route(taxpayer))
+        history = overview_no_aeat_history_notice(tax_route=derive_tax_route(taxpayer, authority=operation))
         return OverviewStatusRead(
             report=OverviewStatusSnapshot.from_report(report),
             coverage=calendar.coverage,
@@ -425,7 +425,7 @@ class _OverviewReadPorts:
                 self.bucket_id, events, operation=operation, expected_tax_id=expected_tax_id
             )
             units, units_notice = local_modelo_work_units(self.bucket_id)
-            history = overview_no_aeat_history_notice(tax_route=derive_tax_route(taxpayer))
+            history = overview_no_aeat_history_notice(tax_route=derive_tax_route(taxpayer, authority=operation))
             calendar = build_overview_calendar(
                 taxpayer,
                 rng,

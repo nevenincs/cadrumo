@@ -516,7 +516,7 @@ def taxpayer_model_is_declared(
     )
 
 
-def derive_tax_route(profile: TaxpayerProfile) -> TaxRoute:
+def derive_tax_route(profile: TaxpayerProfile, *, authority: GovernedFactSource) -> TaxRoute:
     """Return the tax branch ``profile`` routes to.
 
     The routing contract: the ``entity_type`` axis selects the tax. A
@@ -531,6 +531,7 @@ def derive_tax_route(profile: TaxpayerProfile) -> TaxRoute:
     Args:
         profile: The :class:`TaxpayerProfile` whose ``entity_type``
             axis selects the tax branch.
+        authority: The governed-fact authority declaring the entity tokens.
 
     Returns:
         The :class:`TaxRoute` branch the profile's ``entity_type``
@@ -539,7 +540,7 @@ def derive_tax_route(profile: TaxpayerProfile) -> TaxRoute:
     """
     if profile.entity_type is None:
         return TaxRoute.INCOMPLETE
-    return tax_route_for_entity_type(profile.entity_type)
+    return tax_route_for_entity_type(profile.entity_type, authority=authority)
 
 
 def derive_modelo_applicability(

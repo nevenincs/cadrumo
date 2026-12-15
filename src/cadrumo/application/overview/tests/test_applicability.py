@@ -485,11 +485,11 @@ _TAX_ROUTE_CASES: tuple[tuple[str, _ProfileFactory, TaxRoute], ...] = (
 )
 
 
-def test_entity_type_routes_to_expected_tax_branch() -> None:
+def test_entity_type_routes_to_expected_tax_branch(authority_operation: PinnedAuthorityOperation) -> None:
     """The entity-type axis selects the tax route and never defaults a tax."""
 
     for case_id, profile_factory, expected_route in _TAX_ROUTE_CASES:
-        assert derive_tax_route(profile_factory()) is expected_route, case_id
+        assert derive_tax_route(profile_factory(), authority=authority_operation) is expected_route, case_id
 
 
 def test_no_seed_not_applicable_reason_asserts_excluded_taxpayer_type() -> None:
