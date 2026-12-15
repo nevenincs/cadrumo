@@ -198,7 +198,7 @@ def _file_verified_revision(
     calculation_observation_repository, iva_compensation_history_repository = _iva_wallet_repositories()
     verification_repository = VerificationReportCatalogueRepository(bucket_id=_BUCKET_ID)
     report_id = seed_filing_gate_report(revision, verification_repository)
-    _, filing_baseline_revision_id = filing_repository.load_revisioned()
+    _, filing_baseline_revision_id = filing_repository.load_revisioned(operation=operation)
     persist_filed_revision(
         target=revision,
         approved_verification_report_id=report_id,

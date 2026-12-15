@@ -149,6 +149,7 @@ def local_modelo_record_calendar_events(
     bucket_id: str,
     rng: OverviewCalendarRange,
     *,
+    operation: PinnedAuthorityOperation,
     expected_tax_id: str | None = None,
 ) -> tuple[tuple[OverviewCalendarEvent, ...], Notice | None]:
     """Return ``(local-record event rows, degradation-notice-or-None)``.
@@ -163,7 +164,7 @@ def local_modelo_record_calendar_events(
         from ..adapters.persistence.profile.justificante import JustificanteRepository
         from ..adapters.persistence.profile.modelos_filing import ModeloRecordCatalogueRepository
 
-        filing_records = tuple(ModeloRecordCatalogueRepository(bucket_id=bucket_id).load().values())
+        filing_records = tuple(ModeloRecordCatalogueRepository(bucket_id=bucket_id).load(operation=operation).values())
         justificantes = tuple(JustificanteRepository().iter_justificantes())
     except Exception:
         logger.warning(
@@ -319,7 +320,7 @@ def local_calendar_filing_evidence(
         from ..adapters.persistence.profile.justificante import JustificanteRepository
         from ..adapters.persistence.profile.modelos_filing import ModeloRecordCatalogueRepository
 
-        filing_records = tuple(ModeloRecordCatalogueRepository(bucket_id=bucket_id).load().values())
+        filing_records = tuple(ModeloRecordCatalogueRepository(bucket_id=bucket_id).load(operation=operation).values())
         justificantes = tuple(JustificanteRepository().iter_justificantes())
         justificante_captures = _justificante_capture_snapshots(bucket_id)
         # Enrolled data-root location, not a hardcoded literal: this store holds

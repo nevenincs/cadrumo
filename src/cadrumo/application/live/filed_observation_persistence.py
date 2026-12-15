@@ -374,7 +374,7 @@ def _chain_identity_matches(
     """Return whether the period's in-force entry belongs to the authenticated taxpayer."""
     from .justificante import expected_tax_id_for_filing_record
 
-    current = ports.filing_repository.load().current_for(
+    current = ports.filing_repository.load(operation=operation).current_for(
         bucket_id=bucket_id,
         modelo=observation.modelo,
         filing_year=observation.ejercicio,

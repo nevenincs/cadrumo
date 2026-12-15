@@ -18,6 +18,7 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 
 from ...adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from ...adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
+from ...adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ...application.actividad_asset.activity_asset_projections import (
     ActivityAssetAcquisitionCandidatesProjection,
     ActivityAssetClaimProjection,
@@ -658,7 +659,7 @@ def assert_overview_pipeline_outcome(ctx: ExecutorOutcome) -> None:
         overview_bundle_after.transaction.load(),
         overview_bundle_after.work_unit.load(),
         overview_bundle_after.calculation.load(operation=ctx.operation),
-        overview_bundle_after.filing.load(),
+        overview_bundle_after.filing.load(operation=published_authority_operation()),
         overview_bundle_after.verification.load(operation=ctx.operation),
     ) == ctx.overview_catalogues_before
 

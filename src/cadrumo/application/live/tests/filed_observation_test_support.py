@@ -294,20 +294,29 @@ class _InMemoryFilingRepository:
         """Report whether a filing record has been retained."""
         return bool(self.catalogue.records)
 
-    def load(self) -> ModeloRecordCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> ModeloRecordCatalogue:
         """Return the current empty catalogue."""
+        del operation
         return self.catalogue.as_model()
 
-    def load_revisioned(self) -> tuple[ModeloRecordCatalogue, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[ModeloRecordCatalogue, str]:
         """Refuse revisioned reads because this fake has no secure object revision."""
+        del operation
         raise RuntimeError("test bundle does not provide filing catalogue revisions")
 
-    def save(self, catalogue: ModeloRecordCatalogue) -> None:
+    def save(self, catalogue: ModeloRecordCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         """Retain a validated filing catalogue in memory."""
+        del operation
         self.catalogue.replace(catalogue)
 
-    def mutate(self, mutation: Callable[[ModeloRecordCatalogue], ModeloRecordCatalogue]) -> ModeloRecordCatalogue:
+    def mutate(
+        self,
+        mutation: Callable[[ModeloRecordCatalogue], ModeloRecordCatalogue],
+        *,
+        operation: PinnedAuthorityOperation,
+    ) -> ModeloRecordCatalogue:
         """Apply one catalogue mutation in memory."""
+        del operation
         updated = mutation(self.catalogue.as_model())
         self.catalogue.replace(updated)
         return updated
@@ -317,9 +326,10 @@ class _InMemoryFilingRepository:
         catalogue: ModeloRecordCatalogue,
         *,
         expected_revision_id: str | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> SecureObjectWrite:
         """Refuse secure writes because this fake has no encrypted backend."""
-        del catalogue, expected_revision_id
+        del catalogue, expected_revision_id, operation
         raise RuntimeError("test bundle does not provide secure filing writes")
 
     def save_with_secure_object_writes(
@@ -329,9 +339,10 @@ class _InMemoryFilingRepository:
         *,
         expected_revision_id: str | None = None,
         assertions: tuple[SecureObjectRevisionAssertion, ...] = (),
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Refuse atomic secure writes because this fake has no encrypted backend."""
-        del catalogue, extra_writes, expected_revision_id, assertions
+        del catalogue, extra_writes, expected_revision_id, assertions, operation
         raise RuntimeError("test bundle does not provide secure filing writes")
 
 

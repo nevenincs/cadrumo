@@ -257,7 +257,7 @@ def _seed_m303_external_baseline(
             imported_at=_T1,
         ),
     )
-    fr_repo.save(upsert_filing_record(fr_repo.load(), baseline_filing))
+    fr_repo.save(upsert_filing_record(fr_repo.load(operation=operation), baseline_filing), operation=operation)
     # A rectificativa targets the AEAT receipt the baseline's evidence names.
     persist_justificante_metadata(
         _BASELINE_JUSTIFICANTE_CSV,

@@ -177,14 +177,14 @@ def test_split_import_write_shape_commits_between_catalogues(
     work_unit = _seed_work_unit(fixture, operation=operation)
     _import(fixture, work_unit)
     revisions = fixture.calculations.load(operation=operation)
-    filings = fixture.filings.load()
+    filings = fixture.filings.load(operation=operation)
     work_units = fixture.work_units.load()
     events = fixture.events.load()
     recorder = WriteUnitRecorder(fixture.engine)
 
     with recorder.recording():
         fixture.calculations.save(revisions, operation=operation)
-        fixture.filings.save(filings)
+        fixture.filings.save(filings, operation=operation)
         fixture.work_units.save(work_units)
         fixture.events.save(events)
 
@@ -241,7 +241,7 @@ def test_event_write_failure_rolls_back_every_import_catalogue(
     work_unit = _seed_work_unit(fixture, operation=operation)
     _import(fixture, work_unit)
     baseline_revisions = fixture.calculations.load(operation=operation)
-    baseline_filings = fixture.filings.load()
+    baseline_filings = fixture.filings.load(operation=operation)
     baseline_work_units = fixture.work_units.load()
     baseline_events = fixture.events.load()
 
@@ -260,10 +260,11 @@ def test_event_write_failure_rolls_back_every_import_catalogue(
                 conflicting_event_write,
             ),
             assertions=revisions_unit.assertions,
+            operation=operation,
         )
 
     assert fixture.calculations.load(operation=operation) == baseline_revisions
-    assert fixture.filings.load() == baseline_filings
+    assert fixture.filings.load(operation=operation) == baseline_filings
     assert fixture.work_units.load() == baseline_work_units
     assert fixture.events.load() == baseline_events
 

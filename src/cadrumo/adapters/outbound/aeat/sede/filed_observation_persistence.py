@@ -358,24 +358,32 @@ class FilingRepositoryAdapter(ModeloRecordCatalogueRepositoryProtocol):
         return _call_adapter("filing_exists", self._repository.exists)
 
     @override
-    def load(self) -> ModeloRecordCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> ModeloRecordCatalogue:
         """Load the filing catalogue."""
-        return _call_adapter("filing_load", self._repository.load)
+        return _call_adapter("filing_load", lambda: self._repository.load(operation=operation))
 
     @override
-    def load_revisioned(self) -> tuple[ModeloRecordCatalogue, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[ModeloRecordCatalogue, str]:
         """Load the filing catalogue and its revision marker."""
-        return _call_adapter("filing_load_revisioned", self._repository.load_revisioned)
+        return _call_adapter(
+            "filing_load_revisioned",
+            lambda: self._repository.load_revisioned(operation=operation),
+        )
 
     @override
-    def save(self, catalogue: ModeloRecordCatalogue) -> None:
+    def save(self, catalogue: ModeloRecordCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         """Persist the filing catalogue."""
-        _call_adapter("filing_save", lambda: self._repository.save(catalogue))
+        _call_adapter("filing_save", lambda: self._repository.save(catalogue, operation=operation))
 
     @override
-    def mutate(self, mutation: Callable[[ModeloRecordCatalogue], ModeloRecordCatalogue]) -> ModeloRecordCatalogue:
+    def mutate(
+        self,
+        mutation: Callable[[ModeloRecordCatalogue], ModeloRecordCatalogue],
+        *,
+        operation: PinnedAuthorityOperation,
+    ) -> ModeloRecordCatalogue:
         """Apply one guarded filing-catalogue mutation."""
-        return _call_adapter("filing_mutate", lambda: self._repository.mutate(mutation))
+        return _call_adapter("filing_mutate", lambda: self._repository.mutate(mutation, operation=operation))
 
     @override
     def to_secure_object_write(
@@ -383,6 +391,7 @@ class FilingRepositoryAdapter(ModeloRecordCatalogueRepositoryProtocol):
         catalogue: ModeloRecordCatalogue,
         *,
         expected_revision_id: str | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> SecureObjectWrite:
         """Prepare a filing-catalogue secure-object write."""
         return _call_adapter(
@@ -390,6 +399,7 @@ class FilingRepositoryAdapter(ModeloRecordCatalogueRepositoryProtocol):
             lambda: self._repository.to_secure_object_write(
                 catalogue,
                 expected_revision_id=expected_revision_id,
+                operation=operation,
             ),
         )
 
@@ -401,6 +411,7 @@ class FilingRepositoryAdapter(ModeloRecordCatalogueRepositoryProtocol):
         *,
         expected_revision_id: str | None = None,
         assertions: tuple[SecureObjectRevisionAssertion, ...] = (),
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Persist filing state and co-emitted writes atomically."""
         _call_adapter(
@@ -410,6 +421,7 @@ class FilingRepositoryAdapter(ModeloRecordCatalogueRepositoryProtocol):
                 extra_writes,
                 expected_revision_id=expected_revision_id,
                 assertions=assertions,
+                operation=operation,
             ),
         )
 

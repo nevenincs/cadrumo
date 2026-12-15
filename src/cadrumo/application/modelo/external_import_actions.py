@@ -735,11 +735,15 @@ def _reconciled_external_import_result(
     fr_repo: ModeloRecordCatalogueRepositoryProtocol,
     result: FilingReconciliationResult,
     work_unit: WorkUnit,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> ExternalFilingImportResult:
     """Read the actual stored filing only after the chain reconciles successfully."""
     from .filing_chain_reconciliation import FilingReconciliationOutcome
 
-    record = fr_repo.load().get(result.filing_record_id) if result.filing_record_id is not None else None
+    record = (
+        fr_repo.load(operation=operation).get(result.filing_record_id) if result.filing_record_id is not None else None
+    )
     if result.outcome is FilingReconciliationOutcome.UNVERIFIABLE or record is None:
         raise external_import_refusal(
             FilingImportRefusalCause.RECONCILIATION,
@@ -860,7 +864,7 @@ def import_external_filing_evidence[CasillaKey](
         actor=actor,
         clock=clock or now(),
     )
-    return _reconciled_external_import_result(fr_repo, result, work_unit)
+    return _reconciled_external_import_result(fr_repo, result, work_unit, operation=operation)
 
 
 def prepare_external_filing_revision[CasillaKey](

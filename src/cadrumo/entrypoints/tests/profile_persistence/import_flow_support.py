@@ -45,6 +45,8 @@ from cadrumo.domain.modelos.filing_repository import upsert_filing_record
 from cadrumo.domain.modelos.work_unit import WorkUnit
 from cadrumo.entrypoints.adapter_composition_work_ports import build_calculation_action_ports
 
+from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
+
 Repos = tuple[
     WorkUnitCatalogueRepository,
     CalculationRevisionCatalogueRepository,
@@ -264,5 +266,8 @@ def seed_local_filing_record(
         confirmation=AeatConfirmationState.PENDIENTE,
         declaration_kind=FilingDeclarationKind.ORIGINAL,
     )
-    filing_repository.save(upsert_filing_record(filing_repository.load(), filing))
+    filing_repository.save(
+        upsert_filing_record(filing_repository.load(operation=published_authority_operation()), filing),
+        operation=published_authority_operation(),
+    )
     return filing

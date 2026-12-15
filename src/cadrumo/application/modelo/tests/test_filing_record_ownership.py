@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import cast
@@ -12,6 +13,7 @@ import pytest
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.modelos.filing_record import (
     AeatConfirmationState,
@@ -79,7 +81,8 @@ class _Repository:
         self.bucket_id = bucket_id
         self._catalogue = catalogue
 
-    def load(self) -> object:
+    def load(self, *, operation: PinnedAuthorityOperation | None = None) -> object:
+        del operation
         return self._catalogue
 
 
@@ -112,9 +115,18 @@ def _bundle(
     )
 
 
-def test_the_profiles_record_returns_with_the_unit_it_was_filed_for() -> None:
+@pytest.fixture
+def pinned_operation() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
+
+
+def test_the_profiles_record_returns_with_the_unit_it_was_filed_for(pinned_operation: PinnedAuthorityOperation) -> None:
     record, unit = load_profile_filing_record(
-        _bundle(), profile_id=_PROFILE, filing_record_id=_record().filing_record_id
+        _bundle(),
+        profile_id=_PROFILE,
+        filing_record_id=_record().filing_record_id,
+        operation=pinned_operation,
     )
 
     assert record == _record()
@@ -140,28 +152,38 @@ def test_the_profiles_record_returns_with_the_unit_it_was_filed_for() -> None:
     ids=["filing-bucket", "work-bucket", "record-owner", "unit-owner", "record-period", "missing-record"],
 )
 def test_foreign_or_missing_ownership_is_refused(
-    bundle: VerificationRepositoryBundle, reason: AccessDenialCode
+    bundle: VerificationRepositoryBundle, reason: AccessDenialCode, pinned_operation: PinnedAuthorityOperation
 ) -> None:
     with pytest.raises(ProfileAccessRefusedError) as refused:
-        load_profile_filing_record(bundle, profile_id=_PROFILE, filing_record_id=_record().filing_record_id)
+        load_profile_filing_record(
+            bundle,
+            profile_id=_PROFILE,
+            filing_record_id=_record().filing_record_id,
+            operation=pinned_operation,
+        )
 
     assert refused.value.reason is reason
 
 
-def test_a_record_without_its_work_unit_is_denied() -> None:
+def test_a_record_without_its_work_unit_is_denied(pinned_operation: PinnedAuthorityOperation) -> None:
     bundle = _bundle(units=WorkUnitCatalogue(work_units={}))
 
     with pytest.raises(ProfileAccessRefusedError) as refused:
-        load_profile_filing_record(bundle, profile_id=_PROFILE, filing_record_id=_record().filing_record_id)
+        load_profile_filing_record(
+            bundle,
+            profile_id=_PROFILE,
+            filing_record_id=_record().filing_record_id,
+            operation=pinned_operation,
+        )
 
     assert refused.value.reason is AccessDenialCode.OPERATION_DENIED
 
 
-def test_a_record_returned_for_another_id_is_a_profile_mismatch() -> None:
+def test_a_record_returned_for_another_id_is_a_profile_mismatch(pinned_operation: PinnedAuthorityOperation) -> None:
     requested = "b" * 64
     bundle = _bundle(records=SimpleNamespace(get=lambda filing_record_id: _record()))
 
     with pytest.raises(ProfileAccessRefusedError) as refused:
-        load_profile_filing_record(bundle, profile_id=_PROFILE, filing_record_id=requested)
+        load_profile_filing_record(bundle, profile_id=_PROFILE, filing_record_id=requested, operation=pinned_operation)
 
     assert refused.value.reason is AccessDenialCode.PROFILE_MISMATCH

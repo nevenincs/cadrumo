@@ -744,7 +744,7 @@ class ModeloEditRenewExecutor:
                 operation=operation,
                 operation_contracts=self._contracts(),
                 observation_repository=ports.observations,
-                filing_catalogue=None if ports.filings is None else ports.filings.load(),
+                filing_catalogue=None if ports.filings is None else ports.filings.load(operation=operation),
             )
             return ModeloEditRenewalProjectionV1(
                 result_version=1,

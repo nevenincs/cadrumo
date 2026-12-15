@@ -150,7 +150,7 @@ def test_external_import_refuses_m303_without_complete_filing_evidence(
         )
 
     assert len(cr_repo.load(operation=operation)) == 0
-    assert len(fr_repo.load()) == 0
+    assert len(fr_repo.load(operation=operation)) == 0
 
 
 def test_amend_locally_filed_still_refused_after_import_path_exists(

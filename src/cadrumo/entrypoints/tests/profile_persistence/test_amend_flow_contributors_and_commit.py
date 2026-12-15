@@ -246,14 +246,14 @@ def test_split_amendment_write_shape_commits_between_catalogues(
             operation=operation,
         )
     revisions = cr_repo.load(operation=operation)
-    filings = fr_repo.load()
+    filings = fr_repo.load(operation=operation)
     work_units = wu_repo.load()
     events = bv_repo.load()
     recorder = WriteUnitRecorder(amend_runtime.engine)
 
     with recorder.recording():
         cr_repo.save(revisions, operation=operation)
-        fr_repo.save(filings)
+        fr_repo.save(filings, operation=operation)
         wu_repo.save(work_units)
         bv_repo.save(events)
 

@@ -221,7 +221,7 @@ def test_verify_rechecks_sources_for_a_closed_past_period_real_registry(
 
         def gate_then_change_prior_filing(**kwargs) -> WorkflowResult:
             result = run_gate(**kwargs)
-            sources = fr_repo.load().records.values()
+            sources = fr_repo.load(operation=operation).records.values()
             assert sources
             objects = secure_object_repository_for_active_bucket()
             for source in sources:
@@ -230,7 +230,7 @@ def test_verify_rechecks_sources_for_a_closed_past_period_real_registry(
                 assert objects.delete(
                     CALCULATION_OBSERVATIONS_NAMESPACE.namespace, observation_key(str(source.modelo), source.period)
                 )
-            fr_repo.save(ModeloRecordCatalogue())
+            fr_repo.save(ModeloRecordCatalogue(), operation=operation)
             return result
 
         with monkeypatch.context() as scoped:

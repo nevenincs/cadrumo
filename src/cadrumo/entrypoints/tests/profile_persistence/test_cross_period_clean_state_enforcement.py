@@ -834,7 +834,7 @@ def test_file_modelo_390_passes_clean_state_with_imported_bound_justificantes(
                 filing_repository = ModeloRecordCatalogueRepository()
                 filing_repository.save(
                     upsert_filing_record(
-                        filing_repository.load(),
+                        filing_repository.load(operation=operation),
                         ModeloRecord(
                             filing_record_id=filing_record_id,
                             work_unit_id=source_work_unit.work_unit_id,
@@ -854,7 +854,8 @@ def test_file_modelo_390_passes_clean_state_with_imported_bound_justificantes(
                                 imported_at=_CLOCK,
                             ),
                         ),
-                    )
+                    ),
+                    operation=operation,
                 )
             else:
                 import_external_filing_evidence(

@@ -17,6 +17,7 @@ from ...adapters.persistence.profile.modelos_filing import ModeloRecordCatalogue
 from ...adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from ...adapters.persistence.profile.tests.cross_period_seeding import SEEDED_SOURCE_TAX_ID
 from ...adapters.persistence.profile.tests.justificante_metadata import persist_justificante_metadata
+from ...adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ...adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from ...application.calculations.iva_compensation_history import seed_iva_compensation_period
 from ...application.filing.producer_snapshot_m360 import (
@@ -651,7 +652,7 @@ def _modelo_work_amend(ctx: PayloadContext) -> PayloadResult:
     # The subject is the work unit that owns the filed record: the
     # access resolver reads that unit from the stored filing and
     # refuses any other subject.
-    filed = ModeloRecordCatalogueRepository().load().get(filing_record_id)
+    filed = ModeloRecordCatalogueRepository().load(operation=published_authority_operation()).get(filing_record_id)
     assert filed is not None
     return ctx.request(
         filed.work_unit_id,

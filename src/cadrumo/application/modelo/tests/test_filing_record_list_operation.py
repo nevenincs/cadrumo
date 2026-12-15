@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import cast
@@ -21,7 +21,7 @@ from cadrumo_client.contracts.access_vocabulary import (
 
 from ....core.operations import OperationEffect, OperationFrontendProjection, profile_operation_subject
 from ....core.period import Period
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.modelos.filing_record import (
     AeatConfirmationState,
@@ -120,7 +120,8 @@ class _FilingRepository:
         self.bucket_id = bucket_id
         self._catalogue = ModeloRecordCatalogue(records={record.filing_record_id: record for record in records})
 
-    def load(self) -> ModeloRecordCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> ModeloRecordCatalogue:
+        del operation
         return self._catalogue
 
 
@@ -187,6 +188,12 @@ def _access_context(
         authority_operation=operation,
         admitted_request=admitted,
     )
+
+
+@pytest.fixture
+def pinned_operation() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def test_request_and_list_rows_are_strict_frozen_and_allowlisted() -> None:
@@ -265,7 +272,9 @@ def test_filing_record_list_is_admitted_on_the_external_client_frontend_without_
     assert AccessAction.COMMIT not in resolved.policy.actions
 
 
-def test_capture_filters_exact_profile_and_does_not_truncate(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_capture_filters_exact_profile_and_does_not_truncate(
+    monkeypatch: pytest.MonkeyPatch, pinned_operation: PinnedAuthorityOperation
+) -> None:
     from .. import filing_record_list_operation as operation_module
 
     current_303 = _record(actor="first", modelo="303")
@@ -276,6 +285,7 @@ def test_capture_filters_exact_profile_and_does_not_truncate(monkeypatch: pytest
     projection = operation_module.capture(
         request,
         _bundle(current_100, current_303, superseded_303, foreign),
+        operation=pinned_operation,
     )
     assert [row.filing_record_id for row in projection.records] == [current_303.filing_record_id]
     assert projection.record_count == 1
@@ -283,6 +293,7 @@ def test_capture_filters_exact_profile_and_does_not_truncate(monkeypatch: pytest
     inclusive = operation_module.capture(
         ModeloFilingRecordListRequest(profile_id=_PROFILE, modelo="303", include_superseded=True),
         _bundle(current_100, superseded_303, current_303),
+        operation=pinned_operation,
     )
     assert inclusive.record_count == 2
     assert {row.status for row in inclusive.records} == {ModeloRecordStatus.VIGENTE, ModeloRecordStatus.SUPERSEDIDO}
@@ -292,6 +303,7 @@ def test_capture_filters_exact_profile_and_does_not_truncate(monkeypatch: pytest
         operation_module.capture(
             ModeloFilingRecordListRequest(profile_id=_PROFILE, include_superseded=True),
             _bundle(current_303, current_100, superseded_303),
+            operation=pinned_operation,
         )
     assert oversized.value.reason is AccessDenialCode.OPERATION_DENIED
 
@@ -327,13 +339,14 @@ def test_executor_stores_one_projection_and_reports_none() -> None:
     assert factory is not None
 
 
-def test_capture_refuses_a_foreign_repository_bucket() -> None:
+def test_capture_refuses_a_foreign_repository_bucket(pinned_operation: PinnedAuthorityOperation) -> None:
     from .. import filing_record_list_operation as operation_module
 
     with pytest.raises(ProfileAccessRefusedError) as refused:
         operation_module.capture(
             ModeloFilingRecordListRequest(profile_id=_PROFILE),
             _bundle(_record(), repository_bucket_id=str(_OTHER_PROFILE)),
+            operation=pinned_operation,
         )
     assert refused.value.reason is AccessDenialCode.PROFILE_MISMATCH
 

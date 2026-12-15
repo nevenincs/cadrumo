@@ -25,6 +25,7 @@ import pytest
 
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 
+from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ....application.calculations.cross_period_clean_state import declared_attestable_carry_requirements
 from ....application.calculations.tests.local_filing_records import presented_locally
 from ....application.modelo.action_errors import ModeloEditCarryWithdrawalKeepsEntriesError
@@ -390,10 +391,10 @@ def test_withdrawing_the_figures_of_carries_the_calculation_needs_returns_the_de
 def _present_locally(earlier: SeededOperatorWork) -> None:
     """Register a declaration as presented here: only a presented return is held, not one merely worked."""
     filings = earlier.ports.filing_repository
-    catalogue = filings.load()
+    catalogue = filings.load(operation=published_authority_operation())
     for record in presented_locally(earlier.work_unit).records.values():
         catalogue = upsert_filing_record(catalogue, record)
-    filings.save(catalogue)
+    filings.save(catalogue, operation=published_authority_operation())
 
 
 def test_a_figure_over_an_earlier_return_the_application_holds_is_refused_with_its_words_and_door(

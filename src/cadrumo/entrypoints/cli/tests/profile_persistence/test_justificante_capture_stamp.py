@@ -132,7 +132,7 @@ def _registration_ports(operation: PinnedAuthorityOperation) -> JustificanteRegi
 def _current_filing(*, filing_year: int = _FIXTURE_YEAR, period: str = "1T"):
     return (
         ModeloRecordCatalogueRepository()
-        .load()
+        .load(operation=published_authority_operation())
         .current_for(
             bucket_id=active_bucket_id(),
             modelo="130",
@@ -283,7 +283,7 @@ def test_stamp_refuses_to_overwrite_existing_different_aeat_evidence(*, operatio
     assert JustificanteRepository().load("ABCD1234EFGH5678") is None
     filing = (
         ModeloRecordCatalogueRepository()
-        .load()
+        .load(operation=operation)
         .current_for(
             bucket_id=active_bucket_id(),
             modelo="130",
@@ -325,7 +325,7 @@ def test_stamp_refuses_when_snapshot_csv_disagrees_with_parsed_receipt(*, operat
     assert JustificanteRepository().load("DIFFERENTCSV12345") is None
     filing = (
         ModeloRecordCatalogueRepository()
-        .load()
+        .load(operation=operation)
         .current_for(
             bucket_id=active_bucket_id(),
             modelo="130",
@@ -452,7 +452,7 @@ def test_stamp_refuses_when_parsed_receipt_does_not_match_filing_modelo(*, opera
     assert JustificanteRepository().load("ABCD1234EFGH5678") is None
     filing = (
         ModeloRecordCatalogueRepository()
-        .load()
+        .load(operation=operation)
         .current_for(
             bucket_id=active_bucket_id(),
             modelo="303",
@@ -498,7 +498,7 @@ def test_stamp_refuses_non_active_live_capture_snapshot(*, operation: PinnedAuth
     assert JustificanteRepository().load("ABCD1234EFGH5678") is None
     filing = (
         ModeloRecordCatalogueRepository()
-        .load()
+        .load(operation=operation)
         .current_for(
             bucket_id=active_bucket_id(),
             modelo="130",
@@ -538,7 +538,7 @@ def test_stamp_refuses_when_parsed_receipt_does_not_match_filing_year(*, operati
     assert JustificanteRepository().load("ABCD1234EFGH5678") is None
     filing = (
         ModeloRecordCatalogueRepository()
-        .load()
+        .load(operation=operation)
         .current_for(
             bucket_id=active_bucket_id(),
             modelo="130",
@@ -578,7 +578,7 @@ def test_stamp_refuses_when_parsed_receipt_does_not_match_filing_period(*, opera
     assert JustificanteRepository().load("ABCD1234EFGH5678") is None
     filing = (
         ModeloRecordCatalogueRepository()
-        .load()
+        .load(operation=operation)
         .current_for(
             bucket_id=active_bucket_id(),
             modelo="130",
@@ -623,7 +623,7 @@ def test_stamp_refuses_when_parsed_receipt_does_not_match_profile_tax_id(
     assert JustificanteRepository().load("ABCD1234EFGH5678") is None
     filing = (
         ModeloRecordCatalogueRepository()
-        .load()
+        .load(operation=operation)
         .current_for(
             bucket_id=active_bucket_id(),
             modelo="130",

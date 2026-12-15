@@ -302,7 +302,7 @@ def seed_external_baseline(
             imported_at=T1,
         ),
     )
-    fr_repo.save(upsert_filing_record(fr_repo.load(), baseline_filing))
+    fr_repo.save(upsert_filing_record(fr_repo.load(operation=operation), baseline_filing), operation=operation)
 
     return work_unit, revision, baseline_filing
 
@@ -349,7 +349,9 @@ def seed_local_filing_record(
         confirmation=AeatConfirmationState.PENDIENTE,
         declaration_kind=FilingDeclarationKind.ORIGINAL,
     )
-    filing_repository.save(upsert_filing_record(filing_repository.load(), filing))
+    filing_repository.save(
+        upsert_filing_record(filing_repository.load(operation=operation), filing), operation=operation
+    )
     return filing
 
 

@@ -25,6 +25,8 @@ from cadrumo.domain.calculations.registry.authority import (
     bundled_indexed_authority,
 )
 
+from .....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
+
 _OPERATOR_SCOPE_PORTS = build_operator_scope_ports()
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -204,11 +206,11 @@ def persist_filing(
     )
     with open_test_profile_session(bucket_id):
         repository = ModeloRecordCatalogueRepository(bucket_id=bucket_id)
-        catalogue = repository.load()
+        catalogue = repository.load(operation=published_authority_operation())
         saved = ModeloRecordCatalogue(
             records={**catalogue.records, record_id: record},
         )
-        repository.save(saved)
+        repository.save(saved, operation=published_authority_operation())
     assert try_record_filing_retention_snapshot(
         bucket_id=bucket_id,
         records=tuple(saved.records.values()),

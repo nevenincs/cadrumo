@@ -161,7 +161,7 @@ def test_file_creates_filing_record_and_advances_pointers(
     load = cr_repo.load
     load_revisioned = cr_repo.load_revisioned
     before_revisions = load(operation=operation)
-    before_filings = fr_repo.load()
+    before_filings = fr_repo.load(operation=operation)
     before_work_units = wu_repo.load()
 
     def counted_load(*, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:
@@ -206,7 +206,7 @@ def test_file_creates_filing_record_and_advances_pointers(
         with pytest.raises(ValueError, match="final catalogue read refused"):
             publish()
         assert reads == ["load", "load_revisioned"]
-        assert fr_repo.load() == before_filings
+        assert fr_repo.load(operation=operation) == before_filings
         assert wu_repo.load() == before_work_units
         assert load(operation=operation) == before_revisions
         return
@@ -245,7 +245,7 @@ def test_file_creates_filing_record_and_advances_pointers(
     # the new record — this is the canonical "which revision is THE
     # Q1 filed answer?" lookup that downstream consumers
     # (aggregation, amendments) use.
-    catalogue = fr_repo.load()
+    catalogue = fr_repo.load(operation=operation)
     current = catalogue.current_for(
         bucket_id=work_unit.bucket_id,
         modelo=work_unit.modelo,
@@ -361,7 +361,8 @@ def test_file_records_verified_modelo_130_as_late_non_official_local_filing(repo
 
     assert target_filing_records(
         list_filing_records(
-            ports=build_filing_action_ports(bucket_id=work_unit.bucket_id, operation=published_authority_operation())
+            ports=build_filing_action_ports(bucket_id=work_unit.bucket_id, operation=published_authority_operation()),
+            operation=published_authority_operation(),
         ),
         work_unit,
     ) == (filing,)
@@ -439,7 +440,8 @@ def test_file_refuses_future_period_before_filing_window_opens(repos: Repos) -> 
             list_filing_records(
                 ports=build_filing_action_ports(
                     bucket_id=work_unit.bucket_id, operation=published_authority_operation()
-                )
+                ),
+                operation=published_authority_operation(),
             ),
             work_unit,
         )
@@ -633,7 +635,7 @@ def test_filing_record_supersession_preserves_audit_history(repos: Repos) -> Non
     assert refreshed_revision_one.superseded_at == T5
 
     # current_for resolves to the new filing only.
-    catalogue = fr_repo.load()
+    catalogue = fr_repo.load(operation=published_authority_operation())
     current = catalogue.current_for(
         bucket_id=work_unit.bucket_id,
         modelo=work_unit.modelo,
@@ -746,6 +748,7 @@ def test_list_filing_records_excludes_superseded_by_default(repos: Repos) -> Non
 
     default_listing = list_filing_records(
         ports=build_filing_action_ports(bucket_id=work_unit.bucket_id, operation=published_authority_operation()),
+        operation=published_authority_operation(),
     )
     target_default_listing = target_filing_records(default_listing, work_unit)
     assert len(target_default_listing) == 1
@@ -754,6 +757,7 @@ def test_list_filing_records_excludes_superseded_by_default(repos: Repos) -> Non
     with_history = list_filing_records(
         include_superseded=True,
         ports=build_filing_action_ports(bucket_id=work_unit.bucket_id, operation=published_authority_operation()),
+        operation=published_authority_operation(),
     )
     assert len(target_filing_records(with_history, work_unit)) == 2
 
@@ -808,6 +812,7 @@ def test_list_filing_records_orders_multiple_periods_without_period_comparison(r
                 record_1.filing_record_id: record_1,
             },
         ),
+        operation=published_authority_operation(),
     )
 
     listed = list_filing_records(
@@ -815,6 +820,7 @@ def test_list_filing_records_orders_multiple_periods_without_period_comparison(r
             build_filing_action_ports(bucket_id=FILE_FLOW_PROFILE_ID, operation=published_authority_operation()),
             filing_repository=fr_repo,
         ),
+        operation=published_authority_operation(),
     )
 
     assert tuple(record.period.registry_token for record in listed) == ("1T", "2T")
@@ -869,6 +875,7 @@ def test_list_filing_records_filters_by_modelo(repos: Repos) -> None:
                 record_130.filing_record_id: record_130,
             },
         ),
+        operation=published_authority_operation(),
     )
 
     listed = list_filing_records(
@@ -877,6 +884,7 @@ def test_list_filing_records_filters_by_modelo(repos: Repos) -> None:
             build_filing_action_ports(bucket_id=FILE_FLOW_PROFILE_ID, operation=published_authority_operation()),
             filing_repository=fr_repo,
         ),
+        operation=published_authority_operation(),
     )
 
     assert tuple(record.modelo for record in listed) == (ModeloCode("100"),)

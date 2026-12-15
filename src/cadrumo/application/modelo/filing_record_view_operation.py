@@ -273,7 +273,7 @@ def _resolve_period(
     """Resolve exact filing scope without reading observation values at admission."""
     bundle = factory(str(payload.profile_id), operation=operation)
     record, _unit = load_profile_filing_record(
-        bundle, profile_id=payload.profile_id, filing_record_id=payload.filing_record_id
+        bundle, profile_id=payload.profile_id, filing_record_id=payload.filing_record_id, operation=operation
     )
     return PublicPeriod.from_period(record.period)
 
@@ -286,7 +286,7 @@ def capture(
 ) -> ModeloFilingRecordViewProjection:
     """Capture one receipt and both canonical observation layers together."""
     record, _unit = load_profile_filing_record(
-        bundle, profile_id=payload.profile_id, filing_record_id=payload.filing_record_id
+        bundle, profile_id=payload.profile_id, filing_record_id=payload.filing_record_id, operation=operation
     )
     layers = bundle.observation.load_observation_layers(str(record.modelo), record.period, member_nif=record.member_nif)
     if bundle.calculation.bucket_id != str(payload.profile_id):
@@ -294,7 +294,7 @@ def capture(
     revisions = bundle.calculation.load(operation=operation)
     revision = revisions.get(record.calculation_revision_id)
     historical_content = project_historical_filing_content(record, revision)
-    catalogue = bundle.filing.load()
+    catalogue = bundle.filing.load(operation=operation)
     related = related_filing_projections(catalogue, record, payload.output_language)
     base = catalogue.get(record.amends_filing_record_id) if record.amends_filing_record_id is not None else None
     if base is not None and base.filing_record_id not in {item.filing_record_id for item in related}:

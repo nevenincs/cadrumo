@@ -313,7 +313,7 @@ def test_a_receipt_reaches_its_filing_even_though_its_identifier_is_not_the_regi
             )
         current = (
             ModeloRecordCatalogueRepository()
-            .load()
+            .load(operation=operation)
             .current_for(
                 bucket_id=bucket_id,
                 modelo="130",
@@ -360,7 +360,7 @@ def test_a_receipt_is_refused_when_its_csv_is_not_the_csv_its_bytes_were_fetched
             )
         current = (
             ModeloRecordCatalogueRepository()
-            .load()
+            .load(operation=operation)
             .current_for(
                 bucket_id=bucket_id,
                 modelo="130",
@@ -464,7 +464,7 @@ def test_the_csv_check_tells_two_same_period_filings_apart_where_the_other_axes_
             )
         after_refusal = (
             ModeloRecordCatalogueRepository()
-            .load()
+            .load(operation=operation)
             .current_for(
                 bucket_id=bucket_id,
                 modelo="303",
@@ -483,7 +483,7 @@ def test_the_csv_check_tells_two_same_period_filings_apart_where_the_other_axes_
             )
         after_acceptance = (
             ModeloRecordCatalogueRepository()
-            .load()
+            .load(operation=operation)
             .current_for(
                 bucket_id=bucket_id,
                 modelo="303",

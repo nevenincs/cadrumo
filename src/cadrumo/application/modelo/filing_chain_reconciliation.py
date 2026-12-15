@@ -342,7 +342,7 @@ def reconcile_aeat_register_entry(
             to the coordinate, or its casillas are not declared by the registry.
     """
     _require_entry_target(entry, ports)
-    catalogue, catalogue_revision_id = ports.filing_repository.load_revisioned()
+    catalogue, catalogue_revision_id = ports.filing_repository.load_revisioned(operation=operation)
     history = catalogue.history_for(
         bucket_id=entry.bucket_id,
         modelo=entry.modelo,
@@ -1100,6 +1100,7 @@ def _commit(
         (*extra_writes, bucket_event_history_write(context.ports.work_lifecycle.bucket_event_repository, events)),
         expected_revision_id=context.catalogue_revision_id,
         assertions=assertions,
+        operation=context.operation,
     )
 
 

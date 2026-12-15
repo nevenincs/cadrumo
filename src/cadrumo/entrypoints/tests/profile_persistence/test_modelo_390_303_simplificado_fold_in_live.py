@@ -387,7 +387,7 @@ def _persist_presentado_source(
         declaration_kind=FilingDeclarationKind.ORIGINAL,
     )
     cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), source_revision), operation=operation)
-    filing_repo.save(ModeloRecordCatalogue(records={filing.filing_record_id: filing}))
+    filing_repo.save(ModeloRecordCatalogue(records={filing.filing_record_id: filing}), operation=operation)
     source_work_unit = source_work_unit.model_copy(
         update={
             "current_calculation_revision_id": source_revision.calculation_revision_id,
@@ -469,7 +469,7 @@ def _replace_source_with_new_filed_revision(
         confirmation=AeatConfirmationState.PENDIENTE,
         declaration_kind=FilingDeclarationKind.ORIGINAL,
     )
-    previous_filing = filings.load().get(previous_filing_id)
+    previous_filing = filings.load(operation=operation).get(previous_filing_id)
     assert previous_filing is not None
     superseded = previous_filing.model_copy(
         update={
@@ -487,7 +487,8 @@ def _replace_source_with_new_filed_revision(
                 superseded.filing_record_id: superseded,
                 replacement_filing.filing_record_id: replacement_filing,
             },
-        )
+        ),
+        operation=operation,
     )
     work_units.save(
         upsert_work_unit(
@@ -766,7 +767,7 @@ def test_m390_refuses_post_calculate_non_vigente_source_filing_record(
         assert source_work_unit is not None
         original_filing_id = source_work_unit.current_filing_record_id
         assert original_filing_id is not None
-        original_filing = filings.load().get(original_filing_id)
+        original_filing = filings.load(operation=operation).get(original_filing_id)
         assert original_filing is not None
         successor_id = derive_filing_record_id(
             work_unit_id=source.work_unit_id,
@@ -800,7 +801,8 @@ def test_m390_refuses_post_calculate_non_vigente_source_filing_record(
                     ),
                     successor_id: successor,
                 },
-            )
+            ),
+            operation=operation,
         )
 
         with pytest.raises(M303RegimenSimplificadoAnnualSummaryHandoffError, match="VIGENTE filing record"):

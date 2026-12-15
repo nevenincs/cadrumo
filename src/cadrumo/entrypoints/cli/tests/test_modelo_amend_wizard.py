@@ -96,6 +96,7 @@ from cadrumo.entrypoints.tests.filing_record_read_support import persisted_filin
 from cadrumo.tests.aeat_literal_fixtures import justificante_cotejo_url
 from cadrumo.tests.cli_envelope import unwrap_schema_envelope
 
+from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from .cli_fixture_worlds import HumanProbeSession, ProfileSeeder, invoke_filing_import, invoke_joined_cli
 from .modelo_cli import create_modelo_work_unit_via_cli
 from .modelo_work_scenarios import create_m130_work_unit, create_m303_work_unit, load_work_unit_by_id
@@ -294,7 +295,7 @@ def _profile_amend_catalogue_state(
         assert str(runtime_profile.profile_id) == bucket_id
         return (
             work_unit_catalogue_repository(bucket_id=bucket_id).load(),
-            modelo_record_catalogue_repository(bucket_id=bucket_id).load(),
+            modelo_record_catalogue_repository(bucket_id=bucket_id).load(operation=published_authority_operation()),
             calculation_revision_catalogue_repository(bucket_id=bucket_id, operation=operation).load(
                 operation=operation
             ),

@@ -238,7 +238,7 @@ def test_amend_refuses_when_baseline_already_superseded(repos: Repos, *, operati
     successor_record_id = "f" * 64
     fr_repo.save(
         upsert_filing_record(
-            fr_repo.load(),
+            fr_repo.load(operation=operation),
             baseline.model_copy(
                 update={
                     "status": ModeloRecordStatus.SUPERSEDIDO,
@@ -247,6 +247,7 @@ def test_amend_refuses_when_baseline_already_superseded(repos: Repos, *, operati
                 },
             ),
         ),
+        operation=operation,
     )
 
     with pytest.raises(AmendmentTargetStateError), bundled_indexed_authority().operation() as operation:
@@ -413,7 +414,7 @@ def test_operation_backed_130_successive_confirmed_corrections_recompute_and_gua
         cr_repo.load(operation=operation).revisions[original_revision.calculation_revision_id], original_saved
     )
 
-    records_before_decrease = fr_repo.load().model_dump(mode="json")
+    records_before_decrease = fr_repo.load(operation=operation).model_dump(mode="json")
     revisions_before_decrease = cr_repo.load(operation=operation).model_dump(mode="json")
     with pytest.raises(AmendmentComplementariaLiabilityDecreaseError):
         amend_modelo_revision(
@@ -426,7 +427,7 @@ def test_operation_backed_130_successive_confirmed_corrections_recompute_and_gua
             clock=receipt_time + timedelta(hours=1),
             operation=operation,
         )
-    assert fr_repo.load().model_dump(mode="json") == records_before_decrease
+    assert fr_repo.load(operation=operation).model_dump(mode="json") == records_before_decrease
     assert cr_repo.load(operation=operation).model_dump(mode="json") == revisions_before_decrease
 
 
@@ -609,7 +610,7 @@ def test_amend_member_scoped_filing_does_not_collide_with_single_filer_record(
         confirmation=AeatConfirmationState.PENDIENTE,
         declaration_kind=FilingDeclarationKind.ORIGINAL,
     )
-    fr_repo.save(upsert_filing_record(fr_repo.load(), single_filer_filing))
+    fr_repo.save(upsert_filing_record(fr_repo.load(operation=operation), single_filer_filing), operation=operation)
 
     with bundled_indexed_authority().operation() as operation:
         new_filing = amend_modelo_revision(

@@ -23,7 +23,6 @@ from cadrumo.application.modelo.filing_actions import ModeloFilingResult, file_m
 from cadrumo.core.secure_object_write import SecureObjectRevisionAssertion, SecureObjectWrite, SecureObjectWriteUnit
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.modelos.calculation_revision import CalculationRevisionCatalogue, CalculationRevisionState
 from cadrumo.domain.modelos.filing_record import ModeloRecordCatalogue
 from cadrumo.domain.modelos.verification_report import (
@@ -128,16 +127,16 @@ class _FilingRevisionChangedBeforeCommit(ModeloRecordCatalogueRepository):
         *,
         expected_revision_id: str | None = None,
         assertions: tuple[SecureObjectRevisionAssertion, ...] = (),
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Keep the old row but change its persistence revision before commit."""
-        self.save(self.load())
+        self.save(self.load(operation=operation), operation=operation)
         super().save_with_secure_object_writes(
             catalogue,
             extra_writes,
             expected_revision_id=expected_revision_id,
             assertions=assertions,
-            authority=authority,
+            operation=operation,
         )
 
 
@@ -145,10 +144,10 @@ class _FilingRevisionChangedBeforePersistenceRead(ModeloRecordCatalogueRepositor
     """Change the encrypted filing lineage between preflight and persistence."""
 
     @override
-    def load_revisioned(self, *, authority: GovernedFactSource | None = None) -> tuple[ModeloRecordCatalogue, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[ModeloRecordCatalogue, str]:
         """Advance lineage on each read while retaining the same safe content."""
-        self.save(self.load())
-        return super().load_revisioned(authority=authority)
+        self.save(super().load_revisioned(operation=operation)[0], operation=operation)
+        return super().load_revisioned(operation=operation)
 
 
 def _verified_target(repos: Repos):
@@ -243,7 +242,8 @@ def test_filing_requires_exact_grant_and_reports_actual_noop(repos: Repos, opera
     assert retained_revision is not None
     assert retained_revision.state is CalculationRevisionState.VERIFICADO_COMPLETO
     assert all(
-        record.calculation_revision_id != draft.calculation_revision_id for record in filings.load().records.values()
+        record.calculation_revision_id != draft.calculation_revision_id
+        for record in filings.load(operation=operation).records.values()
     )
 
     published = _file(repos, work_unit, draft, report_id)
@@ -284,7 +284,8 @@ def test_filing_refuses_a_grant_retimed_away_from_the_revision_lock(
     assert retained_revision is not None
     assert retained_revision.state is CalculationRevisionState.VERIFICADO_COMPLETO
     assert all(
-        record.calculation_revision_id != draft.calculation_revision_id for record in filings.load().records.values()
+        record.calculation_revision_id != draft.calculation_revision_id
+        for record in filings.load(operation=operation).records.values()
     )
 
 
@@ -335,7 +336,8 @@ def test_changed_catalogue_rolls_back_entire_filing_batch(
         _file(repos, work_unit, draft, report_id, race=race)
 
     assert all(
-        record.calculation_revision_id != draft.calculation_revision_id for record in filings.load().records.values()
+        record.calculation_revision_id != draft.calculation_revision_id
+        for record in filings.load(operation=operation).records.values()
     )
     retained_revision = calculations.load(operation=operation).get(draft.calculation_revision_id)
     assert retained_revision is not None
@@ -360,7 +362,8 @@ def test_filing_refuses_when_preflight_filing_snapshot_changes(
     assert retained_revision is not None
     assert retained_revision.state is CalculationRevisionState.VERIFICADO_COMPLETO
     assert all(
-        record.calculation_revision_id != draft.calculation_revision_id for record in filings.load().records.values()
+        record.calculation_revision_id != draft.calculation_revision_id
+        for record in filings.load(operation=operation).records.values()
     )
     assert work_units.load().get(work_unit.work_unit_id) == before_work_unit
     assert events.load().for_bucket(work_unit.bucket_id, event_types=(BucketEventType.MODELO_FILED,)) == ()

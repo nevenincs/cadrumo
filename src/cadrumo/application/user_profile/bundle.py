@@ -96,7 +96,7 @@ def serialize_profile_bundle(
     ).load(operation=authority_operation)
     calculation_revisions = tuple(revision_catalogue)
 
-    filing_catalogue = modelo_record_catalogue_repository(bucket_id=bucket_id).load()
+    filing_catalogue = modelo_record_catalogue_repository(bucket_id=bucket_id).load(operation=authority_operation)
     filing_records = tuple(filing_catalogue)
 
     carried_objects, coverage_manifest = build_secure_object_custody_payload(

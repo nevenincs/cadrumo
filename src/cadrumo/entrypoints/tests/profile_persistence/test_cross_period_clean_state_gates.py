@@ -485,7 +485,7 @@ def _seed_source_filing_record_without_import_flow(
         calculation_revision_id=revision_id,
         filed_by="aeat-import-test",
     )
-    filings = filing_repository.load()
+    filings = filing_repository.load(operation=operation)
     filing_repository.save(
         upsert_filing_record(
             filings,
@@ -510,6 +510,7 @@ def _seed_source_filing_record_without_import_flow(
                 ),
             ),
         ),
+        operation=operation,
     )
 
 

@@ -460,7 +460,7 @@ def test_encrypted_persistence_reloads_and_revalidates_joined_authority(
             m303_rectificativa_taxpayer_tax_id=_TAX_ID,
         )
         work_repo.save(build_work_unit_catalogue((work_unit,)))
-        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}))
+        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}), operation=operation)
         justificante_repo.save(receipt)
         calculation_repo.save(
             CalculationRevisionCatalogue.model_validate(
@@ -479,12 +479,12 @@ def test_encrypted_persistence_reloads_and_revalidates_joined_authority(
         assert loaded.amendment_identity == revision.amendment_identity
 
         wrong_target = target.model_copy(update={"period": Period.from_year_and_code(2025, "2T")})
-        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: wrong_target}))
+        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: wrong_target}), operation=operation)
         with pytest.raises(CalculationRevisionPersistenceError, match="payload is invalid") as crossed:
             calculation_repo.load(operation=operation)
         assert crossed.value.context == {"reason": "invalid_payload"}
 
-        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}))
+        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}), operation=operation)
         without_taxpayer_authority = CalculationRevisionCatalogueRepository(objects=objects)
         with pytest.raises(CalculationRevisionPersistenceError, match="payload is invalid"):
             without_taxpayer_authority.load(operation=operation)
@@ -517,7 +517,7 @@ def test_ledger_action_composition_revalidates_persisted_identity_from_profile(
         filing_repository = ModeloRecordCatalogueRepository(objects=runtime.repository)
         justificante_repository = JustificanteRepository(objects=runtime.repository)
         work_repository.save(build_work_unit_catalogue((work_unit,)))
-        filing_repository.save(ModeloRecordCatalogue(records={target.filing_record_id: target}))
+        filing_repository.save(ModeloRecordCatalogue(records={target.filing_record_id: target}), operation=operation)
         justificante_repository.save(receipt)
 
         with open_test_profile_session(_BUCKET_ID):
@@ -557,7 +557,7 @@ def test_invoice_lifecycle_scan_reads_a_sealed_rectificativa_only_with_the_profi
         seed_test_profile_record(_taxpayer_profile_record(operation=operation, tax_id=_TAX_ID))
         WorkUnitCatalogueRepository(objects=runtime.repository).save(build_work_unit_catalogue((work_unit,)))
         ModeloRecordCatalogueRepository(objects=runtime.repository).save(
-            ModeloRecordCatalogue(records={target.filing_record_id: target})
+            ModeloRecordCatalogue(records={target.filing_record_id: target}), operation=operation
         )
         JustificanteRepository(objects=runtime.repository).save(receipt)
         CalculationRevisionCatalogueRepository(
@@ -652,7 +652,7 @@ def test_public_amend_service_refuses_missing_motive_before_identity_with_real_p
             m303_rectificativa_taxpayer_tax_id=_TAX_ID,
         )
         work_repo.save(build_work_unit_catalogue((work_unit,)))
-        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}))
+        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}), operation=operation)
         justificante_repo.save(receipt)
         calculation_repo.save(
             CalculationRevisionCatalogue(revisions={baseline_revision.calculation_revision_id: baseline_revision}),
@@ -782,7 +782,7 @@ def test_export_refuses_command_substitution_and_derives_persisted_receipt(
         work_repo = WorkUnitCatalogueRepository(objects=objects)
         filing_repo = ModeloRecordCatalogueRepository(objects=objects)
         work_repo.save(build_work_unit_catalogue((work_unit,)))
-        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}))
+        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}), operation=operation)
         JustificanteRepository(objects=objects).save(receipt)
         justificante_repo = JustificanteRepository(objects=objects)
         exact = AmendmentEvidence(
@@ -858,7 +858,7 @@ def test_export_amendment_gate_refuses_missing_injected_justificante_authority(
         work_repo = WorkUnitCatalogueRepository(objects=objects)
         filing_repo = ModeloRecordCatalogueRepository(objects=objects)
         work_repo.save(build_work_unit_catalogue((work_unit,)))
-        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}))
+        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}), operation=operation)
         command = ModeloExportCommand(
             calculation_revision_id=revision.calculation_revision_id,
             output_path=tmp_path / "s92.303",
@@ -897,7 +897,7 @@ def test_public_export_requires_injected_persisted_justificante_authority(
             m303_rectificativa_taxpayer_tax_id=_TAX_ID,
         )
         work_repo.save(build_work_unit_catalogue((work_unit,)))
-        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}))
+        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}), operation=operation)
         JustificanteRepository(objects=objects).save(receipt)
         calculation_repo.save(
             CalculationRevisionCatalogue.model_validate(

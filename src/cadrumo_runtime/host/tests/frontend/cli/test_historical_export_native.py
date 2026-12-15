@@ -76,8 +76,8 @@ def test_selected_historical_filing_exports_its_retained_calculation(
         declaration_kind=FilingDeclarationKind.ORIGINAL,
     )
     records = ModeloRecordCatalogueRepository()
-    current = records.load()
-    records.save(ModeloRecordCatalogue(records={**current.records, filing_id: record}))
+    current = records.load(operation=operation)
+    records.save(ModeloRecordCatalogue(records={**current.records, filing_id: record}), operation=operation)
     output = tmp_path / "historical.xlsx"
     result = invoke_native_review(
         native_review_profile,

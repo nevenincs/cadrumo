@@ -71,6 +71,7 @@ def _require_evidenced_baseline_filing(
     baseline_id: str,
     work_unit: WorkUnit,
     filing_repository: ModeloRecordCatalogueRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[ModeloRecord, ExternalEvidence]:
     """Return the externally attested baseline filing, or refuse.
 
@@ -79,7 +80,7 @@ def _require_evidenced_baseline_filing(
     rectificativa -- a baseline for another period would move a direct debit
     the operator never asked about.
     """
-    baseline = filing_repository.load().get(baseline_id)
+    baseline = filing_repository.load(operation=operation).get(baseline_id)
     if baseline is None:
         raise prior_domiciliation_baseline_unevidenced_refusal(
             "prior domiciliation cancellation/modification requires an externally evidenced baseline filing",
@@ -235,6 +236,7 @@ def resolveprior_domiciliation_election(
         baseline_id=baseline_id,
         work_unit=work_unit,
         filing_repository=filing_repository,
+        operation=operation,
     )
     observation = _require_official_baseline_observation(
         baseline=baseline,

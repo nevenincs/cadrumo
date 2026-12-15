@@ -13,6 +13,7 @@ import pytest
 from pydantic import ValidationError
 
 from cadrumo.adapters.persistence.profile.modelos_filing import ModeloRecordCatalogueRepository
+from cadrumo.adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from cadrumo.core.period import Period
 from cadrumo.domain.modelos.codes import ModeloCode
@@ -144,8 +145,8 @@ def test_resolvable_same_coordinate_amendment_survives_encrypted_storage(
     """Valid parity: a resolvable, distinct, same-coordinate link round-trips."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID):
         original = _amendment_pair()
-        ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).save(original)
-        loaded = ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).load()
+        ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).save(original, operation=published_authority_operation())
+        loaded = ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).load(operation=published_authority_operation())
 
     assert loaded == original
     amendment = loaded.current_for(

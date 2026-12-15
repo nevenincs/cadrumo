@@ -135,7 +135,11 @@ def compose_aeat_sync_status_ports(
         return max((*wallet, *history), default=None)
 
     def filings():
-        return tuple(ModeloRecordCatalogueRepository(bucket_id=bucket_id).load_revisioned()[0].records.values())
+        return tuple(
+            ModeloRecordCatalogueRepository(bucket_id=bucket_id)
+            .load_revisioned(operation=operation)[0]
+            .records.values()
+        )
 
     def drafts():
         from ..adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository

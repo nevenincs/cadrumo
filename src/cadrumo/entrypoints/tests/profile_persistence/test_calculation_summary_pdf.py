@@ -418,7 +418,7 @@ def test_a_filing_record_the_store_no_longer_holds_is_refused(
         repos, work_unit, calculation_repo.load(operation=operation).revisions[revision.calculation_revision_id], output
     )
     assert _verify(output.read_bytes(), repos, work_unit).outcome is Outcome.VERIFIED
-    filing_repo.save(ModeloRecordCatalogue())
+    filing_repo.save(ModeloRecordCatalogue(), operation=operation)
 
     verification = _verify(output.read_bytes(), repos, work_unit)
 

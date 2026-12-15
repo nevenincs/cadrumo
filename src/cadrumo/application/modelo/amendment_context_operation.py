@@ -20,6 +20,7 @@ from ...core.identity.hex_ids import FilingRecordId
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import profile_operation_subject
 from ...domain.calculations.registry.amendment_regime_policy import permitted_amendment_kind_values_for_period
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.calculations.registry.query_reports import ModeloCasillaRow
@@ -141,11 +142,16 @@ def _amendment_context_coordinates_differ(projection: ModeloWorkAmendmentContext
 
 
 def _filing_unit(
-    payload: ModeloWorkAmendmentContextRequest, bundle: VerificationRepositoryBundle
+    payload: ModeloWorkAmendmentContextRequest,
+    bundle: VerificationRepositoryBundle,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[ModeloRecord, WorkUnit]:
     if bundle.calculation.bucket_id != str(payload.profile_id):
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    return load_profile_filing_record(bundle, profile_id=payload.profile_id, filing_record_id=payload.filing_record_id)
+    return load_profile_filing_record(
+        bundle, profile_id=payload.profile_id, filing_record_id=payload.filing_record_id, operation=operation
+    )
 
 
 def _saved_revision(
@@ -196,14 +202,19 @@ def _capture(
     bundle: VerificationRepositoryBundle,
     context: OperationExecutorContext,
 ) -> ModeloWorkAmendmentContextProjection:
-    record, unit = _filing_unit(payload, bundle)
+    record, unit = _filing_unit(payload, bundle, operation=context.authority_operation)
     revision = _saved_revision(record, unit, bundle, context)
     saved_scope = revision.registry_snapshot_ref
     snapshot = modelo_form_snapshot(
         context.authority_operation, unit.modelo, unit.filing_year, unit.period, saved_scope.revision_id
     )
     motive_applicable = _rectificativa_motive_applicable(revision, unit, context)
-    evidence_gap = amendment_evidence_gap(bundle.filing.load(), record, revision, authority=context.authority_operation)
+    evidence_gap = amendment_evidence_gap(
+        bundle.filing.load(operation=context.authority_operation),
+        record,
+        revision,
+        authority=context.authority_operation,
+    )
     permitted_kinds = _permitted_kinds(unit, context)
     calculation = ModeloCalculationSnapshot.from_revision(
         revision, work_unit=unit, operation=context.authority_operation
@@ -303,7 +314,9 @@ def build_modelo_work_amendment_context_registration(
             LIFECYCLE_SELECTED_PERIODS_REGISTERED_RESULT_TAX_VALUES_ACCESS,
             definition_id=request.definition_id,
             fresh_period=lambda operation: (
-                _filing_unit(payload, factory(str(payload.profile_id), operation=operation))[1].period
+                _filing_unit(payload, factory(str(payload.profile_id), operation=operation), operation=operation)[
+                    1
+                ].period
             ),
         )
 

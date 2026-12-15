@@ -1205,7 +1205,9 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
                 "recheck_calculation_revisions",
                 lambda: self.calculation_repository.load_revisioned(operation=self.operation),
             )
-            _, final_filings_revision = _timed("recheck_filings", self.filing_repository.load_revisioned)
+            _, final_filings_revision = _timed(
+                "recheck_filings", lambda: self.filing_repository.load_revisioned(operation=self.operation)
+            )
             return (
                 final_record.content_digest == record.content_digest
                 and final_work_units_revision == work_units_revision
@@ -1259,7 +1261,9 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
             count=lambda loaded: len(loaded[0].revisions),
         )
         filings, filings_revision = _timed(
-            "filings", self.filing_repository.load_revisioned, count=lambda loaded: len(loaded[0].records)
+            "filings",
+            lambda: self.filing_repository.load_revisioned(operation=self.operation),
+            count=lambda loaded: len(loaded[0].records),
         )
         verification = _timed(
             "verification_reports",

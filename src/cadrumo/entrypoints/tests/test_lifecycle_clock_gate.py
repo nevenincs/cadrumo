@@ -144,7 +144,7 @@ def _reload(bucket: _Bucket, operation: PinnedAuthorityOperation) -> _Catalogues
         ),
         reports=VerificationReportCatalogueRepository(bucket_id=_BUCKET_ID, objects=bucket.objects).load(),
         work_units=WorkUnitCatalogueRepository(objects=bucket.objects).load(),
-        records=ModeloRecordCatalogueRepository(bucket_id=_BUCKET_ID, objects=bucket.objects).load(),
+        records=ModeloRecordCatalogueRepository(bucket_id=_BUCKET_ID, objects=bucket.objects).load(operation=operation),
         events=BucketEventHistoryRepository(objects=bucket.objects).load(),
     )
 

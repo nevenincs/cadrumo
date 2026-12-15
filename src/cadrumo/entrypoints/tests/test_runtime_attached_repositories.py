@@ -40,6 +40,7 @@ from ...adapters.persistence.profile.modelos_filing import ModeloRecordCatalogue
 from ...adapters.persistence.profile.modelos_verification_reports import VerificationReportCatalogueRepository
 from ...adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from ...adapters.persistence.profile.submission import SubmissionRepository
+from ...adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ...adapters.persistence.profile.tests.wallet_history import load_decision_history
 from ...adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from ...adapters.persistence.profile.usage_ratios import load_usage_ratios, save_usage_ratios_with_secure_object_writes
@@ -230,7 +231,12 @@ with bundled_indexed_authority().operation() as operation:
             "modelo_calculation_revisions",
             lambda: CalculationRevisionCatalogueRepository(bucket_id=BUCKET_A_ID).load(operation=operation),
         ),
-        ("modelo_filing_records", lambda: ModeloRecordCatalogueRepository(bucket_id=BUCKET_A_ID).load()),
+        (
+            "modelo_filing_records",
+            lambda: ModeloRecordCatalogueRepository(bucket_id=BUCKET_A_ID).load(
+                operation=published_authority_operation()
+            ),
+        ),
         ("modelo_verification_reports", lambda: VerificationReportCatalogueRepository(bucket_id=BUCKET_A_ID).load()),
         (
             "calculation_observations",
@@ -510,25 +516,25 @@ def test_modelo_catalogue_defaults_isolate_bucket_writes(tmp_path: Path, operati
             WorkUnitCatalogue(work_units={work_a.work_unit_id: work_a}),
         )
         CalculationRevisionCatalogueRepository(bucket_id=BUCKET_A_ID).save(calc_a, operation=operation)
-        ModeloRecordCatalogueRepository(bucket_id=BUCKET_A_ID).save(filing_a)
+        ModeloRecordCatalogueRepository(bucket_id=BUCKET_A_ID).save(filing_a, operation=operation)
         VerificationReportCatalogueRepository(bucket_id=BUCKET_A_ID).save(verification_a)
 
     with active_runtime(tmp_path, BUCKET_B_ID):
         assert WorkUnitCatalogueRepository(bucket_id=BUCKET_B_ID).load().work_units == {}
         assert CalculationRevisionCatalogueRepository(bucket_id=BUCKET_B_ID).load(operation=operation).revisions == {}
-        assert ModeloRecordCatalogueRepository(bucket_id=BUCKET_B_ID).load().records == {}
+        assert ModeloRecordCatalogueRepository(bucket_id=BUCKET_B_ID).load(operation=operation).records == {}
         assert VerificationReportCatalogueRepository(bucket_id=BUCKET_B_ID).load().reports == {}
         WorkUnitCatalogueRepository(bucket_id=BUCKET_B_ID).save(
             WorkUnitCatalogue(work_units={work_b.work_unit_id: work_b}),
         )
         CalculationRevisionCatalogueRepository(bucket_id=BUCKET_B_ID).save(calc_b, operation=operation)
-        ModeloRecordCatalogueRepository(bucket_id=BUCKET_B_ID).save(filing_b)
+        ModeloRecordCatalogueRepository(bucket_id=BUCKET_B_ID).save(filing_b, operation=operation)
         VerificationReportCatalogueRepository(bucket_id=BUCKET_B_ID).save(verification_b)
 
     with active_runtime(tmp_path, BUCKET_A_ID):
         work_loaded = WorkUnitCatalogueRepository(bucket_id=BUCKET_A_ID).load().work_units
         calc_loaded = CalculationRevisionCatalogueRepository(bucket_id=BUCKET_A_ID).load(operation=operation).revisions
-        filing_loaded = ModeloRecordCatalogueRepository(bucket_id=BUCKET_A_ID).load().records
+        filing_loaded = ModeloRecordCatalogueRepository(bucket_id=BUCKET_A_ID).load(operation=operation).records
         verification_loaded = VerificationReportCatalogueRepository(bucket_id=BUCKET_A_ID).load().reports
 
     assert tuple(work_loaded) == (work_a.work_unit_id,)

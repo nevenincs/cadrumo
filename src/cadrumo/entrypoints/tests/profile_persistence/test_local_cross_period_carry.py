@@ -464,7 +464,7 @@ def test_same_year_locally_filed_upstream_admitted_with_advisory(
     wu_repo, cr_repo, fr_repo, _vr_repo, bv_repo = repos
     _seed_first_year_activity_profile(repos)
     _file_1t_with_negative_result(repos, operation=operation)
-    local_filing = fr_repo.load().current_for(
+    local_filing = fr_repo.load(operation=operation).current_for(
         bucket_id=_BUCKET_ID,
         modelo="130",
         filing_year=2026,

@@ -242,7 +242,7 @@ def assemble_work_unit_history(
     )
     collected.extend(_verification_history_events(catalogue, verifications.values(), revision_ids))
 
-    filings = fr_repo.load()
+    filings = fr_repo.load(operation=operation)
     collected.extend(_filing_history_events(catalogue, filings.values(), work_unit_id))
 
     # The merge order of the per-object streams above is not meaningful, so

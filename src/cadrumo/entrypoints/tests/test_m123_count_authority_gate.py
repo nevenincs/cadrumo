@@ -269,7 +269,11 @@ def test_evidence_captured_after_verification_refuses_filing_and_export(
             )
 
         revision = _stored_revision(bucket, revision_id, operation=operation)
-        records = ModeloRecordCatalogueRepository(bucket_id=_BUCKET_ID, objects=bucket.objects).load().records
+        records = (
+            ModeloRecordCatalogueRepository(bucket_id=_BUCKET_ID, objects=bucket.objects)
+            .load(operation=operation)
+            .records
+        )
         work_unit = WorkUnitCatalogueRepository(objects=bucket.objects).load().get(bucket.work_unit.work_unit_id)
 
     _assert_unresolved_count_refusal(file_info.value, leaf="modelo.work.file")

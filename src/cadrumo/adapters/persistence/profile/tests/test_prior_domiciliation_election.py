@@ -374,7 +374,10 @@ def test_cancel_or_modify_refuses_every_missing_baseline_u_link(
         work_unit = _work_unit()
         baseline = _baseline_filing(work_unit)
         filing_repository = ModeloRecordCatalogueRepository(objects=profile.repository)
-        filing_repository.save(upsert_filing_record(filing_repository.load(), baseline))
+        filing_repository.save(
+            upsert_filing_record(filing_repository.load(operation=authority_operation), baseline),
+            operation=authority_operation,
+        )
         observation_repository = CalculationObservationRepository(objects=profile.repository)
         observation_repository.save(
             observation_repository.prepare_observation_envelope(
@@ -464,7 +467,10 @@ def test_cancel_or_modify_persists_only_join_safe_baseline_u_provenance(
         work_unit = _work_unit()
         baseline = _baseline_filing(work_unit)
         filing_repository = ModeloRecordCatalogueRepository(objects=profile.repository)
-        filing_repository.save(upsert_filing_record(filing_repository.load(), baseline))
+        filing_repository.save(
+            upsert_filing_record(filing_repository.load(operation=authority_operation), baseline),
+            operation=authority_operation,
+        )
         observation_repository = CalculationObservationRepository(objects=profile.repository)
         observation_repository.save(
             observation_repository.prepare_observation_envelope(

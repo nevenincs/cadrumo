@@ -79,7 +79,7 @@ def resolve_persisted_amendment_export_evidence(
         assert_amendment_kind_permitted(
             modelo=str(work_unit.modelo), period=work_unit.period, amendment_kind=identity.kind
         )
-    records = filing_repository.load()
+    records = filing_repository.load(operation=operation)
     target = _target(command, identity=identity, work_unit=work_unit, records=records)
     justificantes, receipt = _receipt(
         command,

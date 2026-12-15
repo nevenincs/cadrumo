@@ -339,7 +339,7 @@ class M303RegimenSimplificadoAnnualSummarySourceResolver:
             raise M303RegimenSimplificadoAnnualSummaryHandoffError(
                 "M303 annual-summary handoff source work unit has no current filing record",
             )
-        filing_catalogue = self._filing_repository.load()
+        filing_catalogue = self._filing_repository.load(operation=self._operation)
         filing = filing_catalogue.get(filing_id)
         current = filing_catalogue.current_for(
             bucket_id=source.bucket_id,

@@ -191,7 +191,11 @@ def test_file_refuses_a_settled_row_revision_with_a_typed_reason_and_writes_noth
             _file(revision.calculation_revision_id, operation=operation)
 
         after = stored_revision(bucket, revision.calculation_revision_id, operation=operation)
-        records = ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID, objects=bucket.objects).load().records
+        records = (
+            ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID, objects=bucket.objects)
+            .load(operation=operation)
+            .records
+        )
         work_unit = _stored_work_unit(bucket)
         filed = _filed_events(bucket)
 
@@ -239,7 +243,11 @@ def test_a_hand_declared_prior_accrual_row_is_reported_and_refused_at_filing(
         with pytest.raises(Modelo193SettledRowAmountAuthorityUnresolvedError) as exc_info:
             _file(revision.calculation_revision_id, operation=operation)
 
-        records = ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID, objects=bucket.objects).load().records
+        records = (
+            ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID, objects=bucket.objects)
+            .load(operation=operation)
+            .records
+        )
         filed = _filed_events(bucket)
 
     (finding,) = _settled_row_findings(report)

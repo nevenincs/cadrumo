@@ -264,7 +264,7 @@ def test_amendment_access_uses_exact_filing_source_profile_subject_and_period(
         profile_id,
     ):
         filing_record_id, casilla_id = seeded_modelo_filing_record(profile_id, operation=operation)
-        filing = ModeloRecordCatalogueRepository().load().get(filing_record_id)
+        filing = ModeloRecordCatalogueRepository().load(operation=operation).get(filing_record_id)
         assert filing is not None
         revision = (
             CalculationRevisionCatalogueRepository().load(operation=operation).get(filing.calculation_revision_id)

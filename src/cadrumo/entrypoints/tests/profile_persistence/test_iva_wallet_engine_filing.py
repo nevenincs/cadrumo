@@ -183,7 +183,7 @@ def test_wallet_only_modelo_303_can_be_locally_filed_with_real_clave_provider_pr
         assert stored_work_unit is not None
         assert stored_work_unit.filed_calculation_revision_id == revision.calculation_revision_id
         assert (
-            filing_repo.load().current_for(
+            filing_repo.load(operation=operation).current_for(
                 bucket_id=BUCKET_ID,
                 modelo="303",
                 filing_year=TARGET_YEAR,
@@ -306,7 +306,7 @@ def _assert_refiling_settlements(
     assert first_filing.aeat_accepted is False
     assert second_filing.aeat_accepted is False
 
-    catalogue = filing_repo.load()
+    catalogue = filing_repo.load(operation=operation)
     retired = catalogue.get(first_filing.filing_record_id)
     current = catalogue.current_for(
         bucket_id=BUCKET_ID,

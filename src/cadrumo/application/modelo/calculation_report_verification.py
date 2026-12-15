@@ -507,11 +507,13 @@ def _read_document(
     return DocumentReading(checks=tuple(checks.rows), statement=statement, report=report)
 
 
-def _filing_record_ids(revision: CalculationRevision, *, export_ports: ModeloExportPorts) -> frozenset[str]:
+def _filing_record_ids(
+    revision: CalculationRevision, *, export_ports: ModeloExportPorts, operation: PinnedAuthorityOperation
+) -> frozenset[str]:
     """Return the ids of every filing record the store holds for the revision."""
     return frozenset(
         record.filing_record_id
-        for record in export_ports.filing.load().records.values()
+        for record in export_ports.filing.load(operation=operation).records.values()
         if record.calculation_revision_id == revision.calculation_revision_id
     )
 
@@ -834,7 +836,7 @@ def _check_stored_lifecycle(
         ),
         CalculationSummaryVerificationReason.VERIFICATION_REPORT_MISMATCH,
     )
-    filing_record_ids = _filing_record_ids(revision, export_ports=export_ports)
+    filing_record_ids = _filing_record_ids(revision, export_ports=export_ports, operation=operation)
     if statement.filing_record_id is None:
         if filing_record_ids:
             checks.failed(

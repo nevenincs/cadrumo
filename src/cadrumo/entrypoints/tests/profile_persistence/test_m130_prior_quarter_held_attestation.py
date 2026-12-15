@@ -24,6 +24,7 @@ import pytest
 
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 
+from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ....application.modelo.action_errors import ModeloEditPriorValueSourceHeldError
 from ....application.modelo.edit_models import (
     ModeloBindingEditIntentV1,
@@ -88,7 +89,7 @@ def _present_locally(first: SeededOperatorWork) -> None:
     filings = first.ports.filing_repository
     filings.save(
         upsert_filing_record(
-            filings.load(),
+            filings.load(operation=published_authority_operation()),
             ModeloRecord(
                 filing_record_id=record_id,
                 work_unit_id=unit.work_unit_id,
@@ -103,7 +104,8 @@ def _present_locally(first: SeededOperatorWork) -> None:
                 confirmation=AeatConfirmationState.PENDIENTE,
                 declaration_kind=FilingDeclarationKind.ORIGINAL,
             ),
-        )
+        ),
+        operation=published_authority_operation(),
     )
 
 

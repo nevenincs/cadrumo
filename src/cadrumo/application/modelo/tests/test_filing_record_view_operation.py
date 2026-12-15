@@ -147,13 +147,14 @@ class Repository:
 
 
 class _PinnedRepository:
-    """A filing or work-unit repository: the bundle factory pinned it, so ``load`` takes no authority."""
+    """A filing or work-unit repository; only the filing catalogue read carries the operation."""
 
     def __init__(self, bucket_id: str, catalogue: BaseModel) -> None:
         self.bucket_id = bucket_id
         self._catalogue = catalogue
 
-    def load(self) -> BaseModel:
+    def load(self, *, operation: PinnedAuthorityOperation | None = None) -> BaseModel:
+        del operation
         return self._catalogue
 
 

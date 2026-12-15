@@ -799,7 +799,7 @@ def test_a_linked_invoice_blocks_until_its_factura_is_stored_then_verifies_and_f
                 operation=operation,
             ).record
         assert filed is not None
-        assert tuple(filing_repo.load().values()) != ()
+        assert tuple(filing_repo.load(operation=operation).values()) != ()
 
 
 def test_an_issued_invoice_without_its_copy_warns_until_its_document_is_stored(
@@ -1261,4 +1261,4 @@ def test_modelo_303_internal_file_refuses_legacy_verified_deductible_iva_missing
         "modelo.work.file.deductible_iva_evidence.missing",
     )
     assert failure.verdict.no_recovery_outcome is not None
-    assert tuple(filing_repo.load().values()) == ()
+    assert tuple(filing_repo.load(operation=operation).values()) == ()

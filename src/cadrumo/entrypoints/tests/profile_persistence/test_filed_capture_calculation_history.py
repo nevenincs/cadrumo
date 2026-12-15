@@ -578,7 +578,7 @@ def test_filed_observation_capture_reconciles_a_matching_pending_filing_without_
         ]
         current = (
             ModeloRecordCatalogueRepository()
-            .load()
+            .load(operation=operation)
             .current_for(
                 bucket_id=bucket_id,
                 modelo="130",
@@ -640,7 +640,7 @@ def test_filed_observation_capture_keeps_existing_justificante_pdf_evidence_for_
         ]
         current = (
             ModeloRecordCatalogueRepository()
-            .load()
+            .load(operation=operation)
             .current_for(
                 bucket_id=bucket_id,
                 modelo="130",
@@ -694,7 +694,7 @@ def test_filed_observation_capture_keeps_existing_csv_register_evidence_for_same
         ]
         current = (
             ModeloRecordCatalogueRepository()
-            .load()
+            .load(operation=operation)
             .current_for(
                 bucket_id=bucket_id,
                 modelo="130",
@@ -743,7 +743,7 @@ def test_filed_observation_capture_leaves_a_different_confirmed_filing_untouched
         ]
         current = (
             ModeloRecordCatalogueRepository()
-            .load()
+            .load(operation=operation)
             .current_for(
                 bucket_id=bucket_id,
                 modelo="130",
@@ -783,7 +783,7 @@ def test_filed_observation_capture_does_not_stamp_current_filing_for_wrong_profi
         assert result.filing_record_ids == ()
         current = (
             ModeloRecordCatalogueRepository()
-            .load()
+            .load(operation=operation)
             .current_for(
                 bucket_id=bucket_id,
                 modelo="130",

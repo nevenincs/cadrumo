@@ -14,6 +14,7 @@ from cadrumo.adapters.persistence.profile.calculation_observations import Calcul
 from cadrumo.adapters.persistence.profile.justificante import JustificanteRepository
 from cadrumo.adapters.persistence.profile.modelos_filing import ModeloRecordCatalogueRepository
 from cadrumo.adapters.persistence.profile.tests.profile_registration import register_minimal_profile
+from cadrumo.adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import open_test_profile_session
 from cadrumo.core.casilla_id import validated_casilla_id
 from cadrumo.core.observed_header_fact import ObservedHeaderFact
@@ -333,7 +334,12 @@ def test_local_calendar_filing_evidence_resolves_persisted_justificante_metadata
     csv = "JUST3032025X1T7"
     with open_test_profile_session(PRIMARY_PROFILE_ID):
         repo = ModeloRecordCatalogueRepository(bucket_id=PRIMARY_PROFILE_ID)
-        repo.save(upsert_filing_record(repo.load(), modelo_record_with_external_justificante(csv=csv)))
+        repo.save(
+            upsert_filing_record(
+                repo.load(operation=published_authority_operation()), modelo_record_with_external_justificante(csv=csv)
+            ),
+            operation=published_authority_operation(),
+        )
         JustificanteRepository().save(justificante_metadata(csv=csv))
 
         with bundled_indexed_authority().operation() as operation:

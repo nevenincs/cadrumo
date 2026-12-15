@@ -418,7 +418,7 @@ class _OverviewReadPorts:
                 operation=operation,
             )
             modelo_events, modelo_notice = local_modelo_record_calendar_events(
-                self.bucket_id, rng, expected_tax_id=expected_tax_id
+                self.bucket_id, rng, operation=operation, expected_tax_id=expected_tax_id
             )
             events = (*live, *modelo_events)
             filing_evidence, evidence_notice = local_calendar_filing_evidence(

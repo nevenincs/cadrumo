@@ -186,6 +186,7 @@ def _filing_record_id_for_revision(
     revision: CalculationRevision,
     *,
     export_ports: ModeloExportPorts,
+    operation: PinnedAuthorityOperation,
 ) -> FilingRecordId | None:
     """Return the filing record this revision was filed under, when it was.
 
@@ -195,7 +196,7 @@ def _filing_record_id_for_revision(
     """
     matching: list[ModeloRecord] = [
         record
-        for record in export_ports.filing.load().records.values()
+        for record in export_ports.filing.load(operation=operation).records.values()
         if record.calculation_revision_id == revision.calculation_revision_id
     ]
     if not matching:
@@ -329,7 +330,7 @@ def build_modelo_calculation_report_for_revision(
         taxpayer_name=taxpayer_name,
         verification_report_id=verification_report_id,
         verification_outcome=verification_outcome,
-        filing_record_id=_filing_record_id_for_revision(revision, export_ports=export_ports),
+        filing_record_id=_filing_record_id_for_revision(revision, export_ports=export_ports, operation=operation),
         authority_logical_generation=operation.generation.logical_generation,
         software_identity_grade=_software_identity_grade(
             work_unit,

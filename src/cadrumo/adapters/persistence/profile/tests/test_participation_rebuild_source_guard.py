@@ -33,6 +33,7 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.modelos.filing_record import ModeloRecordCatalogue
 from cadrumo.domain.modelos.participation_index import TransactionRevisionParticipationIndex
 
+from .....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from .filing_report_support import seed_filing_gate_report
 from .test_participation_co_emission import (
     BUCKET_ID,
@@ -57,7 +58,7 @@ def _source_revisions(
     """Capture the exact encrypted singleton revisions a rebuild opened."""
     _, calculation_revision = calculations.load_revisioned(operation=operation)
     _, work_unit_revision = work_units.load_revisioned()
-    _, filing_revision = filings.load_revisioned()
+    _, filing_revision = filings.load_revisioned(operation=operation)
     return ParticipationRebuildSourceRevisions(
         calculation=calculation_revision,
         work_units=work_unit_revision,
@@ -101,7 +102,7 @@ def test_stale_rebuild_conflicts_after_canonical_filing_co_commit_and_fresh_rebu
         assert verified_revision is not None
         verification_reports = VerificationReportCatalogueRepository(objects=profile.repository)
         report_id = seed_filing_gate_report(verified_revision, verification_reports)
-        _, filing_baseline_revision = filings.load_revisioned()
+        _, filing_baseline_revision = filings.load_revisioned(operation=published_authority_operation())
         filed = persist_filed_revision(
             target=verified_revision,
             approved_verification_report_id=report_id,
@@ -197,8 +198,8 @@ def test_first_filing_catalogue_insert_invalidates_an_absent_source_snapshot(tmp
             )
             assert absent_source_revisions.filings == ABSENT_SECURE_OBJECT_REVISION_ID
 
-        filings.save(ModeloRecordCatalogue())
-        _, inserted_filing_revision = filings.load_revisioned()
+        filings.save(ModeloRecordCatalogue(), operation=published_authority_operation())
+        _, inserted_filing_revision = filings.load_revisioned(operation=published_authority_operation())
         assert inserted_filing_revision != ABSENT_SECURE_OBJECT_REVISION_ID
 
         preserved_index = TransactionRevisionParticipationIndex(transaction_id=TX_A)

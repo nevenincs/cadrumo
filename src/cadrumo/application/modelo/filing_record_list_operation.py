@@ -14,6 +14,7 @@ from cadrumo_client.contracts.projection_pages import PROJECTION_RESULT_MAX_BYTE
 
 from ...core.hashing import canonical_json_bytes
 from ...core.operations import profile_operation_subject
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.modelos.filing_record import (
     ModeloRecord,
     ModeloRecordStatus,
@@ -71,12 +72,14 @@ def _filing_record_matches_request(
 def capture(
     payload: ModeloFilingRecordListRequest,
     bundle: VerificationRepositoryBundle,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloFilingRecordListProjection:
     """Read the requested rows from the exact profile's filing repository."""
     profile_id = str(payload.profile_id)
     if bundle.filing.bucket_id != profile_id:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    catalogue = bundle.filing.load()
+    catalogue = bundle.filing.load(operation=operation)
     records = tuple(
         record for record in catalogue.records.values() if _filing_record_matches_request(record, payload, profile_id)
     )
@@ -121,7 +124,7 @@ class ModeloFilingRecordListExecutor:
 
         def read() -> ModeloFilingRecordListProjection:
             bundle = self._factory(str(payload.profile_id), operation=context.authority_operation)
-            return capture(payload, bundle)
+            return capture(payload, bundle, operation=context.authority_operation)
 
         return await capture_read_result(context, read, task_name="modelo-filing-record-list")
 

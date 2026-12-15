@@ -13,6 +13,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from ...core.identity.hex_ids import FilingRecordId
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import profile_operation_subject
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..operations.access_resolution import (
     LIFECYCLE_SELECTED_PERIODS_REGISTERED_RESULT_TAX_VALUES_ACCESS,
     OperationAccessContext,
@@ -71,10 +72,13 @@ class ModeloWorkFilingRecordProjection(BaseModel):
 
 
 def _capture(
-    payload: ModeloWorkFilingRecordRequest, bundle: VerificationRepositoryBundle
+    payload: ModeloWorkFilingRecordRequest,
+    bundle: VerificationRepositoryBundle,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloWorkFilingRecordProjection:
     record, unit = load_profile_filing_record(
-        bundle, profile_id=payload.profile_id, filing_record_id=payload.filing_record_id
+        bundle, profile_id=payload.profile_id, filing_record_id=payload.filing_record_id, operation=operation
     )
     return ModeloWorkFilingRecordProjection(
         profile_id=payload.profile_id,
@@ -103,7 +107,12 @@ class ModeloWorkFilingRecordExecutor:
 
         return await capture_read_result(
             context,
-            partial(_capture, payload, self._factory(str(payload.profile_id), operation=context.authority_operation)),
+            partial(
+                _capture,
+                payload,
+                self._factory(str(payload.profile_id), operation=context.authority_operation),
+                operation=context.authority_operation,
+            ),
             task_name="modelo-filing-record-read",
         )
 
@@ -139,7 +148,7 @@ def build_modelo_work_filing_record_registration(
             LIFECYCLE_SELECTED_PERIODS_REGISTERED_RESULT_TAX_VALUES_ACCESS,
             definition_id=request.definition_id,
             fresh_period=lambda operation: _capture(
-                payload, factory(str(payload.profile_id), operation=operation)
+                payload, factory(str(payload.profile_id), operation=operation), operation=operation
             ).unit.period.to_period(),
         )
 

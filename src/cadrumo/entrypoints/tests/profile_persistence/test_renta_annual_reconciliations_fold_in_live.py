@@ -703,7 +703,7 @@ def _seed_and_file_m111_1t(
     verified_revision = cr_repo.load(operation=operation).get(result.revision.calculation_revision_id)
     assert verified_revision is not None
     filing_repository = ModeloRecordCatalogueRepository(objects=secure_objects, bucket_id=_BUCKET_ID)
-    _, filing_baseline_revision_id = filing_repository.load_revisioned()
+    _, filing_baseline_revision_id = filing_repository.load_revisioned(operation=operation)
     with bundled_indexed_authority().operation() as operation:
         persist_filed_revision(
             target=verified_revision,

@@ -574,7 +574,7 @@ def _load_filing_baselines(
         catalogue=reports,
         operation=operation,
     )
-    filing_catalogue, filing_revision_id = filing_repository.load_revisioned()
+    filing_catalogue, filing_revision_id = filing_repository.load_revisioned(operation=operation)
     if filing_revision_id != filing_baseline_revision_id:
         raise CalculationRevisionStateError(
             translated_message="errors.error.error_modelo_calculation_revision_state",
@@ -876,6 +876,7 @@ def persist_filed_revision(
         extra_writes,
         expected_revision_id=filing_revision_id,
         assertions=revisions_unit.assertions,
+        operation=operation,
     )
 
     refresh_filing_retention_snapshot(

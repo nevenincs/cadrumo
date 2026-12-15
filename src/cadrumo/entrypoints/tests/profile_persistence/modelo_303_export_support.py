@@ -365,7 +365,7 @@ def seed_modelo_303_1t_clean_state(
     filing_repository = ModeloRecordCatalogueRepository()
     filing_repository.save(
         upsert_filing_record(
-            filing_repository.load(),
+            filing_repository.load(operation=operation),
             ModeloRecord(
                 filing_record_id=prior_filing_record_id,
                 work_unit_id=work_unit.work_unit_id,
@@ -388,6 +388,7 @@ def seed_modelo_303_1t_clean_state(
                 ),
             ),
         ),
+        operation=operation,
     )
     work_unit_repository.save(
         upsert_work_unit(

@@ -949,7 +949,7 @@ class CalculationRevisionCatalogueRepository:
         from .modelos_work_units import WorkUnitCatalogueRepository
 
         work_units = WorkUnitCatalogueRepository(objects=self._objects).load()
-        filing_records = ModeloRecordCatalogueRepository(objects=self._objects).load(authority=operation)
+        filing_records = ModeloRecordCatalogueRepository(objects=self._objects).load(operation=operation)
         justificantes = tuple(JustificanteRepository(objects=self._objects).iter_justificantes())
         snapshots: dict[str, RegistrySnapshot] = {
             unit.work_unit_id: operation.snapshot(

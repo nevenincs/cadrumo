@@ -9,6 +9,7 @@ from uuid import UUID
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.modelos.filing_record import ModeloRecord
 from ...domain.modelos.work_unit import WorkUnit
 from ..user_profile.access_errors import ProfileAccessRefusedError
@@ -28,7 +29,11 @@ def _require_filing_unit_coordinate(record: ModeloRecord, unit: WorkUnit, bucket
 
 
 def load_profile_filing_record(
-    bundle: VerificationRepositoryBundle, *, profile_id: UUID, filing_record_id: str
+    bundle: VerificationRepositoryBundle,
+    *,
+    profile_id: UUID,
+    filing_record_id: str,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[ModeloRecord, WorkUnit]:
     """Return the profile's filing record and the exact work unit it was filed for.
 
@@ -39,7 +44,7 @@ def load_profile_filing_record(
     bucket_id = str(profile_id)
     if bundle.filing.bucket_id != bucket_id or bundle.work_unit.bucket_id != bucket_id:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    record = bundle.filing.load().get(filing_record_id)
+    record = bundle.filing.load(operation=operation).get(filing_record_id)
     if record is None:
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
     if record.bucket_id != bucket_id or record.filing_record_id != filing_record_id:

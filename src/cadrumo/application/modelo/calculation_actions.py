@@ -936,7 +936,7 @@ def _refused_missing_input(
         snapshot,
         operation=ports.operation,
         observation_repository=ports.observation_repository,
-        filing_catalogue=ports.filing_repository.load(),
+        filing_catalogue=ports.filing_repository.load(operation=ports.operation),
         set_aside_binding_ids=set_aside_binding_ids(snapshot.revision, current_values),
     )
     unfiled = prior_period_unfiled(

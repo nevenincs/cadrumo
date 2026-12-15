@@ -221,7 +221,7 @@ def _load_filing_context(
                 "work_unit_id": target.work_unit_id,
             },
         )
-    filing_baseline, filing_baseline_revision_id = fr_repo.load_revisioned()
+    filing_baseline, filing_baseline_revision_id = fr_repo.load_revisioned(operation=operation)
     require_filing_instance_evidence_for_work_unit(work_unit=work_unit, revision=target, operation=operation)
     require_revision_parent_active(
         work_unit=work_unit,
@@ -747,6 +747,7 @@ def list_filing_records(
     bucket_id: str | None = None,
     modelo: str | ModeloCode | None = None,
     include_superseded: bool = False,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[ModeloRecord, ...]:
     """List :class:`ModeloRecord` rows, optionally filtered to a bucket and modelo.
 
@@ -754,7 +755,7 @@ def list_filing_records(
     is true. Results are sorted by ``(bucket_id, filing_year,
     modelo, period, filed_at)``.
     """
-    catalogue = ports.filing_repository.load()
+    catalogue = ports.filing_repository.load(operation=operation)
     modelo_code = ModeloCode(str(modelo)) if modelo is not None else None
     records = tuple(
         record

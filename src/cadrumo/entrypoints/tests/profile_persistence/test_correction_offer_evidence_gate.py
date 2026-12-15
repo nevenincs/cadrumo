@@ -136,7 +136,7 @@ def _unconfirmed_pending(repos: Repos, *, operation: PinnedAuthorityOperation) -
         operation=operation,
         clock=T2,
     )
-    catalogue = fr_repo.load()
+    catalogue = fr_repo.load(operation=operation)
     unconfirmed = catalogue.records[imported.filing_record_id].model_copy(
         update={
             "origin": catalogue.records[pending.filing_record_id].origin,
@@ -146,7 +146,8 @@ def _unconfirmed_pending(repos: Repos, *, operation: PinnedAuthorityOperation) -
         },
     )
     fr_repo.save(
-        catalogue.model_copy(update={"records": {**catalogue.records, unconfirmed.filing_record_id: unconfirmed}})
+        catalogue.model_copy(update={"records": {**catalogue.records, unconfirmed.filing_record_id: unconfirmed}}),
+        operation=operation,
     )
     return str(work_unit.bucket_id), pending.filing_record_id
 

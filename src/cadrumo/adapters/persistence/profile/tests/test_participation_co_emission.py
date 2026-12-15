@@ -56,6 +56,7 @@ from cadrumo.domain.modelos.participation_index import (
 from cadrumo.domain.modelos.repository import upsert_work_unit
 from cadrumo.domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 
+from .....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from .filing_report_support import seed_filing_gate_report
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -256,7 +257,7 @@ def test_verify_then_file_co_emits_participation_for_every_source_transaction(tm
             filed_at = verified_at + timedelta(hours=1)
             verification_repo = VerificationReportCatalogueRepository(bucket_id=BUCKET_ID)
             report_id = seed_filing_gate_report(verified_revision, verification_repo)
-            _, filing_baseline_revision_id = fr_repo.load_revisioned()
+            _, filing_baseline_revision_id = fr_repo.load_revisioned(operation=published_authority_operation())
             calculation_observation_repository, iva_compensation_history_repository = _iva_wallet_repositories()
             prorrata_repository = ProrrataRegisterRepository(bucket_id=BUCKET_ID)
             filing_record = persist_filed_revision(

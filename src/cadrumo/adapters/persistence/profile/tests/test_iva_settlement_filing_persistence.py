@@ -24,6 +24,7 @@ from cadrumo.domain.modelos.filing_record import (
 )
 from cadrumo.domain.modelos.filing_repository import upsert_filing_record
 
+from .....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ...storage.tests.secure_sql import isolated_runtime_profile
 from ..modelos_filing import ModeloRecordCatalogueRepository
 
@@ -79,8 +80,10 @@ def test_encrypted_filing_catalogue_roundtrips_an_iva_settlement_snapshot(tmp_pa
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repository = ModeloRecordCatalogueRepository(objects=profile.repository)
-        repository.save(upsert_filing_record(ModeloRecordCatalogue(), record))
-        restored = repository.load().get(record.filing_record_id)
+        repository.save(
+            upsert_filing_record(ModeloRecordCatalogue(), record), operation=published_authority_operation()
+        )
+        restored = repository.load(operation=published_authority_operation()).get(record.filing_record_id)
 
     assert restored is not None
     assert restored.settlement == settlement

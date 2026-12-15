@@ -196,7 +196,7 @@ def _catalogue_snapshot(
     return (
         work_unit_repository.load(),
         calculation_repository.load(operation=operation),
-        filing_repository.load(),
+        filing_repository.load(operation=operation),
         verification_repository.load(),
         bucket_event_repository.load(),
     )

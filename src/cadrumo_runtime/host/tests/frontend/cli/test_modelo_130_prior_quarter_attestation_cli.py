@@ -154,7 +154,7 @@ def _present_first_quarter_locally(profile_id: UUID, authority_operation: Pinned
     assert unit is not None
     filing_id = derive_filing_record_id(work_unit_id=unit_id, calculation_revision_id=revision_id, filed_by=actor)
     records = ModeloRecordCatalogueRepository()
-    current = records.load()
+    current = records.load(operation=authority_operation)
     records.save(
         ModeloRecordCatalogue(
             records={
@@ -174,7 +174,8 @@ def _present_first_quarter_locally(profile_id: UUID, authority_operation: Pinned
                     declaration_kind=FilingDeclarationKind.ORIGINAL,
                 ),
             }
-        )
+        ),
+        operation=authority_operation,
     )
     return unit_id, unit.filing_year
 

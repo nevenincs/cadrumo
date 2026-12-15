@@ -83,7 +83,7 @@ def seed_clean_cross_period_sources(
     if not groups:
         return
     observation_repository = CalculationObservationRepository()
-    filing_catalogue = filing_repository.load()
+    filing_catalogue = filing_repository.load(operation=operation)
     lifecycle_ports = WorkLifecyclePorts(
         work_unit_repository=work_unit_repository,
         bucket_event_repository=bucket_event_repository,
@@ -148,7 +148,7 @@ def seed_clean_cross_period_sources(
                 ),
                 operation=operation,
             )
-            filing_catalogue = filing_repository.load()
+            filing_catalogue = filing_repository.load(operation=operation)
         observation_repository.save(
             observation_repository.prepare_observation_envelope(
                 RegistryModeloObservation(

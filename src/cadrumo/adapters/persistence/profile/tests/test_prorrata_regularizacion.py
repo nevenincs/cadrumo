@@ -340,7 +340,7 @@ def test_settlement_writeback_persists_observation_that_seeds_next_year_carried_
             )
             verification_repository = VerificationReportCatalogueRepository(bucket_id=_BUCKET_ID)
             report_id = seed_filing_gate_report(revision, verification_repository)
-            _, filing_baseline_revision_id = filing_repository.load_revisioned()
+            _, filing_baseline_revision_id = filing_repository.load_revisioned(operation=operation)
 
             persist_filed_revision(
                 target=revision,

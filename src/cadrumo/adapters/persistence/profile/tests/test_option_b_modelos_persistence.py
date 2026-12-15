@@ -12,7 +12,6 @@ from .....core.errors.hierarchy import CoreValidationError
 from .....core.period import Period
 from .....core.prorrata_register import ProrrataProvisionalProvenance, ProrrataRegisterRegime
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
-from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.irnr_tipo_renta import m210_tipo_renta_code_projection
 from .....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from .....domain.calculations.registry.tests.fact_scope import outside_governed_fact_validation
@@ -49,7 +48,7 @@ _BUCKET_ID = "30330300-0000-4000-8000-000000000901"
 
 def test_modelos_filing_repository_roundtrips_with_explicit_authority(
     tmp_path: Path,
-    authority_operation: GovernedFactSource,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
     """ModeloRecordCatalogueRepository reads/writes with explicit authority outside ambient scope."""
     record = build_modelo_filing_record_for_test(
@@ -63,8 +62,8 @@ def test_modelos_filing_repository_roundtrips_with_explicit_authority(
         outside_governed_fact_validation(),
     ):
         repo = ModeloRecordCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        repo.save(catalogue, authority=authority_operation)
-        reloaded, revision_id = repo.load_revisioned(authority=authority_operation)
+        repo.save(catalogue, operation=authority_operation)
+        reloaded, revision_id = repo.load_revisioned(operation=authority_operation)
         assert reloaded == catalogue
         assert revision_id
 
@@ -74,7 +73,7 @@ def test_modelos_filing_repository_roundtrips_with_explicit_authority(
         )
         invalid_catalogue = ModeloRecordCatalogue(records={invalid_record.filing_record_id: invalid_record})
         with pytest.raises(ModeloValidationError, match="Modelo 303"):
-            repo.save(invalid_catalogue, authority=authority_operation)
+            repo.save(invalid_catalogue, operation=authority_operation)
 
 
 def test_modelos_calculation_repository_roundtrips_with_explicit_authority(

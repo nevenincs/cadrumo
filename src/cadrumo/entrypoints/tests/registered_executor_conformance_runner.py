@@ -180,7 +180,7 @@ def run_registered_executor_conformance_case(
                 overview_bundle.transaction.load(),
                 overview_bundle.work_unit.load(),
                 overview_bundle.calculation.load(operation=operation),
-                overview_bundle.filing.load(),
+                overview_bundle.filing.load(operation=operation),
                 overview_bundle.verification.load(operation=operation),
             )
         submitted, observed = asyncio.run(

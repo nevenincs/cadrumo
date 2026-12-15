@@ -189,7 +189,11 @@ def _persisted_revision_period(
     operation: PinnedAuthorityOperation,
 ) -> Period:
     repositories = _scoped_repositories(factory, context, operation=operation)
-    filing = _scoped_filing(repositories, str(context.profile_id), filing_id) if filing_id is not None else None
+    filing = (
+        _scoped_filing(repositories, str(context.profile_id), filing_id, operation=operation)
+        if filing_id is not None
+        else None
+    )
     selected_revision_id = filing.calculation_revision_id if filing is not None else revision_id
     unit = _revision_work_unit(repositories, operation, request, context, selected_revision_id)
     if filing is not None:
@@ -210,10 +214,16 @@ def _scoped_repositories(
     return repositories
 
 
-def _scoped_filing(repositories: VerificationRepositoryBundle, bucket_id: str, filing_id: str) -> ModeloRecord:
+def _scoped_filing(
+    repositories: VerificationRepositoryBundle,
+    bucket_id: str,
+    filing_id: str,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> ModeloRecord:
     if repositories.filing.bucket_id != bucket_id:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    filing = repositories.filing.load().get(filing_id)
+    filing = repositories.filing.load(operation=operation).get(filing_id)
     if filing is None:
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
     if filing.bucket_id != bucket_id:

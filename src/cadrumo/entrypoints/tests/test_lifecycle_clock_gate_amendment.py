@@ -179,7 +179,9 @@ def _seed_confirmed_baseline(objects: SecureObjectRepository, *, operation: Pinn
         ),
     )
     filing_repository = ModeloRecordCatalogueRepository(objects=objects)
-    filing_repository.save(upsert_filing_record(filing_repository.load(), record))
+    filing_repository.save(
+        upsert_filing_record(filing_repository.load(operation=operation), record), operation=operation
+    )
     return _Baseline(objects=objects, work_unit=work_unit, record=record)
 
 
@@ -205,7 +207,7 @@ def _reload(baseline: _Baseline, operation: PinnedAuthorityOperation) -> _Catalo
     return _Catalogues(
         revisions=CalculationRevisionCatalogueRepository(objects=baseline.objects).load(operation=operation),
         work_units=WorkUnitCatalogueRepository(objects=baseline.objects).load(),
-        records=ModeloRecordCatalogueRepository(objects=baseline.objects).load(),
+        records=ModeloRecordCatalogueRepository(objects=baseline.objects).load(operation=operation),
         events=BucketEventHistoryRepository(objects=baseline.objects).load(),
     )
 

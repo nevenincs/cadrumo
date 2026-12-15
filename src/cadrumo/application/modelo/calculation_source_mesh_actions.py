@@ -598,6 +598,7 @@ def _resolve_ledger_income_families(
             period=context.period,
             observation_repository=ports.observation_repository,
             filing_repository=ports.filing_repository,
+            operation=context.operation,
         )
 
     return (

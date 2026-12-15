@@ -115,7 +115,7 @@ def ejercicio_stated_carries(
             snapshot,
             operation=operation,
             observation_repository=ports.observation_repository,
-            filing_catalogue=ports.filing_repository.load(),
+            filing_catalogue=ports.filing_repository.load(operation=operation),
         ).items()
         if binding_id not in stated_binding_ids and requirements
     }
@@ -188,7 +188,7 @@ def statements_over_held_returns(
         snapshot,
         operation=operation,
         observation_repository=ports.observation_repository,
-        filing_catalogue=ports.filing_repository.load(),
+        filing_catalogue=ports.filing_repository.load(operation=operation),
         set_aside_binding_ids=set_aside_binding_ids(snapshot.revision, casilla_inputs),
     )
     return frozenset(binding_id for binding_id in declared if binding_id not in open_carries)

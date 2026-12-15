@@ -708,7 +708,7 @@ def assert_verify_export_and_file_refused(
             operator_scope_ports=OPERATOR_SCOPE_PORTS,
             operation=file_operation,
         )
-    assert not filing_repo.load().records
+    assert not filing_repo.load(operation=operation).records
 
 
 TIER_SCREEN_REASONS = frozenset(

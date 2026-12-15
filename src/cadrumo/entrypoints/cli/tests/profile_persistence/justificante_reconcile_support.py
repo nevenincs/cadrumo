@@ -240,5 +240,5 @@ def seed_unverified_filing(
         external_evidence=external_evidence,
     )
     repo = ModeloRecordCatalogueRepository()
-    repo.save(upsert_filing_record(repo.load(), filing))
+    repo.save(upsert_filing_record(repo.load(operation=operation), filing), operation=operation)
     return filing

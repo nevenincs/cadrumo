@@ -1128,7 +1128,7 @@ def _prepare_edit(
     refusal = _apply_scalar_intents(state, submission, head=head, tax_id_format=tax_id_format)
     if refusal is not None:
         return refusal
-    filing_catalogue = ports.filing_repository.load()
+    filing_catalogue = ports.filing_repository.load(operation=operation)
     # Read after the scalar intents: a mark the same submission sets decides which held returns are set aside.
     attestable_sources = attestable_carry_sources(
         snapshot,

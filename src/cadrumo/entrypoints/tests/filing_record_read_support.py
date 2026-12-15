@@ -7,6 +7,7 @@ runtime caller would.
 
 from __future__ import annotations
 
+from ...adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ...application.calculations.verification_report_gate import require_verification_report_coordinates_current
 from ...application.modelo.filing_action_ports import FilingActionPorts
 from ...core.identity.hex_ids import CalculationRevisionId
@@ -17,7 +18,7 @@ from ...domain.modelos.verification_report import VerificationReport
 
 def persisted_filing_record(filing_record_id: str, *, ports: FilingActionPorts) -> ModeloRecord:
     """Return the persisted filing record, failing the test when it is absent."""
-    record = ports.filing_repository.load().get(filing_record_id)
+    record = ports.filing_repository.load(operation=published_authority_operation()).get(filing_record_id)
     assert record is not None, f"filing record {filing_record_id} is not persisted"
     return record
 

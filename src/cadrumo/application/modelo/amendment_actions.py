@@ -170,7 +170,7 @@ def _load_amendment_baseline[CasillaKey](
     accepted one; a pending in-force entry was never presented, so it is
     discarded rather than amended.
     """
-    filing_catalogue, filing_revision = ports.filing_repository.load_revisioned()
+    filing_catalogue, filing_revision = ports.filing_repository.load_revisioned(operation=operation)
     in_force = filing_catalogue.get(from_filing_record_id)
     if in_force is None:
         raise ModeloRecordNotFoundError(
@@ -1120,4 +1120,5 @@ def _persist_amendment_side_effects(
         ),
         expected_revision_id=catalogue_revisions.filing,
         assertions=revisions_unit.assertions,
+        operation=operation,
     )

@@ -889,7 +889,9 @@ class ModeloWorkAmendExecutor:
                     operation=context.authority_operation,
                     mutation_writer=writes.write,
                 )
-                baseline = ports.filing_repository.load().records.get(payload.baseline.from_filing_record_id)
+                baseline = ports.filing_repository.load(operation=context.authority_operation).records.get(
+                    payload.baseline.from_filing_record_id
+                )
                 require_owning_work_unit_subject(
                     request.subject_ref,
                     owning_work_unit_id=None if baseline is None else baseline.work_unit_id,

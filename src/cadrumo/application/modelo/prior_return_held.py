@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Protocol
 
 from ...core.period import Period
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
 
 class FiledObservationReader(Protocol):
@@ -26,8 +27,8 @@ class FilingRecordLookup(Protocol):
 class FilingRecordReader(Protocol):
     """The filing-record store, as far as a held return is concerned."""
 
-    def load(self) -> FilingRecordLookup:
-        """Return the profile's filing-record catalogue."""
+    def load(self, *, operation: PinnedAuthorityOperation) -> FilingRecordLookup:
+        """Return the profile's filing-record catalogue, validated under ``operation``."""
         ...
 
 
@@ -38,6 +39,7 @@ def prior_return_held(
     period: Period,
     observation_repository: FiledObservationReader,
     filing_repository: FilingRecordReader,
+    operation: PinnedAuthorityOperation,
 ) -> bool:
     """Return whether a return of ``modelo`` for the ejercicio before ``period``'s is held.
 
@@ -48,7 +50,7 @@ def prior_return_held(
     previous = Period.from_year_and_code(period.filing_year - 1, period.code)
     if observation_repository.load_observation(modelo, previous) is not None:
         return True
-    current = filing_repository.load().current_for(
+    current = filing_repository.load(operation=operation).current_for(
         bucket_id=bucket_id, modelo=modelo, filing_year=previous.filing_year, period=previous
     )
     return current is not None

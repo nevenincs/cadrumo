@@ -150,7 +150,7 @@ def rebuild_participation_index(
     """
     revisions, calculation_revision = ports.calculation_repository.load_revisioned(operation=operation)
     work_units, work_unit_revision = ports.work_unit_repository.load_revisioned()
-    filings, filing_revision = ports.filing_repository.load_revisioned()
+    filings, filing_revision = ports.filing_repository.load_revisioned(operation=operation)
     source_revisions = ParticipationRebuildSourceRevisions(
         calculation=calculation_revision,
         work_units=work_unit_revision,

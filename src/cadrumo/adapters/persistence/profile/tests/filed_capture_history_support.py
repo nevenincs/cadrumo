@@ -443,7 +443,7 @@ def _seed_current_filing(
         external_evidence=external_evidence,
     )
     filing_repo = ModeloRecordCatalogueRepository()
-    filing_repo.save(upsert_filing_record(filing_repo.load(), filing))
+    filing_repo.save(upsert_filing_record(filing_repo.load(operation=operation), filing), operation=operation)
     return filing
 
 
