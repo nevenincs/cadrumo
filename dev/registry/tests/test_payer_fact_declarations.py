@@ -28,8 +28,8 @@ from cadrumo.domain.calculations.registry.applicability_payer_facts import (
     resolve_payer_fact,
     resolve_payer_fact_catalogue,
 )
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority as CompiledAuthority
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.facts.payloads import MappingFactEntry
 from cadrumo.domain.calculations.registry.facts.resolution import (
@@ -244,6 +244,7 @@ def test_the_capital_income_fact_reads_three_states_from_its_optional_profile_fi
     answer: bool | None,
     declaration: PayerFactDeclaration,
     verdict: ApplicabilityVerdict,
+    governed_fact_scope: ValidatedRegistryAuthority,
 ) -> None:
     """The registry declares no ``three_state`` key; it derives the reading from ``bool | None``.
 
@@ -251,7 +252,9 @@ def test_the_capital_income_fact_reads_three_states_from_its_optional_profile_fi
     fact was two-state, so the taxpayer's own no could not be told apart from
     an unanswered question and Modelo 193 stayed INCOMPLETE either way.
     """
-    fact = resolve_payer_fact("pays_capital_income_with_retencion", effective_date=_TODAY)
+    fact = resolve_payer_fact(
+        "pays_capital_income_with_retencion", effective_date=_TODAY, authority=governed_fact_scope
+    )
     assert isinstance(fact, PayerFactProjection)
     assert fact.three_state is True
 
@@ -266,8 +269,10 @@ def test_the_capital_income_fact_reads_three_states_from_its_optional_profile_fi
 
 @pytest.mark.usefixtures("governed_fact_scope")
 @pytest.mark.parametrize("effective_date", _M136_EXERCISE_DATES)
-def test_modelo_136_fact_is_dated_three_state_with_a_quarter_companion(effective_date: date) -> None:
-    fact = resolve_payer_fact(_M136_FACT, effective_date=effective_date)
+def test_modelo_136_fact_is_dated_three_state_with_a_quarter_companion(
+    effective_date: date, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
+    fact = resolve_payer_fact(_M136_FACT, effective_date=effective_date, authority=governed_fact_scope)
 
     assert isinstance(fact, PayerFactProjection)
     assert fact.three_state is True
@@ -371,8 +376,10 @@ def test_the_unmodified_catalogue_resolves_through_the_same_override_seam() -> N
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_the_sii_fact_is_a_three_state_derived_fact_over_the_iva_block() -> None:
-    fact = resolve_payer_fact(_SII_FACT, effective_date=_TODAY)
+def test_the_sii_fact_is_a_three_state_derived_fact_over_the_iva_block(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    fact = resolve_payer_fact(_SII_FACT, effective_date=_TODAY, authority=governed_fact_scope)
 
     assert isinstance(fact, PayerFactProjection)
     assert fact.three_state is True
@@ -381,8 +388,10 @@ def test_the_sii_fact_is_a_three_state_derived_fact_over_the_iva_block() -> None
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_the_sii_fact_reads_any_yes_unanswered_without_the_block_and_no_only_when_all_say_no() -> None:
-    fact = resolve_payer_fact(_SII_FACT, effective_date=_TODAY)
+def test_the_sii_fact_reads_any_yes_unanswered_without_the_block_and_no_only_when_all_say_no(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    fact = resolve_payer_fact(_SII_FACT, effective_date=_TODAY, authority=governed_fact_scope)
 
     without_block = _natural_person()
     block_without_the_cadence_condition = _natural_person(iva=_iva_block())
@@ -403,8 +412,10 @@ _M347_RECORD_COUNT = "modelo-347-declarante-numero-personas-entidades"
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_the_threshold_fact_is_answered_from_the_modelo_347_declared_record_count() -> None:
-    fact = resolve_payer_fact(_THRESHOLD_FACT, effective_date=_TODAY)
+def test_the_threshold_fact_is_answered_from_the_modelo_347_declared_record_count(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    fact = resolve_payer_fact(_THRESHOLD_FACT, effective_date=_TODAY, authority=governed_fact_scope)
 
     assert isinstance(fact, PayerFactProjection)
     assert fact.ledger_source == PayerFactLedgerSource(

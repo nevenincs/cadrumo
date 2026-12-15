@@ -80,7 +80,9 @@ def test_each_coded_enrolment_fact_answers_all_three_declaration_states(
     profile = projection_for_taxpayer(record, schema=operation.profile_schema())
 
     declarations = {
-        modelo: payer_fact_declaration(profile, resolve_payer_fact(_required_fact(operation, modelo)))
+        modelo: payer_fact_declaration(
+            profile, resolve_payer_fact(_required_fact(operation, modelo), authority=operation)
+        )
         for modelo in _MODELOS
     }
     assert declarations == dict.fromkeys(_MODELOS, expected)
@@ -100,7 +102,9 @@ def test_a_profile_with_no_iva_block_leaves_the_enrolment_unanswered(
     without_block = profile.model_copy(update={"iva": None})
 
     assert {
-        payer_fact_declaration(without_block, resolve_payer_fact(_required_fact(operation, modelo)))
+        payer_fact_declaration(
+            without_block, resolve_payer_fact(_required_fact(operation, modelo), authority=operation)
+        )
         for modelo in _MODELOS
     } == {PayerFactDeclaration.UNDECLARED}
 

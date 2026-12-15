@@ -36,6 +36,7 @@ from ...domain.calculations.registry.applicability_payer_facts import (
     payer_fact_profile_keys,
     resolve_payer_fact,
 )
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.iae_activity_groups import (
     ActivityGroupMembership,
     activity_group_membership,
@@ -86,12 +87,13 @@ def _payer_fact_conditions(
     profile: TaxpayerProfile,
     schema: ProfileSchemaDefinition,
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> tuple[bool, list[str]]:
     """Read the payer-fact conditions: whether one is positively denied, and the unanswered paths."""
     unanswered: list[str] = []
     absent = False
     for token in field.required_for_modelos_when_payer_facts:
-        fact = resolve_payer_fact(token, effective_date=effective_date)
+        fact = resolve_payer_fact(token, effective_date=effective_date, authority=authority)
         declaration = payer_fact_declaration(profile, fact)
         if declaration is PayerFactDeclaration.DECLARED_NO:
             absent = True
@@ -103,10 +105,7 @@ def _payer_fact_conditions(
 
 
 def _activity_group_condition(
-    field: ProfileFieldDefinition,
-    *,
-    profile: TaxpayerProfile,
-    effective_date: date,
+    field: ProfileFieldDefinition, *, profile: TaxpayerProfile, effective_date: date, authority: GovernedFactSource
 ) -> tuple[bool, list[str]]:
     """Read the IAE-group condition: whether it is positively denied, and the unanswered paths."""
     groups_fact = field.required_for_modelos_when_activity_iae_groups_fact
@@ -114,9 +113,7 @@ def _activity_group_condition(
     if groups_fact is None or epigraph_path is None:
         return False, []
     membership = activity_group_membership(
-        profile.activity_iae_epigraphs,
-        fact_id=groups_fact,
-        effective_date=effective_date,
+        profile.activity_iae_epigraphs, fact_id=groups_fact, effective_date=effective_date, authority=authority
     )
     if membership is ActivityGroupMembership.DECLARED_ABSENT:
         return True, []
@@ -131,6 +128,7 @@ def modelo_scoped_requirement(
     profile: TaxpayerProfile,
     schema: ProfileSchemaDefinition,
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> ModeloScopedRequirement:
     """Judge ``field``'s declared conditions against ``profile`` on ``effective_date``.
 
@@ -146,14 +144,17 @@ def modelo_scoped_requirement(
             field by the selector the schema already declares for it.
         effective_date: Date the dated payer-fact catalogue and IAE group facts
             are selected on, which is the target filing period's end.
+        authority: Governed-fact authority the caller holds.
 
     Returns:
         The :class:`ModeloScopedRequirement` for this field and profile.
     """
     payer_absent, unanswered = _payer_fact_conditions(
-        field, profile=profile, schema=schema, effective_date=effective_date
+        field, profile=profile, schema=schema, effective_date=effective_date, authority=authority
     )
-    group_absent, group_unanswered = _activity_group_condition(field, profile=profile, effective_date=effective_date)
+    group_absent, group_unanswered = _activity_group_condition(
+        field, profile=profile, effective_date=effective_date, authority=authority
+    )
     unanswered.extend(group_unanswered)
     absent = payer_absent or group_absent
     if absent:

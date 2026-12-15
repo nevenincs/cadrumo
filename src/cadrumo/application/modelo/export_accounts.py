@@ -991,6 +991,7 @@ def _modelo_111_profile_facts(
             profile=workflow_profile,
             schema=operation.profile_schema(),
             effective_date=work_unit.period.end_date,
+            authority=operation,
         )
     if requirement.state is ModeloScopedRequirementState.DERIVED_ABSENT:
         return Modelo111ProfileFacts(colegio_concertado=False, colegio_concertado_origin=FieldOrigin.DERIVED)

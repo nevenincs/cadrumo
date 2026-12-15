@@ -440,7 +440,7 @@ def resolve_payer_fact(
     value: str | PayerFact | PayerFactProjection,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> PayerFactValue:
     """Resolve a raw applicability token through mechanics or the dated fact.
 
