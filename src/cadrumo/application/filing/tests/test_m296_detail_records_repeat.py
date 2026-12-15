@@ -39,6 +39,7 @@ from ....core.payment_election import PaymentElection
 from ....core.prior_domiciliation_election import PriorDomiciliationElection
 from ....core.refund_election import RefundElection
 from ....core.result_disposition import ResultDisposition
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_grade_exercises, revision_covering
 from ..m296_projection import build_m296_filing_projection_plan
 from ..producer_snapshot import (
@@ -215,13 +216,14 @@ def test_every_field_is_a_projection_of_the_row(family: _Family) -> None:
 
 @pytest.mark.parametrize("family", _FAMILIES, ids=str)
 @pytest.mark.parametrize("rows", [1, 2, 7])
-def test_one_occurrence_is_emitted_per_row(family: _Family, rows: int) -> None:
+def test_one_occurrence_is_emitted_per_row(operation: PinnedAuthorityOperation, family: _Family, rows: int) -> None:
     """Occurrence depth is the number of rows the filer has, with no ceiling anywhere."""
     snapshot, layout = _snapshot_and_layout()
     plan = build_m296_filing_projection_plan(
         registry_snapshot=snapshot,
         layout=layout,
         producer_snapshot=_producer_snapshot(_profile(family, rows)),
+        authority=operation,
     )
     record = _record(layout, family)
     occurrences = sorted(context.occurrence for context in plan.contexts if context.record is record)
@@ -229,7 +231,7 @@ def test_one_occurrence_is_emitted_per_row(family: _Family, rows: int) -> None:
 
 
 @pytest.mark.parametrize("family", _FAMILIES, ids=str)
-def test_each_row_keeps_its_own_values(family: _Family) -> None:
+def test_each_row_keeps_its_own_values(operation: PinnedAuthorityOperation, family: _Family) -> None:
     """The anti-tautology half: an equal occurrence COUNT proves nothing on its own.
 
     A builder emitting N occurrences that all carry row one's values satisfies the count
@@ -241,6 +243,7 @@ def test_each_row_keeps_its_own_values(family: _Family) -> None:
         registry_snapshot=snapshot,
         layout=layout,
         producer_snapshot=_producer_snapshot(_profile(family, 3)),
+        authority=operation,
     )
     record = _record(layout, family)
     by_occurrence = {
@@ -260,7 +263,7 @@ def test_each_row_keeps_its_own_values(family: _Family) -> None:
 
 
 @pytest.mark.parametrize("family", _FAMILIES, ids=str)
-def test_a_family_with_no_rows_emits_no_record(family: _Family) -> None:
+def test_a_family_with_no_rows_emits_no_record(operation: PinnedAuthorityOperation, family: _Family) -> None:
     """An absent row is not a blank row.
 
     Whether the absence is admissible is the record's own required flag, which is the
@@ -271,6 +274,7 @@ def test_a_family_with_no_rows_emits_no_record(family: _Family) -> None:
         registry_snapshot=snapshot,
         layout=layout,
         producer_snapshot=_producer_snapshot(_profile(family, 0)),
+        authority=operation,
     )
     assert plan.contexts == ()
     assert plan.values == ()

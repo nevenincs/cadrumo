@@ -117,7 +117,7 @@ def _headers(profile: Modelo840ProfileFacts) -> dict[FilingProducerKey, object]:
         m303_filing_facts=None,
         authority=pinned_operation_for_tests(),
     )
-    return filing_producer_values(snapshot)
+    return filing_producer_values(snapshot, authority=pinned_operation_for_tests())
 
 
 def _pages(exercise: int) -> dict[str, ExportRecordDefinition]:

@@ -132,13 +132,14 @@ def _elements(payload: bytes) -> list[Element]:
     return ElementTree.fromstring(payload).findall(_ELEMENT_PATH)
 
 
-def _render(provider: RegistrySchemaAccessor, draft: ModeloDraft) -> bytes:
+def _render(operation: PinnedAuthorityOperation, provider: RegistrySchemaAccessor, draft: ModeloDraft) -> bytes:
     return render_xml_dictionary_layout(
         provider.get_snapshot("100").revision.export_layouts[0],
         draft=draft,
         headers={},
         aux_version="001",
         schema_provider=provider,
+        authority=operation,
     )
 
 
@@ -216,7 +217,7 @@ def test_every_edition_places_the_declared_columns_in_the_schema_order(
     element_type = next(item for item in schema.iter(f"{_XSD}complexType") if item.get("name") == element.get("type"))
     schema_order = [item.get("name") for item in (element if len(element) else element_type).iter(f"{_XSD}element")]
 
-    elements = _elements(_render(provider, _draft(provider, year, _inputs(_resolved(year=year)))))
+    elements = _elements(_render(operation, provider, _draft(provider, year, _inputs(_resolved(year=year)))))
 
     assert len(elements) == 2
     for sale in elements:
@@ -230,7 +231,7 @@ def test_the_scalar_totals_stay_on_the_draft(operation: PinnedAuthorityOperation
     draft = _draft(provider, 2025, _inputs(_resolved(second_proceeds="13000.00")))
 
     values = {value.casilla_id: value.value for value in draft.values}
-    rows = _elements(_render(provider, draft))
+    rows = _elements(_render(operation, provider, draft))
 
     assert len(rows) == 2
     assert values["1654"] == sum((Decimal(row.findtext("G2DS") or "0") for row in rows), Decimal("0"))
@@ -246,7 +247,7 @@ def test_a_typed_date_row_refuses_an_invalid_iso_date(operation: PinnedAuthority
     )
     assert any(value.binding_id == date_binding for value in rows)
     with pytest.raises(FilingExportValidationError, match=r"date row binding .* carries an invalid date"):
-        _render(provider, draft.model_copy(update={"binding_values": rows}))
+        _render(operation, provider, draft.model_copy(update={"binding_values": rows}))
 
 
 def test_a_box_total_the_rows_do_not_add_up_to_refuses(operation: PinnedAuthorityOperation) -> None:
@@ -256,7 +257,7 @@ def test_a_box_total_the_rows_do_not_add_up_to_refuses(operation: PinnedAuthorit
     inputs[gain_total] = Decimal("1.00")
 
     with pytest.raises(FilingExportCasillaValueRefusedError) as refused:
-        _render(provider, _draft(provider, 2025, inputs))
+        _render(operation, provider, _draft(provider, 2025, inputs))
     assert refused.value.casilla_id == "1654"
     assert refused.value.translated_message == "application.filing.export.errors.box_not_stated_by_rows"
     assert refused.value.context == {"element_path": f"/{_ELEMENT_PATH}", "casilla_id": "1654", "value": "1.00"}
@@ -273,7 +274,7 @@ def test_a_value_on_another_box_of_the_element_refuses_rather_than_landing_on_a_
     inputs = {**_inputs(_resolved(second_proceeds="13000.00")), "1652": Decimal("10.00")}
 
     with pytest.raises(FilingExportCasillaValueRefusedError) as refused:
-        _render(provider, _draft(provider, 2025, inputs))
+        _render(operation, provider, _draft(provider, 2025, inputs))
     assert refused.value.casilla_id == "1652"
 
 
@@ -303,7 +304,7 @@ def test_a_value_on_another_box_of_a_lone_sale_refuses_rather_than_landing_on_it
     draft = _draft(provider, year, {column: {"1": Decimal("40.00")}, "1652": Decimal("10.00")})
 
     with pytest.raises(FilingExportCasillaValueRefusedError) as refused:
-        _render(provider, draft)
+        _render(operation, provider, draft)
     assert refused.value.casilla_id == "1652"
     (rows,) = xml_dictionary_repeated_rows(
         layout, draft=draft, entries=entries, schema_provider=provider, authority=operation
@@ -317,8 +318,8 @@ def test_a_value_on_another_box_of_a_lone_sale_refuses_rather_than_landing_on_it
 def test_more_sales_than_the_schema_admits_refuses(operation: PinnedAuthorityOperation) -> None:
     provider = _provider(operation, 2025)
     # The bound comes from the XSD: 79 extra sales fill it exactly, and one more passes it.
-    _render(provider, _draft(provider, 2025, _inputs(_resolved(second_proceeds="13000.00", extra_sales=78))))
+    _render(operation, provider, _draft(provider, 2025, _inputs(_resolved(second_proceeds="13000.00", extra_sales=78))))
     inputs = _inputs(_resolved(second_proceeds="13000.00", extra_sales=79))
 
     with pytest.raises(FilingExportValidationError, match="80 times"):
-        _render(provider, _draft(provider, 2025, inputs))
+        _render(operation, provider, _draft(provider, 2025, inputs))

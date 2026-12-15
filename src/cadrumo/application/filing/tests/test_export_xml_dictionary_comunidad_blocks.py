@@ -45,7 +45,7 @@ _SHARED_TOTAL = "0564"
 def _declarations(operation: PinnedAuthorityOperation) -> Mapping[str, str]:
     """Resolve Modelo 100 XML routing declarations through the pinned authority."""
     with validating_governed_facts(operation):
-        return registry_modelo_100_xml_declarations()
+        return registry_modelo_100_xml_declarations(authority=operation)
 
 
 def _entries():

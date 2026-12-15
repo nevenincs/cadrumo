@@ -2,20 +2,25 @@
 
 from __future__ import annotations
 
-import contextvars
-from collections.abc import Iterator
-
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....core.errors.hierarchy import CoreValidationError
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.form_codes import resolve_form_codes
+from ....domain.calculations.registry.governed_fact_boundary import validate_governed_model
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..producer_snapshot_m296 import Modelo296ProfileFacts
 from ..producer_snapshot_m360 import (
+    M360AmbitoEstablecimiento,
+    M360CausaPresentacion,
+    M360NivelCalidadDatos,
+    M360TitularEnCalidadDe,
     Modelo360ApartadoCorreos,
     Modelo360CuentaTitularFacts,
     Modelo360DireccionExtranjero,
     Modelo360DomicilioEspana,
+    Modelo360EstablecimientoFacts,
     Modelo360RepresentanteFacts,
     Modelo360SolicitanteFacts,
     Modelo360SolicitudFacts,
@@ -23,22 +28,57 @@ from ..producer_snapshot_m360 import (
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
+# The required facts each model needs to exist at all; the field under test is overlaid on them.
+_REQUIRED: dict[type[BaseModel], dict[str, object]] = {
+    Modelo296ProfileFacts: {
+        "ejercicio": str(filing_year_envelope().horizon),
+        "nif_del_declarante": "B12345678",
+        "apellidos_y_nombre_o_razon_social_del": "EMPRESA PAGADORA SL",
+    },
+    Modelo360SolicitudFacts: {
+        "nivel_calidad_datos": M360NivelCalidadDatos.MEDIA,
+        "pais_destino": "DE",
+        "causa_presentacion": M360CausaPresentacion.MODIFICACION,
+    },
+    Modelo360SolicitanteFacts: {
+        "email": "solicitante@example.es",
+        "establecimiento": Modelo360EstablecimientoFacts(ambito=M360AmbitoEstablecimiento.TERRITORIO_COMUN),
+    },
+    Modelo360RepresentanteFacts: {"tax_id": "00000000T", "full_name": "ASESORES PRUEBA SL"},
+    Modelo360ApartadoCorreos: {"numero": "0000001234"},
+    Modelo360CuentaTitularFacts: {
+        "titular_nombre": "PRUEBA EJEMPLO ANA",
+        "titular_en_calidad_de": M360TitularEnCalidadDe.SOLICITANTE,
+        "divisa": "EUR",
+    },
+}
 
-@pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+
+def _with_field(model: type[BaseModel], field: str, value: object) -> dict[str, object]:
+    return {**_REQUIRED.get(model, {}), field: value}
 
 
-def _declared(key: str) -> int:
-    return resolve_form_codes("form-row-codes").integer(key)
+def _declared(operation: PinnedAuthorityOperation, key: str) -> int:
+    return resolve_form_codes("form-row-codes", authority=operation).integer(key)
 
 
-def _field_refused(model: type[BaseModel], field: str, value: object) -> bool:
+def _technically_refused(model: type[BaseModel], field: str, value: object) -> bool:
+    """Whether the model's own constructor-level bound refuses ``value`` for ``field``."""
     try:
-        model.model_validate({field: value})
+        model.model_validate(_with_field(model, field, value))
     except ValidationError as exc:
         return any(error["loc"][0] == field for error in exc.errors())
+    return False
+
+
+def _field_refused(operation: PinnedAuthorityOperation, model: type[BaseModel], field: str, value: object) -> bool:
+    """Whether ``value`` for ``field`` is refused once the model is validated against the pinned authority."""
+    if _technically_refused(model, field, value):
+        return True
+    try:
+        validate_governed_model(model.model_validate(_with_field(model, field, value)), authority=operation)
+    except CoreValidationError:
+        return True
     return False
 
 
@@ -49,20 +89,22 @@ def _field_refused(model: type[BaseModel], field: str, value: object) -> bool:
         (Modelo296ProfileFacts, "numero_total_de_perceptores", "m296.numero_total_perceptores_max"),
     ],
 )
-def test_a_modelo_296_digit_field_fits_the_design(model: type[BaseModel], field: str, key: str) -> None:
-    limit = _declared(key)
-    assert not _field_refused(model, field, "1")
-    assert not _field_refused(model, field, "1" * limit)
-    assert _field_refused(model, field, "1" * (limit + 1))
-    assert _field_refused(model, field, "x" * limit)
+def test_a_modelo_296_digit_field_fits_the_design(
+    operation: PinnedAuthorityOperation, model: type[BaseModel], field: str, key: str
+) -> None:
+    limit = _declared(operation, key)
+    assert not _field_refused(operation, model, field, "1")
+    assert not _field_refused(operation, model, field, "1" * limit)
+    assert _field_refused(operation, model, field, "1" * (limit + 1))
+    assert _field_refused(operation, model, field, "x" * limit)
 
 
 @pytest.mark.parametrize("model", [Modelo360SolicitanteFacts, Modelo360RepresentanteFacts])
-def test_a_modelo_360_email_fits_the_design(model: type[BaseModel]) -> None:
-    limit = _declared("m360.email_max")
+def test_a_modelo_360_email_fits_the_design(operation: PinnedAuthorityOperation, model: type[BaseModel]) -> None:
+    limit = _declared(operation, "m360.email_max")
     domain = "@example.test"
-    assert not _field_refused(model, "email", "x" * (limit - len(domain)) + domain)
-    assert _field_refused(model, "email", "x" * (limit - len(domain) + 1) + domain)
+    assert not _field_refused(operation, model, "email", "x" * (limit - len(domain)) + domain)
+    assert _field_refused(operation, model, "email", "x" * (limit - len(domain) + 1) + domain)
 
 
 @pytest.mark.parametrize(
@@ -91,10 +133,12 @@ def test_a_modelo_360_email_fits_the_design(model: type[BaseModel]) -> None:
         (Modelo360CuentaTitularFacts, "titular_nombre", "m360.account.holder_name_max"),
     ],
 )
-def test_a_modelo_360_text_field_fits_the_design(model: type[BaseModel], field: str, key: str) -> None:
-    limit = _declared(key)
-    assert not _field_refused(model, field, "X" * limit)
-    assert _field_refused(model, field, "X" * (limit + 1))
+def test_a_modelo_360_text_field_fits_the_design(
+    operation: PinnedAuthorityOperation, model: type[BaseModel], field: str, key: str
+) -> None:
+    limit = _declared(operation, key)
+    assert not _field_refused(operation, model, field, "X" * limit)
+    assert _field_refused(operation, model, field, "X" * (limit + 1))
 
 
 @pytest.mark.parametrize(
@@ -106,16 +150,19 @@ def test_a_modelo_360_text_field_fits_the_design(model: type[BaseModel], field: 
         (Modelo360ApartadoCorreos, "codigo_postal", "m360.address.postal_code_digits"),
     ],
 )
-def test_a_modelo_360_digit_field_has_the_full_declared_width(model: type[BaseModel], field: str, key: str) -> None:
-    width = _declared(key)
-    assert not _field_refused(model, field, "1" * width)
-    assert _field_refused(model, field, "1" * (width + 1))
-    assert _field_refused(model, field, "1" * (width - 1))
-    assert _field_refused(model, field, "x" * width)
+def test_a_modelo_360_digit_field_has_the_full_declared_width(
+    operation: PinnedAuthorityOperation, model: type[BaseModel], field: str, key: str
+) -> None:
+    width = _declared(operation, key)
+    assert not _field_refused(operation, model, field, "1" * width)
+    assert _field_refused(operation, model, field, "1" * (width + 1))
+    assert _field_refused(operation, model, field, "1" * (width - 1))
+    assert _field_refused(operation, model, field, "x" * width)
 
 
-def test_a_client_outside_every_scope_keeps_the_technical_bound_only() -> None:
-    outside = contextvars.Context()
-    limit = _declared("m296.telefono_max")
-    assert not outside.run(_field_refused, Modelo296ProfileFacts, "telefono", "1" * (limit + 1))
-    assert outside.run(_field_refused, Modelo296ProfileFacts, "telefono", "x")
+def test_a_client_that_never_validates_against_the_authority_keeps_the_technical_bound_only(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    limit = _declared(operation, "m296.telefono_max")
+    assert not _technically_refused(Modelo296ProfileFacts, "telefono", "1" * (limit + 1))
+    assert _technically_refused(Modelo296ProfileFacts, "telefono", "x")

@@ -103,13 +103,14 @@ def _draft(
     ).model_copy(update={"status": ModeloDraftStatus.APROBADO})
 
 
-def _render(provider: RegistrySchemaAccessor, draft: ModeloDraft) -> bytes:
+def _render(operation: PinnedAuthorityOperation, provider: RegistrySchemaAccessor, draft: ModeloDraft) -> bytes:
     return render_xml_dictionary_layout(
         provider.get_snapshot("100").revision.export_layouts[0],
         draft=draft,
         headers={},
         aux_version="001",
         schema_provider=provider,
+        authority=operation,
     )
 
 
@@ -121,7 +122,7 @@ def test_each_household_row_is_written_at_its_declared_fields_in_every_supported
     for year in years:
         provider = _provider(operation, year)
         root = ElementTree.fromstring(
-            _render(provider, _draft(operation, provider, year, ascendant_nif=_ASCENDANT_NIF))
+            _render(operation, provider, _draft(operation, provider, year, ascendant_nif=_ASCENDANT_NIF))
         )
 
         (child,) = root.findall(_CHILD)
@@ -140,7 +141,7 @@ def test_an_ascendant_without_a_nif_is_refused_for_the_nif_the_schema_requires(
     year = _filing_years(operation)[-1]
     provider = _provider(operation, year)
     draft = _draft(operation, provider, year, ascendant_nif=None)
-    payload = _render(provider, draft)
+    payload = _render(operation, provider, draft)
     (ascendant,) = ElementTree.fromstring(payload).findall(_ASCENDANT)
     assert ascendant.find("DNIASDLG") is None
 

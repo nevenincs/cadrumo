@@ -141,7 +141,8 @@ def _render(
     snapshot = published_snapshot(_MODELO, filing_year=exercise, period=_PERIOD)
     (layout,) = snapshot.revision.export_layouts
     producer_snapshot = _producer_snapshot(profile)
-    headers = filing_producer_values(producer_snapshot)
+    authority = pinned_operation_for_tests()
+    headers = filing_producer_values(producer_snapshot, authority=authority)
     payload = render_filing_layout(
         layout,
         registry_snapshot=snapshot,
@@ -150,6 +151,7 @@ def _render(
         producer_snapshot=producer_snapshot,
         prior_domiciliation_election=PriorDomiciliationElection.KEEP,
         product_software_identity=None,
+        authority=authority,
     )
     return snapshot, layout, headers, payload
 
