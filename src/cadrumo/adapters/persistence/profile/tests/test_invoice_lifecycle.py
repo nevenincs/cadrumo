@@ -12,7 +12,6 @@ provider, real engine) — no mocks.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator
 from datetime import date
@@ -23,6 +22,7 @@ import pytest
 from pydantic import ValidationError
 
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from .....application.invoices.catalogue_creation import build_catalogue_invoice, create_catalogue_invoice
@@ -235,7 +235,9 @@ def _linked_invoice(bucket_id: str, authority: GovernedFactSource):
     )
 
 
-def test_a_correction_keeps_the_invoice_id_and_its_transaction_links(tmp_path: Path, operation: GovernedFactSource) -> None:
+def test_a_correction_keeps_the_invoice_id_and_its_transaction_links(
+    tmp_path: Path, operation: GovernedFactSource
+) -> None:
     """The canonical update corrects in place without re-keying the record.
 
     This is the property the whole verb exists to provide. The canonical
@@ -277,7 +279,9 @@ def test_a_correction_keeps_the_invoice_id_and_its_transaction_links(tmp_path: P
     assert result.bucket_event_ids != ()
 
 
-def test_explicit_clear_removes_optional_payment_id_but_omission_preserves_other_fields(tmp_path: Path, operation: GovernedFactSource) -> None:
+def test_explicit_clear_removes_optional_payment_id_but_omission_preserves_other_fields(
+    tmp_path: Path, operation: GovernedFactSource
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         original = _linked_invoice(_BUCKET_ID, authority=operation).model_copy(update={"payment_id": "b" * 64})
         repo = InvoiceCatalogueRepository(objects=profile.repository)
@@ -297,7 +301,9 @@ def test_explicit_clear_removes_optional_payment_id_but_omission_preserves_other
     assert restored.linked_transaction_ids == original.linked_transaction_ids
 
 
-def test_explicit_clear_of_required_counterparty_refuses_before_mutation(tmp_path: Path, operation: GovernedFactSource) -> None:
+def test_explicit_clear_of_required_counterparty_refuses_before_mutation(
+    tmp_path: Path, operation: GovernedFactSource
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         original = _linked_invoice(_BUCKET_ID, authority=operation)
         repo = InvoiceCatalogueRepository(objects=profile.repository)

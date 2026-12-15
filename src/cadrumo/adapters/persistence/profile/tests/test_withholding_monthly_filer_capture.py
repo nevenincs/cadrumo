@@ -7,7 +7,6 @@ back empty.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -54,6 +53,7 @@ from cadrumo.application.aggregation.withholding_recognition import (
 )
 from cadrumo.core.aggregation import RetencionClave, RetencionScheme
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.withholding_bindings import WithholdingObservation
 from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus, iva_rate_percentage
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
@@ -162,8 +162,8 @@ def _assert_quarter_refused(
 
 @_MONTHLY_111_FILERS
 def test_invoice_capture_refuses_a_monthly_111_filer_and_writes_nothing(
-    tmp_path: Path, facts: tuple[UserProfileFact, ...]
-, operation: GovernedFactSource) -> None:
+    tmp_path: Path, facts: tuple[UserProfileFact, ...], operation: GovernedFactSource
+) -> None:
     invoice = received_professional_invoice(authority=operation)
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         with pytest.raises(WithholdingFilingCadenceError) as raised:

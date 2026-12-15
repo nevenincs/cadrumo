@@ -21,7 +21,6 @@ See Also:
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 import json
 import re
@@ -111,7 +110,11 @@ class TestCompiledEnumerationsComeFromTheRegistry:
             }
             # The zero slot is a permanent registry declaration rather than a dated
             # schedule row, so it is read from the slot catalogue.
-            zero = iva_rate_percentage(resolve_iva_rate_slot(Decimal("0"), period.end_date, authority=operation), period.end_date, authority=operation)
+            zero = iva_rate_percentage(
+                resolve_iva_rate_slot(Decimal("0"), period.end_date, authority=operation),
+                period.end_date,
+                authority=operation,
+            )
             if zero is not None:
                 expected_rates.add(zero * Decimal("100"))
             expected = sorted(expected_rates)

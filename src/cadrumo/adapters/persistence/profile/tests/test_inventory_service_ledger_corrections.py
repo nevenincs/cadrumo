@@ -652,7 +652,9 @@ class TestClosingValueFromPlainFacts:
         assert record.decision.physical_observation_fingerprint is None
         ledger = svc.show(bucket_id=bucket, actividad_id="A1", year=2025)
         authority = require_governed_fact_authority(None, subject="inventory service test valuation")
-        assert derive_inventory_anexo_d_values(ledger, authority=authority).authoritative_closing_value == Decimal("60.00")
+        assert derive_inventory_anexo_d_values(ledger, authority=authority).authoritative_closing_value == Decimal(
+            "60.00"
+        )
 
     def test_a_count_is_bound_by_its_own_fingerprint_and_its_difference_retained(
         self, secure_engine: TestRuntimeProfile
