@@ -92,6 +92,11 @@
   /* The panel beside the ledger's grid, and the least it is dragged to. */
   --spacing-inspector: 20rem;
   --spacing-inspector-min: 17.5rem;
+  /* The most a row-driven page's column takes, whatever the window gives it:
+     lines stay readable and every page reads at the same measure. Pages laid
+     out in columns, the ledger, the invoices and a declaration's workspace,
+     take the whole width. */
+  --spacing-page: 56rem;
 
   /* ── The height of a row in a data grid: the density of a toolbar
      control when compact, of a tab row when comfortable, so rows grow with

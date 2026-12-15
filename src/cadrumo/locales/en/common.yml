@@ -5945,6 +5945,12 @@ desktop:
       open_profile: Open profile
       show_details: Show details
     open_from_form: Open your profile, where these are kept
+    panes:
+      attention: Something here needs your attention
+      label: Profile panels
+      sections_resize: Resize the sections
+      status: Profile status
+      status_resize: Resize the profile status
     password:
       again: Repeat the new password
       changed: Password changed

@@ -6063,6 +6063,12 @@ desktop:
       open_profile: Abrir perfil
       show_details: Mostrar detalles
     open_from_form: Abre tu perfil, donde se guardan
+    panes:
+      attention: Algo aquí necesita tu atención
+      label: Paneles del perfil
+      sections_resize: Cambiar el tamaño de las secciones
+      status: Estado del perfil
+      status_resize: Cambiar el tamaño del estado del perfil
     password:
       again: Repite la nueva contraseña
       changed: Contraseña cambiada

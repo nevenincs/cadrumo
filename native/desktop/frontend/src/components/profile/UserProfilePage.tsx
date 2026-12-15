@@ -14,6 +14,8 @@ import {
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Icon, type IconName } from "@/components/ui/icon";
+import { IconButton } from "@/components/ui/icon-button";
+import { ResizablePane } from "@/components/ui/resizable-pane";
 import { Spinner } from "@/components/ui/spinner";
 import { chordMatches, type ChordKeys } from "@/shared/chords";
 import type { Action, Chord } from "../../shell/actions";
@@ -26,6 +28,7 @@ import {
   useNavigationGuard,
   useViewParams,
 } from "../../shell/navigation/hooks";
+import { usePanePreference } from "../../shell/panePreference";
 import { useCensoSync, type CensoSnapshot } from "../../shell/profileCenso";
 import {
   columns,
@@ -95,6 +98,23 @@ function methodLabel(data: UserProfile): string {
 
 /** The failures a save answers with, as against the page's own reads. */
 const SAVE_OUTCOMES = { refused: 1, conflict: 1, saved_unread: 1 } as const;
+
+/** The names the page's panes are kept under in the viewer's preferences. */
+export const PROFILE_PANE_IDS = {
+  sections: "profile.sections",
+  status: "profile.status",
+} as const;
+// Each pane's default, least and most in rem, and the most of the page's
+// width it takes; the details keep at least `DETAILS_LEAST` rem between them.
+const SECTIONS_PANE = { size: 15, min: 10, max: 24, share: 0.3 };
+const STATUS_PANE = { size: 20, min: 14, max: 32, share: 0.4 };
+const DETAILS_LEAST = 20;
+// Width in rem from which, until the person chooses, the status pane starts
+// shown beside the details. The sections pane always starts shown.
+const STATUS_ROOM_REM = 64;
+
+const remPx = () =>
+  parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 
 export const UserProfilePage = memo(function UserProfilePage({
   host,
@@ -192,6 +212,29 @@ export const UserProfilePage = memo(function UserProfilePage({
   const pageId = useId();
   const scroller = useRef<HTMLDivElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
+  // The panes beside the details: the sections at the start, and at the end
+  // everything the page has to say about the profile's state, so nothing
+  // that comes or goes is drawn over the details or moves them.
+  const sectionsPane = usePanePreference(PROFILE_PANE_IDS.sections);
+  const statusPane = usePanePreference(PROFILE_PANE_IDS.status);
+  const sectionsId = useId();
+  const statusId = useId();
+  const body = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const element = body.current;
+    if (!element) return;
+    const measure = () => setRoom(element.clientWidth);
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    measure();
+    return () => observer.disconnect();
+  }, []);
+  const rem = remPx();
+  const sectionsOpen = sectionsPane.preference.open ?? true;
+  const statusOpen =
+    statusPane.preference.open ??
+    (room === null || room >= STATUS_ROOM_REM * rem);
   const { show, group, sort } = view;
   const collapsed = useMemo(() => new Set(view.collapsed), [view.collapsed]);
   const needle = profileText(useDeferredValue(search).trim());
@@ -287,7 +330,7 @@ export const UserProfilePage = memo(function UserProfilePage({
   // Which section is in view, for the section index.
   useEffect(() => {
     const root = scroller.current;
-    if (!root || !maximized) return;
+    if (!root || !sectionsOpen) return;
     const observer = new IntersectionObserver(
       (records) => {
         const top = records
@@ -303,7 +346,7 @@ export const UserProfilePage = memo(function UserProfilePage({
       .querySelectorAll("[data-section]")
       .forEach((element) => observer.observe(element));
     return () => observer.disconnect();
-  }, [group, visible, collapsed, maximized, data]);
+  }, [group, visible, collapsed, sectionsOpen, data]);
 
   const focusNav = (id: string): boolean => {
     const element = page.current?.querySelector<HTMLElement>(
@@ -942,51 +985,14 @@ export const UserProfilePage = memo(function UserProfilePage({
     }
   };
 
-  // ── Summary header ──────────────────────────────────────────────────────
   const total = data ? counts(data) : null;
-  const header = data && total && (
-    <ProfileSummaryHeader
-      name={data.name}
-      full={maximized}
-      facts={[
-        ["idCard", fieldAt(data, "identity.tax_id")],
-        ["mail", fieldAt(data, "identity.email")],
-        ["phone", fieldAt(data, "contact.contact_person_phone")],
-        [
-          "place",
-          fieldAt(data, "contact.fiscal_address"),
-          facts(t, [
-            fieldAt(data, "contact.fiscal_address")?.value,
-            fieldAt(data, "contact.postcode")?.value,
-          ]),
-        ],
-      ]}
-      missing={missing}
-      filled={total.filled}
-      total={total.total}
-      missingCount={total.missing}
-      onMissing={() => setView({ show: "missing", group: "section" })}
-      actions={
-        <Button
-          size="sm"
-          variant="outline"
-          aria-haspopup="menu"
-          aria-expanded={actionsOpen}
-          aria-keyshortcuts="Shift+F10"
-          onClick={(event) => actionsMenu(event.currentTarget)}
-        >
-          {t("desktop.profile.action.menu")}
-          <Icon name="chevronDown" size="xs" />
-        </Button>
-      }
-    />
-  );
 
   // ── Toolbar ─────────────────────────────────────────────────────────────
-  const toolbar = data && (
+  const toolbar = (
     <ProfileToolbar
-      sections={data.sections}
+      sections={data?.sections ?? []}
       onGoToSection={goToSection}
+      indexShown={sectionsOpen}
       maximized={maximized}
       search={search}
       onSearch={setSearch}
@@ -1020,15 +1026,6 @@ export const UserProfilePage = memo(function UserProfilePage({
       )
     );
 
-  const index = data && maximized && (
-    <ProfileSectionIndex
-      sections={data.sections}
-      missing={missing}
-      current={current}
-      onGoToSection={goToSection}
-    />
-  );
-
   const errorKeys = {
     unavailable: "desktop.profile.unavailable",
     not_signed_in: "desktop.profile.signed_out",
@@ -1049,6 +1046,157 @@ export const UserProfilePage = memo(function UserProfilePage({
   const errorOf = (owner: object) =>
     answered && savedFrom !== owner ? null : error;
 
+  // ── Status ──────────────────────────────────────────────────────────────
+  // Whether the status pane has something the person should act on: while
+  // it is hidden its control says so, without drawing anything over the page.
+  const attention =
+    !!error ||
+    !!profileReturn ||
+    !!review ||
+    !!sync.error ||
+    (!!data &&
+      (data.setup_state === "incomplete" ||
+        !data.valid ||
+        data.missing_required.length > 0 ||
+        data.notices.length > 0));
+  const loadingWords = (
+    <p role="status" className="flex items-center gap-2 text-sm">
+      <Spinner />
+      {t("desktop.profile.loading")}
+    </p>
+  );
+  const status = (
+    <div className="grid content-start gap-3 p-3">
+      {profile.loading && !data && loadingWords}
+      {error && (
+        <Alert role="alert" tone="danger">
+          <p>{error}</p>
+          <Button
+            size="sm"
+            variant="outline"
+            className="mt-2"
+            disabled={busy}
+            onClick={profile.refresh}
+          >
+            {t("desktop.profile.refresh")}
+          </Button>
+        </Alert>
+      )}
+      {profileReturn && (
+        // The person came here from a declaration they were making: once
+        // the profile is put right, the way back reopens it.
+        <Alert icon={<Icon name="back" />} className="profile-return">
+          <p>{t("desktop.profile.return.lead")}</p>
+          <Button
+            variant="link"
+            className="min-h-control-xs"
+            onClick={profileReturn.run}
+          >
+            {profileReturn.words}
+          </Button>
+        </Alert>
+      )}
+      {total && (
+        <p className="flex items-center gap-1.5 text-sm">
+          {total.missing ? (
+            <button
+              type="button"
+              className="cursor-pointer font-medium text-foreground underline-offset-2 hover:underline"
+              onClick={() => setView({ show: "missing", group: "section" })}
+            >
+              <span aria-hidden="true">* </span>
+              {t("desktop.profile.required_missing", { count: total.missing })}
+            </button>
+          ) : (
+            <span className="flex items-center gap-1 text-muted-foreground">
+              <Icon name="tick" size="xs" />
+              {t("desktop.profile.required_done")}
+            </span>
+          )}
+        </p>
+      )}
+      {data && host.censo && (
+        <ProfileSync
+          sync={sync}
+          compact={false}
+          onSetup={() => {
+            if (writable) setAeat(data);
+          }}
+          onReview={() => setReviewing(true)}
+        />
+      )}
+      {data && (
+        <ProfileCompletionNotice
+          key={data.profile_id}
+          profile={profile.loading || profile.error ? null : data}
+          actions={{
+            ...(changePassword
+              ? {
+                  [PASSWORD_CHANGE_ACTION_ID]: {
+                    label: t("desktop.profile.password.title"),
+                    run: () => setPassword(true),
+                  },
+                }
+              : {}),
+            ...(completeReady
+              ? {
+                  [COMPLETE_SETUP_ACTION_ID]: {
+                    label: t("desktop.profile.complete"),
+                    run: askComplete,
+                  },
+                }
+              : {}),
+          }}
+        />
+      )}
+    </div>
+  );
+
+  // The controls that show and hide the panes, as the declaration workspace
+  // draws its own: together, beside the page's menu, drawn whatever is shown.
+  const paneToggles = (
+    <div
+      role="group"
+      aria-label={t("desktop.profile.panes.label")}
+      data-pane-toggles=""
+      className="flex flex-none items-center gap-1"
+    >
+      <IconButton
+        label={t("desktop.profile.sections")}
+        size="sm"
+        aria-pressed={sectionsOpen}
+        aria-controls={sectionsOpen ? sectionsId : undefined}
+        data-pane-toggle="side"
+        onClick={() => sectionsPane.setOpen(!sectionsOpen)}
+      >
+        <Icon name="panelLeft" />
+      </IconButton>
+      <IconButton
+        label={t("desktop.profile.panes.status")}
+        hint={
+          !statusOpen && attention
+            ? t("desktop.profile.panes.attention")
+            : undefined
+        }
+        size="sm"
+        aria-pressed={statusOpen}
+        aria-controls={statusOpen ? statusId : undefined}
+        data-pane-toggle="details"
+        className="relative"
+        onClick={() => statusPane.setOpen(!statusOpen)}
+      >
+        <Icon name="panelRight" />
+        {!statusOpen && attention && (
+          <span
+            aria-hidden="true"
+            data-attention=""
+            className="absolute top-1 right-1 size-1.5 rounded-full bg-warning"
+          />
+        )}
+      </IconButton>
+    </div>
+  );
+
   return (
     <section
       ref={page}
@@ -1058,153 +1206,175 @@ export const UserProfilePage = memo(function UserProfilePage({
       onKeyDown={onPageKey}
       className="user-profile-page @container/profile relative flex min-h-0 flex-1 flex-col outline-none"
     >
-      {header}
-      {data && host.censo && (
-        <ProfileSync
-          sync={sync}
-          compact={!maximized}
-          onSetup={() => {
-            if (writable) setAeat(data);
-          }}
-          onReview={() => setReviewing(true)}
-        />
-      )}
-      {error && (
-        <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
-          <Alert role="alert" tone="danger" className="min-w-0 flex-1">
-            {error}
-          </Alert>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            onClick={profile.refresh}
+      <ProfileSummaryHeader
+        name={data ? data.name : null}
+        full={maximized}
+        facts={
+          data
+            ? [
+                ["idCard", fieldAt(data, "identity.tax_id")],
+                ["mail", fieldAt(data, "identity.email")],
+                ["phone", fieldAt(data, "contact.contact_person_phone")],
+                [
+                  "place",
+                  fieldAt(data, "contact.fiscal_address"),
+                  facts(t, [
+                    fieldAt(data, "contact.fiscal_address")?.value,
+                    fieldAt(data, "contact.postcode")?.value,
+                  ]),
+                ],
+              ]
+            : []
+        }
+        missing={missing}
+        filled={total?.filled ?? 0}
+        total={total?.total ?? 0}
+        actions={
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              aria-haspopup="menu"
+              aria-expanded={actionsOpen}
+              aria-keyshortcuts="Shift+F10"
+              onClick={(event) => actionsMenu(event.currentTarget)}
+            >
+              {t("desktop.profile.action.menu")}
+              <Icon name="chevronDown" size="xs" />
+            </Button>
+            {paneToggles}
+          </>
+        }
+      />
+      <div ref={body} className="flex min-h-0 flex-1">
+        {sectionsOpen && (
+          <ResizablePane
+            edge="start"
+            id={sectionsId}
+            aria-label={t("desktop.profile.sections")}
+            handleLabel={t("desktop.profile.panes.sections_resize")}
+            size={sectionsPane.preference.side}
+            onSize={(size) => sectionsPane.setSize("side", size)}
+            defaultSize={SECTIONS_PANE.size * rem}
+            min={SECTIONS_PANE.min * rem}
+            max={SECTIONS_PANE.max * rem}
+            maxShare={SECTIONS_PANE.share}
+            keep={((statusOpen ? STATUS_PANE.min : 0) + DETAILS_LEAST) * rem}
+            className="overflow-y-auto bg-chrome"
           >
-            {t("desktop.profile.refresh")}
-          </Button>
-        </div>
-      )}
-      {profile.loading && !data && (
-        <div role="status" className="flex items-center gap-2 px-4 py-3">
-          <Spinner />
-          {t("desktop.profile.loading")}
-        </div>
-      )}
-      {data && (
-        <div className="flex min-h-0 flex-1">
-          {index}
-          <div
-            ref={scroller}
-            role="group"
-            tabIndex={0}
-            aria-labelledby={pageId}
-            className="relative min-w-0 flex-1 overflow-y-auto focus-visible:-outline-offset-2"
-            onKeyDown={onListKey}
-          >
-            {toolbar}
-            <div className="grid gap-3 p-4">
-              {profileReturn && (
-                // The person came here from a declaration they were making:
-                // once the profile is put right, the way back reopens it.
-                <Alert icon={<Icon name="back" />} className="profile-return">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span>{t("desktop.profile.return.lead")}</span>
-                    <Button
-                      variant="link"
-                      className="min-h-control-xs"
-                      onClick={profileReturn.run}
-                    >
-                      {profileReturn.words}
-                    </Button>
-                  </div>
-                </Alert>
-              )}
-              <ProfileCompletionNotice
-                key={data.profile_id}
-                profile={profile.loading || profile.error ? null : data}
-                actions={{
-                  ...(changePassword
-                    ? {
-                        [PASSWORD_CHANGE_ACTION_ID]: {
-                          label: t("desktop.profile.password.title"),
-                          run: () => setPassword(true),
-                        },
-                      }
-                    : {}),
-                  ...(completeReady
-                    ? {
-                        [COMPLETE_SETUP_ACTION_ID]: {
-                          label: t("desktop.profile.complete"),
-                          run: askComplete,
-                        },
-                      }
-                    : {}),
-                }}
-              />
-              <ProfileDetails
-                data={data}
-                visible={visible}
-                group={group}
-                needle={needle}
-                listsEntries={listsEntries}
-                collapsed={collapsed}
-                onToggle={toggle}
+            {data && (
+              <ProfileSectionIndex
+                sections={data.sections}
                 missing={missing}
-                incoming={incoming}
-                fromAeat={fromAeat}
-                writable={writable}
-                maximized={maximized}
-                active={active}
-                onActive={setActive}
-                onEditRow={editRow}
-                onEditEntry={editEntry}
-                onRemoveEntry={removeEntry}
-                onMenu={detailMenu}
+                current={current}
+                onGoToSection={goToSection}
               />
-              {/* The AEAT access the profile keeps beyond its sign-in
+            )}
+          </ResizablePane>
+        )}
+        <div
+          ref={scroller}
+          role="group"
+          tabIndex={0}
+          aria-labelledby={pageId}
+          className="relative min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] focus-visible:-outline-offset-2"
+          onKeyDown={onListKey}
+        >
+          {toolbar}
+          <div className="mx-auto grid w-full max-w-page gap-3 p-4">
+            {!data &&
+              (profile.loading
+                ? loadingWords
+                : error && (
+                    <p className="py-5 text-muted-foreground">{error}</p>
+                  ))}
+            {data && (
+              <>
+                <ProfileDetails
+                  data={data}
+                  visible={visible}
+                  group={group}
+                  needle={needle}
+                  listsEntries={listsEntries}
+                  collapsed={collapsed}
+                  onToggle={toggle}
+                  missing={missing}
+                  incoming={incoming}
+                  fromAeat={fromAeat}
+                  writable={writable}
+                  maximized={maximized}
+                  active={active}
+                  onActive={setActive}
+                  onEditRow={editRow}
+                  onEditEntry={editEntry}
+                  onRemoveEntry={removeEntry}
+                  onMenu={detailMenu}
+                />
+                {/* The AEAT access the profile keeps beyond its sign-in
                   method: read and changed through its own operations, so a
                   text search of details does not hide it either. */}
-              {host.userProfile && !needle && (
-                <AeatAccessSection
-                  profile={data.profile_id}
-                  language={language}
-                  methodLabel={methodLabel(data)}
-                  port={host.userProfile.aeat.manage}
-                  pickCertificate={host.userProfile.aeat.pickCertificate}
-                  collapsed={collapsed.has(AEAT_ACCESS_KEY)}
-                  onToggle={() => toggle(AEAT_ACCESS_KEY)}
-                  active={active}
-                  onActive={setActive}
-                />
-              )}
-              {/* The household is not one of the profile's details: it is
+                {host.userProfile && !needle && (
+                  <AeatAccessSection
+                    profile={data.profile_id}
+                    language={language}
+                    methodLabel={methodLabel(data)}
+                    port={host.userProfile.aeat.manage}
+                    pickCertificate={host.userProfile.aeat.pickCertificate}
+                    collapsed={collapsed.has(AEAT_ACCESS_KEY)}
+                    onToggle={() => toggle(AEAT_ACCESS_KEY)}
+                    active={active}
+                    onActive={setActive}
+                  />
+                )}
+                {/* The household is not one of the profile's details: it is
                   the people the declaration lists, read and written as a
                   whole, so a text search of details does not hide it. */}
-              {host.profileCompanions && host.userProfile && !needle && (
-                <Household
-                  reads={host.profileCompanions}
-                  change={host.userProfile.change}
-                  observe={host.userProfile.observe}
-                  language={language}
-                  writable={writable}
-                  sessionEnded={sessionEnded}
-                  collapsed={collapsed.has(HOUSEHOLD_KEY)}
-                  onToggle={() => toggle(HOUSEHOLD_KEY)}
-                  focusGroup={householdFocus}
-                  onGroupFocused={() => setHouseholdFocus(null)}
-                  active={active}
-                  onActive={setActive}
-                />
-              )}
-              {nothing && (
-                <p className="py-5 text-muted-foreground">
-                  {t("desktop.profile.empty")}
-                </p>
-              )}
-            </div>
+                {host.profileCompanions && host.userProfile && !needle && (
+                  <Household
+                    reads={host.profileCompanions}
+                    change={host.userProfile.change}
+                    observe={host.userProfile.observe}
+                    language={language}
+                    writable={writable}
+                    sessionEnded={sessionEnded}
+                    collapsed={collapsed.has(HOUSEHOLD_KEY)}
+                    onToggle={() => toggle(HOUSEHOLD_KEY)}
+                    focusGroup={householdFocus}
+                    onGroupFocused={() => setHouseholdFocus(null)}
+                    active={active}
+                    onActive={setActive}
+                  />
+                )}
+                {nothing && (
+                  <p className="py-5 text-muted-foreground">
+                    {t("desktop.profile.empty")}
+                  </p>
+                )}
+              </>
+            )}
           </div>
         </div>
-      )}
+        {statusOpen && (
+          <ResizablePane
+            edge="end"
+            id={statusId}
+            aria-label={t("desktop.profile.panes.status")}
+            handleLabel={t("desktop.profile.panes.status_resize")}
+            size={statusPane.preference.side}
+            onSize={(size) => statusPane.setSize("side", size)}
+            defaultSize={STATUS_PANE.size * rem}
+            min={STATUS_PANE.min * rem}
+            max={STATUS_PANE.max * rem}
+            maxShare={STATUS_PANE.share}
+            keep={
+              ((sectionsOpen ? SECTIONS_PANE.min : 0) + DETAILS_LEAST) * rem
+            }
+            className="overflow-y-auto bg-chrome"
+          >
+            {status}
+          </ResizablePane>
+        )}
+      </div>
       {draft && (
         <ProfileEditor
           key={`${draft.kind}:${draft.fields.map((field) => field.path).join(" ")}`}

@@ -204,7 +204,7 @@ export function WithholdingPage({
             />
           ))
         ) : (
-          <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 p-4">
+          <div className="mx-auto flex w-full max-w-page flex-col gap-3 p-4">
             <p className="text-sm text-muted-foreground">
               {t("desktop.withholding.what")}
             </p>

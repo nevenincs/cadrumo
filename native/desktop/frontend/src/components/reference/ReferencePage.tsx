@@ -166,7 +166,7 @@ export function ReferencePage({
             />
           ))
         ) : (
-          <div className="mx-auto flex w-full max-w-4xl flex-col gap-3 p-4">
+          <div className="mx-auto flex w-full max-w-page flex-col gap-3 p-4">
             <p
               data-reference-orientation=""
               className="text-sm text-muted-foreground"

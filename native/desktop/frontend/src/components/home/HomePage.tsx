@@ -93,7 +93,7 @@ function Body({
     );
   const { home } = state;
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-3 p-4">
+    <div className="mx-auto flex w-full max-w-page flex-col gap-3 p-4">
       {home.availability !== "available" && (
         <Unavailable home={home} locale={locale} />
       )}

@@ -6056,6 +6056,12 @@ desktop:
       open_profile: Obre el perfil
       show_details: Mostra els detalls
     open_from_form: Obre el teu perfil, on es desen
+    panes:
+      attention: Alguna cosa d'aquí necessita la teva atenció
+      label: Taulers del perfil
+      sections_resize: Canvia la mida de les seccions
+      status: Estat del perfil
+      status_resize: Canvia la mida de l'estat del perfil
     password:
       again: Repeteix la contrasenya nova
       changed: Contrasenya canviada

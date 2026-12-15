@@ -4622,6 +4622,11 @@
 "desktop.profile.notice.open_profile": "Profil megnyitása",
 "desktop.profile.notice.show_details": "Részletek megjelenítése",
 "desktop.profile.open_from_form": "Nyisd meg a profilodat, ahol ezek vannak",
+"desktop.profile.panes.attention": "Itt valami a figyelmedet igényli",
+"desktop.profile.panes.label": "A profil panelei",
+"desktop.profile.panes.sections_resize": "Szakaszok átméretezése",
+"desktop.profile.panes.status": "A profil állapota",
+"desktop.profile.panes.status_resize": "A profil állapotának átméretezése",
 "desktop.profile.password.again": "Új jelszó még egyszer",
 "desktop.profile.password.changed": "Jelszó módosítva",
 "desktop.profile.password.changing": "Jelszó módosítása…",
@@ -10938,5 +10943,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "8deddd66011f3c45ca0db4f0f8504a4357988119b4af2edc7ee438c837ad6159"
+"source_sha256": "5138c9f9c97c45031391cdd02f135dd87557a80f259e293ac4d5ca4721c198dd"
 }

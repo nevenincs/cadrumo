@@ -11,7 +11,7 @@ import {
 import { useStrings } from "../../shell/strings";
 
 /**
- * Censo synchronization as a band of the profile page: what it still needs,
+ * Censo synchronization as a block of the profile's status pane: what it still needs,
  * the pull in progress, and its review, whose values are shown on the
  * details they would change and listed together in the review dialog. The
  * review is answered as a whole.
@@ -230,19 +230,19 @@ export function ProfileSync({
       role="region"
       aria-label={t("desktop.profile.censo.band")}
       className={cn(
-        "flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b bg-chrome px-4 py-2 text-sm",
-        snapshot?.state === "review" && "border-b-2 border-b-foreground",
+        "grid gap-1.5 rounded-md border bg-card p-3 text-sm",
+        snapshot?.state === "review" && "border-foreground",
       )}
     >
       <span className="flex items-center gap-2 font-semibold text-foreground">
         {glyph}
         {t("desktop.profile.censo.band")}
       </span>
-      <span role="status" className="min-w-0 flex-1 basis-48 text-foreground">
+      <span role="status" className="min-w-0 text-foreground">
         {status}
       </span>
       {actions && (
-        <span className="flex shrink-0 items-center gap-1.5">{actions}</span>
+        <span className="flex flex-wrap items-center gap-1.5">{actions}</span>
       )}
     </div>
   );

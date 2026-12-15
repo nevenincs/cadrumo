@@ -6041,6 +6041,12 @@ desktop:
       open_profile: Profil megnyitása
       show_details: Részletek megjelenítése
     open_from_form: Nyisd meg a profilodat, ahol ezek vannak
+    panes:
+      attention: Itt valami a figyelmedet igényli
+      label: A profil panelei
+      sections_resize: Szakaszok átméretezése
+      status: A profil állapota
+      status_resize: A profil állapotának átméretezése
     password:
       again: Új jelszó még egyszer
       changed: Jelszó módosítva

@@ -4,8 +4,8 @@ import { useStrings } from "../../shell/strings";
 import type { ProfileSection } from "../../shell/userProfile";
 import { RequiredMark } from "./ProfileMarks";
 
-/** The full-screen page's index of its sections, each with how complete it
- * is, marking the one in view. */
+/** The page's index of its sections, each with how complete it is, marking
+ * the one in view. It fills the pane it is drawn in, which scrolls it. */
 export function ProfileSectionIndex({
   sections,
   missing,
@@ -21,10 +21,7 @@ export function ProfileSectionIndex({
 }) {
   const t = useStrings();
   return (
-    <nav
-      aria-label={t("desktop.profile.sections")}
-      className="hidden w-menu shrink-0 overflow-y-auto border-r py-2 @2xl/profile:block"
-    >
+    <nav aria-label={t("desktop.profile.sections")} className="py-2">
       <ul className="px-2">
         {sections.map((section) => {
           const c = sectionCounts(section, missing);

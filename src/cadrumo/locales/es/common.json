@@ -4622,6 +4622,11 @@
 "desktop.profile.notice.open_profile": "Abrir perfil",
 "desktop.profile.notice.show_details": "Mostrar detalles",
 "desktop.profile.open_from_form": "Abre tu perfil, donde se guardan",
+"desktop.profile.panes.attention": "Algo aquí necesita tu atención",
+"desktop.profile.panes.label": "Paneles del perfil",
+"desktop.profile.panes.sections_resize": "Cambiar el tamaño de las secciones",
+"desktop.profile.panes.status": "Estado del perfil",
+"desktop.profile.panes.status_resize": "Cambiar el tamaño del estado del perfil",
 "desktop.profile.password.again": "Repite la nueva contraseña",
 "desktop.profile.password.changed": "Contraseña cambiada",
 "desktop.profile.password.changing": "Cambiando la contraseña…",
@@ -10938,5 +10943,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "21296949410037fd17a682c4c5e2bd1aff9a1eae78b64d127e1e90745b4fe85e"
+"source_sha256": "94dec99bced8c35eb1bb9ac6f9b536328a11187077bda4411f21d165fd47d4bd"
 }

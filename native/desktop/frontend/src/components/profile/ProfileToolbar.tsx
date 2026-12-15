@@ -89,13 +89,16 @@ function MenuChoice<T extends string>({
 
 /**
  * The profile page's toolbar: the search over its details, what they show,
- * how they are grouped and sorted, a way to each section, and folding every
- * group at once. Full screen gives each choice a control of its own; the
- * column puts them in one menu.
+ * how they are grouped and sorted, a way to each section while the sections
+ * pane is hidden, and folding every group at once. Full screen gives each
+ * choice a control of its own; the column puts them in one menu. It is laid
+ * out at the page's measure, over the details, and nothing in it comes or
+ * goes with a load or a search: its height holds.
  */
 export function ProfileToolbar({
   sections,
   onGoToSection,
+  indexShown,
   maximized,
   search,
   onSearch,
@@ -113,6 +116,8 @@ export function ProfileToolbar({
 }: {
   sections: ProfileSection[];
   onGoToSection(key: string): void;
+  /** The sections pane is shown, so the toolbar offers no menu of them. */
+  indexShown: boolean;
   maximized: boolean;
   search: string;
   onSearch(search: string): void;
@@ -155,14 +160,10 @@ export function ProfileToolbar({
     options: { value: T; label: string }[],
     value: T,
   ) => options.find((option) => option.value === value)?.label ?? value;
-  const sectionsMenu = (
+  const sectionsMenu = !indexShown && (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          size="sm"
-          variant="outline"
-          className={cn(maximized && "@2xl/profile:hidden")}
-        >
+        <Button size="sm" variant="outline">
           {t("desktop.profile.sections")}
           <Icon name="chevronDown" size="xs" />
         </Button>
@@ -184,71 +185,99 @@ export function ProfileToolbar({
     <div
       role="search"
       aria-label={t("desktop.profile.search")}
-      className="sticky top-0 z-(--layer-pinned) flex flex-wrap items-center gap-2 border-b bg-background px-4 py-2"
+      className="sticky top-0 z-(--layer-pinned) border-b bg-background py-2"
     >
-      <div className="relative min-w-0 flex-1 basis-44">
-        <Icon
-          name="search"
-          className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-faint"
-        />
-        <Input
-          ref={searchInput}
-          type="search"
-          aria-label={t("desktop.profile.search")}
-          aria-keyshortcuts="/"
-          placeholder={t("desktop.profile.search_placeholder")}
-          className="h-control-sm pr-8 pl-8"
-          value={search}
-          onChange={(event) => onSearch(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape" && search) {
-              event.preventDefault();
-              event.stopPropagation();
-              onSearch("");
-            } else if (event.key === "ArrowDown" || event.key === "Enter") {
-              event.preventDefault();
-              page.current
-                ?.querySelector<HTMLElement>("[data-kind='row']")
-                ?.focus();
-            }
-          }}
-        />
-        {!search && (
-          <Kbd className="absolute top-1/2 right-2 -translate-y-1/2">/</Kbd>
-        )}
-      </div>
-      {maximized ? (
-        <>
-          <SegmentedControl
-            aria-label={t("desktop.profile.view.show")}
-            value={show}
-            onValueChange={(value) => onView({ show: value as Show })}
-          >
-            {showOptions.map((option) => (
-              <SegmentedControlItem
-                key={option.value}
-                value={option.value}
-                className="px-2.5 text-sm"
-              >
-                {option.label}
-              </SegmentedControlItem>
-            ))}
-          </SegmentedControl>
+      <div className="mx-auto flex w-full max-w-page flex-wrap items-center gap-2 px-4">
+        <div className="relative min-w-0 flex-1 basis-44">
+          <Icon
+            name="search"
+            className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-faint"
+          />
+          <Input
+            ref={searchInput}
+            type="search"
+            aria-label={t("desktop.profile.search")}
+            aria-keyshortcuts="/"
+            placeholder={t("desktop.profile.search_placeholder")}
+            className="h-control-sm pr-8 pl-8"
+            value={search}
+            onChange={(event) => onSearch(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && search) {
+                event.preventDefault();
+                event.stopPropagation();
+                onSearch("");
+              } else if (event.key === "ArrowDown" || event.key === "Enter") {
+                event.preventDefault();
+                page.current
+                  ?.querySelector<HTMLElement>("[data-kind='row']")
+                  ?.focus();
+              }
+            }}
+          />
+          {!search && (
+            <Kbd className="absolute top-1/2 right-2 -translate-y-1/2">/</Kbd>
+          )}
+        </div>
+        {maximized ? (
+          <>
+            <SegmentedControl
+              aria-label={t("desktop.profile.view.show")}
+              value={show}
+              onValueChange={(value) => onView({ show: value as Show })}
+            >
+              {showOptions.map((option) => (
+                <SegmentedControlItem
+                  key={option.value}
+                  value={option.value}
+                  className="px-2.5 text-sm"
+                >
+                  {option.label}
+                </SegmentedControlItem>
+              ))}
+            </SegmentedControl>
+            <ChoiceButton
+              label={t("desktop.profile.view.group")}
+              current={labelOf(groupOptions, group)}
+            >
+              <MenuChoice
+                label={t("desktop.profile.view.group")}
+                value={group}
+                options={groupOptions}
+                onChange={(value: Group) => onView({ group: value })}
+              />
+            </ChoiceButton>
+            <ChoiceButton
+              label={t("desktop.profile.view.sort")}
+              current={labelOf(sortOptions, sort)}
+            >
+              <MenuChoice
+                label={t("desktop.profile.view.sort")}
+                value={sort}
+                options={sortOptions}
+                onChange={(value: Sort) => onView({ sort: value })}
+              />
+            </ChoiceButton>
+          </>
+        ) : (
           <ChoiceButton
-            label={t("desktop.profile.view.group")}
-            current={labelOf(groupOptions, group)}
+            label={t("desktop.profile.view.options")}
+            current={show === "all" ? null : labelOf(showOptions, show)}
           >
+            <MenuChoice
+              label={t("desktop.profile.view.show")}
+              value={show}
+              options={showOptions}
+              onChange={(value: Show) => onView({ show: value })}
+            />
+            <DropdownMenuSeparator />
             <MenuChoice
               label={t("desktop.profile.view.group")}
               value={group}
               options={groupOptions}
               onChange={(value: Group) => onView({ group: value })}
             />
-          </ChoiceButton>
-          <ChoiceButton
-            label={t("desktop.profile.view.sort")}
-            current={labelOf(sortOptions, sort)}
-          >
+            <DropdownMenuSeparator />
             <MenuChoice
               label={t("desktop.profile.view.sort")}
               value={sort}
@@ -256,79 +285,63 @@ export function ProfileToolbar({
               onChange={(value: Sort) => onView({ sort: value })}
             />
           </ChoiceButton>
-        </>
-      ) : (
-        <ChoiceButton
-          label={t("desktop.profile.view.options")}
-          current={show === "all" ? null : labelOf(showOptions, show)}
-        >
-          <MenuChoice
-            label={t("desktop.profile.view.show")}
-            value={show}
-            options={showOptions}
-            onChange={(value: Show) => onView({ show: value })}
-          />
-          <DropdownMenuSeparator />
-          <MenuChoice
-            label={t("desktop.profile.view.group")}
-            value={group}
-            options={groupOptions}
-            onChange={(value: Group) => onView({ group: value })}
-          />
-          <DropdownMenuSeparator />
-          <MenuChoice
-            label={t("desktop.profile.view.sort")}
-            value={sort}
-            options={sortOptions}
-            onChange={(value: Sort) => onView({ sort: value })}
-          />
-        </ChoiceButton>
-      )}
-      {sectionsMenu}
-      <IconButton
-        size="sm"
-        variant="ghost"
-        label={t(
-          collapsedCount
-            ? "desktop.profile.action.expand"
-            : "desktop.profile.action.collapse",
         )}
-        onClick={onToggleCollapsed}
-      >
-        <Icon name={collapsedCount ? "expandAll" : "collapseAll"} />
-      </IconButton>
-      {loading && (
+        {sectionsMenu}
+        <IconButton
+          size="sm"
+          variant="ghost"
+          label={t(
+            collapsedCount
+              ? "desktop.profile.action.expand"
+              : "desktop.profile.action.collapse",
+          )}
+          onClick={onToggleCollapsed}
+        >
+          <Icon name={collapsedCount ? "expandAll" : "collapseAll"} />
+        </IconButton>
+        {/* Held in place while nothing loads, so the controls beside it do
+          not move when a read starts or ends. */}
         <span
           role="status"
-          className="flex items-center gap-1.5 text-xs text-muted-foreground"
+          className="flex size-icon-sm shrink-0 items-center justify-center text-muted-foreground"
         >
-          <Spinner className="size-icon-xs" />
-          {t("desktop.profile.loading")}
+          {loading && (
+            <>
+              <Spinner className="size-icon-xs" />
+              <span className="sr-only">{t("desktop.profile.loading")}</span>
+            </>
+          )}
         </span>
-      )}
-      <span className="ml-auto text-xs whitespace-nowrap text-muted-foreground">
-        <span aria-hidden="true">* </span>
-        {t("desktop.profile.required")}
-      </span>
-      {filtering && (
-        <p
+        {/* One place on the line says either what the marks mean or, while
+          the details are narrowed, how many are shown and the way back to
+          all of them: a search never adds a line under the toolbar. */}
+        <span
           role="status"
-          className="flex w-full items-center gap-2 text-xs text-muted-foreground"
+          className="ml-auto flex min-h-control-xs items-center gap-2 text-xs whitespace-nowrap text-muted-foreground"
         >
-          {t("desktop.profile.view.results", { count: results })}
-          <Button
-            size="xs"
-            variant="ghost"
-            onClick={() => {
-              onSearch("");
-              onView({ show: "all" });
-            }}
-          >
-            <Icon name="close" size="xs" />
-            {t("desktop.profile.view.show_all")}
-          </Button>
-        </p>
-      )}
+          {filtering ? (
+            <>
+              {t("desktop.profile.view.results", { count: results })}
+              <Button
+                size="xs"
+                variant="ghost"
+                onClick={() => {
+                  onSearch("");
+                  onView({ show: "all" });
+                }}
+              >
+                <Icon name="close" size="xs" />
+                {t("desktop.profile.view.show_all")}
+              </Button>
+            </>
+          ) : (
+            <span>
+              <span aria-hidden="true">* </span>
+              {t("desktop.profile.required")}
+            </span>
+          )}
+        </span>
+      </div>
     </div>
   );
 }

@@ -351,7 +351,7 @@ export const AeatSyncPage = memo(function AeatSyncPage({
       >
         {header()}
         <SyncBody label={t("desktop.aeat_sync.title")}>
-          <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
+          <div className="mx-auto flex w-full max-w-page flex-col gap-4 p-4">
             <AeatSyncFlow
               port={prepare}
               locale={language}
@@ -384,7 +384,7 @@ export const AeatSyncPage = memo(function AeatSyncPage({
           ),
         )}
         <SyncBody label={t("desktop.aeat_sync.title")}>
-          <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
+          <div className="mx-auto flex w-full max-w-page flex-col gap-4 p-4">
             {/* A finished update with every part in order is told by its
                 results alone. */}
             {(!ended ||
@@ -443,7 +443,7 @@ export const AeatSyncPage = memo(function AeatSyncPage({
         </Button>,
       )}
       <SyncBody label={t("desktop.aeat_sync.title")}>
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
+        <div className="mx-auto flex w-full max-w-page flex-col gap-4 p-4">
           {runUncertain && <AeatSyncRunView run={run} />}
           {failure && (
             <Alert role="alert" tone="danger" icon={<Icon name="alert" />}>

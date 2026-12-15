@@ -4622,6 +4622,11 @@
 "desktop.profile.notice.open_profile": "Open profile",
 "desktop.profile.notice.show_details": "Show details",
 "desktop.profile.open_from_form": "Open your profile, where these are kept",
+"desktop.profile.panes.attention": "Something here needs your attention",
+"desktop.profile.panes.label": "Profile panels",
+"desktop.profile.panes.sections_resize": "Resize the sections",
+"desktop.profile.panes.status": "Profile status",
+"desktop.profile.panes.status_resize": "Resize the profile status",
 "desktop.profile.password.again": "Repeat the new password",
 "desktop.profile.password.changed": "Password changed",
 "desktop.profile.password.changing": "Changing password…",
@@ -10938,5 +10943,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "43e39025571364713b3d2f37a88cb913a222011a305ca32b4a64a0f682530949"
+"source_sha256": "ddd91ac8a486356f9d8329d107523ebb69e13434160dede8b4cd834bae66279b"
 }

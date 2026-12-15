@@ -4622,6 +4622,11 @@
 "desktop.profile.notice.open_profile": "Obre el perfil",
 "desktop.profile.notice.show_details": "Mostra els detalls",
 "desktop.profile.open_from_form": "Obre el teu perfil, on es desen",
+"desktop.profile.panes.attention": "Alguna cosa d'aquí necessita la teva atenció",
+"desktop.profile.panes.label": "Taulers del perfil",
+"desktop.profile.panes.sections_resize": "Canvia la mida de les seccions",
+"desktop.profile.panes.status": "Estat del perfil",
+"desktop.profile.panes.status_resize": "Canvia la mida de l'estat del perfil",
 "desktop.profile.password.again": "Repeteix la contrasenya nova",
 "desktop.profile.password.changed": "Contrasenya canviada",
 "desktop.profile.password.changing": "S’està canviant la contrasenya…",
@@ -10938,5 +10943,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "8952010666894693aa6986d717bc067c095c6667eed13a3e5018169c93bf2adb"
+"source_sha256": "250d8b8094c7f7f1ed6be22bab95f7ef0abfb6b0aae6c90b984418a06b6800fa"
 }
