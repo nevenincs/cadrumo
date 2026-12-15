@@ -85,6 +85,7 @@ def build_agricultural_compensation_plan(
             refund_account=None,
             charge_account=None,
             m303_filing_facts=None,
+            authority=authority,
         )
         plan = build_template_preview_plan(
             source,

@@ -7,6 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
@@ -48,6 +49,7 @@ def _modelo_131_snapshot() -> FilingProducerSnapshot:
         refund_account=None,
         charge_account=None,
         m303_filing_facts=None,
+        authority=pinned_operation_for_tests(),
     )
 
 

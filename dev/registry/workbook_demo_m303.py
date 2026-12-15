@@ -184,6 +184,7 @@ def m303_demonstration_facts(snapshot: RegistrySnapshot) -> tuple[CalculationRev
             m303_filing_facts=facts,
             refund_account=None,
             charge_account=None,
+            authority=operation,
         )
         work_id = sha256_hex(f"fictional-303-{snapshot.revision.id}-{snapshot.filing_year}-{snapshot.period}".encode())
         now = datetime.combine(period.end_date, datetime.min.time(), tzinfo=UTC)

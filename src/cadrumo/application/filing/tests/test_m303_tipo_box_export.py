@@ -284,6 +284,7 @@ def _rendered(
         refund_account=None,
         charge_account=None,
         m303_filing_facts=_filing_facts(period, operation),
+        authority=operation,
     )
     layout = snapshot.revision.export_layouts[0]
     payload = render_filing_layout(

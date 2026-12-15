@@ -97,7 +97,9 @@ def test_printed_summary_and_filing_ignore_obsolete_manual_amounts(year, amount,
             schema_version=registry_schema_version(modelo="390", revision_id=revision.id),
         )
         # Reuse fictional general-profile facts, validating them for the actual modelo.
-        producer = demonstration_producer(DemoCase("130", _M130_EDITION, None, None, filing_year=year))
+        producer = demonstration_producer(
+            DemoCase("130", _M130_EDITION, None, None, filing_year=year), authority=pinned_operation_for_tests()
+        )
         assert producer is not None
         producer = FilingProducerSnapshot.model_validate({**producer.model_dump(), "modelo": Modelo("390")})
     wire = render_record(

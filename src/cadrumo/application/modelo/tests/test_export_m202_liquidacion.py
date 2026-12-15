@@ -173,6 +173,7 @@ def _resolve(
         refund_account=None,
         charge_account=None,
         m303_filing_facts=None,
+        authority=operation,
     )
     return filing_producer_values(snapshot, authority=operation)
 

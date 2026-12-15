@@ -57,6 +57,7 @@ def _exported_page_one_marker(tmp_path: Path, binding: str, position: int, answe
         refund_account=None,
         charge_account=None,
         m303_filing_facts=None,
+        authority=pinned_operation_for_tests(),
     )
     provider = export_schema_provider(filing_year=2026, period="1T", modelos=("131",))
     inputs: dict[str, ModeloInputValue] = {

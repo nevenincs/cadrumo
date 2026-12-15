@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.prorrata_register import ProrrataEspecialTransitionKind, ProrrataRegisterRegime
 from cadrumo.domain.bienes_inversion.vocabulary import BienInversionKind
@@ -200,6 +201,7 @@ def _m303_foral_snapshot(
         refund_account=None,
         charge_account=None,
         m303_filing_facts=facts,
+        authority=pinned_operation_for_tests(),
     )
 
 
@@ -215,6 +217,7 @@ def test_modelo_303_uses_the_canonical_iva_profile_type(operation: PinnedAuthori
         refund_account=None,
         charge_account=None,
         m303_filing_facts=m303_filing_facts(),
+        authority=operation,
     )
     assert type(snapshot.model_profile) is ModeloIVAProfile
     values = filing_producer_values(snapshot, authority=operation)
@@ -284,6 +287,7 @@ def test_modelo_303_annual_volume_marker_requires_explicit_evidence(operation: P
         refund_account=None,
         charge_account=None,
         m303_filing_facts=facts,
+        authority=operation,
     )
     # Not exempt from Modelo 390, so the affirmative answer is not printed (DP30301 Nota 3).
     assert filing_producer_values(snapshot, authority=operation)[FilingProducerKey.M303_ANNUAL_VOLUME_NONZERO] == "0"
@@ -332,6 +336,7 @@ def test_modelo_303_foral_territory_projects_true_without_a_constant_fallback(
         refund_account=None,
         charge_account=None,
         m303_filing_facts=m303_filing_facts(),
+        authority=operation,
     )
 
     assert filing_producer_values(snapshot, authority=operation)[FilingProducerKey.M303_EXCLUSIVELY_FORAL] == "1"
@@ -437,6 +442,7 @@ def test_m303_regime_composition_projects_only_the_exclusively_simplified_arm(
         refund_account=None,
         charge_account=None,
         m303_filing_facts=m303_filing_facts(),
+        authority=operation,
     )
     assert (
         filing_producer_values(snapshot, authority=operation)[FilingProducerKey.M303_REGIME_COMPOSITION_CODE]
@@ -473,6 +479,7 @@ def test_m303_insolvency_fact_projects_coupled_date_and_official_subtype_code(
         refund_account=None,
         charge_account=None,
         m303_filing_facts=facts,
+        authority=operation,
     )
     values = filing_producer_values(snapshot, authority=operation)
     assert values[FilingProducerKey.M303_INSOLVENCY_DECLARED] == "1"
@@ -641,6 +648,7 @@ def test_m303_filing_facts_are_refused_for_every_non_m303_modelo(
                 refund_account=None,
                 charge_account=None,
                 m303_filing_facts=m303_filing_facts(),
+                authority=pinned_operation_for_tests(),
             )
 
 

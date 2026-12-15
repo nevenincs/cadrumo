@@ -631,6 +631,7 @@ def build_export_producer_snapshot(
             charge_account=charge_account,
             account_page_refund_account=account_page_refund_account,
             m303_filing_facts=m303_filing_facts,
+            authority=operation,
             # Read separately from the identity pair: AEAT's "persona con quien
             # relacionarse" is a third party, and under a gestor it is routinely
             # neither the taxpayer nor the presenter.

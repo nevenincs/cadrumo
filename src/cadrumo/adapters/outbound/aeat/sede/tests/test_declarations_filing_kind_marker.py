@@ -219,6 +219,7 @@ def _m131_multi_activity_file(tmp_path: Path, *, complementaria: bool, filing_ye
         refund_account=None,
         charge_account=None,
         m303_filing_facts=None,
+        authority=pinned_operation_for_tests(),
     )
     provider = export_schema_provider(filing_year=filing_year, period=period, modelos=("131",))
     draft = build_draft(

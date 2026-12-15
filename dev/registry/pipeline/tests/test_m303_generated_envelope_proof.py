@@ -15,6 +15,7 @@ from tempfile import TemporaryDirectory
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.aggregation.iva_ledger import IvaDifferentiatedDeductionContribution
 from cadrumo.application.calculations.m303_regimen_simplificado import calculate_m303_regimen_simplificado_result
@@ -272,6 +273,7 @@ def _m303_prorrata_and_differentiated_producer(*, snapshot, catalogues, operatio
         refund_account=m303_did.REFUND_ACCOUNT,
         charge_account=m303_did.CHARGE_ACCOUNT,
         m303_filing_facts=facts,
+        authority=pinned_operation_for_tests(),
     )
     return snapshot, producer
 

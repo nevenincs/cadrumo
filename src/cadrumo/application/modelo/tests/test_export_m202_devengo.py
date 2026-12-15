@@ -156,6 +156,7 @@ def _snapshot(start: date | None) -> FilingProducerSnapshot:
         charge_account=None,
         m303_filing_facts=None,
         periodo_impositivo_start=start,
+        authority=pinned_operation_for_tests(),
     )
 
 
@@ -369,6 +370,7 @@ def test_a_sociedad_stating_every_page_01_fact_exports_its_1p_instalment(
         charge_account=None,
         m303_filing_facts=None,
         periodo_impositivo_start=periodo.start,
+        authority=operation,
     )
 
     payload = render_filing_layout(

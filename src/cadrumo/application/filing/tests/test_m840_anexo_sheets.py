@@ -20,6 +20,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
@@ -174,6 +175,7 @@ def _producer_snapshot(rows: tuple[Modelo840LocalRow, ...] = ()) -> FilingProduc
         refund_account=None,
         charge_account=None,
         m303_filing_facts=None,
+        authority=pinned_operation_for_tests(),
     )
 
 

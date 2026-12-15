@@ -118,6 +118,7 @@ def test_presenter_is_required_and_never_derived_from_taxpayer() -> None:
         refund_account=None,
         charge_account=None,
         m303_filing_facts=None,
+        authority=pinned_operation_for_tests(),
     )
     assert snapshot.presenter.tax_id == PRESENTER_TAX_ID
     assert snapshot.taxpayer_tax_id == TAXPAYER_TAX_ID
@@ -140,6 +141,7 @@ def test_taxpayer_name_facts_are_required_and_not_derived_from_presenter() -> No
         refund_account=None,
         charge_account=None,
         m303_filing_facts=None,
+        authority=pinned_operation_for_tests(),
     )
     assert snapshot.taxpayer_identity.full_name == "María García López"
     assert snapshot.taxpayer_identity.full_name != snapshot.presenter.full_name
@@ -147,20 +149,20 @@ def test_taxpayer_name_facts_are_required_and_not_derived_from_presenter() -> No
 
 def test_modelo_111_unknown_profile_fact_refuses_snapshot_but_false_is_valid() -> None:
     operation = pinned_operation_for_tests()
-    unknown = build_filing_producer_snapshot(
-        modelo=Modelo("111"),
-        taxpayer_tax_id=TAXPAYER_TAX_ID,
-        taxpayer_identity=taxpayer_identity(),
-        presenter=producer_snapshot_presenter(),
-        model_profile=Modelo111ProfileFacts(colegio_concertado=None),
-        elections=elections(ResultDisposition.NEGATIVA),
-        amendment_evidence=None,
-        refund_account=None,
-        charge_account=None,
-        m303_filing_facts=None,
-    )
     with pytest.raises(FilingProducerSnapshotError, match="colegio_concertado"):
-        unknown.validate_governed_facts(operation)
+        build_filing_producer_snapshot(
+            modelo=Modelo("111"),
+            taxpayer_tax_id=TAXPAYER_TAX_ID,
+            taxpayer_identity=taxpayer_identity(),
+            presenter=producer_snapshot_presenter(),
+            model_profile=Modelo111ProfileFacts(colegio_concertado=None),
+            elections=elections(ResultDisposition.NEGATIVA),
+            amendment_evidence=None,
+            refund_account=None,
+            charge_account=None,
+            m303_filing_facts=None,
+            authority=operation,
+        )
     declared_no = build_filing_producer_snapshot(
         modelo=Modelo("111"),
         taxpayer_tax_id=TAXPAYER_TAX_ID,
@@ -172,8 +174,11 @@ def test_modelo_111_unknown_profile_fact_refuses_snapshot_but_false_is_valid() -
         refund_account=None,
         charge_account=None,
         m303_filing_facts=None,
+        authority=operation,
     )
-    assert declared_no.validate_governed_facts(operation) is declared_no
+    assert declared_no.model_profile == Modelo111ProfileFacts(
+        colegio_concertado=False, colegio_concertado_origin=FieldOrigin.OPERATOR
+    )
 
 
 def test_a_derived_colegio_concertado_no_is_accepted_and_emits_blank() -> None:
@@ -199,6 +204,7 @@ def test_a_derived_colegio_concertado_no_is_accepted_and_emits_blank() -> None:
         refund_account=None,
         charge_account=None,
         m303_filing_facts=None,
+        authority=pinned_operation_for_tests(),
     )
 
     assert (
@@ -252,6 +258,7 @@ def test_modelo_202_uses_canonical_taxpayer_profile_without_scalarising_repeatab
         refund_account=None,
         charge_account=None,
         m303_filing_facts=None,
+        authority=pinned_operation_for_tests(),
     )
     # Repeatable activities never become the declared principal CNAE.
     assert (
@@ -279,6 +286,7 @@ def test_modelo_without_specific_producers_requires_explicit_general_profile() -
         refund_account=None,
         charge_account=None,
         m303_filing_facts=None,
+        authority=pinned_operation_for_tests(),
     )
     assert type(snapshot.model_profile) is GeneralFilingProfileFacts
 
@@ -305,6 +313,7 @@ def test_disposition_selects_only_the_secure_account_with_the_matching_role() ->
         refund_account=refund_account,
         charge_account=charge_account,
         m303_filing_facts=m303_filing_facts(),
+        authority=pinned_operation_for_tests(),
     )
     assert isinstance(refund_snapshot.selected_account, RefundAccountSelection)
     assert isinstance(refund_snapshot.model_profile, ModeloIVAProfile)
@@ -325,6 +334,7 @@ def test_disposition_selects_only_the_secure_account_with_the_matching_role() ->
         refund_account=refund_account,
         charge_account=charge_account,
         m303_filing_facts=m303_filing_facts(),
+        authority=pinned_operation_for_tests(),
     )
     assert isinstance(charge_snapshot.selected_account, ChargeAccountSelection)
     assert _CHARGE_IBAN in charge_snapshot.model_dump_json()
@@ -375,6 +385,7 @@ def test_modelo_200_account_fields_follow_the_selected_account_role(
         refund_account=RefundAccount(iban=_REFUND_IBAN),
         charge_account=ChargeAccount(iban=_CHARGE_IBAN),
         m303_filing_facts=None,
+        authority=pinned_operation_for_tests(),
     )
 
     values = filing_producer_values(snapshot, authority=pinned_operation_for_tests())
@@ -403,6 +414,7 @@ def test_modelo_200_slots_a_later_design_reshapes_resolve_only_from_their_own_fa
         refund_account=None,
         charge_account=None,
         m303_filing_facts=None,
+        authority=pinned_operation_for_tests(),
     )
 
     values = filing_producer_values(snapshot, authority=pinned_operation_for_tests())
@@ -439,6 +451,7 @@ def test_missing_required_account_refuses_and_unneeded_accounts_are_not_retained
             refund_account=None,
             charge_account=None,
             m303_filing_facts=m303_filing_facts(),
+            authority=pinned_operation_for_tests(),
         )
     with pytest.raises(FilingProducerSnapshotError, match="refund account"):
         build_filing_producer_snapshot(
@@ -452,6 +465,7 @@ def test_missing_required_account_refuses_and_unneeded_accounts_are_not_retained
             refund_account=RefundAccount(iban=None),
             charge_account=None,
             m303_filing_facts=m303_filing_facts(),
+            authority=pinned_operation_for_tests(),
         )
 
     snapshot = build_filing_producer_snapshot(
@@ -465,6 +479,7 @@ def test_missing_required_account_refuses_and_unneeded_accounts_are_not_retained
         refund_account=RefundAccount(iban=_REFUND_IBAN),
         charge_account=ChargeAccount(iban=_CHARGE_IBAN),
         m303_filing_facts=m303_filing_facts(),
+        authority=pinned_operation_for_tests(),
     )
     assert snapshot.selected_account is None
     assert _REFUND_IBAN not in snapshot.model_dump_json()
@@ -479,7 +494,21 @@ def test_amendment_evidence_requires_original_aeat_thirteen_digit_receipt(receip
         original_aeat_receipt=receipt,
     )
     with pytest.raises(CoreValidationError, match=r"aeat\.receipt_digits"):
-        evidence.validate_governed_facts(pinned_operation_for_tests())
+        build_filing_producer_snapshot(
+            modelo=Modelo("111"),
+            taxpayer_tax_id=TAXPAYER_TAX_ID,
+            taxpayer_identity=taxpayer_identity(),
+            presenter=producer_snapshot_presenter(),
+            model_profile=Modelo111ProfileFacts(
+                colegio_concertado=False, colegio_concertado_origin=FieldOrigin.OPERATOR
+            ),
+            elections=elections(ResultDisposition.NEGATIVA),
+            amendment_evidence=evidence,
+            refund_account=None,
+            charge_account=None,
+            m303_filing_facts=None,
+            authority=pinned_operation_for_tests(),
+        )
 
 
 def test_amendment_evidence_refuses_a_receipt_that_is_not_digits() -> None:
@@ -513,6 +542,7 @@ def test_amendment_flags_are_derived_from_one_typed_kind() -> None:
         refund_account=None,
         charge_account=None,
         m303_filing_facts=None,
+        authority=pinned_operation_for_tests(),
     )
     values = filing_producer_values(snapshot, authority=pinned_operation_for_tests())
     assert values[FilingProducerKey.AMENDMENT_IS_COMPLEMENTARIA] is True
@@ -540,6 +570,7 @@ def test_m303_source_markers_share_immutable_amendment_and_disposition_evidence(
         refund_account=None,
         charge_account=None,
         m303_filing_facts=m303_filing_facts(),
+        authority=operation,
     )
     ordinary = build_filing_producer_snapshot(
         modelo=Modelo("303"),
@@ -552,6 +583,7 @@ def test_m303_source_markers_share_immutable_amendment_and_disposition_evidence(
         refund_account=None,
         charge_account=None,
         m303_filing_facts=m303_filing_facts(),
+        authority=operation,
     )
 
     draft = _marker_draft()
@@ -573,6 +605,7 @@ def test_taxpayer_tax_id_is_a_distinct_producer_without_presenter_fallback() -> 
         refund_account=None,
         charge_account=None,
         m303_filing_facts=None,
+        authority=pinned_operation_for_tests(),
     )
 
     values = filing_producer_values(snapshot, authority=pinned_operation_for_tests())

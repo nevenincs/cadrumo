@@ -95,6 +95,6 @@ def build_historical_nonperiodic_plan(
             ),
         )
         plan = add_template_preview_form(
-            plan, source, illustrative_producer=demonstration_producer(case), authority=authority
+            plan, source, illustrative_producer=demonstration_producer(case, authority=authority), authority=authority
         )
     return source, plan

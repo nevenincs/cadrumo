@@ -6,6 +6,7 @@ from collections.abc import Iterator
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
@@ -195,6 +196,7 @@ def test_render_context_and_m303_builder_refuse_nonowned_or_cross_period_authori
         refund_account=None,
         charge_account=None,
         m303_filing_facts=m303_filing_facts(period_code="1T"),
+        authority=operation,
     )
     snapshot_2026 = published_snapshot("303", filing_year=2026, period="1T")
     snapshot_2025 = published_snapshot("303", filing_year=2025, period="4T")
@@ -256,6 +258,7 @@ def test_m303_projection_refuses_wrong_annual_orden_authority(orden_update: dict
         refund_account=None,
         charge_account=None,
         m303_filing_facts=m303_filing_facts(),
+        authority=pinned_operation_for_tests(),
     )
     facts = producer.m303_filing_facts
     assert facts is not None

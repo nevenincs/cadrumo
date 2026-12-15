@@ -84,6 +84,7 @@ def _typed_producer_snapshot(*, complementaria: bool = False) -> FilingProducerS
         m303_filing_facts=None,
         refund_account=None,
         charge_account=None,
+        authority=pinned_operation_for_tests(),
     )
 
 

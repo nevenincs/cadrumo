@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.errors.error_codes import resolve_error_message
 from ....core.modelo import Modelo
@@ -62,6 +63,7 @@ def _build_303(
         charge_account=None,
         m303_filing_facts=m303_filing_facts(),
         account_page_refund_account=account_page_refund_account,
+        authority=pinned_operation_for_tests(),
     )
 
 
@@ -114,6 +116,7 @@ def test_an_undeclared_colegio_concertado_names_the_profile_edit_that_states_it(
             refund_account=None,
             charge_account=None,
             m303_filing_facts=None,
+            authority=pinned_operation_for_tests(),
         )
     verdict = nested_terminal_precondition_verdict(raised.value)
     assert verdict is not None
@@ -140,6 +143,7 @@ def test_a_profile_of_the_wrong_kind_is_a_terminal_design_fault() -> None:
             refund_account=None,
             charge_account=None,
             m303_filing_facts=None,
+            authority=pinned_operation_for_tests(),
         )
     assert raised.value.context == {"reason": "snapshot_inconsistent"}
     _assert_outcome(raised.value, NoRecoveryOutcome.TERMINAL)

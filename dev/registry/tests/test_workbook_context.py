@@ -4,6 +4,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.filing.producer_snapshot import (
     AmendmentEvidence,
@@ -77,6 +78,7 @@ def _producer(*, modelo: str = "111", complementaria: bool = False) -> FilingPro
         m303_filing_facts=None,
         refund_account=None,
         charge_account=None,
+        authority=pinned_operation_for_tests(),
     )
 
 

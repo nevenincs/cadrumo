@@ -57,7 +57,9 @@ def test_activity_byte_reads_only_the_explicit_fact(
     field = next(f for f in record.fields if f.id == field_id)
     assert field.kind == "casilla" and field.casilla_id == "decl.sin-actividad"
     assert field.computed_key is None
-    producer = demonstration_producer(next(c for c in demo_cases() if c.modelo == "322"))
+    producer = demonstration_producer(
+        next(c for c in demo_cases() if c.modelo == "322"), authority=pinned_operation_for_tests()
+    )
     assert producer is not None
     producer = producer.model_copy(
         update={"elections": producer.elections.model_copy(update={"result_disposition": disposition})}

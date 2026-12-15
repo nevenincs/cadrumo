@@ -661,6 +661,7 @@ def _m303_did_producer_snapshot(
             non_agricultural_activity_count=non_agricultural_activity_count,
             authority=authority,
         ),
+        authority=authority,
     )
 
 
@@ -1073,4 +1074,5 @@ def test_m303_account_bearing_dispositions_refuse_without_their_selected_account
                 registry_snapshot=registry_snapshot,
                 authority=operation,
             ),
+            authority=operation,
         )

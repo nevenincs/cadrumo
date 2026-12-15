@@ -400,6 +400,7 @@ def test_every_declared_module_cuota_endpoint_selects_the_complete_typed_result(
         refund_account=None,
         charge_account=None,
         m303_filing_facts=facts,
+        authority=operation,
     )
     plan = build_m303_filing_projection_plan(
         registry_snapshot=projection_snapshot,

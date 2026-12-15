@@ -285,6 +285,7 @@ def _m303_did_producer_snapshot(
             non_agricultural_activity_count=non_agricultural_activity_count,
             authority=authority,
         ),
+        authority=authority,
     )
 
 

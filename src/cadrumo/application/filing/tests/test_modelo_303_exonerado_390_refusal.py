@@ -247,6 +247,7 @@ def test_exonerado_complete_revision_evidence_exports_page_four_without_override
             ),
             bienes_parameters=params_for(period.filing_year),
         ),
+        authority=operation,
     )
     output = tmp_path / "modelo-303-exonerado.txt"
 
@@ -314,6 +315,7 @@ def test_exonerado_numeric_payload_refuses_before_target_while_atomic_unit_is_in
             refund_account=None,
             charge_account=None,
             m303_filing_facts=None,
+            authority=pinned_operation_for_tests(),
         )
 
     assert not output.exists()

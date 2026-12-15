@@ -106,6 +106,7 @@ def _public_record_context() -> tuple[ModeloDraft, FilingProducerSnapshot]:
             refund_account=None,
             charge_account=None,
             m303_filing_facts=None,
+            authority=authority,
         )
     return draft, producer
 

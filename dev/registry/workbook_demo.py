@@ -96,7 +96,7 @@ def demonstration_records(snapshot: RegistrySnapshot, *, authority: GovernedFact
     return None
 
 
-def demonstration_producer(case: DemoCase) -> FilingProducerSnapshot | None:
+def demonstration_producer(case: DemoCase, *, authority: GovernedFactSource) -> FilingProducerSnapshot | None:
     """Supply fictional typed filing facts, without reading a taxpayer profile."""
     if case.modelo not in {
         "111",
@@ -164,6 +164,7 @@ def demonstration_producer(case: DemoCase) -> FilingProducerSnapshot | None:
         m303_filing_facts=None,
         refund_account=None,
         charge_account=None,
+        authority=authority,
     )
 
 
@@ -211,7 +212,10 @@ def _build_form_plan(
         saved, producer = (
             m303_demonstration_facts(snapshot)
             if case.modelo == "303"
-            else (demonstration_records(snapshot, authority=authority), demonstration_producer(case))
+            else (
+                demonstration_records(snapshot, authority=authority),
+                demonstration_producer(case, authority=authority),
+            )
         )
         plan = add_form_workbook(
             plan,

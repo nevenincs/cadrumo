@@ -522,6 +522,7 @@ def _producer_snapshot(
             work_unit=_work_unit(registry_snapshot, work_id, period, revision),
             operation=operation,
         ),
+        authority=operation,
     )
 
 

@@ -186,20 +186,20 @@ def _snapshot_error(
     model_profile: GeneralFilingProfileFacts | Modelo111ProfileFacts,
     operation: PinnedAuthorityOperation,
 ) -> FilingProducerSnapshotError:
-    snapshot = build_filing_producer_snapshot(
-        modelo=Modelo(modelo),
-        taxpayer_tax_id=TAXPAYER_TAX_ID,
-        taxpayer_identity=taxpayer_identity(),
-        presenter=producer_snapshot_presenter(),
-        model_profile=model_profile,
-        elections=elections(ResultDisposition.INGRESO),
-        amendment_evidence=None,
-        refund_account=None,
-        charge_account=None,
-        m303_filing_facts=None,
-    )
     with pytest.raises(FilingProducerSnapshotError) as raised:
-        snapshot.validate_governed_facts(operation)
+        build_filing_producer_snapshot(
+            modelo=Modelo(modelo),
+            taxpayer_tax_id=TAXPAYER_TAX_ID,
+            taxpayer_identity=taxpayer_identity(),
+            presenter=producer_snapshot_presenter(),
+            model_profile=model_profile,
+            elections=elections(ResultDisposition.INGRESO),
+            amendment_evidence=None,
+            refund_account=None,
+            charge_account=None,
+            m303_filing_facts=None,
+            authority=operation,
+        )
     return raised.value
 
 

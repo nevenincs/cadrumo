@@ -452,23 +452,25 @@ def _m303_producer_snapshot(period: Period) -> FilingProducerSnapshot:
         voluntary_sii_enrolled=False,
         hydrocarbon_deposit_advance_payment_deduction_entitled=False,
     )
-    return build_filing_producer_snapshot(
-        modelo=Modelo("303"),
-        taxpayer_tax_id=SYNTHETIC_TAX_ID,
-        taxpayer_identity=_TAXPAYER,
-        presenter=_presenter(),
-        model_profile=profile,
-        elections=FilingElectionFacts(
-            result_disposition=ResultDisposition.DOMICILIACION,
-            payment=PaymentElection.DOMICILIACION,
-            refund=RefundElection.COMPENSAR,
-            prior_domiciliation=PriorDomiciliationElection.KEEP,
-        ),
-        amendment_evidence=None,
-        refund_account=None,
-        charge_account=ChargeAccount(iban=_CHARGE_IBAN),
-        m303_filing_facts=m303_filing_facts,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_filing_producer_snapshot(
+            modelo=Modelo("303"),
+            taxpayer_tax_id=SYNTHETIC_TAX_ID,
+            taxpayer_identity=_TAXPAYER,
+            presenter=_presenter(),
+            model_profile=profile,
+            elections=FilingElectionFacts(
+                result_disposition=ResultDisposition.DOMICILIACION,
+                payment=PaymentElection.DOMICILIACION,
+                refund=RefundElection.COMPENSAR,
+                prior_domiciliation=PriorDomiciliationElection.KEEP,
+            ),
+            amendment_evidence=None,
+            refund_account=None,
+            charge_account=ChargeAccount(iban=_CHARGE_IBAN),
+            m303_filing_facts=m303_filing_facts,
+            authority=operation,
+        )
 
 
 def _m303_filing_facts(
@@ -694,23 +696,25 @@ def m390_export_scenario(period: Period) -> EditionExportScenario:
 
 
 def _m390_producer_snapshot() -> FilingProducerSnapshot:
-    return build_filing_producer_snapshot(
-        modelo=Modelo("390"),
-        taxpayer_tax_id=SYNTHETIC_TAX_ID,
-        taxpayer_identity=_TAXPAYER,
-        presenter=_presenter(),
-        model_profile=GeneralFilingProfileFacts(),
-        elections=FilingElectionFacts(
-            result_disposition=ResultDisposition.NEGATIVA,
-            payment=PaymentElection.INGRESO,
-            refund=RefundElection.COMPENSAR,
-            prior_domiciliation=PriorDomiciliationElection.KEEP,
-        ),
-        amendment_evidence=None,
-        m303_filing_facts=None,
-        refund_account=None,
-        charge_account=None,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_filing_producer_snapshot(
+            modelo=Modelo("390"),
+            taxpayer_tax_id=SYNTHETIC_TAX_ID,
+            taxpayer_identity=_TAXPAYER,
+            presenter=_presenter(),
+            model_profile=GeneralFilingProfileFacts(),
+            elections=FilingElectionFacts(
+                result_disposition=ResultDisposition.NEGATIVA,
+                payment=PaymentElection.INGRESO,
+                refund=RefundElection.COMPENSAR,
+                prior_domiciliation=PriorDomiciliationElection.KEEP,
+            ),
+            amendment_evidence=None,
+            m303_filing_facts=None,
+            refund_account=None,
+            charge_account=None,
+            authority=operation,
+        )
 
 
 # ── modelo 131 ──────────────────────────────────────────────────────────────
@@ -734,23 +738,25 @@ def m131_export_scenario(period: Period) -> EditionExportScenario:
 
 
 def _m131_producer_snapshot() -> FilingProducerSnapshot:
-    return build_filing_producer_snapshot(
-        modelo=Modelo("131"),
-        taxpayer_tax_id=SYNTHETIC_TAX_ID,
-        taxpayer_identity=_TAXPAYER,
-        presenter=_presenter(),
-        model_profile=GeneralFilingProfileFacts(),
-        elections=FilingElectionFacts(
-            result_disposition=ResultDisposition.INGRESO,
-            payment=PaymentElection.INGRESO,
-            refund=RefundElection.COMPENSAR,
-            prior_domiciliation=PriorDomiciliationElection.KEEP,
-        ),
-        amendment_evidence=None,
-        m303_filing_facts=None,
-        refund_account=None,
-        charge_account=None,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_filing_producer_snapshot(
+            modelo=Modelo("131"),
+            taxpayer_tax_id=SYNTHETIC_TAX_ID,
+            taxpayer_identity=_TAXPAYER,
+            presenter=_presenter(),
+            model_profile=GeneralFilingProfileFacts(),
+            elections=FilingElectionFacts(
+                result_disposition=ResultDisposition.INGRESO,
+                payment=PaymentElection.INGRESO,
+                refund=RefundElection.COMPENSAR,
+                prior_domiciliation=PriorDomiciliationElection.KEEP,
+            ),
+            amendment_evidence=None,
+            m303_filing_facts=None,
+            refund_account=None,
+            charge_account=None,
+            authority=operation,
+        )
 
 
 # ── modelo 190 ──────────────────────────────────────────────────────────────
@@ -996,23 +1002,25 @@ def _m200_producer_snapshot(
     *, result_disposition: ResultDisposition, projection_rows: Modelo200ProjectionRows
 ) -> FilingProducerSnapshot:
     """The Modelo 200 snapshot whose typed rows feed the layout's projection pages."""
-    return build_filing_producer_snapshot(
-        modelo=Modelo("200"),
-        taxpayer_tax_id=SYNTHETIC_TAX_ID,
-        taxpayer_identity=_TAXPAYER,
-        presenter=_presenter(),
-        model_profile=Modelo200ProfileFacts(projection_rows=projection_rows),
-        elections=FilingElectionFacts(
-            result_disposition=result_disposition,
-            payment=PaymentElection.INGRESO,
-            refund=RefundElection.COMPENSAR,
-            prior_domiciliation=PriorDomiciliationElection.KEEP,
-        ),
-        amendment_evidence=None,
-        m303_filing_facts=None,
-        refund_account=None,
-        charge_account=None,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_filing_producer_snapshot(
+            modelo=Modelo("200"),
+            taxpayer_tax_id=SYNTHETIC_TAX_ID,
+            taxpayer_identity=_TAXPAYER,
+            presenter=_presenter(),
+            model_profile=Modelo200ProfileFacts(projection_rows=projection_rows),
+            elections=FilingElectionFacts(
+                result_disposition=result_disposition,
+                payment=PaymentElection.INGRESO,
+                refund=RefundElection.COMPENSAR,
+                prior_domiciliation=PriorDomiciliationElection.KEEP,
+            ),
+            amendment_evidence=None,
+            m303_filing_facts=None,
+            refund_account=None,
+            charge_account=None,
+            authority=operation,
+        )
 
 
 def m222_export_scenario(period: Period) -> EditionExportScenario:
@@ -1026,29 +1034,31 @@ def m222_export_scenario(period: Period) -> EditionExportScenario:
 
 
 def _m222_producer_snapshot(period: Period) -> FilingProducerSnapshot:
-    return build_filing_producer_snapshot(
-        modelo=Modelo("222"),
-        taxpayer_tax_id=SYNTHETIC_TAX_ID,
-        taxpayer_identity=_TAXPAYER,
-        presenter=_presenter(),
-        model_profile=Modelo222ProfileFacts(
-            numero_grupo="0001/25",
-            entidad_dominante_identificacion="B00010082",
-            entidad_dominante_razon_social="Grupo Prueba",
-            representante_o_dominante="2",
-            fecha_inicio_periodo_impositivo=f"0101{period.filing_year}",
-        ),
-        elections=FilingElectionFacts(
-            result_disposition=ResultDisposition.NEGATIVA,
-            payment=PaymentElection.INGRESO,
-            refund=RefundElection.COMPENSAR,
-            prior_domiciliation=PriorDomiciliationElection.KEEP,
-        ),
-        amendment_evidence=None,
-        m303_filing_facts=None,
-        refund_account=None,
-        charge_account=None,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_filing_producer_snapshot(
+            modelo=Modelo("222"),
+            taxpayer_tax_id=SYNTHETIC_TAX_ID,
+            taxpayer_identity=_TAXPAYER,
+            presenter=_presenter(),
+            model_profile=Modelo222ProfileFacts(
+                numero_grupo="0001/25",
+                entidad_dominante_identificacion="B00010082",
+                entidad_dominante_razon_social="Grupo Prueba",
+                representante_o_dominante="2",
+                fecha_inicio_periodo_impositivo=f"0101{period.filing_year}",
+            ),
+            elections=FilingElectionFacts(
+                result_disposition=ResultDisposition.NEGATIVA,
+                payment=PaymentElection.INGRESO,
+                refund=RefundElection.COMPENSAR,
+                prior_domiciliation=PriorDomiciliationElection.KEEP,
+            ),
+            amendment_evidence=None,
+            m303_filing_facts=None,
+            refund_account=None,
+            charge_account=None,
+            authority=operation,
+        )
 
 
 def m296_export_scenario(period: Period) -> EditionExportScenario:
@@ -1061,31 +1071,33 @@ def m296_export_scenario(period: Period) -> EditionExportScenario:
 
 
 def _m296_producer_snapshot(period: Period) -> FilingProducerSnapshot:
-    return build_filing_producer_snapshot(
-        modelo=Modelo("296"),
-        taxpayer_tax_id=SYNTHETIC_TAX_ID,
-        taxpayer_identity=_TAXPAYER,
-        presenter=_presenter(),
-        model_profile=Modelo296ProfileFacts(
-            ejercicio=str(period.filing_year),
-            nif_del_declarante=SYNTHETIC_TAX_ID,
-            apellidos_y_nombre_o_razon_social_del="Ana Prueba",
-            perceptor_rows=(Modelo296PerceptorRow(nif_del_perceptor="00000000T"),),
-            perceptor_intereses_rows=(Modelo296PerceptorInteresesRow(nif_del_perceptor="00000000T"),),
-            anexo_pago_rows=(Modelo296AnexoPagoRow(nif_del_contribuyente="00000000T"),),
-            anexo_certificado_rows=(Modelo296AnexoCertificadoRow(nif_del_perceptor="00000000T"),),
-        ),
-        elections=FilingElectionFacts(
-            result_disposition=ResultDisposition.NEGATIVA,
-            payment=PaymentElection.INGRESO,
-            refund=RefundElection.COMPENSAR,
-            prior_domiciliation=PriorDomiciliationElection.KEEP,
-        ),
-        amendment_evidence=None,
-        m303_filing_facts=None,
-        refund_account=None,
-        charge_account=None,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_filing_producer_snapshot(
+            modelo=Modelo("296"),
+            taxpayer_tax_id=SYNTHETIC_TAX_ID,
+            taxpayer_identity=_TAXPAYER,
+            presenter=_presenter(),
+            model_profile=Modelo296ProfileFacts(
+                ejercicio=str(period.filing_year),
+                nif_del_declarante=SYNTHETIC_TAX_ID,
+                apellidos_y_nombre_o_razon_social_del="Ana Prueba",
+                perceptor_rows=(Modelo296PerceptorRow(nif_del_perceptor="00000000T"),),
+                perceptor_intereses_rows=(Modelo296PerceptorInteresesRow(nif_del_perceptor="00000000T"),),
+                anexo_pago_rows=(Modelo296AnexoPagoRow(nif_del_contribuyente="00000000T"),),
+                anexo_certificado_rows=(Modelo296AnexoCertificadoRow(nif_del_perceptor="00000000T"),),
+            ),
+            elections=FilingElectionFacts(
+                result_disposition=ResultDisposition.NEGATIVA,
+                payment=PaymentElection.INGRESO,
+                refund=RefundElection.COMPENSAR,
+                prior_domiciliation=PriorDomiciliationElection.KEEP,
+            ),
+            amendment_evidence=None,
+            m303_filing_facts=None,
+            refund_account=None,
+            charge_account=None,
+            authority=operation,
+        )
 
 
 def general_export_scenario(modelo_id: str, period: Period) -> EditionExportScenario:
@@ -1123,23 +1135,25 @@ def _general_producer_snapshot(
     which is what an empty draft computes; no account is selected, because no
     payment or refund is elected.
     """
-    return build_filing_producer_snapshot(
-        modelo=Modelo(modelo_id),
-        taxpayer_tax_id=SYNTHETIC_TAX_ID,
-        taxpayer_identity=_TAXPAYER,
-        presenter=_presenter(),
-        model_profile=GeneralFilingProfileFacts(),
-        elections=FilingElectionFacts(
-            result_disposition=ResultDisposition.NEGATIVA,
-            payment=PaymentElection.INGRESO,
-            refund=RefundElection.COMPENSAR,
-            prior_domiciliation=PriorDomiciliationElection.KEEP,
-        ),
-        amendment_evidence=amendment_evidence,
-        m303_filing_facts=None,
-        refund_account=None,
-        charge_account=None,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_filing_producer_snapshot(
+            modelo=Modelo(modelo_id),
+            taxpayer_tax_id=SYNTHETIC_TAX_ID,
+            taxpayer_identity=_TAXPAYER,
+            presenter=_presenter(),
+            model_profile=GeneralFilingProfileFacts(),
+            elections=FilingElectionFacts(
+                result_disposition=ResultDisposition.NEGATIVA,
+                payment=PaymentElection.INGRESO,
+                refund=RefundElection.COMPENSAR,
+                prior_domiciliation=PriorDomiciliationElection.KEEP,
+            ),
+            amendment_evidence=amendment_evidence,
+            m303_filing_facts=None,
+            refund_account=None,
+            charge_account=None,
+            authority=operation,
+        )
 
 
 def m322_export_scenario(period: Period) -> EditionExportScenario:

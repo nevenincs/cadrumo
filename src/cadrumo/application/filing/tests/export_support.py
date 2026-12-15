@@ -81,6 +81,7 @@ def typed_producer_snapshot(*, complementaria: bool = False) -> FilingProducerSn
         m303_filing_facts=None,
         refund_account=None,
         charge_account=None,
+        authority=pinned_operation_for_tests(),
     )
 
 
@@ -126,6 +127,7 @@ def general_ingreso_producer_snapshot(modelo: str) -> FilingProducerSnapshot:
         m303_filing_facts=None,
         refund_account=None,
         charge_account=None,
+        authority=pinned_operation_for_tests(),
     )
 
 
