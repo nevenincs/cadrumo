@@ -1826,6 +1826,7 @@
         "cadrumo.application.operations.next_step",
         "cadrumo.application.operations.observation",
         "cadrumo.application.operations.operation_definition",
+        "cadrumo.application.operations.operation_family_modules",
         "cadrumo.application.operations.operation_pages",
         "cadrumo.application.operations.owner",
         "cadrumo.application.operations.page_contract",

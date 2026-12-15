@@ -15,6 +15,7 @@ once-only and shutdown bookkeeping, which is independent of what is composed.
 from __future__ import annotations
 
 import asyncio
+import pkgutil
 import threading
 from collections import OrderedDict
 from collections.abc import Callable
@@ -197,6 +198,37 @@ def test_a_composition_waits_for_the_idle_imports_under_way(monkeypatch: pytest.
     assert imports.imported, "the idle warm-up imported nothing"
 
 
+def _scanned_entrypoint_compositions() -> tuple[str, ...]:
+    """Name each composition module the tax entrypoints package holds, sorted."""
+    import cadrumo.entrypoints as entrypoints
+
+    return tuple(
+        sorted(
+            f"{entrypoints.__name__}.{info.name}"
+            for info in pkgutil.iter_modules(entrypoints.__path__)
+            if "composition" in info.name
+        )
+    )
+
+
+def test_the_generated_family_modules_are_the_manifest_families_and_the_entrypoint_compositions() -> None:
+    from cadrumo.application.operations.contract_manifest import load_operation_contract_manifest
+    from cadrumo.application.operations.operation_family_modules import (
+        ENTRYPOINT_COMPOSITION_MODULES,
+        OPERATION_FAMILY_MODULES,
+    )
+
+    families = tuple(
+        dict.fromkeys(
+            name
+            for entry in load_operation_contract_manifest().entries.values()
+            for name in (f"cadrumo.{entry.group}", entry.module)
+        )
+    )
+    assert families == OPERATION_FAMILY_MODULES
+    assert _scanned_entrypoint_compositions() == ENTRYPOINT_COMPOSITION_MODULES
+
+
 def test_an_idle_worker_imports_every_operation_family_and_stops_once_a_person_is_admitted(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -219,7 +251,7 @@ def test_an_idle_worker_imports_every_operation_family_and_stops_once_a_person_i
     ]
     assert not deferred, f"an idle worker left a first read to build {deferred}"
     assert families <= set(imported), "an operation family was left for the person's first act to import"
-    compositions = set(operation_host.entrypoint_composition_modules())
+    compositions = set(_scanned_entrypoint_compositions())
     assert "cadrumo.entrypoints.live_state_composition" in compositions
     assert compositions <= set(imported), "a composition module was left for the person's first act to import"
 

@@ -16,9 +16,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import pkgutil
 from collections import OrderedDict
-from collections.abc import AsyncGenerator, Callable, Generator, Iterable
+from collections.abc import AsyncGenerator, Callable, Generator
 from contextlib import AbstractContextManager, ExitStack, asynccontextmanager, contextmanager
 from datetime import datetime, timedelta
 from importlib import import_module
@@ -44,6 +43,10 @@ from cadrumo.application.operations.models import (
     OperationRequest,
     OperationStoredInvocation,
     new_operation_id,
+)
+from cadrumo.application.operations.operation_family_modules import (
+    ENTRYPOINT_COMPOSITION_MODULES,
+    OPERATION_FAMILY_MODULES,
 )
 from cadrumo.application.operations.persistence.journal import OperationPersistedSnapshot
 from cadrumo.application.operations.secret_reply import OperationSecretReplies
@@ -81,7 +84,6 @@ from .worker_request_activity import background_deferred, operation_running
 if TYPE_CHECKING:
     from cadrumo.adapters.persistence.storage.master_key.profile_worker_custody import ProfileWorkerCustody
     from cadrumo.application.operations.composition import OperationComposedServices, OperationSubmission
-    from cadrumo.application.operations.contract_manifest import OperationContractManifestEntryV1
     from cadrumo.application.operations.execution_actor import OperationExecutionCaller
     from cadrumo.application.operations.registry import (
         OperationPublicDefinitionContractV1,
@@ -166,21 +168,9 @@ _RUNTIME_FIRST_READ_MODELS: tuple[DeferredModels, ...] = (
 """The runtime's and client's own contract models a person's first read builds, by defining module."""
 
 
-def _operation_modules(entries: Iterable[OperationContractManifestEntryV1]) -> tuple[str, ...]:
-    """Name each registered operation's composition group and defining module once, in manifest order."""
-    modules = dict.fromkeys(name for entry in entries for name in (f"cadrumo.{entry.group}", entry.module))
-    return tuple(modules)
-
-
-def entrypoint_composition_modules() -> tuple[str, ...]:
-    """Name each composition module of the tax entrypoints, which operations import from inside their functions."""
-    import cadrumo.entrypoints as entrypoints
-
-    return tuple(
-        f"{entrypoints.__name__}.{info.name}"
-        for info in pkgutil.iter_modules(entrypoints.__path__)
-        if "composition" in info.name
-    )
+def _family_import_failed(error: Exception) -> None:
+    """Record an idle import that failed; the act that uses its module imports it again and reports the failure."""
+    diagnostic_event(_log, "worker_operation_family_import_failed", fields=diagnostic_error_fields(error))
 
 
 class ProfileWorkerOperationHost:
@@ -375,20 +365,22 @@ class ProfileWorkerOperationHost:
             with startup_phase(_log, "worker_operation_imports"):
                 for module in _COMPOSITION_MODULES:
                     import_module(module)
-        from cadrumo.application.operations.contract_manifest import load_operation_contract_manifest
-
         with startup_phase(_log, "worker_operation_family_imports"):
-            families = _operation_modules(load_operation_contract_manifest().entries.values())
-            for module in dict.fromkeys((*families, *entrypoint_composition_modules())):
+            for module in OPERATION_FAMILY_MODULES:
                 if not self._idle():
                     return
                 try:
                     import_module(module)
                 except Exception as error:
-                    # The act that uses this module imports it again and reports the failure to its caller.
-                    diagnostic_event(
-                        _log, "worker_operation_family_import_failed", fields=diagnostic_error_fields(error)
-                    )
+                    _family_import_failed(error)
+                    return
+            for module in ENTRYPOINT_COMPOSITION_MODULES:
+                if not self._idle():
+                    return
+                try:
+                    import_module(module)
+                except Exception as error:
+                    _family_import_failed(error)
                     return
         if self._idle():
             self._prepare_public_calendar_facts()
