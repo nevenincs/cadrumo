@@ -27,19 +27,20 @@ from .preconditions import ModeloPreconditionFailure, build_modelo_precondition_
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
     from .work_profile import ModeloWorkProfile
 
 _EVIDENCE_SUBJECT_LEAF_KEY = "modelo.work.calculate"
 _EVIDENCE_SCENARIO_PREFIX = "modelo.work.calculate.m303_filing_evidence"
 
 
-def m303_filing_evidence_modelo() -> str:
+def m303_filing_evidence_modelo(*, authority: GovernedFactSource) -> str:
     """Return the one modelo whose filing instance carries the Modelo 303 filing evidence.
 
     The registry's role routing names it, so a caller that must refuse the
     evidence on any other work asks here instead of holding the code itself.
     """
-    return form_for_role("iva.periodic")
+    return form_for_role("iva.periodic", authority=authority)
 
 
 def m303_filing_evidence_failure(
@@ -86,7 +87,7 @@ def validate_m303_filing_instance_evidence_for_revision(
     :class:`~cadrumo.domain.calculations.registry.bindings.CasillaObservation`,
     :class:`~cadrumo.domain.calculations.registry.schema.RegistrySnapshot`.
     """
-    if work_unit.modelo != m303_filing_evidence_modelo():
+    if work_unit.modelo != m303_filing_evidence_modelo(authority=operation):
         if evidence is not None:
             raise M303FilingEvidenceError(
                 precondition_failure=m303_filing_evidence_failure(

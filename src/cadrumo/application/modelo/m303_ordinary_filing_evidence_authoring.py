@@ -254,7 +254,7 @@ def resolve_ordinary_m303_filing_instance_evidence(
     declaration. Only when neither exists is the joint-return answer asked.
     Every other modelo takes no filing answers.
     """
-    if work_unit.modelo != m303_filing_evidence_modelo():
+    if work_unit.modelo != m303_filing_evidence_modelo(authority=operation):
         if supplied is None:
             return None
         raise M303FilingEvidenceError(

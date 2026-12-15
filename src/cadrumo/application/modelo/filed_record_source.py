@@ -74,7 +74,7 @@ def read_filed_record_source(
         if reading is not None:
             return _fichero_source(reading, work_unit=work_unit, door_arguments=door_arguments)
     lexicals = parse_casilla_lexical_spreadsheet(path)
-    if str(work_unit.modelo) == m303_filing_evidence_modelo():
+    if str(work_unit.modelo) == m303_filing_evidence_modelo(authority=operation):
         raise external_import_refusal(
             FilingImportRefusalCause.FILED_HEADER,
             translated_message="application.modelo.errors.external_import_filed_header_requires_fichero",
@@ -180,7 +180,7 @@ def replayed_filing_instance_evidence(
     is refused naming the calculation that asks them. Every other modelo takes
     no filing answers.
     """
-    if str(work_unit.modelo) != m303_filing_evidence_modelo():
+    if str(work_unit.modelo) != m303_filing_evidence_modelo(authority=operation):
         return None
     head = (
         None
