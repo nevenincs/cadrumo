@@ -68,7 +68,7 @@ def setup_answer_declarations(
     return declarations
 
 
-def wizard_page_declarations(*, authority: GovernedFactSource | None = None) -> dict[str, dict[str, str]]:
+def wizard_page_declarations(*, authority: GovernedFactSource) -> dict[str, dict[str, str]]:
     """Return page format/widget declarations keyed by page ID."""
     prefix = "wizard.page."
     pages: dict[str, dict[str, str]] = {}

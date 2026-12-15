@@ -114,7 +114,7 @@ def validate_m349_detail_rows(
     with validating_governed_facts(operation):
         for row in rows:
             if isinstance(row, (Modelo349OperadorRow, Modelo349RectificacionRow)) and not validate_m349_nif_format(
-                row.nif_comunitario, row.codigo_pais
+                row.nif_comunitario, row.codigo_pais, authority=operation
             ):
                 raise ModeloCalculateDetailRowsError(
                     context={"nif": row.nif_comunitario, "pais": row.codigo_pais},

@@ -113,7 +113,7 @@ def recognised_public_payee(
     direction: TransactionDirection,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> PublicPayee | None:
     """The first public payee ``counterparty`` names for a movement flowing in ``direction``; else ``None``."""
     if counterparty is None:

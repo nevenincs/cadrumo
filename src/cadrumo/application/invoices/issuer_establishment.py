@@ -86,7 +86,7 @@ _DOMESTIC_COUNTRY_CODE = "ES"
 __all__ = ["issuer_established_in_tai", "simplificada_requires_tax_id_for_domestic_issuer"]
 
 
-def issuer_established_in_tai(profile: TaxpayerProfile) -> bool:
+def issuer_established_in_tai(profile: TaxpayerProfile, *, authority: GovernedFactSource) -> bool:
     """Return whether the taxpayer issuing invoices under ``profile`` is established in the TAI.
 
     ``fiscal_residency is None`` is treated as ``RESIDENT_IRPF``, matching
@@ -95,6 +95,7 @@ def issuer_established_in_tai(profile: TaxpayerProfile) -> bool:
 
     Args:
         profile: The bucket's :class:`TaxpayerProfile`.
+        authority: Governed-fact authority the caller holds.
 
     Returns:
         ``True`` unless the profile declares ``NON_RESIDENT_IRNR``. See the
@@ -103,7 +104,7 @@ def issuer_established_in_tai(profile: TaxpayerProfile) -> bool:
         with-permanent-establishment carve-out this predicate does not yet
         model.
     """
-    return not fiscal_residency_requires_country(profile.fiscal_residency)
+    return not fiscal_residency_requires_country(profile.fiscal_residency, authority=authority)
 
 
 def simplificada_requires_tax_id_for_domestic_issuer(
@@ -165,4 +166,4 @@ def simplificada_requires_tax_id_for_domestic_issuer(
         return False
     if invoice.counterparty_country != _DOMESTIC_COUNTRY_CODE:
         return False
-    return issuer_established_in_tai(profile)
+    return issuer_established_in_tai(profile, authority=authority)

@@ -294,20 +294,19 @@ def revision_detail_record_binding_inputs(
         return None
     if binding_record == "operador":
         rows = tuple(row for row in revision.detail_rows if isinstance(row, Modelo349OperadorRow))
-        return _m349_row_binding_replay_inputs(rows, _M349_OPERADOR_ROW_BINDINGS)
+        return _m349_row_binding_replay_inputs(rows, _M349_OPERADOR_ROW_BINDINGS, authority=authority)
     if binding_record == "rectificacion":
         rows = tuple(row for row in revision.detail_rows if isinstance(row, Modelo349RectificacionRow))
-        return _m349_row_binding_replay_inputs(rows, _M349_RECTIFICACION_ROW_BINDINGS)
+        return _m349_row_binding_replay_inputs(rows, _M349_RECTIFICACION_ROW_BINDINGS, authority=authority)
     return None
 
 
 def _m349_row_binding_value(
-    row: Modelo349OperadorRow | Modelo349RectificacionRow,
-    attr: str,
+    row: Modelo349OperadorRow | Modelo349RectificacionRow, attr: str, *, authority: GovernedFactSource
 ) -> ModeloInputScalar | None:
     """Return the row's value for a binding, or ``None`` for a party name not yet declared."""
     if attr == "nif_comunitario":
-        return m349_nif_number_for_export(row.nif_comunitario, row.codigo_pais)
+        return m349_nif_number_for_export(row.nif_comunitario, row.codigo_pais, authority=authority)
     value = getattr(row, attr)
     if value is None and attr == "razon_social":
         return None
@@ -324,13 +323,15 @@ def _m349_row_binding_value(
 def _m349_row_binding_replay_inputs(
     rows: tuple[Modelo349OperadorRow | Modelo349RectificacionRow, ...],
     binding_attributes: dict[BindingId, str],
+    *,
+    authority: GovernedFactSource,
 ) -> dict[BindingId, dict[str, ModeloInputScalar]]:
     replay_inputs: dict[BindingId, dict[str, ModeloInputScalar]] = {}
     for binding_id, attr in binding_attributes.items():
         values = {
             str(index): value
             for index, row in enumerate(rows, start=1)
-            if (value := _m349_row_binding_value(row, attr)) is not None
+            if (value := _m349_row_binding_value(row, attr, authority=authority)) is not None
         }
         if values:
             replay_inputs[binding_id] = values

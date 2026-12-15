@@ -222,7 +222,7 @@ def _fiscal_residency_token(operation: PinnedAuthorityOperation, *, requires_cou
     return next(
         member.value
         for member in fiscal_residency_choices(authority=operation)
-        if fiscal_residency_requires_country(member) is requires_country
+        if fiscal_residency_requires_country(member, authority=operation) is requires_country
     )
 
 

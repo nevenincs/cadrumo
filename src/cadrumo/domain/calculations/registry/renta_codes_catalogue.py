@@ -179,7 +179,7 @@ def fiscal_residency_requires_country(
     value: FiscalResidency | str | None,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return the registry-declared country requirement for one token."""
     if value is None or value == "":

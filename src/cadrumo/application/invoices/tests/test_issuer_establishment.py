@@ -20,6 +20,7 @@ from cadrumo.domain.contribuyente.renta_codes import FiscalResidency
 from cadrumo.domain.deadlines.models import IVARegime
 from cadrumo.domain.invoices.enums import resolve_iva_rate_token
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.deadlines.models import TaxpayerProfile
 from ....domain.invoices.enums import PaymentStatus, require_invoice_class
 from ....domain.invoices.models import Invoice, InvoiceLine
@@ -69,24 +70,29 @@ def _invoice(authority: GovernedFactSource, **overrides: Any) -> Invoice:
     return Invoice(**payload)  # type: ignore[arg-type]
 
 
-def test_a_resident_taxpayer_is_established_in_the_tai() -> None:
+def test_a_resident_taxpayer_is_established_in_the_tai(operation: PinnedAuthorityOperation) -> None:
     """The common case: a Spanish-resident autónomo is established."""
-    assert issuer_established_in_tai(_profile(fiscal_residency=FiscalResidency.from_registry("resident_irpf"))) is True
+    assert (
+        issuer_established_in_tai(
+            _profile(fiscal_residency=FiscalResidency.from_registry("resident_irpf")), authority=operation
+        )
+        is True
+    )
 
 
-def test_undeclared_residency_defaults_to_established() -> None:
+def test_undeclared_residency_defaults_to_established(operation: PinnedAuthorityOperation) -> None:
     """``None`` is treated as RESIDENT_IRPF, matching the field's own documented default."""
-    assert issuer_established_in_tai(_profile(fiscal_residency=None)) is True
+    assert issuer_established_in_tai(_profile(fiscal_residency=None), authority=operation) is True
 
 
-def test_a_non_resident_taxpayer_is_not_established_in_the_tai() -> None:
+def test_a_non_resident_taxpayer_is_not_established_in_the_tai(operation: PinnedAuthorityOperation) -> None:
     """The one negative case this predicate models."""
     profile = _profile(
         fiscal_residency=FiscalResidency.from_registry("non_resident_irnr"),
         country_of_fiscal_residence="FR",
     )
 
-    assert issuer_established_in_tai(profile) is False
+    assert issuer_established_in_tai(profile, authority=operation) is False
 
 
 def test_a_domestic_ticket_from_a_resident_issuer_needs_a_tax_id(operation: GovernedFactSource) -> None:
@@ -170,7 +176,7 @@ def test_the_kind_guard_holds_even_for_a_shape_invoice_itself_already_refuses(op
     assert simplificada_requires_tax_id_for_domestic_issuer(invoice, profile, authority=operation) is False
 
 
-def test_a_canarias_or_ceuta_melilla_resident_is_a_pinned_known_limitation() -> None:
+def test_a_canarias_or_ceuta_melilla_resident_is_a_pinned_known_limitation(operation: PinnedAuthorityOperation) -> None:
     """PINNED KNOWN-WRONG BEHAVIOUR, over-strict and therefore the safer of the two mistakes.
 
     ``TaxpayerProfile`` has no field distinguishing a Canarias- or
@@ -192,4 +198,6 @@ def test_a_canarias_or_ceuta_melilla_resident_is_a_pinned_known_limitation() -> 
     """
     profile = _profile(fiscal_residency=FiscalResidency.from_registry("resident_irpf"))
 
-    assert issuer_established_in_tai(profile) is True  # wrong for a Canarias/Ceuta/Melilla resident; see docstring
+    assert (
+        issuer_established_in_tai(profile, authority=operation) is True
+    )  # wrong for a Canarias/Ceuta/Melilla resident; see docstring

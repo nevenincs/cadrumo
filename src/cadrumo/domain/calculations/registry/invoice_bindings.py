@@ -838,7 +838,7 @@ def resolve_invoice_binding_row_values(
         name_bindings=_party_name_bindings(revision),
         refusals=party_name_refusals,
     )
-    return normalise_m349_nif_export_rows(composed)
+    return normalise_m349_nif_export_rows(composed, authority=authority)
 
 
 def _party_name_bindings(revision: ModeloRevision) -> frozenset[BindingId]:

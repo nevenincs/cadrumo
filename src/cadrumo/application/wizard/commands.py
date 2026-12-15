@@ -167,7 +167,9 @@ def setup_flow_definition(
     """
     definition = attach_taxpayer_projection_validator(
         attach_setup_legal_validators(
-            attach_format_hints(flow_definition_from_wizard_flow(flow, checkpoint=SETUP_CHECKPOINT)),
+            attach_format_hints(
+                flow_definition_from_wizard_flow(flow, checkpoint=SETUP_CHECKPOINT), authority=operation
+            ),
         ),
     )
     if attach_descendants:

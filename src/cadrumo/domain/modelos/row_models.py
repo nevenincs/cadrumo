@@ -592,7 +592,7 @@ def validate_m349_nif_format(
     nif: str,
     pais: str,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether ``nif`` has the NIF-IVA structure Modelo 349 accepts for ``pais``."""
     selected = require_governed_fact_authority(authority, subject="Modelo 349 NIF validation")
@@ -824,7 +824,7 @@ def _normalise_m349_period(period: str | None) -> str:
     return token
 
 
-def m349_nif_number_for_export(nif: str, pais: str) -> str:
+def m349_nif_number_for_export(nif: str, pais: str, *, authority: GovernedFactSource) -> str:
     """Return the BOE NIF subfield without the separate country-code prefix.
 
     Modelo 349 operator records split the IVA identifier into ``codigo_pais``
@@ -834,7 +834,7 @@ def m349_nif_number_for_export(nif: str, pais: str) -> str:
     """
     normalized_pais = pais.upper()
     normalized_nif = nif.upper()
-    if not validate_m349_nif_format(normalized_nif, normalized_pais):
+    if not validate_m349_nif_format(normalized_nif, normalized_pais, authority=authority):
         raise ValueError(
             f"nif_comunitario {nif} does not match the expected NIF-IVA format for country {pais}",
         )

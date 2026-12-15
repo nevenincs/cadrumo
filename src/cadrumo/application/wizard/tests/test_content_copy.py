@@ -10,6 +10,8 @@ from cadrumo.application.wizard.tests.registry_setup_flow_support import registr
 from ....core.config import override_settings
 from ....core.flows import CheckpointAvailability, FlowMode, FlowWidgetKind
 from ....core.i18n.render import tr
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.setup_profile_bindings import wizard_page_declarations
 from ...flows.copy import assemble_page_copy
 from ...flows.definition import FlowPage
@@ -22,7 +24,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixt
 _LOCALES = ("en", "es", "ca", "hu")
 
 
-def _definition(*, registry_setup_flow: WizardFlow):
+def _definition(*, registry_setup_flow: WizardFlow, authority: GovernedFactSource):
     return attach_format_hints(
         flow_definition_from_wizard_flow(
             registry_setup_flow,
@@ -31,6 +33,7 @@ def _definition(*, registry_setup_flow: WizardFlow):
                 FlowMode.MODIFY: CheckpointAvailability.UNAVAILABLE,
             },
         ),
+        authority=authority,
     )
 
 
@@ -70,27 +73,33 @@ def test_decision_pages_carry_choice_explainers(*, registry_setup_flow: WizardFl
                 assert not missing, (question.id, missing)
 
 
-def test_format_hints_attach_to_exactly_the_mapped_pages(*, registry_setup_flow: WizardFlow) -> None:
-    definition = _definition(registry_setup_flow=registry_setup_flow)
+def test_format_hints_attach_to_exactly_the_mapped_pages(
+    operation: PinnedAuthorityOperation, *, registry_setup_flow: WizardFlow
+) -> None:
+    definition = _definition(registry_setup_flow=registry_setup_flow, authority=operation)
     hinted: dict[str, str] = {}
     for section in definition.sections:
         for item in section.items:
             if isinstance(item, FlowPage) and item.format_hint is not None:
                 hinted[item.id] = item.format_hint.ref
     declared = {
-        page: fields["format_hint"] for page, fields in wizard_page_declarations().items() if "format_hint" in fields
+        page: fields["format_hint"]
+        for page, fields in wizard_page_declarations(authority=operation).items()
+        if "format_hint" in fields
     }
     assert hinted == dict(PAGE_FORMAT_HINTS) | declared
 
 
-def test_widget_kinds_assigned_to_exactly_the_mapped_pages(*, registry_setup_flow: WizardFlow) -> None:
+def test_widget_kinds_assigned_to_exactly_the_mapped_pages(
+    operation: PinnedAuthorityOperation, *, registry_setup_flow: WizardFlow
+) -> None:
     """DATE / DECIMAL land on exactly the mapped pages and nowhere else.
 
     The bridge never emits DATE or DECIMAL (the wizard widget set has no
     such members), so every shape-validated page in the decorated
     definition originates from :data:`PAGE_WIDGET_KINDS`.
     """
-    definition = _definition(registry_setup_flow=registry_setup_flow)
+    definition = _definition(registry_setup_flow=registry_setup_flow, authority=operation)
     shape_widgets = {FlowWidgetKind.DATE, FlowWidgetKind.DECIMAL}
     assigned: dict[str, FlowWidgetKind] = {}
     for section in definition.sections:
@@ -99,15 +108,17 @@ def test_widget_kinds_assigned_to_exactly_the_mapped_pages(*, registry_setup_flo
                 assigned[item.id] = item.widget
     declared = {
         page: FlowWidgetKind(fields["widget_kind"])
-        for page, fields in wizard_page_declarations().items()
+        for page, fields in wizard_page_declarations(authority=operation).items()
         if "widget_kind" in fields and FlowWidgetKind(fields["widget_kind"]) in shape_widgets
     }
     assert assigned == dict(PAGE_WIDGET_KINDS) | declared
 
 
-def test_shape_widget_pages_stay_valid_non_choice_pages(*, registry_setup_flow: WizardFlow) -> None:
+def test_shape_widget_pages_stay_valid_non_choice_pages(
+    operation: PinnedAuthorityOperation, *, registry_setup_flow: WizardFlow
+) -> None:
     """Every overridden page keeps ``answer_type = str`` and no choices."""
-    definition = _definition(registry_setup_flow=registry_setup_flow)
+    definition = _definition(registry_setup_flow=registry_setup_flow, authority=operation)
     overridden = {
         item.id: item
         for section in definition.sections
@@ -121,9 +132,11 @@ def test_shape_widget_pages_stay_valid_non_choice_pages(*, registry_setup_flow: 
         assert page.choices == (), page_id
 
 
-def test_date_page_shape_validation_refuses_then_commits_through_the_engine(*, registry_setup_flow: WizardFlow) -> None:
+def test_date_page_shape_validation_refuses_then_commits_through_the_engine(
+    operation: PinnedAuthorityOperation, *, registry_setup_flow: WizardFlow
+) -> None:
     """Drive a real DATE page: malformed refuses as a verdict, ISO commits."""
-    definition = _definition(registry_setup_flow=registry_setup_flow)
+    definition = _definition(registry_setup_flow=registry_setup_flow, authority=operation)
     # The alta date is asked of a profile carrying on an activity.
     state = answer(definition, start_flow(definition, mode=FlowMode.CREATE), "entity-type", "legal_entity")
 
@@ -140,10 +153,10 @@ def test_date_page_shape_validation_refuses_then_commits_through_the_engine(*, r
 
 
 def test_decimal_page_shape_validation_refuses_then_commits_through_the_engine(
-    *, registry_setup_flow: WizardFlow
+    operation: PinnedAuthorityOperation, *, registry_setup_flow: WizardFlow
 ) -> None:
     """Drive a real DECIMAL page: non-numeric refuses as a verdict, Decimal commits."""
-    definition = _definition(registry_setup_flow=registry_setup_flow)
+    definition = _definition(registry_setup_flow=registry_setup_flow, authority=operation)
     state = start_flow(definition, mode=FlowMode.CREATE)
 
     rejected = answer(definition, state, "incn-prior-12-months", "not-a-number")
@@ -158,8 +171,10 @@ def test_decimal_page_shape_validation_refuses_then_commits_through_the_engine(
     assert "incn-prior-12-months" not in committed.verdicts
 
 
-def test_tax_id_page_copy_carries_the_identity_hint_in_spanish(*, registry_setup_flow: WizardFlow) -> None:
-    definition = _definition(registry_setup_flow=registry_setup_flow)
+def test_tax_id_page_copy_carries_the_identity_hint_in_spanish(
+    operation: PinnedAuthorityOperation, *, registry_setup_flow: WizardFlow
+) -> None:
+    definition = _definition(registry_setup_flow=registry_setup_flow, authority=operation)
     page = next(
         item for section in definition.sections for item in section.items if getattr(item, "id", "") == "tax-id"
     )

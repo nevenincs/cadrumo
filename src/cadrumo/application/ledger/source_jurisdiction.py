@@ -166,7 +166,7 @@ def resolve_source_jurisdiction(
             outcome=SourceJurisdictionOutcome.STATED,
             jurisdiction=operator_value,
         )
-    if fiscal_residency_requires_country(fiscal_residency):
+    if fiscal_residency_requires_country(fiscal_residency, authority=authority):
         return SourceJurisdictionResolution(outcome=SourceJurisdictionOutcome.REQUIRED_NON_RESIDENT_IRNR)
     if irpf_special_regime == irpf_special_regime_impatriado_token(authority=authority):
         return SourceJurisdictionResolution(outcome=SourceJurisdictionOutcome.REQUIRED_IMPATRIADO)

@@ -48,7 +48,7 @@ def invoice_party_reference(country_code: str, party_tax_id: str) -> str:
 
 
 def normalise_m349_nif_export_rows(
-    rows: dict[tuple[BindingId, int], Decimal | str],
+    rows: dict[tuple[BindingId, int], Decimal | str], *, authority: GovernedFactSource
 ) -> dict[tuple[BindingId, int], Decimal | str]:
     """Return Modelo 349 export rows with each NIF reduced to the number its country slot expects.
 
@@ -66,7 +66,7 @@ def normalise_m349_nif_export_rows(
         country_value = rows.get((country_binding, row_index))
         if not isinstance(value, str) or not isinstance(country_value, str):
             continue
-        normalised[(binding_id, row_index)] = _m349_export_nif_number(value, country_value)
+        normalised[(binding_id, row_index)] = _m349_export_nif_number(value, country_value, authority=authority)
     return normalised
 
 
@@ -561,11 +561,11 @@ def _build_operator_clave_period_rows(
     )
 
 
-def _m349_export_nif_number(party_tax_id: str, country_code: str) -> str:
+def _m349_export_nif_number(party_tax_id: str, country_code: str, *, authority: GovernedFactSource) -> str:
     from ...modelos.row_models import m349_nif_number_for_export
 
     try:
-        return m349_nif_number_for_export(party_tax_id, country_code)
+        return m349_nif_number_for_export(party_tax_id, country_code, authority=authority)
     except ValueError as exc:
         raise RegistryValidationError(str(exc)) from exc
 

@@ -133,7 +133,7 @@ def ledger_list_row(
     scope_words = iva_scope_words(transaction, language, operation=operation)
     lookup: InvoiceLookup = invoices if invoices is not None else dict[str, Invoice]()
     classification = linked_invoice_classification(transaction, lookup)
-    payee_offer = public_payee_classification(transaction)
+    payee_offer = public_payee_classification(transaction, authority=operation)
     return LedgerTransactionReviewProjection(
         transaction=LedgerTransactionProjection.from_payload(
             ledger_transaction_payload(transaction), language=language
