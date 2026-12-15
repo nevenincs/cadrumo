@@ -44,6 +44,7 @@ from cadrumo.domain.calculations.export_field_kind import CasillaFieldKind
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.fixed_width_codec import ExportEncoding
+from cadrumo.domain.calculations.registry.governed_fact_scope import CandidateFactAuthority
 from cadrumo.domain.calculations.registry.iva_deduction_catalogue import iva_deduction_fact_kinds
 from cadrumo.domain.calculations.registry.m303_orden_resolution import resolve_m303_regimen_simplificado_snapshot
 from cadrumo.domain.calculations.registry.m303_schema_vocabulary import (
@@ -284,6 +285,7 @@ def _m303_6919_regimen_evidence(snapshot, *, operation: PinnedAuthorityOperation
     regimen_snapshot = resolve_m303_regimen_simplificado_snapshot(
         registry_snapshot=snapshot,
         scope_decision=scope,
+        authority=operation,
     )
     annual_activities = tuple(
         activity for activity in regimen_snapshot.orden.activities if activity.iae_epigrafe == "691.9"
@@ -354,6 +356,7 @@ def _m303_committed_snapshot(tmp_path: Path):
         source_root=bundled_path(),
         modelos=modelos,
         sources=catalogues.sources,
+        authority=CandidateFactAuthority(catalogues.facts, catalogues.require_supported_filing_years()),
         supported_filing_years=catalogues.supported_filing_years.years,
     )
     catalogues = catalogues.model_copy(
@@ -565,7 +568,7 @@ def test_m303_generated_publication_is_twice_reproducible_and_check_mode_is_non_
 
 
 def test_m303_dp30305_composes_its_two_declared_projection_families_once(
-    tmp_path: Path, _m303_authority_operation: PinnedAuthorityOperation
+    tmp_path: Path, _m303_authority_operation: PinnedAuthorityOperation, operation: PinnedAuthorityOperation
 ) -> None:
     """The committed mixed-family record is composed by its two canonical projectors.
 
@@ -593,6 +596,7 @@ def test_m303_dp30305_composes_its_two_declared_projection_families_once(
         record=record,
         refs=refs,
         producer_snapshot=producer,
+        authority=operation,
     )
 
     assert tuple((context.record.id, context.occurrence) for context in contexts) == ((record.id, 1),)
@@ -614,6 +618,7 @@ def test_m303_dp30305_composes_its_two_declared_projection_families_once(
             record=record,
             refs=(*refs, unsupported_ref),
             producer_snapshot=producer,
+            authority=operation,
         )
 
 

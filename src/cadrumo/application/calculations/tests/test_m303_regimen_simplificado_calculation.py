@@ -46,6 +46,8 @@ _DANA_RELIEF_EXERCISE = published_legal_reference("real-decreto-ley-7-2024:art-1
 
 def _annual_snapshot_and_rows(
     period: Period,
+    *,
+    authority: PinnedAuthorityOperation,
 ) -> tuple[
     M303RegimenSimplificadoScopeDecision,
     RegimenSimplificadoFilingRows,
@@ -61,6 +63,7 @@ def _annual_snapshot_and_rows(
             period=period.registry_token,
         ),
         scope_decision=scope,
+        authority=authority,
     )
     annual = snapshot.orden.activities[0]
     assert annual.kind == "no_agricola"
@@ -99,7 +102,9 @@ def _annual_snapshot_and_rows(
     return scope, rows, snapshot
 
 
-def test_lorca_calculation_across_registry_support_envelope(authority_operation) -> None:
+def test_lorca_calculation_across_registry_support_envelope(
+    authority_operation, operation: PinnedAuthorityOperation
+) -> None:
     support = authority_operation.modelo_directory("303").supported_filing_years
     assert support is not None
     upper = support.hard_ceiling if support.hard_ceiling is not None else support.horizon
@@ -108,7 +113,7 @@ def test_lorca_calculation_across_registry_support_envelope(authority_operation)
         years += (support.horizon + 1,)
     for year in years:
         period = Period.from_year_and_code(year, "4T")
-        scope, rows, snapshot = _annual_snapshot_and_rows(period)
+        scope, rows, snapshot = _annual_snapshot_and_rows(period, authority=operation)
         try:
             dana_fact = authority_operation.resolve_governed_fact(
                 ScalarFactQuery(
@@ -173,9 +178,10 @@ def test_lorca_calculation_across_registry_support_envelope(authority_operation)
 
 def test_relief_exercise_annual_dana_reduces_each_eligible_activity_once_from_bundled_authority(
     authority_operation,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     period = Period.from_year_and_code(_DANA_RELIEF_EXERCISE, "4T")
-    scope, rows, snapshot = _annual_snapshot_and_rows(period)
+    scope, rows, snapshot = _annual_snapshot_and_rows(period, authority=operation)
     eligibility = M303DANAEligibilityEvidence(
         eligible=True,
         evidence_reference=FilingEvidenceReference(reference="test:m303-simplificado:dana-eligibility"),
@@ -219,9 +225,11 @@ def test_relief_exercise_annual_dana_reduces_each_eligible_activity_once_from_bu
     )
 
 
-def test_dana_eligibility_is_refused_outside_the_relief_exercise_annual_result(authority_operation) -> None:
+def test_dana_eligibility_is_refused_outside_the_relief_exercise_annual_result(
+    authority_operation, operation: PinnedAuthorityOperation
+) -> None:
     period = Period.from_year_and_code(_DANA_RELIEF_EXERCISE, "3T")
-    scope, rows, snapshot = _annual_snapshot_and_rows(period)
+    scope, rows, snapshot = _annual_snapshot_and_rows(period, authority=operation)
     eligibility = M303DANAEligibilityEvidence(
         eligible=True,
         evidence_reference=FilingEvidenceReference(reference="test:m303-simplificado:quarterly-dana"),
@@ -271,9 +279,11 @@ def test_dana_fact_outside_its_explicit_legal_window_refuses(authority_operation
         _resolve_dana_fact(authority_operation, effective_date)
 
 
-def test_post_relief_annual_result_refuses_dana_evidence_and_applies_no_reduction(authority_operation) -> None:
+def test_post_relief_annual_result_refuses_dana_evidence_and_applies_no_reduction(
+    authority_operation, operation: PinnedAuthorityOperation
+) -> None:
     period = Period.from_year_and_code(_DANA_RELIEF_EXERCISE + 1, "4T")
-    scope, rows, snapshot = _annual_snapshot_and_rows(period)
+    scope, rows, snapshot = _annual_snapshot_and_rows(period, authority=operation)
     eligibility = M303DANAEligibilityEvidence(
         eligible=True,
         evidence_reference=FilingEvidenceReference(reference="test:m303-simplificado:expired-dana"),

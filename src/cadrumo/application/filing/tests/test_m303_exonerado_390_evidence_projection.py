@@ -19,6 +19,7 @@ from ....core.filing_projection_ref import (
     M303Exonerado390OperacionesTercerosProjectionRef,
 )
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.m303_orden_resolution import resolve_m303_regimen_simplificado_snapshot
 from ....domain.calculations.registry.m303_schema_vocabulary import (
     m303_regime_composition_simplified_scope,
@@ -110,12 +111,13 @@ def _snapshot(period: Period) -> RegistrySnapshot:
     return published_snapshot("303", filing_year=period.filing_year, period=period.code)
 
 
-def _record_design(registry_snapshot: RegistrySnapshot) -> SourceReference:
+def _record_design(registry_snapshot: RegistrySnapshot, *, authority: PinnedAuthorityOperation) -> SourceReference:
     return resolve_m303_regimen_simplificado_snapshot(
         registry_snapshot=registry_snapshot,
         scope_decision=M303RegimenSimplificadoScopeDecision(
             scope=m303_regime_composition_simplified_scope("general", authority=PublishedGovernedFactSource()),
         ),
+        authority=authority,
     ).record_design
 
 
@@ -125,6 +127,7 @@ def test_evidence_arrives_at_all_six_pairs_and_the_exact_modelo_347_marker_for_e
     period: Period,
     operaciones_terceros_declarables: bool,
     marker: str | None,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     registry_snapshot = _snapshot(period)
     reference = FilingEvidenceReference(reference=f"test:dp30304:{period.filing_year}:{period.code}")
@@ -138,7 +141,8 @@ def test_evidence_arrives_at_all_six_pairs_and_the_exact_modelo_347_marker_for_e
         registry_snapshot=registry_snapshot,
         projection_refs=_projection_refs(),
         evidence=evidence,
-        record_design=_record_design(registry_snapshot),
+        record_design=_record_design(registry_snapshot, authority=operation),
+        authority=operation,
     )
 
     assert projection is not None
@@ -159,7 +163,7 @@ def test_evidence_arrives_at_all_six_pairs_and_the_exact_modelo_347_marker_for_e
     )
 
 
-def test_value_arrival_refuses_a_record_design_identity_mismatch() -> None:
+def test_value_arrival_refuses_a_record_design_identity_mismatch(operation: PinnedAuthorityOperation) -> None:
     period = _PERIODS[-1]
     registry_snapshot = _snapshot(period)
     reference = FilingEvidenceReference(reference="test:dp30304:wrong-source")
@@ -174,9 +178,10 @@ def test_value_arrival_refuses_a_record_design_identity_mismatch() -> None:
             registry_snapshot=registry_snapshot,
             projection_refs=_projection_refs(),
             evidence=evidence,
-            record_design=_record_design(registry_snapshot).model_copy(
+            record_design=_record_design(registry_snapshot, authority=operation).model_copy(
                 update={"id": "aeat-dr-303-not-in-this-snapshot"},
             ),
+            authority=operation,
         )
     assert refusal.value.translated_message == (
         "application.filing.m303_exonerado_390.errors.record_design_source_not_snapshot_owned"

@@ -226,7 +226,9 @@ def _load_amendment_baseline[CasillaKey](
     # carry a scalar a detail-row casilla cannot hold.
     for stored_revision in (source_revision, baseline_revision):
         refuse_stored_row_field_scalar_inputs(stored_revision, work_unit=work_unit, operation=operation)
-    if corrected_revision_lacks_filing_evidence(str(work_unit.modelo), source_revision):
+    if corrected_revision_lacks_filing_evidence(
+        str(work_unit.modelo), source_revision, authority=operation
+    ):
         raise AmendmentEvidenceMissingError(
             translated_message=amendment_evidence_missing_message_key(amendment_kind),
             context={
@@ -404,6 +406,7 @@ def _prepare_amendment_identity(
         prior_paid_casilla_ids=tuple(
             casilla.id for casilla in registry_snapshot.revision.casillas if casilla.complementaria_only is not None
         ),
+        authority=operation,
     )
 
     m303_rectificativa_motive = _resolve_m303_rectificativa_motive_before_identity(
@@ -550,6 +553,7 @@ def amend_modelo_revision[CasillaKey](
             baseline_revision=baseline_revision,
             snapshot=registry_snapshot,
             amendment_kind=amendment_kind,
+            authority=operation,
         ),
         snapshot=registry_snapshot,
         operation=operation,
@@ -749,6 +753,7 @@ def _finalize_amendment(
         ),
         actor=actor,
         now=now,
+        operation=operation,
     )
 
     return new_filing
@@ -1062,6 +1067,7 @@ def _persist_amendment_side_effects(
     observation_writes: tuple[SecureObjectWrite, ...],
     actor: str,
     now: datetime,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Persist amendment catalogues, work-unit pointers, observations, and the bucket event.
 
@@ -1102,7 +1108,7 @@ def _persist_amendment_side_effects(
         },
     )
     revisions_unit = ports.calculation_repository.to_secure_object_write_unit(
-        revisions, expected_revision_id=catalogue_revisions.calculation
+        revisions, expected_revision_id=catalogue_revisions.calculation, operation=operation
     )
     ports.filing_repository.save_with_secure_object_writes(
         filing_catalogue,

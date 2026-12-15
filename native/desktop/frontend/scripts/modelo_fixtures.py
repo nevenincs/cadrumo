@@ -2509,7 +2509,7 @@ def _write_settlement_states(
     blank = built_form(operation, "100", year, RENTA_PERIOD, entered=frozenset())
     if blank.result is None:
         raise SystemExit(f"the {year} Modelo 100 names no result box")
-    settling = declaration_settlement_casilla_id("100", snapshot.revision)
+    settling = declaration_settlement_casilla_id("100", snapshot.revision, authority=operation)
     for name, result, settled, days, amended in states:
         held: dict[str, Decimal | str] = {str(blank.result.casilla_id): Decimal(result)}
         if settling is not None and settling != blank.result.casilla_id:
@@ -2530,7 +2530,14 @@ def _write_settlement_states(
         )
         for language in LANGUAGES:
             offer = form_export_offer(
-                "100", snapshot, OutputLanguage(language), form=form, verified=False, filed=False, amended=amended
+                "100",
+                snapshot,
+                OutputLanguage(language),
+                form=form,
+                verified=False,
+                filed=False,
+                amended=amended,
+                authority=operation,
             )
             _write(directory, f"settlement-100-{RENTA_PERIOD}-{prefix}{name}-{language}.json", offer)
 

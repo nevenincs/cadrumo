@@ -6,6 +6,7 @@ import pytest
 
 from cadrumo.domain.calculations.registry.schema_formula import FormulaExpression
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..engine import build_export_plan
 from ..errors import CalcSheetsEngineError
 from ..form_workbook import add_form_workbook
@@ -41,7 +42,9 @@ def test_missing_predicate_precedes_selection_and_unselected_amount_is_not_requi
     assert not guard.startswith("OR(")
 
 
-def test_branch_guard_survives_transitive_calculations_and_both_visible_surfaces(form_source):
+def test_branch_guard_survives_transitive_calculations_and_both_visible_surfaces(
+    form_source, operation: PinnedAuthorityOperation
+):
     snapshot, _ = form_source
     formulas = tuple(
         formula.model_copy(update={"expression": _conditional()}) if formula.target_casilla_id == "03" else formula
@@ -54,7 +57,7 @@ def test_branch_guard_survives_transitive_calculations_and_both_visible_surfaces
     assert source.missing_input_condition is not None
     assert downstream.missing_input_condition is not None
     assert f"NOT(ISNUMBER({source.address.qualified()}))" in downstream.missing_input_condition
-    rendered = add_form_workbook(plan, snapshot)
+    rendered = add_form_workbook(plan, snapshot, authority=operation)
     support = next(cell for cell in rendered.formula_cells if cell.address == source.address)
     assert support.formula == f'IF({source.missing_input_condition},"Sin dato",{source.formula})'
     form = next(cell for cell in rendered.formula_cells if cell.address.tab is TabName.FORM and cell.casilla_id == "03")

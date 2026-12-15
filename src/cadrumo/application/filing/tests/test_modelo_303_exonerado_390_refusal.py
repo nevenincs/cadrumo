@@ -136,6 +136,7 @@ def _regimen_evidence(period: Period, *, operation: PinnedAuthorityOperation) ->
                 period=period.code,
             ),
             scope_decision=scope,
+            authority=operation,
         ),
         dana_eligibility=None,
         operation=operation,

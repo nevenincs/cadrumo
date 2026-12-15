@@ -14,6 +14,7 @@ from ...core.filing_producer_key import FilingProducerKey
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.export_semantics import ExportDraftAttribute
 from ...domain.calculations.registry.form_context import FORM_CONTEXT_DRAFT_ATTRIBUTES, resolve_form_context_field
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema import RegistrySnapshot
 from ...domain.calculations.registry.schema_form_layouts import FormContextFieldBlock
 from ...domain.modelos.calculation_revision import CalculationRevision
@@ -31,6 +32,7 @@ def form_context_value(
     producer_snapshot: FilingProducerSnapshot | None = None,
     producer_values: Mapping[FilingProducerKey, ModeloFormScalar] | None = None,
     revision: CalculationRevision | None = None,
+    authority: GovernedFactSource,
 ) -> ModeloFormScalar:
     """Project only the addressed scalar; absent producer facts remain unknown.
 
@@ -50,7 +52,7 @@ def form_context_value(
         )
     field = resolve_form_context_field(snapshot.revision, block)
     if field.projection_ref is not None:
-        return saved_projection_context_value(snapshot=snapshot, revision=revision, block=block)
+        return saved_projection_context_value(snapshot=snapshot, revision=revision, block=block, authority=authority)
     if field.binding is not None:
         raise RegistryValidationError(
             "binding context requires the saved binding or workbook projection",

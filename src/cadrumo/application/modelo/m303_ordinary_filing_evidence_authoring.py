@@ -142,6 +142,7 @@ def author_ordinary_m303_filing_instance_evidence(
     regimen_snapshot = resolve_m303_regimen_simplificado_snapshot(
         registry_snapshot=registry_snapshot,
         scope_decision=scope,
+        authority=operation,
     )
     rows = RegimenSimplificadoFilingRows(ejercicio=request.filing_year, activities=())
     regimen_evidence = M303RegimenSimplificadoFilingEvidence(

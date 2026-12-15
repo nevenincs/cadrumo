@@ -7,6 +7,7 @@ from ...core.filing_projection_ref import (
     M303Exonerado390OperacionesTercerosProjectionRef,
 )
 from ...core.modelo import Modelo
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.m303_exonerado_390_projection import (
     M303Exonerado390RecordProjection,
     project_m303_exonerado_390_activity_rows,
@@ -25,6 +26,7 @@ def project_m303_exonerado_390_value_arrival(
     projection_refs: tuple[_ExoneradoProjectionRef, ...],
     evidence: M303Exonerado390FilingEvidence,
     record_design: SourceReference,
+    authority: GovernedFactSource,
 ) -> M303Exonerado390RecordProjection | None:
     """Project the atomic DP30304 owner through the selected snapshot only.
 
@@ -54,6 +56,7 @@ def project_m303_exonerado_390_value_arrival(
     return project_m303_exonerado_390_activity_rows(
         projection_refs=projection_refs,
         evidence=evidence,
+        authority=authority,
     )
 
 

@@ -120,7 +120,13 @@ _VERIFIED_AT = datetime(2026, 4, 20, 10, 0, tzinfo=UTC)
 def _offer(operation: PinnedAuthorityOperation, modelo: str, year: int, code: str):
     form = built_form(operation, modelo, year, code, entered=frozenset())
     return form_export_offer(
-        modelo, form_snapshot(operation, modelo, year, code), _EN, form=form, verified=False, filed=False
+        modelo,
+        form_snapshot(operation, modelo, year, code),
+        _EN,
+        form=form,
+        verified=False,
+        filed=False,
+        authority=operation,
     )
 
 
@@ -203,7 +209,9 @@ def _calculated(
     blank = built_form(operation, modelo, year, code, entered=frozenset())
     assert blank.result is not None
     held: dict[str, Decimal | str] = {str(blank.result.casilla_id): result}
-    settling = declaration_settlement_casilla_id(modelo, form_snapshot(operation, modelo, year, code).revision)
+    settling = declaration_settlement_casilla_id(
+        modelo, form_snapshot(operation, modelo, year, code).revision, authority=operation
+    )
     if settling is not None and settling != blank.result.casilla_id:
         held[str(settling)] = result if settled is None else settled
     form = built_form(operation, modelo, year, code, held=held, entered=frozenset())
@@ -238,7 +246,15 @@ def _questions(
     modelo = str(form.modelo)
     snapshot = form_snapshot(operation, modelo, form.filing_year, str(form.period.code))
     offer = form_export_offer(
-        modelo, snapshot, language, form=form, verified=False, filed=False, own_accounts=own_accounts, amended=amended
+        modelo,
+        snapshot,
+        language,
+        form=form,
+        verified=False,
+        filed=False,
+        own_accounts=own_accounts,
+        amended=amended,
+        authority=operation,
     )
     return {question.election: question for question in offer.elections}
 
@@ -340,7 +356,13 @@ def test_public_workbench_schema_and_instalment_amounts_survive_strict_transport
     strict_model_json_schema(ModeloWorkbenchFormProjectionV1)
     form = _calculated(operation, "100", 2025, "0A", Decimal("1000.01"), deadline=_deadline(30))
     offer = form_export_offer(
-        "100", form_snapshot(operation, "100", 2025, "0A"), _EN, form=form, verified=False, filed=False
+        "100",
+        form_snapshot(operation, "100", 2025, "0A"),
+        _EN,
+        form=form,
+        verified=False,
+        filed=False,
+        authority=operation,
     )
     public = project_public_mirror(offer, ModeloFormExportOffer, PublicModeloFormExportOffer)
     assert isinstance(public, PublicModeloFormExportOffer)
@@ -423,7 +445,7 @@ def test_the_reason_a_cent_cannot_be_split_is_worded_in_every_language(
     form = _calculated(operation, "100", 2025, "0A", Decimal("0.01"), deadline=_deadline(30))
     snapshot = form_snapshot(operation, "100", 2025, "0A")
 
-    offer = form_export_offer("100", snapshot, language, form=form, verified=False, filed=False)
+    offer = form_export_offer("100", snapshot, language, form=form, verified=False, filed=False, authority=operation)
 
     (instalment,) = [q for q in offer.elections if q.election is ModeloFormElection.INSTALMENT]
     assert instalment.reason is ModeloFormElectionReason.SECOND_INSTALMENT_NOTHING
@@ -438,12 +460,12 @@ def test_every_supported_year_splits_the_amount_its_settled_box_holds_and_refuse
     checked = 0
     for year in range(support.floor, support.horizon + 1):
         revision = form_snapshot(operation, "100", year, "0A").revision
-        settling = declaration_settlement_casilla_id("100", revision)
+        settling = declaration_settlement_casilla_id("100", revision, authority=operation)
         blank = built_form(operation, "100", year, "0A", entered=frozenset())
         assert blank.result is not None
         # The result is not the box the return settles, and nothing is left apart from it to refuse a split.
         assert settling is not None and settling != blank.result.casilla_id, year
-        assert not declaration_settlement_remainder_casilla_ids("100", revision), year
+        assert not declaration_settlement_remainder_casilla_ids("100", revision, authority=operation), year
 
         suspended = _calculated(
             operation, "100", year, "0A", Decimal("1000.00"), deadline=_deadline(30), settled=Decimal("800.00")
@@ -645,7 +667,13 @@ def test_the_public_read_carries_the_offer_receipt_and_typing_words(operation: P
         verified=True,
         filed=True,
         export_offer=form_export_offer(
-            "303", form_snapshot(operation, "303", 2026, "1T"), _EN, form=form, verified=True, filed=True
+            "303",
+            form_snapshot(operation, "303", 2026, "1T"),
+            _EN,
+            form=form,
+            verified=True,
+            filed=True,
+            authority=operation,
         ),
         receipt=form_receipt(_record(), recorded_at=_FILED_AT, language=_EN),
     )
@@ -672,7 +700,13 @@ def test_instalment_figures_cross_the_public_boundary_as_exact_decimal_text(
         verified=False,
         filed=False,
         export_offer=form_export_offer(
-            "100", form_snapshot(operation, "100", 2025, "0A"), _EN, form=form, verified=False, filed=False
+            "100",
+            form_snapshot(operation, "100", 2025, "0A"),
+            _EN,
+            form=form,
+            verified=False,
+            filed=False,
+            authority=operation,
         ),
     )
     read = replace(read, calculation_revision_id=form.calculation_revision_id)
@@ -713,14 +747,26 @@ _HELD_210: dict[str, Decimal | str] = {"rendimientos_integros": Decimal("1200.00
 
 def _availability(form: ModeloWorkForm, operation: PinnedAuthorityOperation, *, verified: bool, filed: bool = False):
     offer = form_export_offer(
-        "210", form_snapshot(operation, "210", _ANNUAL_YEAR, "0A"), _EN, form=form, verified=verified, filed=filed
+        "210",
+        form_snapshot(operation, "210", _ANNUAL_YEAR, "0A"),
+        _EN,
+        form=form,
+        verified=verified,
+        filed=filed,
+        authority=operation,
     )
     return {option.artefact: option.availability for option in offer.artefacts}, offer.record
 
 
 def _archive(form: ModeloWorkForm, operation: PinnedAuthorityOperation, *, verified: bool):
     offer = form_export_offer(
-        "210", form_snapshot(operation, "210", _ANNUAL_YEAR, "0A"), _EN, form=form, verified=verified, filed=False
+        "210",
+        form_snapshot(operation, "210", _ANNUAL_YEAR, "0A"),
+        _EN,
+        form=form,
+        verified=verified,
+        filed=False,
+        authority=operation,
     )
     assert offer.export_archive.words
     return offer.export_archive.availability
@@ -824,9 +870,9 @@ def test_a_recorded_declaration_warns_about_exporting_again_exactly_when_its_fil
     held = _entered_210(operation, calculation_revision_id=None, verification=VerificationCompletenessStatus.COMPLETE)
     snapshot = form_snapshot(operation, "210", _ANNUAL_YEAR, "0A")
 
-    recorded = form_export_offer("210", snapshot, _ES, form=clean, verified=True, filed=True)
-    open_offer = form_export_offer("210", snapshot, _ES, form=clean, verified=True, filed=False)
-    withheld = form_export_offer("210", snapshot, _ES, form=held, verified=True, filed=True)
+    recorded = form_export_offer("210", snapshot, _ES, form=clean, verified=True, filed=True, authority=operation)
+    open_offer = form_export_offer("210", snapshot, _ES, form=clean, verified=True, filed=False, authority=operation)
+    withheld = form_export_offer("210", snapshot, _ES, form=held, verified=True, filed=True, authority=operation)
 
     fichero = {option.artefact: option for option in recorded.artefacts}[ModeloExportArtefact.FICHERO_BOE]
     assert fichero.availability.available
@@ -843,7 +889,13 @@ def test_each_artefact_is_offered_with_the_kind_of_file_it_is_saved_as(operation
     )
 
     offer = form_export_offer(
-        "210", form_snapshot(operation, "210", _ANNUAL_YEAR, "0A"), _EN, form=form, verified=True, filed=False
+        "210",
+        form_snapshot(operation, "210", _ANNUAL_YEAR, "0A"),
+        _EN,
+        form=form,
+        verified=True,
+        filed=False,
+        authority=operation,
     )
 
     saved = {option.artefact: option.save_format for option in offer.artefacts}

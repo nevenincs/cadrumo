@@ -13,6 +13,7 @@ from cadrumo.application.modelo.work_form_records import saved_form_records
 from cadrumo.application.storage.calc_sheets.records import TabName
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.domain.calculations.registry.afiliado_contribution_bindings import AfiliadoContributionProvider
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.schema_form_layouts import (
     FormRepeatingGroupBlock,
@@ -30,7 +31,7 @@ from .workbook_demo_oracle_support import expected_result, numeric_inputs
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
 
 
-def _assert_156_saved_member_rows(snapshot, saved) -> None:
+def _assert_156_saved_member_rows(snapshot, saved, *, authority: PinnedAuthorityOperation) -> None:
     member = snapshot.revision.form_layouts[0].pages[1].sections[0].blocks[0]
     assert isinstance(member, FormRepeatingGroupBlock)
     known, rows = saved_form_records(
@@ -38,6 +39,7 @@ def _assert_156_saved_member_rows(snapshot, saved) -> None:
         revision=saved,
         block=member,
         column_casillas=tuple(column.casilla_id for column in member.columns),
+        authority=authority,
     )
     assert known and len(rows) == 2
     first, second = [dict(zip((c.casilla_id for c in member.columns), row.values, strict=True)) for row in rows]
@@ -62,7 +64,7 @@ def _assert_156_form_shows_members_and_declarant(plan, values: dict[str, Decimal
     assert form_values.count("Enero") == 2 and form_values.count("Diciembre") == 2
 
 
-def test_156_calendar_keeps_status_and_money_as_independent_facts() -> None:
+def test_156_calendar_keeps_status_and_money_as_independent_facts(operation: PinnedAuthorityOperation) -> None:
     case = next(case for case in demo_cases() if case.modelo == "156")
     snapshot, plan = build_demonstration_plan(case)
     inputs, bindings = demonstration_inputs(snapshot, case)
@@ -72,7 +74,7 @@ def test_156_calendar_keeps_status_and_money_as_independent_facts() -> None:
     assert saved is not None and len(saved.detail_rows) == 2
     assert values["numero-total-afiliados"] == Decimal(len(saved.detail_rows))
     assert not any(key.startswith("cotizacion-") for key in values)
-    _assert_156_saved_member_rows(snapshot, saved)
+    _assert_156_saved_member_rows(snapshot, saved, authority=operation)
     _assert_156_form_shows_members_and_declarant(plan, values)
     casillas = {casilla.id: casilla for casilla in snapshot.revision.casillas}
     expected_headings = {

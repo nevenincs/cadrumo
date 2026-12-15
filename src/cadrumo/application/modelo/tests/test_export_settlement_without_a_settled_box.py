@@ -57,9 +57,9 @@ _WITHHELD = "renta-retencion-soportada-trabajo"
 _REFUND_IBAN = "ES9121000418450200051332"
 
 
-def _without_the_settled_box(revision: ModeloRevision) -> ModeloRevision:
+def _without_the_settled_box(revision: ModeloRevision, *, authority: PinnedAuthorityOperation) -> ModeloRevision:
     """The revision with every computed box of the settlement role made a manual one, so it computes none."""
-    role = settlement_casilla_role("100")
+    role = settlement_casilla_role("100", authority=authority)
     assert role is not None
     return revision.model_copy(
         update={
@@ -81,7 +81,7 @@ def _years_settled_from_the_result(operation: PinnedAuthorityOperation) -> list[
 
 
 def _settling_from_the_result(operation: PinnedAuthorityOperation, year: int) -> ModeloRevision:
-    return _without_the_settled_box(_provider(operation, year).get_snapshot("100").revision)
+    return _without_the_settled_box(_provider(operation, year).get_snapshot("100").revision, authority=operation)
 
 
 def _provider(operation: PinnedAuthorityOperation, year: int) -> RegistrySchemaAccessor:
@@ -130,10 +130,12 @@ def _compose(
 ) -> dict[str, object]:
     """Compose the settlement rows from the draft as the export does: disposition from 0670, amount per the revision."""
     period = Period.from_year_and_code(year, "0A")
-    disposition = derive_result_disposition("100", {_RESULT: _money(draft, _RESULT)}, period=period)
+    disposition = derive_result_disposition(
+        "100", {_RESULT: _money(draft, _RESULT)}, period=period, authority=operation
+    )
     return settlement_dictionary_values(
         disposition=disposition,
-        settlement=declared_settlement("100", revision, _values(draft), disposition=disposition),
+        settlement=declared_settlement("100", revision, _values(draft), disposition=disposition, authority=operation),
         instalment=instalment,
         first_instalment_share=first_instalment_share("100", period_day=period.end_date, authority=operation),
         charge_account=None,
@@ -149,12 +151,15 @@ def test_every_supported_year_computes_the_settled_box_so_only_a_revision_withou
 
     for year in years:
         published = _provider(operation, year).get_snapshot("100").revision
-        assert declaration_settlement_remainder_casilla_ids("100", published) == (), year
-        assert declaration_settlement_casilla_id("100", published) != _RESULT, year
+        assert declaration_settlement_remainder_casilla_ids("100", published, authority=operation) == (), year
+        assert declaration_settlement_casilla_id("100", published, authority=operation) != _RESULT, year
 
         revision = _settling_from_the_result(operation, year)
-        assert declaration_settlement_casilla_id("100", revision) == _RESULT, year
-        assert declaration_settlement_remainder_casilla_ids("100", revision) == (_SUSPENDED, _WAIVED), year
+        assert declaration_settlement_casilla_id("100", revision, authority=operation) == _RESULT, year
+        assert declaration_settlement_remainder_casilla_ids("100", revision, authority=operation) == (
+            _SUSPENDED,
+            _WAIVED,
+        ), year
 
 
 def test_a_plain_amount_to_pay_is_paid_and_split_from_the_result(operation: PinnedAuthorityOperation) -> None:
@@ -194,7 +199,7 @@ def test_a_suspended_part_is_refused_because_the_remainder_is_not_computed(
         settling = _settling_from_the_result(operation, year)
         assert _money(draft, _SUSPENDED) == Decimal("200.00") and _money(draft, _RESULT) > 0, year
 
-        settled = declared_settlement("100", settling, _values(draft), disposition=None)
+        settled = declared_settlement("100", settling, _values(draft), disposition=None, authority=operation)
         with pytest.raises(ModeloExportError) as refused:
             _compose(operation, _settling_from_the_result(operation, year), year, draft)
 
@@ -218,7 +223,7 @@ def test_a_waived_refund_is_refused_because_the_remainder_is_not_computed(
         settling = _settling_from_the_result(operation, year)
         assert _money(draft, _WAIVED) == Decimal("400.00") and _money(draft, _RESULT) < 0, year
 
-        settled = declared_settlement("100", settling, _values(draft), disposition=None)
+        settled = declared_settlement("100", settling, _values(draft), disposition=None, authority=operation)
         with pytest.raises(ModeloExportError) as refused:
             _compose(operation, _settling_from_the_result(operation, year), year, draft)
 
@@ -234,8 +239,10 @@ def test_a_waived_part_left_blank_is_nothing_as_the_calculation_reads_it(
         revision = _settling_from_the_result(operation, year)
         values: dict[CasillaId, object] = {_RESULT: Decimal("-310.40"), _WAIVED: None}
 
-        settled = declared_settlement("100", revision, values, disposition=None)
-        never_keyed = declared_settlement("100", revision, {_RESULT: Decimal("-310.40")}, disposition=None)
+        settled = declared_settlement("100", revision, values, disposition=None, authority=operation)
+        never_keyed = declared_settlement(
+            "100", revision, {_RESULT: Decimal("-310.40")}, disposition=None, authority=operation
+        )
 
         assert settled.amount == Decimal("-310.40") and settled.refusal is None, year
         assert never_keyed == settled, year
@@ -248,8 +255,10 @@ def test_a_suspended_part_left_blank_is_nothing_as_the_calculation_reads_it(
         revision = _settling_from_the_result(operation, year)
         values: dict[CasillaId, object] = {_RESULT: Decimal("900.00"), _SUSPENDED: None}
 
-        settled = declared_settlement("100", revision, values, disposition=None)
-        never_keyed = declared_settlement("100", revision, {_RESULT: Decimal("900.00")}, disposition=None)
+        settled = declared_settlement("100", revision, values, disposition=None, authority=operation)
+        never_keyed = declared_settlement(
+            "100", revision, {_RESULT: Decimal("900.00")}, disposition=None, authority=operation
+        )
 
         assert settled.amount == Decimal("900.00") and settled.refusal is None, year
         assert never_keyed == settled, year

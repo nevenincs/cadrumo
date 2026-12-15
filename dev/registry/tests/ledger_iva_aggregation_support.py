@@ -24,7 +24,7 @@ from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
 from cadrumo.core.period import Period
 from cadrumo.core.result_disposition import ResultDisposition
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.binding_selector_utils import provider_member
 from cadrumo.domain.calculations.registry.bindings import (
     RegistryModeloObservation,
@@ -187,15 +187,16 @@ def with_aggregation(binding: BindingDefinition, op: BindingAggregationOp) -> Bi
 
 
 def _filing_result_disposition(
-    result: RegistryCalculationResult, *, filing_year: int, period: str
+    result: RegistryCalculationResult, *, filing_year: int, period: str, authority: PinnedAuthorityOperation
 ) -> ResultDisposition:
     """Use the production result-disposition resolver at this test filing boundary."""
-    casilla_ids = result_disposition_casilla_ids("303")
+    casilla_ids = result_disposition_casilla_ids("303", authority=authority)
     assert casilla_ids is not None
     disposition = derive_result_disposition(
         "303",
         {casilla_id: Decimal(result.values[casilla_id]) for casilla_id in casilla_ids},
         period=Period.from_year_and_code(filing_year, period),
+        authority=authority,
     )
     assert disposition is not None
     return disposition
@@ -431,7 +432,9 @@ def calculate_390_from_observations_and_303_filings(
                         .revision.id
                     ),
                     result_disposition=ResultDispositionProjection(
-                        disposition=_filing_result_disposition(result, filing_year=filing_year, period=period),
+                        disposition=_filing_result_disposition(
+                            result, filing_year=filing_year, period=period, authority=operation
+                        ),
                         provenance_kind="app_filing",
                         provenance_locator=f"test-local-filing:{filing_year}:{period}",
                     ),

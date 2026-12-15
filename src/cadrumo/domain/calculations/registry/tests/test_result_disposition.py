@@ -25,6 +25,7 @@ from .....core.casilla_id import CasillaId, validated_casilla_id
 from .....core.errors.hierarchy import CoreValidationError
 from .....core.period import Period
 from .....core.result_disposition import ResultDisposition, result_disposition_declares
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..result_casillas import canonical_result_amount, derive_result_disposition, result_disposition_casilla_ids
 from .authored_editions import filing_year_envelope
 
@@ -77,7 +78,7 @@ def test_disposition_codes_match_the_official_diseno_letters() -> None:
         assert disposition.value == expected_code, case_id
 
 
-def test_codified_result_disposition_cases() -> None:
+def test_codified_result_disposition_cases(operation: PinnedAuthorityOperation) -> None:
     """Codified modelo cases pin the official disposition letter semantics."""
     for case_id, modelo, values, expected in (
         ("m303-credit", "303", _values(_M303_RESULT_CASILLA, "-210.00"), ResultDisposition.COMPENSACION),
@@ -125,31 +126,39 @@ def test_codified_result_disposition_cases() -> None:
         ("m210-zero", "210", _values(_M210_RESULT_CASILLA, "0"), ResultDisposition.NEGATIVA),
         ("m210-refund", "210", _values(_M210_RESULT_CASILLA, "-1"), ResultDisposition.DEVOLUCION),
     ):
-        assert derive_result_disposition(modelo, values, period=_Q2) is expected, case_id
+        assert derive_result_disposition(modelo, values, period=_Q2, authority=operation) is expected, case_id
 
 
-def test_missing_result_casilla_defaults_to_negativa() -> None:
+def test_missing_result_casilla_defaults_to_negativa(operation: PinnedAuthorityOperation) -> None:
     """An absent result casilla is treated as zero → N (never silently ingreso)."""
-    assert derive_result_disposition("303", {}, period=_Q2) is ResultDisposition.NEGATIVA
+    assert derive_result_disposition("303", {}, period=_Q2, authority=operation) is ResultDisposition.NEGATIVA
 
 
-def test_canonical_result_amount_reuses_the_disposition_casilla_authority() -> None:
-    assert canonical_result_amount("303", _values(_M303_RESULT_CASILLA, "357.00")) == Decimal("357.00")
+def test_canonical_result_amount_reuses_the_disposition_casilla_authority(operation: PinnedAuthorityOperation) -> None:
+    assert canonical_result_amount("303", _values(_M303_RESULT_CASILLA, "357.00"), authority=operation) == Decimal(
+        "357.00"
+    )
 
 
-def test_disposition_rejects_non_result_casilla_values() -> None:
+def test_disposition_rejects_non_result_casilla_values(operation: PinnedAuthorityOperation) -> None:
     """The core disposition helper only accepts its declared result casilla ids."""
     with pytest.raises(CoreValidationError, match=r"non-result casilla\.id values '19'"):
         derive_result_disposition(
-            "303", {_M303_RESULT_CASILLA: Decimal("1"), _M130_RESULT_CASILLA: Decimal("2")}, period=_Q2
+            "303",
+            {_M303_RESULT_CASILLA: Decimal("1"), _M130_RESULT_CASILLA: Decimal("2")},
+            period=_Q2,
+            authority=operation,
         )
 
 
-def test_uncodified_modelo_returns_none_not_a_guess() -> None:
+def test_uncodified_modelo_returns_none_not_a_guess(operation: PinnedAuthorityOperation) -> None:
     """A modelo without a codified spec returns None so the caller refuses or
     records no disposition rather than a guessed one."""
-    assert derive_result_disposition("390", _values(_M303_RESULT_CASILLA, "-1000.00"), period=_Q2) is None
-    assert result_disposition_casilla_ids("303") == (_M303_RESULT_CASILLA,)
+    assert (
+        derive_result_disposition("390", _values(_M303_RESULT_CASILLA, "-1000.00"), period=_Q2, authority=operation)
+        is None
+    )
+    assert result_disposition_casilla_ids("303", authority=operation) == (_M303_RESULT_CASILLA,)
 
 
 @pytest.mark.parametrize(("modelo", "result_casilla"), [("130", _M130_RESULT_CASILLA), ("131", _M131_RESULT_CASILLA)])
@@ -167,7 +176,12 @@ def test_uncodified_modelo_returns_none_not_a_guess() -> None:
     ],
 )
 def test_an_instalment_result_is_a_deducir_in_quarters_one_to_three_and_negativa_in_the_fourth(
-    modelo: str, result_casilla: CasillaId, quarter: str, amount: str, expected: ResultDisposition
+    modelo: str,
+    result_casilla: CasillaId,
+    quarter: str,
+    amount: str,
+    expected: ResultDisposition,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Instructions of Modelos 130 and 131, sections (5) A deducir and (6) Negativa.
 
@@ -177,15 +191,18 @@ def test_an_instalment_result_is_a_deducir_in_quarters_one_to_three_and_negativa
     """
     period = Period.from_year_and_code(_YEAR, quarter)
 
-    assert derive_result_disposition(modelo, _values(result_casilla, amount), period=period) is expected
+    assert (
+        derive_result_disposition(modelo, _values(result_casilla, amount), period=period, authority=operation)
+        is expected
+    )
 
 
-def test_the_fourth_quarter_changes_no_other_modelos_code() -> None:
+def test_the_fourth_quarter_changes_no_other_modelos_code(operation: PinnedAuthorityOperation) -> None:
     q4 = Period.from_year_and_code(_YEAR, "4T")
 
-    assert derive_result_disposition("303", _values(_M303_RESULT_CASILLA, "-210.00"), period=q4) is (
-        ResultDisposition.COMPENSACION
-    )
+    assert derive_result_disposition(
+        "303", _values(_M303_RESULT_CASILLA, "-210.00"), period=q4, authority=operation
+    ) is (ResultDisposition.COMPENSACION)
 
 
 #: The closed code sets copied from the diseño notes in this module's docstring,
@@ -217,9 +234,9 @@ def test_domiciliacion_is_declared_where_the_diseno_lists_u_and_nowhere_else() -
     assert not result_disposition_declares("390", ResultDisposition.DOMICILIACION)
 
 
-def test_modelo_360_is_a_fixed_devolucion_whatever_the_values() -> None:
+def test_modelo_360_is_a_fixed_devolucion_whatever_the_values(operation: PinnedAuthorityOperation) -> None:
     """DR360 section 4 is "Devolución solicitada": a refund application by design."""
-    assert derive_result_disposition("360", {}, period=_Q2) is ResultDisposition.DEVOLUCION
+    assert derive_result_disposition("360", {}, period=_Q2, authority=operation) is ResultDisposition.DEVOLUCION
     assert result_disposition_declares("360", ResultDisposition.DEVOLUCION)
     assert not result_disposition_declares("360", ResultDisposition.INGRESO)
     assert not result_disposition_declares("360", ResultDisposition.DOMICILIACION)

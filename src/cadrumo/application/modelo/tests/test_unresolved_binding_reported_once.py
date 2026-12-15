@@ -88,6 +88,7 @@ def _notes_for(
         overridden_binding_ids=frozenset(),
         language=OutputLanguage.EN,
         calculation_diagnostics=diagnostics,
+        authority=operation,
     ).calculation_notes
 
 

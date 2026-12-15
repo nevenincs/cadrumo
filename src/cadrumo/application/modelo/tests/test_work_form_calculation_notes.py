@@ -135,6 +135,7 @@ def _form(
         overridden_binding_ids=frozenset(),
         language=OutputLanguage.EN,
         calculation_diagnostics=diagnostics,
+        authority=operation,
     )
 
 
@@ -425,6 +426,7 @@ def test_retained_bound_casilla_override_is_displayed_even_when_its_source_is_un
         overridden_binding_ids=frozenset(),
         language=OutputLanguage.EN,
         calculation_diagnostics=(_unresolved("05"),),
+        authority=operation,
     )
     field = _field(form, "05")
     if entered:

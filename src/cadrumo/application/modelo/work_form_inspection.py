@@ -72,6 +72,7 @@ def project_settlement_result(
         context.rows,
         context.review.period,
         redeme=context.redeme,
+        authority=context.authority,
     )
     if result is None:
         return None

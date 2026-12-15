@@ -63,6 +63,7 @@ from ...core.result_disposition import (
     result_disposition_offers_refund_election,
 )
 from ...core.time.clock import today_madrid
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.payment_instalment_split import first_instalment_share
 from ...domain.calculations.registry.schema_base import CasillaDataType
 from ...domain.iva.refund_eligibility import RefundEligibilityOutcome
@@ -658,16 +659,20 @@ def _form_values(form: ModeloFormFacts) -> dict[CasillaId, object]:
     }
 
 
-def _settlement(modelo: str, snapshot: RegistrySnapshot, form: ModeloFormFacts) -> _Settlement:
+def _settlement(
+    modelo: str, snapshot: RegistrySnapshot, form: ModeloFormFacts, *, authority: GovernedFactSource
+) -> _Settlement:
     """The settled amount, read as the export reads it, where the revision names a box it settles."""
     result = form.result
     if (
         form.calculation_revision_id is None
         or result is None
-        or declaration_settlement_casilla_id(modelo, snapshot.revision) is None
+        or declaration_settlement_casilla_id(modelo, snapshot.revision, authority=authority) is None
     ):
         return _Settlement(None, None)
-    settled = declared_settlement(modelo, snapshot.revision, _form_values(form), disposition=result.disposition)
+    settled = declared_settlement(
+        modelo, snapshot.revision, _form_values(form), disposition=result.disposition, authority=authority
+    )
     if settled.refusal is not None:
         return _Settlement(None, _SETTLEMENT_REASONS[settled.refusal])
     return _Settlement(settled.amount, None)
@@ -869,6 +874,7 @@ def _election_questions(
     *,
     own_accounts: OwnAccountRegister | None,
     amended: bool,
+    authority: GovernedFactSource,
 ) -> tuple[ModeloFormElectionQuestion, ...]:
     """Every election exporting ``modelo`` asks, in a stable order, with its state for this declaration.
 
@@ -877,7 +883,7 @@ def _election_questions(
     asked = _asked_elections(modelo, form.period)
     if not asked:
         return ()
-    settlement = _settlement(modelo, snapshot, form)
+    settlement = _settlement(modelo, snapshot, form, authority=authority)
     questions: list[ModeloFormElectionQuestion] = []
     for election in asked:
         if election not in _ACCOUNT_ELECTIONS:
@@ -978,6 +984,7 @@ def form_export_offer(
     filed: bool,
     own_accounts: OwnAccountRegister | None = None,
     amended: bool = False,
+    authority: GovernedFactSource,
 ) -> ModeloFormExportOffer:
     """What exporting the declaration offers, in ``language``, and what of it can be done now.
 
@@ -990,6 +997,7 @@ def form_export_offer(
         filed: Whether the declaration is recorded as filed.
         own_accounts: The taxpayer's :class:`OwnAccountRegister`; ``None`` asks no account election.
         amended: Whether the current calculation corrects an earlier filing.
+        authority: The pinned governed facts naming the modelo's settlement boxes.
     """
     locale = language.value
     asks = asks_export_elections(modelo, form.period)
@@ -1012,7 +1020,9 @@ def form_export_offer(
             availability=export_archive_availability(form, language, verified=verified),
         ),
         asks_elections=asks,
-        elections=_election_questions(modelo, snapshot, form, language, own_accounts=own_accounts, amended=amended),
+        elections=_election_questions(
+            modelo, snapshot, form, language, own_accounts=own_accounts, amended=amended, authority=authority
+        ),
         file_format=file_format,
         file_format_words=None if file_format is None else tr(_FILE_FORMAT_LOCALE_KEYS[file_format], locale=locale),
         export_again_words=_export_again_words(artefacts, file_format, form, locale, filed=filed),

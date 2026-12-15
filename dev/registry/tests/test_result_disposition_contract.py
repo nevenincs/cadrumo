@@ -9,7 +9,7 @@ import pytest
 
 from cadrumo.core.period import Period
 from cadrumo.core.result_disposition import ResultDisposition
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.result_casillas import (
     derive_result_disposition,
@@ -32,13 +32,15 @@ _ANY_PERIOD = Period.from_year_and_code(filing_year_envelope().horizon, "1T")
 """A positive result pays in every period, so the period this contract derives it in does not matter."""
 
 
-def test_codified_result_disposition_specs_resolve_against_bundled_revisions() -> None:
+def test_codified_result_disposition_specs_resolve_against_bundled_revisions(
+    operation: PinnedAuthorityOperation,
+) -> None:
     modelos, _catalogues = committed_registry_tree()
 
     checked_revisions: list[str] = []
     offences: list[str] = []
     for modelo in modelos:
-        result_ids = result_disposition_casilla_ids(modelo.id)
+        result_ids = result_disposition_casilla_ids(modelo.id, authority=operation)
         if result_ids is None:
             continue
         for revision_id, revision in modelo.revisions.items():
@@ -53,7 +55,7 @@ def test_codified_result_disposition_specs_resolve_against_bundled_revisions() -
                 continue
             values = {casilla_id: Decimal("1") for casilla_id in revision_result_ids}
             try:
-                disposition = derive_result_disposition(modelo.id, values, period=_ANY_PERIOD)
+                disposition = derive_result_disposition(modelo.id, values, period=_ANY_PERIOD, authority=operation)
             except Exception as exc:
                 offences.append(f"modelo {modelo.id} revision {revision_id}: resolver raised {exc!r}")
                 continue

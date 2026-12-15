@@ -13,6 +13,7 @@ from decimal import Decimal
 
 from ....core.i18n.render import lookup_translation
 from ....core.period import Period
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.schema import ModeloRevision
 from ....domain.calculations.registry.schema_form_layouts import (
     FormContextFieldBlock,
@@ -102,6 +103,7 @@ class FormCellBuilder[M: (SheetExportMetadata, SheetReviewMetadata, SheetTemplat
         records: Callable[[FormRepeatingGroupBlock], tuple[bool, tuple[ModeloFormRepeatingRow, ...]]],
         *,
         saved_form: ReviewSavedForm | None = None,
+        authority: GovernedFactSource,
     ) -> None:
         """Render or initialize this form component."""
         self.plan = plan
@@ -115,7 +117,7 @@ class FormCellBuilder[M: (SheetExportMetadata, SheetReviewMetadata, SheetTemplat
         self.saved_labels = {label.key: label.text for label in saved_form.rendering.labels} if saved_form else None
         self.casillas = {c.id: c for c in registry_revision.casillas}
         self.compact_dates = compact_date_casillas(registry_revision)
-        result = declaration_result_casillas(modelo_id, registry_revision)
+        result = declaration_result_casillas(modelo_id, registry_revision, authority=authority)
         self.result_ids: frozenset[str] = frozenset(result.casilla_ids) if result is not None else frozenset()
         self.placements = {p.casilla_id: p for p in layout.placements}
         self.export_decimals = export_decimal_index(registry_revision)

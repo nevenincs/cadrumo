@@ -13,6 +13,7 @@ from .....application.storage.calc_sheets.engine import build_export_plan
 from .....application.storage.calc_sheets.review_workbook import build_review_workbook
 from .....application.storage.calc_sheets.tests.review_fixture import review_label, review_snapshot
 from .....core.external_constants import OutputLanguage
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..api import RequestRetryPolicy
 from ..calc_sheets_apply import apply_plan_structural_requests, write_plan_values
@@ -49,13 +50,14 @@ class _Recorder:
         return {}
 
 
-def _review_plan():
+def _review_plan(*, authority: PinnedAuthorityOperation):
     return build_review_workbook(
         review_snapshot(),
         publication_id=UUID(int=2),
         exported_at=datetime(filing_year_envelope().horizon, 10, 5, tzinfo=UTC),
         label=review_label,
         language=OutputLanguage.ES,
+        authority=authority,
     )
 
 
@@ -63,8 +65,8 @@ def _cells(body: dict[str, Any]) -> list[object]:
     return [cell for entry in body["data"] for row in entry["values"] for cell in row]
 
 
-def test_formula_looking_text_is_sent_raw_and_numbers_stay_numbers() -> None:
-    plan = _review_plan()
+def test_formula_looking_text_is_sent_raw_and_numbers_stay_numbers(operation: PinnedAuthorityOperation) -> None:
+    plan = _review_plan(authority=operation)
     recorder: Any = _Recorder()
 
     write_plan_values(execute=recorder, sheets=_sheets(), spreadsheet_id="sheet", plan=plan)
@@ -97,8 +99,10 @@ def test_only_generated_formulas_use_user_entered_input() -> None:
     assert not any(isinstance(cell, str) and cell in entered for cell in _cells(by_input["RAW"].body))
 
 
-def test_structural_batch_is_never_transport_retried_and_stamps_no_review_identity() -> None:
-    plan = _review_plan()
+def test_structural_batch_is_never_transport_retried_and_stamps_no_review_identity(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    plan = _review_plan(authority=operation)
     recorder: Any = _Recorder()
 
     apply_plan_structural_requests(

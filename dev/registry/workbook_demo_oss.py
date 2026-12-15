@@ -39,7 +39,10 @@ def build_oss_detail_plan(
     grids = _oss_grids(source)
     populated_rows = 1 if scheme == "union" else 2
     unused_rows = {grid.id: tuple(row.key for row in grid.rows[populated_rows:]) for grid in grids}
-    with override_settings(cadrumo_output_language="es"), validating_governed_facts(compiled_bundled_authority()):
+    with (
+        override_settings(cadrumo_output_language="es"),
+        validating_governed_facts(authority := compiled_bundled_authority()),
+    ):
         plan = build_template_preview_plan(
             source,
             unused_example_rows=unused_rows,
@@ -72,7 +75,7 @@ def build_oss_detail_plan(
             for cell in plan.value_cells
         )
         plan = SheetExportPlan[SheetTemplatePreviewMetadata].model_validate({**dict(plan), "value_cells": cells})
-        return source, add_template_preview_form(plan, source)
+        return source, add_template_preview_form(plan, source, authority=authority)
 
 
 def _oss_values(

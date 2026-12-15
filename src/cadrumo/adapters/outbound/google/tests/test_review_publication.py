@@ -21,6 +21,7 @@ from .....application.storage.calc_sheets.records import SheetExportPlan, SheetR
 from .....application.storage.calc_sheets.review_workbook import build_review_workbook
 from .....application.storage.calc_sheets.tests.review_fixture import review_label, review_snapshot
 from .....core.external_constants import OutputLanguage
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....persistence.storage.tests.secure_sql import isolated_runtime_profile
 from ...storage.errors import OutboundStorageConflictError, OutboundStorageNetworkError
@@ -53,7 +54,9 @@ class _PublicationWorld:
 
 
 @contextmanager
-def _publication_world(tmp_path: Path, failure_case: str) -> Generator[_PublicationWorld]:
+def _publication_world(
+    tmp_path: Path, failure_case: str, *, authority: PinnedAuthorityOperation
+) -> Generator[_PublicationWorld]:
     """Open a real profile with Drive and Sheets endpoints and one injected failure (or none) armed."""
     snapshot = review_snapshot(amount="99.75")
     profile_id = uuid4()
@@ -93,6 +96,7 @@ def _publication_world(tmp_path: Path, failure_case: str) -> Generator[_Publicat
             exported_at=datetime(_YEAR, 10, 5, tzinfo=UTC),
             label=review_label,
             language=OutputLanguage.ES,
+            authority=authority,
         )
         sheets.fail_values = failure_case == "population"
         sheets.corrupt_baseline = failure_case == "baseline"
@@ -151,8 +155,10 @@ def _assert_creation_failure_reconciles_without_repopulating(
 
 
 @pytest.mark.parametrize("failure_case", ["population", "baseline", "movement", "cancelled", "creation"])
-def test_a_failed_publication_is_retained_and_a_retry_never_repopulates_it(tmp_path: Path, failure_case: str) -> None:
-    with _publication_world(tmp_path, failure_case) as world:
+def test_a_failed_publication_is_retained_and_a_retry_never_repopulates_it(
+    tmp_path: Path, failure_case: str, operation: PinnedAuthorityOperation
+) -> None:
+    with _publication_world(tmp_path, failure_case, authority=operation) as world:
         with pytest.raises(_RAISED_BY_FAILURE_CASE[failure_case]):
             world.publish()
         retained = world.receipts.load_publication(world.publication.publication_id)
@@ -173,8 +179,10 @@ def test_a_failed_publication_is_retained_and_a_retry_never_repopulates_it(tmp_p
             _assert_creation_failure_reconciles_without_repopulating(world, retained)
 
 
-def test_publication_is_receipted_literal_and_a_republish_preserves_external_notes(tmp_path: Path) -> None:
-    with _publication_world(tmp_path, "none") as world:
+def test_publication_is_receipted_literal_and_a_republish_preserves_external_notes(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    with _publication_world(tmp_path, "none", authority=operation) as world:
         published = world.publish()
         assert published.state is PublicationState.PUBLISHED
         assert world.receipts.load_publication(world.publication.publication_id) == published

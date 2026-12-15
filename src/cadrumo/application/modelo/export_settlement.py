@@ -51,6 +51,7 @@ from ...core.payment_instalment_election import (
     second_instalment_is_payable,
 )
 from ...core.result_disposition import ResultDisposition
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.deadlines.models import ChargeAccount, RefundAccount
 from ...domain.iva.sepa_marca import SepaMarca, derive_sepa_marca
 from .action_errors import (
@@ -140,6 +141,7 @@ def declared_settlement(
     casilla_values: Mapping[CasillaId, object],
     *,
     disposition: ResultDisposition | None,
+    authority: GovernedFactSource,
 ) -> DeclaredSettlement:
     """The amount ``revision`` settles, read from the box it settles and checked against ``disposition``.
 
@@ -148,14 +150,15 @@ def declared_settlement(
         revision: The registry revision the values belong to.
         casilla_values: The declaration's values by casilla id; an absent box holds no value.
         disposition: The disposition derived from the result, before any filing election.
+        authority: The pinned governed facts naming the modelo's settlement boxes.
 
     ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
     """
-    casilla_id = declaration_settlement_casilla_id(modelo, revision)
+    casilla_id = declaration_settlement_casilla_id(modelo, revision, authority=authority)
     amount = None if casilla_id is None else _decimal(casilla_values.get(casilla_id))
     if amount is None:
         return DeclaredSettlement(amount=None, refusal=SettlementRefusal.RESULT_UNKNOWN)
-    for part_casilla_id in declaration_settlement_remainder_casilla_ids(modelo, revision):
+    for part_casilla_id in declaration_settlement_remainder_casilla_ids(modelo, revision, authority=authority):
         # A box the filer left blank is read as the calculation reads it: nothing suspended or waived.
         part = _decimal(casilla_values.get(part_casilla_id))
         if part is not None and part > 0:

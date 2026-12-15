@@ -62,16 +62,16 @@ class InboundReconciliationEvidenceParser(ReconciliationEvidenceParserPort):
     """
 
     @override
-    def parse_justificante(self, source: Path) -> Justificante:
+    def parse_justificante(self, source: Path, *, operation: PinnedAuthorityOperation) -> Justificante:
         from .justificante.parser import parse_justificante
 
-        return parse_justificante(source)
+        return parse_justificante(source, authority=operation)
 
     @override
-    def parse_justificante_bytes(self, source: bytes) -> Justificante:
+    def parse_justificante_bytes(self, source: bytes, *, operation: PinnedAuthorityOperation) -> Justificante:
         from .justificante.parser import parse_justificante_bytes
 
-        return parse_justificante_bytes(source)
+        return parse_justificante_bytes(source, authority=operation)
 
     @override
     def parse_declaracion(

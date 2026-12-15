@@ -90,7 +90,9 @@ def resolve_export_render_inputs(
 
     Reads the :class:`CalculationRevision`, the approved :class:`ModeloDraft` and the :class:`TaxpayerProfile`.
     """
-    m360_solicitud = require_m360_solicitud_for_export(command, work_unit=work_unit, export_ports=export_ports)
+    m360_solicitud = require_m360_solicitud_for_export(
+        command, work_unit=work_unit, export_ports=export_ports, authority=operation
+    )
     accounts = resolve_export_accounts(
         command,
         work_unit=work_unit,
@@ -120,6 +122,7 @@ def resolve_export_render_inputs(
         schema_provider.get_snapshot(str(work_unit.modelo)).revision,
         {value.casilla_id: value.value for value in approved.values},
         disposition=resolved_result_disposition,
+        authority=operation,
     )
     require_instalment_election_admissible(
         command,

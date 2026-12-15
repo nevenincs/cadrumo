@@ -111,9 +111,9 @@ class _InMemoryObservationPersistence:
 class _InMemoryParser:
     """Receipt parser surface with no external-document implementation."""
 
-    def parse_justificante(self, body: bytes) -> Justificante:
+    def parse_justificante(self, body: bytes, *, operation: PinnedAuthorityOperation) -> Justificante:
         """Refuse receipt parsing because these tests do not supply receipt bytes."""
-        del body
+        del body, operation
         raise ValueError("test bundle has no justificante parser")
 
     def csv_from_source_url(self, source_url: str) -> str:

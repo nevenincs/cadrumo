@@ -504,6 +504,7 @@ def _filing_facts(
             filed=filed,
             own_accounts=_own_accounts(ports),
             amended=_is_amendment(head),
+            authority=operation,
         ),
         receipt=_receipt(unit, form, filed=filed, ports=ports, language=language),
     )

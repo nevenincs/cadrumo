@@ -72,9 +72,13 @@ def m303_demonstration_facts(snapshot: RegistrySnapshot) -> tuple[CalculationRev
         scope = M303RegimenSimplificadoScopeDecision(
             scope=m303_regime_composition_simplified_scope("general", authority=operation)
         )
-        regimen = resolve_m303_regimen_simplificado_snapshot(registry_snapshot=snapshot, scope_decision=scope)
+        regimen = resolve_m303_regimen_simplificado_snapshot(
+            registry_snapshot=snapshot, scope_decision=scope, authority=operation
+        )
         published = operation.snapshot("303", filing_year=snapshot.filing_year, period=str(snapshot.period))
-        if regimen != resolve_m303_regimen_simplificado_snapshot(registry_snapshot=published, scope_decision=scope):
+        if regimen != resolve_m303_regimen_simplificado_snapshot(
+            registry_snapshot=published, scope_decision=scope, authority=operation
+        ):
             raise ValueError("Modelo 303 demo backend and authored template use different tax authorities")
         rows = RegimenSimplificadoFilingRows(ejercicio=snapshot.filing_year, activities=())
         simplified = M303RegimenSimplificadoFilingEvidence(

@@ -136,6 +136,7 @@ def declaration_summary(
             head.casilla_values,
             declaration.period,
             redeme=redeme,
+            authority=operation,
         )
     except (CadrumoError, ValueError, LookupError) as exc:
         return DeclarationSummary(state=DeclarationSummaryState.UNREADABLE, technical_reason=str(exc))

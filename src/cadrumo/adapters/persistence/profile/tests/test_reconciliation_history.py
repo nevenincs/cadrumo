@@ -80,7 +80,7 @@ def _seed_work_unit(*, modelo: str, filing_year: int, period: str) -> str:
         # the receipt's modelo holds its printed total, a unit of another modelo mismatches on identity first.
         work_unit = WorkUnitCatalogueRepository().load().get(work_unit_id)
         assert work_unit is not None
-        receipt = parse_justificante(MODELO_111_FIXTURE)
+        receipt = parse_justificante(MODELO_111_FIXTURE, authority=operation)
         if modelo == receipt.modelo:
             persist_receipt_matching_revision(work_unit, receipt, operation=operation, clock=_WORK_UNIT_TIMESTAMP)
         else:

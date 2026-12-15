@@ -125,9 +125,9 @@ def _seed_work_unit(*, modelo: str = "130", filing_year: int = 2026, period: str
     )
 
 
-def _seed_calculated_work_unit() -> str:
+def _seed_calculated_work_unit(*, authority: PinnedAuthorityOperation) -> str:
     """Seed the receipt's work unit with a saved calculation its printed total compares equal with."""
-    receipt = parse_justificante(MODELO_111_FIXTURE)
+    receipt = parse_justificante(MODELO_111_FIXTURE, authority=authority)
     work_unit_id = _seed_work_unit(
         modelo=receipt.modelo,
         filing_year=int(receipt.period.filing_year),
@@ -372,7 +372,7 @@ def test_repeated_reconciliation_of_one_work_unit_records_every_run(
     Drives the production verb rather than the repository, so it gates the key
     as the write path actually composes it.
     """
-    work_unit_id = _seed_calculated_work_unit()
+    work_unit_id = _seed_calculated_work_unit(authority=operation)
 
     _reconcile(work_unit_id, operation=operation)
     _reconcile(work_unit_id, operation=operation)
@@ -399,7 +399,7 @@ def test_history_pages_newest_first_by_profile_and_by_work_unit_with_their_total
     them back, and adopting twice changes nothing.
     """
     BucketEventHistoryRepository().secure_object_repository.adopt_row_layout()
-    unit_a = _seed_calculated_work_unit()
+    unit_a = _seed_calculated_work_unit(authority=operation)
     unit_b = _seed_work_unit()
     for unit in (unit_a, unit_b, unit_a, unit_b, unit_a):
         _reconcile(unit, operation=operation)
@@ -457,7 +457,7 @@ def test_reconciliation_with_no_persisted_revision_still_persists_and_reads_back
     stored, which is why the key derives from none.
     """
     work_unit_id = _seed_work_unit(modelo="131", filing_year=2024, period="1T")
-    receipt = parse_justificante(MODELO_130_FIXTURE).model_copy(
+    receipt = parse_justificante(MODELO_130_FIXTURE, authority=operation).model_copy(
         update={
             "modelo": "131",
             "ejercicio": "2024",
@@ -563,7 +563,7 @@ def test_a_failed_write_in_the_batch_rolls_the_whole_batch_back(
     compare-and-swap guard against a key that already exists, which fails INSIDE
     that session; the event-catalogue write queued ahead of it must not survive.
     """
-    work_unit_id = _seed_calculated_work_unit()
+    work_unit_id = _seed_calculated_work_unit(authority=operation)
     _reconcile(work_unit_id, operation=operation)
 
     catalogue_repo = BucketEventHistoryRepository()

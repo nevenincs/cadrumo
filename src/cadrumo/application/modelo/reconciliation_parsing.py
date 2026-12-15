@@ -133,11 +133,11 @@ class FiledFicheroObservation(Protocol):
 class ReconciliationEvidenceParserPort(Protocol):
     """Inbound parsing capabilities required by reconciliation."""
 
-    def parse_justificante(self, source: Path) -> Justificante:
+    def parse_justificante(self, source: Path, *, operation: PinnedAuthorityOperation) -> Justificante:
         """Parse one local justificante PDF."""
         ...
 
-    def parse_justificante_bytes(self, source: bytes) -> Justificante:
+    def parse_justificante_bytes(self, source: bytes, *, operation: PinnedAuthorityOperation) -> Justificante:
         """Parse one in-memory justificante PDF."""
         ...
 

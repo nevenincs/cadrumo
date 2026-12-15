@@ -7,6 +7,7 @@ from typing import TypedDict
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.ids import RelationId
 from ...calculations.registry.m303_orden_resolution import resolve_m303_regimen_simplificado_snapshot
 from ...calculations.registry.m303_schema_vocabulary import m303_regime_composition_simplified_scope
@@ -54,7 +55,7 @@ class CommonRevisionIdArgs(TypedDict):
     casilla_values: dict[CasillaId, Decimal]
 
 
-def general_m303_filing_evidence(period: Period) -> M303FilingInstanceEvidence:
+def general_m303_filing_evidence(period: Period, *, authority: PinnedAuthorityOperation) -> M303FilingInstanceEvidence:
     scope = M303RegimenSimplificadoScopeDecision(
         scope=m303_regime_composition_simplified_scope("general", authority=PublishedGovernedFactSource()),
     )
@@ -65,6 +66,7 @@ def general_m303_filing_evidence(period: Period) -> M303FilingInstanceEvidence:
             period="1T",
         ),
         scope_decision=scope,
+        authority=authority,
     )
     record_design = snapshot.record_design
     record_design_epoch = record_design.record_design_epoch

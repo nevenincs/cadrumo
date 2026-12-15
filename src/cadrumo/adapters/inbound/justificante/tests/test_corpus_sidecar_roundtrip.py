@@ -46,6 +46,7 @@ from pydantic import TypeAdapter
 from .....core.aeat_csv import is_aeat_csv
 from .....core.directory_scan import scan_directory
 from .....core.period import Period, is_filing_period_token
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.justificante.schema import Justificante
 from .....tests.aeat_literal_fixtures import aeat_host
 from .....tests.inventory import FIXTURES_DIR
@@ -183,8 +184,9 @@ class TestCorpusSidecarRoundtrip:
         self,
         pdf_path: Path,
         ground_truth: _SidecarGroundTruth,
+        operation: PinnedAuthorityOperation,
     ) -> None:
-        record: Justificante = parse_committed_justificante_fixture(pdf_path)
+        record: Justificante = parse_committed_justificante_fixture(pdf_path, authority=operation)
 
         # --- mandatory fields derivable from every sidecar ---
 

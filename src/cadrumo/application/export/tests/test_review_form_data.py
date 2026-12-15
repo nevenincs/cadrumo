@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.bindings import CasillaObservation, CasillaObservationValueKind
 from ....domain.calculations.registry.schema_base import CasillaDataType
 from ....domain.modelos.calculation_revision import (
@@ -20,7 +21,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
 @pytest.mark.parametrize("saved_binding", [None, "-125.37"])
-def test_binding_context_preserves_saved_whole_scalar_or_unknown(form_source, saved_binding):
+def test_binding_context_preserves_saved_whole_scalar_or_unknown(
+    form_source, saved_binding, operation: PinnedAuthorityOperation
+):
     snapshot, _ = form_source
     snapshot, block, binding = snapshot_with_binding_context(snapshot, unused=True)
     overrides = {} if saved_binding is None else {binding.id: saved_binding}
@@ -45,12 +48,14 @@ def test_binding_context_preserves_saved_whole_scalar_or_unknown(form_source, sa
         created_at=datetime(2026, 10, 7, tzinfo=UTC),
         updated_at=datetime(2026, 10, 7, tzinfo=UTC),
     )
-    saved = capture_review_form(revision)
+    saved = capture_review_form(revision, authority=operation)
     assert saved is not None
     assert next(item.value for item in saved.contexts if item.id == block.id) == saved_binding
 
 
-def test_source_text_observation_is_retained_even_without_numeric_or_manual_map(form_source):
+def test_source_text_observation_is_retained_even_without_numeric_or_manual_map(
+    form_source, operation: PinnedAuthorityOperation
+):
     snapshot, _ = form_source
     first = snapshot.revision.casillas[0]
     snapshot = snapshot.model_copy(
@@ -94,7 +99,7 @@ def test_source_text_observation_is_retained_even_without_numeric_or_manual_map(
         created_at=datetime(2026, 10, 7, tzinfo=UTC),
         updated_at=datetime(2026, 10, 7, tzinfo=UTC),
     )
-    saved = capture_review_form(revision)
+    saved = capture_review_form(revision, authority=operation)
     assert saved is not None
     assert next(item.value for item in saved.scalars if item.id == first.id) == "28001"
     assert not revision.input_values_by_casilla_id and not revision.casilla_values

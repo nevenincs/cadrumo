@@ -15,6 +15,7 @@ from ...domain.buckets.event_repository import bucket_event_history_write
 from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.result_casillas import canonical_result_amount, result_disposition_casilla_ids
 from ...domain.deadlines.effective_close import decide_filing_timeliness
 from ...domain.justificante.protocols import JustificanteRepositoryProtocol
@@ -226,12 +227,13 @@ def _new_local_m303_settlement_snapshot(
     work_unit: WorkUnit,
     prepared_observation: PreparedFiledRevisionObservation,
     result_disposition: ResultDisposition | None,
+    authority: GovernedFactSource,
 ) -> IvaSettlementSnapshot | None:
     """Derive a new local M303 settlement snapshot from filing-time owners only."""
-    if work_unit.modelo != form_for_role("iva.periodic"):
+    if work_unit.modelo != form_for_role("iva.periodic", authority=authority):
         return None
     state = prepared_observation.iva_compensation_state
-    result_ids = result_disposition_casilla_ids(str(work_unit.modelo))
+    result_ids = result_disposition_casilla_ids(str(work_unit.modelo), authority=authority)
     if state is None or state.prior_pending_amount is None or state.applied_amount is None:
         raise M303FilingEvidenceError(
             precondition_failure=m303_filing_evidence_failure(
@@ -240,7 +242,7 @@ def _new_local_m303_settlement_snapshot(
             ),
         )
     result_values = _require_m303_settlement_result_values(target, work_unit, result_ids)
-    result_amount = canonical_result_amount(str(work_unit.modelo), result_values)
+    result_amount = canonical_result_amount(str(work_unit.modelo), result_values, authority=authority)
     if result_amount is None or result_disposition is None:
         raise M303FilingEvidenceError(
             precondition_failure=m303_filing_evidence_failure(
@@ -728,6 +730,7 @@ def _prepare_filed_observation_and_settlement(
         work_unit=work_unit,
         prepared_observation=prepared_observation,
         result_disposition=result_disposition,
+        authority=operation,
     )
     return prepared_observation, settlement
 
@@ -762,7 +765,9 @@ def persist_filed_revision(
     Takes ``target`` as a :class:`CalculationRevision`.
     """
     # Refuse missing disposition before any write in the transition.
-    require_filing_result_disposition(work_unit=work_unit, result_disposition=result_disposition)
+    require_filing_result_disposition(
+        work_unit=work_unit, result_disposition=result_disposition, authority=operation
+    )
     calculation_revision_id = target.calculation_revision_id
     (
         revisions,
@@ -842,7 +847,7 @@ def persist_filed_revision(
     )
 
     revisions_unit = calculation_repository.to_secure_object_write_unit(
-        revisions, expected_revision_id=revisions_revision_id
+        revisions, expected_revision_id=revisions_revision_id, operation=operation
     )
     extra_writes = (
         *revisions_unit.writes,

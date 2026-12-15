@@ -7,6 +7,7 @@ from uuid import UUID
 import pytest
 
 from .....core.external_constants import OutputLanguage
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....export.review_snapshot import ReviewSnapshot, ReviewSnapshotContent, ReviewSourceKind, seal_review_snapshot
 from ..records import SheetExportPlan, SheetReviewMetadata, TabName
 from ..review_workbook import build_review_workbook
@@ -15,13 +16,14 @@ from .review_fixture import review_snapshot
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
-def _render(snapshot: ReviewSnapshot) -> SheetExportPlan[SheetReviewMetadata]:
+def _render(snapshot: ReviewSnapshot, *, authority: PinnedAuthorityOperation) -> SheetExportPlan[SheetReviewMetadata]:
     return build_review_workbook(
         snapshot,
         publication_id=UUID(int=2),
         exported_at=datetime(2026, 10, 5, tzinfo=UTC),
         label=lambda key: key,
         language=OutputLanguage.ES,
+        authority=authority,
     )
 
 
@@ -38,7 +40,7 @@ def _row(plan: SheetExportPlan[SheetReviewMetadata], tab: TabName, row: int) -> 
     }
 
 
-def test_optional_uncaptured_facts_stay_distinct_from_zero_and_empty_text() -> None:
+def test_optional_uncaptured_facts_stay_distinct_from_zero_and_empty_text(operation: PinnedAuthorityOperation) -> None:
     snapshot = review_snapshot()
     original = snapshot.ledger_rows[0]
     ledger = type(original).model_validate(
@@ -47,7 +49,7 @@ def test_optional_uncaptured_facts_stay_distinct_from_zero_and_empty_text() -> N
     content = ReviewSnapshotContent.model_validate(
         {**snapshot.model_dump(exclude={"snapshot_digest"}), "ledger_rows": (ledger,)}
     )
-    plan = _render(seal_review_snapshot(content))
+    plan = _render(seal_review_snapshot(content), authority=operation)
     row = _row(plan, TabName.DETALLE, 5)
     assert row["value_date"] is None
     assert row["fx_rate"] is None
@@ -61,7 +63,7 @@ def test_optional_uncaptured_facts_stay_distinct_from_zero_and_empty_text() -> N
     )
 
 
-def test_ledger_details_say_tokens_in_words_and_carry_no_identifiers() -> None:
+def test_ledger_details_say_tokens_in_words_and_carry_no_identifiers(operation: PinnedAuthorityOperation) -> None:
     snapshot = review_snapshot()
     original = snapshot.ledger_rows[0]
     ledger = type(original).model_validate(
@@ -82,7 +84,7 @@ def test_ledger_details_say_tokens_in_words_and_carry_no_identifiers() -> None:
     content = ReviewSnapshotContent.model_validate(
         {**snapshot.model_dump(exclude={"snapshot_digest"}), "ledger_rows": (ledger,)}
     )
-    plan = _render(seal_review_snapshot(content))
+    plan = _render(seal_review_snapshot(content), authority=operation)
     row = _row(plan, TabName.DETALLE, 5)
     assert row["description"] == "=external text"
     assert row["direction"] == "value:direction:outflow"
@@ -99,23 +101,27 @@ def test_ledger_details_say_tokens_in_words_and_carry_no_identifiers() -> None:
     assert not plan.formula_cells
 
 
-def test_a_saved_decimal_is_the_saved_number_with_no_technical_text_beside_it() -> None:
-    plan = _render(review_snapshot(amount="1E+3"))
+def test_a_saved_decimal_is_the_saved_number_with_no_technical_text_beside_it(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    plan = _render(review_snapshot(amount="1E+3"), authority=operation)
     row = _row(plan, TabName.CALCULOS, 5)
     assert row["result_amount"] == Decimal("1E+3")
     assert "1E+3" not in row.values()
 
 
-def test_unreferenced_ledger_contribution_does_not_claim_result_support() -> None:
+def test_unreferenced_ledger_contribution_does_not_claim_result_support(operation: PinnedAuthorityOperation) -> None:
     snapshot = review_snapshot(ledger_only=True)
-    plan = _render(snapshot)
+    plan = _render(snapshot, authority=operation)
     assert _row(plan, TabName.DETALLE, 5)["results"] == "unattributed"
     assert _row(plan, TabName.PROVENANCE, 5)["results"] == "unattributed"
     assert TabName.CALCULOS not in plan.tabs
 
 
-def test_movement_names_the_casillas_it_feeds_and_documents_name_their_movement() -> None:
-    plan = _render(review_snapshot())
+def test_movement_names_the_casillas_it_feeds_and_documents_name_their_movement(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    plan = _render(review_snapshot(), authority=operation)
     assert _row(plan, TabName.DETALLE, 5)["results"] == "casilla 29"
     source = _row(plan, TabName.PROVENANCE, 5)
     assert source["results"] == "casilla 29"
@@ -127,7 +133,9 @@ def test_movement_names_the_casillas_it_feeds_and_documents_name_their_movement(
     assert inventory["availability"] == "evidence_missing"
 
 
-def test_linked_invoice_is_named_by_number_and_counterparty_or_said_to_have_none() -> None:
+def test_linked_invoice_is_named_by_number_and_counterparty_or_said_to_have_none(
+    operation: PinnedAuthorityOperation,
+) -> None:
     snapshot = review_snapshot()
     original = snapshot.ledger_rows[0]
     ledger = type(original).model_validate({**original.model_dump(), "invoice_id": "invoice-1"})
@@ -142,13 +150,16 @@ def test_linked_invoice_is_named_by_number_and_counterparty_or_said_to_have_none
         label=lambda key: key,
         language=OutputLanguage.ES,
         invoice_names={"invoice-1": "F-12 · Proveedora SL · 2026-01-10"},
+        authority=operation,
     )
     assert _row(named, TabName.DETALLE, 5)["linked_invoice"] == "F-12 · Proveedora SL · 2026-01-10"
-    assert _row(_render(sealed), TabName.DETALLE, 5)["linked_invoice"] == "linked_invoice_unnamed"
+    assert _row(_render(sealed, authority=operation), TabName.DETALLE, 5)["linked_invoice"] == "linked_invoice_unnamed"
 
 
 @pytest.mark.parametrize("kind", (ReviewSourceKind.MANUAL_INPUT, ReviewSourceKind.ADJUSTMENT, ReviewSourceKind.INVOICE))
-def test_non_ledger_sources_say_their_kind_and_keep_the_saved_value(kind: ReviewSourceKind) -> None:
+def test_non_ledger_sources_say_their_kind_and_keep_the_saved_value(
+    kind: ReviewSourceKind, operation: PinnedAuthorityOperation
+) -> None:
     snapshot = review_snapshot()
     original = snapshot.contributions[0]
     contribution = type(original).model_validate(
@@ -157,7 +168,7 @@ def test_non_ledger_sources_say_their_kind_and_keep_the_saved_value(kind: Review
     content = ReviewSnapshotContent.model_validate(
         {**snapshot.model_dump(exclude={"snapshot_digest"}), "contributions": (contribution,)}
     )
-    plan = _render(seal_review_snapshot(content))
+    plan = _render(seal_review_snapshot(content), authority=operation)
     source = _row(plan, TabName.PROVENANCE, 5)
     assert source["source_kind"] == "source_kind_" + kind.value
     assert source["movement"] == "not_ledger_source"
@@ -168,9 +179,9 @@ def test_non_ledger_sources_say_their_kind_and_keep_the_saved_value(kind: Review
     assert not any("captured-non-ledger" in str(cell.value) for cell in plan.value_cells)
 
 
-def test_empty_sections_disclose_empty_snapshot_without_dummy_data_rows() -> None:
+def test_empty_sections_disclose_empty_snapshot_without_dummy_data_rows(operation: PinnedAuthorityOperation) -> None:
     original = review_snapshot(ledger_only=True)
-    plan = _render(seal_review_snapshot(ReviewSnapshotContent(selection=original.selection)))
+    plan = _render(seal_review_snapshot(ReviewSnapshotContent(selection=original.selection)), authority=operation)
     for tab in (TabName.DETALLE, TabName.PROVENANCE, TabName.EVIDENCIA):
         notice = next(cell.value for cell in plan.value_cells if cell.address.tab is tab and cell.address.row == 2)
         assert isinstance(notice, str) and "no_captured_rows" in notice
@@ -178,7 +189,7 @@ def test_empty_sections_disclose_empty_snapshot_without_dummy_data_rows() -> Non
     assert _row(plan, TabName.ENTRADAS, 5)["finding"] is None
 
 
-def test_dense_output_refuses_instead_of_dropping_captured_rows() -> None:
+def test_dense_output_refuses_instead_of_dropping_captured_rows(operation: PinnedAuthorityOperation) -> None:
     snapshot = review_snapshot(ledger_only=True)
     original = snapshot.ledger_rows[0]
     rows = tuple(
@@ -186,4 +197,4 @@ def test_dense_output_refuses_instead_of_dropping_captured_rows() -> None:
     )
     content = ReviewSnapshotContent(selection=snapshot.selection, ledger_rows=rows)
     with pytest.raises(ValueError, match="output limits"):
-        _render(seal_review_snapshot(content))
+        _render(seal_review_snapshot(content), authority=operation)

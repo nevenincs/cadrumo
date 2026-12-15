@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Protocol
 
 from ...core.errors.hierarchy import CadrumoError, TerminalPreconditionErrorMixin
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.result_casillas import (
     result_disposition_casilla_ids,
     settlement_casilla_role,
@@ -157,7 +158,9 @@ class DeclarationResultCasillas:
     by_declared_type: bool
 
 
-def declaration_result_casillas(modelo: str, revision: SettlementRevisionV1) -> DeclarationResultCasillas | None:
+def declaration_result_casillas(
+    modelo: str, revision: SettlementRevisionV1, *, authority: GovernedFactSource
+) -> DeclarationResultCasillas | None:
     """Return the casillas holding ``revision``'s result, or ``None`` when it names none.
 
     The result boxes the modelo's "tipo de declaración" rule reads come first,
@@ -169,7 +172,11 @@ def declaration_result_casillas(modelo: str, revision: SettlementRevisionV1) -> 
             registry's role and two casillas claim it.
     """
     defined = {casilla.id for casilla in revision.casillas}
-    declared = tuple(casilla_id for casilla_id in result_disposition_casilla_ids(modelo) or () if casilla_id in defined)
+    declared = tuple(
+        casilla_id
+        for casilla_id in result_disposition_casilla_ids(modelo, authority=authority) or ()
+        if casilla_id in defined
+    )
     if declared:
         return DeclarationResultCasillas(casilla_ids=declared, by_declared_type=True)
     role = declaration_result_casilla_id(revision)
@@ -196,7 +203,9 @@ def _computed_settlement_casilla(role: str, revision: ModeloRevision) -> Casilla
     return settling[0] if settling else None
 
 
-def declaration_settlement_casilla_id(modelo: str, revision: ModeloRevision) -> CasillaId | None:
+def declaration_settlement_casilla_id(
+    modelo: str, revision: ModeloRevision, *, authority: GovernedFactSource
+) -> CasillaId | None:
     """Return the casilla whose value ``revision`` pays or refunds, or ``None`` when it names none.
 
     A modelo whose record states its amount to pay or refund apart from its
@@ -213,16 +222,22 @@ def declaration_settlement_casilla_id(modelo: str, revision: ModeloRevision) -> 
 
     ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
     """
-    role = settlement_casilla_role(modelo)
+    role = settlement_casilla_role(modelo, authority=authority)
     computed = None if role is None else _computed_settlement_casilla(role, revision)
     if computed is not None:
         return computed
     defined = {casilla.id for casilla in revision.casillas}
-    declared = [casilla_id for casilla_id in result_disposition_casilla_ids(modelo) or () if casilla_id in defined]
+    declared = [
+        casilla_id
+        for casilla_id in result_disposition_casilla_ids(modelo, authority=authority) or ()
+        if casilla_id in defined
+    ]
     return declared[0] if len(declared) == 1 else None
 
 
-def declaration_settlement_remainder_casilla_ids(modelo: str, revision: ModeloRevision) -> tuple[CasillaId, ...]:
+def declaration_settlement_remainder_casilla_ids(
+    modelo: str, revision: ModeloRevision, *, authority: GovernedFactSource
+) -> tuple[CasillaId, ...]:
     """Return the boxes that must hold no part of the result for the result to be the amount settled.
 
     Non-empty only when ``revision`` computes no box of the settlement role, so
@@ -239,11 +254,15 @@ def declaration_settlement_remainder_casilla_ids(modelo: str, revision: ModeloRe
 
     ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
     """
-    role = settlement_casilla_role(modelo)
+    role = settlement_casilla_role(modelo, authority=authority)
     if role is not None and _computed_settlement_casilla(role, revision) is not None:
         return ()
     defined = {casilla.id for casilla in revision.casillas}
-    return tuple(casilla_id for casilla_id in settlement_remainder_casilla_ids(modelo) if casilla_id in defined)
+    return tuple(
+        casilla_id
+        for casilla_id in settlement_remainder_casilla_ids(modelo, authority=authority)
+        if casilla_id in defined
+    )
 
 
 __all__ = [

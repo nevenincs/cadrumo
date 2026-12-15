@@ -18,6 +18,7 @@ from cadrumo.domain.calculations.registry.schema_form_layouts import (
 from cadrumo.domain.calculations.registry.schema_formula import FormulaExpression
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..engine import build_export_plan
 from ..errors import CalcSheetsEngineError
 from ..form_workbook import add_form_workbook
@@ -126,7 +127,9 @@ def test_unused_row_predicate_observes_every_member_including_nonformula_fields(
 
 
 @pytest.mark.parametrize("occupied", [False, True])
-def test_source_membership_reaches_formula_and_human_form_guards(row_source, occupied):
+def test_source_membership_reaches_formula_and_human_form_guards(
+    row_source, occupied, operation: PinnedAuthorityOperation
+):
     snapshot, evidence, formula = row_source
     evidence = evidence.model_copy(update={"rows": (evidence.rows[0].model_copy(update={"occupied": occupied}),)})
     plan = build_export_plan(snapshot, closed_record_row_sets=(evidence,))
@@ -140,7 +143,7 @@ def test_source_membership_reaches_formula_and_human_form_guards(row_source, occ
     else:
         for binding in evidence.rows[0].binding_ids:
             assert layout.address_for_binding(binding).qualified() in compiled.formula
-    rendered = add_form_workbook(plan, snapshot)
+    rendered = add_form_workbook(plan, snapshot, authority=operation)
     visible = next(
         cell
         for cell in rendered.formula_cells

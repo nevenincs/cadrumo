@@ -38,7 +38,6 @@ from .....core.period import Period
 from .....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .....domain.calculations.registry.bindings import CasillaObservation
-from .....domain.calculations.registry.facts.resolution import GovernedFactQuery, ResolvedGovernedFact
 from .....domain.calculations.registry.formula_runtime import RegistryCalculationUnresolvedOutcome
 from .....domain.calculations.registry.formula_runtime_ops import RegistryUnresolvedOutcomeReason
 from .....domain.calculations.registry.governed_fact_scope import validating_governed_facts
@@ -46,7 +45,7 @@ from .....domain.calculations.registry.m303_orden_resolution import resolve_m303
 from .....domain.calculations.registry.m303_schema_vocabulary import (
     m303_regime_composition_simplified_scope,
 )
-from .....domain.calculations.registry.schema_references import TemporalSupportEnvelope
+from .....domain.calculations.registry.tests.distinct_generation import distinct_generation_operation
 from .....domain.filing_evidence import FilingEvidenceReference
 from .....domain.iva.regimen_simplificado_rows import (
     M303RegimenSimplificadoScopeDecision,
@@ -132,6 +131,7 @@ def _filing_instance_evidence() -> FilingInstanceEvidence:
         snapshot = resolve_m303_regimen_simplificado_snapshot(
             registry_snapshot=operation.snapshot("303", filing_year=2026, period="1T"),
             scope_decision=scope,
+            authority=operation,
         )
         return FilingInstanceEvidence(
             m303=M303FilingInstanceEvidence(
@@ -273,7 +273,7 @@ def test_calculation_revision_catalogue_survives_encrypted_storage_roundtrip(
         _seed_parent_work_unit(profile)
         repo = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID)
         original = _populated_catalogue()
-        repo.save(original)
+        repo.save(original, operation=operation)
         loaded = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=operation)
 
     assert loaded == original
@@ -369,7 +369,7 @@ def test_a_persisted_tier_divergence_survives_encrypted_storage_with_every_tier_
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         _seed_parent_work_unit(profile)
-        CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).save(original)
+        CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).save(original, operation=operation)
         loaded = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=operation)
         record = profile.repository.load(
             MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.namespace,
@@ -413,7 +413,7 @@ def test_saved_rendering_snapshot_survives_encrypted_calculation_readback(
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         _seed_parent_work_unit(profile)
         repo = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID)
-        repo.save(original)
+        repo.save(original, operation=operation)
         reader = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID)
         loaded = reader.load_revisioned(operation=operation)[0] if revisioned else reader.load(operation=operation)
 
@@ -471,7 +471,7 @@ def test_a_warm_read_refuses_altered_embedded_rendering_bytes(tmp_path: Path, ta
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         _seed_parent_work_unit(profile)
         repo = CalculationRevisionCatalogueRepository(objects=profile.repository)
-        repo.save(_populated_catalogue(rendering_snapshot=rendering))
+        repo.save(_populated_catalogue(rendering_snapshot=rendering), operation=operation)
         _rewrite_stored_catalogue(profile, lambda stored: _embed_rendering(stored, rendering))
         with validating_governed_facts(operation):
             warm, _revision_id = repo.load_revisioned(operation=operation)
@@ -503,7 +503,7 @@ def test_a_warm_read_refuses_an_altered_rendering_reference(tmp_path: Path, tamp
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         _seed_parent_work_unit(profile)
         repo = CalculationRevisionCatalogueRepository(objects=profile.repository)
-        repo.save(_populated_catalogue(rendering_snapshot=rendering))
+        repo.save(_populated_catalogue(rendering_snapshot=rendering), operation=operation)
         with validating_governed_facts(operation):
             warm, _revision_id = repo.load_revisioned(operation=operation)
             assert repo.load_revisioned(operation=operation)[0] == warm
@@ -521,39 +521,31 @@ def test_a_warm_read_refuses_an_altered_rendering_reference(tmp_path: Path, tamp
     assert refused.value.context == {"reason": reason}
 
 
-class _RefusingFacts:
-    """A later generation in which the governed facts behind a saved snapshot no longer resolve; form routing still does."""
-
-    def __init__(self, operation: PinnedAuthorityOperation) -> None:
-        self._operation = operation
-
-    def resolve_governed_fact(self, query: GovernedFactQuery) -> ResolvedGovernedFact:
-        if query.fact_id == "modelo-role-routing":
-            return self._operation.resolve_governed_fact(query)
-        raise ValueError("this generation does not declare the fact")
-
-    def supported_filing_years(self) -> TemporalSupportEnvelope:
-        return self._operation.supported_filing_years()
-
-
-def test_a_read_warmed_under_one_generation_is_validated_again_under_another(tmp_path: Path) -> None:
+def test_a_read_warmed_under_one_operation_is_validated_again_only_under_another(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     operation = published_authority_operation()
+    distinct = distinct_generation_operation(operation)
     snapshot = operation.snapshot("303", filing_year=2026, period="1T")
     rendering = CalculationRenderingSnapshot.capture(snapshot, authority_generation=operation.pin().logical_generation)
+    original = _populated_catalogue(rendering_snapshot=rendering)
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         _seed_parent_work_unit(profile)
         repo = CalculationRevisionCatalogueRepository(objects=profile.repository)
-        repo.save(_populated_catalogue(rendering_snapshot=rendering))
-        with validating_governed_facts(operation):
-            repo.load_revisioned(operation=operation)
+        repo.save(original, operation=operation)
+        validated = _count_validations(monkeypatch)
 
-        with (
-            validating_governed_facts(_RefusingFacts(operation)),
-            pytest.raises(CalculationRevisionPersistenceError) as refused,
-        ):
-            repo.load_revisioned(operation=operation)
+        warmed, _revision_id = repo.load_revisioned(operation=operation)
+        reused, _revision_id = repo.load_revisioned(operation=operation)
+        assert len(validated) == 1, "the same operation instance reuses the validation it warmed"
 
-    assert refused.value.context == {"reason": "invalid_payload"}
+        other, _revision_id = repo.load_revisioned(operation=distinct)
+        assert len(validated) == 2, "another operation validates the stored bytes again"
+
+        repo.load_revisioned(operation=distinct)
+        assert len(validated) == 2, "the operation that revalidated is reused in turn"
+
+    assert warmed == reused == other == original
 
 
 def test_guarded_reads_join_each_fresh_parent_catalogue_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -562,7 +554,7 @@ def test_guarded_reads_join_each_fresh_parent_catalogue_once(tmp_path: Path, mon
         _seed_parent_work_unit(profile)
         repo = CalculationRevisionCatalogueRepository(objects=profile.repository)
         original = _populated_catalogue()
-        repo.save(original)
+        repo.save(original, operation=operation)
         parent_reads: list[WorkUnitCatalogue] = []
         original_load = WorkUnitCatalogueRepository.load
 
@@ -612,9 +604,11 @@ def test_guarded_read_observes_another_repository_replacing_the_catalogue(tmp_pa
         _seed_parent_work_unit(profile)
         repo = CalculationRevisionCatalogueRepository(objects=profile.repository)
         original = _populated_catalogue()
-        repo.save(original)
+        repo.save(original, operation=operation)
         first, first_revision_id = repo.load_revisioned(operation=operation)
-        CalculationRevisionCatalogueRepository(objects=profile.repository).save(CalculationRevisionCatalogue())
+        CalculationRevisionCatalogueRepository(objects=profile.repository).save(
+            CalculationRevisionCatalogue(), operation=operation
+        )
         second, second_revision_id = repo.load_revisioned(operation=operation)
 
     assert first == original
@@ -649,7 +643,7 @@ def test_an_unchanged_row_is_decoded_once_per_session_for_every_action_that_read
     original = _populated_catalogue(rendering_snapshot=rendering)
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         _seed_parent_work_unit(profile)
-        CalculationRevisionCatalogueRepository(objects=profile.repository).save(original)
+        CalculationRevisionCatalogueRepository(objects=profile.repository).save(original, operation=operation)
         repo = CalculationRevisionCatalogueRepository(objects=profile.repository)
         validated = _count_validations(monkeypatch)
         with validating_governed_facts(operation):
@@ -673,12 +667,12 @@ def test_a_write_between_two_actions_is_read_by_the_later_action(
     replacement = _populated_catalogue(source_issues=(_tier_divergence_issue(),))
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         _seed_parent_work_unit(profile)
-        CalculationRevisionCatalogueRepository(objects=profile.repository).save(original)
+        CalculationRevisionCatalogueRepository(objects=profile.repository).save(original, operation=operation)
         validated = _count_validations(monkeypatch)
         submitted, submitted_revision_id = CalculationRevisionCatalogueRepository(
             objects=profile.repository
         ).load_revisioned(operation=operation)
-        CalculationRevisionCatalogueRepository(objects=profile.repository).save(replacement)
+        CalculationRevisionCatalogueRepository(objects=profile.repository).save(replacement, operation=operation)
         seen, seen_revision_id = CalculationRevisionCatalogueRepository(objects=profile.repository).load_revisioned(
             operation=operation
         )
@@ -698,7 +692,7 @@ def test_a_closed_session_never_serves_its_decoded_catalogue_to_the_next_session
     for opened in ("first", "second"):
         with isolated_runtime_profile(tmp_path=tmp_path / opened, bucket_id=_BUCKET_ID) as profile:
             _seed_parent_work_unit(profile)
-            CalculationRevisionCatalogueRepository(objects=profile.repository).save(original)
+            CalculationRevisionCatalogueRepository(objects=profile.repository).save(original, operation=operation)
             loaded, _revision_id = CalculationRevisionCatalogueRepository(objects=profile.repository).load_revisioned(
                 operation=operation
             )
@@ -717,12 +711,12 @@ def test_a_saved_row_or_another_madrid_day_decodes_the_stored_bytes_again(
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         _seed_parent_work_unit(profile)
         repo = CalculationRevisionCatalogueRepository(objects=profile.repository)
-        repo.save(original)
+        repo.save(original, operation=operation)
         validated = _count_validations(monkeypatch)
         _warm, warm_revision_id = repo.load_revisioned(operation=operation)
 
         replacement = _populated_catalogue(source_issues=(_tier_divergence_issue(),))
-        CalculationRevisionCatalogueRepository(objects=profile.repository).save(replacement)
+        CalculationRevisionCatalogueRepository(objects=profile.repository).save(replacement, operation=operation)
         replaced, replaced_revision_id = repo.load_revisioned(operation=operation)
         assert len(validated) == 2
         assert replaced == replacement
@@ -801,8 +795,8 @@ def test_changed_filing_evidence_persists_as_a_distinct_revision_without_replaci
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         _seed_parent_work_unit(profile)
         repo = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID)
-        repo.save(original_catalogue)
-        repo.save(two_revisions)
+        repo.save(original_catalogue, operation=operation)
+        repo.save(two_revisions, operation=operation)
         loaded = repo.load(operation=operation)
 
     assert changed.calculation_revision_id != original.calculation_revision_id
@@ -818,7 +812,8 @@ def _persisted_revision_envelope(
 ) -> tuple[SecureObjectRecord, dict[str, Any], dict[str, Any]]:
     """Save the populated catalogue and return its stored record, JSON envelope and one revision."""
     _seed_parent_work_unit(profile)
-    CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).save(_populated_catalogue())
+    with bundled_indexed_authority().operation() as operation:
+        CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).save(_populated_catalogue(), operation=operation)
     record = profile.repository.load(
         MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.namespace,
         MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.require_default_object_key(),
@@ -1077,7 +1072,7 @@ def test_calculation_revision_refuses_ambiguous_lifecycle_instants_at_encrypted_
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         _seed_parent_work_unit(profile)
         repo = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID)
-        repo.save(_populated_catalogue())
+        repo.save(_populated_catalogue(), operation=operation)
 
         record = profile.repository.load(
             MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.namespace,

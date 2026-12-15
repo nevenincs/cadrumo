@@ -27,6 +27,7 @@ from cadrumo.domain.calculations.registry.tests.published_authority import publi
 
 from .....core.external_constants import OutputLanguage
 from .....core.i18n.render import tr
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..engine import build_export_plan
 from ..errors import CalcSheetsEngineError
 from ..export_tables import export_identity_stamps
@@ -89,7 +90,9 @@ def form_source():
 
 
 @pytest.mark.parametrize("periods,visible", [(("4T", "12"), True), (("1T", "2T"), False)])
-def test_period_restricted_pages_follow_the_selected_frame(form_source, periods, visible):
+def test_period_restricted_pages_follow_the_selected_frame(
+    form_source, periods, visible, operation: PinnedAuthorityOperation
+):
     snapshot, _ = form_source
     layout = snapshot.revision.form_layouts[0]
     page = layout.pages[0].model_copy(
@@ -99,7 +102,7 @@ def test_period_restricted_pages_follow_the_selected_frame(form_source, periods,
     snapshot = snapshot.model_copy(
         update={"revision": snapshot.revision.model_copy(update={"form_layouts": (layout,)})}
     )
-    result = add_form_workbook(build_export_plan(snapshot), snapshot)
+    result = add_form_workbook(build_export_plan(snapshot), snapshot, authority=operation)
     form_cells = [cell for cell in result.formula_cells if cell.address.tab is TabName.FORM]
     assert bool(form_cells) is visible
 
@@ -108,7 +111,9 @@ def test_period_restricted_pages_follow_the_selected_frame(form_source, periods,
     ("kind", "expected"),
     [("money", '#,##0.00" €"'), ("integer", "#,##0"), ("decimal", "#,##0.############"), ("ratio", "0.00####")],
 )
-def test_form_and_support_inputs_share_declared_numeric_semantics(form_source, kind, expected):
+def test_form_and_support_inputs_share_declared_numeric_semantics(
+    form_source, kind, expected, operation: PinnedAuthorityOperation
+):
     snapshot, _ = form_source
     first = next(c for c in snapshot.revision.casillas if c.input_kind.value == "manual" and c.number.isdigit())
     revision = snapshot.revision.model_copy(
@@ -120,7 +125,7 @@ def test_form_and_support_inputs_share_declared_numeric_semantics(form_source, k
         }
     )
     snapshot = snapshot.model_copy(update={"revision": revision})
-    rendered = add_form_workbook(build_export_plan(snapshot), snapshot)
+    rendered = add_form_workbook(build_export_plan(snapshot), snapshot, authority=operation)
     source = next(c for c in rendered.value_cells if c.casilla_id == first.id)
     form = next(c for c in rendered.formula_cells if c.address.tab is TabName.FORM and c.casilla_id == first.id)
     formats = {f.address: f.pattern for f in rendered.number_formats}
@@ -138,9 +143,9 @@ def test_form_and_support_inputs_share_declared_numeric_semantics(form_source, k
     assert any(s.role is StyleRole.FORM_SECTION and s.boxed for s in rendered.styled_ranges)
 
 
-def test_blank_inputs_remain_live_without_becoming_zero(form_source):
+def test_blank_inputs_remain_live_without_becoming_zero(form_source, operation: PinnedAuthorityOperation):
     snapshot, plan = form_source
-    rendered = add_form_workbook(plan, snapshot)
+    rendered = add_form_workbook(plan, snapshot, authority=operation)
     assert rendered.tabs[0] is TabName.FORM
     source = next(c for c in plan.value_cells if c.casilla_id and c.value is None)
     projected = next(
@@ -185,12 +190,14 @@ def _with_transport_control(snapshot):
     )
 
 
-def test_transport_exclusion_preserves_financial_cells_and_does_not_mutate_source(form_source):
+def test_transport_exclusion_preserves_financial_cells_and_does_not_mutate_source(
+    form_source, operation: PinnedAuthorityOperation
+):
     snapshot, _ = form_source
     snapshot = _with_transport_control(snapshot)
     plan = build_export_plan(snapshot)
     assert any(c.casilla_id == "file-control" for c in plan.value_cells)
-    rendered = add_form_workbook(plan, snapshot)
+    rendered = add_form_workbook(plan, snapshot, authority=operation)
     assert not any(c.casilla_id == "file-control" for c in (*rendered.value_cells, *rendered.formula_cells))
     assert any(c.id == "file-control" for c in snapshot.revision.casillas)
     assert [c for c in rendered.value_cells if c.role == "operator_input"] == [
@@ -242,7 +249,9 @@ def test_transport_exclusion_refuses_additional_sheet_formula(form_source, refer
         human_workbook(plan, snapshot)
 
 
-def test_human_surfaces_remove_machine_identity_preserving_financial_dependencies(form_source):
+def test_human_surfaces_remove_machine_identity_preserving_financial_dependencies(
+    form_source, operation: PinnedAuthorityOperation
+):
     snapshot, plan = form_source
     plan = plan.model_copy(
         update={
@@ -252,7 +261,7 @@ def test_human_surfaces_remove_machine_identity_preserving_financial_dependencie
             )
         }
     )
-    rendered = add_form_workbook(plan, snapshot)
+    rendered = add_form_workbook(plan, snapshot, authority=operation)
     text = "\n".join(str(value) for block in plan_value_blocks(rendered) for value in block.values)
     assert plan.metadata.registry_sha not in text
     assert "Registry SHA" not in text
@@ -269,14 +278,14 @@ def test_human_surfaces_remove_machine_identity_preserving_financial_dependencie
     assert all(plan.metadata.registry_sha not in region.description for region in rendered.protected_ranges)
 
 
-def test_unresolved_technical_note_is_refused(form_source):
+def test_unresolved_technical_note_is_refused(form_source, operation: PinnedAuthorityOperation):
     snapshot, plan = form_source
     source = next(c for c in plan.value_cells if c.role == "operator_input")
     cells = tuple(
         c.model_copy(update={"note": plan.metadata.registry_sha}) if c == source else c for c in plan.value_cells
     )
     with pytest.raises(CalcSheetsEngineError, match="technical presentation"):
-        add_form_workbook(plan.model_copy(update={"value_cells": cells}), snapshot)
+        add_form_workbook(plan.model_copy(update={"value_cells": cells}), snapshot, authority=operation)
 
 
 def test_human_presentation_refuses_a_different_authority(form_source):
@@ -286,7 +295,7 @@ def test_human_presentation_refuses_a_different_authority(form_source):
         human_workbook(plan, changed)
 
 
-def test_manual_evidence_keeps_meaning_and_explanation(form_source):
+def test_manual_evidence_keeps_meaning_and_explanation(form_source, operation: PinnedAuthorityOperation):
     snapshot, plan = form_source
     casilla = snapshot.revision.casillas[0]
     evidence = SheetEvidenceFacet(
@@ -301,7 +310,7 @@ def test_manual_evidence_keeps_meaning_and_explanation(form_source):
             ),
         )
     )
-    rendered = add_form_workbook(plan.model_copy(update={"evidence": evidence}), snapshot)
+    rendered = add_form_workbook(plan.model_copy(update={"evidence": evidence}), snapshot, authority=operation)
     values = [value for block in plan_value_blocks(rendered) for value in block.values]
     assert Decimal("125.50") in values
     assert any(
@@ -323,7 +332,7 @@ def test_manual_evidence_keeps_meaning_and_explanation(form_source):
         assert (region.start_row, region.end_row, region.end_column) == (1, last_reference_row, 3)
 
 
-def test_unlabelled_row_input_is_refused_instead_of_renamed(form_source):
+def test_unlabelled_row_input_is_refused_instead_of_renamed(form_source, operation: PinnedAuthorityOperation):
     snapshot, plan = form_source
     casilla = snapshot.revision.casillas[0]
     row_set = SheetRowSet(
@@ -343,10 +352,10 @@ def test_unlabelled_row_input_is_refused_instead_of_renamed(form_source):
         source_refs=tuple(casilla.source_refs),
     )
     with pytest.raises(CalcSheetsEngineError, match="authored label"):
-        add_form_workbook(plan.model_copy(update={"row_sets": (row_set,)}), snapshot)
+        add_form_workbook(plan.model_copy(update={"row_sets": (row_set,)}), snapshot, authority=operation)
 
 
-def test_declared_binding_field_has_a_live_source_reference(form_source):
+def test_declared_binding_field_has_a_live_source_reference(form_source, operation: PinnedAuthorityOperation):
     snapshot, plan = form_source
     binding_ids = {binding.id for binding in snapshot.revision.bindings}
     source = next(
@@ -364,7 +373,7 @@ def test_declared_binding_field_has_a_live_source_reference(form_source):
     snapshot = snapshot.model_copy(
         update={"revision": snapshot.revision.model_copy(update={"form_layouts": (layout,)})}
     )
-    rendered = add_form_workbook(build_export_plan(snapshot), snapshot)
+    rendered = add_form_workbook(build_export_plan(snapshot), snapshot, authority=operation)
     reference = SheetCellAddress.at(TabName.ENTRADAS, source.address.row, 4).qualified()
     assert any(cell.casilla_id is None and reference in cell.formula for cell in rendered.formula_cells)
 
@@ -413,11 +422,13 @@ def _grid_snapshot(snapshot, width, *, binding_id=None, missing_heading=False):
 
 
 @pytest.mark.parametrize("width", (4, 7))
-def test_wide_grid_keeps_all_columns_on_one_row_and_expands_canvas(form_source, width):
+def test_wide_grid_keeps_all_columns_on_one_row_and_expands_canvas(
+    form_source, width, operation: PinnedAuthorityOperation
+):
     snapshot, _ = form_source
     snapshot = _grid_snapshot(snapshot, width)
     source = build_export_plan(snapshot)
-    rendered = add_form_workbook(source, snapshot)
+    rendered = add_form_workbook(source, snapshot, authority=operation)
     ids = {casilla.id for casilla in snapshot.revision.casillas[:width]}
     cells = [cell for cell in rendered.formula_cells if cell.address.tab is TabName.FORM and cell.casilla_id in ids]
     assert len(cells) == width
@@ -441,10 +452,10 @@ def test_wide_grid_keeps_all_columns_on_one_row_and_expands_canvas(form_source, 
 
 
 @pytest.mark.parametrize("width", (2, 3))
-def test_compact_grids_reserve_readable_amount_columns(form_source, width):
+def test_compact_grids_reserve_readable_amount_columns(form_source, width, operation: PinnedAuthorityOperation):
     snapshot, _ = form_source
     snapshot = _grid_snapshot(snapshot, width)
-    rendered = add_form_workbook(build_export_plan(snapshot), snapshot)
+    rendered = add_form_workbook(build_export_plan(snapshot), snapshot, authority=operation)
     widths = {item.column: item.width for item in rendered.column_widths if item.tab is TabName.FORM}
     ids = {casilla.id for casilla in snapshot.revision.casillas[:width]}
     amounts = [cell for cell in rendered.formula_cells if cell.address.tab is TabName.FORM and cell.casilla_id in ids]
@@ -453,7 +464,9 @@ def test_compact_grids_reserve_readable_amount_columns(form_source, width):
 
 
 @pytest.mark.parametrize("heading", (None, "Página 2 bis", "Datos del representante"))
-def test_page_titles_preserve_authored_heading_without_inventing_a_second_number(form_source, heading):
+def test_page_titles_preserve_authored_heading_without_inventing_a_second_number(
+    form_source, heading, operation: PinnedAuthorityOperation
+):
     snapshot, _ = form_source
     layout = snapshot.revision.form_layouts[0]
     page = layout.pages[0].model_copy(update={"official_heading": heading})
@@ -461,7 +474,7 @@ def test_page_titles_preserve_authored_heading_without_inventing_a_second_number
     snapshot = snapshot.model_copy(
         update={"revision": snapshot.revision.model_copy(update={"form_layouts": (layout,)})}
     )
-    rendered = add_form_workbook(build_export_plan(snapshot), snapshot)
+    rendered = add_form_workbook(build_export_plan(snapshot), snapshot, authority=operation)
     titles = {
         (style.start_row, style.start_column)
         for style in rendered.styled_ranges
@@ -475,9 +488,11 @@ def test_page_titles_preserve_authored_heading_without_inventing_a_second_number
     assert text[1] == (heading or "Página 1")
 
 
-def test_supporting_calculations_guard_missing_inputs_without_changing_arithmetic(form_source):
+def test_supporting_calculations_guard_missing_inputs_without_changing_arithmetic(
+    form_source, operation: PinnedAuthorityOperation
+):
     snapshot, plan = form_source
-    rendered = add_form_workbook(plan, snapshot)
+    rendered = add_form_workbook(plan, snapshot, authority=operation)
     original = next(cell for cell in plan.formula_cells if cell.casilla_id == "03")
     projected = next(cell for cell in rendered.formula_cells if cell.address == original.address)
     inputs = {
@@ -499,7 +514,9 @@ def test_supporting_calculations_guard_missing_inputs_without_changing_arithmeti
     assert projected.formula.endswith(f',"Sin dato",{original.formula})')
 
 
-def test_grid_binding_input_links_to_the_real_input_and_retains_constant(form_source):
+def test_grid_binding_input_links_to_the_real_input_and_retains_constant(
+    form_source, operation: PinnedAuthorityOperation
+):
     snapshot, source = form_source
     binding_ids = {binding.id for binding in snapshot.revision.bindings}
     label = next(
@@ -508,7 +525,7 @@ def test_grid_binding_input_links_to_the_real_input_and_retains_constant(form_so
         if cell.address.tab is TabName.ENTRADAS and cell.address.column == 3 and cell.value in binding_ids
     )
     snapshot = _grid_snapshot(snapshot, 4, binding_id=label.value)
-    rendered = add_form_workbook(build_export_plan(snapshot), snapshot)
+    rendered = add_form_workbook(build_export_plan(snapshot), snapshot, authority=operation)
     address = SheetCellAddress.at(TabName.ENTRADAS, label.address.row, 4).qualified()
     formula = next(
         cell for cell in rendered.formula_cells if cell.address.tab is TabName.FORM and cell.casilla_id is None
@@ -523,7 +540,9 @@ def test_grid_binding_input_links_to_the_real_input_and_retains_constant(form_so
     assert str(constant.value) == "0.20"
 
 
-def test_grid_row_height_fits_long_bound_text_and_explicit_line_breaks(form_source):
+def test_grid_row_height_fits_long_bound_text_and_explicit_line_breaks(
+    form_source, operation: PinnedAuthorityOperation
+):
     snapshot, original = form_source
     binding_ids = {binding.id for binding in snapshot.revision.bindings}
     label = next(
@@ -547,7 +566,7 @@ def test_grid_row_height_fits_long_bound_text_and_explicit_line_breaks(form_sour
                 )
             }
         )
-        rendered = add_form_workbook(populated, snapshot)
+        rendered = add_form_workbook(populated, snapshot, authority=operation)
         cell = next(
             cell
             for cell in rendered.formula_cells
@@ -560,24 +579,24 @@ def test_grid_row_height_fits_long_bound_text_and_explicit_line_breaks(form_sour
         assert cell.formula == f'IF(ISBLANK({address.qualified()}),"Sin dato",{address.qualified()})'
 
 
-def test_grid_refuses_unknown_binding_and_missing_headings(form_source):
+def test_grid_refuses_unknown_binding_and_missing_headings(form_source, operation: PinnedAuthorityOperation):
     snapshot, _ = form_source
     unknown = _grid_snapshot(snapshot, 4, binding_id="unknown-binding")
     with pytest.raises(CalcSheetsEngineError, match="not declared by the revision"):
-        add_form_workbook(build_export_plan(unknown), unknown)
+        add_form_workbook(build_export_plan(unknown), unknown, authority=operation)
     unnamed = _grid_snapshot(snapshot, 4, missing_heading=True)
     with pytest.raises(CalcSheetsEngineError, match="authored column heading"):
-        add_form_workbook(build_export_plan(unnamed), unnamed)
+        add_form_workbook(build_export_plan(unnamed), unnamed, authority=operation)
 
 
-def test_missing_layout_refused(form_source):
+def test_missing_layout_refused(form_source, operation: PinnedAuthorityOperation):
     snapshot, plan = form_source
     snapshot = snapshot.model_copy(update={"revision": snapshot.revision.model_copy(update={"form_layouts": ()})})
     with pytest.raises(CalcSheetsEngineError, match="exactly one"):
-        add_form_workbook(plan, snapshot)
+        add_form_workbook(plan, snapshot, authority=operation)
 
 
-def test_duplicate_block_placement_refused(form_source):
+def test_duplicate_block_placement_refused(form_source, operation: PinnedAuthorityOperation):
     snapshot, plan = form_source
     layout = snapshot.revision.form_layouts[0]
     page = layout.pages[0]
@@ -589,10 +608,10 @@ def test_duplicate_block_placement_refused(form_source):
         update={"revision": snapshot.revision.model_copy(update={"form_layouts": (layout,)})}
     )
     with pytest.raises(CalcSheetsEngineError, match="duplicate"):
-        add_form_workbook(plan, snapshot)
+        add_form_workbook(plan, snapshot, authority=operation)
 
 
-def test_real_saved_review_is_refused_without_recalculation(form_source):
+def test_real_saved_review_is_refused_without_recalculation(form_source, operation: PinnedAuthorityOperation):
     from ..review_workbook import build_review_workbook
     from .review_fixture import review_label, review_snapshot
 
@@ -603,17 +622,18 @@ def test_real_saved_review_is_refused_without_recalculation(form_source):
         exported_at=datetime(2026, 10, 5, tzinfo=UTC),
         label=review_label,
         language=OutputLanguage.ES,
+        authority=operation,
     )
     assert not baseline.formula_cells
     original_values = baseline.value_cells
     with pytest.raises(CalcSheetsEngineError, match="verified registry identity"):
-        add_form_workbook(baseline, snapshot)
+        add_form_workbook(baseline, snapshot, authority=operation)
     assert baseline.value_cells == original_values
 
 
-def test_computed_form_guards_transitive_blank_inputs(form_source):
+def test_computed_form_guards_transitive_blank_inputs(form_source, operation: PinnedAuthorityOperation):
     snapshot, plan = form_source
-    rendered = add_form_workbook(plan, snapshot)
+    rendered = add_form_workbook(plan, snapshot, authority=operation)
     # A box that takes a declared fallback while its inputs are blank (Modelo 130 casilla 13, whose
     # reduction is left out while the prior year's income is unknown) is never unknown itself.
     computed = {c.casilla_id for c in plan.formula_cells if c.missing_input_condition != "FALSE"}
@@ -627,14 +647,14 @@ def test_computed_form_guards_transitive_blank_inputs(form_source):
         assert "ISBLANK('Entradas'!" in cell.formula or "NOT(ISNUMBER(" in cell.formula
 
 
-def test_other_revision_metadata_refused(form_source):
+def test_other_revision_metadata_refused(form_source, operation: PinnedAuthorityOperation):
     snapshot, plan = form_source
     plan = plan.model_copy(update={"metadata": plan.metadata.model_copy(update={"modelo_id": "303"})})
     with pytest.raises(CalcSheetsEngineError, match="coordinate"):
-        add_form_workbook(plan, snapshot)
+        add_form_workbook(plan, snapshot, authority=operation)
 
 
-def test_missing_placement_refused(form_source):
+def test_missing_placement_refused(form_source, operation: PinnedAuthorityOperation):
     snapshot, plan = form_source
     layout = snapshot.revision.form_layouts[0]
     layout = layout.model_copy(update={"placements": layout.placements[:-1]})
@@ -642,25 +662,27 @@ def test_missing_placement_refused(form_source):
         update={"revision": snapshot.revision.model_copy(update={"form_layouts": (layout,)})}
     )
     with pytest.raises(CalcSheetsEngineError, match="every revision casilla"):
-        add_form_workbook(plan, snapshot)
+        add_form_workbook(plan, snapshot, authority=operation)
 
 
-def test_same_coordinate_different_registry_content_refused(form_source):
+def test_same_coordinate_different_registry_content_refused(form_source, operation: PinnedAuthorityOperation):
     snapshot, plan = form_source
     layout = snapshot.revision.form_layouts[0].model_copy(update={"generator_version": 2})
     snapshot = snapshot.model_copy(
         update={"revision": snapshot.revision.model_copy(update={"form_layouts": (layout,)})}
     )
     with pytest.raises(CalcSheetsEngineError, match="registry identity"):
-        add_form_workbook(plan, snapshot)
+        add_form_workbook(plan, snapshot, authority=operation)
 
 
-def test_result_accent_uses_declared_settlement_not_last_auxiliary_row(form_source):
+def test_result_accent_uses_declared_settlement_not_last_auxiliary_row(
+    form_source, operation: PinnedAuthorityOperation
+):
     from cadrumo.application.modelo.settlement_casilla import declaration_result_casillas
 
     snapshot, plan = form_source
-    rendered = add_form_workbook(plan, snapshot)
-    result = declaration_result_casillas(snapshot.modelo.id, snapshot.revision)
+    rendered = add_form_workbook(plan, snapshot, authority=operation)
+    result = declaration_result_casillas(snapshot.modelo.id, snapshot.revision, authority=operation)
     assert result is not None
     expected = set(result.casilla_ids)
     highlighted_rows = {
@@ -674,9 +696,9 @@ def test_result_accent_uses_declared_settlement_not_last_auxiliary_row(form_sour
     assert highlighted == expected
 
 
-def test_printed_box_numbers_preserve_leading_zero_as_text(form_source):
+def test_printed_box_numbers_preserve_leading_zero_as_text(form_source, operation: PinnedAuthorityOperation):
     snapshot, plan = form_source
-    rendered = add_form_workbook(plan, snapshot)
+    rendered = add_form_workbook(plan, snapshot, authority=operation)
     box = next(c for c in rendered.value_cells if c.address.tab is TabName.FORM and c.value == "01")
     directives = [f for f in rendered.number_formats if f.address == box.address]
     assert directives[-1].data_type == "text"
@@ -685,7 +707,9 @@ def test_printed_box_numbers_preserve_leading_zero_as_text(form_source):
 
 @pytest.mark.parametrize("width", [2, 4])
 @pytest.mark.parametrize("row_heading", [None, "Código país del Estado miembro de consumo"])
-def test_repeated_grids_use_each_saved_record_without_scalar_leakage(form_source, width, row_heading):
+def test_repeated_grids_use_each_saved_record_without_scalar_leakage(
+    form_source, width, row_heading, operation: PinnedAuthorityOperation
+):
     snapshot, plan = form_source
     # Computed casillas carry no operator input cell, so the saved-record columns come from input casillas.
     input_ids = {cell.casilla_id for cell in plan.value_cells if cell.role == "operator_input"}
@@ -727,7 +751,14 @@ def test_repeated_grids_use_each_saved_record_without_scalar_leakage(form_source
         ModeloFormRepeatingRow(index=2, values=("000456", Decimal("7.25"), Decimal(9), *([Decimal(34)] * (width - 2)))),
     )
     builder = FormBuilder(
-        plan, snapshot.revision, "130", plan.metadata.period, layout, lambda _: None, lambda _: (True, rows)
+        plan,
+        snapshot.revision,
+        "130",
+        plan.metadata.period,
+        layout,
+        lambda _: None,
+        lambda _: (True, rows),
+        authority=operation,
     )
     builder.repeating(block)
     cells = {(c.address.row, c.address.column): c.value for c in builder.values}

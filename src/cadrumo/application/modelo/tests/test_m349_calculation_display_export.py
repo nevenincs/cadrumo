@@ -249,7 +249,11 @@ def _operator_block(operation: PinnedAuthorityOperation) -> FormRepeatingGroupBl
 
 
 def _records(
-    snapshot: RegistrySnapshot, revision: CalculationRevision | None, block: FormRepeatingGroupBlock
+    snapshot: RegistrySnapshot,
+    revision: CalculationRevision | None,
+    block: FormRepeatingGroupBlock,
+    *,
+    authority: PinnedAuthorityOperation,
 ) -> tuple[bool, tuple[tuple[object, ...], ...]]:
     known, rows = saved_form_records(
         snapshot=snapshot,
@@ -258,6 +262,7 @@ def _records(
         column_casillas=tuple(
             None if column.casilla_id is None else str(column.casilla_id) for column in block.columns
         ),
+        authority=authority,
     )
     return known, tuple((row.index, *row.values) for row in rows)
 
@@ -299,6 +304,7 @@ def test_saved_detail_rows_populate_the_real_form_and_make_the_optional_page_app
         entered_casilla_ids=None,
         overridden_binding_ids=None,
         language=OutputLanguage.EN,
+        authority=operation,
     )
     page = next(
         page
@@ -345,7 +351,7 @@ def test_record_projection_uses_filing_replay_precedence_and_normalization(opera
         }
     )
     block = _operator_block(operation)
-    known, rows = _records(snapshot, revision, block)
+    known, rows = _records(snapshot, revision, block, authority=operation)
     assert known and tuple(row[0] for row in rows) == (1,)
     assert _record_values(block, rows[0]) == {
         "sustituto.nif": None,
@@ -368,13 +374,15 @@ def test_a_supported_explicit_empty_family_is_known_but_an_omitted_legacy_family
     snapshot, _, revision = _record_calculation()
     block = _operator_block(operation)
     empty = revision.model_copy(update={"detail_rows": ()})
-    assert _records(snapshot, empty, block) == (True, ())
+    assert _records(snapshot, empty, block, authority=operation) == (True, ())
     legacy = CalculationRevision.model_construct(
         _fields_set=empty.model_fields_set - {"detail_rows"}, **empty.model_dump()
     )
-    assert _records(snapshot, legacy, block) == (False, ())
-    assert _records(snapshot, None, block) == (False, ())
-    assert _records(snapshot, empty, block.model_copy(update={"export_record_id": "unknown-record"})) == (False, ())
+    assert _records(snapshot, legacy, block, authority=operation) == (False, ())
+    assert _records(snapshot, None, block, authority=operation) == (False, ())
+    assert _records(
+        snapshot, empty, block.model_copy(update={"export_record_id": "unknown-record"}), authority=operation
+    ) == (False, ())
 
 
 def _with_operator_record_owned_elsewhere(snapshot: RegistrySnapshot) -> RegistrySnapshot:
@@ -408,7 +416,7 @@ def test_generic_saved_binding_rows_preserve_sparse_indices_zero_and_text(operat
         }
     )
     block = _operator_block(operation)
-    known, rows = _records(snapshot, revision, block)
+    known, rows = _records(snapshot, revision, block, authority=operation)
     assert known and tuple(row[0] for row in rows) == (3, 9)
     empty = {
         "sustituto.nif": None,
@@ -421,7 +429,12 @@ def test_generic_saved_binding_rows_preserve_sparse_indices_zero_and_text(operat
         {**empty, "op.apellidos-razon-social": "First", "op.base-imponible": Decimal("0")},
         {**empty, "op.apellidos-razon-social": "Second", "op.base-imponible": Decimal("42.50")},
     )
-    assert _records(snapshot, revision.model_copy(update={"row_binding_values": {}}), _operator_block(operation)) == (
+    assert _records(
+        snapshot,
+        revision.model_copy(update={"row_binding_values": {}}),
+        _operator_block(operation),
+        authority=operation,
+    ) == (
         False,
         (),
     )
@@ -440,10 +453,10 @@ def test_record_wide_text_does_not_inherit_a_numeric_placeholder(operation: Pinn
         update={"casilla_values": {**revision.casilla_values, "sustituto.nif": Decimal("0")}}
     )
     block = _operator_block(operation)
-    _, rows = _records(snapshot, revision, block)
+    _, rows = _records(snapshot, revision, block, authority=operation)
     assert _record_values(block, rows[0])["sustituto.nif"] is None
     revision = revision.model_copy(update={"input_values_by_casilla_id": {"sustituto.nif": "0"}})
-    _, rows = _records(snapshot, revision, block)
+    _, rows = _records(snapshot, revision, block, authority=operation)
     assert _record_values(block, rows[0])["sustituto.nif"] == "0"
 
 
@@ -462,7 +475,7 @@ def test_a_malformed_numeric_row_preserves_its_index_and_unknown_cell(
             },
         }
     )
-    known, rows = _records(snapshot, revision, _operator_block(operation))
+    known, rows = _records(snapshot, revision, _operator_block(operation), authority=operation)
     assert known and rows == ((8, None, None, None, None, None, None, None),)
 
 
@@ -497,7 +510,7 @@ def test_saved_per_row_casillas_are_not_overwritten_by_a_record_wide_scalar(
         }
     )
     block = _operator_block(operation)
-    known, rows = _records(snapshot, revision, block)
+    known, rows = _records(snapshot, revision, block, authority=operation)
     assert known and [(row[0], _record_values(block, row)["op.base-imponible"]) for row in rows] == [
         (2, Decimal("0")),
         (5, Decimal("19.25")),
@@ -518,11 +531,14 @@ def test_saved_projection_casillas_remain_visible_even_when_the_projection_owner
     target = next(field.endpoint_casilla_id for field in record.fields if field.endpoint_casilla_id is not None)
     block = _operator_block(operation).model_copy(update={"export_record_id": record.id})
     revision = revision.model_copy(update={"row_casilla_values": {(target, 4): Decimal("17.50")}, "detail_rows": ()})
-    known, rows = saved_form_records(snapshot=snapshot, revision=revision, block=block, column_casillas=(str(target),))
+    known, rows = saved_form_records(
+        snapshot=snapshot, revision=revision, block=block, column_casillas=(str(target),), authority=operation
+    )
     assert known and [(row.index, row.values) for row in rows] == [(4, (Decimal("17.50"),))]
     assert saved_form_records(
         snapshot=snapshot,
         revision=revision.model_copy(update={"row_casilla_values": {}}),
         block=block,
         column_casillas=(str(target),),
+        authority=operation,
     ) == (False, ())

@@ -22,6 +22,7 @@ from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.config import override_settings
 from cadrumo.core.i18n.render import lookup_translation, tr
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.formula_expression import evaluate_expression
 from cadrumo.domain.calculations.registry.formula_runtime_ops import UnresolvedFormulaDependencyError
@@ -88,7 +89,9 @@ def test_390_demo_preserves_live_annual_totals_and_unknown_detail() -> None:
 
 
 @pytest.mark.parametrize("year", _M390_YEARS)
-def test_390_identity_page_uses_year_and_keeps_unprovided_identity_unknown(year: int) -> None:
+def test_390_identity_page_uses_year_and_keeps_unprovided_identity_unknown(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
     snapshot, plan = build_demonstration_plan(
         DemoCase("390", str(revision_covering("390", year).id), None, None, filing_year=year, period="0A")
     )
@@ -99,9 +102,9 @@ def test_390_identity_page_uses_year_and_keeps_unprovided_identity_unknown(year:
         for block in section.blocks
         if isinstance(block, FormContextFieldBlock)
     }
-    assert form_context_value(snapshot, fields["year"]) == year
+    assert form_context_value(snapshot, fields["year"], authority=operation) == year
     for key in ("nif", "surname", "given-name", "prior-receipt"):
-        assert form_context_value(snapshot, fields[key]) is None
+        assert form_context_value(snapshot, fields[key], authority=operation) is None
     values = [cell.value for cell in plan.value_cells if cell.address.tab is TabName.FORM]
     assert "NIF" in values
     assert "Apellidos o razón social" in values
@@ -113,7 +116,9 @@ def test_390_identity_page_uses_year_and_keeps_unprovided_identity_unknown(year:
 
 @pytest.mark.parametrize("year", _M390_YEARS)
 @pytest.mark.parametrize("section_id", ("3-activities", "4-representante-personas-juridicas"))
-def test_390_first_page_grids_preserve_independent_live_cells(year: int, section_id: str) -> None:
+def test_390_first_page_grids_preserve_independent_live_cells(
+    year: int, section_id: str, operation: PinnedAuthorityOperation
+) -> None:
     snapshot = workbook_demo.demonstration_snapshot(
         DemoCase("390", str(revision_covering("390", year).id), None, None, filing_year=year, period="0A")
     )
@@ -149,7 +154,7 @@ def test_390_first_page_grids_preserve_independent_live_cells(year: int, section
             )
         }
     )
-    rendered = add_form_workbook(source, snapshot)
+    rendered = add_form_workbook(source, snapshot, authority=operation)
     workbook = load_workbook(BytesIO(materialize_export_plan(rendered)), data_only=False)
     for address, value in seeded.items():
         assert workbook[address.tab.value].cell(address.row, address.column).value == value
@@ -183,7 +188,9 @@ def test_390_first_page_grids_preserve_independent_live_cells(year: int, section
 
 
 @pytest.mark.parametrize("year", _M390_YEARS)
-def test_390_prorrata_keeps_each_description_with_its_five_live_fields(year: int) -> None:
+def test_390_prorrata_keeps_each_description_with_its_five_live_fields(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
     snapshot = workbook_demo.demonstration_snapshot(
         DemoCase("390", str(revision_covering("390", year).id), None, None, filing_year=year, period="0A")
     )
@@ -223,7 +230,7 @@ def test_390_prorrata_keeps_each_description_with_its_five_live_fields(year: int
             )
         }
     )
-    rendered = add_form_workbook(source, snapshot)
+    rendered = add_form_workbook(source, snapshot, authority=operation)
     workbook = load_workbook(BytesIO(materialize_export_plan(rendered)), data_only=False)
     previous_row = 0
     for addresses in groups:
@@ -396,7 +403,7 @@ def test_322_form_uses_printed_calculations_and_independent_activity_description
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_194_summary_and_form_share_five_transactions(case: DemoCase) -> None:
+def test_194_summary_and_form_share_five_transactions(case: DemoCase, operation: PinnedAuthorityOperation) -> None:
     snapshot, plan = build_demonstration_plan(case)
     with validating_governed_facts(compiled_bundled_authority()):
         saved = financial_asset_records(snapshot)
@@ -413,7 +420,7 @@ def test_194_summary_and_form_share_five_transactions(case: DemoCase) -> None:
                     continue
                 columns = tuple(column.casilla_id for column in block.columns)
                 known, rows = saved_form_records(
-                    snapshot=snapshot, revision=saved, block=block, column_casillas=columns
+                    snapshot=snapshot, revision=saved, block=block, column_casillas=columns, authority=operation
                 )
                 assert known and len(rows) == 5
                 for row in rows:
@@ -443,7 +450,9 @@ def test_194_summary_and_form_share_five_transactions(case: DemoCase) -> None:
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_193_expense_rows_do_not_leak_into_recipient_sections(case: DemoCase) -> None:
+def test_193_expense_rows_do_not_leak_into_recipient_sections(
+    case: DemoCase, operation: PinnedAuthorityOperation
+) -> None:
     snapshot, plan = build_demonstration_plan(case)
     saved = annual_capital_records(snapshot)
     for page in snapshot.revision.form_layouts[0].pages:
@@ -453,7 +462,7 @@ def test_193_expense_rows_do_not_leak_into_recipient_sections(case: DemoCase) ->
                     continue
                 columns = tuple(column.casilla_id for column in block.columns)
                 known, rows = saved_form_records(
-                    snapshot=snapshot, revision=saved, block=block, column_casillas=columns
+                    snapshot=snapshot, revision=saved, block=block, column_casillas=columns, authority=operation
                 )
                 assert known
                 expected_rows = [1] if block.export_record_id == "modelo-193-gastos" else [1, 2]
@@ -480,7 +489,9 @@ def test_193_expense_rows_do_not_leak_into_recipient_sections(case: DemoCase) ->
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_190_sections_keep_recipient_identity_and_unknown_circumstances(case: DemoCase) -> None:
+def test_190_sections_keep_recipient_identity_and_unknown_circumstances(
+    case: DemoCase, operation: PinnedAuthorityOperation
+) -> None:
     snapshot, plan = build_demonstration_plan(case)
     revision = annual_employment_records(snapshot)
     sections = snapshot.revision.form_layouts[0].pages[1].sections
@@ -489,13 +500,17 @@ def test_190_sections_keep_recipient_identity_and_unknown_circumstances(case: De
         for block in section.blocks:
             assert isinstance(block, FormRepeatingGroupBlock)
             columns = tuple(column.casilla_id for column in block.columns)
-            known, rows = saved_form_records(snapshot=snapshot, revision=revision, block=block, column_casillas=columns)
+            known, rows = saved_form_records(
+                snapshot=snapshot, revision=revision, block=block, column_casillas=columns, authority=operation
+            )
             assert known and [row.index for row in rows] == [1, 2]
             for row in rows:
                 for column, value in zip(columns, row.values, strict=True):
                     assert column is not None
                     values_by_recipient.setdefault(row.index, {})[str(column)] = value
-            assert saved_form_records(snapshot=snapshot, revision=None, block=block, column_casillas=columns) == (
+            assert saved_form_records(
+                snapshot=snapshot, revision=None, block=block, column_casillas=columns, authority=operation
+            ) == (
                 False,
                 (),
             )
@@ -631,7 +646,9 @@ def test_181_compact_date_has_a_human_projection_without_changing_source() -> No
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_184_member_amounts_are_saved_declarations_not_invented_formulas(case: DemoCase) -> None:
+def test_184_member_amounts_are_saved_declarations_not_invented_formulas(
+    case: DemoCase, operation: PinnedAuthorityOperation
+) -> None:
     snapshot, plan = build_demonstration_plan(case)
     assert not snapshot.revision.formulas
     with validating_governed_facts(compiled_bundled_authority()):
@@ -639,7 +656,9 @@ def test_184_member_amounts_are_saved_declarations_not_invented_formulas(case: D
     block = snapshot.revision.form_layouts[0].pages[2].sections[0].blocks[0]
     assert isinstance(block, FormRepeatingGroupBlock)
     columns = tuple(column.casilla_id for column in block.columns)
-    known, rows = saved_form_records(snapshot=snapshot, revision=revision, block=block, column_casillas=columns)
+    known, rows = saved_form_records(
+        snapshot=snapshot, revision=revision, block=block, column_casillas=columns, authority=operation
+    )
     assert known and len(rows) == 2
     values = [dict(zip(columns, row.values, strict=True)) for row in rows]
     assert [(v["tipo3.miembro-nombre"], v["tipo3.porcentaje-participacion"], v["tipo3.importe"]) for v in values] == [
@@ -677,7 +696,9 @@ def test_184_member_amounts_are_saved_declarations_not_invented_formulas(case: D
 @pytest.mark.parametrize(
     "raw, expected", [("0", Decimal("0")), ("-125.50", Decimal("-125.50")), ("NaN", None), ("invalid", None)]
 )
-def test_184_saved_amount_uses_numeric_casilla_despite_text_wire_slot(raw: str, expected: Decimal | None) -> None:
+def test_184_saved_amount_uses_numeric_casilla_despite_text_wire_slot(
+    raw: str, expected: Decimal | None, operation: PinnedAuthorityOperation
+) -> None:
     case = next(case for case in demo_cases() if case.modelo == "184")
     snapshot, _ = build_demonstration_plan(case)
     with validating_governed_facts(compiled_bundled_authority()):
@@ -688,20 +709,26 @@ def test_184_saved_amount_uses_numeric_casilla_despite_text_wire_slot(raw: str, 
     block = snapshot.revision.form_layouts[0].pages[2].sections[0].blocks[0]
     assert isinstance(block, FormRepeatingGroupBlock)
     columns = tuple(column.casilla_id for column in block.columns)
-    known, rows = saved_form_records(snapshot=snapshot, revision=revision, block=block, column_casillas=columns)
+    known, rows = saved_form_records(
+        snapshot=snapshot, revision=revision, block=block, column_casillas=columns, authority=operation
+    )
     assert known and len(rows) == 2
     assert rows[0].values[columns.index("tipo3.importe")] == expected
     assert rows[1].values[columns.index("tipo3.importe")] == Decimal("2400")
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_180_saved_recipients_remain_separate_and_missing_fields_unknown(case: DemoCase) -> None:
+def test_180_saved_recipients_remain_separate_and_missing_fields_unknown(
+    case: DemoCase, operation: PinnedAuthorityOperation
+) -> None:
     snapshot, plan = build_demonstration_plan(case)
     revision = annual_rent_records(snapshot)
     block = snapshot.revision.form_layouts[0].pages[1].sections[0].blocks[0]
     assert isinstance(block, FormRepeatingGroupBlock)
     columns = tuple(column.casilla_id for column in block.columns)
-    known, rows = saved_form_records(snapshot=snapshot, revision=revision, block=block, column_casillas=columns)
+    known, rows = saved_form_records(
+        snapshot=snapshot, revision=revision, block=block, column_casillas=columns, authority=operation
+    )
     assert known and [row.index for row in rows] == [1, 2]
     values = [dict(zip(columns, row.values, strict=True)) for row in rows]
     assert [(row["perc.nombre"], row["perc.base"], row["perc.retenciones"]) for row in values] == [
@@ -713,7 +740,9 @@ def test_180_saved_recipients_remain_separate_and_missing_fields_unknown(case: D
     assert [row["perc.provincia"] for row in values] == ["28", "08"]
     assert [row["perc.inmueble-provincia"] for row in values] == ["28", "08"]
     # Omitting the saved channel must not invent records from aggregate totals.
-    assert saved_form_records(snapshot=snapshot, revision=None, block=block, column_casillas=columns) == (False, ())
+    assert saved_form_records(
+        snapshot=snapshot, revision=None, block=block, column_casillas=columns, authority=operation
+    ) == (False, ())
     form = [cell.value for cell in plan.value_cells if cell.address.tab is TabName.FORM]
     assert "Arrendador ficticio A" in form and "Arrendador ficticio B" in form
     assert "Ana Ejemplo" in form and case.filing_year in form
@@ -772,7 +801,7 @@ def test_authored_131_activity_table_has_live_readable_bound_cells() -> None:
                 )
             }
         )
-        plan = add_form_workbook(plan, snapshot)
+        plan = add_form_workbook(plan, snapshot, authority=authority)
     workbook = load_workbook(BytesIO(materialize_export_plan(plan)), data_only=False)
     form_formulas = [cell for cell in plan.formula_cells if cell.address.tab is TabName.FORM]
     projected = []
@@ -856,7 +885,9 @@ _M232_YEAR = filing_year_envelope().floor
         (None, (None, None)),
     ],
 )
-def test_232_date_context_uses_bound_period_and_never_guesses_event_dates(code, expected) -> None:
+def test_232_date_context_uses_bound_period_and_never_guesses_event_dates(
+    code, expected, operation: PinnedAuthorityOperation
+) -> None:
     snapshot = compiled_bundled_authority().snapshot("232", filing_year=_M232_YEAR, period="0A")
     # Exercise the shared date resolver with synthetic alternate periods;
     # this does not admit those periods for a Modelo 232 filing.
@@ -870,7 +901,10 @@ def test_232_date_context_uses_bound_period_and_never_guesses_event_dates(code, 
         for block in section.blocks
         if isinstance(block, FormContextFieldBlock)
     }
-    assert tuple(form_context_value(snapshot, fields[key]) for key in ("period_start", "period_end")) == expected
+    assert (
+        tuple(form_context_value(snapshot, fields[key], authority=operation) for key in ("period_start", "period_end"))
+        == expected
+    )
 
 
 def _assert_122_input_rows_hide_context_fields(plan, text: str) -> None:
@@ -956,12 +990,12 @@ def _assert_145_is_a_communication_not_a_calculation(snapshot, plan, case: DemoC
     assert not any("comunicacion" in value for value in form_text)
 
 
-def _assert_145_spanish_caption_and_guide(snapshot) -> None:
+def _assert_145_spanish_caption_and_guide(snapshot, *, authority: PinnedAuthorityOperation) -> None:
     raw_plan = build_export_plan(snapshot)
     assert raw_plan.guide is not None
     assert tr("application.storage.calc_sheets.engine.guide.pull_command") not in raw_plan.guide.paragraphs
     with override_settings(cadrumo_output_language="en"):
-        spanish_form = add_form_workbook(raw_plan, snapshot)
+        spanish_form = add_form_workbook(raw_plan, snapshot, authority=authority)
     # The form mirrors the official Spanish design; the guide speaks the operator's language.
     caption = tr("application.storage.calc_sheets.form.communication_caption", locale="es")
     guide = tr(
@@ -971,12 +1005,14 @@ def _assert_145_spanish_caption_and_guide(snapshot) -> None:
     assert any(c.address.tab is TabName.GUIDE and c.value == guide for c in spanish_form.value_cells)
 
 
-def test_145_family_cells_reference_distinct_inputs_and_do_not_invent_receipt() -> None:
+def test_145_family_cells_reference_distinct_inputs_and_do_not_invent_receipt(
+    operation: PinnedAuthorityOperation,
+) -> None:
     case = next(case for case in demo_cases() if case.modelo == "145")
     snapshot, plan = build_demonstration_plan(case)
     inputs, _ = demonstration_inputs(snapshot, case)
     _assert_145_is_a_communication_not_a_calculation(snapshot, plan, case)
-    _assert_145_spanish_caption_and_guide(snapshot)
+    _assert_145_spanish_caption_and_guide(snapshot, authority=operation)
     workbook = load_workbook(BytesIO(materialize_export_plan(plan)), data_only=False)
     for supplied in inputs.values:
         source = next(c for c in plan.value_cells if c.casilla_id == supplied.casilla_id and c.role == "operator_input")

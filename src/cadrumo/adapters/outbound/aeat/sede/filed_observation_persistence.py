@@ -119,9 +119,9 @@ class FiledObservationParserAdapter(FiledObservationParserPort):
     """Adapt receipt parsing and Sede CSV extraction to application types."""
 
     @override
-    def parse_justificante(self, body: bytes) -> Justificante:
+    def parse_justificante(self, body: bytes, *, operation: PinnedAuthorityOperation) -> Justificante:
         """Parse receipt bytes without creating a plaintext temporary file."""
-        return _call_adapter("parse_justificante", lambda: parse_justificante_bytes(body))
+        return _call_adapter("parse_justificante", lambda: parse_justificante_bytes(body, authority=operation))
 
     @override
     def csv_from_source_url(self, source_url: str) -> str:

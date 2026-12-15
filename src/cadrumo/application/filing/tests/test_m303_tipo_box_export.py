@@ -234,6 +234,7 @@ def _filing_facts(period: Period, operation: PinnedAuthorityOperation) -> M303Fi
         regimen_snapshot=resolve_m303_regimen_simplificado_snapshot(
             registry_snapshot=operation.snapshot(_MODELO, filing_year=period.filing_year, period=period.code),
             scope_decision=scope,
+            authority=operation,
         ),
         dana_eligibility=None,
         operation=operation,

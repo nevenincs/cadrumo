@@ -146,6 +146,7 @@ def _validate_m303_simplified_filing_evidence(
     expected_snapshot = resolve_m303_regimen_simplificado_snapshot(
         registry_snapshot=registry_snapshot,
         scope_decision=regimen.scope_decision,
+        authority=operation,
     )
     if regimen.regimen_snapshot != expected_snapshot:
         raise M303FilingEvidenceError(

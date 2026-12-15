@@ -8,6 +8,7 @@ from decimal import Decimal
 import pytest
 
 from ....core.casilla_id import CasillaId
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import (
     filing_year_envelope,
     newest_authored_edition,
@@ -60,7 +61,9 @@ def test_modelo_100_resolves_to_its_declared_result_casilla() -> None:
 
 
 @pytest.mark.parametrize("year", supported_authored_exercises("390"))
-def test_modelo_390_names_box_86_its_result_by_its_declared_role(year: int) -> None:
+def test_modelo_390_names_box_86_its_result_by_its_declared_role(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
     """The 390 record design prints "Resultado de la liquidación [86]" and states no "tipo de declaración".
 
     So the registry's final-result role names the box, and no sign rule gives it a direction.
@@ -69,7 +72,7 @@ def test_modelo_390_names_box_86_its_result_by_its_declared_role(year: int) -> N
     result = next(casilla for casilla in revision.casillas if casilla.id == declaration_result_casilla_id(revision))
 
     assert result.number == "86"
-    assert declaration_result_casillas("390", revision) == DeclarationResultCasillas(
+    assert declaration_result_casillas("390", revision, authority=operation) == DeclarationResultCasillas(
         casilla_ids=(result.id,), by_declared_type=False
     )
 
@@ -146,25 +149,27 @@ def test_an_unknown_result_never_becomes_a_number_in_the_projection() -> None:
     )
 
 
-def test_the_declared_type_rule_names_the_result_where_the_modelo_declares_one() -> None:
+def test_the_declared_type_rule_names_the_result_where_the_modelo_declares_one(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Modelo 130's "tipo de declaración" is read from box 19, so its result is box 19 by that rule."""
-    selected = declaration_result_casillas("130", _revision("130", _YEAR, "1T"))
+    selected = declaration_result_casillas("130", _revision("130", _YEAR, "1T"), authority=operation)
 
     assert selected == DeclarationResultCasillas(casilla_ids=("19",), by_declared_type=True)
 
 
-def test_modelo_100_names_its_result_by_its_declared_type_rule() -> None:
+def test_modelo_100_names_its_result_by_its_declared_type_rule(operation: PinnedAuthorityOperation) -> None:
     """The Modelo 100 record reads "tipo de declaración" from box 0670, the box its role also names."""
-    selected = declaration_result_casillas("100", _revision("100", _M100_YEAR, "0A"))
+    selected = declaration_result_casillas("100", _revision("100", _M100_YEAR, "0A"), authority=operation)
 
     assert selected == DeclarationResultCasillas(casilla_ids=("0670",), by_declared_type=True)
 
 
-def test_an_informative_modelo_has_no_result() -> None:
-    assert declaration_result_casillas("349", _revision("349", _YEAR, "1T")) is None
+def test_an_informative_modelo_has_no_result(operation: PinnedAuthorityOperation) -> None:
+    assert declaration_result_casillas("349", _revision("349", _YEAR, "1T"), authority=operation) is None
 
 
-def test_a_declared_result_box_the_revision_lacks_is_not_named() -> None:
+def test_a_declared_result_box_the_revision_lacks_is_not_named(operation: PinnedAuthorityOperation) -> None:
     """Only the declared boxes the revision defines count; without them the registry's role decides.
 
     A stub carries a Modelo 130 revision without box 19, a defect the shipped
@@ -185,7 +190,7 @@ def test_a_declared_result_box_the_revision_lacks_is_not_named() -> None:
         id = "rev-without-any-result"
         casillas = (_Casilla("18", None),)
 
-    assert declaration_result_casillas("130", _Revision()) == DeclarationResultCasillas(
+    assert declaration_result_casillas("130", _Revision(), authority=operation) == DeclarationResultCasillas(
         casilla_ids=("0670",), by_declared_type=False
     )
-    assert declaration_result_casillas("130", _Bare()) is None
+    assert declaration_result_casillas("130", _Bare(), authority=operation) is None

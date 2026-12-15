@@ -74,12 +74,14 @@ def test_published_reduction_is_refused_after_the_relief_exercise(
 
 def test_relief_exercise_terminal_simplified_result_requires_dana_eligibility_evidence(
     authority_operation: PinnedAuthorityOperation,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     period = Period.from_year_and_code(_DANA_RELIEF_EXERCISE, "4T")
     scope_decision = _simplified_scope()
     regimen_snapshot = resolve_m303_regimen_simplificado_snapshot(
         registry_snapshot=published_snapshot("303", filing_year=_DANA_RELIEF_EXERCISE, period="4T"),
         scope_decision=scope_decision,
+        authority=operation,
     )
 
     with pytest.raises(M303RegimenSimplificadoCalculationError, match="DANA eligibility evidence is required"):
@@ -95,6 +97,7 @@ def test_relief_exercise_terminal_simplified_result_requires_dana_eligibility_ev
 
 def test_post_relief_terminal_simplified_result_calculates_without_dana_evidence(
     authority_operation: PinnedAuthorityOperation,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     # The horizon exercise lies outside the relief window.
     year = _SUPPORT.horizon
@@ -103,6 +106,7 @@ def test_post_relief_terminal_simplified_result_calculates_without_dana_evidence
     regimen_snapshot = resolve_m303_regimen_simplificado_snapshot(
         registry_snapshot=published_snapshot("303", filing_year=year, period="4T"),
         scope_decision=scope_decision,
+        authority=operation,
     )
     annual_activity = next(activity for activity in regimen_snapshot.orden.activities if activity.kind == "no_agricola")
     assert annual_activity.iae_epigrafe is not None

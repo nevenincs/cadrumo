@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.governed_fact_scope import CandidateFactAuthority, validating_governed_facts
 from cadrumo.domain.calculations.registry.result_casillas import (
@@ -24,48 +25,50 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures(
 _FACT = "modelo-result-casillas"
 
 
-def _other_box(modelo: str) -> str:
+def _other_box(modelo: str, *, authority: PinnedAuthorityOperation) -> str:
     """A box of another modelo's results that is not among ``modelo``'s."""
-    own = set(result_disposition_casilla_ids(modelo) or ())
+    own = set(result_disposition_casilla_ids(modelo, authority=authority) or ())
     return next(
         str(casilla_id)
         for other in ("303", "111", "123", "100", "200")
-        for casilla_id in result_disposition_casilla_ids(other) or ()
+        for casilla_id in result_disposition_casilla_ids(other, authority=authority) or ()
         if casilla_id not in own
     )
 
 
-def test_the_registry_declares_only_result_boxes_as_negative_receipt_results() -> None:
-    declared = negative_receipt_result_declarations()
+def test_the_registry_declares_only_result_boxes_as_negative_receipt_results(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    declared = negative_receipt_result_declarations(authority=operation)
 
     assert declared
-    assert negative_receipt_result_failures(declared) == []
+    assert negative_receipt_result_failures(declared, authority=operation) == []
     assert validate_negative_receipt_results() == ()
 
 
-def test_a_box_that_is_not_one_of_the_modelos_results_is_refused() -> None:
-    modelo = next(iter(negative_receipt_result_declarations()))
-    box = _other_box(modelo)
+def test_a_box_that_is_not_one_of_the_modelos_results_is_refused(operation: PinnedAuthorityOperation) -> None:
+    modelo = next(iter(negative_receipt_result_declarations(authority=operation)))
+    box = _other_box(modelo, authority=operation)
 
-    [failure] = negative_receipt_result_failures({modelo: box})
+    [failure] = negative_receipt_result_failures({modelo: box}, authority=operation)
 
     assert "not one of its result boxes" in failure
     assert repr(box) in failure
 
 
-def test_a_modelo_without_result_boxes_is_refused() -> None:
-    [failure] = negative_receipt_result_failures({"no-such-modelo": "19"})
+def test_a_modelo_without_result_boxes_is_refused(operation: PinnedAuthorityOperation) -> None:
+    [failure] = negative_receipt_result_failures({"no-such-modelo": "19"}, authority=operation)
 
     assert "declares no result boxes" in failure
 
 
 def test_the_registry_build_refuses_a_negative_receipt_result_that_is_not_a_result_box(
-    _worker_compiled_authority: Any, monkeypatch: pytest.MonkeyPatch
+    _worker_compiled_authority: Any, monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
 ) -> None:
     catalogues = _worker_compiled_authority.catalogues
     original = catalogues.facts.facts[_FACT]
-    modelo = next(iter(negative_receipt_result_declarations()))
-    box = _other_box(modelo)
+    modelo = next(iter(negative_receipt_result_declarations(authority=operation)))
+    box = _other_box(modelo, authority=operation)
     key = f"negative_receipt_results.{modelo}"
     variants = tuple(
         variant.model_copy(

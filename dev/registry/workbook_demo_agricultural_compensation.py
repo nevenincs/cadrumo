@@ -101,5 +101,5 @@ def build_agricultural_compensation_plan(
                 ),
             ),
         )
-        plan = add_template_preview_form(plan, source, illustrative_producer=producer)
+        plan = add_template_preview_form(plan, source, illustrative_producer=producer, authority=authority)
     return source, plan

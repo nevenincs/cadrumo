@@ -213,6 +213,7 @@ class LayoutFactsWalker:
             revision=self.context.revision,
             block=block,
             column_casillas=column_casillas,
+            authority=self.context.authority,
         )
         self.records.append(
             ModeloFormRecordBlock(

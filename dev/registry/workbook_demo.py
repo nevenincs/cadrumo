@@ -177,7 +177,7 @@ def _build_form_plan(
     """Build the form with fictional inputs inside the governed registry scope."""
     with (
         override_settings(cadrumo_output_language="es"),
-        validating_governed_facts(compiled_bundled_authority()),
+        validating_governed_facts(authority := compiled_bundled_authority()),
     ):
         plan = build_export_plan(snapshot, operator_inputs=inputs)
         anchor = (
@@ -218,6 +218,7 @@ def _build_form_plan(
             snapshot,
             revision=saved,
             producer_snapshot=producer,
+            authority=authority,
         )
     return plan
 

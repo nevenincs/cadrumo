@@ -78,7 +78,10 @@ def build_historical_nonperiodic_plan(
     inputs = OperatorInputs(
         values=(*inputs.values, *(OperatorInput(casilla_id=k, value=v) for k, v in address.items()))
     )
-    with override_settings(cadrumo_output_language="es"), validating_governed_facts(compiled_bundled_authority()):
+    with (
+        override_settings(cadrumo_output_language="es"),
+        validating_governed_facts(authority := compiled_bundled_authority()),
+    ):
         plan = build_template_preview_plan(
             source,
             operator_inputs=inputs,
@@ -91,5 +94,7 @@ def build_historical_nonperiodic_plan(
                 ),
             ),
         )
-        plan = add_template_preview_form(plan, source, illustrative_producer=demonstration_producer(case))
+        plan = add_template_preview_form(
+            plan, source, illustrative_producer=demonstration_producer(case), authority=authority
+        )
     return source, plan

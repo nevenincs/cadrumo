@@ -72,18 +72,21 @@ def _activity_ref() -> M303RegimenSimplificadoActivityProjectionRef:
     )
 
 
-def _resolved_current_annual_orden():
+def _resolved_current_annual_orden(*, authority: PinnedAuthorityOperation):
     registry_snapshot = compiled_bundled_authority().snapshot("303", filing_year=_HORIZON, period="1T")
     return resolve_m303_regimen_simplificado_snapshot(
         registry_snapshot=registry_snapshot,
         scope_decision=M303RegimenSimplificadoScopeDecision(
             scope=m303_regime_composition_simplified_scope("simplified", authority=compiled_bundled_authority()),
         ),
+        authority=authority,
     ).orden
 
 
-def test_non_applicable_projection_retains_the_typed_contract_without_source_text_inference() -> None:
-    annual_orden = _resolved_current_annual_orden()
+def test_non_applicable_projection_retains_the_typed_contract_without_source_text_inference(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    annual_orden = _resolved_current_annual_orden(authority=operation)
     projected = project_m303_regimen_simplificado_rows(
         projection_refs=(_activity_ref(),),
         rows=RegimenSimplificadoFilingRows(ejercicio=_HORIZON, activities=()),
@@ -92,14 +95,15 @@ def test_non_applicable_projection_retains_the_typed_contract_without_source_tex
         applicable=False,
         calculation_result=None,
         censo_iae_epigraphs=frozenset(),
+        authority=operation,
     )
 
     assert projected == ()
 
 
-def test_projection_rejects_missing_or_duplicate_typed_references() -> None:
+def test_projection_rejects_missing_or_duplicate_typed_references(operation: PinnedAuthorityOperation) -> None:
     rows = RegimenSimplificadoFilingRows(ejercicio=_HORIZON, activities=())
-    annual_orden = _resolved_current_annual_orden()
+    annual_orden = _resolved_current_annual_orden(authority=operation)
     with pytest.raises(RegistryValidationError, match="requires typed"):
         project_m303_regimen_simplificado_rows(
             projection_refs=(),
@@ -109,6 +113,7 @@ def test_projection_rejects_missing_or_duplicate_typed_references() -> None:
             applicable=False,
             calculation_result=None,
             censo_iae_epigraphs=frozenset(),
+            authority=operation,
         )
     with pytest.raises(RegistryValidationError, match="duplicate"):
         project_m303_regimen_simplificado_rows(
@@ -119,6 +124,7 @@ def test_projection_rejects_missing_or_duplicate_typed_references() -> None:
             applicable=False,
             calculation_result=None,
             censo_iae_epigraphs=frozenset(),
+            authority=operation,
         )
 
 
@@ -134,6 +140,7 @@ def test_epoch_admission_refuses_real_horno_fact_shapes_outside_the_selected_des
     revision_id: str,
     fact: M303RegimenSimplificadoFact,
     sub_index: int | None,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     reference = M303RegimenSimplificadoFactProjectionRef(
         projection_kind="m303_regimen_simplificado_fact",
@@ -143,7 +150,7 @@ def test_epoch_admission_refuses_real_horno_fact_shapes_outside_the_selected_des
         sub_index=sub_index,
     )
     with pytest.raises(RegistryValidationError, match="not admitted"):
-        validate_m303_regimen_simplificado_endpoint_epoch((reference,), revision_id=revision_id)
+        validate_m303_regimen_simplificado_endpoint_epoch((reference,), revision_id=revision_id, authority=operation)
 
 
 def test_projection_identity_never_uses_json_serialisation() -> None:
@@ -158,6 +165,7 @@ def test_projection_identity_never_uses_json_serialisation() -> None:
 
 def test_declared_quantity_projection_uses_the_exact_annual_orden_ordinal(
     authority_operation: PinnedAuthorityOperation,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     registry_snapshot = compiled_bundled_authority().snapshot("303", filing_year=_HORIZON, period="1T")
     scope_decision = M303RegimenSimplificadoScopeDecision(
@@ -166,6 +174,7 @@ def test_declared_quantity_projection_uses_the_exact_annual_orden_ordinal(
     regimen_snapshot = resolve_m303_regimen_simplificado_snapshot(
         registry_snapshot=registry_snapshot,
         scope_decision=scope_decision,
+        authority=operation,
     )
     annual_orden = regimen_snapshot.orden
     annual_activity = annual_orden.activities[0]
@@ -225,6 +234,7 @@ def test_declared_quantity_projection_uses_the_exact_annual_orden_ordinal(
             operation=authority_operation,
         ),
         censo_iae_epigraphs=frozenset({annual_activity.iae_epigrafe}),
+        authority=operation,
     )
 
     assert tuple(field.value for field in projected[0].fields) == (Decimal("20"),)
@@ -235,6 +245,7 @@ def test_non_agricultural_projection_keeps_the_canonical_iae_discriminator(
     iae_epigrafe: str,
     wire_value: str,
     authority_operation: PinnedAuthorityOperation,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The two live same-IAE pairs remain distinct through typed projection refs."""
     registry_snapshot = compiled_bundled_authority().snapshot("303", filing_year=_HORIZON, period="1T")
@@ -244,6 +255,7 @@ def test_non_agricultural_projection_keeps_the_canonical_iae_discriminator(
     regimen_snapshot = resolve_m303_regimen_simplificado_snapshot(
         registry_snapshot=registry_snapshot,
         scope_decision=scope_decision,
+        authority=operation,
     )
     annual_activities = tuple(
         activity for activity in regimen_snapshot.orden.activities if activity.iae_epigrafe == iae_epigrafe
@@ -309,6 +321,7 @@ def test_non_agricultural_projection_keeps_the_canonical_iae_discriminator(
             operation=authority_operation,
         ),
         censo_iae_epigraphs=frozenset({iae_epigrafe}),
+        authority=operation,
     )
 
     assert tuple(field.value for field in projected[0].fields) == (wire_value, "1", wire_value, "2")
@@ -317,14 +330,15 @@ def test_non_agricultural_projection_keeps_the_canonical_iae_discriminator(
 @pytest.mark.parametrize("iae_epigrafe", ("6919", "691.90", "691.a", "642.1, 2 y 3"))
 def test_m303_iae_epigraph_wire_value_refuses_noncanonical_or_unrepresentable_identity(
     iae_epigrafe: str,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """A DP30302 four-byte IAE field never obtains its value by truncation."""
     with pytest.raises(RegistryValidationError, match="cannot encode"):
-        m303_iae_epigraph_wire_value(iae_epigrafe)
+        m303_iae_epigraph_wire_value(iae_epigrafe, authority=operation)
 
 
-def test_agricultural_projection_refuses_without_official_code_crosswalk() -> None:
-    annual_orden = _resolved_current_annual_orden()
+def test_agricultural_projection_refuses_without_official_code_crosswalk(operation: PinnedAuthorityOperation) -> None:
+    annual_orden = _resolved_current_annual_orden(authority=operation)
     agricultural_authority = annual_orden.agricultural_authority
     evidence = FilingEvidenceReference(reference="test:s73:agricultural-crosswalk")
     agricultural = ActividadAgricolaSimplificado(
@@ -351,6 +365,7 @@ def test_agricultural_projection_refuses_without_official_code_crosswalk() -> No
             applicable=True,
             calculation_result=None,
             censo_iae_epigraphs=frozenset(),
+            authority=operation,
         )
 
     assert str(caught.value) == (

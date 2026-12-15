@@ -61,7 +61,7 @@ from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.export_shared_owner import canonical_export_layout
 from ...domain.calculations.registry.form_codes import form_for_role
-from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.calculations.registry.ids import (
     BindingId,
 )
@@ -338,16 +338,16 @@ def _render_prepared_export(
                 "a filing envelope renders only with a resolved prior domiciliation election",
                 translated_message="errors.integrity.filing_export_envelope_election_unresolved",
             )
-        return render_filing_envelope(
-            FilingEnvelopeRenderRequest(
+        with validating_governed_facts(authority):
+            request = FilingEnvelopeRenderRequest(
                 registry_snapshot=prepared.registry_snapshot,
                 layout=prepared.layout,
                 draft=draft,
                 producer_snapshot=producer_snapshot,
                 prior_domiciliation_election=prior_domiciliation_election,
                 product_software_identity=product_software_identity,
-            ),
-        ).payload
+            )
+        return render_filing_envelope(request).payload
     return render_export_layout(
         prepared.layout,
         draft=draft,
@@ -589,7 +589,13 @@ def export_draft(
     )
     casilla_provenance = _validate_prepared_export(draft, prepared=prepared, payload=payload)
     if states_whole_return:
-        refuse_incomplete_xml_export(prepared.layout, draft=draft, payload=payload, schema_provider=prepared.provider)
+        refuse_incomplete_xml_export(
+            prepared.layout,
+            draft=draft,
+            payload=payload,
+            schema_provider=prepared.provider,
+            authority=operation,
+        )
     if output_path is not None:
         return _write_prepared_export(
             draft,
@@ -635,6 +641,7 @@ def refuse_incomplete_xml_export(
     draft: ModeloDraft,
     payload: bytes,
     schema_provider: RegistrySchemaAccessor,
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse a filer's rendered XML declaration that omits what its official XSD requires.
 
@@ -645,6 +652,7 @@ def refuse_incomplete_xml_export(
         draft: The approved draft the payload states.
         payload: The rendered bytes.
         schema_provider: Resolves the layout's dictionary and XSD sources.
+        authority: Generation-pinned authority the modelo role is resolved through.
 
     Raises:
         ModeloApplicationError: Required content is absent.
@@ -652,7 +660,9 @@ def refuse_incomplete_xml_export(
     ``draft`` is the :class:`ModeloDraft`, the local modelo draft.
     """
     if layout is not None and layout.format is ExportLayoutFormat.XML_DICTIONARY:
-        refuse_incomplete_xml_dictionary_payload(layout, draft=draft, payload=payload, schema_provider=schema_provider)
+        refuse_incomplete_xml_dictionary_payload(
+            layout, draft=draft, payload=payload, schema_provider=schema_provider, authority=authority
+        )
 
 
 def refuse_xml_export_content(
@@ -696,7 +706,9 @@ def refuse_xml_export_content(
         schema_provider=schema_provider,
         authority=authority,
     )
-    refuse_incomplete_xml_export(layout, draft=draft, payload=payload, schema_provider=schema_provider)
+    refuse_incomplete_xml_export(
+        layout, draft=draft, payload=payload, schema_provider=schema_provider, authority=authority
+    )
 
 
 def export_layout_renderability_reason_code(
@@ -843,7 +855,7 @@ def render_filing_layout(
     :class:`~cadrumo.domain.calculations.registry.schema.RegistrySnapshot`.
     """
     if (
-        draft.modelo == form_for_role("iva.periodic")
+        draft.modelo == form_for_role("iva.periodic", authority=authority)
         and producer_snapshot.elections.prior_domiciliation is not prior_domiciliation_election
     ):
         raise FilingExportValidationError(
@@ -924,6 +936,7 @@ def _render_layout_occurrences(
         binding_values=binding_values,
         projection_plan=projection_plan,
         projection_values=projection_values,
+        authority=authority,
     )
 
 
@@ -1007,27 +1020,28 @@ def _projection_plan_for_layout(
     producer_snapshot: FilingProducerSnapshot,
     authority: GovernedFactSource,
 ) -> FilingProjectionPlan:
-    if draft.modelo == form_for_role("iva.periodic"):
+    if draft.modelo == form_for_role("iva.periodic", authority=authority):
         return build_m303_filing_projection_plan(
             registry_snapshot=registry_snapshot,
             layout=layout,
             producer_snapshot=producer_snapshot,
+            authority=authority,
         )
-    if draft.modelo == form_for_role("sociedades.annual"):
+    if draft.modelo == form_for_role("sociedades.annual", authority=authority):
         return build_m200_filing_projection_plan(
             registry_snapshot=registry_snapshot,
             layout=layout,
             producer_snapshot=producer_snapshot,
             authority=authority,
         )
-    if draft.modelo == form_for_role("irnr.withholding_annual"):
+    if draft.modelo == form_for_role("irnr.withholding_annual", authority=authority):
         return build_m296_filing_projection_plan(
             registry_snapshot=registry_snapshot,
             layout=layout,
             producer_snapshot=producer_snapshot,
             authority=authority,
         )
-    if draft.modelo == form_for_role("iae.census_declaration"):
+    if draft.modelo == form_for_role("iae.census_declaration", authority=authority):
         return build_m840_filing_projection_plan(
             registry_snapshot=registry_snapshot,
             layout=layout,

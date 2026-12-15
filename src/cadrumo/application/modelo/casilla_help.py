@@ -380,7 +380,7 @@ def build_casilla_help_card(
     legal_basis = _legal_basis(casilla, operation)
     origins = _origin_sentences(casilla, bindings=bindings, language=language)
     feeds, is_result, reach = build_casilla_help_reach(
-        casilla, snapshot=snapshot, casillas=casillas, boxes=boxes, box_text=box_text
+        casilla, snapshot=snapshot, casillas=casillas, boxes=boxes, box_text=box_text, authority=operation
     )
     outside = _outside_figures(
         casilla,

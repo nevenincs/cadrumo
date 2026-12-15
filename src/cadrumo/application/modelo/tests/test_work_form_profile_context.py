@@ -363,7 +363,7 @@ def test_contact_and_irnr_parties_are_not_replaced_by_taxpayer_or_operator_email
             heading_key="test.party.context",
             official_heading="Dato de la parte",
         )
-        assert form_context_value(irnr, block, producer_values=producer_values) is None
+        assert form_context_value(irnr, block, producer_values=producer_values, authority=operation) is None
 
 
 @pytest.mark.parametrize(

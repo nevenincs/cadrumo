@@ -32,6 +32,7 @@ import pytest
 
 from cadrumo.adapters.inbound.justificante.tests.parse_cache import parse_committed_justificante_fixture
 from cadrumo.core.directory_scan import scan_directory
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.tests.inventory import FIXTURES_DIR
 
 from ..residual_identity import is_self_replacement
@@ -85,7 +86,7 @@ def synthetic_pool_of(sidecar: dict[str, Any]) -> set[str]:
     }
 
 
-def test_committed_fixtures_parse_and_match_sidecars() -> None:
+def test_committed_fixtures_parse_and_match_sidecars(operation: PinnedAuthorityOperation) -> None:
     """Every committed fixture parses and exposes synthetic CSV/NIF values.
 
     The synthetic-pool comparison is the half that matters: it proves the
@@ -99,7 +100,7 @@ def test_committed_fixtures_parse_and_match_sidecars() -> None:
     """
     checked = 0
     for pdf_path, sidecar_path in _FIXTURE_PAIRS:
-        parsed = parse_committed_justificante_fixture(pdf_path)
+        parsed = parse_committed_justificante_fixture(pdf_path, authority=operation)
         assert parsed.modelo, f"modelo is empty for {pdf_path}"
         assert parsed.period, f"period is empty for {pdf_path}"
         assert parsed.csv, f"csv is empty for {pdf_path}"

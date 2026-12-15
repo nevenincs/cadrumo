@@ -214,8 +214,8 @@ class FiledObservationSkipProtocol(Protocol):
 class FiledObservationParserPort(Protocol):
     """Parse receipt bytes and recover the independent AEAT CSV witness."""
 
-    def parse_justificante(self, body: bytes) -> Justificante:
-        """Parse receipt bytes into domain justificante metadata."""
+    def parse_justificante(self, body: bytes, *, operation: PinnedAuthorityOperation) -> Justificante:
+        """Parse receipt bytes into domain justificante metadata through the pinned governed facts."""
         ...
 
     def csv_from_source_url(self, source_url: str) -> str:

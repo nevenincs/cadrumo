@@ -15,6 +15,7 @@ from ....core.filing_projection_ref import (
 from ....core.models import STRICT_FROZEN_CONFIG
 from .errors import RegistryValidationError
 from .form_codes import resolve_form_codes
+from .governed_fact_scope import GovernedFactSource
 
 if TYPE_CHECKING:
     from ...modelos.calculation_revision_m303_evidence import (
@@ -46,9 +47,10 @@ def project_m303_exonerado_390_activity_rows(
     *,
     projection_refs: tuple[_ExoneradoProjectionRef, ...],
     evidence: M303Exonerado390FilingEvidence,
+    authority: GovernedFactSource,
 ) -> M303Exonerado390RecordProjection | None:
     """Project ordered evidence rows through exact authored references."""
-    refs = _validate_projection_refs(projection_refs)
+    refs = _validate_projection_refs(projection_refs, authority=authority)
     if not evidence.applicable:
         return None
     _require_operaciones_terceros_decision(evidence)
@@ -99,7 +101,9 @@ def _require_projected_reference_population(
         raise RegistryValidationError("DP30304 projection reference population changed during projection")
 
 
-def _validate_projection_refs(refs: tuple[_ExoneradoProjectionRef, ...]) -> tuple[FilingProjectionRef, ...]:
+def _validate_projection_refs(
+    refs: tuple[_ExoneradoProjectionRef, ...], *, authority: GovernedFactSource
+) -> tuple[FilingProjectionRef, ...]:
     if any(refs.count(ref) > 1 for ref in refs):
         raise RegistryValidationError("DP30304 contains duplicate exonerado-390 projection references")
     expected: tuple[FilingProjectionRef, ...] = (
@@ -110,7 +114,9 @@ def _validate_projection_refs(refs: tuple[_ExoneradoProjectionRef, ...]) -> tupl
                 field=field,
             )
             for slot in range(
-                1, int(resolve_form_codes("form-row-codes").code("m303.exonerado_390.activity_slots")) + 1
+                1,
+                int(resolve_form_codes("form-row-codes", authority=authority).code("m303.exonerado_390.activity_slots"))
+                + 1,
             )
             for field in M303Exonerado390ActivityField
         ),

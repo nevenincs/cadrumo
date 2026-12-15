@@ -46,6 +46,7 @@ from ...domain.calculations.registry.formula_runtime import (
     RegistryCalculationResult,
     calculate_registry_snapshot,
 )
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.observation_fold import fold_pagos_fraccionados_ingresados
 from ...domain.calculations.registry.relations import relation_prefill_bindings_for_period
@@ -327,6 +328,7 @@ def amendment_prior_paid_values(
     baseline_revision: CalculationRevision,
     snapshot: RegistrySnapshot,
     amendment_kind: FilingDeclarationKind,
+    authority: GovernedFactSource,
 ) -> dict[CasillaId, Decimal]:
     """Carry one confirmed period's accumulated payments, never its corrected snapshots' sum.
 
@@ -334,6 +336,7 @@ def amendment_prior_paid_values(
         baseline_revision: The :class:`CalculationRevision` the correction starts from.
         snapshot: The :class:`RegistrySnapshot` pinned for the corrected declaration.
         amendment_kind: Which correction is being filed; only a complementaria carries payments.
+        authority: The pinned governed facts naming the modelo's result boxes.
     """
     if amendment_kind is not FilingDeclarationKind.COMPLEMENTARIA:
         return {}
@@ -342,12 +345,13 @@ def amendment_prior_paid_values(
     )
     if not prior_paid_casillas:
         return {}
-    result_ids = result_disposition_casilla_ids(snapshot.modelo.id)
+    result_ids = result_disposition_casilla_ids(snapshot.modelo.id, authority=authority)
     if result_ids is None:
         return {}
     result = canonical_result_amount(
         snapshot.modelo.id,
         {key: value for key, value in baseline_revision.casilla_values.items() if key in result_ids},
+        authority=authority,
     )
     if result is None:
         return {}

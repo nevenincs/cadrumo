@@ -136,7 +136,7 @@ def probe_revision(authority: ValidatedRegistryAuthority, coverage: RevisionCove
         with override_settings(cadrumo_output_language="es"), validating_governed_facts(authority):
             plan = build_export_plan(snapshot)
             stage = "form"
-            plan = add_form_workbook(plan, snapshot)
+            plan = add_form_workbook(plan, snapshot, authority=authority)
         return ProbeResult(
             coverage,
             "compiled",

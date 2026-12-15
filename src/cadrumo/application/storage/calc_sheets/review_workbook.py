@@ -22,6 +22,7 @@ from typing import Final
 from uuid import UUID
 
 from ....core.external_constants import OutputLanguage
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.schema_surfaces import CasillaDefinition
 from ....domain.invoices.models import Invoice
 from ....domain.modelos.ledger_filing_snapshot import LedgerEvidenceRow
@@ -367,6 +368,7 @@ def build_review_workbook(
     label: ReviewLabelResolver,
     language: OutputLanguage,
     invoice_names: Mapping[str, str] | None = None,
+    authority: GovernedFactSource,
 ) -> SheetExportPlan[SheetReviewMetadata]:
     """Render captured facts only; labels are supplied by the localized caller.
 
@@ -428,7 +430,11 @@ def build_review_workbook(
         auto_filters=tuple(layout.filters),
         guide=SheetGuideContent(title=label("overview"), paragraphs=(label("baseline_notice"),)),
     )
-    return add_saved_review_form(plan, snapshot.saved_form) if snapshot.saved_form is not None else plan
+    return (
+        add_saved_review_form(plan, snapshot.saved_form, authority=authority)
+        if snapshot.saved_form is not None
+        else plan
+    )
 
 
 def _render_overview(

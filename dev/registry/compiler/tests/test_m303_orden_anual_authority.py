@@ -14,6 +14,7 @@ import pytest
 from pydantic import ValidationError
 
 from cadrumo.core.resources.bundled_data import bundled_path
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.errors import RegistryLoadError, RegistryValidationError
 from cadrumo.domain.calculations.registry.governed_fact_scope import (
     CandidateFactAuthority,
@@ -378,7 +379,7 @@ def test_pinned_boe_orden_compiler_refuses_duplicate_semantic_table_anchor(
         )
 
 
-def test_resolved_annual_orden_snapshot_refuses_reference_coordinate_drift() -> None:
+def test_resolved_annual_orden_snapshot_refuses_reference_coordinate_drift(operation: PinnedAuthorityOperation) -> None:
     """A reference cannot retain its Orden id while changing source provenance."""
     registry_snapshot = compiled_bundled_authority().snapshot(
         "303", filing_year=_LATEST_ORDEN_EXERCISE - 1, period="4T"
@@ -388,6 +389,7 @@ def test_resolved_annual_orden_snapshot_refuses_reference_coordinate_drift() -> 
         scope_decision=M303RegimenSimplificadoScopeDecision(
             scope=_not_claimed_scope(),
         ),
+        authority=operation,
     )
     assert resolved.orden is not None
     payload = resolved.orden.model_dump(mode="python")
@@ -397,7 +399,9 @@ def test_resolved_annual_orden_snapshot_refuses_reference_coordinate_drift() -> 
         type(resolved.orden).model_validate(payload)
 
 
-def test_resolved_annual_orden_snapshot_carries_source_derived_identity_and_minimum_quota() -> None:
+def test_resolved_annual_orden_snapshot_carries_source_derived_identity_and_minimum_quota(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The bundled authority, not a test fixture, supplies row identity and minimum quota."""
     registry_snapshot = compiled_bundled_authority().snapshot("303", filing_year=_LATEST_ORDEN_EXERCISE, period="4T")
     resolved = resolve_m303_regimen_simplificado_snapshot(
@@ -405,6 +409,7 @@ def test_resolved_annual_orden_snapshot_carries_source_derived_identity_and_mini
         scope_decision=M303RegimenSimplificadoScopeDecision(
             scope=_not_claimed_scope(),
         ),
+        authority=operation,
     )
     assert resolved.orden is not None
     activity = next(
@@ -421,16 +426,19 @@ def test_every_pinned_annual_orden_source_has_unambiguous_iae_discriminators(
 ) -> None:
     """Every pinned source retains the discriminator for each repeated IAE epigraph."""
     modelos, catalogues = registry_tree
+    authority = CandidateFactAuthority(catalogues.facts, catalogues.require_supported_filing_years())
     manifest = check_m303_annual_orden_manifest(
         manifest_path=bundled_path("registry", "aeat", "m303_orden_anual", "manifest.toml"),
         source_root=bundled_path(),
         sources=catalogues.sources,
+        authority=authority,
     )
     compilation = load_m303_annual_orden_authority(
         bundled_path("registry", "aeat"),
         source_root=bundled_path(),
         modelos=modelos,
         sources=catalogues.sources,
+        authority=authority,
     )
     projections_by_source: dict[str, list[M303AnnualOrdenProjection]] = {}
     for projection in compilation.authority.projections:
@@ -472,6 +480,7 @@ def test_annual_orden_projection_refuses_missing_or_duplicate_iae_discriminators
         source_root=bundled_path(),
         modelos=modelos,
         sources=catalogues.sources,
+        authority=CandidateFactAuthority(catalogues.facts, catalogues.require_supported_filing_years()),
     )
     projection = next(item for item in compilation.authority.projections if item.ejercicio == _LATEST_ORDEN_EXERCISE)
     payload = projection.model_dump(mode="python")
@@ -491,7 +500,9 @@ def test_annual_orden_projection_refuses_missing_or_duplicate_iae_discriminators
         type(projection).model_validate(payload)
 
 
-def test_lorca_reduction_snapshot_carries_lorca_authority_and_crosswalk_refusal_with_exact_sources() -> None:
+def test_lorca_reduction_snapshot_carries_lorca_authority_and_crosswalk_refusal_with_exact_sources(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The Lorca-reduction snapshot keeps the available reduction separate from the unavailable crosswalk."""
     registry_snapshot = compiled_bundled_authority().snapshot("303", filing_year=_LORCA_REDUCTION_EXERCISE, period="4T")
     resolved = resolve_m303_regimen_simplificado_snapshot(
@@ -499,6 +510,7 @@ def test_lorca_reduction_snapshot_carries_lorca_authority_and_crosswalk_refusal_
         scope_decision=M303RegimenSimplificadoScopeDecision(
             scope=_not_claimed_scope(),
         ),
+        authority=operation,
     )
 
     assert resolved.record_design.id == _LORCA_RECORD_DESIGN
@@ -522,7 +534,9 @@ def test_lorca_reduction_snapshot_carries_lorca_authority_and_crosswalk_refusal_
     assert agricultural.refusal_reason == "annual_orden_does_not_publish_dp30302_two_digit_agricultural_crosswalk"
 
 
-def test_lorca_reduction_snapshot_refuses_lorca_authority_with_a_drifted_source_reference() -> None:
+def test_lorca_reduction_snapshot_refuses_lorca_authority_with_a_drifted_source_reference(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The available Lorca rate cannot survive without its exact BOE source identity."""
     registry_snapshot = compiled_bundled_authority().snapshot("303", filing_year=_LORCA_REDUCTION_EXERCISE, period="4T")
     resolved = resolve_m303_regimen_simplificado_snapshot(
@@ -530,6 +544,7 @@ def test_lorca_reduction_snapshot_refuses_lorca_authority_with_a_drifted_source_
         scope_decision=M303RegimenSimplificadoScopeDecision(
             scope=_not_claimed_scope(),
         ),
+        authority=operation,
     )
     payload = resolved.orden.model_dump(mode="python")
     assert payload["lorca_reduction"] is not None
@@ -539,7 +554,9 @@ def test_lorca_reduction_snapshot_refuses_lorca_authority_with_a_drifted_source_
         type(resolved.orden).model_validate(payload)
 
 
-def test_lorca_reduction_snapshot_refuses_a_stripped_lorca_authority_from_the_real_envelope() -> None:
+def test_lorca_reduction_snapshot_refuses_a_stripped_lorca_authority_from_the_real_envelope(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The exact Lorca-reduction public snapshot is incomplete when its available reduction is removed."""
     registry_snapshot = compiled_bundled_authority().snapshot("303", filing_year=_LORCA_REDUCTION_EXERCISE, period="4T")
     resolved = resolve_m303_regimen_simplificado_snapshot(
@@ -547,6 +564,7 @@ def test_lorca_reduction_snapshot_refuses_a_stripped_lorca_authority_from_the_re
         scope_decision=M303RegimenSimplificadoScopeDecision(
             scope=_not_claimed_scope(),
         ),
+        authority=operation,
     )
     payload = resolved.orden.model_dump(mode="python")
     payload["lorca_reduction"] = None
@@ -558,7 +576,9 @@ def test_lorca_reduction_snapshot_refuses_a_stripped_lorca_authority_from_the_re
 
 
 @pytest.mark.parametrize("filing_year", tuple(year for year in _SUPPORT.years if year != _LORCA_REDUCTION_EXERCISE))
-def test_snapshot_outside_the_lorca_exercise_refuses_an_injected_lorca_authority(filing_year: int) -> None:
+def test_snapshot_outside_the_lorca_exercise_refuses_an_injected_lorca_authority(
+    filing_year: int, operation: PinnedAuthorityOperation
+) -> None:
     """The one-year Lorca authority cannot be copied into any other supported annual snapshot."""
     scope_decision = M303RegimenSimplificadoScopeDecision(
         scope=_not_claimed_scope(),
@@ -568,10 +588,12 @@ def test_snapshot_outside_the_lorca_exercise_refuses_an_injected_lorca_authority
             "303", filing_year=_LORCA_REDUCTION_EXERCISE, period="4T"
         ),
         scope_decision=scope_decision,
+        authority=operation,
     )
     resolved_other = resolve_m303_regimen_simplificado_snapshot(
         registry_snapshot=compiled_bundled_authority().snapshot("303", filing_year=filing_year, period="4T"),
         scope_decision=scope_decision,
+        authority=operation,
     )
     payload = resolved_other.orden.model_dump(mode="python")
     reduction = resolved_lorca.orden.lorca_reduction
@@ -582,7 +604,9 @@ def test_snapshot_outside_the_lorca_exercise_refuses_an_injected_lorca_authority
         type(resolved_other.orden).model_validate(payload)
 
 
-def test_lorca_reduction_snapshot_refuses_coordinated_lorca_parent_and_child_source_drift() -> None:
+def test_lorca_reduction_snapshot_refuses_coordinated_lorca_parent_and_child_source_drift(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A coordinated parent/child rewrite cannot replace the HFP/1335 Lorca authority."""
     registry_snapshot = compiled_bundled_authority().snapshot("303", filing_year=_LORCA_REDUCTION_EXERCISE, period="4T")
     resolved = resolve_m303_regimen_simplificado_snapshot(
@@ -590,6 +614,7 @@ def test_lorca_reduction_snapshot_refuses_coordinated_lorca_parent_and_child_sou
         scope_decision=M303RegimenSimplificadoScopeDecision(
             scope=_not_claimed_scope(),
         ),
+        authority=operation,
     )
     payload = resolved.model_dump(mode="python")
     # Orden HFP/1172/2022 develops the successor exercise; its source is a real
@@ -610,7 +635,9 @@ def test_lorca_reduction_snapshot_refuses_coordinated_lorca_parent_and_child_sou
         type(resolved).model_validate(payload)
 
 
-def test_lorca_reduction_snapshot_refuses_coordinated_record_design_parent_and_child_drift() -> None:
+def test_lorca_reduction_snapshot_refuses_coordinated_record_design_parent_and_child_drift(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The crosswalk refusal cannot move with a substituted record-design envelope."""
     registry_snapshot = compiled_bundled_authority().snapshot("303", filing_year=_LORCA_REDUCTION_EXERCISE, period="4T")
     resolved = resolve_m303_regimen_simplificado_snapshot(
@@ -618,6 +645,7 @@ def test_lorca_reduction_snapshot_refuses_coordinated_record_design_parent_and_c
         scope_decision=M303RegimenSimplificadoScopeDecision(
             scope=_not_claimed_scope(),
         ),
+        authority=operation,
     )
     other_snapshot = compiled_bundled_authority().snapshot("303", filing_year=_LORCA_SUCCESSOR_EXERCISE, period="4T")
     other_resolved = resolve_m303_regimen_simplificado_snapshot(
@@ -625,6 +653,7 @@ def test_lorca_reduction_snapshot_refuses_coordinated_record_design_parent_and_c
         scope_decision=M303RegimenSimplificadoScopeDecision(
             scope=_not_claimed_scope(),
         ),
+        authority=operation,
     )
     payload = resolved.model_dump(mode="python")
     payload["record_design"] = other_resolved.record_design.model_dump(mode="python")
@@ -637,7 +666,9 @@ def test_lorca_reduction_snapshot_refuses_coordinated_record_design_parent_and_c
         type(resolved).model_validate(payload)
 
 
-def test_snapshot_refuses_cross_envelope_filing_year_and_record_design_drift() -> None:
+def test_snapshot_refuses_cross_envelope_filing_year_and_record_design_drift(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The public snapshot retains one filing-year/revision/record-design coordinate."""
     registry_snapshot = compiled_bundled_authority().snapshot(
         "303", filing_year=_LATEST_ORDEN_EXERCISE - 1, period="4T"
@@ -647,6 +678,7 @@ def test_snapshot_refuses_cross_envelope_filing_year_and_record_design_drift() -
         scope_decision=M303RegimenSimplificadoScopeDecision(
             scope=_not_claimed_scope(),
         ),
+        authority=operation,
     )
     year_payload = resolved.model_dump(mode="python")
     year_payload["filing_year"] = _LATEST_ORDEN_EXERCISE
@@ -678,6 +710,7 @@ def test_generated_directory_refuses_an_extra_toml_file(
             manifest_path=directory / "manifest.toml",
             source_root=bundled_path(),
             sources=catalogues.sources,
+            authority=CandidateFactAuthority(catalogues.facts, catalogues.require_supported_filing_years()),
         )
 
 
@@ -691,6 +724,7 @@ def test_generated_annual_orden_legal_ids_cover_every_compiled_source_axis(
         source_root=bundled_path(),
         modelos=modelos,
         sources=catalogues.sources,
+        authority=CandidateFactAuthority(catalogues.facts, catalogues.require_supported_filing_years()),
     )
 
     axis_legal_refs_by_source: dict[str, tuple[str, ...]] = {}
@@ -743,4 +777,5 @@ def test_m303_revision_refuses_a_second_cross_year_annual_orden_source(
             source_root=bundled_path(),
             modelos=(contaminated_modelo,),
             sources=catalogues.sources,
+            authority=CandidateFactAuthority(catalogues.facts, catalogues.require_supported_filing_years()),
         )

@@ -308,6 +308,7 @@ def prepare_google_review_plan(
         label=label,
         language=language,
         invoice_names=invoice_names,
+        authority=operation,
     )
 
 

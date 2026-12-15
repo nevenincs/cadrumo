@@ -21,6 +21,7 @@ from cadrumo.domain.calculations.registry.schema_form_layouts import (
 )
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..engine import build_export_plan
 from ..errors import CalcSheetsEngineError
 from ..form_workbook import add_form_workbook
@@ -144,14 +145,14 @@ def test_binding_value_contract_controls_format_without_value_coercion(data_type
     assert [fmt.data_type for fmt in formats] == ([format_type] if format_type else [])
 
 
-def test_casilla_manual_binding_reuses_existing_input_and_form_reference():
+def test_casilla_manual_binding_reuses_existing_input_and_form_reference(operation: PinnedAuthorityOperation):
     snapshot = published_snapshot("130", filing_year=2025, period="4T")
     binding = _manual(snapshot, "money", casilla_id="01")
     changed = _with_bindings(snapshot, (binding,), (FormFieldBlock(id="input", binding_id=binding.id),))
     layout = plan_layout(changed.revision)
     assert layout.binding_cells[binding.id] == layout.entradas_cells["01"]
     assert not any(row.binding == binding.id for row in layout.binding_rows)
-    rendered = add_form_workbook(build_export_plan(changed), changed)
+    rendered = add_form_workbook(build_export_plan(changed), changed, authority=operation)
     reference = layout.entradas_cells["01"].qualified()
     assert any(
         cell.address.tab is TabName.FORM and cell.casilla_id is None and reference in cell.formula

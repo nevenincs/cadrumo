@@ -543,7 +543,7 @@ def _m303_regimen_simplificado_evidence(
         scope=m303_regime_composition_simplified_scope("simplified", authority=operation)
     )
     regimen_snapshot = resolve_m303_regimen_simplificado_snapshot(
-        registry_snapshot=registry_snapshot, scope_decision=scope
+        registry_snapshot=registry_snapshot, scope_decision=scope, authority=operation
     )
     activity, epigrafe = next(
         (activity, activity.iae_epigrafe)

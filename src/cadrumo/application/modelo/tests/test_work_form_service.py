@@ -42,7 +42,13 @@ def _review(snapshot: RegistrySnapshot, operation: PinnedAuthorityOperation) -> 
     )
 
 
-def _form(review: ModeloWorkReview, snapshot: RegistrySnapshot, *, entered: frozenset[str]) -> ModeloWorkForm:
+def _form(
+    review: ModeloWorkReview,
+    snapshot: RegistrySnapshot,
+    *,
+    entered: frozenset[str],
+    authority: PinnedAuthorityOperation,
+) -> ModeloWorkForm:
     return build_modelo_work_form(
         review=review,
         snapshot=snapshot,
@@ -52,6 +58,7 @@ def _form(review: ModeloWorkReview, snapshot: RegistrySnapshot, *, entered: froz
         entered_casilla_ids=entered,
         overridden_binding_ids=frozenset(),
         language=OutputLanguage.EN,
+        authority=authority,
     )
 
 
@@ -70,7 +77,8 @@ def test_an_unchanged_read_reports_nothing(snapshot: RegistrySnapshot, operation
 
     assert (
         modelo_work_form_changes(
-            _form(review, snapshot, entered=frozenset()), _form(review, snapshot, entered=frozenset())
+            _form(review, snapshot, entered=frozenset(), authority=operation),
+            _form(review, snapshot, entered=frozenset(), authority=operation),
         )
         == ()
     )
@@ -80,8 +88,8 @@ def test_a_moved_value_is_reported_with_both_readings_and_origins(
     snapshot: RegistrySnapshot, operation: PinnedAuthorityOperation
 ) -> None:
     review = _review(snapshot, operation)
-    before = _form(review, snapshot, entered=frozenset())
-    after = _form(_with_value(review, "06", Decimal("100")), snapshot, entered=frozenset({"06"}))
+    before = _form(review, snapshot, entered=frozenset(), authority=operation)
+    after = _form(_with_value(review, "06", Decimal("100")), snapshot, entered=frozenset({"06"}), authority=operation)
 
     changes = modelo_work_form_changes(before, after)
 
@@ -101,7 +109,8 @@ def test_a_box_the_later_read_no_longer_shows_is_reported_as_gone(
     hidden = shown.model_copy(update={"casillas": tuple(row for row in shown.casillas if row.casilla_id != "06")})
 
     changes = modelo_work_form_changes(
-        _form(shown, snapshot, entered=frozenset({"06"})), _form(hidden, snapshot, entered=frozenset())
+        _form(shown, snapshot, entered=frozenset({"06"}), authority=operation),
+        _form(hidden, snapshot, entered=frozenset(), authority=operation),
     )
 
     gone = [change for change in changes if change.box == "06"]

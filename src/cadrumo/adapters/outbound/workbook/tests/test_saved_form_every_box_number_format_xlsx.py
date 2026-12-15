@@ -101,7 +101,9 @@ def _snapshot_with_form(operation: PinnedAuthorityOperation, modelo_id: str, yea
     return None
 
 
-def _form_sheet(snapshot: RegistrySnapshot, generation: str, saved: dict[str, Decimal]) -> Worksheet:
+def _form_sheet(
+    snapshot: RegistrySnapshot, generation: str, saved: dict[str, Decimal], *, authority: PinnedAuthorityOperation
+) -> Worksheet:
     rendering = CalculationRenderingSnapshot.capture(snapshot, authority_generation=generation)
     review = seal_review_snapshot(
         ReviewSnapshotContent(
@@ -135,6 +137,7 @@ def _form_sheet(snapshot: RegistrySnapshot, generation: str, saved: dict[str, De
         exported_at=datetime(snapshot.filing_year + 1, 6, 30, tzinfo=UTC),
         label=ReviewWorkbookLabels(OutputLanguage.ES),
         language=OutputLanguage.ES,
+        authority=authority,
     )
     return load_workbook(BytesIO(materialize_export_plan(plan)))[TabName.FORM.value]
 
@@ -149,11 +152,13 @@ def _box_cells(sheet: Worksheet, printed: set[str]) -> dict[str, list[Cell | Mer
     return cells
 
 
-def _shown_formats(snapshot: RegistrySnapshot, generation: str) -> list[tuple[CasillaDefinition, Decimal, object, str]]:
+def _shown_formats(
+    snapshot: RegistrySnapshot, generation: str, *, authority: PinnedAuthorityOperation
+) -> list[tuple[CasillaDefinition, Decimal, object, str]]:
     """Each numeric box printed on the form, its saved figure, and the cell's value and format."""
     casillas = {str(casilla.id): casilla for casilla in snapshot.revision.casillas}
     saved = {box: figure for box, casilla in casillas.items() if (figure := _saved_figure(casilla)) is not None}
-    sheet = _form_sheet(snapshot, generation, saved)
+    sheet = _form_sheet(snapshot, generation, saved, authority=authority)
     printing: dict[str, set[str]] = {}
     for placement in snapshot.revision.form_layouts[0].placements:
         if placement.box_number is not None:
@@ -182,7 +187,7 @@ def test_every_box_of_every_saved_form_shows_its_own_type(year: int) -> None:
             snapshot = _snapshot_with_form(operation, modelo_id, year)
             if snapshot is None:
                 continue
-            for casilla, figure, value, pattern in _shown_formats(snapshot, generation):
+            for casilla, figure, value, pattern in _shown_formats(snapshot, generation, authority=operation):
                 checked.add(modelo_id)
                 data_type = str(casilla.data_type)
                 multiplies = _MULTIPLYING_PERCENT.search(pattern) is not None
@@ -208,7 +213,9 @@ def test_the_100_tipos_medios_show_the_figure_their_formula_multiplies_by_100(ye
         assert snapshot is not None
         shown = {
             str(casilla.id): (value, pattern)
-            for casilla, _figure, value, pattern in _shown_formats(snapshot, operation.pin().logical_generation)
+            for casilla, _figure, value, pattern in _shown_formats(
+                snapshot, operation.pin().logical_generation, authority=operation
+            )
         }
     for box in ("0534", "0535"):
         assert shown[box] == (0.1525, '[$-C0A]0.00"\N{NO-BREAK SPACE}"%'), (box, shown[box])

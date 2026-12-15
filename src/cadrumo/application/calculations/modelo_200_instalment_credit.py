@@ -26,6 +26,7 @@ from ...core.casilla_value_absence import AbsentCasillaReading
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.binding_temporal import SameFilingYearPeriods
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import LegalRefId
 from ...domain.calculations.registry.relation_dependency import RelationDependencyRole
 from ...domain.calculations.registry.relation_prefill_bindings import RelationPrefillProvider
@@ -80,6 +81,7 @@ def _filed_credit(
     *,
     source_modelo: str,
     source_casilla_ids: tuple[CasillaId, ...],
+    authority: GovernedFactSource,
 ) -> Modelo202InstalmentCredit:
     """Credit a filed instalment the fold refused, only for a result alternative its filing does not state.
 
@@ -89,7 +91,7 @@ def _filed_credit(
     """
     period = resolution.instalment.registry_token
     filing = resolution.filing
-    alternatives = frozenset(result_disposition_casilla_ids(source_modelo) or ())
+    alternatives = frozenset(result_disposition_casilla_ids(source_modelo, authority=authority) or ())
     if (
         filing is not None
         and source_casilla_ids
@@ -120,6 +122,7 @@ def instalment_credit(
     *,
     source_modelo: str,
     source_casilla_ids: tuple[CasillaId, ...],
+    authority: GovernedFactSource,
 ) -> Modelo202InstalmentCredit:
     """Map an instalment the fold could not read to the value its binding takes."""
     period = resolution.instalment.registry_token
@@ -133,7 +136,9 @@ def instalment_credit(
             legal_refs=grounds.legal_refs,
         )
     if resolution.kind is Modelo202InstalmentResolutionKind.FILED:
-        return _filed_credit(resolution, source_modelo=source_modelo, source_casilla_ids=source_casilla_ids)
+        return _filed_credit(
+            resolution, source_modelo=source_modelo, source_casilla_ids=source_casilla_ids, authority=authority
+        )
     reason = resolution.unresolved_reason
     return Modelo202InstalmentCredit(
         value=None,

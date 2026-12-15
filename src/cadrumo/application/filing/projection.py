@@ -21,6 +21,7 @@ from ...core.filing_projection_ref import (
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.calculations.export_field_kind import CasillaFieldKind
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import RecordId
 from ...domain.calculations.registry.m303_differentiated_deduction_projection import (
     project_m303_differentiated_deduction_rows,
@@ -99,6 +100,7 @@ def build_m303_filing_projection_plan(
     registry_snapshot: RegistrySnapshot,
     layout: ExportLayoutDefinition,
     producer_snapshot: FilingProducerSnapshot,
+    authority: GovernedFactSource,
 ) -> FilingProjectionPlan:
     """Project every M303 repeated-row family from one selected snapshot and layout.
 
@@ -109,12 +111,14 @@ def build_m303_filing_projection_plan(
         registry_snapshot=registry_snapshot,
         layout=layout,
         producer_snapshot=producer_snapshot,
+        authority=authority,
     )
     require_regimen_snapshot_matches_registry(registry_snapshot, producer_snapshot)
     contexts, values = _project_layout_records(
         registry_snapshot=registry_snapshot,
         layout=layout,
         producer_snapshot=producer_snapshot,
+        authority=authority,
     )
     return FilingProjectionPlan(contexts=contexts, values=values)
 
@@ -124,12 +128,13 @@ def _validate_m303_projection_request(
     registry_snapshot: RegistrySnapshot,
     layout: ExportLayoutDefinition,
     producer_snapshot: FilingProducerSnapshot,
+    authority: GovernedFactSource,
 ) -> M303FilingFacts:
     """Validate the shared snapshot/layout boundary before projecting rows."""
     facts = producer_snapshot.m303_filing_facts
     if (
-        producer_snapshot.modelo != form_for_role("iva.periodic")
-        or registry_snapshot.modelo.id != form_for_role("iva.periodic")
+        producer_snapshot.modelo != form_for_role("iva.periodic", authority=authority)
+        or registry_snapshot.modelo.id != form_for_role("iva.periodic", authority=authority)
         or facts is None
     ):
         raise FilingExportValidationError(
@@ -158,6 +163,7 @@ def _project_layout_records(
     registry_snapshot: RegistrySnapshot,
     layout: ExportLayoutDefinition,
     producer_snapshot: FilingProducerSnapshot,
+    authority: GovernedFactSource,
 ) -> tuple[tuple[FilingRecordRenderContext, ...], tuple[FilingProjectionValue, ...]]:
     """Project each layout record that admits a typed projection family."""
     contexts: list[FilingRecordRenderContext] = []
@@ -172,6 +178,7 @@ def _project_layout_records(
             record=record,
             refs=refs,
             producer_snapshot=producer_snapshot,
+            authority=authority,
         )
         _require_required_projection_occurrence(
             record,
@@ -225,6 +232,7 @@ def project_filing_record(
     record: ExportRecordDefinition,
     refs: tuple[FilingProjectionRef, ...],
     producer_snapshot: FilingProducerSnapshot,
+    authority: GovernedFactSource,
 ) -> tuple[tuple[FilingRecordRenderContext, ...], tuple[FilingProjectionValue, ...]]:
     """Project one filing record into render contexts and typed field values.
 
@@ -270,6 +278,7 @@ def project_filing_record(
             record=record,
             refs=refs,
             facts=facts,
+            authority=authority,
         )
     if ref_types.issubset({M303Exonerado390ActivityProjectionRef, M303Exonerado390OperacionesTercerosProjectionRef}):
         return _project_exonerado_record(
@@ -278,6 +287,7 @@ def project_filing_record(
             record=record,
             refs=refs,
             facts=facts,
+            authority=authority,
         )
     raise FilingExportDesignIntegrityError(
         f"projection record {record.id!r} mixes or uses an unsupported projection-reference family",
@@ -416,6 +426,7 @@ def _project_regimen_record(
     record: ExportRecordDefinition,
     refs: tuple[FilingProjectionRef, ...],
     facts: M303FilingFacts,
+    authority: GovernedFactSource,
 ) -> tuple[tuple[FilingRecordRenderContext, ...], tuple[FilingProjectionValue, ...]]:
     if record.repeat != "projection_rows":
         raise FilingExportDesignIntegrityError(
@@ -424,7 +435,9 @@ def _project_regimen_record(
         )
     evidence = facts.regimen_simplificado
     regimen_refs = tuple(ref for ref in refs if isinstance(ref, _REGIMEN_REF_TYPES))
-    validate_m303_regimen_simplificado_endpoint_epoch(regimen_refs, revision_id=registry_snapshot.revision.id)
+    validate_m303_regimen_simplificado_endpoint_epoch(
+        regimen_refs, revision_id=registry_snapshot.revision.id, authority=authority
+    )
     projected = project_m303_regimen_simplificado_rows(
         projection_refs=regimen_refs,
         rows=evidence.rows,
@@ -435,6 +448,7 @@ def _project_regimen_record(
         censo_iae_epigraphs=frozenset(
             row.iae_epigrafe for row in evidence.rows.activities if isinstance(row, ActividadNoAgricolaSimplificado)
         ),
+        authority=authority,
     )
     contexts = tuple(_context(registry_snapshot, layout, record, row.record) for row in projected)
     values = tuple(
@@ -457,6 +471,7 @@ def _project_exonerado_record(
     record: ExportRecordDefinition,
     refs: tuple[FilingProjectionRef, ...],
     facts: M303FilingFacts,
+    authority: GovernedFactSource,
 ) -> tuple[tuple[FilingRecordRenderContext, ...], tuple[FilingProjectionValue, ...]]:
     _require_nonrepeated_projection_record(record)
     evidence = facts.regimen_simplificado.regimen_snapshot
@@ -468,6 +483,7 @@ def _project_exonerado_record(
             projection_refs=tuple(ref for ref in refs if isinstance(ref, _EXONERADO_REF_TYPES)),
             evidence=facts.exonerado_390,
             record_design=evidence.record_design,
+            authority=authority,
         )
     )
     return _single_occurrence_projection(

@@ -16,6 +16,7 @@ from ...domain.calculations.registry.export import derive_export_layouts_from_bi
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.form_context import resolve_form_context_field
 from ...domain.calculations.registry.form_projection_fields import resolve_form_projection_fields
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.m303_exonerado_390_projection import project_m303_exonerado_390_activity_rows
 from ...domain.calculations.registry.m303_regimen_simplificado_projection import (
     project_m303_regimen_simplificado_rows,
@@ -62,7 +63,11 @@ def _annual_evidence(
 
 
 def saved_projection_context_value(
-    *, snapshot: RegistrySnapshot, revision: CalculationRevision | None, block: FormContextFieldBlock
+    *,
+    snapshot: RegistrySnapshot,
+    revision: CalculationRevision | None,
+    block: FormContextFieldBlock,
+    authority: GovernedFactSource,
 ) -> str | bool | None:
     """Read an annual activity endpoint through the complete filing projection.
 
@@ -79,7 +84,7 @@ def saved_projection_context_value(
         raise RegistryValidationError(
             "unsupported scalar form projection", precondition_verdict=registry_integrity_verdict("form_projection_ref")
         )
-    if snapshot.modelo.id != form_for_role("iva.periodic"):
+    if snapshot.modelo.id != form_for_role("iva.periodic", authority=authority):
         raise RegistryValidationError(
             "annual activity projection requires Modelo 303",
             precondition_verdict=registry_integrity_verdict("form_projection_ref"),
@@ -87,7 +92,7 @@ def saved_projection_context_value(
     evidence = _annual_evidence(snapshot, revision)
     if evidence is None:
         return None
-    return _annual_projection_value(snapshot, block, field.projection_ref, evidence)
+    return _annual_projection_value(snapshot, block, field.projection_ref, evidence, authority=authority)
 
 
 def _annual_export_record(snapshot: RegistrySnapshot, block: FormContextFieldBlock) -> ExportRecordDefinition:
@@ -105,6 +110,8 @@ def _annual_projection_value(
     block: FormContextFieldBlock,
     projection_ref: M303Exonerado390ActivityProjectionRef | M303Exonerado390OperacionesTercerosProjectionRef,
     evidence: M303Exonerado390FilingEvidence,
+    *,
+    authority: GovernedFactSource,
 ) -> str | bool | None:
     record = _annual_export_record(snapshot, block)
     refs = tuple(
@@ -115,7 +122,7 @@ def _annual_projection_value(
             (M303Exonerado390ActivityProjectionRef, M303Exonerado390OperacionesTercerosProjectionRef),
         )
     )
-    projected = project_m303_exonerado_390_activity_rows(projection_refs=refs, evidence=evidence)
+    projected = project_m303_exonerado_390_activity_rows(projection_refs=refs, evidence=evidence, authority=authority)
     if projected is None:
         return None
     if isinstance(projection_ref, M303Exonerado390OperacionesTercerosProjectionRef):
@@ -155,7 +162,11 @@ def _simplified_evidence(
 
 
 def saved_projection_form_records(
-    *, snapshot: RegistrySnapshot, revision: CalculationRevision, block: FormRepeatingGroupBlock
+    *,
+    snapshot: RegistrySnapshot,
+    revision: CalculationRevision,
+    block: FormRepeatingGroupBlock,
+    authority: GovernedFactSource,
 ) -> tuple[bool, tuple[ModeloFormRepeatingRow, ...]]:
     """Reuse the filing projection without opening profiles or recalculating tax.
 
@@ -181,7 +192,7 @@ def saved_projection_form_records(
     )
     if not all(isinstance(ref, supported) for ref in refs):
         return False, ()
-    if snapshot.modelo.id != form_for_role("iva.periodic"):
+    if snapshot.modelo.id != form_for_role("iva.periodic", authority=authority):
         raise RegistryValidationError(
             "simplified-regime projection requires Modelo 303",
             precondition_verdict=registry_integrity_verdict("form_projection_ref"),
@@ -190,7 +201,7 @@ def saved_projection_form_records(
     if evidence is None:
         return False, ()
     regimen_refs = tuple(ref for ref in refs if isinstance(ref, supported))
-    return _project_simplified_rows(snapshot, block, evidence, regimen_refs)
+    return _project_simplified_rows(snapshot, block, evidence, regimen_refs, authority=authority)
 
 
 def _project_simplified_rows(
@@ -203,8 +214,12 @@ def _project_simplified_rows(
         | M303RegimenSimplificadoModuleProjectionRef,
         ...,
     ],
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[bool, tuple[ModeloFormRepeatingRow, ...]]:
-    validate_m303_regimen_simplificado_endpoint_epoch(regimen_refs, revision_id=snapshot.revision.id)
+    validate_m303_regimen_simplificado_endpoint_epoch(
+        regimen_refs, revision_id=snapshot.revision.id, authority=authority
+    )
     projected = project_m303_regimen_simplificado_rows(
         projection_refs=regimen_refs,
         rows=evidence.rows,
@@ -217,6 +232,7 @@ def _project_simplified_rows(
             for activity in evidence.rows.activities
             if isinstance(activity, ActividadNoAgricolaSimplificado)
         ),
+        authority=authority,
     )
     if block.max_rows is not None and any(row.record > block.max_rows for row in projected):
         raise RegistryValidationError(

@@ -738,6 +738,7 @@ def load_modelo_work_form(
         last_export=reads.last_export,
         verification_out_of_date=reads.verification_out_of_date,
         calculation_sources_arrived=reads.sources_arrived,
+        authority=operation,
     )
     form = form.model_copy(
         update={
@@ -820,6 +821,7 @@ def load_modelo_work_form_summary(
         last_export=reads.last_export,
         verification_out_of_date=reads.verification_out_of_date,
         calculation_sources_arrived=reads.sources_arrived,
+        authority=operation,
     )
     verified, filed = reads.verified, reads.filed
     return ModeloWorkFormSummaryLoad(

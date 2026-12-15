@@ -12,18 +12,22 @@ from .....application.storage.calc_sheets.review_labels import ReviewWorkbookLab
 from .....application.storage.calc_sheets.review_workbook import build_review_workbook
 from .....application.storage.calc_sheets.tests.review_fixture import review_label, review_snapshot
 from .....core.external_constants import OutputLanguage
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..calc_sheets_xlsx import materialize_export_plan
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
 
 
-def test_review_serialization_preserves_literals_dates_values_and_editable_notes() -> None:
+def test_review_serialization_preserves_literals_dates_values_and_editable_notes(
+    operation: PinnedAuthorityOperation,
+) -> None:
     plan = build_review_workbook(
         review_snapshot(),
         publication_id=UUID(int=2),
         exported_at=datetime(2026, 10, 5, tzinfo=UTC),
         label=review_label,
         language=OutputLanguage.ES,
+        authority=operation,
     )
     payload = materialize_export_plan(plan)
     workbook = load_workbook(BytesIO(payload))
@@ -41,20 +45,21 @@ def test_review_serialization_preserves_literals_dates_values_and_editable_notes
     assert materialize_export_plan(plan) == payload
 
 
-def test_ledger_materialization_has_no_fake_modelo_metadata() -> None:
+def test_ledger_materialization_has_no_fake_modelo_metadata(operation: PinnedAuthorityOperation) -> None:
     plan = build_review_workbook(
         review_snapshot(ledger_only=True),
         publication_id=UUID(int=2),
         exported_at=datetime(2026, 10, 5, tzinfo=UTC),
         label=review_label,
         language=OutputLanguage.ES,
+        authority=operation,
     )
     workbook = load_workbook(BytesIO(materialize_export_plan(plan)))
     assert "Cálculos" not in workbook.sheetnames
     assert workbook.properties.title == "Ledger"
 
 
-def test_spanish_review_file_reads_as_words_with_no_identifier_or_digest() -> None:
+def test_spanish_review_file_reads_as_words_with_no_identifier_or_digest(operation: PinnedAuthorityOperation) -> None:
     """Open the produced file: headings and values are words, linked records are named, no id or digest remains."""
     snapshot = review_snapshot()
     original = snapshot.ledger_rows[0]
@@ -80,6 +85,7 @@ def test_spanish_review_file_reads_as_words_with_no_identifier_or_digest() -> No
         label=ReviewWorkbookLabels(OutputLanguage.ES),
         language=OutputLanguage.ES,
         invoice_names={"9" * 64: "F-12 · Papelería Sol · 2026-01-10"},
+        authority=operation,
     )
     workbook = load_workbook(BytesIO(materialize_export_plan(plan)))
     detalle = workbook["Detalle"]

@@ -83,6 +83,7 @@ def _form(operation: PinnedAuthorityOperation, modelo: str, year: int, code: str
         entered_casilla_ids=frozenset(),
         overridden_binding_ids=frozenset(),
         language=OutputLanguage.ES,
+        authority=operation,
     )
     return form, {str(casilla.id) for casilla in snapshot.revision.casillas}
 

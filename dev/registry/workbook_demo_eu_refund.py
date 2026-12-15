@@ -64,7 +64,10 @@ def build_eu_refund_plan(
                 prefix + "proveedor-pais": "DE",
             }
         )
-    with override_settings(cadrumo_output_language="es"), validating_governed_facts(compiled_bundled_authority()):
+    with (
+        override_settings(cadrumo_output_language="es"),
+        validating_governed_facts(authority := compiled_bundled_authority()),
+    ):
         plan = build_template_preview_plan(
             source,
             operator_inputs=OperatorInputs(
@@ -84,5 +87,5 @@ def build_eu_refund_plan(
                 ),
             ),
         )
-        plan = add_template_preview_form(plan, source)
+        plan = add_template_preview_form(plan, source, authority=authority)
     return source, plan

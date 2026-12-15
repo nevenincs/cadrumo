@@ -130,7 +130,7 @@ def build_group_aggregate_plan(
             for cell in plan.value_cells
         )
         plan = SheetExportPlan[SheetTemplatePreviewMetadata].model_validate({**dict(plan), "value_cells": cells})
-        plan = add_template_preview_form(plan, source, illustrative_producer=producer)
+        plan = add_template_preview_form(plan, source, illustrative_producer=producer, authority=authority)
     return source, plan
 
 

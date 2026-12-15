@@ -12,6 +12,7 @@ from cadrumo.application.storage.calc_sheets.engine import build_export_plan
 from cadrumo.application.storage.calc_sheets.form_workbook import add_form_workbook
 from cadrumo.application.storage.calc_sheets.records import OperatorInput, OperatorInputs, TabName
 from cadrumo.core.casilla_id import CasillaId
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_grade_exercises, revision_covering
 
 from ..workbook_demo import build_demonstration_plan, demonstration_snapshot
@@ -116,7 +117,9 @@ def _assert_total_and_result_formulas_reference_every_component(plan, owners, so
 
 
 @pytest.mark.parametrize("year", _EXERCISES)
-def test_full_deduction_total_and_regime_result_keep_all_printed_inputs_live(year: int) -> None:
+def test_full_deduction_total_and_regime_result_keep_all_printed_inputs_live(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
     snapshot = demonstration_snapshot(_demo_case(year))
     owners = {
         p.box_number: p.casilla_id
@@ -129,7 +132,7 @@ def test_full_deduction_total_and_regime_result_keep_all_printed_inputs_live(yea
             OperatorInput(casilla_id=owner, value=Decimal(index * 100)) for index, owner in enumerate(sorted(leaves))
         )
     )
-    plan = add_form_workbook(build_export_plan(snapshot, operator_inputs=inputs), snapshot)
+    plan = add_form_workbook(build_export_plan(snapshot, operator_inputs=inputs), snapshot, authority=operation)
     source_cells = {c.casilla_id: c for c in plan.value_cells if c.role == "operator_input"}
     form_cells = {c.casilla_id: c for c in plan.formula_cells if c.address.tab is TabName.FORM}
     _assert_subtotals_sit_under_their_rate_rows(form_cells, owners)
@@ -144,7 +147,9 @@ def test_full_deduction_total_and_regime_result_keep_all_printed_inputs_live(yea
 
 
 @pytest.mark.parametrize("year", _EXERCISES)
-def test_surcharge_form_uses_rate_inputs_and_total_ignores_aggregate_aliases(year: int) -> None:
+def test_surcharge_form_uses_rate_inputs_and_total_ignores_aggregate_aliases(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
     snapshot = demonstration_snapshot(_demo_case(year))
     prefix = "iva.anual.repercutido.recargo."
     # The surcharge rates the edition prints are the ones it declares a quota casilla for.
@@ -159,7 +164,7 @@ def test_surcharge_form_uses_rate_inputs_and_total_ignores_aggregate_aliases(yea
     inputs = OperatorInputs(
         values=tuple(OperatorInput(casilla_id=owner, value=value) for owner, value in amounts.items())
     )
-    plan = add_form_workbook(build_export_plan(snapshot, operator_inputs=inputs), snapshot)
+    plan = add_form_workbook(build_export_plan(snapshot, operator_inputs=inputs), snapshot, authority=operation)
     workbook = load_workbook(BytesIO(materialize_export_plan(plan)), data_only=False)
     source_cells = {c.casilla_id: c for c in plan.value_cells if c.role == "operator_input"}
     total = next(
@@ -207,7 +212,9 @@ def test_historical_demo_seeds_only_the_declared_deduction_scenario(year: int) -
 
 
 @pytest.mark.parametrize("year", _EXERCISES)
-def test_deduction_totals_compile_as_three_independent_live_formulas(year: int) -> None:
+def test_deduction_totals_compile_as_three_independent_live_formulas(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
     snapshot = demonstration_snapshot(_demo_case(year))
     by_number = {c.number: c for c in snapshot.revision.casillas}
     groups = {
@@ -222,7 +229,7 @@ def test_deduction_totals_compile_as_three_independent_live_formulas(year: int) 
             for number in numbers
         )
     )
-    plan = add_form_workbook(build_export_plan(snapshot, operator_inputs=inputs), snapshot)
+    plan = add_form_workbook(build_export_plan(snapshot, operator_inputs=inputs), snapshot, authority=operation)
     workbook = load_workbook(BytesIO(materialize_export_plan(plan)), data_only=False)
     source_cells = {c.casilla_id: c for c in plan.value_cells if c.role == "operator_input"}
     for index, (number, components) in enumerate(groups.items(), 1):

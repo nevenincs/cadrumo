@@ -192,6 +192,7 @@ def test_saved_303_form_formats_each_box_by_its_own_type(year: int, period: str)
             exported_at=datetime(year, 12, 31, tzinfo=UTC),
             label=ReviewWorkbookLabels(OutputLanguage.ES),
             language=OutputLanguage.ES,
+            authority=operation,
         )
     sheet = load_workbook(BytesIO(materialize_export_plan(plan)))[TabName.FORM.value]
     casillas = {str(casilla.id): casilla for casilla in snapshot.revision.casillas}

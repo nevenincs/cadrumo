@@ -24,6 +24,7 @@ import pytest
 
 from .....core.errors.failure_report import root_cause_context
 from .....core.period import Period
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.justificante.errors import JustificanteParseError
 from .....tests.aeat_literal_fixtures import justificante_cotejo_url
@@ -149,13 +150,15 @@ def _pdf_path(tmp_path: Path, modelo: str) -> Path:
     return pdf
 
 
-def test_record_validation_diagnostics_redact_rejected_values_and_source() -> None:
+def test_record_validation_diagnostics_redact_rejected_values_and_source(operation: PinnedAuthorityOperation) -> None:
     text = _SHAPE_M130_QUARTERLY.replace("Y0001006P", "Y0001006A")
     source_label = "private-source-name.pdf"
     invalid_digest = "private-digest-value"
 
     with pytest.raises(JustificanteParseError) as exc_info:
-        extract_justificante_from_digest(text, source_pdf_sha256=invalid_digest, source_label=source_label)
+        extract_justificante_from_digest(
+            text, source_pdf_sha256=invalid_digest, source_label=source_label, authority=operation
+        )
 
     error = exc_info.value
     message = str(error)
@@ -170,13 +173,17 @@ def test_record_validation_diagnostics_redact_rejected_values_and_source() -> No
     assert "input_value" not in traceback
 
 
-def test_malformed_verification_url_diagnostics_redact_input_and_source(caplog: pytest.LogCaptureFixture) -> None:
+def test_malformed_verification_url_diagnostics_redact_input_and_source(
+    caplog: pytest.LogCaptureFixture, operation: PinnedAuthorityOperation
+) -> None:
     rejected_url = "https://example.invalid:999999/private-token?csv=FAKESECRET"
     source_label = "private-source-name.pdf"
     text = _SHAPE_M130_QUARTERLY.replace(justificante_cotejo_url("SANITIZED1302024"), rejected_url)
 
     with pytest.raises(JustificanteParseError) as exc_info:
-        extract_justificante_from_digest(text, source_pdf_sha256="0" * 64, source_label=source_label)
+        extract_justificante_from_digest(
+            text, source_pdf_sha256="0" * 64, source_label=source_label, authority=operation
+        )
 
     error = exc_info.value
     assert error.missing == ()
@@ -200,12 +207,14 @@ def test_malformed_verification_url_diagnostics_redact_input_and_source(caplog: 
     assert root_cause_context(error)["exception_type"].endswith("JustificanteParseError")
 
 
-def test_missing_verification_url_diagnostic_redacts_source() -> None:
+def test_missing_verification_url_diagnostic_redacts_source(operation: PinnedAuthorityOperation) -> None:
     source_label = "private-source-name.pdf"
     text = _SHAPE_M130_QUARTERLY.replace(justificante_cotejo_url("SANITIZED1302024"), "")
 
     with pytest.raises(JustificanteParseError) as exc_info:
-        extract_justificante_from_digest(text, source_pdf_sha256="0" * 64, source_label=source_label)
+        extract_justificante_from_digest(
+            text, source_pdf_sha256="0" * 64, source_label=source_label, authority=operation
+        )
 
     error = exc_info.value
     assert error.missing == ("verification_url",)
@@ -217,22 +226,24 @@ def test_missing_verification_url_diagnostic_redacts_source() -> None:
 class TestPeriodPositionalQuarterly:
     """Quarterly modelos lay out the period as ``<YYYY> <token>``."""
 
-    def test_modelo_130_period_positional(self, tmp_path: Path) -> None:
+    def test_modelo_130_period_positional(self, tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
         """Modelo 130 binds period via the positional ``<NIF> <year> <token>`` line."""
-        record = extract_justificante(_SHAPE_M130_QUARTERLY, _pdf_path(tmp_path, "130"))
+        record = extract_justificante(_SHAPE_M130_QUARTERLY, _pdf_path(tmp_path, "130"), authority=operation)
         assert record.modelo == "130"
         assert record.period == Period.from_year_and_code(_YEAR, "1T")
         assert record.tax_id == "Y0001006P"
         assert record.csv == "SANITIZED1302024"
 
-    def test_modelo_303_labelled_period(self, tmp_path: Path) -> None:
+    def test_modelo_303_labelled_period(self, tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
         """Modelo 303 binds period via the labelled ``Periodo`` shape."""
-        record = extract_justificante(_SHAPE_M303_QUARTERLY, _pdf_path(tmp_path, "303"))
+        record = extract_justificante(_SHAPE_M303_QUARTERLY, _pdf_path(tmp_path, "303"), authority=operation)
         assert record.modelo == "303"
         assert record.period == Period.from_year_and_code(_YEAR, "1T")
         assert record.ejercicio == str(_YEAR)
 
-    def test_modelo_303_complementaria_reads_its_own_receipt_not_the_earlier_one(self, tmp_path: Path) -> None:
+    def test_modelo_303_complementaria_reads_its_own_receipt_not_the_earlier_one(
+        self, tmp_path: Path, operation: PinnedAuthorityOperation
+    ) -> None:
         """A complementaria receipt also states the earlier return's 13-digit number (303 instructions, (8)).
 
         The synthetic specimen prints that reference before the receipt's own number, as
@@ -244,14 +255,14 @@ class TestPeriodPositionalQuarterly:
             + _SHAPE_M303_QUARTERLY.replace("1T", "3T")
             + "A deducir (exclusivamente en caso de autoliquidacion complementaria) 70 100,00\n"
         )
-        record = extract_justificante(complementaria, _pdf_path(tmp_path, "303"))
+        record = extract_justificante(complementaria, _pdf_path(tmp_path, "303"), authority=operation)
         assert record.modelo == "303"
         assert record.period == Period.from_year_and_code(_YEAR, "3T")
         assert record.presentation_id == "3050124211223"
 
-    def test_modelo_111_period_positional(self, tmp_path: Path) -> None:
+    def test_modelo_111_period_positional(self, tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
         """Modelo 111 also relies on the positional period shape."""
-        record = extract_justificante(_SHAPE_M111_QUARTERLY, _pdf_path(tmp_path, "111"))
+        record = extract_justificante(_SHAPE_M111_QUARTERLY, _pdf_path(tmp_path, "111"), authority=operation)
         assert record.modelo == "111"
         assert record.period == Period.from_year_and_code(_YEAR, "1T")
 
@@ -269,7 +280,9 @@ class TestPeriodPositionalRejectsMonthlyNoise:
     real layout is available to validate against.
     """
 
-    def test_resumen_anual_does_not_match_casilla_number(self, tmp_path: Path) -> None:
+    def test_resumen_anual_does_not_match_casilla_number(
+        self, tmp_path: Path, operation: PinnedAuthorityOperation
+    ) -> None:
         """The positional regex must not bind ``period="01"`` on a Resumen anual line."""
         text = (
             "INFORMACION DE LA PRESENTACION DE LA DECLARACION\n"
@@ -281,11 +294,11 @@ class TestPeriodPositionalRejectsMonthlyNoise:
             f"Ejercicio (con 4 cifras) ....... {_YEAR} 01 enero\n"
             f"{justificante_cotejo_url('SANITIZED1902024')}\n"
         )
-        record = extract_justificante(text, _pdf_path(tmp_path, "190"))
+        record = extract_justificante(text, _pdf_path(tmp_path, "190"), authority=operation)
         assert record.period == Period.from_year_and_code(_YEAR, "0A")
         assert record.ejercicio == str(_YEAR)
 
-    def test_quarterly_modelos_still_match(self, tmp_path: Path) -> None:
+    def test_quarterly_modelos_still_match(self, tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
         """Tightening the alternation does not break the quarterly path."""
         text = (
             "INFORMACION DE LA PRESENTACION DE LA DECLARACION\n"
@@ -296,23 +309,25 @@ class TestPeriodPositionalRejectsMonthlyNoise:
             f"Y0001006P {_YEAR} 1T\n"
             f"{justificante_cotejo_url('SANITIZED1302024')}\n"
         )
-        record = extract_justificante(text, _pdf_path(tmp_path, "130"))
+        record = extract_justificante(text, _pdf_path(tmp_path, "130"), authority=operation)
         assert record.period == Period.from_year_and_code(_YEAR, "1T")
 
 
 class TestEjercicioLooseShape:
     """Resumen anuales (M190) print ejercicio with a parenthetical leader."""
 
-    def test_modelo_190_ejercicio_loose(self, tmp_path: Path) -> None:
+    def test_modelo_190_ejercicio_loose(self, tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
         """The loose-leader regex captures ``Ejercicio (con 4 cifras) ....... 2024``."""
-        record = extract_justificante(_SHAPE_M190_RESUMEN_ANUAL, _pdf_path(tmp_path, "190"))
+        record = extract_justificante(_SHAPE_M190_RESUMEN_ANUAL, _pdf_path(tmp_path, "190"), authority=operation)
         assert record.modelo == "190"
         assert record.ejercicio == str(_YEAR)
         assert record.period == Period.from_year_and_code(_YEAR, "0A")
 
-    def test_modelo_390_period_resolves_observed_year_to_annual_period(self, tmp_path: Path) -> None:
+    def test_modelo_390_period_resolves_observed_year_to_annual_period(
+        self, tmp_path: Path, operation: PinnedAuthorityOperation
+    ) -> None:
         """Receipts with no period token resolve the printed ejercicio to 0A."""
-        record = extract_justificante(_SHAPE_M390_ANUAL, _pdf_path(tmp_path, "390"))
+        record = extract_justificante(_SHAPE_M390_ANUAL, _pdf_path(tmp_path, "390"), authority=operation)
         assert record.modelo == "390"
         assert record.ejercicio == str(_YEAR)
         assert record.period == Period.from_year_and_code(_YEAR, "0A")
@@ -321,11 +336,12 @@ class TestEjercicioLooseShape:
 class TestEnglishLayout:
     """English-language receipts use distinct labels for every field."""
 
-    def test_modelo_130_english_layout(self, tmp_path: Path) -> None:
+    def test_modelo_130_english_layout(self, tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
         """Modelo 130 English receipts bind every field via the English regex set."""
         record = extract_justificante(
             _SHAPE_M130_2021_ENGLISH,
             _pdf_path(tmp_path, "130"),
+            authority=operation,
         )
         assert record.modelo == "130"
         assert record.tax_id == "Y0001006P"
@@ -335,11 +351,12 @@ class TestEnglishLayout:
         assert record.presented_at.month == 1
         assert record.presented_at.day == 31
 
-    def test_modelo_390_english_layout(self, tmp_path: Path) -> None:
+    def test_modelo_390_english_layout(self, tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
         """Modelo 390 English receipts capture ``Financial year``."""
         record = extract_justificante(
             _SHAPE_M390_2021_ENGLISH,
             _pdf_path(tmp_path, "390"),
+            authority=operation,
         )
         assert record.modelo == "390"
         assert record.tax_id == "Y0001006P"

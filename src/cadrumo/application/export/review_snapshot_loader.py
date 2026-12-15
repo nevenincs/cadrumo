@@ -52,7 +52,7 @@ def build_calculation_review_snapshot(
     revision: CalculationRevision,
     work_unit: WorkUnit,
     filing_record: ModeloRecord | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     resolutions: SourceDisagreementResolutions = NO_SOURCE_DISAGREEMENT_RESOLUTIONS,
 ) -> ReviewSnapshot:
     """Retain saved values and captured evidence, with explicit attribution gaps.
@@ -63,8 +63,8 @@ def build_calculation_review_snapshot(
     source trace does not prove any individual amount's contributing rows.
 
     The ``revision`` parameter uses :class:`CalculationRevision`, which holds the saved calculation and its evidence.
-    ``operation``, when given, is the pinned authority the staleness of the
-    revision's screen is read under; without it the review states no staleness.
+    ``operation`` is the pinned authority the saved form is captured through and
+    the staleness of the revision's screen is read under.
     The ``filing_record`` parameter uses :class:`ModeloRecord`, which selects the saved filing content.
     ``resolutions`` are the source disagreements the operator accepted: a covered disagreement is listed as
     accepted and no longer as withheld, exactly as the calculation's own gate decides it.
@@ -75,10 +75,9 @@ def build_calculation_review_snapshot(
     ledger = revision.ledger_filing_evidence
     rows = ledger.rows if ledger is not None else ()
     _assert_ledger_fingerprints(revision)
-    saved_form = capture_review_form(revision)
+    saved_form = capture_review_form(revision, authority=operation)
     findings = _review_findings(revision, saved_form is not None, resolutions)
-    if operation is not None:
-        findings.extend(_staleness_findings(revision, work_unit, operation))
+    findings.extend(_staleness_findings(revision, work_unit, operation))
     evidence = _excluded_attachment_inventory(revision)
     contributions, amounts = _scalar_values(revision)
     _append_row_values(revision, contributions, amounts)

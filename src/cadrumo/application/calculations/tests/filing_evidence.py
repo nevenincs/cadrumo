@@ -78,6 +78,7 @@ def general_m303_filing_evidence(
         regimen_snapshot=resolve_m303_regimen_simplificado_snapshot(
             registry_snapshot=snapshot,
             scope_decision=scope,
+            authority=operation,
         ),
         operation=operation,
     )

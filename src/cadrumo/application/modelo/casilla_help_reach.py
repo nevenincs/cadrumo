@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from ...core.casilla_id import CasillaId
 from ...core.models import STRICT_FROZEN_CONFIG
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema import FormulaDefinition, RegistrySnapshot
 from ...domain.calculations.registry.schema_formula import FormulaExpression
 from ...domain.calculations.registry.schema_surfaces import CasillaDefinition
@@ -144,6 +145,7 @@ def build_casilla_help_reach(
     casillas: Mapping[str, CasillaDefinition],
     boxes: PrintedBoxes,
     box_text: Callable[[str], str],
+    authority: GovernedFactSource,
 ) -> tuple[tuple[str, ...], bool, ModeloHelpReachV1 | None]:
     """Return immediate dependents, result status, and the deterministic result route.
 
@@ -151,7 +153,7 @@ def build_casilla_help_reach(
     """
     graph = _dependents(snapshot.revision.formulas)
     feeds = tuple(sorted({box_text(target) for target in graph.get(casilla.id, frozenset())}))
-    selected = declaration_result_casillas(snapshot.modelo.id, snapshot.revision)
+    selected = declaration_result_casillas(snapshot.modelo.id, snapshot.revision, authority=authority)
     results: frozenset[str] = frozenset[str]() if selected is None else frozenset(selected.casilla_ids)
     is_result = casilla.id in results
     reach = (

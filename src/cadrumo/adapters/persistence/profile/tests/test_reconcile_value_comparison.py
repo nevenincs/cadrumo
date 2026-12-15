@@ -80,9 +80,9 @@ def reconcile_value_comparison_persist_filed_revision(
     persist_filed_revision(work_unit, casilla_values={"15": total_ingresar}, clock=_CLOCK, operation=operation)
 
 
-def receipt_for_m131(*, total_ingresar: Decimal):
+def receipt_for_m131(*, total_ingresar: Decimal, authority: PinnedAuthorityOperation):
     """A Modelo 131 first-quarter receipt derived from the real parsed 130 fixture."""
-    parsed = parse_justificante(MODELO_130_FIXTURE)
+    parsed = parse_justificante(MODELO_130_FIXTURE, authority=authority)
     return parsed.model_copy(
         update={
             "modelo": "131",
@@ -115,7 +115,9 @@ def test_filed_total_matching_computed_result_reconciles_clean(operation: Pinned
     work_unit = seed_work_unit(modelo="131", filing_year=_M131_EXERCISE, period="1T")
     reconcile_value_comparison_persist_filed_revision(work_unit, total_ingresar=Decimal("500.00"), operation=operation)
 
-    report = _reconcile(work_unit, receipt_for_m131(total_ingresar=Decimal("500.00")), operation=operation)
+    report = _reconcile(
+        work_unit, receipt_for_m131(total_ingresar=Decimal("500.00"), authority=operation), operation=operation
+    )
 
     assert report.verdict is ModeloReconciliationVerdict.MATCHES
     assert not report.diffs
@@ -130,7 +132,9 @@ def test_filed_amount_divergence_is_caught_as_typed_total_diff(operation: Pinned
     work_unit = seed_work_unit(modelo="131", filing_year=_M131_EXERCISE, period="1T")
     reconcile_value_comparison_persist_filed_revision(work_unit, total_ingresar=Decimal("500.00"), operation=operation)
 
-    report = _reconcile(work_unit, receipt_for_m131(total_ingresar=Decimal("999.99")), operation=operation)
+    report = _reconcile(
+        work_unit, receipt_for_m131(total_ingresar=Decimal("999.99"), authority=operation), operation=operation
+    )
 
     assert report.verdict is ModeloReconciliationVerdict.MISMATCHES
     total_diffs = [d for d in report.diffs if d.diff_kind is ModeloReconciliationDiffKind.TOTAL]
@@ -149,7 +153,9 @@ def test_divergence_within_tolerance_does_not_flag(operation: PinnedAuthorityOpe
     work_unit = seed_work_unit(modelo="131", filing_year=_M131_EXERCISE, period="1T")
     reconcile_value_comparison_persist_filed_revision(work_unit, total_ingresar=Decimal("500.00"), operation=operation)
 
-    report = _reconcile(work_unit, receipt_for_m131(total_ingresar=Decimal("500.01")), operation=operation)
+    report = _reconcile(
+        work_unit, receipt_for_m131(total_ingresar=Decimal("500.01"), authority=operation), operation=operation
+    )
 
     assert report.verdict is ModeloReconciliationVerdict.MATCHES
     assert not report.diffs
@@ -160,7 +166,9 @@ def test_no_persisted_revision_is_refused_not_a_false_green(operation: PinnedAut
     work_unit = seed_work_unit(modelo="131", filing_year=_M131_EXERCISE, period="1T")
     # No revision persisted.
     with pytest.raises(ReconciliationCalculationMissingError) as refusal:
-        _reconcile(work_unit, receipt_for_m131(total_ingresar=Decimal("500.00")), operation=operation)
+        _reconcile(
+            work_unit, receipt_for_m131(total_ingresar=Decimal("500.00"), authority=operation), operation=operation
+        )
 
     verdict = refusal.value.terminal_precondition_verdict
     assert verdict is not None
@@ -168,8 +176,8 @@ def test_no_persisted_revision_is_refused_not_a_false_green(operation: PinnedAut
     assert verdict.action.action_id == "operator.modelo.work.calculate"
 
 
-def _parsed_modelo_130_receipt():
-    return parse_justificante(MODELO_130_FIXTURE).model_copy(update={"tax_id": _PROFILE_TAX_ID})
+def _parsed_modelo_130_receipt(*, authority: PinnedAuthorityOperation):
+    return parse_justificante(MODELO_130_FIXTURE, authority=authority).model_copy(update={"tax_id": _PROFILE_TAX_ID})
 
 
 def _seed_modelo_130_work_unit(receipt: Justificante) -> WorkUnit:
@@ -182,7 +190,7 @@ def _seed_modelo_130_work_unit(receipt: Justificante) -> WorkUnit:
 
 def test_modelo_130_receipt_reconciles_against_its_declared_result(operation: PinnedAuthorityOperation) -> None:
     """The real Modelo 130 receipt compares its printed total with casilla 19."""
-    receipt = _parsed_modelo_130_receipt()
+    receipt = _parsed_modelo_130_receipt(authority=operation)
     assert receipt.total_a_ingresar is not None
     work_unit = _seed_modelo_130_work_unit(receipt)
     persist_filed_revision(
@@ -199,7 +207,7 @@ def test_modelo_130_receipt_reconciles_against_its_declared_result(operation: Pi
 def test_modelo_130_receipt_disagreeing_with_its_result_is_a_typed_total_diff(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    receipt = _parsed_modelo_130_receipt()
+    receipt = _parsed_modelo_130_receipt(authority=operation)
     assert receipt.total_a_ingresar is not None
     printed = abs(receipt.total_a_ingresar)
     computed = printed + Decimal("100.00")
@@ -222,7 +230,7 @@ def test_modelo_130_receipt_against_a_result_without_casilla_19_is_refused(
     operation: PinnedAuthorityOperation,
 ) -> None:
     """A saved calculation that never produced the declared result casilla cannot confirm the receipt."""
-    receipt = _parsed_modelo_130_receipt()
+    receipt = _parsed_modelo_130_receipt(authority=operation)
     work_unit = _seed_modelo_130_work_unit(receipt)
     persist_filed_revision(work_unit, casilla_values={"17": Decimal("1.00")}, clock=_CLOCK, operation=operation)
 
@@ -244,7 +252,9 @@ def test_undeclared_total_map_modelo_refuses_an_identity_only_match(operation: P
     assert not fold_reconciliation_total_casilla_ids(snapshot.revision.verification_expectations)
     persist_filed_revision(work_unit, casilla_values={}, clock=_CLOCK, operation=operation)
 
-    receipt = receipt_for_m131(total_ingresar=Decimal("500.00")).model_copy(update={"modelo": _UNDECLARED_TOTAL_MODELO})
+    receipt = receipt_for_m131(total_ingresar=Decimal("500.00"), authority=operation).model_copy(
+        update={"modelo": _UNDECLARED_TOTAL_MODELO}
+    )
     with pytest.raises(ReconciliationEvidenceInvalidError) as refusal:
         _reconcile(work_unit, receipt, operation=operation)
     assert refusal.value.context is not None
@@ -254,7 +264,9 @@ def test_undeclared_total_map_modelo_refuses_an_identity_only_match(operation: P
 def test_receipt_without_totals_cannot_match_a_saved_calculation(operation: PinnedAuthorityOperation) -> None:
     work_unit = seed_work_unit(modelo="131", filing_year=_M131_EXERCISE, period="1T")
     reconcile_value_comparison_persist_filed_revision(work_unit, total_ingresar=Decimal("500.00"), operation=operation)
-    receipt = receipt_for_m131(total_ingresar=Decimal("500.00")).model_copy(update={"total_a_ingresar": None})
+    receipt = receipt_for_m131(total_ingresar=Decimal("500.00"), authority=operation).model_copy(
+        update={"total_a_ingresar": None}
+    )
 
     with pytest.raises(ReconciliationEvidenceInvalidError) as refusal:
         _reconcile(work_unit, receipt, operation=operation)
@@ -265,7 +277,7 @@ def test_receipt_without_totals_cannot_match_a_saved_calculation(operation: Pinn
 def test_history_persists_which_total_diverged_not_just_a_count(operation: PinnedAuthorityOperation) -> None:
     work_unit = seed_work_unit(modelo="131", filing_year=_M131_EXERCISE, period="1T")
     reconcile_value_comparison_persist_filed_revision(work_unit, total_ingresar=Decimal("500.00"), operation=operation)
-    _reconcile(work_unit, receipt_for_m131(total_ingresar=Decimal("999.99")), operation=operation)
+    _reconcile(work_unit, receipt_for_m131(total_ingresar=Decimal("999.99"), authority=operation), operation=operation)
 
     state = workflow_state_repository().load()
     bucket_id = state.active_profile_bucket_id()

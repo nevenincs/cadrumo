@@ -20,7 +20,7 @@ from ....core.filing_projection_ref import (
 from ....core.modelo import Modelo
 from ....core.result_disposition import ResultDisposition
 from ....domain.calculations.export_field_kind import CasillaFieldKind
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.schema_base import CasillaDataType
 from ....domain.calculations.registry.schema_exports import (
     ExportFieldDefinition,
@@ -169,7 +169,9 @@ def test_projection_preflight_accepts_only_the_exact_address_bijection() -> None
         preflight_projection_plan(FilingProjectionPlan(contexts=(context, context), values=(value,)))
 
 
-def test_render_context_and_m303_builder_refuse_nonowned_or_cross_period_authority() -> None:
+def test_render_context_and_m303_builder_refuse_nonowned_or_cross_period_authority(
+    operation: PinnedAuthorityOperation,
+) -> None:
     context, _reference = _projection_authority()
     # A real snapshot that does NOT own the synthetic layout: same coordinate,
     # but its own declared export layouts, so the ownership check must fire.
@@ -201,12 +203,14 @@ def test_render_context_and_m303_builder_refuse_nonowned_or_cross_period_authori
             registry_snapshot=snapshot_2025,
             layout=context.layout,
             producer_snapshot=producer,
+            authority=operation,
         )
     with pytest.raises(FilingExportValidationError, match="layout is not owned"):
         build_m303_filing_projection_plan(
             registry_snapshot=snapshot_2026,
             layout=context.layout,
             producer_snapshot=producer,
+            authority=operation,
         )
     mixed_ref = M303DifferentiatedDeductionProjectionRef(
         projection_kind="m303_differentiated_deduction",
@@ -228,6 +232,7 @@ def test_render_context_and_m303_builder_refuse_nonowned_or_cross_period_authori
             record=context.record,
             refs=(admitted_ref, mixed_ref, unsupported_third_family),
             producer_snapshot=producer,
+            authority=operation,
         )
 
 

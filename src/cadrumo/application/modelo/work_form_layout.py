@@ -195,6 +195,7 @@ class LayoutWalker:
                 block,
                 producer_values=self.producer_values,
                 revision=self.context.revision,
+                authority=self.context.authority,
             )
         )
         choice = form_context_choice(block, value)

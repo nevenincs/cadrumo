@@ -90,10 +90,14 @@ def _money(draft: ModeloDraft, casilla_id: CasillaId) -> Decimal:
 def _settlement(operation: PinnedAuthorityOperation, provider: RegistrySchemaAccessor, year: int, draft: ModeloDraft):
     period = Period.from_year_and_code(year, "0A")
     values = {item.casilla_id: item.value for item in draft.values}
-    disposition = derive_result_disposition("100", {_RESULT: _money(draft, _RESULT)}, period=period)
+    disposition = derive_result_disposition(
+        "100", {_RESULT: _money(draft, _RESULT)}, period=period, authority=operation
+    )
     return settlement_dictionary_values(
         disposition=disposition,
-        settlement=declared_settlement("100", provider.get_snapshot("100").revision, values, disposition=disposition),
+        settlement=declared_settlement(
+            "100", provider.get_snapshot("100").revision, values, disposition=disposition, authority=operation
+        ),
         instalment=PaymentInstalmentElection.SINGLE,
         first_instalment_share=first_instalment_share("100", period_day=period.end_date, authority=operation),
         charge_account=None,

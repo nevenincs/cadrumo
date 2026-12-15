@@ -70,6 +70,7 @@ def instalment_relation_value(
         instalment_resolver(instalment),
         source_modelo=str(provider.source_modelo),
         source_casilla_ids=provider.declared_source_casilla_ids,
+        authority=operation,
     )
     if credit.value is None:
         return RelationValue(

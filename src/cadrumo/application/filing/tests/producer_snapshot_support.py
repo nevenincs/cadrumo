@@ -209,6 +209,7 @@ def m303_instance_evidence(period: Period) -> M303FilingInstanceEvidence:
                 period="1T",
             ),
             scope_decision=scope,
+            authority=operation,
         )
         return M303FilingInstanceEvidence(
             period=period,

@@ -52,9 +52,9 @@ MODELO_202_DECLARACION_FIXTURE = FIXTURES_DIR / "justificantes" / "202" / "2025-
 _WORK_UNIT_TIMESTAMP = datetime(2026, 5, 28, 13, 25, 0, tzinfo=UTC)
 
 
-def _receipt_year() -> int:
+def _receipt_year(*, authority: PinnedAuthorityOperation) -> int:
     """The filing year printed on the 130 receipt fixture, read rather than restated."""
-    return int(parse_justificante(MODELO_130_FIXTURE).period.filing_year)
+    return int(parse_justificante(MODELO_130_FIXTURE, authority=authority).period.filing_year)
 
 
 def _seed_work_unit(*, modelo: str, filing_year: int, period: str, revision_id: str = "r" + "0" * 63) -> str:
@@ -71,9 +71,9 @@ def _seed_work_unit(*, modelo: str, filing_year: int, period: str, revision_id: 
     )
 
 
-def _seed_calculated_work_unit(receipt_path: Path) -> str:
+def _seed_calculated_work_unit(receipt_path: Path, *, authority: PinnedAuthorityOperation) -> str:
     """Seed the receipt's work unit with a saved calculation its printed total compares equal with."""
-    receipt = parse_justificante(receipt_path)
+    receipt = parse_justificante(receipt_path, authority=authority)
     filing_year = int(receipt.period.filing_year)
     period = receipt.period.registry_token
     # A saved calculation must sit on the law-selected revision, or reading it back is refused as diverged.
@@ -97,7 +97,7 @@ def _stored_work_unit(work_unit_id: str) -> WorkUnit:
 def test_modelo_reconcile_matches_when_modelo_and_year_align(operation: PinnedAuthorityOperation) -> None:
     """A work unit with the receipt's modelo, year and period, whose saved total equals the printed one, MATCHES."""
 
-    work_unit_id = _seed_calculated_work_unit(MODELO_111_FIXTURE)
+    work_unit_id = _seed_calculated_work_unit(MODELO_111_FIXTURE, authority=operation)
 
     report = modelo_reconcile(
         ModeloReconciliationCommand(
@@ -122,7 +122,7 @@ def test_a_matching_receipt_without_a_saved_calculation_is_refused_with_the_calc
     reassurance: the reconcile is refused, names the missing calculation and opens the
     calculation of that work unit. Nothing is recorded.
     """
-    work_unit_id = _seed_work_unit(modelo="130", filing_year=_receipt_year(), period="1T")
+    work_unit_id = _seed_work_unit(modelo="130", filing_year=_receipt_year(authority=operation), period="1T")
     events_before = set(BucketEventHistoryRepository().load().events)
 
     with pytest.raises(ReconciliationCalculationMissingError) as refusal:
@@ -178,7 +178,7 @@ def test_modelo_reconcile_mismatches_when_period_differs(operation: PinnedAuthor
         operation=operation,
     )
 
-    receipt_period = parse_justificante(MODELO_130_FIXTURE).period
+    receipt_period = parse_justificante(MODELO_130_FIXTURE, authority=operation).period
     assert report.verdict is ModeloReconciliationVerdict.MISMATCHES
     period_diffs = [diff for diff in report.diffs if diff.field_name == "period"]
     assert len(period_diffs) == 1
@@ -189,7 +189,7 @@ def test_modelo_reconcile_mismatches_when_period_differs(operation: PinnedAuthor
 
 def test_modelo_reconcile_names_both_years_when_only_the_year_differs(operation: PinnedAuthorityOperation) -> None:
     """A year-only difference is one ejercicio diff, and the period diff shows the two years apart."""
-    receipt_period = parse_justificante(MODELO_130_FIXTURE).period
+    receipt_period = parse_justificante(MODELO_130_FIXTURE, authority=operation).period
     earlier = Period.from_year_and_code(receipt_period.filing_year - 1, receipt_period.code)
     work_unit_id = _seed_work_unit(modelo="130", filing_year=earlier.filing_year, period=earlier.registry_token)
 
@@ -216,7 +216,7 @@ def test_modelo_reconcile_names_both_years_when_only_the_year_differs(operation:
 
 def test_modelo_reconcile_mismatches_when_profile_tax_id_differs(operation: PinnedAuthorityOperation) -> None:
     work_unit_id = _seed_work_unit(modelo="130", filing_year=2026, period="1T")
-    parsed = parse_justificante(MODELO_130_FIXTURE)
+    parsed = parse_justificante(MODELO_130_FIXTURE, authority=operation)
 
     report = reconcile_parsed_justificante(
         work_unit=_stored_work_unit(work_unit_id),
@@ -240,7 +240,7 @@ def test_modelo_reconcile_emits_modelo_reconciled_event(operation: PinnedAuthori
     verdict so downstream auditors can replay the reconciliation
     timeline without re-parsing the evidence."""
 
-    work_unit_id = _seed_calculated_work_unit(MODELO_111_FIXTURE)
+    work_unit_id = _seed_calculated_work_unit(MODELO_111_FIXTURE, authority=operation)
 
     modelo_reconcile(
         ModeloReconciliationCommand(
@@ -265,7 +265,7 @@ def test_modelo_reconcile_emits_modelo_reconciled_event(operation: PinnedAuthori
 def test_reconcile_preparation_leaves_the_atomic_write_for_the_commit_boundary(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    work_unit_id = _seed_calculated_work_unit(MODELO_111_FIXTURE)
+    work_unit_id = _seed_calculated_work_unit(MODELO_111_FIXTURE, authority=operation)
     command = ModeloReconciliationCommand(
         work_unit_id=work_unit_id,
         source_kind=ModeloReconciliationEvidenceKind.JUSTIFICANTE,
@@ -297,8 +297,8 @@ def test_reconcile_records_its_event_for_an_evidence_path_longer_than_the_payloa
     complete path, and keep the informative tail (the filename) rather than the
     directory prefix.
     """
-    work_unit_id = _seed_calculated_work_unit(MODELO_111_FIXTURE)
-    parsed = parse_justificante(MODELO_111_FIXTURE)
+    work_unit_id = _seed_calculated_work_unit(MODELO_111_FIXTURE, authority=operation)
+    parsed = parse_justificante(MODELO_111_FIXTURE, authority=operation)
     long_directory = "/deeply/nested/" + "evidence-archive/" * 40
     over_long_ref = f"{long_directory}{MODELO_111_FIXTURE.name}"
 
@@ -516,7 +516,7 @@ def test_a_readable_pdf_that_is_not_a_receipt_names_the_fields_not_found(
     operation: PinnedAuthorityOperation,
 ) -> None:
     """A text PDF without receipt fields is refused naming the kind it was read as and what was missing."""
-    work_unit_id = _seed_work_unit(modelo="130", filing_year=_receipt_year(), period="1T")
+    work_unit_id = _seed_work_unit(modelo="130", filing_year=_receipt_year(authority=operation), period="1T")
     declaration = tmp_path / "declaracion.pdf"
     declaration.write_bytes(text_pdf_bytes(("Modelo 303", "Autoliquidacion complementaria")))
 

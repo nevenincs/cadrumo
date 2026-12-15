@@ -166,6 +166,7 @@ class CalculationReviewXlsxExecutor:
             label=ReviewWorkbookLabels(payload.report_language),
             language=payload.report_language,
             invoice_names={key: review_invoice_name(invoices[key]) for key in linked if key in invoices},
+            authority=ports.operation,
         )
         data = await asyncio.to_thread(ports.materialize, plan)
 

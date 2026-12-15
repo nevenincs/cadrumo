@@ -341,17 +341,17 @@ class HandleVerifiedEvidenceParser(ReconciliationEvidenceParserPort):
         self.verified_sha256 = digest
 
     @override
-    def parse_justificante(self, source: Path) -> Justificante:
+    def parse_justificante(self, source: Path, *, operation: PinnedAuthorityOperation) -> Justificante:
         """Parse the justificante from the bytes of its verified handle and bind their digest."""
         content = self._verified_bytes(source)
-        justificante = self._parser.parse_justificante_bytes(content)
+        justificante = self._parser.parse_justificante_bytes(content, operation=operation)
         self._bind_parsed_digest(content, justificante.source_pdf_sha256)
         return justificante
 
     @override
-    def parse_justificante_bytes(self, source: bytes) -> Justificante:
+    def parse_justificante_bytes(self, source: bytes, *, operation: PinnedAuthorityOperation) -> Justificante:
         """Parse bytes against a :class:`RegistrySnapshot` without naming a host path."""
-        return self._parser.parse_justificante_bytes(source)
+        return self._parser.parse_justificante_bytes(source, operation=operation)
 
     @override
     def parse_declaracion(
