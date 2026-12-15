@@ -124,7 +124,7 @@ class _StoredInvoices:
 def _screen(period: Period, *records: dict[str, Any]) -> ScreenedInvoiceIva:
     with bundled_indexed_authority().operation() as operation:
         return screened_invoice_iva_observations(
-            _StoredInvoices(*records).load(),
+            _StoredInvoices(*records).load().values(),
             bucket_id=_BUCKET_ID,
             period=period,
             linked_movements={},

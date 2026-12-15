@@ -61,7 +61,7 @@ class InMemoryTransactionRepository:
         catalogue = self.load()
         return TransactionCatalogue.from_transactions(
             transaction
-            for transaction in catalogue
+            for transaction in catalogue.values()
             if start <= (transaction.raw.value_date or transaction.raw.booked_date) <= end
         )
 
@@ -69,14 +69,14 @@ class InMemoryTransactionRepository:
         catalogue = self.load()
         requested = frozenset(transaction_ids)
         return TransactionCatalogue.from_transactions(
-            transaction for transaction in catalogue if transaction.transaction_id in requested
+            transaction for transaction in catalogue.values() if transaction.transaction_id in requested
         )
 
     def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
         catalogue = self.load()
         in_window: list[Transaction] = []
         out_of_window: list[OutOfWindowTransactionIndexEntry] = []
-        for transaction in catalogue:
+        for transaction in catalogue.values():
             filing_date = transaction.raw.value_date or transaction.raw.booked_date
             if start <= filing_date <= end:
                 in_window.append(transaction)

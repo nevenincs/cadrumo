@@ -145,7 +145,8 @@ def test_an_embedded_catalogue_reads_unchanged_and_converts_on_its_next_ordinary
         legacy, _revision_id = repository.load_revisioned(operation=operation)
         assert _stored_renderings(profile) == embedded, "a read never rewrites the stored form"
         forms_before = {
-            revision.calculation_revision_id: capture_review_form(revision, authority=operation) for revision in legacy
+            revision.calculation_revision_id: capture_review_form(revision, authority=operation)
+            for revision in legacy.values()
         }
 
         repository.save(legacy, operation=operation)
@@ -153,7 +154,7 @@ def test_an_embedded_catalogue_reads_unchanged_and_converts_on_its_next_ordinary
         converted = _fresh_load(profile, operation)
         forms_after = {
             revision.calculation_revision_id: capture_review_form(revision, authority=operation)
-            for revision in converted
+            for revision in converted.values()
         }
         stored = _stored_renderings(profile)
         record = _stored_catalogue_record(profile)
@@ -162,10 +163,10 @@ def test_an_embedded_catalogue_reads_unchanged_and_converts_on_its_next_ordinary
     assert sum(value is None for value in embedded) == 1
     assert all("form" not in value and "registry_snapshot" in value for value in embedded if value is not None)
     assert converted == legacy
-    assert [revision.calculation_revision_id for revision in converted] == [
-        revision.calculation_revision_id for revision in legacy
+    assert [revision.calculation_revision_id for revision in converted.values()] == [
+        revision.calculation_revision_id for revision in legacy.values()
     ]
-    for revision in converted:
+    for revision in converted.values():
         before = legacy.get(revision.calculation_revision_id)
         assert before is not None
         if before.rendering_snapshot is None:
@@ -367,7 +368,9 @@ def test_two_writers_of_one_new_rendering_lose_no_revision(tmp_path: Path) -> No
     operation = published_authority_operation()
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_FIXTURE_BUCKET_ID) as profile:
         install_embedded_rendering_fixture(profile, with_calculations=False)
-        units = {unit.period.code: unit for unit in WorkUnitCatalogueRepository(objects=profile.repository).load()}
+        units = {
+            unit.period.code: unit for unit in WorkUnitCatalogueRepository(objects=profile.repository).load().values()
+        }
         snapshot = operation.snapshot("303", filing_year=2026, period="1T")
         rendering = CalculationRenderingSnapshot.capture(
             snapshot, authority_generation=operation.pin().logical_generation
@@ -397,9 +400,9 @@ def test_two_writers_of_one_new_rendering_lose_no_revision(tmp_path: Path) -> No
         final = _fresh_load(profile, operation)
         snapshot_keys = profile.repository.list_keys(_SNAPSHOTS.namespace)
 
-    assert [revision.calculation_revision_id for revision in after_conflict] == [first.calculation_revision_id]
+    assert [revision.calculation_revision_id for revision in after_conflict.values()] == [first.calculation_revision_id]
     assert [write.namespace for write in retry.writes] == [_CATALOGUE.namespace]
-    assert {revision.calculation_revision_id for revision in final} == {
+    assert {revision.calculation_revision_id for revision in final.values()} == {
         first.calculation_revision_id,
         second.calculation_revision_id,
     }
@@ -620,10 +623,10 @@ def test_a_work_unit_written_between_reads_leaves_the_unchanged_revisions_valida
     with _converted_fixture(tmp_path) as (profile, operation, _digests_stored):
         reader = CalculationRevisionCatalogueRepository(objects=profile.repository)
         warm, _revision_id = reader.load_revisioned(operation=operation)
-        assert all(revision.amendment_identity is None for revision in warm)
+        assert all(revision.amendment_identity is None for revision in warm.values())
         # Every calculation and every edit writes its work unit, which the validation's authorities include.
         work_units = WorkUnitCatalogueRepository(objects=profile.repository)
-        renamed = tuple(unit.model_copy(update={"name": f"{unit.name} again"}) for unit in work_units.load())
+        renamed = tuple(unit.model_copy(update={"name": f"{unit.name} again"}) for unit in work_units.load().values())
         work_units.save(build_work_unit_catalogue(renamed))
         _rewrite_stored_catalogue(profile, lambda _stored: None)
         caplog.clear()

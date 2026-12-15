@@ -65,7 +65,7 @@ class InMemoryTransactionRepository(
     @override
     def find_by_provider_transaction_id(self, provider_transaction_id: str) -> Transaction | None:
         return next(
-            (row for row in self._catalogue if row.raw.provider_transaction_id == provider_transaction_id),
+            (row for row in self._catalogue.values() if row.raw.provider_transaction_id == provider_transaction_id),
             None,
         )
 
@@ -73,7 +73,7 @@ class InMemoryTransactionRepository(
     def stored_import_keys(
         self, transaction_ids: Collection[str], fingerprints: Collection[str], day_keys: Collection[str]
     ) -> StoredImportKeys:
-        held = stored_import_keys_holding(self._catalogue)
+        held = stored_import_keys_holding(self._catalogue.values())
         return StoredImportKeys(
             transaction_ids=held.transaction_ids & frozenset(transaction_ids),
             fingerprints=held.fingerprints & frozenset(fingerprints),
@@ -100,7 +100,7 @@ class InMemoryTransactionRepository(
                 self.find_by_provider_transaction_id(provider_id) is not None
                 for provider_id in absent_provider_transaction_ids
             )
-            or stored_import_keys_holding(self._catalogue).fingerprints & frozenset(absent_import_fingerprints)
+            or stored_import_keys_holding(self._catalogue.values()).fingerprints & frozenset(absent_import_fingerprints)
         ):
             raise LedgerPersistenceConflictError("a transaction of this ledger insert is already stored")
-        self._catalogue = TransactionCatalogue.from_transactions((*self._catalogue, *transactions))
+        self._catalogue = TransactionCatalogue.from_transactions((*self._catalogue.values(), *transactions))

@@ -105,7 +105,7 @@ def read_ledger_check(
     :class:`~cadrumo.domain.user_profile.values.UserProfileRecord`.
     """
     link_inconsistencies = tuple(verify_invoice_repository_links(ports=ports, transactions=transactions))
-    invoices = tuple(ports.invoice_reader.load())
+    invoices = tuple(ports.invoice_reader.load().values())
     movements = HeldTransactionCatalogue(transactions)
 
     def enrolled(checked: Period) -> bool:

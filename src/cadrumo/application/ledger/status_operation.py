@@ -310,7 +310,7 @@ class LedgerStatusExecutor:
 def _filed_in_period(transactions: TransactionCatalogue, period: Period) -> TransactionCatalogue:
     """Narrow the period's partition, a superset chosen by eligible span, to the rows filed in ``period``."""
     return TransactionCatalogue.from_transactions(
-        transaction for transaction in transactions if period.contains(transaction_filing_date(transaction))
+        transaction for transaction in transactions.values() if period.contains(transaction_filing_date(transaction))
     )
 
 
@@ -338,10 +338,10 @@ def _with_snapshot_rows(
         )
         for row in revision.ledger_filing_snapshot.rows
     }
-    missing = sorted(named.difference(transaction.transaction_id for transaction in transactions))
+    missing = sorted(named.difference(transaction.transaction_id for transaction in transactions.values()))
     if not missing:
         return transactions
-    return TransactionCatalogue.from_transactions((*transactions, *repository.load_by_ids(missing)))
+    return TransactionCatalogue.from_transactions((*transactions.values(), *repository.load_by_ids(missing).values()))
 
 
 def build_ledger_status_definition(

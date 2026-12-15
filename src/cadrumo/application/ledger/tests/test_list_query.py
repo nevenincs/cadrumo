@@ -391,7 +391,7 @@ class _PartitionOnlyRepository(CatalogueTransactionRepository):
     def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
         self.windows.append((start, end))
         in_window: list[Transaction] = []
-        for transaction in self._catalogue:
+        for transaction in self._catalogue.values():
             earliest, latest = transaction_eligible_date_span(transaction)
             if earliest <= end and latest >= start:
                 in_window.append(transaction)

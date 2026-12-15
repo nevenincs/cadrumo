@@ -56,7 +56,7 @@ def test_a_resolved_catalogue_carries_only_citations_asserted_over_that_year() -
             projected_year=year,
         )
 
-        citations = [citation for regulation in catalogue for citation in regulation.citations]
+        citations = [citation for regulation in catalogue.values() for citation in regulation.citations]
         assert citations, "the resolved catalogue carries no citations; the projection dropped everything"
         assert all(citation.window.covers_year(year) for citation in citations)
 
@@ -83,7 +83,9 @@ def test_the_undated_corpus_carries_every_citation_regardless_of_span() -> None:
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         whole = sum(
             len(regulation.citations)
-            for regulation in bundled_iva_catalogue(operation=_authority_operation_for_test, effective_date=_ON_DATE)
+            for regulation in bundled_iva_catalogue(
+                operation=_authority_operation_for_test, effective_date=_ON_DATE
+            ).values()
         )
         resolved = sum(
             len(regulation.citations)
@@ -91,7 +93,7 @@ def test_the_undated_corpus_carries_every_citation_regardless_of_span() -> None:
                 on=date(max(iva_catalogue_years(operation=_authority_operation_for_test)), 1, 1),
                 operation=_authority_operation_for_test,
                 projected_year=max(iva_catalogue_years(operation=_authority_operation_for_test)),
-            )
+            ).values()
         )
 
         assert whole >= resolved > 0

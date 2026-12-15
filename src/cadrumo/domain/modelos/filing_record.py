@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Iterator, Mapping
+from collections.abc import Mapping
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Self, override
@@ -823,9 +823,8 @@ class ModeloRecordCatalogue(BaseModel):
     Keyed by ``filing_record_id``; the model validator enforces that every
     key equals the id of the :class:`ModeloRecord` it maps to, and that at
     most one record per (bucket_id, modelo, filing_year, period,
-    member_nif) tuple carries ``status=VIGENTE``. Iteration yields
-    :class:`ModeloRecord` values (not key–value pairs) — the override is
-    annotated with a suppression comment on ``__iter__``.
+    member_nif) tuple carries ``status=VIGENTE``. :meth:`values` yields
+    the :class:`ModeloRecord` records.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -1043,11 +1042,6 @@ class ModeloRecordCatalogue(BaseModel):
     def values(self):
         """Return a view of all :class:`ModeloRecord` values in the catalogue."""
         return self.records.values()
-
-    @override
-    def __iter__(self) -> Iterator[ModeloRecord]:  # pyright: ignore[reportIncompatibleMethodOverride]  # pyrefly: ignore[bad-override]  # reason: intentional Pydantic catalogue iteration adapter; the established public API yields ModeloRecord records, not BaseModel field-value tuples
-        """Iterate over :class:`ModeloRecord` values (not ``(key, value)`` pairs)."""
-        return iter(self.records.values())
 
     def __len__(self) -> int:
         """Return the number of filing records in the catalogue."""

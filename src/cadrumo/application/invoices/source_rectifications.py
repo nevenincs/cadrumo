@@ -82,7 +82,7 @@ def _mark_m347_earlier_year_modifications(
     marked: list[ObservedInvoice] = []
     for invoice, observation in observed_items:
         candidates = (
-            rectified_invoices(invoice, catalogue, authority=context.operation)
+            rectified_invoices(invoice, catalogue.values(), authority=context.operation)
             if is_rectificativa(invoice, authority=context.operation)
             else ()
         )
@@ -126,7 +126,7 @@ def _place_m349_rectifications(
         if not is_rectificativa(invoice, authority=context.operation):
             same_period.append((invoice, observation))
             continue
-        candidates = rectified_invoices(invoice, catalogue, authority=context.operation)
+        candidates = rectified_invoices(invoice, catalogue.values(), authority=context.operation)
         rectified = candidates[0] if len(candidates) == 1 else None
         if len(candidates) > 1:
             diagnostics.append(

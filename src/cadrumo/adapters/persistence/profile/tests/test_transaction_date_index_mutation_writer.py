@@ -128,7 +128,7 @@ def test_date_edit_is_atomic_and_never_opens_the_full_catalogue(
         repo = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=profile.repository)
         catalogue = _catalogue()
         repo.save(catalogue)
-        old = next(iter(catalogue))
+        old = next(iter(catalogue.values()))
         new = dated_transaction(
             provider_id="admitted-index",
             filing_date=date(_YEAR, 5, 5),

@@ -291,7 +291,7 @@ def _m347_rectificativa_netting_advisory(
     undated = sorted(
         invoice.invoice_number
         for invoice in rectificativas
-        if len(rectified_invoices(invoice, catalogue, authority=context.operation)) != 1
+        if len(rectified_invoices(invoice, catalogue.values(), authority=context.operation)) != 1
     )
     message = (
         f"Modelo 347 nets the rectificativas {', '.join(sorted(item.invoice_number for item in rectificativas))} "

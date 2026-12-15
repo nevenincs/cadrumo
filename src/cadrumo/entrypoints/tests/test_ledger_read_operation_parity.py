@@ -623,7 +623,7 @@ def _full_scan_status(period: Period | None, operation: PinnedAuthorityOperation
         whole
         if period is None or not period.has_date_span()
         else TransactionCatalogue.from_transactions(
-            transaction for transaction in whole if period.contains(transaction_filing_date(transaction))
+            transaction for transaction in whole.values() if period.contains(transaction_filing_date(transaction))
         )
     )
     report = summarize_manual_transactions(bucket_id=_BUCKET, period=period, ports=ports, catalogue=counted)

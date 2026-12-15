@@ -169,7 +169,7 @@ def test_the_plan_matches_exactly_what_the_apply_writes() -> None:
 
         written = {
             transaction.transaction_id: transaction
-            for transaction in scenario.ports.transaction_repository.load()
+            for transaction in scenario.ports.transaction_repository.load().values()
             if transaction.business_classification is not BusinessClassification.NOT_YET_PROCESSED
         }
         assert set(written) == {row.transaction_id for row in plan.matches}

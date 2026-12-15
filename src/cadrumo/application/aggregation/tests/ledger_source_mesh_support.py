@@ -197,12 +197,14 @@ class InMemoryTransactionCatalogueRepository:
     def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
         requested = frozenset(transaction_ids)
         return TransactionCatalogue.from_transactions(
-            transaction for transaction in self._catalogue if transaction.transaction_id in requested
+            transaction for transaction in self._catalogue.values() if transaction.transaction_id in requested
         )
 
     def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
         return TransactionCatalogue.from_transactions(
-            transaction for transaction in self._catalogue if start <= transaction_filing_date(transaction) <= end
+            transaction
+            for transaction in self._catalogue.values()
+            if start <= transaction_filing_date(transaction) <= end
         )
 
     def save(self, catalogue: TransactionCatalogue) -> None:

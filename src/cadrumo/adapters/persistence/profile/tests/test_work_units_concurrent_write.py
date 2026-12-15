@@ -74,7 +74,7 @@ def _id_of(label: str) -> str:
 
 def _names() -> list[str]:
     """Return the readable names, since the ids themselves are hashes."""
-    return sorted(unit.name for unit in WorkUnitCatalogueRepository().load())
+    return sorted(unit.name for unit in WorkUnitCatalogueRepository().load().values())
 
 
 def test_sequential_writes_through_independent_instances_accumulate() -> None:

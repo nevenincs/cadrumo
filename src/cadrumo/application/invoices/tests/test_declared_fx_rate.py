@@ -321,7 +321,7 @@ def test_a_bulk_import_row_stating_a_rate_is_converted_and_a_euro_row_stating_on
 
     assert (result.created, result.skipped_duplicate) == (2, 0)
     assert [(failure.row_number, failure.field) for failure in result.refused] == [(4, "invoice")]
-    stored = {invoice.invoice_number: invoice for invoice in ports.invoice_repository.load()}
+    stored = {invoice.invoice_number: invoice for invoice in ports.invoice_repository.load().values()}
     declared = stored["US-0040"]
     assert (declared.fx_rate, declared.fx_rate_source) == (_DECLARED_RATE, OPERATOR_DECLARED_RATE_SOURCE)
     assert declared.base_total_eur == _EURO_BASE

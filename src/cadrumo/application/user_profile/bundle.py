@@ -86,18 +86,18 @@ def serialize_profile_bundle(
     ).load(bucket_id)
 
     work_unit_catalogue = work_unit_catalogue_repository(bucket_id=bucket_id).load()
-    work_units = tuple(work_unit_catalogue)
+    work_units = tuple(work_unit_catalogue.values())
 
     transaction_catalogue = transaction_catalogue_repository(bucket_id=bucket_id).load()
-    ledger_transactions = tuple(transaction_catalogue)
+    ledger_transactions = tuple(transaction_catalogue.values())
 
     revision_catalogue = calculation_revision_catalogue_repository(
         bucket_id=bucket_id, operation=authority_operation
     ).load(operation=authority_operation)
-    calculation_revisions = tuple(revision_catalogue)
+    calculation_revisions = tuple(revision_catalogue.values())
 
     filing_catalogue = modelo_record_catalogue_repository(bucket_id=bucket_id).load(operation=authority_operation)
-    filing_records = tuple(filing_catalogue)
+    filing_records = tuple(filing_catalogue.values())
 
     carried_objects, coverage_manifest = build_secure_object_custody_payload(
         bucket_id=bucket_id,

@@ -687,7 +687,7 @@ def aggregate_iva_ledger_observations_from_repositories(
             or OutOfWindowTransactionSummary.from_index_entries(date_partition.out_of_window)
         )
     invoice_side = period_invoice_iva_side(
-        tuple(invoice_reader.load()),
+        tuple(invoice_reader.load().values()),
         bucket_id=bucket_id,
         period=period,
         window=window,

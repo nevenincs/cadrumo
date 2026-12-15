@@ -204,7 +204,7 @@ def test_an_invoice_older_than_the_filing_years_is_kept_as_a_dated_record(monkey
         result = asyncio.run(InvoiceAddExecutor(lambda *, bucket_id: ports).execute(request, context))
 
     assert not isinstance(result, OperationRefusalEvidence)
-    assert [invoice.issued_at for invoice in ports.invoice_repository.load()] == [floor - timedelta(days=1)]
+    assert [invoice.issued_at for invoice in ports.invoice_repository.load().values()] == [floor - timedelta(days=1)]
 
 
 def test_an_invoice_older_than_the_filing_years_reads_its_published_rate_and_is_kept(monkeypatch) -> None:
@@ -776,7 +776,7 @@ def test_a_declared_rate_reaches_the_stored_invoice_as_the_operators(monkeypatch
     result = context.operands.value.result
     assert result.outcome == "created"
     assert result.euro_value_pending is False
-    (stored,) = tuple(ports.invoice_repository.load())
+    (stored,) = tuple(ports.invoice_repository.load().values())
     assert stored.fx_rate == Decimal("0.9250")
     assert stored.fx_rate_source == OPERATOR_DECLARED_RATE_SOURCE
     assert stored.base_total_eur == Decimal("925.00")
@@ -789,7 +789,7 @@ def test_without_a_declared_rate_an_unpublished_rate_leaves_the_euro_value_pendi
 
     assert context.operands.value is not None
     assert context.operands.value.result.euro_value_pending is True
-    (stored,) = tuple(ports.invoice_repository.load())
+    (stored,) = tuple(ports.invoice_repository.load().values())
     assert (stored.fx_rate, stored.fx_rate_source) == (None, None)
 
 

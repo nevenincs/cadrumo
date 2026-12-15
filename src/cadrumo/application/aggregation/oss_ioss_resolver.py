@@ -166,7 +166,7 @@ def _rectificativas_naming(
         for other in catalogue.values()
         if is_rectificativa(other, authority=authority)
         and other.issued_at <= projection_period.end_date
-        and target in rectified_invoices(other, catalogue, authority=authority)
+        and target in rectified_invoices(other, catalogue.values(), authority=authority)
     ]
 
 
@@ -214,7 +214,7 @@ def _corrected_invoice_devengo(
 ) -> tuple[date, Period | None]:
     """Return the devengo of the invoice a correction names and, when earlier, the period holding it."""
     context = {"invoice_id": invoice.invoice_id, "invoice_number": invoice.invoice_number}
-    candidates = rectified_invoices(invoice, catalogue, authority=operation)
+    candidates = rectified_invoices(invoice, catalogue.values(), authority=operation)
     if len(candidates) > 1:
         raise AggregationValidationError(
             tr("aggregation.oss_ioss.errors.rectificativa_target_ambiguous"),
@@ -318,7 +318,7 @@ def project_oss_ioss_invoices_from_repositories(
     candidates: list[OssIossLedgerCandidate] = []
     contributing: list[Invoice] = []
     catalogue = ports.invoice_reader.load()
-    for invoice in catalogue:
+    for invoice in catalogue.values():
         projected = _project_oss_invoice(invoice, window, catalogue, operation=operation)
         if projected:
             candidates.extend(projected)

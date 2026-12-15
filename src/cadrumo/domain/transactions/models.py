@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Mapping, ValuesView
 from datetime import date, datetime
 from decimal import Decimal
 from types import MappingProxyType
-from typing import Annotated, Self, override
+from typing import Annotated, Self
 from weakref import WeakValueDictionary
 
 from pydantic import (
@@ -1389,11 +1389,6 @@ class TransactionCatalogue(BaseModel):
             return self
         return self.model_copy(update={"transactions": MappingProxyType(validated)})
 
-    @override
-    def __iter__(self) -> Iterator[Transaction]:  # pyright: ignore[reportIncompatibleMethodOverride]  # ty: ignore[incompatible-method-override]  # pyrefly: ignore[bad-override]  # reason: intentional Pydantic catalogue iteration adapter; the established public API yields Transaction records, not BaseModel field-value tuples
-        """Iterate over catalogue transactions."""
-        return iter(self.transactions.values())
-
     def __len__(self) -> int:
         """Return the number of transactions in the catalogue."""
         return len(self.transactions)
@@ -1417,9 +1412,9 @@ class TransactionCatalogue(BaseModel):
         """
         return self.transactions.get(transaction_id)
 
-    def values(self) -> Iterator[Transaction]:
-        """Iterate over catalogue :class:`Transaction` records."""
-        return iter(self.transactions.values())
+    def values(self) -> ValuesView[Transaction]:
+        """Return a live view over every catalogue :class:`Transaction` record."""
+        return self.transactions.values()
 
 
 def _fill_governed_defaults_for_mapping(data: object, *, authority: GovernedFactSource) -> object:

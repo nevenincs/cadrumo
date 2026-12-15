@@ -184,7 +184,7 @@ def _states_retencion(invoice: Invoice) -> bool:
 def _live(transactions: TransactionCatalogue) -> dict[str, Transaction]:
     return {
         movement.transaction_id: movement
-        for movement in transactions
+        for movement in transactions.values()
         if movement.lifecycle_state is TransactionLifecycleState.ACTIVE
     }
 

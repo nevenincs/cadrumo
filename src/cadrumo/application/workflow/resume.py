@@ -159,7 +159,7 @@ def _captured_work_catalogue(ports: CalculationActionPorts, bucket_id: str | Non
     if bucket_id is not None and bucket_id != resolved_bucket:
         raise WorkflowError("workflow resume requires its bound profile catalogue")
     catalogue = repository.load()
-    if any(unit.bucket_id != resolved_bucket for unit in catalogue):
+    if any(unit.bucket_id != resolved_bucket for unit in catalogue.values()):
         raise WorkflowError("workflow resume catalogue contains a foreign profile")
     return catalogue, resolved_bucket
 

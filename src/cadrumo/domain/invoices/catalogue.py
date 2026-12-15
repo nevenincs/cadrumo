@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Mapping, ValuesView
 from types import MappingProxyType
-from typing import Final, Self, final, override
+from typing import Final, Self, final
 
 from pydantic import (
     BaseModel,
@@ -170,11 +170,6 @@ class InvoiceCatalogue(BaseModel):
             return self
         return self.model_copy(update={"invoices": MappingProxyType(validated)})
 
-    @override
-    def __iter__(self) -> Iterator[Invoice]:  # pyright: ignore[reportIncompatibleMethodOverride]  # ty: ignore[incompatible-method-override]  # pyrefly: ignore[bad-override]  # reason: intentional Pydantic catalogue iteration adapter; the established public API yields Invoice records, not BaseModel field-value tuples
-        """Iterate over catalogue invoices."""
-        return iter(self.invoices.values())
-
     def __len__(self) -> int:
         """Return the number of invoices in the catalogue."""
         return len(self.invoices)
@@ -198,9 +193,9 @@ class InvoiceCatalogue(BaseModel):
         """
         return self.invoices.get(invoice_id)
 
-    def values(self) -> Iterator[Invoice]:
-        """Iterate over catalogue :class:`Invoice` records."""
-        return iter(self.invoices.values())
+    def values(self) -> ValuesView[Invoice]:
+        """Return a live view over every catalogue :class:`Invoice` record."""
+        return self.invoices.values()
 
 
 _INVOICE_KIND_TOKENS: Final[frozenset[str]] = frozenset(member.value for member in InvoiceKind)

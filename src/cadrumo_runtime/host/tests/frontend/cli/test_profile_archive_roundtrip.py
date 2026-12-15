@@ -193,7 +193,7 @@ def test_archive_export_restore_roundtrip(tmp_path: Path) -> None:
     # Decoding a stored transaction resolves registry facts, so a direct read
     # holds the same authority lease a CLI invocation holds.
     with override_settings(cadrumo_active_profile=source_bucket_id), bundled_indexed_authority().operation():
-        original_transactions = tuple(TransactionCatalogueRepository(bucket_id=source_bucket_id).load())
+        original_transactions = tuple(TransactionCatalogueRepository(bucket_id=source_bucket_id).load().values())
     assert len(original_transactions) == 1
 
     # Restore into a fresh, disjoint storage root: proves the archive is a
@@ -214,7 +214,7 @@ def test_archive_export_restore_roundtrip(tmp_path: Path) -> None:
         assert padding == [(PROFILE_CUSTODY_DATA_FILE_MAX_BYTES,)]
 
         with override_settings(cadrumo_active_profile=source_bucket_id), bundled_indexed_authority().operation():
-            restored_transactions = tuple(TransactionCatalogueRepository(bucket_id=source_bucket_id).load())
+            restored_transactions = tuple(TransactionCatalogueRepository(bucket_id=source_bucket_id).load().values())
 
     assert restored_transactions == original_transactions
 

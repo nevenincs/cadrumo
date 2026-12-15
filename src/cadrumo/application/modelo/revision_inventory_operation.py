@@ -101,7 +101,7 @@ def _capture_revision_inventory(
     units = bundle.work_unit.load()
     _require_revision_inventory_filter(payload, units, profile_id)
     rows: list[ModeloRevisionInventoryRow] = []
-    for revision in bundle.calculation.load(operation=operation):
+    for revision in bundle.calculation.load(operation=operation).values():
         if payload.work_unit_id is not None and revision.work_unit_id != payload.work_unit_id:
             continue
         unit = units.get(revision.work_unit_id)

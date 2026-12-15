@@ -21,11 +21,11 @@ retry collapses onto the same report rather than accumulating.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Mapping
 from decimal import Decimal
 from enum import StrEnum
 from types import MappingProxyType
-from typing import Annotated, override
+from typing import Annotated
 
 from pydantic import BaseModel, Field, StringConstraints, field_serializer, field_validator, model_validator
 
@@ -381,10 +381,7 @@ class VerificationReportCatalogue(BaseModel):
 
     Keyed by ``verification_report_id``; the model validator enforces that
     every key equals the id of the :class:`VerificationReport` it maps to.
-    Iteration yields :class:`VerificationReport` values (not key–value
-    pairs), which diverges from the standard ``Mapping`` contract — the
-    override is annotated with a suppression comment on
-    ``__iter__``.
+    :meth:`values` yields the :class:`VerificationReport` records.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -417,11 +414,6 @@ class VerificationReportCatalogue(BaseModel):
     def values(self):
         """Return a view of all :class:`VerificationReport` values in the catalogue."""
         return self.reports.values()
-
-    @override
-    def __iter__(self) -> Iterator[VerificationReport]:  # pyright: ignore[reportIncompatibleMethodOverride]  # pyrefly: ignore[bad-override]  # reason: intentional Pydantic catalogue iteration adapter; the established public API yields VerificationReport records, not BaseModel field-value tuples
-        """Iterate over :class:`VerificationReport` values (not ``(key, value)`` pairs)."""
-        return iter(self.reports.values())
 
     def __len__(self) -> int:
         """Return the number of reports in the catalogue."""

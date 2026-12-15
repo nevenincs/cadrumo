@@ -106,7 +106,7 @@ class CataloguePriorModeloCalculations:
         """Return the newest live calculation revision of ``modelo`` for ``period``, or ``None``."""
         unit_ids = tuple(
             unit.work_unit_id
-            for unit in self._work_units
+            for unit in self._work_units.values()
             if unit.modelo == modelo and unit.period == period and unit.state is not WorkUnitState.DESCARTADO
         )
         if not unit_ids:
@@ -125,7 +125,7 @@ class CataloguePriorModeloCalculations:
     def _revisions_by_work_unit(self) -> dict[str, tuple[CalculationRevision, ...]]:
         if self._revisions is None:
             grouped: dict[str, list[CalculationRevision]] = {}
-            for revision in self._calculation_repository.load(operation=self._operation):
+            for revision in self._calculation_repository.load(operation=self._operation).values():
                 grouped.setdefault(revision.work_unit_id, []).append(revision)
             self._revisions = {unit_id: tuple(revisions) for unit_id, revisions in grouped.items()}
         return self._revisions

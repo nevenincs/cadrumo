@@ -349,10 +349,10 @@ def test_historical_withholding_capture_creates_one_confirmed_baseline(
     assert first.outcome is FilingReconciliationOutcome.APPENDED
     assert second.outcome is FilingReconciliationOutcome.ALREADY_RECORDED
     assert first.filing_record_id == second.filing_record_id
-    (record,) = tuple(nonpayer_profile.filings.load(operation=operation))
+    (record,) = tuple(nonpayer_profile.filings.load(operation=operation).values())
     assert record.confirmation is AeatConfirmationState.CONFIRMADA
     assert record.origin is FilingOrigin.AEAT
-    (unit,) = tuple(nonpayer_profile.work_units.load())
+    (unit,) = tuple(nonpayer_profile.work_units.load().values())
     assert unit.period == period
     assert unit.current_filing_record_id == record.filing_record_id
     assert len(_reconciled_events(nonpayer_profile)) == 1

@@ -108,7 +108,7 @@ def test_a_linked_pair_with_equal_figures_is_one_purchase_observed_once(year: in
 
     side = _side(year, (invoice,), (movement,))
 
-    assert tuple(side.unpaid_window) == ()
+    assert tuple(side.unpaid_window.values()) == ()
     (observation,) = side.source.observations
     assert observation.ledger_id == f"invoice:{invoice.invoice_id}:0"
     assert (observation.base_amount, observation.iva_amount) == (Decimal("82.64"), Decimal("17.35"))

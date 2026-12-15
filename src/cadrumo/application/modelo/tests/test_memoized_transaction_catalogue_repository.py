@@ -61,7 +61,9 @@ class _InMemoryTransactionCatalogueRepository(TransactionCatalogueRepositoryProt
     @override
     def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
         return TransactionCatalogue.from_transactions(
-            transaction for transaction in self.memoized_catalogue if start <= transaction.raw.booked_date <= end
+            transaction
+            for transaction in self.memoized_catalogue.values()
+            if start <= transaction.raw.booked_date <= end
         )
 
     @override
@@ -77,14 +79,16 @@ class _InMemoryTransactionCatalogueRepository(TransactionCatalogueRepositoryProt
     @override
     def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
         in_window = tuple(
-            transaction for transaction in self.memoized_catalogue if start <= transaction.raw.booked_date <= end
+            transaction
+            for transaction in self.memoized_catalogue.values()
+            if start <= transaction.raw.booked_date <= end
         )
         out_of_window = tuple(
             OutOfWindowTransactionIndexEntry(
                 transaction_id=transaction.transaction_id,
                 filing_date=transaction.raw.booked_date,
             )
-            for transaction in self.memoized_catalogue
+            for transaction in self.memoized_catalogue.values()
             if not start <= transaction.raw.booked_date <= end
         )
         return LedgerDatePartition(

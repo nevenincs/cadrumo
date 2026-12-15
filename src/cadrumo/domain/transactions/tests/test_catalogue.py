@@ -78,13 +78,13 @@ def test_catalogue_rejects_duplicate_transaction_ids_on_construction(operation: 
         TransactionCatalogue.from_transactions([transaction, transaction], authority=operation)
 
 
-def test_catalogue_iteration_yields_transactions(operation: GovernedFactSource) -> None:
-    """TransactionCatalogue iteration must expose transactions, not model fields."""
+def test_catalogue_values_yield_transactions(operation: GovernedFactSource) -> None:
+    """``TransactionCatalogue.values()`` yields the catalogue transactions."""
     first = _sample_transaction(provider_id="provider-row-1", authority=operation)
     second = _sample_transaction(provider_id="provider-row-2", description="Client payment", authority=operation)
     catalogue = TransactionCatalogue.from_transactions([first, second], authority=operation)
 
-    assert [transaction.transaction_id for transaction in catalogue] == [
+    assert [transaction.transaction_id for transaction in catalogue.values()] == [
         first.transaction_id,
         second.transaction_id,
     ]
@@ -332,7 +332,7 @@ def _bare_transaction(*, authority: GovernedFactSource) -> Transaction:
 def test_set_classification_manual_path_defaults_confidence_to_one(operation: GovernedFactSource) -> None:
     """Manual classification without an explicit confidence must persist 1.0."""
     catalogue = TransactionCatalogue.from_transactions([_bare_transaction(authority=operation)], authority=operation)
-    transaction = next(iter(catalogue))
+    transaction = next(iter(catalogue.values()))
 
     updated = set_classification(
         catalogue,
@@ -351,7 +351,7 @@ def test_set_classification_manual_path_defaults_confidence_to_one(operation: Go
 def test_set_classification_rule_path_preserves_explicit_confidence(operation: GovernedFactSource) -> None:
     """Rule-based classification must round-trip the caller-supplied confidence."""
     catalogue = TransactionCatalogue.from_transactions([_bare_transaction(authority=operation)], authority=operation)
-    transaction = next(iter(catalogue))
+    transaction = next(iter(catalogue.values()))
 
     updated = set_classification(
         catalogue,
@@ -371,7 +371,7 @@ def test_set_classification_rule_path_preserves_explicit_confidence(operation: G
 def test_set_classification_rule_path_without_confidence_leaves_none(operation: GovernedFactSource) -> None:
     """Non-manual classifiers must default confidence to None when the caller omits it."""
     catalogue = TransactionCatalogue.from_transactions([_bare_transaction(authority=operation)], authority=operation)
-    transaction = next(iter(catalogue))
+    transaction = next(iter(catalogue.values()))
 
     updated = set_classification(
         catalogue,
@@ -390,7 +390,7 @@ def test_set_classification_rule_path_without_confidence_leaves_none(operation: 
 def test_set_classification_rejects_confidence_above_one(operation: GovernedFactSource) -> None:
     """Out-of-range confidence must raise TransactionCatalogueError."""
     catalogue = TransactionCatalogue.from_transactions([_bare_transaction(authority=operation)], authority=operation)
-    transaction = next(iter(catalogue))
+    transaction = next(iter(catalogue.values()))
 
     with pytest.raises(TransactionCatalogueError):
         set_classification(
@@ -409,7 +409,7 @@ def test_set_classification_propagates_confidence_into_history_on_reclassificati
 ) -> None:
     """Prior confidence must land in the history entry when the decision changes."""
     catalogue = TransactionCatalogue.from_transactions([_bare_transaction(authority=operation)], authority=operation)
-    transaction = next(iter(catalogue))
+    transaction = next(iter(catalogue.values()))
 
     first = set_classification(
         catalogue,
@@ -449,7 +449,7 @@ def test_set_classification_accepts_llm_classifier_identity_shape(operation: Gov
     adapter could never record its confidence against a transaction.
     """
     catalogue = TransactionCatalogue.from_transactions([_bare_transaction(authority=operation)], authority=operation)
-    transaction = next(iter(catalogue))
+    transaction = next(iter(catalogue.values()))
 
     updated = set_classification(
         catalogue,
@@ -479,7 +479,7 @@ def test_set_classification_normalises_classified_by_whitespace_for_idempotence(
     would append to history. This test pins the fix.
     """
     catalogue = TransactionCatalogue.from_transactions([_bare_transaction(authority=operation)], authority=operation)
-    transaction = next(iter(catalogue))
+    transaction = next(iter(catalogue.values()))
 
     first = set_classification(
         catalogue,
@@ -507,7 +507,7 @@ def test_set_classification_normalises_classified_by_whitespace_for_idempotence(
 def test_confidence_survives_json_round_trip(tmp_path: Path, operation: GovernedFactSource) -> None:
     """Saving then loading must preserve both current and historical confidence."""
     catalogue = TransactionCatalogue.from_transactions([_bare_transaction(authority=operation)], authority=operation)
-    transaction = next(iter(catalogue))
+    transaction = next(iter(catalogue.values()))
     updated = set_classification(
         catalogue,
         transaction.transaction_id,

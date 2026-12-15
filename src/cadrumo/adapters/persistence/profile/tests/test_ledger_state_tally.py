@@ -75,7 +75,7 @@ def _seed(repository: TransactionCatalogueRepository, *, operation: PinnedAuthor
 
 def _assert_tally_is_the_decoded_count(repository: TransactionCatalogueRepository) -> None:
     decoded = repository.load()
-    assert repository.state_tally() == tally_transaction_states(decoded)
+    assert repository.state_tally() == tally_transaction_states(decoded.values())
     for month in range(1, 13):
         start = date(_year(), month, 1)
         end = (date(_year(), month + 1, 1) if month < 12 else date(_year() + 1, 1, 1)) - timedelta(days=1)
@@ -192,7 +192,7 @@ def test_home_entry_counts_come_from_the_tally(
 ) -> None:
     transactions, _ = repositories(secure_objects)
     _seed(transactions, operation=authority_operation)
-    decoded = tally_transaction_states(transactions.load())
+    decoded = tally_transaction_states(transactions.load().values())
 
     counts = read_ledger_entry_counts(transactions)
 
@@ -226,7 +226,7 @@ def test_the_whole_ledger_tally_and_its_active_years_equal_the_decoded_rows(
     _seed_three_years(transactions, operation=authority_operation)
     decoded = transactions.load()
 
-    assert transactions.state_tally() == tally_transaction_states(decoded)
+    assert transactions.state_tally() == tally_transaction_states(decoded.values())
     active_years = tuple(
         sorted(
             {

@@ -153,7 +153,7 @@ def assert_ledger_participation_rebuild_result(
     persisted_revisions = CalculationRevisionCatalogueRepository().load(operation=operation).revisions
     assert rebuild_result.revision_count == len(persisted_revisions) > 0
     assert rebuild_result.stale_removed_count == 0
-    transactions = tuple(TransactionCatalogueRepository(bucket_id=str(profile_id)).load())
+    transactions = tuple(TransactionCatalogueRepository(bucket_id=str(profile_id)).load().values())
     assert len(transactions) == 1
     index = TransactionParticipationIndexRepository(bucket_id=str(profile_id)).load(transactions[0].transaction_id)
     assert len(index.participations) == 1

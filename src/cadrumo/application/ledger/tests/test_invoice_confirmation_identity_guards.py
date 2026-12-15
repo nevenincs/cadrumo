@@ -217,7 +217,7 @@ def test_same_document_with_a_different_invoice_number_refuses_before_any_write(
             evidence_ports=cast(confirmation.LedgerEvidencePorts, object()),
         )
 
-    assert tuple(repository.catalogue) == (stored,)
+    assert tuple(repository.catalogue.values()) == (stored,)
     assert writes == []
 
 

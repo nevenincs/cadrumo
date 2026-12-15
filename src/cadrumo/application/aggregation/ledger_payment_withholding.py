@@ -558,7 +558,7 @@ def uncaptured_prize_payments(
                     paid_on=transaction.raw.booked_date,
                     net_paid=transaction.raw.amount,
                 )
-                for transaction in transactions
+                for transaction in transactions.values()
                 if transaction.transaction_id not in captured_transaction_ids
                 and _is_withheld_prize_payment(transaction, period=period)
             ),

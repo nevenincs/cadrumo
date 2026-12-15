@@ -209,7 +209,7 @@ def test_persistence_round_trip_preserves_catalogue(operation: GovernedFactSourc
     restored = load_invoice_catalogue_json(catalogue.model_dump_json(), authority=operation)
     assert restored == catalogue
 
-    populated = next(invoice for invoice in restored if invoice.invoice_number == "F-2026-100")
+    populated = next(invoice for invoice in restored.values() if invoice.invoice_number == "F-2026-100")
     assert populated.series == "R"
     assert populated.rectifies_invoice_number == "F-2026-099"
     assert populated.counterparty_identification_state == EUMemberState.from_registry("es")
@@ -228,7 +228,7 @@ def test_persistence_round_trip_preserves_catalogue(operation: GovernedFactSourc
     assert populated.lines[0].oss_rate_kind == IvaRateKind("general")
     assert populated.lines[0].spending_category_id == "consultoria"
 
-    foreign = next(invoice for invoice in restored if invoice.invoice_number == "F-2026-300")
+    foreign = next(invoice for invoice in restored.values() if invoice.invoice_number == "F-2026-300")
     assert foreign.fx_rate == Decimal("0.92")
     assert foreign.fx_rate_date == date(2026, 3, 14)
     assert foreign.fx_rate_source == "ECB"

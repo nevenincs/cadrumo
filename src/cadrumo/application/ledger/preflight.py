@@ -391,7 +391,7 @@ def preflight_ledger_tax_readiness(
     transactions = catalogue if catalogue is not None else load_period_preflight_catalogue(repository, period)
     censo_ratio_mismatch_detail = None
     missing_home_office_afectacion_detail = None
-    invoices = tuple(invoice_reader.load())
+    invoices = tuple(invoice_reader.load().values())
     # The profile is decrypted at most once and handed to every check that reads it.
     profile_record = (
         bucket_profile_record(bucket_id, operation=operation)

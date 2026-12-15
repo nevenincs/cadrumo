@@ -318,7 +318,7 @@ def _read_corrections(
             invoice, kind=kind, bucket_id=bucket_id, window_start=window_start, window_end=window_end, criteria=criteria
         ):
             continue
-        candidates = rectified_invoices(invoice, invoices, authority=authority)
+        candidates = rectified_invoices(invoice, invoices.values(), authority=authority)
         target = candidates[0] if candidates else None
         refusal = _correction_refusal(invoice, candidates, window_end=window_end)
         if refusal is not None:

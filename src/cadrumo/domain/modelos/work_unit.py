@@ -23,9 +23,9 @@ identifier; ``name`` is a display-only attribute.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping, ValuesView
+from collections.abc import Mapping, ValuesView
 from enum import StrEnum
-from typing import Annotated, override
+from typing import Annotated
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 
@@ -294,11 +294,6 @@ class WorkUnitCatalogue(BaseModel):
                     record=ModeloValidatedRecord.WORK_UNIT,
                 )
         return self
-
-    @override
-    def __iter__(self) -> Iterator[WorkUnit]:  # pyright: ignore[reportIncompatibleMethodOverride]  # pyrefly: ignore[bad-override]  # reason: intentional Pydantic catalogue iteration adapter; the established public API yields WorkUnit records, not BaseModel field-value tuples
-        """Iterate the loaded work units (not the keys)."""
-        return iter(self.work_units.values())
 
     def __len__(self) -> int:
         """How many work units the catalogue holds."""

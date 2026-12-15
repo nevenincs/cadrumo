@@ -190,7 +190,7 @@ def assert_ledger_remove_outcome(ctx: ExecutorOutcome) -> None:
     assert removal.report.dry_run is True
     assert any(
         transaction.transaction_id == ctx.payload.transaction_id
-        for transaction in TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load()
+        for transaction in TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load().values()
     )
 
 
@@ -400,7 +400,7 @@ def assert_ledger_reset_outcome(ctx: ExecutorOutcome) -> None:
     assert reset.report.reason == ctx.payload.reason
     assert len(reset.report.removed_transaction_ids) == 1
     assert reset.report.bucket_event_ids
-    assert tuple(TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load()) == ()
+    assert tuple(TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load().values()) == ()
 
 
 def assert_ledger_import_outcome(ctx: ExecutorOutcome) -> None:
@@ -415,7 +415,7 @@ def assert_ledger_import_outcome(ctx: ExecutorOutcome) -> None:
     assert len(imported.refused_files) == 1
     assert imported.refused_files[0].file_name == "missing.csv"
     assert imported.refused_files[0].reason_code == "transaction_validation"
-    assert tuple(TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load()) == ()
+    assert tuple(TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load().values()) == ()
 
 
 def assert_ledger_add_outcome(ctx: ExecutorOutcome) -> None:

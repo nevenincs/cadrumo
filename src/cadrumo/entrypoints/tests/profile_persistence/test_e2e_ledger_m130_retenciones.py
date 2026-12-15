@@ -455,7 +455,7 @@ def test_an_invoice_older_than_the_filing_years_stays_readable_and_moves_no_box(
         assert Decimal(revision.casilla_values[_RETENCIONES_BOX]) == _STATED_RETENCION
         assert older.invoice_id in {
             invoice.invoice_id
-            for invoice in InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).load()
+            for invoice in InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).load().values()
         }
 
 

@@ -891,7 +891,7 @@ def _m200_accounting_ledger_transaction_count(
     repository = transaction_repository
     period = work_unit.period
     count = 0
-    for transaction in repository.load():
+    for transaction in repository.load().values():
         if transaction.lifecycle_state is not TransactionLifecycleState.ACTIVE:
             continue
         if transaction.direction not in _M200_ACCOUNTING_LEDGER_DIRECTIONS:

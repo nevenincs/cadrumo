@@ -335,7 +335,7 @@ def test_work_unit_creation_persists_its_created_event(
     events = fixture.events.load()
     created = [
         event
-        for event in events
+        for event in events.values()
         if event.event_type is BucketEventType.MODELO_WORK_UNIT_CREATED and event.object_id == work_unit.work_unit_id
     ]
 
@@ -382,6 +382,6 @@ def test_work_unit_rename_and_discard_commit_their_events_in_one_transaction(
     assert discard_recorder.commits_between_writes() == 0
 
     events = fixture.events.load()
-    emitted = {event.event_type for event in events if event.object_id == work_unit.work_unit_id}
+    emitted = {event.event_type for event in events.values() if event.object_id == work_unit.work_unit_id}
     assert BucketEventType.MODELO_WORK_UNIT_RENAMED in emitted
     assert BucketEventType.MODELO_WORK_UNIT_DISCARDED in emitted

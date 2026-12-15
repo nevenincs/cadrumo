@@ -302,13 +302,13 @@ def linked_movements_for_period(
     :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
     """
     named = {transaction_id for invoice in invoices for transaction_id in invoice.linked_transaction_ids}
-    in_window = [transaction for transaction in window if transaction.transaction_id in named]
+    in_window = [transaction for transaction in window.values() if transaction.transaction_id in named]
     outside = _outside_window_ids(
         invoices, period=period, window_ids={t.transaction_id for t in in_window}, operation=operation
     )
     if not outside:
         return TransactionCatalogue.from_transactions(in_window)
-    return TransactionCatalogue.from_transactions((*in_window, *repository.load_by_ids(outside)))
+    return TransactionCatalogue.from_transactions((*in_window, *repository.load_by_ids(outside).values()))
 
 
 def with_movement_side_links(invoices: Sequence[Invoice], *, window: TransactionCatalogue) -> tuple[Invoice, ...]:
@@ -322,7 +322,7 @@ def with_movement_side_links(invoices: Sequence[Invoice], *, window: Transaction
     :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
     """
     named: dict[str, set[str]] = {}
-    for movement in window:
+    for movement in window.values():
         if movement.invoice_id is not None:
             named.setdefault(movement.invoice_id, set()).add(movement.transaction_id)
     return tuple(
@@ -501,7 +501,9 @@ def period_invoice_iva_side(
         operation=operation,
     )
     unpaid_window = TransactionCatalogue.from_transactions(
-        transaction for transaction in window if transaction.transaction_id not in payments.paid_transaction_ids
+        transaction
+        for transaction in window.values()
+        if transaction.transaction_id not in payments.paid_transaction_ids
     )
     return PeriodInvoiceIvaSide(
         payments=payments,
@@ -510,7 +512,7 @@ def period_invoice_iva_side(
             payments,
             bucket_id=bucket_id,
             period=period,
-            unlinked_movements=tuple(unpaid_window),
+            unlinked_movements=tuple(unpaid_window.values()),
             operation=operation,
         ),
         contradicted=contradicting_linked_invoices(payments),

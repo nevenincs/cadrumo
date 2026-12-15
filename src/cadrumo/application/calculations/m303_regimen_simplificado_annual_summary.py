@@ -290,7 +290,7 @@ class M303RegimenSimplificadoAnnualSummarySourceResolver:
         expected_period = Period.from_year_and_code(target.filing_year, requirement.source_period)
         candidates = tuple(
             item
-            for item in self._work_unit_repository.load()
+            for item in self._work_unit_repository.load().values()
             if (
                 item.bucket_id == target.bucket_id
                 and item.modelo == requirement.source_modelo

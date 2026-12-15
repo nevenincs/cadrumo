@@ -14,11 +14,11 @@ locale-resolved form.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import ValuesView
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
-from typing import TYPE_CHECKING, Annotated, Protocol, Self, override
+from typing import TYPE_CHECKING, Annotated, Protocol, Self
 
 from pydantic import (
     BaseModel,
@@ -806,10 +806,9 @@ class IvaCatalogue(_IvaStrictMutable):
                 )
         return self
 
-    @override
-    def __iter__(self) -> Iterator[IvaRegulation]:  # pyright: ignore[reportIncompatibleMethodOverride]  # pyrefly: ignore[bad-override]  # reason: intentional Pydantic catalogue iteration adapter; the established public API yields IvaRegulation records, not BaseModel field-value tuples
-        """Iterate over every loaded :class:`IvaRegulation`."""
-        return iter(self.regulations.values())
+    def values(self) -> ValuesView[IvaRegulation]:
+        """Return a live view over every loaded :class:`IvaRegulation`."""
+        return self.regulations.values()
 
     def __len__(self) -> int:
         """Return the number of loaded :class:`IvaRegulation` records."""

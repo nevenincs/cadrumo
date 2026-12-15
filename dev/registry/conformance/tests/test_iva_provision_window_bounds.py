@@ -85,7 +85,7 @@ def _violation(
 def _catalogue_rows(*, operation: PinnedAuthorityOperation) -> list[tuple[str, tuple[str, ...], ValidityWindow]]:
     return [
         (f"{regulation.category.value}/{citation.legal_reference}", (citation.legal_reference,), citation.window)
-        for regulation in bundled_iva_catalogue(operation=operation, effective_date=_ON_DATE)
+        for regulation in bundled_iva_catalogue(operation=operation, effective_date=_ON_DATE).values()
         for citation in regulation.citations
     ]
 

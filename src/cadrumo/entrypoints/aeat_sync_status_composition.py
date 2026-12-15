@@ -144,7 +144,7 @@ def compose_aeat_sync_status_ports(
     def drafts():
         from ..adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 
-        return tuple(WorkUnitCatalogueRepository(bucket_id=bucket_id, objects=objects()).load())
+        return tuple(WorkUnitCatalogueRepository(bucket_id=bucket_id, objects=objects()).load().values())
 
     def latest_notifications():
         return NotificationsService(ports=compose_notifications_ports(settings=settings)).latest(bucket_id=bucket_id)
