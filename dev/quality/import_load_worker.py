@@ -32,6 +32,7 @@ _CLIENT_TARGET_METADATA: Final[str] = "dev/quality/metadata/import_load_targets.
 _RUNTIME_TARGET_METADATA: Final[str] = "dev/quality/metadata/import_load_targets.cadrumo_runtime.json"
 _DEV_TARGET_METADATA: Final[str] = "dev/quality/metadata/import_load_targets.dev.json"
 _DOCS_TARGET_METADATA: Final[str] = "dev/quality/metadata/import_load_targets.docs.json"
+_TEST_SUPPORT_TARGET_METADATA: Final[str] = "dev/quality/metadata/import_load_targets.test_support.json"
 
 
 def load_declared_targets(repository: Path) -> dict[str, object]:
@@ -46,6 +47,7 @@ def load_declared_targets(repository: Path) -> dict[str, object]:
     runtime_targets = load_all_target_sets(_RUNTIME_TARGET_METADATA, repository=repository)
     dev_targets = load_all_target_sets(_DEV_TARGET_METADATA, repository=repository)
     docs_targets = load_all_target_sets(_DOCS_TARGET_METADATA, repository=repository)
+    test_support_targets = load_all_target_sets(_TEST_SUPPORT_TARGET_METADATA, repository=repository)
     failures: list[dict[str, object]] = []
     for core_target in core_targets:
         with _capture_failure(failures, core_target):
@@ -59,6 +61,9 @@ def load_declared_targets(repository: Path) -> dict[str, object]:
     for docs_target in docs_targets:
         with _capture_failure(failures, docs_target):
             importlib.import_module(docs_target)
+    for test_support_target in test_support_targets:
+        with _capture_failure(failures, test_support_target):
+            importlib.import_module(test_support_target)
     for service_target in service_targets:
         with _capture_failure(failures, service_target):
             importlib.import_module(service_target)
@@ -78,6 +83,7 @@ def load_declared_targets(repository: Path) -> dict[str, object]:
                 *runtime_targets,
                 *dev_targets,
                 *docs_targets,
+                *test_support_targets,
             }
         )
     )
