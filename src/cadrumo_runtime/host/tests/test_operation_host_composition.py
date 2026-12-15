@@ -19,7 +19,6 @@ import threading
 from collections import OrderedDict
 from collections.abc import Callable
 from datetime import timedelta
-from importlib import import_module
 from pathlib import Path
 from typing import TYPE_CHECKING, cast, override
 
@@ -27,6 +26,7 @@ import pytest
 
 from cadrumo.application.operations.composition import OperationComposedServices
 from cadrumo.application.operations.drain import OperationDrainResult
+from cadrumo.core.deferred_models import named_models
 from cadrumo.domain.calculations.registry import profile_grounding
 from cadrumo.domain.calculations.registry.tests.shared_authority_isolation import isolated_shared_authority
 from cadrumo.domain.deadlines import engine
@@ -212,10 +212,10 @@ def test_an_idle_worker_imports_every_operation_family_and_stops_once_a_person_i
     _GatedHost().warm_imports()
     assert engine.DEADLINE_WINDOW_INDEX, "an idle worker left the first calendar its deadline windows to derive"
     deferred = [
-        f"{module_name}.{name}"
-        for module_name, names in (*FIRST_READ_MODELS.items(), *operation_host._RUNTIME_FIRST_READ_MODELS.items())
-        for name in names
-        if not getattr(import_module(module_name), name).__pydantic_complete__
+        f"{model.__module__}.{model.__name__}"
+        for named in (FIRST_READ_MODELS, operation_host._RUNTIME_FIRST_READ_MODELS)
+        for model in named_models(named)
+        if not model.__pydantic_complete__
     ]
     assert not deferred, f"an idle worker left a first read to build {deferred}"
     assert families <= set(imported), "an operation family was left for the person's first act to import"

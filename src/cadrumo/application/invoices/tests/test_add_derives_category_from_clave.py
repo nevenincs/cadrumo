@@ -20,8 +20,7 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.authority_lease_support import private_authority_lease
 from ....domain.invoices.errors import InvoiceValidationError
-from ....domain.invoices.models import InvoiceKind
-from ....domain.iva.schema import IvaCategory
+from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ..catalogue_add_contracts import InvoiceAddRequest
 from ..catalogue_add_operation import prepare_invoice_add
 from .catalogue_creation_fakes import in_memory_catalogue_creation_ports
