@@ -6,7 +6,7 @@ import pytest
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.period import Period
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.ids import LegalRefId, SourceRefId
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.legal_inventory import legal_reference_ids
@@ -49,7 +49,7 @@ def _cross_period_dependency_legal_refs() -> tuple[LegalRefId, ...]:
     return refs
 
 
-def test_not_applicable_verify_finding_is_locale_neutral() -> None:
+def test_not_applicable_verify_finding_is_locale_neutral(authority_operation: PinnedAuthorityOperation) -> None:
     """The application emits a locale identity and exact source-modelo facts."""
 
     evidence = CrossPeriodDependencyEvidence(
@@ -73,7 +73,7 @@ def test_not_applicable_verify_finding_is_locale_neutral() -> None:
         dependencies=(evidence,),
     )
 
-    findings = cross_period_clean_state_findings(verdict, activity_start_date=None)
+    findings = cross_period_clean_state_findings(verdict, activity_start_date=None, authority=authority_operation)
 
     assert len(findings) == 1
     finding = findings[0]

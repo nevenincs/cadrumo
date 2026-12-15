@@ -915,6 +915,7 @@ def _prepare_modelo_export(
         work_unit,
         retencion_ports=export_ports.retencion_observation_ports,
         stage=Modelo123CountAuthorityStage.EXPORT,
+        authority=operation,
     )
     require_modelo_193_settled_row_amount_authority(
         work_unit, revision, stage=Modelo193SettledRowStage.EXPORT, operation=operation

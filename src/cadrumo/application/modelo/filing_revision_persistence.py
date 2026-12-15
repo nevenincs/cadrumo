@@ -765,9 +765,7 @@ def persist_filed_revision(
     Takes ``target`` as a :class:`CalculationRevision`.
     """
     # Refuse missing disposition before any write in the transition.
-    require_filing_result_disposition(
-        work_unit=work_unit, result_disposition=result_disposition, authority=operation
-    )
+    require_filing_result_disposition(work_unit=work_unit, result_disposition=result_disposition, authority=operation)
     calculation_revision_id = target.calculation_revision_id
     (
         revisions,

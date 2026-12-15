@@ -20,7 +20,7 @@ import pytest
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.directory_scan import scan_directory
 from ....core.period import Period
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.ids import LegalRefId, SourceRefId
 from ....domain.calculations.registry.schema_references import LegalReference
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -204,11 +204,11 @@ def test_application_legal_refs_resolve_to_bundled_corpus() -> None:
     assert all(ref.required_text for ref in references.values())
 
 
-def test_iva_compensacion_dependency_finding_cites_liva_and_lgt() -> None:
+def test_iva_compensacion_dependency_finding_cites_liva_and_lgt(authority_operation: PinnedAuthorityOperation) -> None:
     """A compensación carry cites the prior-declaration LGT basis plus LIVA art. 99."""
     verdict = _verdict(_unclean_evidence(origin_ids=("modelo-303-compensacion-pendiente-anteriores",)))
 
-    findings = cross_period_clean_state_findings(verdict, activity_start_date=None)
+    findings = cross_period_clean_state_findings(verdict, activity_start_date=None, authority=authority_operation)
 
     blocking = next(
         f
@@ -221,7 +221,7 @@ def test_iva_compensacion_dependency_finding_cites_liva_and_lgt() -> None:
     assert tuple(blocking.source_refs) == _DEFAULT_DEPENDENCY_SOURCE_REFS
 
 
-def test_dependency_finding_carries_registry_requirement_refs() -> None:
+def test_dependency_finding_carries_registry_requirement_refs(authority_operation: PinnedAuthorityOperation) -> None:
     """Registry-origin legal/source refs survive into the blocking finding."""
     verdict = _verdict(
         _unclean_evidence(
@@ -231,7 +231,7 @@ def test_dependency_finding_carries_registry_requirement_refs() -> None:
         ),
     )
 
-    findings = cross_period_clean_state_findings(verdict, activity_start_date=None)
+    findings = cross_period_clean_state_findings(verdict, activity_start_date=None, authority=authority_operation)
 
     blocking = next(
         f for f in findings if f.message_locale_key == "application.modelo.findings.cross_period_dependency_unclean"
@@ -241,11 +241,11 @@ def test_dependency_finding_carries_registry_requirement_refs() -> None:
     assert tuple(blocking.source_refs) == ("aeat-modelo-130-instructions",)
 
 
-def test_non_compensacion_dependency_finding_cites_lgt_only() -> None:
+def test_non_compensacion_dependency_finding_cites_lgt_only(authority_operation: PinnedAuthorityOperation) -> None:
     """A non-compensación carry cites the prior-declaration LGT basis, not LIVA art. 99."""
     verdict = _verdict(_unclean_evidence(origin_ids=("modelo-100-rel-pago-fraccionado",)))
 
-    findings = cross_period_clean_state_findings(verdict, activity_start_date=None)
+    findings = cross_period_clean_state_findings(verdict, activity_start_date=None, authority=authority_operation)
 
     blocking = next(
         f for f in findings if f.message_locale_key == "application.modelo.findings.cross_period_dependency_unclean"
@@ -255,11 +255,11 @@ def test_non_compensacion_dependency_finding_cites_lgt_only() -> None:
     assert tuple(blocking.source_refs) == _DEFAULT_DEPENDENCY_SOURCE_REFS
 
 
-def test_missing_activity_start_finding_cites_censo_alta() -> None:
+def test_missing_activity_start_finding_cites_censo_alta(authority_operation: PinnedAuthorityOperation) -> None:
     """The first-filer fail-closed finding cites the start-of-activity censo basis."""
     verdict = _verdict(_unclean_evidence(origin_ids=("modelo-303-compensacion-pendiente-anteriores",)))
 
-    findings = cross_period_clean_state_findings(verdict, activity_start_date=None)
+    findings = cross_period_clean_state_findings(verdict, activity_start_date=None, authority=authority_operation)
 
     activity_start = next(
         f for f in findings if f.message_locale_key == "application.modelo.findings.cross_period_activity_start_missing"
@@ -267,17 +267,19 @@ def test_missing_activity_start_finding_cites_censo_alta() -> None:
     assert tuple(activity_start.legal_refs) == _activity_start_legal_refs()
 
 
-def test_every_cross_period_finding_carries_legal_refs() -> None:
+def test_every_cross_period_finding_carries_legal_refs(authority_operation: PinnedAuthorityOperation) -> None:
     """No cross-period finding ships with empty grounding (the page's promise)."""
     verdict = _verdict(_unclean_evidence(origin_ids=("modelo-303-compensacion-pendiente-anteriores",)))
 
-    findings = cross_period_clean_state_findings(verdict, activity_start_date=None)
+    findings = cross_period_clean_state_findings(verdict, activity_start_date=None, authority=authority_operation)
 
     assert findings
     assert all(f.legal_refs for f in findings)
 
 
-def test_not_applicable_suppression_summary_carries_dependency_legal_refs() -> None:
+def test_not_applicable_suppression_summary_carries_dependency_legal_refs(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The not-applicable suppression summary cites the scoped dependency basis."""
     evidence = CrossPeriodDependencyEvidence(
         requirement=CrossPeriodDependencyRequirement(
@@ -294,7 +296,7 @@ def test_not_applicable_suppression_summary_carries_dependency_legal_refs() -> N
     )
     verdict = _verdict(evidence)
 
-    findings = cross_period_clean_state_findings(verdict, activity_start_date=None)
+    findings = cross_period_clean_state_findings(verdict, activity_start_date=None, authority=authority_operation)
 
     summary = next(f for f in findings if f.kind is ModeloVerificationFindingKind.ADVISORY)
     assert set(_cross_period_dependency_legal_refs()) <= set(summary.legal_refs)
@@ -305,7 +307,9 @@ def test_not_applicable_suppression_summary_carries_dependency_legal_refs() -> N
     assert "next_action" not in summary.model_dump(mode="json")
 
 
-def test_non_official_local_chain_advisory_carries_dependency_legal_refs() -> None:
+def test_non_official_local_chain_advisory_carries_dependency_legal_refs(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The same-year local-chain disclosure cites the dependency basis."""
     evidence = CrossPeriodDependencyEvidence(
         requirement=CrossPeriodDependencyRequirement(
@@ -322,7 +326,7 @@ def test_non_official_local_chain_advisory_carries_dependency_legal_refs() -> No
     )
     verdict = _verdict(evidence)
 
-    findings = cross_period_clean_state_findings(verdict, activity_start_date=None)
+    findings = cross_period_clean_state_findings(verdict, activity_start_date=None, authority=authority_operation)
 
     assert len(findings) == 1
     advisory = findings[0]

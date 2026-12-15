@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
@@ -29,7 +30,7 @@ from ..m347_uninvoiced_expense_advisory import (
     collect_m347_uninvoiced_expense_diagnostics,
 )
 
-pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
+pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 _PERIOD = "0A"
 _YEAR = filing_year_envelope().horizon
@@ -117,6 +118,7 @@ def _transaction(
 
 def _diagnostics(
     repository: _EjercicioCatalogue,
+    operation: PinnedAuthorityOperation,
     *,
     modelo: str = "347",
 ) -> tuple[CalculationSourceDiagnostic, ...]:
@@ -125,10 +127,11 @@ def _diagnostics(
         period_token=_PERIOD,
         filing_year=_YEAR,
         transaction_repository=repository,
+        authority=operation,
     )
 
 
-def test_uninvoiced_business_expenses_are_named_in_one_advisory() -> None:
+def test_uninvoiced_business_expenses_are_named_in_one_advisory(operation: PinnedAuthorityOperation) -> None:
     first = _transaction("expense-a")
     second = _transaction(
         "expense-b",
@@ -137,7 +140,7 @@ def test_uninvoiced_business_expenses_are_named_in_one_advisory() -> None:
     )
     repository = _EjercicioCatalogue((first, second))
 
-    diagnostics = _diagnostics(repository)
+    diagnostics = _diagnostics(repository, operation)
 
     assert len(diagnostics) == 1
     advisory = diagnostics[0]
@@ -150,7 +153,7 @@ def test_uninvoiced_business_expenses_are_named_in_one_advisory() -> None:
     assert repository.windows == [(date(_YEAR, 1, 1), date(_YEAR, 12, 31))]
 
 
-def test_invoiced_personal_incoming_baseless_and_archived_rows_do_not_fire() -> None:
+def test_invoiced_personal_incoming_baseless_and_archived_rows_do_not_fire(operation: PinnedAuthorityOperation) -> None:
     repository = _EjercicioCatalogue(
         (
             _transaction("invoiced", invoice_id="inv-0001"),
@@ -162,11 +165,11 @@ def test_invoiced_personal_incoming_baseless_and_archived_rows_do_not_fire() -> 
         ),
     )
 
-    assert _diagnostics(repository) == ()
+    assert _diagnostics(repository, operation) == ()
 
 
-def test_other_modelos_never_read_the_ledger() -> None:
+def test_other_modelos_never_read_the_ledger(operation: PinnedAuthorityOperation) -> None:
     repository = _EjercicioCatalogue((_transaction("expense-a"),))
 
-    assert _diagnostics(repository, modelo="349") == ()
+    assert _diagnostics(repository, operation, modelo="349") == ()
     assert repository.windows == []

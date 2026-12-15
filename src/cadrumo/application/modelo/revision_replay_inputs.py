@@ -34,6 +34,7 @@ from ...domain.calculations.registry.applicability_models import ApplicabilityVe
 from ...domain.calculations.registry.binding_targets import bound_casilla_binding_ids, revision_bindings_by_id
 from ...domain.calculations.registry.errors import RegistrySnapshotError
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     BindingId,
     RelationId,
@@ -107,7 +108,10 @@ def revision_filing_replay_inputs(
     detail_binding_inputs: dict[BindingId, dict[str, ModeloInputScalar]] = {}
     for record in ("operador", "rectificacion"):
         projected = revision_detail_record_binding_inputs(
-            revision=revision, modelo=str(work_unit.modelo), binding_record=record
+            revision=revision,
+            modelo=str(work_unit.modelo),
+            binding_record=record,
+            authority=operation,
         )
         if projected is not None:
             detail_binding_inputs.update(projected)
@@ -273,6 +277,7 @@ def revision_detail_record_binding_inputs(
     revision: CalculationRevision,
     modelo: str,
     binding_record: str,
+    authority: GovernedFactSource,
 ) -> dict[BindingId, dict[str, ModeloInputScalar]] | None:
     """Project one supported record's saved :class:`CalculationRevision` detail rows.
 
@@ -285,7 +290,7 @@ def revision_detail_record_binding_inputs(
     assessing completeness must also establish that ``detail_rows`` was
     explicitly recorded, rather than supplied by a missing-field default.
     """
-    if modelo != form_for_role("iva.intracommunity_summary"):
+    if modelo != form_for_role("iva.intracommunity_summary", authority=authority):
         return None
     if binding_record == "operador":
         rows = tuple(row for row in revision.detail_rows if isinstance(row, Modelo349OperadorRow))

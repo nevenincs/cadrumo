@@ -17,6 +17,7 @@ from ...core.identity.digest import ContentDigest
 from ...core.json_contract import Notice, NoticeSeverity, ResolvedNoticeAction
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.cnae_classification import cnae_classification_names
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.renta_codes_catalogue import ue_eea_country_codes
 from ...domain.iva.establishment import catalogued_country_codes
 from ...domain.user_profile.schema import ProfileFieldCodeList, ProfileSchemaDefinition
@@ -128,12 +129,13 @@ def _read_issue_rows(
     request: ProfileViewOperationRequest,
     record: UserProfileRecord,
     report: ProfileValidationReport,
+    authority: GovernedFactSource,
 ) -> tuple[ProfileValidationIssue, ...]:
     if request.page_kind is not ProfileViewPageKind.READINESS_ISSUES:
         return report.issues
     seen: set[tuple[str, str | None]] = set()
     distinct: list[ProfileValidationIssue] = []
-    for issue in (*report.issues, *modelo_work_profile_baseline_validation_issues(record)):
+    for issue in (*report.issues, *modelo_work_profile_baseline_validation_issues(record, authority=authority)):
         key = (issue.code, issue.path)
         if key not in seen:
             seen.add(key)
@@ -145,6 +147,7 @@ def _build_issue_source(
     request: ProfileViewOperationRequest,
     record: UserProfileRecord,
     report: ProfileValidationReport,
+    authority: GovernedFactSource,
 ) -> tuple[ProfileViewItem, ...]:
     return tuple(
         ProfileViewIssueItem(
@@ -153,7 +156,7 @@ def _build_issue_source(
             path=issue.path,
             message=issue.message,
         )
-        for issue in _read_issue_rows(request, record, report)
+        for issue in _read_issue_rows(request, record, report, authority=authority)
     )
 
 
@@ -226,7 +229,7 @@ def _build_status_source(
     health = _public_status_health(request, record, committed.label, authority_operation)
     if health is None:
         return _refused_page(common, ProfileViewRefusalCode.PROJECTION_UNAVAILABLE)
-    baseline_ready = not modelo_work_profile_baseline_missing_paths(record)
+    baseline_ready = not modelo_work_profile_baseline_missing_paths(record, authority=authority_operation)
     projection_valid = _status_projection_is_valid(authority_operation, values, health, baseline_ready)
     # Only an undeclared setup has anything to say, so only it builds the overview.
     overview = (
@@ -460,7 +463,7 @@ def _build_page_source(
     if request.page_kind is ProfileViewPageKind.FAMILY_ROWS:
         return _build_family_source(request, record, authority_operation, common, schema)
     if request.page_kind in {ProfileViewPageKind.ISSUES, ProfileViewPageKind.READINESS_ISSUES}:
-        return _build_issue_source(request, record, report)
+        return _build_issue_source(request, record, report, authority_operation)
     if request.page_kind is ProfileViewPageKind.STATUS:
         return _build_status_source(request, record, report, authority_operation, common, schema)
     return _build_overview_source(record, report, common, schema, authority_operation)

@@ -333,7 +333,7 @@ def _prorrata_settlement_apportionment(
     sources = {binding.source for binding in revision.bindings}
     if not {BindingSourceKind.LEDGER_IVA_AGGREGATION, BindingSourceKind.PRORRATA_REGULARIZACION} <= sources:
         return None
-    if work_unit.modelo == form_for_role("iva.periodic"):
+    if work_unit.modelo == form_for_role("iva.periodic", authority=ports.operation):
         return _periodic_settlement_apportionment(
             snapshot,
             work_unit,
@@ -347,7 +347,7 @@ def _prorrata_settlement_apportionment(
             relation_values=relation_values,
             filing_period_date=filing_period_date,
         )
-    if work_unit.modelo != form_for_role("iva.annual_summary"):
+    if work_unit.modelo != form_for_role("iva.annual_summary", authority=ports.operation):
         return None
     return _annual_summary_settlement_apportionment(snapshot, work_unit, ports=ports)
 

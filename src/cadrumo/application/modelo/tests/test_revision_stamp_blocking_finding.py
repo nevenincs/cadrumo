@@ -12,6 +12,7 @@ import pytest
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.modelos.verification_report import ModeloVerificationFindingKind, ModeloVerificationFindingSeverity
 from ...calculations.cross_period_models import (
@@ -56,13 +57,15 @@ def _verdict(evidence: CrossPeriodDependencyEvidence) -> CrossPeriodCleanStateVe
     )
 
 
-def test_registry_revision_divergence_produces_blocking_finding_with_grounding() -> None:
+def test_registry_revision_divergence_produces_blocking_finding_with_grounding(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     evidence = CrossPeriodDependencyEvidence(
         requirement=_requirement(),
         blockers=(CrossPeriodCleanStateBlocker.REGISTRY_REVISION_DIVERGENCE,),
     )
 
-    (finding,) = cross_period_clean_state_findings(_verdict(evidence))
+    (finding,) = cross_period_clean_state_findings(_verdict(evidence), authority=authority_operation)
 
     assert finding.kind is ModeloVerificationFindingKind.CROSS_PERIOD_DEPENDENCY_UNCLEAN
     assert finding.severity is ModeloVerificationFindingSeverity.BLOCKING
@@ -72,22 +75,24 @@ def test_registry_revision_divergence_produces_blocking_finding_with_grounding()
     assert finding.source_refs == _M303_REQUIREMENT_SOURCE_REFS
 
 
-def test_registry_revision_divergence_blocks_verified_complete_grant() -> None:
+def test_registry_revision_divergence_blocks_verified_complete_grant(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     evidence = CrossPeriodDependencyEvidence(
         requirement=_requirement(),
         blockers=(CrossPeriodCleanStateBlocker.REGISTRY_REVISION_DIVERGENCE,),
     )
-    findings = list(cross_period_clean_state_findings(_verdict(evidence)))
+    findings = list(cross_period_clean_state_findings(_verdict(evidence), authority=authority_operation))
 
     _completeness, granted = classify_verification_outcome(findings=findings, missing_required=[])
 
     assert granted is False
 
 
-def test_clean_current_dependency_produces_no_findings() -> None:
+def test_clean_current_dependency_produces_no_findings(authority_operation: PinnedAuthorityOperation) -> None:
     evidence = CrossPeriodDependencyEvidence(
         requirement=_requirement(),
         blockers=(),
     )
 
-    assert cross_period_clean_state_findings(_verdict(evidence)) == ()
+    assert cross_period_clean_state_findings(_verdict(evidence), authority=authority_operation) == ()

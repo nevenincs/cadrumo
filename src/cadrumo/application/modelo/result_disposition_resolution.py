@@ -59,6 +59,7 @@ from ...domain.calculations.registry.casilla_membership import (
 )
 from ...domain.calculations.registry.errors import RegistrySnapshotError
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import RevisionId
 from ...domain.calculations.registry.result_casillas import derive_result_disposition, result_disposition_casilla_ids
 from ...domain.calculations.registry.schema import ModeloRevision
@@ -162,6 +163,7 @@ def resolve_modelo_result_disposition(
         period=period,
         refund_election=refund_election,
         payment_election=payment_election,
+        authority=operation,
     )
     return _refund_settlement_channel(
         elected,
@@ -202,7 +204,7 @@ def base_modelo_result_disposition(
         period=period,
         operation=operation,
     )
-    base = derive_result_disposition(work_unit.modelo, result_values, period=period)
+    base = derive_result_disposition(work_unit.modelo, result_values, period=period, authority=operation)
     if base is not None:
         return base
     producer_key = FilingProducerKey.FILING_RESULT_DISPOSITION
@@ -232,6 +234,7 @@ def _resolve_elected_disposition(
     period: Period,
     refund_election: RefundElection,
     payment_election: PaymentElection,
+    authority: GovernedFactSource,
 ) -> ResultDisposition | None:
     """Apply the one election axis that the computed result makes applicable."""
     if base_disposition is None:
@@ -287,6 +290,7 @@ def _resolve_elected_disposition(
         workflow_profile=workflow_profile,
         period=period,
         refund_election=refund_election,
+        authority=authority,
     )
 
 
@@ -423,7 +427,7 @@ def result_disposition_values_for_revision(
         registry_revision=snapshot.revision,
     )
     result_values: dict[CasillaId, Decimal] = {}
-    for casilla_id in result_disposition_casilla_ids(str(work_unit.modelo)) or ():
+    for casilla_id in result_disposition_casilla_ids(str(work_unit.modelo), authority=operation) or ():
         if casilla_id not in revision.casilla_values:
             continue
         value: Decimal = revision.casilla_values[casilla_id]
@@ -475,6 +479,7 @@ def _apply_modelo_303_refund_election(
     workflow_profile: TaxpayerProfile,
     period: Period,
     refund_election: RefundElection,
+    authority: GovernedFactSource,
 ) -> ResultDisposition:
     """Upgrade a Modelo 303 carry-forward (``C``) to a refund (``D``) per the refund election.
 
@@ -496,7 +501,10 @@ def _apply_modelo_303_refund_election(
     A non-REDEME taxpayer who does not elect ``DEVOLVER`` keeps the carry-forward
     ``C``; every disposition other than a Modelo 303 ``COMPENSACION`` is untouched.
     """
-    if work_unit.modelo != form_for_role("iva.periodic") or declaration_type is not ResultDisposition.COMPENSACION:
+    if (
+        work_unit.modelo != form_for_role("iva.periodic", authority=authority)
+        or declaration_type is not ResultDisposition.COMPENSACION
+    ):
         return declaration_type
 
     iva_profile = workflow_profile.iva

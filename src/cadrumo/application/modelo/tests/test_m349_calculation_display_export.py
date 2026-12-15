@@ -176,6 +176,7 @@ def _approved_draft(
     snapshot: RegistrySnapshot,
     work_unit: WorkUnit,
     revision: CalculationRevision,
+    authority: PinnedAuthorityOperation,
 ) -> ModeloDraft:
     values = tuple(
         ModeloValue(
@@ -187,7 +188,7 @@ def _approved_draft(
         for casilla_id, value in sorted(revision.casilla_values.items())
     )
     replay_inputs = revision_detail_record_binding_inputs(
-        revision=revision, modelo=str(work_unit.modelo), binding_record="operador"
+        revision=revision, modelo=str(work_unit.modelo), binding_record="operador", authority=authority
     )
     assert replay_inputs is not None
     bindings_by_id = {binding.id: binding for binding in snapshot.revision.bindings}
@@ -363,7 +364,7 @@ def test_record_projection_uses_filing_replay_precedence_and_normalization(opera
         "op.base-imponible": Decimal("0"),
     }
     replay = revision_detail_record_binding_inputs(
-        revision=revision, modelo=str(unit.modelo), binding_record="operador"
+        revision=revision, modelo=str(unit.modelo), binding_record="operador", authority=operation
     )
     assert replay is not None and replay["iva-349-operador-row-nif"] == {"1": "123456789"}
 
@@ -442,9 +443,24 @@ def test_generic_saved_binding_rows_preserve_sparse_indices_zero_and_text(operat
 
 def test_a_detail_owner_does_not_claim_an_unrelated_record_or_modelo(operation: PinnedAuthorityOperation) -> None:
     _, _, revision = _record_calculation()
-    assert revision_detail_record_binding_inputs(revision=revision, modelo="130", binding_record="operador") is None
-    assert revision_detail_record_binding_inputs(revision=revision, modelo="349", binding_record="unknown") is None
-    assert revision_detail_record_binding_inputs(revision=revision, modelo="349", binding_record="rectificacion") == {}
+    assert (
+        revision_detail_record_binding_inputs(
+            revision=revision, modelo="130", binding_record="operador", authority=operation
+        )
+        is None
+    )
+    assert (
+        revision_detail_record_binding_inputs(
+            revision=revision, modelo="349", binding_record="unknown", authority=operation
+        )
+        is None
+    )
+    assert (
+        revision_detail_record_binding_inputs(
+            revision=revision, modelo="349", binding_record="rectificacion", authority=operation
+        )
+        == {}
+    )
 
 
 def test_record_wide_text_does_not_inherit_a_numeric_placeholder(operation: PinnedAuthorityOperation) -> None:

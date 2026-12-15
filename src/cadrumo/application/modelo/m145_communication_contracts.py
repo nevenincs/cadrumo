@@ -20,6 +20,7 @@ from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import OperationEffect
 from ...domain.calculations.registry.fixed_width_codec import ExportEncoding
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import LegalRefId, RevisionId, SourceRefId
 from ...domain.modelos.codes import ModeloCodeText
 from ..user_profile.access_errors import ProfileAccessRefusedError
@@ -121,8 +122,12 @@ _M145Year = FilingYear
 def _canonical_m145_identity(
     service_owner: str,
     modelo: str,
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[Literal["cadrumo.application.modelo"], str]:
-    if service_owner != "cadrumo.application.modelo" or modelo != form_for_role("withholding.payer_communication"):
+    if service_owner != "cadrumo.application.modelo" or modelo != form_for_role(
+        "withholding.payer_communication", authority=authority
+    ):
         raise ValueError("M145 projection requires the canonical service owner and modelo")
     return service_owner, modelo
 
@@ -277,9 +282,11 @@ class M145CommunicationRecordProjection(BaseModel):
         return self
 
     @classmethod
-    def from_record(cls, record: M145CommunicationRecord) -> M145CommunicationRecordProjection:
+    def from_record(
+        cls, record: M145CommunicationRecord, *, authority: GovernedFactSource
+    ) -> M145CommunicationRecordProjection:
         """Retain every persisted field and its canonical ordering."""
-        service_owner, modelo = _canonical_m145_identity(record.service_owner, record.modelo)
+        service_owner, modelo = _canonical_m145_identity(record.service_owner, record.modelo, authority=authority)
         return cls(
             communication_record_id=record.communication_record_id,
             bucket_id=record.bucket_id,
@@ -388,9 +395,11 @@ class M145CommunicationValidationProjection(BaseModel):
         return self
 
     @classmethod
-    def from_result(cls, result: M145CommunicationValidationResult) -> M145CommunicationValidationProjection:
+    def from_result(
+        cls, result: M145CommunicationValidationResult, *, authority: GovernedFactSource
+    ) -> M145CommunicationValidationProjection:
         """Copy the complete canonical result with its finding order intact."""
-        service_owner, modelo = _canonical_m145_identity(result.service_owner, result.modelo)
+        service_owner, modelo = _canonical_m145_identity(result.service_owner, result.modelo, authority=authority)
         return cls(
             communication_record_id=result.communication_record_id,
             bucket_id=result.bucket_id,
@@ -457,9 +466,11 @@ class M145CommunicationExportProjection(BaseModel):
         return self
 
     @classmethod
-    def from_result(cls, result: M145CommunicationExportResult) -> M145CommunicationExportProjection:
+    def from_result(
+        cls, result: M145CommunicationExportResult, *, authority: GovernedFactSource
+    ) -> M145CommunicationExportProjection:
         """Copy both the complete local payload and its canonical receipt."""
-        service_owner, modelo = _canonical_m145_identity(result.service_owner, result.modelo)
+        service_owner, modelo = _canonical_m145_identity(result.service_owner, result.modelo, authority=authority)
         return cls(
             communication_record_id=result.communication_record_id,
             bucket_id=result.bucket_id,

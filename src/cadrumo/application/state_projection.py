@@ -347,6 +347,7 @@ def _modelo_profile_refusal(
         modelo=request.modelo,
         filing_year=request.filing_year,
         period=period,
+        authority=operation,
     )
     if setup_verdict is not None:
         return (
@@ -727,7 +728,9 @@ def _missing_calculation_bindings_for_readiness(
     else:
         profile_resolved = set(profile_resolved_binding_ids(profile_resolution))
 
-    wallet_binding_ids = iva_wallet_owned_binding_ids_for_revision(modelo_id=modelo, revision_id=revision.id)
+    wallet_binding_ids = iva_wallet_owned_binding_ids_for_revision(
+        modelo_id=modelo, revision_id=revision.id, authority=operation
+    )
     wallet_ready = (
         any(binding.id in wallet_binding_ids for binding in revision.bindings)
         and (calculation_ports_for := read_ports.calculation_ports_for) is not None

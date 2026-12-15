@@ -12,6 +12,7 @@ from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...domain.calculations.registry.binding_targets import revision_bindings_by_id
 from ...domain.calculations.registry.export_scheme_period import contradicts_scheme_period, scheme_period_value
 from ...domain.calculations.registry.formula_runtime_ops import RegistryUnresolvedOutcomeReason
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema import ModeloRevision, RegistrySnapshot
 from ...domain.calculations.registry.schema_verification import VerificationFindingKind
 from ...domain.deadlines.models import TaxpayerProfile
@@ -141,6 +142,7 @@ def append_revision_advisory_findings(
             snapshot=snapshot,
             casilla_values=target.casilla_values,
             profile_decode_context=operation.profile_decode_context(),
+            authority=operation,
             profile_record=work_profile.record if work_profile is not None else None,
         )
     )
@@ -322,6 +324,7 @@ def append_oss_verification_finding(
     snapshot: RegistrySnapshot,
     findings: list[ModeloVerificationFinding],
     failures_by_finding_id: dict[int, ModeloPreconditionFailure],
+    authority: GovernedFactSource,
 ) -> None:
     """Append unresolved OSS source evidence to the current revision findings.
 
@@ -332,6 +335,7 @@ def append_oss_verification_finding(
         work_unit=work_unit,
         target=target,
         snapshot=snapshot,
+        authority=authority,
     )
     if oss_source_finding is None:
         return
@@ -653,6 +657,7 @@ def _append_source_evidence_findings(
         snapshot=snapshot,
         findings=findings,
         failures_by_finding_id=failures_by_finding_id,
+        authority=operation,
     )
     append_withholding_detail_findings(
         work_unit=work_unit,
@@ -742,6 +747,7 @@ def collect_revision_verification_findings(
         missing_required_casilla_ids=missing_required_casilla_ids,
         failures_by_finding_id=failures_by_finding_id,
         clave_scope=perceptor_clave_scope(work_unit, operation=operation),
+        authority=operation,
     )
     _append_source_evidence_findings(
         work_unit=work_unit,

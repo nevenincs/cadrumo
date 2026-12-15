@@ -203,7 +203,7 @@ def _capture(
         context.authority_operation, unit.modelo, unit.filing_year, unit.period, saved_scope.revision_id
     )
     motive_applicable = _rectificativa_motive_applicable(revision, unit, context)
-    evidence_gap = amendment_evidence_gap(bundle.filing.load(), record, revision)
+    evidence_gap = amendment_evidence_gap(bundle.filing.load(), record, revision, authority=context.authority_operation)
     permitted_kinds = _permitted_kinds(unit, context)
     calculation = ModeloCalculationSnapshot.from_revision(
         revision, work_unit=unit, operation=context.authority_operation

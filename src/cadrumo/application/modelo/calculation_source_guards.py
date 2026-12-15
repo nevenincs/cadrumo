@@ -14,6 +14,7 @@ from ...domain.calculations.record_row_membership import ClosedRecordRowSet
 from ...domain.calculations.registry.binding_provider_registration import BINDING_PROVIDER_REGISTRATIONS
 from ...domain.calculations.registry.binding_targets import bound_casilla_binding_ids
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     BindingId,
 )
@@ -282,9 +283,11 @@ def reject_caller_overrides_of_source_bindings(
 def m210_gross_source_mode(
     work_unit: WorkUnit,
     mode: M210GrossIncomeSourceMode | None,
+    *,
+    authority: GovernedFactSource,
 ) -> M210GrossIncomeSourceMode | None:
     """Resolve the persisted M210 [5] authority without affecting other modelos."""
-    if str(work_unit.modelo) == form_for_role("irnr.income"):
+    if str(work_unit.modelo) == form_for_role("irnr.income", authority=authority):
         return mode or M210GrossIncomeSourceMode.MANUAL
     if mode is M210GrossIncomeSourceMode.LEDGER:
         raise ModeloAggregationInputConflictError(

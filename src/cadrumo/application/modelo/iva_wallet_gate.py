@@ -46,6 +46,7 @@ from typing import TYPE_CHECKING, Final
 
 from ...core.casilla_id import CasillaId
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.iva_compensation_annual_partition_bindings import (
     M303_COMPENSATION_PENDING_PRIOR_CASILLA,
@@ -161,7 +162,7 @@ def record_stated_prior_compensation(
     if existing is not None and existing.selected_authority == "taxpayer_override":
         if existing.selected_amount == amount:
             return existing
-        _require_no_other_stated_carry(existing, work_unit=work_unit, snapshot=snapshot)
+        _require_no_other_stated_carry(existing, work_unit=work_unit, snapshot=snapshot, authority=operation)
     override = IvaCompensationOverride(
         amount=amount,
         operator_explanation=_STATED_CARRY_EXPLANATION,
@@ -181,7 +182,11 @@ def record_stated_prior_compensation(
 
 
 def _require_no_other_stated_carry(
-    existing: IvaCompensationReconciliationDecision, *, work_unit: WorkUnit, snapshot: RegistrySnapshot
+    existing: IvaCompensationReconciliationDecision,
+    *,
+    work_unit: WorkUnit,
+    snapshot: RegistrySnapshot,
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse a statement that would silently replace a different figure already stated for the period's carry.
 
@@ -198,6 +203,7 @@ def _require_no_other_stated_carry(
         return
     period = work_unit.period
     raise_iva_wallet_precondition(
+        authority=authority,
         subject_leaf_key="modelo.work.calculate",
         reason_code="stated_carry_differs_from_override",
         translated_message="application.modelo.errors.iva_wallet_stated_carry_differs_from_override",
@@ -234,10 +240,10 @@ def _resolve_caller_supplied_prior_compensation(
     if decision is None:
         return None
     if decision_is_missing_local_authority(decision):
-        _require_no_unproven_prior_amounts(decision, supplied_amounts, revision=snapshot.revision)
+        _require_no_unproven_prior_amounts(decision, supplied_amounts, revision=snapshot.revision, authority=operation)
         return None
     if decision_has_concrete_zero_authority(decision):
-        decision = _accept_only_zero_supplied_amounts(decision, supplied_amounts)
+        decision = _accept_only_zero_supplied_amounts(decision, supplied_amounts, authority=operation)
     if not decision.blocked:
         decision = require_first_period_zero_decision_grounded(
             work_unit,
@@ -245,6 +251,7 @@ def _resolve_caller_supplied_prior_compensation(
             decision,
             subject_leaf_key="modelo.work.calculate",
             profile_values=profile_values,
+            authority=operation,
         )
         save_iva_compensation_decision(decision, repository=repository)
     return decision
@@ -255,11 +262,13 @@ def _require_no_unproven_prior_amounts(
     supplied_amounts: tuple[Decimal, ...],
     *,
     revision: ModeloRevision,
+    authority: GovernedFactSource,
 ) -> None:
     if not any(amount != Decimal("0") for amount in supplied_amounts):
         return
     blocked_reason, blocked_message = blocked_iva_wallet_refusal(decision)
     raise_iva_wallet_precondition(
+        authority=authority,
         subject_leaf_key="modelo.work.calculate",
         reason_code=blocked_reason,
         translated_message=blocked_message,
@@ -278,9 +287,12 @@ def _require_no_unproven_prior_amounts(
 def _accept_only_zero_supplied_amounts(
     decision: IvaCompensationReconciliationDecision,
     supplied_amounts: tuple[Decimal, ...],
+    *,
+    authority: GovernedFactSource,
 ) -> IvaCompensationReconciliationDecision:
     if any(amount != Decimal("0") for amount in supplied_amounts):
         raise_iva_wallet_precondition(
+            authority=authority,
             subject_leaf_key="modelo.work.calculate",
             reason_code="caller_binding_conflict",
             translated_message="application.modelo.errors.iva_wallet_caller_binding_conflict",
@@ -333,6 +345,7 @@ def resolve_iva_compensation_decision_for_calculation(
             snapshot=snapshot,
             repository=repository,
             profile_values=profile_values,
+            authority=operation,
         )
     # A blocked decision is refused right after this returns, so the
     # calculation stores none: the refusal then writes nothing and settles with
@@ -392,6 +405,7 @@ def require_persisted_iva_compensation_decision_for_work_unit(
     snapshot: RegistrySnapshot,
     repository: IvaWalletDecisionRepositoryProtocol,
     profile_values: Mapping[str, str] | None,
+    authority: GovernedFactSource,
 ) -> object:
     """Require a supplied Modelo 303 wallet decision to match the persisted decision.
 
@@ -403,15 +417,17 @@ def require_persisted_iva_compensation_decision_for_work_unit(
 
     ``snapshot`` is that selected :class:`RegistrySnapshot`.
     """
-    if work_unit.modelo != form_for_role("iva.periodic"):
+    if work_unit.modelo != form_for_role("iva.periodic", authority=authority):
         return supplied_decision
     persisted = load_persisted_iva_compensation_decision_for_work_unit(
         work_unit,
         repository=repository,
         profile_values=profile_values,
+        authority=authority,
     )
     if persisted is None:
         raise_iva_wallet_precondition(
+            authority=authority,
             subject_leaf_key="modelo.work.calculate",
             reason_code="not_seeded",
             translated_message="application.modelo.errors.iva_wallet_not_seeded",
@@ -421,6 +437,7 @@ def require_persisted_iva_compensation_decision_for_work_unit(
         )
     if persisted != supplied_decision:
         raise_iva_wallet_precondition(
+            authority=authority,
             subject_leaf_key="modelo.work.calculate",
             reason_code="supplied_decision_mismatch",
             translated_message="application.modelo.errors.iva_wallet_supplied_decision_mismatch",
@@ -433,6 +450,7 @@ def require_persisted_iva_compensation_decision_for_work_unit(
             persisted,
             subject_leaf_key="modelo.work.calculate",
             profile_values=profile_values,
+            authority=authority,
         )
     return persisted
 
@@ -510,9 +528,11 @@ def _earlier_declaration(
     work_unit: WorkUnit,
     revision: ModeloRevision,
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol | None,
+    *,
+    authority: GovernedFactSource,
 ) -> WorkUnit | None:
     """The declaration of the earlier Modelo 303 whose carry ``work_unit`` reads, where the profile holds one."""
-    source_period = prior_compensation_source_period(revision, work_unit.period)
+    source_period = prior_compensation_source_period(revision, work_unit.period, authority=authority)
     if work_unit_repository is None or source_period is None:
         return None
     address = ModeloWorkAddress(modelo=work_unit.modelo, filing_year=source_period.filing_year, period=source_period)
@@ -554,6 +574,7 @@ def _persisted_decision_matching_revision(
     )
     if decision is None:
         raise_iva_wallet_precondition(
+            authority=operation,
             subject_leaf_key=subject_leaf_key,
             reason_code="not_seeded",
             translated_message="application.modelo.errors.iva_wallet_not_seeded",
@@ -564,6 +585,7 @@ def _persisted_decision_matching_revision(
     if decision.blocked:
         blocked_reason, blocked_message = blocked_iva_wallet_refusal(decision)
         raise_iva_wallet_precondition(
+            authority=operation,
             subject_leaf_key=subject_leaf_key,
             reason_code=blocked_reason,
             translated_message=blocked_message,
@@ -578,6 +600,7 @@ def _persisted_decision_matching_revision(
         )
     if decision.target_period != work_unit.period:
         raise_iva_wallet_precondition(
+            authority=operation,
             subject_leaf_key=subject_leaf_key,
             reason_code="target_mismatch",
             translated_message="application.modelo.errors.iva_wallet_blocked",
@@ -594,6 +617,7 @@ def _persisted_decision_matching_revision(
         )
     if decision.selected_authority == "local_calculation":
         raise_iva_wallet_precondition(
+            authority=operation,
             subject_leaf_key=subject_leaf_key,
             reason_code="local_calculation_only",
             translated_message="application.iva_wallet.decision_reason.local_calculation_only",
@@ -604,7 +628,9 @@ def _persisted_decision_matching_revision(
             carry_revision=snapshot.revision,
             local_amount=decision.selected_amount,
             # Registering that earlier return as presented is the first way on.
-            earlier_declaration=_earlier_declaration(work_unit, snapshot.revision, work_unit_repository),
+            earlier_declaration=_earlier_declaration(
+                work_unit, snapshot.revision, work_unit_repository, authority=operation
+            ),
         )
     if decision_is_first_period_zero(decision):
         require_first_period_zero_decision_grounded(
@@ -617,9 +643,11 @@ def _persisted_decision_matching_revision(
             decision,
             subject_leaf_key=subject_leaf_key,
             profile_values=profile_values,
+            authority=operation,
         )
     if decision.selected_amount is None:
         raise_iva_wallet_precondition(
+            authority=operation,
             subject_leaf_key=subject_leaf_key,
             reason_code="selected_amount_missing",
             translated_message="application.modelo.errors.iva_wallet_blocked",
@@ -632,6 +660,7 @@ def _persisted_decision_matching_revision(
     revision_amount = revision_iva_compensation_amount(revision)
     if revision_amount is None:
         raise_iva_wallet_precondition(
+            authority=operation,
             subject_leaf_key=subject_leaf_key,
             reason_code="revision_amount_missing",
             translated_message="application.modelo.errors.iva_wallet_revision_amount_missing",
@@ -647,6 +676,7 @@ def _persisted_decision_matching_revision(
         )
     if Decimal(decision.selected_amount) != revision_amount:
         raise_iva_wallet_precondition(
+            authority=operation,
             subject_leaf_key=subject_leaf_key,
             reason_code="amount_mismatch",
             translated_message="application.modelo.errors.iva_wallet_amount_mismatch",

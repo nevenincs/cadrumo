@@ -21,6 +21,7 @@ from ....core.hashing import sha256_hex
 from ....core.operations import OperationEffect, OperationFrontendProjection, profile_operation_subject
 from ....domain.buckets.event import BucketEventHistoryCatalogue
 from ....domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope, open_ended_revision
 from ...operations.access_resolution import OperationAccessContext
 from ...operations.capabilities import (
@@ -130,10 +131,10 @@ def _definition_set() -> tuple[
     return definitions, registrations
 
 
-def test_record_projection_round_trips_every_persisted_field() -> None:
+def test_record_projection_round_trips_every_persisted_field(authority_operation: PinnedAuthorityOperation) -> None:
     record = _canonical_record()
 
-    projection = M145CommunicationRecordProjection.from_record(record)
+    projection = M145CommunicationRecordProjection.from_record(record, authority=authority_operation)
 
     assert projection.to_record() == record
     assert projection.field_values == tuple(
@@ -147,7 +148,9 @@ def test_record_projection_round_trips_every_persisted_field() -> None:
     assert projection.note == record.note
 
 
-def test_validation_projection_round_trips_ordered_findings_and_provenance() -> None:
+def test_validation_projection_round_trips_ordered_findings_and_provenance(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     result = M145CommunicationValidationResult(
         communication_record_id="a" * 64,
         bucket_id=_BUCKET,
@@ -178,7 +181,7 @@ def test_validation_projection_round_trips_ordered_findings_and_provenance() -> 
         source_refs=("aeat-modelo-145-form",),
     )
 
-    projection = M145CommunicationValidationProjection.from_result(result)
+    projection = M145CommunicationValidationProjection.from_result(result, authority=authority_operation)
 
     assert projection.to_result() == result
     assert tuple(issue.message for issue in projection.issues) == tuple(issue.message for issue in result.issues)
@@ -188,7 +191,9 @@ def test_validation_projection_round_trips_ordered_findings_and_provenance() -> 
     )
 
 
-def test_export_projection_keeps_payload_bytes_and_checks_receipt() -> None:
+def test_export_projection_keeps_payload_bytes_and_checks_receipt(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     payload = "<T145010>Comunicación local</T145010>\n".encode("iso-8859-1")
     result = M145CommunicationExportResult(
         communication_record_id="a" * 64,
@@ -206,7 +211,7 @@ def test_export_projection_keeps_payload_bytes_and_checks_receipt() -> None:
         source_refs=("aeat-modelo-145-form",),
     )
 
-    projection = M145CommunicationExportProjection.from_result(result)
+    projection = M145CommunicationExportProjection.from_result(result, authority=authority_operation)
 
     assert projection.to_result() == result
     assert projection.payload_text == payload.decode(result.encoding)
@@ -290,7 +295,7 @@ class _GuardedAppender(Protocol):
 
 @pytest.mark.asyncio
 async def test_export_cancellation_waits_for_started_guarded_append_and_keeps_updated_effect(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, authority_operation: PinnedAuthorityOperation
 ) -> None:
     fence = _CancellationFence()
     history = _GuardedHistory(fence)
@@ -353,7 +358,7 @@ async def test_export_cancellation_waits_for_started_guarded_append_and_keeps_up
                 definition_id=M145_COMMUNICATION_EXPORT_OPERATION_DEFINITION_ID,
                 subject_ref=profile_operation_subject(_BUCKET),
             ),
-            authority_operation=object(),
+            authority_operation=authority_operation,
             cancellation=fence,
             events=events,
             operands=operands,

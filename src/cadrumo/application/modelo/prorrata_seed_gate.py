@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, Final
 from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...core.period import Period
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.prorrata_register_catalogue import (
     carried_prior_definitiva_prorrata_provenance,
     operator_stated_prior_definitiva_prorrata_provenance,
@@ -112,7 +113,7 @@ def prorrata_seed_verification_findings(
 
     Parameter types: ``target`` (:class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`).
     """
-    if target.state is not CalculationRevisionState.BORRADOR or not _gate_applies(work_unit):
+    if target.state is not CalculationRevisionState.BORRADOR or not _gate_applies(work_unit, authority=operation):
         return ()
     register = require_prorrata_register_coordinates_current(prorrata_register_repository.load(), operation=operation)
     settlement = _settlement_coverage_finding(work_unit, register, target, operation=operation)
@@ -240,7 +241,7 @@ def require_filed_prorrata_seed_current(
 
     Parameter types: ``target`` (:class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`).
     """
-    if target.state is not CalculationRevisionState.PRESENTADO or not _gate_applies(work_unit):
+    if target.state is not CalculationRevisionState.PRESENTADO or not _gate_applies(work_unit, authority=operation):
         return
     register = require_prorrata_register_coordinates_current(prorrata_register_repository.load(), operation=operation)
     if register.sector_definitions:
@@ -269,8 +270,8 @@ def require_filed_prorrata_seed_current(
     )
 
 
-def _gate_applies(work_unit: WorkUnit) -> bool:
-    return work_unit.modelo == form_for_role("iva.periodic")
+def _gate_applies(work_unit: WorkUnit, *, authority: GovernedFactSource) -> bool:
+    return work_unit.modelo == form_for_role("iva.periodic", authority=authority)
 
 
 def _apportioning_whole_entity_entry(

@@ -27,6 +27,7 @@ from ...domain.calculations.registry.applicability_models import ApplicabilityVe
 from ...domain.calculations.registry.binding_prior_value_rules import set_aside_binding_ids
 from ...domain.calculations.registry.errors import RegistrySnapshotError, RegistryValidationError
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import LegalRefId, SourceRefId
 from ...domain.calculations.registry.schema import RegistrySnapshot
 from ...domain.deadlines.models import TaxpayerProfile
@@ -451,6 +452,7 @@ def cross_period_clean_state_findings(
         None,
     ]
     | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[ModeloVerificationFinding, ...]:
     """Return verification findings for a cross-period clean-state verdict.
 
@@ -470,6 +472,7 @@ def cross_period_clean_state_findings(
             evidence,
             iva_compensation_decision=iva_compensation_decision,
             blocking_finding_observer=blocking_finding_observer,
+            authority=authority,
         )
         findings.extend(evidence_findings)
         has_first_filer_candidate_block = has_first_filer_candidate_block or evidence_blocks_first_filer
@@ -493,6 +496,7 @@ def _cross_period_evidence_findings(
         None,
     ]
     | None,
+    authority: GovernedFactSource,
 ) -> tuple[tuple[ModeloVerificationFinding, ...], bool]:
     findings: list[ModeloVerificationFinding] = []
     blocks_first_filer = False
@@ -501,6 +505,7 @@ def _cross_period_evidence_findings(
         verdict,
         evidence,
         iva_compensation_decision,
+        authority=authority,
     ):
         blocks_first_filer = bool(set(evidence.blockers) & _FIRST_FILER_CANDIDATE_BLOCKERS)
         finding = _cross_period_unclean_finding(
@@ -519,7 +524,9 @@ def _cross_period_evidence_findings(
         findings.append(finding)
         if blocking_finding_observer is not None:
             blocking_finding_observer(finding, evidence)
-    findings.extend(_cross_period_evidence_advisories(verdict, evidence, iva_compensation_decision))
+    findings.extend(
+        _cross_period_evidence_advisories(verdict, evidence, iva_compensation_decision, authority=authority)
+    )
     return tuple(findings), blocks_first_filer
 
 
@@ -572,6 +579,8 @@ def _cross_period_evidence_advisories(
     verdict: CrossPeriodCleanStateVerdict,
     evidence: CrossPeriodDependencyEvidence,
     iva_compensation_decision: object | None = None,
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[ModeloVerificationFinding, ...]:
     findings: list[ModeloVerificationFinding] = []
     if evidence.operator_declared_suppression_advisory:
@@ -581,7 +590,7 @@ def _cross_period_evidence_advisories(
     if evidence.suppressed_first_year_fractional:
         findings.append(_cross_period_first_year_fractional_suppression_advisory_finding(evidence))
     if evidence.zero_value_previous_filing_advisory:
-        declared = _declared_opening_balance(verdict, evidence, iva_compensation_decision)
+        declared = _declared_opening_balance(verdict, evidence, iva_compensation_decision, authority=authority)
         findings.append(
             _cross_period_target_advisory_finding(verdict, evidence, advisory="zero_value_previous_filing")
             if declared is None
@@ -645,6 +654,8 @@ def _declared_opening_balance(
     verdict: CrossPeriodCleanStateVerdict,
     evidence: CrossPeriodDependencyEvidence,
     decision: object | None,
+    *,
+    authority: GovernedFactSource,
 ) -> Decimal | None:
     """The opening balance the person declared that this Modelo 303 carries, when that is where its zero comes from.
 
@@ -655,8 +666,8 @@ def _declared_opening_balance(
     requirement = evidence.requirement
     if not (
         isinstance(decision, IvaCompensationReconciliationDecision)
-        and verdict.target_modelo == form_for_role("iva.periodic")
-        and requirement.source_modelo == form_for_role("iva.periodic")
+        and verdict.target_modelo == form_for_role("iva.periodic", authority=authority)
+        and requirement.source_modelo == form_for_role("iva.periodic", authority=authority)
         and set(requirement.origin_ids) & _IVA_WALLET_CROSS_PERIOD_ORIGIN_IDS
         and decision.target_year == verdict.target_filing_year
         and decision.target_period == verdict.target_period
@@ -916,14 +927,16 @@ def _iva_wallet_decision_covers_cross_period_dependency(
     verdict: CrossPeriodCleanStateVerdict,
     evidence: CrossPeriodDependencyEvidence,
     decision: object | None,
+    *,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether a persisted Modelo 303 wallet decision covers the compensación carry."""
     if decision is None:
         return False
     requirement = evidence.requirement
     if not (
-        verdict.target_modelo == form_for_role("iva.periodic")
-        and requirement.source_modelo == form_for_role("iva.periodic")
+        verdict.target_modelo == form_for_role("iva.periodic", authority=authority)
+        and requirement.source_modelo == form_for_role("iva.periodic", authority=authority)
         and set(requirement.origin_ids) & _IVA_WALLET_CROSS_PERIOD_ORIGIN_IDS
     ):
         return False
@@ -1309,6 +1322,7 @@ def require_cross_period_clean_state(
         iva_compensation_decision=iva_compensation_decision,
         activity_start_date=activity_start_date,
         blocking_finding_observer=_observe_blocking_finding,
+        authority=operation,
     )
     blocking = [finding for finding in findings if finding.severity is ModeloVerificationFindingSeverity.BLOCKING]
     if not blocking:

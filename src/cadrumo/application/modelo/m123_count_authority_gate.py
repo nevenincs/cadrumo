@@ -32,6 +32,7 @@ from enum import StrEnum
 
 from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.modelos.errors import ModeloError
 from ...domain.modelos.work_unit import WorkUnit
 from ..aggregation.retencion_observations_repository import RetencionObservationPorts
@@ -59,9 +60,10 @@ def require_modelo_123_count_authority(
     *,
     retencion_ports: RetencionObservationPorts,
     stage: Modelo123CountAuthorityStage,
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse a Modelo 123 period whose window holds captured withholding at ``stage``."""
-    modelo = form_for_role(_CAPITAL_PERIODIC_ROLE)
+    modelo = form_for_role(_CAPITAL_PERIODIC_ROLE, authority=authority)
     if work_unit.modelo != modelo:
         return
     captured = retencion_ports.repository.load_observations(modelo, work_unit.period)

@@ -87,6 +87,7 @@ def test_advisory_reads_attribution_facts_from_profile_record(operation: PinnedA
         snapshot=snapshot,
         casilla_values={},
         profile_decode_context=operation.profile_decode_context(),
+        authority=operation,
         profile_record=_profile_record(*_received_facts()),
     )
 
@@ -101,6 +102,7 @@ def test_advisory_with_no_received_profile_facts_returns_no_finding(operation: P
         snapshot=snapshot,
         casilla_values={},
         profile_decode_context=operation.profile_decode_context(),
+        authority=operation,
         profile_record=_profile_record(),
     )
 

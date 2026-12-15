@@ -23,6 +23,7 @@ from ...core.period import Period
 from ...core.type_guards import is_object_collection
 from ...domain.calculations.registry.errors import RegistrySnapshotError
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema import RegistrySnapshot
 from ...domain.iva_compensation.reconciliation import (
     IvaCompensationDecisionReason,
@@ -92,6 +93,7 @@ def persisted_decision_for_calculation(
         work_unit,
         repository=repository,
         profile_values=profile_values,
+        authority=operation,
     )
     if persisted is None:
         return None
@@ -115,6 +117,7 @@ def persisted_decision_for_calculation(
         refreshed,
         subject_leaf_key="modelo.work.calculate",
         profile_values=profile_values,
+        authority=operation,
     )
 
 
@@ -123,6 +126,7 @@ def load_persisted_iva_compensation_decision_for_work_unit(
     *,
     repository: IvaWalletDecisionRepositoryProtocol,
     profile_values: Mapping[str, str] | None,
+    authority: GovernedFactSource,
 ) -> IvaCompensationReconciliationDecision | None:
     """Load the persisted IVA compensation decision for a :class:`~WorkUnit`.
 
@@ -131,7 +135,7 @@ def load_persisted_iva_compensation_decision_for_work_unit(
         303 work units, or ``None`` when the work unit or bucket has no wallet
         authority record.
     """
-    if work_unit.modelo != form_for_role("iva.periodic"):
+    if work_unit.modelo != form_for_role("iva.periodic", authority=authority):
         return None
     taxpayer_nif = taxpayer_nif_from_path_values(profile_values)
     if taxpayer_nif is None:
@@ -169,6 +173,7 @@ def registry_snapshot_for_work_unit(
         )
     except (FileNotFoundError, RegistrySnapshotError) as exc:
         raise_iva_wallet_precondition(
+            authority=operation,
             subject_leaf_key=subject_leaf_key,
             reason_code="registry_snapshot_unavailable",
             error_type=ModeloIvaWalletAuthorityUnavailableError,
@@ -373,6 +378,7 @@ def require_first_period_zero_decision_grounded(
     *,
     subject_leaf_key: str,
     profile_values: Mapping[str, str] | None,
+    authority: GovernedFactSource,
 ) -> IvaCompensationReconciliationDecision:
     """Fail closed unless a first-period-zero decision is profile/registry-grounded.
 
@@ -382,13 +388,14 @@ def require_first_period_zero_decision_grounded(
         return decision
     if decision_has_concrete_zero_authority(decision):
         return decision
-    if _activity_start_proves_first_iva_period(snapshot, profile_values=profile_values):
+    if _activity_start_proves_first_iva_period(snapshot, profile_values=profile_values, authority=authority):
         return decision.model_copy(
             update={
                 "reason_identity": (IvaCompensationDecisionReason.FIRST_PERIOD_ZERO_ACTIVITY_START_UNCONTRASTED),
             },
         )
     raise_iva_wallet_precondition(
+        authority=authority,
         subject_leaf_key=subject_leaf_key,
         reason_code="first_period_zero_ungrounded",
         translated_message="application.modelo.errors.iva_wallet_first_period_zero_ungrounded",
@@ -410,6 +417,7 @@ def _activity_start_proves_first_iva_period(
     snapshot: RegistrySnapshot,
     *,
     profile_values: Mapping[str, str] | None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether the profile proves no prior IVA-compensation obligation existed."""
     from ..calculations.cross_period_clean_state import (
@@ -423,7 +431,7 @@ def _activity_start_proves_first_iva_period(
     requirements = tuple(
         requirement
         for requirement in cross_period_dependency_requirements(snapshot)
-        if requirement.source_modelo == form_for_role("iva.periodic")
+        if requirement.source_modelo == form_for_role("iva.periodic", authority=authority)
         and M303_PRIOR_COMPENSATION_ORIGIN_IDS.intersection(requirement.origin_ids)
     )
     if not requirements:
@@ -519,7 +527,7 @@ def reconcile_local_iva_compensation(
         # zero on the compensación.
         treat_absent_recurrence_as_first_period=(
             not evidence.prior_period_observation_found
-            and _activity_start_proves_first_iva_period(snapshot, profile_values=profile_values)
+            and _activity_start_proves_first_iva_period(snapshot, profile_values=profile_values, authority=operation)
         ),
         # The caller is the only party that can tell having found nothing from
         # having found a record it could not read. Without this the no-authority
@@ -536,6 +544,7 @@ def reconcile_local_iva_compensation(
         report.decision,
         subject_leaf_key="modelo.work.calculate",
         profile_values=profile_values,
+        authority=operation,
     )
     if persist and not decision.blocked:
         save_iva_compensation_decision(decision, repository=repository)

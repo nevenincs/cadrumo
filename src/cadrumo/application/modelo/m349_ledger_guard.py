@@ -35,7 +35,7 @@ def _guarded_ledger_categories(
     operation: PinnedAuthorityOperation,
 ) -> frozenset[IvaCategory]:
     """Return the intra-community IVA categories guarded for a Modelo 349 work unit."""
-    if str(work_unit.modelo) != form_for_role("iva.intracommunity_summary"):
+    if str(work_unit.modelo) != form_for_role("iva.intracommunity_summary", authority=operation):
         return frozenset[IvaCategory]()
     return registry_category_projection(
         "m349_raw_ledger_guard",

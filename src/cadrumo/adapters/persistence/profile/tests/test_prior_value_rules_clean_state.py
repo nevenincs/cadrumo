@@ -169,7 +169,9 @@ _SET_ASIDE_KEY = "application.modelo.findings.cross_period_dependency_operator_a
 def _stated_sentences(verdict: CrossPeriodCleanStateVerdict) -> dict[str, dict[OutputLanguage, str]]:
     stated = [
         finding
-        for finding in cross_period_clean_state_findings(verdict, activity_start_date=None)
+        for finding in cross_period_clean_state_findings(
+            verdict, activity_start_date=None, authority=published_authority_operation()
+        )
         if finding.message_locale_key in {_ABSENT_KEY, _SET_ASIDE_KEY}
     ]
     return {

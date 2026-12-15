@@ -15,6 +15,7 @@ from __future__ import annotations
 from enum import StrEnum
 
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.modelos.filing_record import ModeloRecord, ModeloRecordCatalogue
 
@@ -47,16 +48,25 @@ def confirmed_amendment_baseline(catalogue: ModeloRecordCatalogue, in_force: Mod
     return baseline
 
 
-def corrected_revision_lacks_filing_evidence(modelo: str, source_revision: CalculationRevision) -> bool:
+def corrected_revision_lacks_filing_evidence(
+    modelo: str, source_revision: CalculationRevision, *, authority: GovernedFactSource
+) -> bool:
     """Whether the corrected calculation is a Modelo 303 one stored without the filing evidence its correction needs.
 
     Core type: :class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`.
     """
-    return modelo == form_for_role("iva.periodic") and source_revision.filing_instance_evidence is None
+    return (
+        modelo == form_for_role("iva.periodic", authority=authority)
+        and source_revision.filing_instance_evidence is None
+    )
 
 
 def amendment_evidence_gap(
-    catalogue: ModeloRecordCatalogue, in_force: ModeloRecord, source_revision: CalculationRevision
+    catalogue: ModeloRecordCatalogue,
+    in_force: ModeloRecord,
+    source_revision: CalculationRevision,
+    *,
+    authority: GovernedFactSource,
 ) -> AmendmentEvidenceGap | None:
     """The first evidence a correction of ``in_force`` lacks, in the order the amendment checks; ``None`` when none.
 
@@ -67,7 +77,7 @@ def amendment_evidence_gap(
     """
     if confirmed_amendment_baseline(catalogue, in_force) is None:
         return AmendmentEvidenceGap.CONFIRMED_DECLARATION_MISSING
-    if corrected_revision_lacks_filing_evidence(str(in_force.modelo), source_revision):
+    if corrected_revision_lacks_filing_evidence(str(in_force.modelo), source_revision, authority=authority):
         return AmendmentEvidenceGap.FILING_INSTANCE_EVIDENCE_MISSING
     return None
 

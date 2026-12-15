@@ -134,7 +134,7 @@ def objective_estimation_exclusion_advisory_findings(
     # Registry authority: objective-estimation scope and applicability are resolved
     # through registry authority; authored fact publication remains external.
     modelo = str(getattr(work_unit.modelo, "value", work_unit.modelo))
-    if not _uses_objective_estimation(profile):
+    if not _uses_objective_estimation(profile, authority=authority):
         return ()
 
     settled_year_min_fact = _resolve_objective_estimation_threshold(
@@ -182,8 +182,8 @@ def objective_estimation_exclusion_advisory_findings(
     )
 
 
-def _uses_objective_estimation(profile: TaxpayerProfile) -> bool:
-    return profile.irpf_estimation_regime == irpf_estimation_regime_objetiva_token()
+def _uses_objective_estimation(profile: TaxpayerProfile, *, authority: PinnedAuthorityOperation) -> bool:
+    return profile.irpf_estimation_regime == irpf_estimation_regime_objetiva_token(authority=authority)
 
 
 def _resolve_objective_estimation_model_scope(

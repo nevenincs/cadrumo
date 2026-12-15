@@ -778,7 +778,10 @@ def _record_aeat_content(
             FilingImportRefusalCause.SOURCE_CONSISTENCY,
             translated_message="application.modelo.errors.external_filing_no_casilla_values",
         )
-    if entry.modelo == form_for_role("iva.periodic") and entry.filing_instance_evidence is None:
+    if (
+        entry.modelo == form_for_role("iva.periodic", authority=context.operation)
+        and entry.filing_instance_evidence is None
+    ):
         return _unverifiable(
             context,
             subject=superseded,

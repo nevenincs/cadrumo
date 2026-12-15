@@ -1049,12 +1049,15 @@ def _required_field_paths(
         # depends on which name parts are stated.
         baseline_missing = _declared_only(
             (
-                *modelo_work_profile_baseline_missing_paths(record),
+                *modelo_work_profile_baseline_missing_paths(record, authority=authority),
                 *filer_identity_missing_paths(record, schema=resolved_schema),
             ),
             declared,
         )
-        baseline_required = (*_declared_only(modelo_work_profile_baseline_paths(record), declared), *baseline_missing)
+        baseline_required = (
+            *_declared_only(modelo_work_profile_baseline_paths(record, authority=authority), declared),
+            *baseline_missing,
+        )
         conditionally_required = frozenset(
             (*conditional_profile_required_paths(values, authority=authority), *baseline_required)
         )

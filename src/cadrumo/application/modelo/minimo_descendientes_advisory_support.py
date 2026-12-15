@@ -22,6 +22,7 @@ from ...domain.calculations.registry.casilla_membership import casillas_by_id
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.formula_runtime_ops import resolve_dated_value
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import LegalRefId
 from ...domain.calculations.registry.schema import BindingDefinition, ModeloRevision
 from ...domain.calculations.registry.schema_base import DateAxis
@@ -108,9 +109,10 @@ def _selected_registry_scope(
     modelo: str,
     filing_year: int,
     period_token: str,
+    authority: GovernedFactSource,
 ) -> RegistryScope | None:
     """Select one validated registry revision using the live filing scope."""
-    if modelo != form_for_role("renta.annual"):
+    if modelo != form_for_role("renta.annual", authority=authority):
         return None
     if type(filing_year) is not int or filing_year <= 0 or not period_token.strip():
         raise RegistryValidationError(
@@ -198,6 +200,7 @@ def _minimo_scope(
     modelo: str,
     filing_year: int,
     period_token: str,
+    authority: GovernedFactSource,
 ) -> _MinimoScope | None:
     """Select the Modelo 100 scope and its estatal mínimo casilla, or ``None`` elsewhere."""
     scope = _selected_registry_scope(
@@ -205,6 +208,7 @@ def _minimo_scope(
         modelo=modelo,
         filing_year=filing_year,
         period_token=period_token,
+        authority=authority,
     )
     if scope is None:
         return None
@@ -293,7 +297,13 @@ def collect_minimo_descendientes_prorrata_inferred_diagnostics(
     Core types:
     :class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision`.
     """
-    scope = _minimo_scope(revision, modelo=modelo, filing_year=filing_year, period_token=period_token)
+    scope = _minimo_scope(
+        revision,
+        modelo=modelo,
+        filing_year=filing_year,
+        period_token=period_token,
+        authority=operation,
+    )
     if scope is None or AbsentCasillaReading.ADVISORY_TRIGGER_OPERAND.read(casilla_values, scope.casilla_id) == 0:
         return ()
     facts = _profile_fact_strings(bucket_id, operation=operation, profile=profile)
@@ -431,7 +441,13 @@ def collect_minimo_descendientes_rentas_undeclared_diagnostics(
     Core types:
     :class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision`.
     """
-    scope = _minimo_scope(revision, modelo=modelo, filing_year=filing_year, period_token=period_token)
+    scope = _minimo_scope(
+        revision,
+        modelo=modelo,
+        filing_year=filing_year,
+        period_token=period_token,
+        authority=operation,
+    )
     if scope is None or AbsentCasillaReading.ADVISORY_TRIGGER_OPERAND.read(casilla_values, scope.casilla_id) == 0:
         return ()
     facts = _profile_fact_strings(bucket_id, operation=operation, profile=profile)
@@ -498,7 +514,13 @@ def collect_minimo_descendientes_entry_date_missing_diagnostics(
     :class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision`.
     """
     del casilla_values
-    scope = _minimo_scope(revision, modelo=modelo, filing_year=filing_year, period_token=period_token)
+    scope = _minimo_scope(
+        revision,
+        modelo=modelo,
+        filing_year=filing_year,
+        period_token=period_token,
+        authority=operation,
+    )
     if scope is None:
         return ()
     facts = _profile_fact_strings(bucket_id, operation=operation, profile=profile)
@@ -629,6 +651,7 @@ def _guarderia_descendants(
         modelo=modelo,
         filing_year=filing_year,
         period_token=period_token,
+        authority=operation,
     )
     if registry_scope is None:
         return None
@@ -761,7 +784,13 @@ def collect_minimo_descendientes_dependencia_diagnostics(
     :class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision`.
     """
     del casilla_values
-    scope = _minimo_scope(revision, modelo=modelo, filing_year=filing_year, period_token=period_token)
+    scope = _minimo_scope(
+        revision,
+        modelo=modelo,
+        filing_year=filing_year,
+        period_token=period_token,
+        authority=operation,
+    )
     if scope is None:
         return ()
     facts = _profile_fact_strings(bucket_id, operation=operation, profile=profile)

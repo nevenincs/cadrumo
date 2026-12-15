@@ -20,6 +20,7 @@ from ...core.prior_domiciliation_election import PriorDomiciliationElection
 from ...core.result_disposition import ResultDisposition
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.modelos.filing_record import ExternalEvidence, FilingDeclarationKind, ModeloRecord
 from ...domain.modelos.protocols import ModeloRecordCatalogueRepositoryProtocol
@@ -42,13 +43,14 @@ def _require_rectificativa_baseline_link(
     *,
     work_unit: WorkUnit,
     revision: CalculationRevision,
+    authority: GovernedFactSource,
 ) -> str:
     """Return the baseline filing id an ``X`` request must name, or refuse.
 
     The marker asks AEAT to act on a PRIOR return, so the request is only
     coherent from a Modelo 303 rectificativa that says which return it amends.
     """
-    if work_unit.modelo != form_for_role("iva.periodic"):
+    if work_unit.modelo != form_for_role("iva.periodic", authority=authority):
         raise prior_domiciliation_refusal(
             DeclarationRefusalCause.ELECTION_MODELO,
             "prior domiciliation cancellation/modification is supported only for Modelo 303",
@@ -224,7 +226,11 @@ def resolveprior_domiciliation_election(
     if election is PriorDomiciliationElection.KEEP:
         return PriorDomiciliationElectionProjection(election=election)
 
-    baseline_id = _require_rectificativa_baseline_link(work_unit=work_unit, revision=revision)
+    baseline_id = _require_rectificativa_baseline_link(
+        work_unit=work_unit,
+        revision=revision,
+        authority=operation,
+    )
     baseline, baseline_evidence = _require_evidenced_baseline_filing(
         baseline_id=baseline_id,
         work_unit=work_unit,

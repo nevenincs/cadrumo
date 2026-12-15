@@ -34,6 +34,7 @@ from ...core.identity.transaction_ids import PERIOD_ISSUE_ANCHOR
 from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...core.period import Period
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     BindingId,
     RelationId,
@@ -140,12 +141,18 @@ def _validate_calculation_inputs(
 
 
 def _with_required_profile_bindings(
-    work_unit: WorkUnit, snapshot: RegistrySnapshot, profile: ModeloWorkProfile, channels: ResolvedCalculationChannels
+    work_unit: WorkUnit,
+    snapshot: RegistrySnapshot,
+    profile: ModeloWorkProfile,
+    channels: ResolvedCalculationChannels,
+    *,
+    authority: GovernedFactSource,
 ) -> ResolvedCalculationChannels:
     required_profile_bindings = resolved_required_profile_binding_values(
         work_unit=work_unit,
         registry_revision=snapshot.revision,
         profile=profile,
+        authority=authority,
     )
     if required_profile_bindings:
         channels = _dataclass_replace(
@@ -249,6 +256,7 @@ def prepare_calculation(
         casilla_inputs=casilla_inputs,
         backend_casilla_inputs=backend_casilla_inputs,
         transaction_repository=ledger_preflight_transaction_repository,
+        authority=operation,
     )
     period_date = filing_period_date or calculation_filing_date(work_unit.period)
     caller_binding_values = dict(binding_values or {})
@@ -302,7 +310,13 @@ def prepare_calculation(
         profile=checked_profile,
         backend_source_provenance=backend_source_provenance,
     )
-    channels = _with_required_profile_bindings(work_unit, snapshot, checked_profile, channels)
+    channels = _with_required_profile_bindings(
+        work_unit,
+        snapshot,
+        checked_profile,
+        channels,
+        authority=operation,
+    )
     _require_calculation_binding_resolution(
         work_unit,
         snapshot,
@@ -827,9 +841,10 @@ def _raise_if_m200_ledger_requires_accounting_result_input(
     casilla_inputs: Mapping[CasillaId, Decimal],
     backend_casilla_inputs: Mapping[CasillaId, Decimal] | None,
     transaction_repository: TransactionCatalogueRepositoryProtocol,
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse Modelo 200 ledger-backed calculation without accounting-result input."""
-    if str(work_unit.modelo) != form_for_role("sociedades.annual"):
+    if str(work_unit.modelo) != form_for_role("sociedades.annual", authority=authority):
         return
     if _M200_ACCOUNTING_RESULT_CASILLA in casilla_inputs or (
         backend_casilla_inputs is not None and _M200_ACCOUNTING_RESULT_CASILLA in backend_casilla_inputs

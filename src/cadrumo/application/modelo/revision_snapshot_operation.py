@@ -95,7 +95,7 @@ class ModeloWorkRevisionSnapshotExecutor:
             if unit is None or unit.bucket_id != profile_id:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             modality = None
-            if str(unit.modelo) == form_for_role("sociedades.instalment"):
+            if str(unit.modelo) == form_for_role("sociedades.instalment", authority=operation):
                 record = ProfileRecordRepository.for_current_session(
                     profile_id, profile_decode_context=operation.profile_decode_context()
                 ).load(profile_id)

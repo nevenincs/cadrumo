@@ -49,8 +49,8 @@ _ANSWERED_NONE = (
 )
 
 
-def _work_unit() -> tuple[WorkUnit, ExportLayoutDefinition]:
-    modelo = form_for_role("sociedades.annual")
+def _work_unit(operation: PinnedAuthorityOperation) -> tuple[WorkUnit, ExportLayoutDefinition]:
+    modelo = form_for_role("sociedades.annual", authority=operation)
     exercise = revision_first_exercise(modelo, str(open_ended_revision(modelo).id))
     period = Period.from_year_and_code(exercise, "0A")
     snapshot = published_snapshot(modelo, filing_year=exercise, period="0A", grade=RegistryAuthorityGrade.CALCULATION)
@@ -115,7 +115,7 @@ def _sociedad_limitada(**overrides: UserProfileFactValue | None) -> dict[str, Us
 def _refusal(
     operation: PinnedAuthorityOperation, facts: dict[str, UserProfileFactValue]
 ) -> ModeloProfileReadinessError:
-    work_unit, layout = _work_unit()
+    work_unit, layout = _work_unit(operation)
     with pytest.raises(ModeloProfileReadinessError) as raised:
         modelo_200_profile_facts(
             work_unit=work_unit,
@@ -129,7 +129,7 @@ def _refusal(
 def test_a_sociedad_limitada_profile_fills_the_administrador_and_socio_rows(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    work_unit, layout = _work_unit()
+    work_unit, layout = _work_unit(operation)
     families = m200_projection_families(work_unit.period.end_date, authority=operation)
 
     facts = modelo_200_profile_facts(
@@ -176,7 +176,7 @@ def test_a_sociedad_limitada_profile_fills_the_administrador_and_socio_rows(
 def test_a_resident_declarant_leaves_the_administrador_irnr_fields_blank(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    work_unit, layout = _work_unit()
+    work_unit, layout = _work_unit(operation)
     families = m200_projection_families(work_unit.period.end_date, authority=operation)
 
     facts = modelo_200_profile_facts(
@@ -277,7 +277,7 @@ def test_an_incomplete_row_names_its_missing_field(operation: PinnedAuthorityOpe
 def test_the_entidades_menores_family_is_served_as_not_applicable_to_a_sociedad_limitada(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    work_unit, layout = _work_unit()
+    work_unit, layout = _work_unit(operation)
     families = m200_projection_families(work_unit.period.end_date, authority=operation)
 
     facts = modelo_200_profile_facts(
@@ -299,7 +299,7 @@ def test_the_entidades_menores_family_is_served_as_not_applicable_to_a_sociedad_
 
 
 def test_rows_beyond_the_design_places_refuse(operation: PinnedAuthorityOperation) -> None:
-    work_unit, layout = _work_unit()
+    work_unit, layout = _work_unit(operation)
     places = m200_projection_slot_limits(layout)["m200_administrador"]
     extra: dict[str, UserProfileFactValue | None] = {}
     for index in range(1, places + 1):
@@ -318,7 +318,7 @@ def test_rows_beyond_the_design_places_refuse(operation: PinnedAuthorityOperatio
 def test_a_name_wider_than_its_design_place_refuses_naming_the_field_and_limit(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    _, layout = _work_unit()
+    _, layout = _work_unit(operation)
     limit = m200_projection_field_widths(layout)[("m200_administrador", "apellidos_nombre_razon_social")]
     name = "FERREIRA COSTA ANA".ljust(limit + 1, "A")
 
@@ -334,7 +334,7 @@ def test_a_name_wider_than_its_design_place_refuses_naming_the_field_and_limit(
 
 
 def test_a_name_exactly_as_wide_as_its_design_place_is_carried(operation: PinnedAuthorityOperation) -> None:
-    work_unit, layout = _work_unit()
+    work_unit, layout = _work_unit(operation)
     families = m200_projection_families(work_unit.period.end_date, authority=operation)
     limit = m200_projection_field_widths(layout)[("m200_administrador", "apellidos_nombre_razon_social")]
     name = "FERREIRA COSTA ANA".ljust(limit, "A")

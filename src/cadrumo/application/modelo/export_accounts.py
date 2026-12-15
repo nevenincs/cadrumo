@@ -57,6 +57,7 @@ from ...core.result_disposition import ResultDisposition, result_disposition_is_
 from ...core.time.clock import MADRID_TZ
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.m303_casilla_roles import m303_importe_rectificacion_casilla
 from ...domain.calculations.registry.payment_instalment_split import first_instalment_share, two_instalments_declared
 from ...domain.calculations.registry.schema_exports import ExportLayoutDefinition
@@ -804,6 +805,7 @@ def _require_m360_solicitud(
     modelo: Modelo,
     work_unit: WorkUnit,
     export_ports: ModeloExportPorts,
+    authority: GovernedFactSource,
 ) -> Modelo360SolicitudEntry | None:
     """Return the modelo 360 solicitud the operator declared for the work unit's period.
 
@@ -811,7 +813,7 @@ def _require_m360_solicitud(
     here: its header, parties and account holder exist nowhere else, and a solicitud
     rendered without them would be a blank page 1, not a smaller one.
     """
-    if modelo != form_for_role("iva.foreign_refund"):
+    if modelo != form_for_role("iva.foreign_refund", authority=authority):
         return None
     entry = export_ports.m360_solicitud.load().entry_for(work_unit.period)
     if entry is None:
@@ -832,6 +834,7 @@ def require_m360_solicitud_for_export(
     *,
     work_unit: WorkUnit,
     export_ports: ModeloExportPorts,
+    authority: GovernedFactSource,
 ) -> Modelo360SolicitudEntry | None:
     """Load the modelo 360 solicitud before any account resolves, refusing an undeclared one."""
     return _require_m360_solicitud(
@@ -839,6 +842,7 @@ def require_m360_solicitud_for_export(
         modelo=Modelo(str(work_unit.modelo)),
         work_unit=work_unit,
         export_ports=export_ports,
+        authority=authority,
     )
 
 

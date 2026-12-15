@@ -292,5 +292,6 @@ def collect_bucket_aggregation_advisory_diagnostics(
                 period_token=period_token,
                 filing_year=filing_year,
                 transaction_repository=transaction_repository,
+                authority=operation,
             )
         )

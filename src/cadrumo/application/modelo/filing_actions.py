@@ -236,6 +236,7 @@ def _load_filing_context(
         work_unit,
         retencion_ports=ports.retencion_observation_ports,
         stage=Modelo123CountAuthorityStage.FILE,
+        authority=operation,
     )
     require_modelo_193_settled_row_amount_authority(
         work_unit, target, stage=Modelo193SettledRowStage.FILE, operation=operation

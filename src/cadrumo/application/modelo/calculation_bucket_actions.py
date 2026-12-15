@@ -19,6 +19,7 @@ from ...core.irnr import M210GrossIncomeSourceMode
 from ...domain.calculations.registry.bindings import resolve_available_bound_inputs_by_casilla_id
 from ...domain.calculations.registry.casilla_membership import casillas_by_id
 from ...domain.calculations.registry.errors import RegistryValidationError
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     BindingId,
     RelationId,
@@ -370,6 +371,7 @@ def _resolved_m210_gross_income_mode(
     casilla_inputs: Mapping[CasillaId, Decimal] | None,
     text_casilla_inputs: Mapping[CasillaId, str] | None,
     detail_rows: tuple[ModeloDetailRow, ...],
+    authority: GovernedFactSource,
 ) -> M210GrossIncomeSourceMode | None:
     """Resolve the M210 gross-income source mode and refuse the overrides it forbids.
 
@@ -378,7 +380,7 @@ def _resolved_m210_gross_income_mode(
     agrupacion rows are each refused here rather than silently losing to the
     ledger projection downstream.
     """
-    mode = m210_gross_source_mode(work_unit, m210_gross_income_source_mode)
+    mode = m210_gross_source_mode(work_unit, m210_gross_income_source_mode, authority=authority)
     reject_manual_m210_gross_income_override_in_ledger_mode(
         mode=mode,
         casilla_inputs=casilla_inputs or {},
@@ -498,6 +500,7 @@ def _prepare_bucket_aggregation_calculation(
         casilla_inputs=validated_casilla_inputs,
         text_casilla_inputs=text_casilla_inputs,
         detail_rows=detail_rows,
+        authority=operation,
     )
     caller_binding_values = binding_values or {}
     stated_records_none = stated_records_none_binding_ids(

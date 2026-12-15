@@ -466,7 +466,7 @@ def _work_calculation_result(
     revision = calculation.revision
     work_unit = calculation.publication.work_unit
     plazo_resolutions: tuple[M210PlazoResolution, ...] = ()
-    if work_unit.modelo == form_for_role("irnr.income"):
+    if work_unit.modelo == form_for_role("irnr.income", authority=ports.operation):
         from .m303_regimen_simplificado_scope import taxpayer_profile_for_work
         from .work_plazo import calculated_m210_plazo_resolution
 

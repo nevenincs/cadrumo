@@ -226,9 +226,7 @@ def _load_amendment_baseline[CasillaKey](
     # carry a scalar a detail-row casilla cannot hold.
     for stored_revision in (source_revision, baseline_revision):
         refuse_stored_row_field_scalar_inputs(stored_revision, work_unit=work_unit, operation=operation)
-    if corrected_revision_lacks_filing_evidence(
-        str(work_unit.modelo), source_revision, authority=operation
-    ):
+    if corrected_revision_lacks_filing_evidence(str(work_unit.modelo), source_revision, authority=operation):
         raise AmendmentEvidenceMissingError(
             translated_message=amendment_evidence_missing_message_key(amendment_kind),
             context={

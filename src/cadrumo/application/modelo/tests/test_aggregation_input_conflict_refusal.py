@@ -196,14 +196,16 @@ def test_manual_agrupacion_rows_over_the_ledger_route_serve_an_operator_decision
     )
 
 
-def test_the_ledger_route_on_another_modelo_serves_an_operator_decision() -> None:
+def test_the_ledger_route_on_another_modelo_serves_an_operator_decision(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     work_unit = _work_unit("303", "1T")
 
     with pytest.raises(ModeloAggregationInputConflictError) as refused:
-        m210_gross_source_mode(work_unit, M210GrossIncomeSourceMode.LEDGER)
+        m210_gross_source_mode(work_unit, M210GrossIncomeSourceMode.LEDGER, authority=authority_operation)
 
     _assert_door(refused.value, "m210.gross_income_source.ledger_on_other_modelo", NoRecoveryOutcome.OPERATOR_DECISION)
-    assert m210_gross_source_mode(work_unit, None) is None
+    assert m210_gross_source_mode(work_unit, None, authority=authority_operation) is None
 
 
 def test_two_detail_rows_naming_one_declarant_differently_serve_an_operator_decision() -> None:

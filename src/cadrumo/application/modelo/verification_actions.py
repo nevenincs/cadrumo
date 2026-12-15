@@ -149,6 +149,7 @@ def _load_verification_context(
         work_unit,
         retencion_ports=repos.retencion_observation_ports,
         stage=Modelo123CountAuthorityStage.VERIFY,
+        authority=operation,
     )
     return revisions, revisions_revision_id, target, work_unit
 

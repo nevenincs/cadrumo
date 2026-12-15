@@ -144,7 +144,7 @@ def _inputs(payload: QuickfileRequest, ports: QuickfileOperationPorts, work_unit
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
     supplied = payload.ordinary_m303_filing_evidence
     evidence = None
-    if payload.modelo == form_for_role("iva.periodic"):
+    if payload.modelo == form_for_role("iva.periodic", authority=ports.operation):
         if supplied is None:
             raise M303FilingEvidenceError(
                 precondition_failure=m303_filing_evidence_failure(

@@ -17,6 +17,7 @@ from ...core.identity.tax_id import same_tax_identifier
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.iva_compensation_annual_partition_bindings import (
     M303_COMPENSATION_PENDING_PRIOR_CASILLA,
@@ -65,12 +66,17 @@ def _prior_compensation_inputs(
 
 
 def _require_decision_for_supplied_inputs(
-    inputs: _PriorCompensationInputs, *, carry_period: Period, carry_revision: ModeloRevision
+    inputs: _PriorCompensationInputs,
+    *,
+    carry_period: Period,
+    carry_revision: ModeloRevision,
+    authority: GovernedFactSource,
 ) -> None:
     supplied_values = tuple(value for value in inputs if value is not None)
     if not supplied_values:
         return
     raise_iva_wallet_precondition(
+        authority=authority,
         subject_leaf_key="modelo.work.calculate",
         reason_code="not_seeded",
         translated_message="application.modelo.errors.iva_wallet_not_seeded",
@@ -89,9 +95,11 @@ def _validated_decision_amount(
     *,
     target: _WalletBindingTarget,
     taxpayer_nif: str | None,
+    authority: GovernedFactSource,
 ) -> tuple[IvaCompensationReconciliationDecision, Decimal]:
     if not isinstance(decision, IvaCompensationReconciliationDecision):
         raise_iva_wallet_precondition(
+            authority=authority,
             subject_leaf_key="modelo.work.calculate",
             reason_code="unsupported_decision_type",
             translated_message="application.modelo.errors.iva_wallet_unsupported_decision_type",
@@ -100,6 +108,7 @@ def _validated_decision_amount(
         )
     if decision.target_period != target.period:
         raise_iva_wallet_precondition(
+            authority=authority,
             subject_leaf_key="modelo.work.calculate",
             reason_code="target_mismatch",
             translated_message="application.modelo.errors.iva_wallet_target_mismatch",
@@ -118,6 +127,7 @@ def _validated_decision_amount(
         )
     if taxpayer_nif is None:
         raise_iva_wallet_precondition(
+            authority=authority,
             subject_leaf_key="modelo.work.calculate",
             reason_code="taxpayer_identity_missing",
             translated_message="application.modelo.errors.iva_wallet_taxpayer_identity_missing",
@@ -125,6 +135,7 @@ def _validated_decision_amount(
         )
     if not same_tax_identifier(decision.taxpayer_nif, taxpayer_nif):
         raise_iva_wallet_precondition(
+            authority=authority,
             subject_leaf_key="modelo.work.calculate",
             reason_code="taxpayer_mismatch",
             translated_message="application.modelo.errors.iva_wallet_taxpayer_mismatch",
@@ -133,6 +144,7 @@ def _validated_decision_amount(
     if decision.blocked:
         blocked_reason, blocked_message = blocked_iva_wallet_refusal(decision)
         raise_iva_wallet_precondition(
+            authority=authority,
             subject_leaf_key="modelo.work.calculate",
             reason_code=blocked_reason,
             translated_message=blocked_message,
@@ -147,6 +159,7 @@ def _validated_decision_amount(
         )
     if decision.selected_amount is None:
         raise_iva_wallet_precondition(
+            authority=authority,
             subject_leaf_key="modelo.work.calculate",
             reason_code="selected_amount_missing",
             translated_message="application.modelo.errors.iva_wallet_selected_amount_missing",
@@ -158,9 +171,12 @@ def _validated_decision_amount(
 def _require_inputs_match_decision(
     inputs: _PriorCompensationInputs,
     selected: Decimal,
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     if inputs.caller_binding_value is not None and Decimal(inputs.caller_binding_value) != selected:
         raise_iva_wallet_precondition(
+            authority=authority,
             subject_leaf_key="modelo.work.calculate",
             reason_code="caller_binding_conflict",
             translated_message="application.modelo.errors.iva_wallet_caller_binding_conflict",
@@ -172,6 +188,7 @@ def _require_inputs_match_decision(
         )
     if inputs.caller_casilla_value is not None and Decimal(inputs.caller_casilla_value) != selected:
         raise_iva_wallet_precondition(
+            authority=authority,
             subject_leaf_key="modelo.work.calculate",
             reason_code="caller_casilla_conflict",
             translated_message="application.modelo.errors.iva_wallet_caller_casilla_conflict",
@@ -183,6 +200,7 @@ def _require_inputs_match_decision(
         )
     if inputs.backend_casilla_value is not None and Decimal(inputs.backend_casilla_value) != selected:
         raise_iva_wallet_precondition(
+            authority=authority,
             subject_leaf_key="modelo.work.calculate",
             reason_code="backend_casilla_conflict",
             translated_message="application.modelo.errors.iva_wallet_backend_casilla_conflict",
@@ -262,14 +280,17 @@ def apply_iva_compensation_decision_binding(
         backend_binding_values=backend_binding_values,
     )
     if decision is None:
-        _require_decision_for_supplied_inputs(inputs, carry_period=target.period, carry_revision=target.revision)
+        _require_decision_for_supplied_inputs(
+            inputs, carry_period=target.period, carry_revision=target.revision, authority=operation
+        )
         return
     validated_decision, selected = _validated_decision_amount(
         decision,
         target=target,
         taxpayer_nif=taxpayer_nif,
+        authority=operation,
     )
-    _require_inputs_match_decision(inputs, selected)
+    _require_inputs_match_decision(inputs, selected, authority=operation)
     _apply_wallet_resolution(
         target=target,
         decision=validated_decision,

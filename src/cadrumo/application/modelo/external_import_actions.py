@@ -58,6 +58,7 @@ from ...core.time.clock import madrid_wall_clock_to_utc, now
 from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
 from ...domain.calculations.registry.bindings import CasillaObservation, RegistryModeloObservation
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     BindingId,
     RelationId,
@@ -503,9 +504,10 @@ def _validate_external_import_evidence_requirements(
     cleaned_reference: str,
     expected_tax_id: str | None,
     justificante_repository: JustificanteRepositoryProtocol | None,
+    authority: GovernedFactSource,
 ) -> None:
     """Enforce filing-instance and receipt-bound evidence requirements."""
-    if work_unit.modelo == form_for_role("iva.periodic") and filing_instance_evidence is None:
+    if work_unit.modelo == form_for_role("iva.periodic", authority=authority) and filing_instance_evidence is None:
         raise external_import_refusal(
             FilingImportRefusalCause.FILING_INSTANCE_EVIDENCE,
             translated_message="application.modelo.errors.external_import_m303_filing_evidence_required",
@@ -818,6 +820,7 @@ def import_external_filing_evidence[CasillaKey](
         cleaned_reference=cleaned_reference,
         expected_tax_id=expected_tax_id,
         justificante_repository=jr_repo,
+        authority=operation,
     )
     lexicals = _validated_source_lexicals(
         canonical_values=canonical_values,
@@ -903,6 +906,7 @@ def prepare_external_filing_revision[CasillaKey](
         cleaned_reference=cleaned_reference,
         expected_tax_id=expected_tax_id,
         justificante_repository=justificante_repository,
+        authority=operation,
     )
     input_values_by_casilla_id, outputs, observations = _prepare_external_import_values(
         canonical_values=canonical_values,

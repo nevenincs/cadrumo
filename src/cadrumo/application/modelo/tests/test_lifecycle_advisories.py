@@ -13,6 +13,7 @@ from ....core.period import Period
 from ....domain.calculations.registry import authority as authority_module
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.bindings import CasillaObservation
+from ....domain.calculations.registry.form_codes import form_for_role
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.deadlines.models import IVARegime, TaxpayerProfile
@@ -201,7 +202,7 @@ def test_m210_advisory_uses_supplied_authority_without_second_lease(
     assert facts.m210_plazo.to_resolution() == expected
 
 
-def test_public_advisories_refuse_mismatched_form_and_malformed_facts() -> None:
+def test_public_advisories_refuse_mismatched_form_and_malformed_facts(operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(ValidationError):
         Modelo184SocioHandoffV1(
             nif="12345678A",
@@ -224,6 +225,7 @@ def test_public_advisories_refuse_mismatched_form_and_malformed_facts() -> None:
         )
     with pytest.raises(ValidationError):
         ModeloM210PlazoAdvisoryV1(
+            modelo=form_for_role("irnr.income", authority=operation),
             filing_year=_YEAR,
             period="0A",
             resultado="I",
@@ -241,6 +243,7 @@ def test_public_advisories_refuse_mismatched_form_and_malformed_facts() -> None:
             filing_year=_YEAR,
             period="0A",
             m210_plazo=ModeloM210PlazoAdvisoryV1(
+                modelo=form_for_role("irnr.income", authority=operation),
                 filing_year=_YEAR,
                 period="0A",
                 resultado="I",
