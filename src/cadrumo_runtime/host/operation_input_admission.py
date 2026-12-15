@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from pydantic import BaseModel, ValidationError
+from pydantic_core import InitErrorDetails
 
 from cadrumo.application.operations.capabilities import OperationRequestStoragePolicy
 from cadrumo.application.operations.models import (
@@ -18,6 +19,7 @@ from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedE
 from cadrumo.core.async_cleanup import await_cancellation_complete
 from cadrumo.core.errors.hierarchy import CadrumoError
 from cadrumo.core.request_faults import registered_error_fault, request_faults
+from cadrumo.domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.automation_codes import AutomationCustodyCode, AutomationCustodyError
 
@@ -158,7 +160,15 @@ async def submit_payload(
             ):
                 raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
         with _refusing_what_its_readers_refuse(omit_failure_detail=omit_failure_detail), host.governed():
-            return execution.registry.decode_request_payload(definition_id, payload_json)
+            payload = execution.registry.decode_request_payload(definition_id, payload_json)
+            try:
+                return validate_governed_model(payload, authority=host.pinned())
+            except (ValidationError, CadrumoError):
+                raise
+            except ValueError as refused:
+                # A governed validator refuses as a model validator does, so its message reaches an ordinary caller.
+                detail: InitErrorDetails = {"type": "value_error", "loc": (), "input": None, "ctx": {"error": refused}}
+                raise ValidationError.from_exception_data(type(payload).__name__, [detail]) from None
 
     payload = await await_cancellation_complete(asyncio.to_thread(decode), task_name="profile-payload-decode")
     with _refusing_what_its_readers_refuse(omit_failure_detail=True) if omit_failure_detail else nullcontext():
