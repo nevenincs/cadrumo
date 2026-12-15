@@ -48,8 +48,9 @@ from cadrumo.core.observed_header_fact import ObservedHeaderFact
 from cadrumo.core.period import Period
 from cadrumo.core.result_disposition import ResultDisposition
 from cadrumo.core.secure_object_write import SecureObjectWrite
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import CasillaObservation, RegistryModeloObservation
+from cadrumo.domain.calculations.registry.governed_fact_boundary import authority_context
 from cadrumo.domain.iva_compensation.filed_derivation import M303CompensationBasis
 from cadrumo.domain.iva_compensation.reconciliation import (
     IvaCompensationAuthoritySource,
@@ -871,14 +872,20 @@ class TestCaptureInstantContract:
         assert payload.captured_at.tzinfo is not None
         assert payload.captured_at.utcoffset() == timedelta(0)
 
-    def test_unnormalized_m303_payload_is_refused_at_model_admission(self) -> None:
-        """A stored M303 envelope has no legacy shape without canonical carry facts."""
+    def test_unnormalized_m303_payload_is_refused_at_model_admission(
+        self,
+        operation: PinnedAuthorityOperation,
+    ) -> None:
+        """A stored M303 envelope has no legacy shape without canonical carry facts.
+
+        Admitted as a stored read is: the authority rides in the validation context.
+        """
         fields = self._canonical_fields()
         fields.pop("result_disposition")
         fields.pop("m303_compensation_basis")
 
         with pytest.raises(ValidationError, match="canonical result disposition and compensation basis"):
-            ObservationEnvelopePayload.model_validate(fields)
+            ObservationEnvelopePayload.model_validate(fields, context=authority_context(operation))
 
     @pytest.mark.parametrize(
         "captured_at",
