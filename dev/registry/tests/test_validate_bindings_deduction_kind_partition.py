@@ -26,6 +26,7 @@ from pathlib import Path
 import pytest
 
 from cadrumo.core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.binding_targets import casillas_by_binding
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.ledger_iva_bindings import (
@@ -160,7 +161,9 @@ def test_an_investment_row_routed_to_box_28_is_refused(tmp_path: Path) -> None:
     ) == sorted((_INVESTMENT_BASE, _RECTIFICATION_BASE))
 
 
-def test_a_corrientes_cuota_that_also_names_the_investment_kind_is_refused(tmp_path: Path) -> None:
+def test_a_corrientes_cuota_that_also_names_the_investment_kind_is_refused(
+    tmp_path: Path, registry_authority: ValidatedRegistryAuthority
+) -> None:
     """An overlapping kind set is the same double declaration, on [29] and [31]."""
     tree = _copy_303(tmp_path)
     _replace_on_provider(
@@ -180,4 +183,4 @@ def test_a_corrientes_cuota_that_also_names_the_investment_kind_is_refused(tmp_p
     # The invoice screen compares each binding of the split slot against the
     # ledger, so it refuses an overlap that would compare one row twice.
     with pytest.raises(RegistryValidationError, match="invoice IVA screen shape is duplicate"):
-        invoice_ledger_screen_bindings(revision, modelo="303")
+        invoice_ledger_screen_bindings(revision, modelo="303", authority=registry_authority)

@@ -201,11 +201,14 @@ def test_modelo_390_splits_every_deducible_quantity_without_overlap(filing_year:
 
 
 @pytest.mark.parametrize(("filing_year", "period"), _M303_COORDINATES)
-def test_the_invoice_screen_compares_the_bienes_de_inversion_cuota_too(filing_year: int, period: str) -> None:
+def test_the_invoice_screen_compares_the_bienes_de_inversion_cuota_too(
+    filing_year: int, period: str, registry_authority: PinnedAuthorityOperation
+) -> None:
     """Splitting the domestic input slot must not take the investment cuota off the screen."""
     screened = invoice_ledger_screen_binding_ids(
         published_snapshot("303", filing_year=filing_year, period=period).revision,
         modelo="303",
+        authority=registry_authority,
     )
 
     assert "modelo-303-iva-soportado-interiores-cuota" in screened
