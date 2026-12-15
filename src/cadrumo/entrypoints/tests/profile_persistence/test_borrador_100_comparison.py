@@ -322,6 +322,7 @@ def test_a_stored_draft_the_rules_refuse_is_capture_refused_not_absent(profile: 
     profile.drafts.save(
         Borrador100Snapshot(
             snapshot_id=derive_borrador_100_snapshot_id(
+                modelo="100",
                 filing_year=_YEAR,
                 period=_PERIOD,
                 registry_snapshot_ref=ref,

@@ -28,6 +28,7 @@ from ...domain.calculations.registry.actividad_asset_bindings import (
 from ...domain.calculations.registry.actividad_asset_form_options import resolve_activity_asset_class_labels
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryError
+from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.ledger_renta_gastos_estimacion_directa_bindings import (
     activity_asset_amortization_casillas,
 )
@@ -254,6 +255,7 @@ def _activity_asset_operations(
             ),
             disposal_bounds=pinned_disposal_bounds(operation),
             legal_reference=operation.legal_reference,
+            form_for_role=lambda role: form_for_role(role, authority=operation),
         ),
     )
 

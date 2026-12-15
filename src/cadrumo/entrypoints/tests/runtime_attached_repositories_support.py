@@ -637,6 +637,7 @@ def borrador_snapshot(bucket_id: str) -> Borrador100Snapshot:
         period=period.registry_token,
     )
     snapshot_id = derive_borrador_100_snapshot_id(
+        modelo="100",
         filing_year=filing_year,
         period=period,
         registry_snapshot_ref=registry_snapshot_ref,

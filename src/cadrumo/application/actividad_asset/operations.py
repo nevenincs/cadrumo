@@ -216,6 +216,7 @@ class ActivityAssetRegisterAuthority:
     box_name: BoxNameReader
     m130_periods: Callable[[int], tuple[str, ...]]
     m100_amortization_casillas: Callable[[int], Mapping[AssetKind, CasillaId]]
+    form_for_role: Callable[[str], str]
 
 
 def _forecast_revision(history: ActivityAssetHistory, forecast: ScheduledAmortizationCharge) -> ActivityAssetRevision:
@@ -679,7 +680,7 @@ class ActivityAssetOperations:
             if projection is None:
                 return None
             return self._authority.box_name(
-                form_for_role("renta.annual"),
+                self._authority.form_for_role("renta.annual"),
                 tax_year,
                 StandardPeriodCode.ANNUAL.value,
                 projection.target_casilla_id,
@@ -709,7 +710,7 @@ class ActivityAssetOperations:
 
         m130_box = self._authority.m130_amortization_casilla(m130_period)
         m130_name = self._authority.box_name(
-            form_for_role("renta.direct_instalment"),
+            self._authority.form_for_role("renta.direct_instalment"),
             m130_period.filing_year,
             m130_period.registry_token,
             m130_box,

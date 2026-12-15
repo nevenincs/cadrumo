@@ -184,6 +184,7 @@ def test_borrador_100_snapshot_service_captures_content_addressed_snapshot() -> 
         )
 
     assert snapshot.snapshot_id == derive_borrador_100_snapshot_id(
+        modelo="100",
         filing_year=2025,
         period=_PERIOD,
         registry_snapshot_ref=snapshot.registry_snapshot_ref,
@@ -234,6 +235,7 @@ def test_borrador_reads_refuse_a_stored_key_the_pinned_revision_does_not_admit(s
         ref = pinned.snapshot("100", filing_year=2025, period="0A").snapshot_ref
     stored = Borrador100Snapshot(
         snapshot_id=derive_borrador_100_snapshot_id(
+            modelo="100",
             filing_year=2025,
             period=_PERIOD,
             registry_snapshot_ref=ref,

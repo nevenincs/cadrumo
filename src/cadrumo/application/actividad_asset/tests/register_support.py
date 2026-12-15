@@ -27,6 +27,7 @@ from cadrumo.domain.calculations.registry.actividad_asset_bindings import (
 )
 from cadrumo.domain.calculations.registry.actividad_asset_form_options import resolve_activity_asset_class_labels
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.form_codes import form_for_role
 from cadrumo.domain.calculations.registry.ledger_renta_gastos_estimacion_directa_bindings import (
     activity_asset_amortization_casillas,
 )
@@ -116,6 +117,11 @@ def _published_box_name(
         return pinned_box_name(operation)(modelo, filing_year, period, casilla_id, language)
 
 
+def _published_form_for_role(role: str) -> str:
+    with bundled_indexed_authority().operation() as operation:
+        return form_for_role(role, authority=operation)
+
+
 def _published_m130_periods(tax_year: int) -> tuple[str, ...]:
     with bundled_indexed_authority().operation() as operation:
         return pinned_m130_periods(operation)(tax_year)
@@ -185,6 +191,7 @@ def memory_register_authority(
         disposal_bounds=_published_disposal_bounds,
         class_labels=published_class_labels,
         legal_reference=_published_legal_reference,
+        form_for_role=_published_form_for_role,
     )
 
 

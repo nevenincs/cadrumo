@@ -84,7 +84,7 @@ def validate_form_geometry(modelos: Iterable[ModeloDefinition]) -> tuple[str, ..
     ):
         # A provider-free partial candidate may omit the entire geometry family.
         return ()
-    codes = resolve_form_codes("form-row-codes")
+    codes = resolve_form_codes("form-row-codes", authority=authority)
     tipo_renta_widths = codes.codes("m210.tipo_renta_digits")
     failures = prorrata_catalogue_failures(resolve_prorrata_register_catalogue(), codes)
     failures.extend(

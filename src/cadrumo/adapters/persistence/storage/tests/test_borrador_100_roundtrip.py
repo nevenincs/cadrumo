@@ -100,6 +100,7 @@ def _populated_snapshot(*, bucket_id: str) -> Borrador100Snapshot:
     }
     source_url = _borrador_detail_url("202410013522456T")
     snapshot_id = derive_borrador_100_snapshot_id(
+        modelo="100",
         filing_year=2024,
         period=_PERIOD,
         registry_snapshot_ref=_REGISTRY_SNAPSHOT_REF,
@@ -134,6 +135,7 @@ def _save_superseded_original(
     }
     source_url = _borrador_detail_url("202410013522401X")
     snapshot_id = derive_borrador_100_snapshot_id(
+        modelo="100",
         filing_year=2024,
         period=_PERIOD,
         registry_snapshot_ref=_REGISTRY_SNAPSHOT_REF,
@@ -281,6 +283,7 @@ def _snapshot_with_values(
     source_url = "file-import:sha256:" + source_digit * 64
     return Borrador100Snapshot(
         snapshot_id=derive_borrador_100_snapshot_id(
+            modelo="100",
             filing_year=2024,
             period=_PERIOD,
             registry_snapshot_ref=_REGISTRY_SNAPSHOT_REF,
@@ -338,6 +341,7 @@ def test_borrador_100_snapshot_id_tells_text_nine_from_decimal_nine() -> None:
 
     def derive(value: str | Decimal) -> str:
         return derive_borrador_100_snapshot_id(
+            modelo="100",
             filing_year=2024,
             period=_PERIOD,
             registry_snapshot_ref=_REGISTRY_SNAPSHOT_REF,

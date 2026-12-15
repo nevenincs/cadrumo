@@ -63,6 +63,7 @@ def _store_legacy_snapshot(
     source = _source(filing_year)
     snapshot = Borrador100Snapshot(
         snapshot_id=derive_borrador_100_snapshot_id(
+            modelo="100",
             filing_year=filing_year,
             period=period,
             registry_snapshot_ref=ref,
@@ -95,6 +96,7 @@ def _store_snapshot_below_support_floor(operation: PinnedAuthorityOperation, buc
     source = _source(filing_year)
     snapshot = Borrador100Snapshot(
         snapshot_id=derive_borrador_100_snapshot_id(
+            modelo="100",
             filing_year=filing_year,
             period=period,
             registry_snapshot_ref=ref,
