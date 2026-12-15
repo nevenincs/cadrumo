@@ -1,8 +1,8 @@
 [importlinter]
 # Every first-party root is named here.  The source tree, the separately
-# shipped MCP service, repository-only tooling, documentation namespace, test
-# support, and generated companion namespace are all part of the closed
-# classification.
+# shipped MCP service, repository-only tooling, documentation namespace, shared
+# test support (``test_support``), and generated companion namespace are all
+# part of the closed classification.
 root_packages =
     cadrumo
     cadrumo_client
@@ -11,6 +11,7 @@ root_packages =
     cadrumo_agent_service
     dev
     docs
+    test_support
 include_external_packages = False
 # Import form does not change the architectural verdict.  In particular,
 # TYPE_CHECKING imports and function-local imports remain in the graph.
@@ -77,6 +78,14 @@ layers =
     conf
 exhaustive = True
 
+[importlinter:contract:closed-test-support-classification]
+type = layers
+name = Every shared test-support package has a declared lane
+containers = test_support
+layers =
+    authority_operation
+exhaustive = True
+
 # ---------------------------------------------------------------------------
 # Repository-only and separately shipped-root boundaries
 # ---------------------------------------------------------------------------
@@ -100,6 +109,23 @@ name = Agent service never reaches repository-only roots
 source_modules =
     cadrumo_agent_service
 forbidden_modules =
+    dev
+    docs
+allow_indirect_imports = False
+
+[importlinter:contract:test-support-is-inward]
+type = forbidden
+name = Shared test support imports only the tax domain and core
+source_modules =
+    test_support
+forbidden_modules =
+    cadrumo.adapters
+    cadrumo.application
+    cadrumo.entrypoints
+    cadrumo_runtime
+    cadrumo_client
+    cadrumo_mcp
+    cadrumo_agent_service
     dev
     docs
 allow_indirect_imports = False

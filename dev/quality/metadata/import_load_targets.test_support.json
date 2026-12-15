@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "target_sets": {
+    "test_support": {
+      "kind": "python-module-names",
+      "source": {
+        "exclude_test_module_prefixes": [
+          "test_",
+          "_test_",
+          "conftest"
+        ],
+        "exclude_test_packages": true,
+        "package": "test_support",
+        "source_root": "test_support",
+        "subpackages": []
+      },
+      "targets": [
+        "test_support",
+        "test_support.authority_operation"
+      ]
+    }
+  }
+}
