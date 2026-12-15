@@ -17,7 +17,7 @@ from cadrumo.domain.deadlines.models import IrpfSpecialRegime, IVARegime, Taxpay
 
 from ..applicability import derive_modelo_applicability
 from ..applicability_models import ApplicabilityVerdict
-from ..authority import bundled_indexed_authority
+from ..authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ..irpf_regimes import irpf_special_regime_impatriado_window_years
 from .authored_editions import filing_year_envelope
 
@@ -41,9 +41,9 @@ def _period_end(year: int) -> date:
     return date(year, 12, 31)
 
 
-def test_a_return_inside_the_window_routes_to_the_impatriado_modelo() -> None:
+def test_a_return_inside_the_window_routes_to_the_impatriado_modelo(operation: PinnedAuthorityOperation) -> None:
     start_year = filing_year_envelope().floor
-    last_year_inside = start_year + irpf_special_regime_impatriado_window_years() - 1
+    last_year_inside = start_year + irpf_special_regime_impatriado_window_years(authority=operation) - 1
     profile = _impatriado_profile(start_year)
 
     for year in (start_year, last_year_inside):
@@ -60,9 +60,9 @@ def test_a_return_inside_the_window_routes_to_the_impatriado_modelo() -> None:
         assert ordinary.verdict is ApplicabilityVerdict.NOT_APPLICABLE, year
 
 
-def test_a_return_after_the_window_is_not_routed_to_the_impatriado_modelo() -> None:
+def test_a_return_after_the_window_is_not_routed_to_the_impatriado_modelo(operation: PinnedAuthorityOperation) -> None:
     start_year = filing_year_envelope().floor
-    first_year_after = start_year + irpf_special_regime_impatriado_window_years()
+    first_year_after = start_year + irpf_special_regime_impatriado_window_years(authority=operation)
     profile = _impatriado_profile(start_year)
 
     with bundled_indexed_authority().operation() as operation:

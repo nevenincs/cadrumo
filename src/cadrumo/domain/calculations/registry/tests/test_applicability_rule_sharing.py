@@ -12,6 +12,7 @@ from __future__ import annotations
 import sys
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
+from hashlib import sha256
 from types import CodeType, FrameType
 
 import pytest
@@ -112,7 +113,7 @@ class _DistinctGenerationReader:
         self._base = base
         self._base_pin = base_pin
         self._pin = AuthorityGenerationPin(
-            logical_generation=f"{base_pin.logical_generation}-distinct",
+            logical_generation=sha256(f"{base_pin.logical_generation}-distinct".encode()).hexdigest(),
             reader_incarnation=base_pin.reader_incarnation,
         )
 

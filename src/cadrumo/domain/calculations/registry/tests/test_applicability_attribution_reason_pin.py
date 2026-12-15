@@ -37,10 +37,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures(
 _CUOTA_BEARING_MODELO = "130"
 
 
-def _attribution_entity_profile() -> TaxpayerProfile:
+def _attribution_entity_profile(operation: PinnedAuthorityOperation) -> TaxpayerProfile:
     return TaxpayerProfile(
         tax_id="E00010017",
-        entity_type=entity_type_attribution_entity_token(),
+        entity_type=entity_type_attribution_entity_token(authority=operation),
         iva_regime=IVARegime("GENERAL"),
     )
 
@@ -79,7 +79,7 @@ def test_attribution_pass_through_reason_reads_the_pinned_operation(
     rule = _cuota_bearing_rule(operation)
     _refuse_bundled_lease(monkeypatch)
 
-    result = rule.evaluate(_attribution_entity_profile(), operation=operation)
+    result = rule.evaluate(_attribution_entity_profile(operation), operation=operation)
 
     assert result.verdict is ApplicabilityVerdict.ATTRIBUTION_PASS_THROUGH
     assert result.reason == expected
@@ -94,7 +94,7 @@ def test_derive_modelo_applicability_passes_its_pin_down_to_the_rule(
     _refuse_bundled_lease(monkeypatch)
 
     result = derive_modelo_applicability(
-        _attribution_entity_profile(),
+        _attribution_entity_profile(operation),
         _CUOTA_BEARING_MODELO,
         operation=operation,
         reference_date=latest_period_end(),

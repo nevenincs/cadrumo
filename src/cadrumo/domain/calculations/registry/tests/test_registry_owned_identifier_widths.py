@@ -4,15 +4,15 @@ from __future__ import annotations
 
 import contextvars
 import json
-from collections.abc import Iterator
 from datetime import date
 from importlib import import_module
 
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from ....contribuyente.descendant import DescendantInfo
-from ..authority import bundled_indexed_authority
+from ....contribuyente.descendant import create_descendant_info
+from ....contribuyente.errors import ProfileValidationError
+from ..authority import PinnedAuthorityOperation
 from ..errors import RegistryValidationError
 from ..export_value_policy import ExportValuePolicy
 from ..form_codes import resolve_form_codes
@@ -22,7 +22,7 @@ from ..schema_scalars import validate_registry_text_scalar
 from ..withholding_bindings import WithholdingObservation
 from .authored_editions import filing_year_envelope
 
-pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
+pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("operation")]
 
 
 class _NifIva:
@@ -33,14 +33,8 @@ class _NifIva:
 _NIF_IVA = _NifIva()
 
 
-@pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
-
-
-def _tax_id_width() -> int:
-    return resolve_form_codes("spanish-tax-identifier-format").integer("tax_id.width")
+def _tax_id_width(operation: PinnedAuthorityOperation) -> int:
+    return resolve_form_codes("spanish-tax-identifier-format", authority=operation).integer("tax_id.width")
 
 
 def _field_refused(model: type[BaseModel], field: str, value: object) -> bool:
@@ -51,19 +45,27 @@ def _field_refused(model: type[BaseModel], field: str, value: object) -> bool:
     return False
 
 
+def _descendant_nif_refused(operation: PinnedAuthorityOperation, nif: str) -> bool:
+    try:
+        create_descendant_info(authority=operation, birth_date=date(filing_year_envelope().floor, 1, 1), nif=nif)
+    except ProfileValidationError:
+        return True
+    return False
+
+
 @pytest.mark.parametrize("field", ["representative_tax_id", "spouse_or_unit_titular_tax_id", "nif_pagador_anterior"])
-def test_a_withholding_party_identifier_has_the_declared_width(field: str) -> None:
-    width = _tax_id_width()
+def test_a_withholding_party_identifier_has_the_declared_width(field: str, operation: PinnedAuthorityOperation) -> None:
+    width = _tax_id_width(operation)
     assert not _field_refused(WithholdingObservation, field, "1" * width)
     assert _field_refused(WithholdingObservation, field, "1" * (width + 1))
     assert _field_refused(WithholdingObservation, field, "1" * (width - 1))
 
 
-def test_a_descendant_identifier_has_the_declared_width() -> None:
-    width = _tax_id_width()
-    assert not _field_refused(DescendantInfo, "nif", "1" * width)
-    assert _field_refused(DescendantInfo, "nif", "1" * (width + 1))
-    assert _field_refused(DescendantInfo, "nif", "1" * (width - 1))
+def test_a_descendant_identifier_has_the_declared_width(operation: PinnedAuthorityOperation) -> None:
+    width = _tax_id_width(operation)
+    assert not _descendant_nif_refused(operation, "1" * width)
+    assert _descendant_nif_refused(operation, "1" * (width + 1))
+    assert _descendant_nif_refused(operation, "1" * (width - 1))
 
 
 def test_a_client_outside_every_scope_keeps_the_technical_bound_only() -> None:
@@ -75,13 +77,13 @@ def test_a_client_outside_every_scope_keeps_the_technical_bound_only() -> None:
     assert outside.run(_field_refused, WithholdingObservation, field, "1" * (capacity + 1))
 
 
-def test_the_nif_iva_body_envelope_is_the_catalogue_s_own() -> None:
+def test_the_nif_iva_body_envelope_is_the_catalogue_s_own(operation: PinnedAuthorityOperation) -> None:
     """The two bounds are exactly what the country patterns of the fact produce, so neither restates a guess."""
-    codes = resolve_form_codes("nif-iva-country-format-catalogue")
+    codes = resolve_form_codes("nif-iva-country-format-catalogue", authority=operation)
     bodies = [
         width
         for definition in resolve_nif_iva_catalogue(
-            effective_date=date(filing_year_envelope().horizon, 1, 1)
+            effective_date=date(filing_year_envelope().horizon, 1, 1), authority=operation
         ).definitions
         for width in import_module("re._parser").parse(definition.spec.pattern.pattern).getwidth()
     ]
@@ -89,8 +91,8 @@ def test_the_nif_iva_body_envelope_is_the_catalogue_s_own() -> None:
     assert codes.integer("nif_iva.body_max_length") == max(bodies) - 2
 
 
-def test_a_nif_iva_of_a_body_outside_the_envelope_is_refused() -> None:
-    codes = resolve_form_codes("nif-iva-country-format-catalogue")
+def test_a_nif_iva_of_a_body_outside_the_envelope_is_refused(operation: PinnedAuthorityOperation) -> None:
+    codes = resolve_form_codes("nif-iva-country-format-catalogue", authority=operation)
     shortest, longest = codes.integer("nif_iva.body_min_length"), codes.integer("nif_iva.body_max_length")
     assert _NIF_IVA.validate_python("BE" + "1" * shortest) == "BE" + "1" * shortest
     assert _NIF_IVA.validate_python("BE" + "1" * longest) == "BE" + "1" * longest
@@ -99,8 +101,8 @@ def test_a_nif_iva_of_a_body_outside_the_envelope_is_refused() -> None:
             _NIF_IVA.validate_python("BE" + body)
 
 
-def test_a_signed_component_layout_of_an_undeclared_geometry_is_refused() -> None:
-    declared = resolve_form_codes("form-row-codes").codes("export.signed_amount.component_lengths")
+def test_a_signed_component_layout_of_an_undeclared_geometry_is_refused(operation: PinnedAuthorityOperation) -> None:
+    declared = resolve_form_codes("form-row-codes", authority=operation).codes("export.signed_amount.component_lengths")
     assert declared
     for group in declared:
         widths = tuple(int(width) for width in group.split("."))
