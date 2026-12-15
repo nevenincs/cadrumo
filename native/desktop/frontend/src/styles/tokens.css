@@ -168,7 +168,7 @@
   --log-logger-max: 16em;
   --calendar-month-min: 16rem;
   --calendar-list-min: 20rem;
-  --calendar-list-max: 26rem;
+  --calendar-list-size: 26rem;
   /* The Modelo form's least height: the short one on a window this tall, the
      tall one from this much taller, growing with the window between. */
   --form-least-short: 10rem;
