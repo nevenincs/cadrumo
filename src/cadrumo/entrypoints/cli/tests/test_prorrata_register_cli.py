@@ -572,7 +572,7 @@ def test_native_sector_election_settlement_seed_and_list_preserve_full_register(
     assert listed.count == 2
 
 
-def test_upsert_entry_preserves_sector_definitions(tmp_path: Path) -> None:
+def test_upsert_entry_preserves_sector_definitions(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="ce2eee1d-3086-41f0-8c9c-bab63890f9f1"):
         repository = ProrrataRegisterRepository()
         definition = SectorDefinition(
@@ -591,7 +591,8 @@ def test_upsert_entry_preserves_sector_definitions(tmp_path: Path) -> None:
                     ),
                 ),
                 sector_definitions=(definition,),
-            )
+            ),
+            operation=operation,
         )
 
         repository.upsert_entry(
@@ -603,15 +604,16 @@ def test_upsert_entry_preserves_sector_definitions(tmp_path: Path) -> None:
                 provisional_provenance=ProrrataProvisionalProvenance.from_registry("aeat_autorizada"),
                 authorisation_reference="AEAT-PRORRATA-2025-0001",
                 source_registry_snapshot_refs=(),
-            )
+            ),
+            operation=operation,
         )
 
-        reloaded = repository.load()
+        reloaded = repository.load(operation=operation)
         assert reloaded.sector_definitions == (definition,)
         assert {entry.ejercicio for entry in reloaded.entries} == {2024, 2025}
 
 
-def test_upsert_sector_definition_preserves_entries(tmp_path: Path) -> None:
+def test_upsert_sector_definition_preserves_entries(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="77873c85-0589-4b50-b184-7e8f33dc4471"):
         repository = ProrrataRegisterRepository()
         entry = ProrrataRegisterEntry(
@@ -623,17 +625,18 @@ def test_upsert_sector_definition_preserves_entries(tmp_path: Path) -> None:
             authorisation_reference="AEAT-PRORRATA-2025-0001",
             source_registry_snapshot_refs=(),
         )
-        repository.save(ProrrataRegister(entries=(entry,)))
+        repository.save(ProrrataRegister(entries=(entry,)), operation=operation)
 
         repository.upsert_sector_definition(
             SectorDefinition(
                 sector_id="comercio",
                 letra=SectorDiferenciadoLetra.from_registry("a"),
                 member_activity_codes=("4711",),
-            )
+            ),
+            operation=operation,
         )
 
-        reloaded = repository.load()
+        reloaded = repository.load(operation=operation)
         assert reloaded.entries == (entry,)
         assert reloaded.is_sectorized
         assert reloaded.sector_ids() == ("comercio",)

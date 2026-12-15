@@ -622,7 +622,10 @@ def _foreign_asset_observation(
 
 
 def _register_sole_holder(
-    observations: tuple[ForeignAssetIngestObservation, ...], objects: SecureObjectRepository
+    observations: tuple[ForeignAssetIngestObservation, ...],
+    objects: SecureObjectRepository,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Register each account once and declare the taxpayer its sole holder."""
     register = ForeignAssetRegisterRepository(bucket_id=_BUCKET_ID, objects=objects)
@@ -640,6 +643,7 @@ def _register_sole_holder(
                 description=f"Account at {observation.issuer_or_institution}",
                 held_since=date(2015, 1, 1),
             ),
+            operation=operation,
         )
         declare_foreign_asset(
             register,
@@ -648,6 +652,7 @@ def _register_sole_holder(
                 condition=M720DeclarantCondition.TITULAR,
                 participation_pct=Decimal("100.00"),
             ),
+            operation=operation,
         )
 
 
@@ -672,7 +677,7 @@ def test_s16_foreign_asset_source_kind_is_enrolled_not_deferred(tmp_path: Path) 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         objects = profile.repository
         seed_ready_profile(bucket_id=_BUCKET_ID, at=_T0)
-        _register_sole_holder(observations, objects)
+        _register_sole_holder(observations, objects, operation=published_authority_operation())
         wu_repo, cr_repo, tx_repo, invoice_repo = (
             WorkUnitCatalogueRepository(objects=objects),
             CalculationRevisionCatalogueRepository(objects=objects),

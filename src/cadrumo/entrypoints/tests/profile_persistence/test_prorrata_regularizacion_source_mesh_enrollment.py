@@ -169,7 +169,9 @@ def _resolve_m303(tmp_path: Path, period_code: str) -> CalculationSourceResoluti
     work_unit = _work_unit(revision_id=snapshot.revision.id, period=period)
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         seed_modelo_ready_profile(bucket_id=_BUCKET_ID, at=_CREATED_AT)
-        ProrrataRegisterRepository(bucket_id=_BUCKET_ID).save(_register_with_carried_prior())
+        ProrrataRegisterRepository(bucket_id=_BUCKET_ID).save(
+            _register_with_carried_prior(), operation=published_authority_operation()
+        )
         with calculation_ports_for_test(bucket_id=work_unit.bucket_id) as calculation_ports:
             return resolve_bucket_source_mesh(
                 snapshot,
@@ -225,7 +227,9 @@ def test_source_mesh_m390_restates_the_filed_settlement_casilla_44(tmp_path: Pat
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         seed_modelo_ready_profile(bucket_id=_BUCKET_ID, at=_CREATED_AT)
-        ProrrataRegisterRepository(bucket_id=_BUCKET_ID).save(_register_with_carried_prior())
+        ProrrataRegisterRepository(bucket_id=_BUCKET_ID).save(
+            _register_with_carried_prior(), operation=published_authority_operation()
+        )
         _save_filed_settlement_observation(CalculationObservationRepository(objects=profile.repository))
         with calculation_ports_for_test(bucket_id=work_unit.bucket_id) as calculation_ports:
             resolution = resolve_bucket_source_mesh(

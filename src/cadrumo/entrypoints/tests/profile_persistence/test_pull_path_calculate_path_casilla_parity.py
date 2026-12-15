@@ -628,6 +628,7 @@ def test_prorrata_apportioned_deducible_casilla_matches_calculate_and_pull_paths
                 ),
             ),
         ),
+        operation=operation,
     )
 
     work_unit = _seed_m303_prorrata_work_unit(work_unit_repository, operation=operation)

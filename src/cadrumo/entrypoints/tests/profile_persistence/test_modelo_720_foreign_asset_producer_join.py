@@ -142,7 +142,7 @@ _ADVISORY_LOCALE_KEY = "application.modelo.findings.foreign_asset_redeclaration"
 
 
 @contextmanager
-def _secure_backend(tmp_path: Path, *, register_assets: bool) -> Generator[None]:
+def _secure_backend(tmp_path: Path, *, register_assets: bool, operation: PinnedAuthorityOperation) -> Generator[None]:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         seed_test_profile_record(
             create_user_profile_record(
@@ -160,11 +160,11 @@ def _secure_backend(tmp_path: Path, *, register_assets: bool) -> Generator[None]
             ),
         )
         if register_assets:
-            _register_and_declare_the_assets()
+            _register_and_declare_the_assets(operation=operation)
         yield
 
 
-def _register_and_declare_the_assets() -> None:
+def _register_and_declare_the_assets(*, operation: PinnedAuthorityOperation) -> None:
     """Register both assets once and declare the taxpayer their sole holder (condition 1, 100%)."""
     register = ForeignAssetRegisterRepository(bucket_id=_BUCKET_ID)
     for asset_ref, asset_class, country, identifier in (
@@ -192,12 +192,14 @@ def _register_and_declare_the_assets() -> None:
                 description="synthetic foreign asset",
                 held_since=date(2015, 1, 1),
             ),
+            operation=operation,
         )
         declare_foreign_asset(
             register,
             ForeignAssetDeclarationEntry(
                 asset_ref=asset_ref, condition=M720DeclarantCondition.TITULAR, participation_pct=Decimal("100.00")
             ),
+            operation=operation,
         )
 
 
@@ -274,7 +276,7 @@ def _calculate_through_the_mesh(
     """
     # With no holdings supplied nothing is registered either: a registered asset
     # held in the year would rightly refuse the calculation without its valuation.
-    with _secure_backend(tmp_path, register_assets=bool(observations)):
+    with _secure_backend(tmp_path, register_assets=bool(observations), operation=operation):
         observation_repository = CalculationObservationRepository()
         save_stamped_observation(
             observation_repository,
