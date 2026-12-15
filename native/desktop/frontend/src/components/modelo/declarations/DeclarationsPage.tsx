@@ -49,6 +49,7 @@ import {
 } from "./NewDeclarationDialog";
 import { DEADLINE_TONE } from "../workspace/Marks";
 import { AeatFilingDialog } from "./AeatFilingDialog";
+import { ModeloMark } from "./ModeloMark";
 import { RelatedFilingsDialog } from "./RelatedFilingsDialog";
 import { useDeclarationsList, type ListMemory } from "./useDeclarationsList";
 import type { KeptWorkspaceRead } from "../workspace/keptRead";
@@ -168,11 +169,7 @@ function columns(t: Translate): GridColumn<Row>[] {
       header: t("workspace.declarations.list.column.modelo"),
       width: 5.5,
       sortable: true,
-      cell: (row) => (
-        <span className="flex h-8 w-12 items-center justify-center rounded-md border border-border-strong font-mono text-base font-semibold">
-          {row.modelo}
-        </span>
-      ),
+      cell: (row) => <ModeloMark modelo={row.modelo} />,
     },
     {
       id: "declaration",
