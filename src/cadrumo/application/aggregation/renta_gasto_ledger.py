@@ -69,6 +69,7 @@ from ...core.money.rounding import round_to_cents
 from ...core.period import Period
 from ...core.prose_elision import IssueDetail
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.categories.profile import CategoryProfile
 from ...domain.categories.spending_category import SpendingCategory
@@ -474,13 +475,16 @@ def aggregate_renta_gasto_ledger(
         observations,
         modelo=modelo,
     )
-    return RentaGastoLedgerAggregation(
-        modelo=modelo,
-        period=window.period,
-        observations=tuple(observations),
-        issues=tuple(issues),
-        casilla_aggregation=casilla_aggregation,
-        advisories=tuple(advisories),
+    return validate_governed_model(
+        RentaGastoLedgerAggregation(
+            modelo=modelo,
+            period=window.period,
+            observations=tuple(observations),
+            issues=tuple(issues),
+            casilla_aggregation=casilla_aggregation,
+            advisories=tuple(advisories),
+        ),
+        authority=operation,
     )
 
 

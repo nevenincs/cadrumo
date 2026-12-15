@@ -124,6 +124,7 @@ def test_es_source_income_folds_into_impatriado_base() -> None:
         target_casilla_id=_BASE_CASILLA,
         source_jurisdictions=_M151_SOURCE_JURISDICTIONS,
         eligible_income_categories=_M151_ELIGIBLE_INCOME_CATEGORIES,
+        operation=_pinned_operation(),
     )
 
     assert len(result.observations) == 1
@@ -152,6 +153,7 @@ def test_foreign_source_row_is_segregated_and_excluded() -> None:
         target_casilla_id=_BASE_CASILLA,
         source_jurisdictions=_M151_SOURCE_JURISDICTIONS,
         eligible_income_categories=_M151_ELIGIBLE_INCOME_CATEGORIES,
+        operation=_pinned_operation(),
     )
     segregated = aggregate_impatriado_income_ledger(
         TransactionCatalogue.from_transactions((fr_row,)),
@@ -161,6 +163,7 @@ def test_foreign_source_row_is_segregated_and_excluded() -> None:
         target_casilla_id=_BASE_CASILLA,
         source_jurisdictions=_M151_SOURCE_JURISDICTIONS,
         eligible_income_categories=_M151_ELIGIBLE_INCOME_CATEGORIES,
+        operation=_pinned_operation(),
     )
 
     # ES admits; the identical foreign row is fully excluded from the base.
@@ -191,6 +194,7 @@ def test_none_jurisdiction_fails_loud_never_silently_es() -> None:
         target_casilla_id=_BASE_CASILLA,
         source_jurisdictions=_M151_SOURCE_JURISDICTIONS,
         eligible_income_categories=_M151_ELIGIBLE_INCOME_CATEGORIES,
+        operation=_pinned_operation(),
     )
 
     assert not result.observations
@@ -226,6 +230,7 @@ def test_trabajo_income_admitted_into_m151_base_but_excluded_from_m130() -> None
         target_casilla_id=_BASE_CASILLA,
         source_jurisdictions=_M151_SOURCE_JURISDICTIONS,
         eligible_income_categories=_M151_ELIGIBLE_INCOME_CATEGORIES,
+        operation=_pinned_operation(),
     )
     assert _base_total(m151) == Decimal("90000.00")
     assert len(m151.observations) == 1
@@ -261,6 +266,7 @@ def test_outgoing_row_is_not_owned_by_the_impatriado_base_pipeline() -> None:
         target_casilla_id=_BASE_CASILLA,
         source_jurisdictions=_M151_SOURCE_JURISDICTIONS,
         eligible_income_categories=_M151_ELIGIBLE_INCOME_CATEGORIES,
+        operation=_pinned_operation(),
     )
     assert not result.observations
     assert not result.issues
@@ -287,6 +293,7 @@ def test_registry_binding_resolves_es_source_total_into_base() -> None:
         target_casilla_id=_BASE_CASILLA,
         source_jurisdictions=_M151_SOURCE_JURISDICTIONS,
         eligible_income_categories=_M151_ELIGIBLE_INCOME_CATEGORIES,
+        operation=_pinned_operation(),
     )
     resolved = resolve_ledger_impatriado_income_aggregation_binding_values(revision, aggregation.observations)
 
@@ -327,6 +334,7 @@ def _mixed_and_business_binding_values() -> tuple[Decimal, Decimal]:
             target_casilla_id=_BASE_CASILLA,
             source_jurisdictions=_M151_SOURCE_JURISDICTIONS,
             eligible_income_categories=_M151_ELIGIBLE_INCOME_CATEGORIES,
+            operation=_pinned_operation(),
         )
         resolved.append(
             resolve_ledger_impatriado_income_aggregation_binding_values(revision, aggregation.observations)[binding_id],

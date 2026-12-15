@@ -36,6 +36,7 @@ from ...core.i18n.translatable import Translatable as tr
 from ...core.period import Period, PeriodKind
 from ...core.tipos_actividad import TipoActividad
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.iva.schema import InvoiceKind
@@ -330,7 +331,7 @@ def aggregate_renta_income_ledger(
             authority=authority,
         )
     )
-    return RentaIncomeLedgerAggregation(
+    aggregation = RentaIncomeLedgerAggregation(
         rectificativa_corrections=corrected.corrections,
         rectificativa_refused=corrected.refused,
         modelo=modelo,
@@ -369,6 +370,7 @@ def aggregate_renta_income_ledger(
             authority=authority,
         ),
     )
+    return validate_governed_model(aggregation, authority=authority)
 
 
 def _held_past_cut_off(
@@ -546,7 +548,7 @@ def aggregate_renta_m100_income_ledger(
             authority=authority,
         )
     )
-    return RentaIncomeLedgerAggregation(
+    aggregation = RentaIncomeLedgerAggregation(
         rental_tag_missing=screened.untagged,
         rectificativa_corrections=corrected.corrections,
         rectificativa_refused=corrected.refused,
@@ -586,6 +588,7 @@ def aggregate_renta_m100_income_ledger(
             authority=authority,
         ),
     )
+    return validate_governed_model(aggregation, authority=authority)
 
 
 def _m100_income_casilla_aggregation(
@@ -862,7 +865,7 @@ def aggregate_renta_m131_agrario_income_ledger(
         authority=operation,
     )
 
-    return RentaIncomeLedgerAggregation(
+    aggregation = RentaIncomeLedgerAggregation(
         modelo=modelo,
         period=period,
         observations=projected.observations,
@@ -879,6 +882,7 @@ def aggregate_renta_m131_agrario_income_ledger(
             target_casilla_id=target_casilla_id,
         ),
     )
+    return validate_governed_model(aggregation, authority=operation)
 
 
 def _unadmitted_activity_income(

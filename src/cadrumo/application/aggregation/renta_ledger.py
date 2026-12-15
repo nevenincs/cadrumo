@@ -36,6 +36,7 @@ from ...core.money.rounding import round_to_cents
 from ...core.period import Period, PeriodKind
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.iva_regime_vocabulary import (
     iva_regime_exento_token,
@@ -825,14 +826,17 @@ def aggregate_renta_ledger_expenses(
     observations, unplaced_refunds = place_excess_regularization_refunds(observations)
     issues = [*issues, *unplaced_refunds]
     casilla_aggregation = renta_ledger_casilla_aggregation(resolved_period, observations, modelo=modelo)
-    return RentaLedgerExpenseAggregation(
-        modelo=modelo,
-        period=resolved_period,
-        profile_year=resolved_profile_year,
-        observations=tuple(observations),
-        issues=tuple(issues),
-        casilla_aggregation=casilla_aggregation,
-        advisories=tuple(advisories),
+    return validate_governed_model(
+        RentaLedgerExpenseAggregation(
+            modelo=modelo,
+            period=resolved_period,
+            profile_year=resolved_profile_year,
+            observations=tuple(observations),
+            issues=tuple(issues),
+            casilla_aggregation=casilla_aggregation,
+            advisories=tuple(advisories),
+        ),
+        authority=operation,
     )
 
 
