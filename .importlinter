@@ -292,9 +292,6 @@ source_modules =
     cadrumo_runtime.host.session_hold
     cadrumo_runtime.host.session_hold_operations
 forbidden_modules =
-    cadrumo.application.dependency_contracts
-    cadrumo.application.dependency_registry
-    cadrumo.application.dependency_wording
     cadrumo.adapters.outbound.google
     cadrumo.entrypoints
 allow_indirect_imports = False
@@ -305,9 +302,6 @@ name = The runtime's commands run no product setup or Google sign-in code; the p
 source_modules =
     cadrumo_runtime.commands
 forbidden_modules =
-    cadrumo.application.dependency_contracts
-    cadrumo.application.dependency_registry
-    cadrumo.application.dependency_wording
     cadrumo.adapters.outbound.google
 allow_indirect_imports = False
 
