@@ -36,6 +36,7 @@ from .....application.modelo.m360_solicitud_operation import (
 from .....core.external_constants import UTF_8_ENCODING
 from .....core.i18n.render import tr
 from .....core.period import Period
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.transactions.own_accounts import OwnAccountHolding, OwnAccountRegister, OwnBankAccountDetails
 
 SOLICITUD_PROFILE_ID = UUID("5aa00000-0000-4000-8000-0000000000aa")
@@ -87,8 +88,9 @@ class _Solicitudes:
 class MemorySolicitudDoor:
     """Apply requests through the application's own action logic over in-memory registers."""
 
-    def __init__(self, *, own_account_bic: str = "CAIXESBBXXX") -> None:
-        """Hold one open own account, ``acc-01``, and an empty solicitud register."""
+    def __init__(self, authority: PinnedAuthorityOperation, *, own_account_bic: str = "CAIXESBBXXX") -> None:
+        """Hold one open own account, ``acc-01``, and an empty solicitud register, applying under ``authority``."""
+        self.authority = authority
         self.solicitudes = _Solicitudes()
         self.own_accounts = OwnAccountRegister().with_new_account(
             OwnBankAccountDetails(
@@ -105,7 +107,9 @@ class MemorySolicitudDoor:
     async def __call__(self, request: Modelo360SolicitudRequest) -> Modelo360SolicitudResult:
         """Record and apply one request."""
         self.requests.append(request)
-        return apply_solicitud_request(request, repository=self.solicitudes, own_accounts=lambda: self.own_accounts)
+        return apply_solicitud_request(
+            request, repository=self.solicitudes, own_accounts=lambda: self.own_accounts, authority=self.authority
+        )
 
     async def read_facts(self, path: str) -> Modelo360ProfileInput:
         """Validate a facts file as the runtime door does, never echoing its content."""
