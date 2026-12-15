@@ -22,7 +22,7 @@ by side and the rule for which one a given namespace belongs to.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -115,16 +115,20 @@ class ProfileBareModelSecurePersistence[DocumentT: BaseModel]:
         """Return the registry-defined logical marker for one repository surface."""
         return secure_object_logical_path(self._definition.namespace, marker)
 
-    def load(self) -> DocumentT:
+    def load(self, *, validation_context: Mapping[str, object] | None = None) -> DocumentT:
         """Load and strictly decode the document, or return its declared empty form."""
-        document, _revision_id = self.load_revisioned()
+        document, _revision_id = self.load_revisioned(validation_context=validation_context)
         return document
 
-    def _decode_record(self, payload: bytes) -> DocumentT:
+    def _decode_record(self, payload: bytes, *, validation_context: Mapping[str, object] | None) -> DocumentT:
         """Validate one loaded encrypted bare-document payload."""
-        return self._model_type.model_validate_json(payload)
+        return self._model_type.model_validate_json(payload, context=validation_context)
 
-    def load_revisioned(self) -> tuple[DocumentT, str]:
+    def load_revisioned(
+        self,
+        *,
+        validation_context: Mapping[str, object] | None = None,
+    ) -> tuple[DocumentT, str]:
         """Return the document and revision from one secure-object record."""
         record = self._objects.load(
             self._definition.namespace,
@@ -134,7 +138,7 @@ class ProfileBareModelSecurePersistence[DocumentT: BaseModel]:
         )
         if record is None:
             return self._empty_document(), ABSENT_SECURE_OBJECT_REVISION_ID
-        return self._decode_record(record.payload), record.revision_id
+        return self._decode_record(record.payload, validation_context=validation_context), record.revision_id
 
     def to_secure_object_write(
         self,
@@ -178,7 +182,13 @@ class ProfileBareModelSecurePersistence[DocumentT: BaseModel]:
         else:
             self._mutation_writer(save)
 
-    def mutate(self, mutation: Callable[[DocumentT], DocumentT], *, attempts: int = 4) -> DocumentT:
+    def mutate(
+        self,
+        mutation: Callable[[DocumentT], DocumentT],
+        *,
+        attempts: int = 4,
+        validation_context: Mapping[str, object] | None = None,
+    ) -> DocumentT:
         """Apply ``mutation`` to the stored document as one guarded unit of work.
 
         These documents are SINGLETONS: every entry lives in one encrypted row,
@@ -202,6 +212,8 @@ class ProfileBareModelSecurePersistence[DocumentT: BaseModel]:
                 conflict is what the retry exists for and a refusal is not one.
             attempts: Maximum reads of the current document. Exceeding them
                 raises the substrate's conflict error rather than looping.
+            validation_context: Pydantic context each read decodes the stored
+                document with, such as the governed-fact authority its codes need.
 
         Returns:
             The document as written.
@@ -219,7 +231,7 @@ class ProfileBareModelSecurePersistence[DocumentT: BaseModel]:
 
         return mutate_revision_guarded_singleton(
             mutation,
-            load_revisioned=self.load_revisioned,
+            load_revisioned=lambda: self.load_revisioned(validation_context=validation_context),
             write=write,
             save=save,
             attempts=attempts,

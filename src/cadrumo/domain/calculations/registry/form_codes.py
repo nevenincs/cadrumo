@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
 from types import MappingProxyType
-from typing import Self, override
+from typing import Self
 
 from pydantic import GetCoreSchemaHandler
 from pydantic_core import CoreSchema, core_schema
@@ -313,12 +313,6 @@ class RegistryCodedEnum(StrEnum):
             if declared == code:
                 return member
         raise ValueError(f"{code!r} is not a {cls.__name__} code")
-
-    @classmethod
-    @override
-    def _missing_(cls, value: object) -> Self | None:
-        """Read a stored or wire code as the member it declares."""
-        return cls.from_code(value) if isinstance(value, str) else None
 
     @classmethod
     def _validated(cls, value: object, info: core_schema.ValidationInfo) -> Self:

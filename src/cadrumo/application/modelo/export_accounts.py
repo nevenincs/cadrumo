@@ -816,7 +816,7 @@ def _require_m360_solicitud(
     """
     if modelo != form_for_role("iva.foreign_refund", authority=authority):
         return None
-    entry = export_ports.m360_solicitud.load().entry_for(work_unit.period)
+    entry = export_ports.m360_solicitud.load(authority=authority).entry_for(work_unit.period)
     if entry is None:
         raise export_operator_decision_refusal(
             translated_message="application.filing.export.errors.m360_solicitud_undeclared",

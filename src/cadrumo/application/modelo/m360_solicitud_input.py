@@ -6,6 +6,8 @@ from pydantic import BaseModel, Field
 
 from ...core.country_code import CountryCodeAlpha2
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+from ...domain.calculations.registry.governed_fact_boundary import authority_context
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..filing.producer_snapshot_m360 import (
     M360AmbitoEstablecimiento,
     Modelo360ApartadoCorreos,
@@ -70,9 +72,9 @@ class Modelo360ProfileInput(BaseModel):
     cuenta: Modelo360CuentaTitularInput
     representante: Modelo360RepresentanteFacts | None = None
 
-    def to_facts(self) -> Modelo360ProfileFacts:
-        """Validate every entered fact under the worker's retained authority scope."""
-        return Modelo360ProfileFacts.model_validate(self.model_dump())
+    def to_facts(self, *, authority: GovernedFactSource) -> Modelo360ProfileFacts:
+        """Validate every entered fact, reading each entered form code from ``authority``."""
+        return Modelo360ProfileFacts.model_validate(self.model_dump(), context=authority_context(authority))
 
 
 __all__ = [

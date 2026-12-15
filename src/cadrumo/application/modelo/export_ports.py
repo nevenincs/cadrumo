@@ -21,6 +21,7 @@ from cadrumo.domain.calculations.registry.tax_id_format import SubjectTaxId
 
 from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.filing.software_identity import AeatProductSoftwareIdentity
 from ...domain.justificante.protocols import JustificanteRepositoryProtocol
 from ...domain.modelos.protocols import (
@@ -45,7 +46,7 @@ from .credit_resolution_repository import CreditResolutionReader
 class Modelo360SolicitudRegisterReaderProtocol(Protocol):
     """Read the encrypted register of declared modelo 360 solicitudes."""
 
-    def load(self) -> Modelo360SolicitudRegister:
+    def load(self, *, authority: GovernedFactSource) -> Modelo360SolicitudRegister:
         """Return the register, empty when no solicitud was ever declared."""
         ...
 

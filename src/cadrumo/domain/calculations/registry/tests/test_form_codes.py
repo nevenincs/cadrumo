@@ -49,23 +49,16 @@ def test_a_member_reads_the_code_of_the_official_design() -> None:
     assert SituacionInmueble.ABROAD.code == "4"
 
 
-@pytest.mark.usefixtures("operation")
-def test_a_stored_code_and_a_semantic_token_read_as_one_member() -> None:
-    assert SituacionInmueble("4") is SituacionInmueble.ABROAD
+def test_a_stored_code_and_a_semantic_token_read_as_one_member(operation: PinnedAuthorityOperation) -> None:
+    assert SituacionInmueble.from_code("4", authority=operation) is SituacionInmueble.ABROAD
     assert SituacionInmueble("abroad") is SituacionInmueble.ABROAD
     with pytest.raises(ValueError, match="not a SituacionInmueble code"):
-        SituacionInmueble("9")
+        SituacionInmueble.from_code("9", authority=operation)
 
 
-@pytest.mark.usefixtures("operation")
-def test_a_model_keeps_the_stored_bytes_through_a_round_trip() -> None:
-    stored = '{"situacion":"2"}'
-
-    lease = _Lease.model_validate_json(stored)
-
-    assert lease.situacion is SituacionInmueble.BASQUE_COUNTRY_OR_NAVARRE
-    assert json.loads(lease.model_dump_json()) == json.loads(stored)
-    assert _Lease.model_validate(lease.model_dump(mode="json")) == lease
+def test_a_code_needs_its_authority_to_construct_a_member() -> None:
+    with pytest.raises(ValueError, match="is not a valid SituacionInmueble"):
+        SituacionInmueble("4")
 
 
 @pytest.mark.usefixtures("operation")

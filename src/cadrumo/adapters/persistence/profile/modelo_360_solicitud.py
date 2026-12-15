@@ -21,6 +21,8 @@ from __future__ import annotations
 
 from ....application.filing.producer_snapshot_m360 import Modelo360SolicitudEntry, Modelo360SolicitudRegister
 from ....core.period import Period
+from ....domain.calculations.registry.governed_fact_boundary import authority_context
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..storage.secure_object_namespaces import PROFILE_MODELO_360_SOLICITUD_NAMESPACE
 from ..storage.sql.secure_objects import SecureObjectRepository
 from .secure_model_document import (
@@ -46,22 +48,25 @@ class Modelo360SolicitudRepository:
             empty_document=Modelo360SolicitudRegister,
         )
 
-    def load(self) -> Modelo360SolicitudRegister:
-        """Load the register, returning an empty document when none was ever written."""
-        return self._storage.load()
+    def load(self, *, authority: GovernedFactSource) -> Modelo360SolicitudRegister:
+        """Load the register, reading its stored form codes from ``authority``; empty when never written."""
+        return self._storage.load(validation_context=authority_context(authority))
 
-    def declare(self, entry: Modelo360SolicitudEntry) -> Modelo360SolicitudRegister:
+    def declare(self, entry: Modelo360SolicitudEntry, *, authority: GovernedFactSource) -> Modelo360SolicitudRegister:
         """Atomically declare one solicitud, replacing any earlier entry for its period."""
         # A singleton row: the change rewrites the whole document, so it runs through
         # the revision-guarded unit of work and is re-applied on a concurrent write.
-        return self._storage.mutate(lambda current: current.with_entry(entry))
+        return self._storage.mutate(
+            lambda current: current.with_entry(entry), validation_context=authority_context(authority)
+        )
 
-    def remove(self, period: Period) -> Modelo360SolicitudRegister:
+    def remove(self, period: Period, *, authority: GovernedFactSource) -> Modelo360SolicitudRegister:
         """Atomically remove the solicitud declared for ``period``; the rest of the register is kept."""
         return self._storage.mutate(
             lambda current: Modelo360SolicitudRegister(
                 entries=tuple(entry for entry in current.entries if entry.period != period)
-            )
+            ),
+            validation_context=authority_context(authority),
         )
 
 

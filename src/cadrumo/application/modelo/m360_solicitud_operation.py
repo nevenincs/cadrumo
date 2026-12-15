@@ -90,15 +90,15 @@ def _refusal(
 class Modelo360SolicitudRepositoryProtocol(Protocol):
     """Required bucket-bound operations on the Modelo 360 solicitud register singleton."""
 
-    def load(self) -> Modelo360SolicitudRegister:
+    def load(self, *, authority: GovernedFactSource) -> Modelo360SolicitudRegister:
         """Load the register, or an empty one when none was ever written."""
         ...
 
-    def declare(self, entry: Modelo360SolicitudEntry) -> Modelo360SolicitudRegister:
+    def declare(self, entry: Modelo360SolicitudEntry, *, authority: GovernedFactSource) -> Modelo360SolicitudRegister:
         """Declare ``entry``, replacing any entry for its period, under the revision guard."""
         ...
 
-    def remove(self, period: Period) -> Modelo360SolicitudRegister:
+    def remove(self, period: Period, *, authority: GovernedFactSource) -> Modelo360SolicitudRegister:
         """Remove the entry for ``period`` under the revision guard."""
         ...
 
@@ -282,7 +282,7 @@ def apply_solicitud_request(
     A declared entry is validated, with every nested fact, against ``authority``
     before it is written, so a width or code the pinned form refuses never reaches the register.
     """
-    before = repository.load()
+    before = repository.load(authority=authority)
     if payload.action in _READ_ACTIONS:
         return _result(payload, before, changed=False)
     period = solicitud_period(_required(payload.filing_year, "filing_year"))
@@ -293,12 +293,12 @@ def apply_solicitud_request(
                 translated_message="errors.refused.refused_modelo_360_solicitud_undeclared",
                 context={"filing_year": period.filing_year},
             )
-        after = repository.remove(period)
+        after = repository.remove(period, authority=authority)
         return _result(payload, after, changed=after != before)
     account = _account_choice(payload)
     _require_admissible_own_account(account, own_accounts())
     try:
-        facts = _required(payload.facts, "facts").to_facts()
+        facts = _required(payload.facts, "facts").to_facts(authority=authority)
     except pydantic.ValidationError:
         raise _refusal(
             DeclarationRefusalCause.SOLICITUD_FACTS, translated_message="errors.refused.refused_modelo_360_solicitud"
@@ -317,7 +317,7 @@ def apply_solicitud_request(
         raise _refusal(
             DeclarationRefusalCause.SOLICITUD_FACTS, translated_message="errors.refused.refused_modelo_360_solicitud"
         ) from None
-    after = repository.declare(entry)
+    after = repository.declare(entry, authority=authority)
     return _result(payload, after, changed=after != before)
 
 

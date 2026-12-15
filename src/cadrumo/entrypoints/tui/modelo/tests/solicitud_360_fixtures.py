@@ -37,6 +37,7 @@ from .....core.external_constants import UTF_8_ENCODING
 from .....core.i18n.render import tr
 from .....core.period import Period
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.transactions.own_accounts import OwnAccountHolding, OwnAccountRegister, OwnBankAccountDetails
 
 SOLICITUD_PROFILE_ID = UUID("5aa00000-0000-4000-8000-0000000000aa")
@@ -71,14 +72,17 @@ class _Solicitudes:
     def __init__(self) -> None:
         self.register = Modelo360SolicitudRegister()
 
-    def load(self) -> Modelo360SolicitudRegister:
+    def load(self, *, authority: GovernedFactSource) -> Modelo360SolicitudRegister:
+        del authority
         return self.register
 
-    def declare(self, entry: Modelo360SolicitudEntry) -> Modelo360SolicitudRegister:
+    def declare(self, entry: Modelo360SolicitudEntry, *, authority: GovernedFactSource) -> Modelo360SolicitudRegister:
+        del authority
         self.register = self.register.with_entry(entry)
         return self.register
 
-    def remove(self, period: Period) -> Modelo360SolicitudRegister:
+    def remove(self, period: Period, *, authority: GovernedFactSource) -> Modelo360SolicitudRegister:
+        del authority
         self.register = Modelo360SolicitudRegister(
             entries=tuple(entry for entry in self.register.entries if entry.period != period)
         )

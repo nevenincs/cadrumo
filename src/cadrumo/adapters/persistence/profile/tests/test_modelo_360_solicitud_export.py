@@ -226,7 +226,9 @@ def test_a_declared_solicitud_writes_the_fichero_with_a_blank_page_2_marker(
         },
         operation=operation,
     )
-    Modelo360SolicitudRepository(bucket_id=bucket_id).declare(_entry(account=_register_own_account(bucket_id)))
+    Modelo360SolicitudRepository(bucket_id=bucket_id).declare(
+        _entry(account=_register_own_account(bucket_id)), authority=operation
+    )
     output = tmp_path / "modelo-360.txt"
 
     _export(calculation_revision_id, output)
@@ -286,7 +288,9 @@ def test_a_one_operation_solicitud_leaves_the_second_operation_block_blank(
         _operation_inputs(1, factura="FAC-2025-0001", base="100.00", cuota="21.00", importe="20.00"),
         operation=operation,
     )
-    Modelo360SolicitudRepository(bucket_id=bucket_id).declare(_entry(account=_register_own_account(bucket_id)))
+    Modelo360SolicitudRepository(bucket_id=bucket_id).declare(
+        _entry(account=_register_own_account(bucket_id)), authority=operation
+    )
     output = tmp_path / "modelo-360.txt"
 
     _export(calculation_revision_id, output)
@@ -335,7 +339,9 @@ def test_a_second_operation_campo_without_its_numero_is_refused(
         },
         operation=operation,
     )
-    Modelo360SolicitudRepository(bucket_id=bucket_id).declare(_entry(account=_register_own_account(bucket_id)))
+    Modelo360SolicitudRepository(bucket_id=bucket_id).declare(
+        _entry(account=_register_own_account(bucket_id)), authority=operation
+    )
     output = tmp_path / "modelo-360.txt"
 
     with pytest.raises(ModeloExportCasillaValueRefusedError) as exc_info:
@@ -417,7 +423,7 @@ def test_the_solicitud_account_choice_fills_datos_bancarios_and_names_its_holder
         operation=operation,
     )
     account = _register_own_account(bucket_id) if holder == "solicitante" else _representante_account()
-    Modelo360SolicitudRepository(bucket_id=bucket_id).declare(_entry(account=account))
+    Modelo360SolicitudRepository(bucket_id=bucket_id).declare(_entry(account=account), authority=operation)
     output = tmp_path / "modelo-360.txt"
 
     result = _export(calculation_revision_id, output)
@@ -460,7 +466,7 @@ def test_a_solicitud_without_a_usable_account_is_a_typed_refusal(
         "own-without-bic": lambda: _register_own_account(bucket_id, swift_bic=""),
         "own": lambda: _register_own_account(bucket_id),
     }[declare]()
-    Modelo360SolicitudRepository(bucket_id=bucket_id).declare(_entry(account=account))
+    Modelo360SolicitudRepository(bucket_id=bucket_id).declare(_entry(account=account), authority=operation)
     output = tmp_path / "modelo-360.txt"
 
     with pytest.raises(ModeloRefundAccountMissingError) as exc_info:
@@ -492,7 +498,7 @@ def test_a_solicitud_declared_for_another_period_does_not_answer_this_one(
         facts=_facts(),
         account=_register_own_account(bucket_id),
     )
-    Modelo360SolicitudRepository(bucket_id=bucket_id).declare(other_year)
+    Modelo360SolicitudRepository(bucket_id=bucket_id).declare(other_year, authority=operation)
     output = tmp_path / "modelo-360.txt"
 
     with pytest.raises(ModeloProfileReadinessError) as exc_info:
