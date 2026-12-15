@@ -41,35 +41,82 @@ const detail = (
   };
 };
 
-/** One detail of each kind, and a masked one, as an activities entry holds. */
-const fieldsIn = (locale: string): ProfileField[] => {
-  const regime = detail(locale, "auth.provider", "regime", null);
-  return [
-    detail(locale, "activities.description", "description", "Carpentry"),
-    detail(locale, "identity.email", "contact_email", "taller@example.com"),
-    detail(
-      locale,
-      "censo.activity_start_date",
-      "start_date",
-      fixtureDay(3, 15),
-    ),
-    detail(locale, "irpf.pagadores_count", "employees", "4"),
-    detail(
-      locale,
-      "taxpayer_type.tributacion_estado_porcentaje",
-      "weekly_hours",
-      "37.5",
-    ),
-    detail(
-      locale,
-      "attribution_entity_socios.reduccion",
-      "annual_income",
-      "12500.5",
-    ),
-    { ...regime, value: regime.choices[0]?.value ?? null },
-    detail(locale, "auth.numero_soporte", "access_code", null),
-  ];
+/** The first detail the profile serves that `holds`, looked for in the
+ * activities section first, held at `value` as an entry of the activities
+ * row. Picked by what it holds, not by its id, so the entry follows the
+ * profile as its details are renamed or moved. */
+const servedAs = (
+  locale: string,
+  what: string,
+  holds: (field: ProfileField) => boolean,
+  key: string,
+  value: (field: ProfileField) => string | null,
+): ProfileField => {
+  const served = (profiles as unknown as Served)[locale] ?? profiles.en;
+  const sections = [...served.sections].sort(
+    (a, b) => Number(b.key === "activities") - Number(a.key === "activities"),
+  );
+  const found = sections
+    .flatMap((section) => section.fields)
+    .find((field) => holds(field));
+  if (!found) throw new Error(`the profile serves no detail holding ${what}`);
+  return {
+    ...found,
+    path: `activities.${ROW}.${key}`,
+    value: value(found),
+    row_index: ROW,
+  };
 };
+
+/** A detail typed in, of the served type, neither masked nor chosen. */
+const typed =
+  (fieldType: string) =>
+  (field: ProfileField): boolean =>
+    field.field_type === fieldType &&
+    !field.masked &&
+    !field.choices.length &&
+    !field.country_options?.length;
+
+/** One detail of each kind, and a masked one, as an activities entry holds. */
+const fieldsIn = (locale: string): ProfileField[] => [
+  servedAs(locale, "text", typed("string"), "description", () => "Carpentry"),
+  servedAs(
+    locale,
+    "an email",
+    typed("email"),
+    "contact_email",
+    () => "taller@example.com",
+  ),
+  servedAs(locale, "a date", typed("date"), "start_date", () =>
+    fixtureDay(3, 15),
+  ),
+  servedAs(locale, "a whole number", typed("integer"), "employees", () => "4"),
+  servedAs(locale, "a decimal", typed("decimal"), "weekly_hours", () => "37.5"),
+  servedAs(
+    locale,
+    "an amount",
+    typed("money"),
+    "annual_income",
+    () => "12500.5",
+  ),
+  servedAs(
+    locale,
+    "a choice",
+    (field) =>
+      field.field_type === "enum" &&
+      !field.multiple &&
+      field.choices.length > 1,
+    "regime",
+    (field) => field.choices[0]?.value ?? null,
+  ),
+  servedAs(
+    locale,
+    "a masked value",
+    (field) => field.masked && field.field_type === "string",
+    "access_code",
+    () => null,
+  ),
+];
 
 const sectionIn = (locale: string, fields: ProfileField[]): ProfileSection => ({
   ...((profiles as unknown as Served)[locale] ?? profiles.en).sections.find(

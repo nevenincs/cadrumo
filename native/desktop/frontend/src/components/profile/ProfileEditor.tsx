@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/components/ui/cn";
@@ -81,6 +81,7 @@ export function ProfileFloater({
 }) {
   const t = useStrings();
   const [returnFocus] = useState(() => document.activeElement);
+  const body = useRef<HTMLDivElement>(null);
   return (
     <Dialog
       open
@@ -97,6 +98,19 @@ export function ProfileFloater({
         className={width}
         closeLabel={t("desktop.profile.cancel")}
         onInteractOutside={(event) => event.preventDefault()}
+        // The floater opens on its first detail. Focus is put there once the
+        // opening has been committed, not during it: an editor that settles
+        // its text as it takes focus cannot update while React commits.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          queueMicrotask(() =>
+            body.current
+              ?.querySelector<HTMLElement>(
+                "input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled])",
+              )
+              ?.focus(),
+          );
+        }}
         onCloseAutoFocus={(event) => {
           if (returnFocus instanceof HTMLElement && returnFocus.isConnected) {
             event.preventDefault();
@@ -115,7 +129,9 @@ export function ProfileFloater({
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
-          <DialogBody className="@container">{children}</DialogBody>
+          <DialogBody ref={body} className="@container">
+            {children}
+          </DialogBody>
           <DialogFooter className="-mx-5 flex-nowrap items-start border-t border-border px-5 pt-3">
             <p
               role={message?.tone === "danger" ? "alert" : "status"}
