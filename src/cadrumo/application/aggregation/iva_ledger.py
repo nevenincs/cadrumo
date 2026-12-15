@@ -60,7 +60,10 @@ from ...domain.bienes_inversion.register import (
     validate_investment_asset_reciprocity,
 )
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.governed_fact_boundary import (
+    require_explicit_authority,
+    validate_governed_model,
+)
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.iva_deduction_catalogue import (
     is_iva_deduction_kind,
@@ -1101,10 +1104,13 @@ def _active_prorrata_apportionment(
                 context=facts,
             )
         sector_apportionments_list.append(
-            IvaLedgerSectorApportionment(
-                sector_id=sector_id,
-                percentage=sector.percentage,
-                regime=sector.regime,
+            validate_governed_model(
+                IvaLedgerSectorApportionment(
+                    sector_id=sector_id,
+                    percentage=sector.percentage,
+                    regime=sector.regime,
+                ),
+                authority=operation,
             )
         )
     sector_apportionments = tuple(sector_apportionments_list)
@@ -1129,12 +1135,15 @@ def sector_scoped_apportionment(
     resolution = register.resolve_provisional(ejercicio, sector_id=sector_id)
     if resolution.percentage is None or resolution.provenance is None:
         return None
-    return IvaLedgerProrrataApportionment(
-        percentage=resolution.percentage,
-        provenance=resolution.provenance,
-        regime=entry.regime,
-        source_observation_ref=entry.source_observation_ref,
-        authorisation_reference=entry.authorisation_reference,
+    return validate_governed_model(
+        IvaLedgerProrrataApportionment(
+            percentage=resolution.percentage,
+            provenance=resolution.provenance,
+            regime=entry.regime,
+            source_observation_ref=entry.source_observation_ref,
+            authorisation_reference=entry.authorisation_reference,
+        ),
+        authority=operation,
     )
 
 

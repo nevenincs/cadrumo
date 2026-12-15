@@ -231,6 +231,42 @@ def test_repository_projection_passes_invoice_devengo_to_rate_tier_classifier(
     assert classified_dates == [devengo_date]
 
 
+def test_a_line_stating_a_rate_tier_the_authority_does_not_know_is_refused_at_the_candidate(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """Build the candidate through the governed boundary, so an unknown stated tier is refused.
+
+    The line states its own OSS rate tier, which is taken as given; only the
+    operation's pinned authority can say whether that tier exists.
+    """
+    devengo_date = date(2024, 10, 1)
+    invoice, _ = _historical_two_percent_oss_invoice(devengo_date=devengo_date, authority=operation)
+    (line,) = invoice.lines
+    known = line.model_copy(update={"oss_rate_kind": IvaRateKind("general")})
+    unknown = line.model_copy(update={"oss_rate_kind": IvaRateKind("not_a_registry_tier")})
+
+    candidate = oss_ioss_module.candidate_for_invoice_line(
+        invoice,
+        known,
+        line_index=1,
+        devengo_date=devengo_date,
+        period_last_day=date(2024, 12, 31),
+        operation=operation,
+    )
+    assert candidate is not None
+    assert candidate.rate_kind == IvaRateKind("general")
+
+    with pytest.raises(RegistryValidationError, match="not_a_registry_tier"):
+        oss_ioss_module.candidate_for_invoice_line(
+            invoice,
+            unknown,
+            line_index=1,
+            devengo_date=devengo_date,
+            period_last_day=date(2024, 12, 31),
+            operation=operation,
+        )
+
+
 # ---------------------------------------------------------------------------
 # Candidate schema
 # ---------------------------------------------------------------------------

@@ -17,6 +17,7 @@ from ...core.i18n.translatable import Translatable as tr
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.ledger_oss_bindings import (
@@ -111,18 +112,21 @@ def candidate_for_invoice_line(
     # next day of publication when none is published that day), so the rate
     # stamped on the invoice at its operation date does not apply here.
     rate = _period_close_rate(invoice, line_index=line_index, last_day=period_last_day)
-    return OssIossLedgerCandidate(
-        ledger_id=f"{invoice.invoice_id}:{line_index}",
-        transaction_date=devengo_date,
-        regime=invoice.oss_ioss_regime,
-        destination_member_state=destination,
-        rate_kind=rate_kind,
-        invoice_direction=invoice.kind,
-        transaction_kind=invoice.oss_transaction_kind,
-        # Left unrounded: the return states totals per state and rate, so cents are taken at the row.
-        base_amount=line.subtotal if rate is None else line.subtotal * rate,
-        iva_amount=line.iva_amount if rate is None else line.iva_amount * rate,
-        effect=effect,
+    return validate_governed_model(
+        OssIossLedgerCandidate(
+            ledger_id=f"{invoice.invoice_id}:{line_index}",
+            transaction_date=devengo_date,
+            regime=invoice.oss_ioss_regime,
+            destination_member_state=destination,
+            rate_kind=rate_kind,
+            invoice_direction=invoice.kind,
+            transaction_kind=invoice.oss_transaction_kind,
+            # Left unrounded: the return states totals per state and rate, so cents are taken at the row.
+            base_amount=line.subtotal if rate is None else line.subtotal * rate,
+            iva_amount=line.iva_amount if rate is None else line.iva_amount * rate,
+            effect=effect,
+        ),
+        authority=operation,
     )
 
 
