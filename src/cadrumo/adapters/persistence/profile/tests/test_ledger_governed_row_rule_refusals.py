@@ -3,7 +3,7 @@
 The governed cross-field rules (the gross reconstitution, the withholding gap,
 the art. 20.Uno exemption article and the cash-accounting axis) run where the
 transaction repository writes a row, under the operation's pinned authority.
-These cases drive the registered classify and update executors,
+These cases drive the registered classify, batch classify and update executors,
 and the catalogue replacement helper, against a real active-profile store, so
 each refusal below is the repository's own: what the person reads, what is
 logged, and that the stored catalogue revision does not move.
@@ -26,6 +26,12 @@ from pydantic import ValidationError
 from .....application.ledger import update_contracts, update_operation
 from .....application.ledger.action_ports import LedgerActionPorts
 from .....application.ledger.actions_common import replace_transaction
+from .....application.ledger.bulk_classify_operation import (
+    LEDGER_BULK_CLASSIFY_OPERATION_DEFINITION_ID,
+    LedgerBulkClassifyExecutionResult,
+    LedgerBulkClassifyExecutor,
+    LedgerBulkClassifyRequest,
+)
 from .....application.ledger.classify_operation import LedgerClassifyExecutor
 from .....application.ledger.classify_requests import (
     LEDGER_CLASSIFY_OPERATION_DEFINITION_ID,
@@ -34,6 +40,7 @@ from .....application.ledger.classify_requests import (
     LedgerClassifyRequest,
 )
 from .....application.ledger.classify_result_contracts import LedgerClassifyExecutionResult
+from .....application.ledger.models import BulkClassifyResult
 from .....application.ledger.own_account_ports import OwnAccountRepositoryProtocol
 from .....application.ledger.persistence_ports import LedgerWriteRefusedBeforeWriteError
 from .....application.ledger.tests.bulk_classify_operation_support import CommitFence, EffectEvents, PrivateOperands
@@ -247,6 +254,79 @@ def test_an_article_on_a_row_that_is_not_domestic_exempt_is_refused(ledger: _Sto
     assert any("exemption_article" in message for message in result.validation_messages)
     assert ledger.revision() == before
     assert ledger.row(stored).exemption_article is None
+
+
+# ---- Batch classify: the row's reason is the registered refusal -------------------------------
+
+# A received invoice of 2000.00 plus 420.00 IVA, settled net of a 300.00 withholding.
+_BATCH_CASH = Decimal("2120.00")
+_BATCH_BASE = Decimal("2000.00")
+_BATCH_CUOTA = Decimal("420.00")
+_BATCH_HEADER = "transaction_id,classification,taxable_base,iva_rate,iva_amount\n"
+
+
+def _business_receipt(ledger: _StoredLedger, key: str, amount: Decimal) -> str:
+    return ledger.store(
+        _row(key, amount, direction=TransactionDirection.INCOMING, classification=BusinessClassification.BUSINESS)
+    )
+
+
+def _batch(ledger: _StoredLedger, csv_text: str, *, language: OutputLanguage) -> BulkClassifyResult:
+    """Run one table through the registered batch executor, in the language it asks for."""
+    request = OperationRequest[LedgerBulkClassifyRequest](
+        definition_id=LEDGER_BULK_CLASSIFY_OPERATION_DEFINITION_ID,
+        subject_ref=profile_operation_subject(_BUCKET_ID),
+        payload=LedgerBulkClassifyRequest(profile_id=_PROFILE, csv_text=csv_text, output_language=language),
+    )
+    executor = LedgerBulkClassifyExecutor(ledger.compose)
+    asyncio.run(executor.execute(request, ledger.context(LEDGER_BULK_CLASSIFY_OPERATION_DEFINITION_ID)))
+    result = cast(LedgerBulkClassifyExecutionResult, ledger.operands.values[-1]).projection.result
+    assert result is not None
+    return result
+
+
+@pytest.mark.parametrize("language", [OutputLanguage.EN, OutputLanguage.ES])
+def test_the_batch_says_why_a_net_of_withholding_row_was_not_taken(
+    language: OutputLanguage, ledger: _StoredLedger
+) -> None:
+    """The row's reason is the registered refusal, not Pydantic's arithmetic report."""
+    stored = _business_receipt(ledger, "withholding-row", _BATCH_CASH)
+    before = ledger.revision()
+
+    result = _batch(ledger, _BATCH_HEADER + f"{stored},BUSINESS,{_BATCH_BASE},0.21,{_BATCH_CUOTA}\n", language=language)
+
+    assert result.applied == 0
+    assert len(result.failures) == 1
+    reason = result.failures[0].reason
+    assert reason == tr("errors.error.ledger_gross_above_cash_needs_withholding_category", locale=language.value)
+    for leaked in ("pydantic", "taxable_base", "iva_amount", "validation error"):
+        assert leaked not in reason.lower()
+    assert ledger.revision() == before
+
+
+def test_a_rule_breaking_row_is_refused_on_its_own_and_the_batch_applies_the_rest(ledger: _StoredLedger) -> None:
+    """One row the governed rules refuse fails alone; the valid row beside it is stored."""
+    refused = _business_receipt(ledger, "withholding-row", _BATCH_CASH)
+    # 1000.00 plus 210.00 IVA reconstitutes the 1210.00 that moved.
+    valid = _business_receipt(ledger, "plain-row", Decimal("1210.00"))
+    refused_before = ledger.row(refused)
+
+    result = _batch(
+        ledger,
+        _BATCH_HEADER
+        + f"{refused},BUSINESS,{_BATCH_BASE},0.21,{_BATCH_CUOTA}\n"
+        + f"{valid},BUSINESS,1000.00,0.21,210.00\n",
+        language=OutputLanguage.EN,
+    )
+
+    assert result.applied == 1
+    (failure,) = result.failures
+    assert failure.transaction_id == refused
+    assert failure.reason == tr("errors.error.ledger_gross_above_cash_needs_withholding_category", locale="en")
+    stored = ledger.repository().load().transactions
+    assert stored[refused] == refused_before
+    (applied,) = (row for row in stored.values() if row.transaction_id != refused)
+    assert (applied.taxable_base, applied.iva_amount) == (Decimal("1000.00"), Decimal("210.00"))
 
 
 # ---- Update: an amount the split no longer matches --------------------------------------------

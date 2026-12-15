@@ -35,6 +35,7 @@ from ...core.errors.hierarchy import CadrumoError
 from ...core.external_constants import CLASSIFIED_BY_MANUAL
 from ...core.pattern_search import PatternSearchOverrunError, PatternSearchUnreadableError, first_matching_patterns
 from ...domain.buckets.event import BucketEvent
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.transactions.classification_effects import takes_changes
 from ...domain.transactions.enums import BusinessClassification, is_classified
 from ...domain.transactions.errors import TransactionIdPrefixError, TransactionValidationError
@@ -305,6 +306,9 @@ def _apply_one_bulk_classify_row(
             # field-for-field identical â€” classification already applied.
             return _BulkRowOutcome(working, (), applied=False, skipped=True, failure=None)
         replacement, events = prepared
+        # The repository refuses a rule-breaking row for the whole write; checking it
+        # here keeps the refusal on its own row so the batch's other rows still apply.
+        validate_governed_model(replacement, authority=ports.operation)
         updated = replace_transaction(working, old_transaction_id=resolved_transaction_id, replacement=replacement)
         return _BulkRowOutcome(updated, tuple(events), applied=True, skipped=False, failure=None)
     except (CadrumoError, ValidationError, ValueError) as exc:

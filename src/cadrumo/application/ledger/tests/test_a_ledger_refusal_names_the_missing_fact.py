@@ -9,7 +9,8 @@ accepts the gap.
 
 Every case runs the real staged-work check or the real CSV batch service against
 real stored movements, and the sentences are read from the catalogue the backend
-serves rather than copied here.
+serves rather than copied here. The batch's refusal of that row is the real
+encrypted repository's governed rule, and is proven against it.
 """
 
 from __future__ import annotations
@@ -285,27 +286,6 @@ def _classify(subject: BulkClassifySubject, csv_text: str, *, language: OutputLa
     result = execution.projection.result
     assert result is not None
     return result
-
-
-@pytest.mark.parametrize("language", [OutputLanguage.EN, OutputLanguage.ES])
-def test_the_batch_says_why_a_net_of_withholding_row_was_not_taken(
-    language: OutputLanguage, batch: BulkClassifySubject
-) -> None:
-    """The row's reason is the registered refusal, not Pydantic's arithmetic report."""
-    stored = next(iter(batch.repository.current.transactions))
-    result = _classify(
-        batch,
-        _table(("transaction_id", "classification", "taxable_base", "iva_rate", "iva_amount"))
-        + f"{stored},BUSINESS,{_BASE},0.21,{_CUOTA}\n",
-        language=language,
-    )
-
-    assert result.applied == 0
-    assert len(result.failures) == 1
-    reason = result.failures[0].reason
-    assert reason == tr("errors.error.ledger_gross_above_cash_needs_withholding_category", locale=language.value)
-    for leaked in ("pydantic", "taxable_base", "iva_amount", "validation error"):
-        assert leaked not in reason.lower()
 
 
 def test_the_batch_takes_the_same_row_once_the_withholding_category_is_named(
