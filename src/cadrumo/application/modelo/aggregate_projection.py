@@ -13,7 +13,8 @@ from ...core.hashing import canonical_json_bytes
 from ...core.hex import Hex64Str
 from ...core.models import STRICT_FROZEN_CONFIG, STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
-from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority, validate_governed_model
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..aggregation.received_invoice_withholding import ReceivedInvoiceWithholdingFindingKind
 from ..aggregation.service import (
@@ -215,14 +216,18 @@ def project_refused_aggregate(
     profile_id: UUID,
     command: PublicModeloAggregateCommand,
     reason: str,
+    authority: PinnedAuthorityOperation,
 ) -> ModeloAggregateProjection:
     """Build a bounded refusal summary for the original profile and command."""
-    return ModeloAggregateProjection(
-        outcome="refused",
-        profile_id=profile_id,
-        modelo=command.modelo,
-        period=command.period,
-        refusal_reason=reason,
+    return validate_governed_model(
+        ModeloAggregateProjection(
+            outcome="refused",
+            profile_id=profile_id,
+            modelo=command.modelo,
+            period=command.period,
+            refusal_reason=reason,
+        ),
+        authority=authority,
     )
 
 

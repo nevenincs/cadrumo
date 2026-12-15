@@ -16,6 +16,7 @@ from ...core.hashing import canonical_json_bytes
 from ...core.operations import OperationEffect
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ..aggregation.invoice_retencion import (
     InvoiceRetencionProjectionDefect,
@@ -126,14 +127,18 @@ def _capture_refusal(
     command: PublicInvoiceWithholdingCommand,
     reason: str,
     defects: tuple[InvoiceRetencionProjectionDefect, ...] | None = None,
+    authority: PinnedAuthorityOperation,
 ) -> ModeloInvoiceWithholdingCaptureProjection:
-    return ModeloInvoiceWithholdingCaptureProjection(
-        outcome="refused",
-        profile_id=profile_id,
-        modelo=command.modelo,
-        period=command.period,
-        refusal_reason=reason,
-        refusal_defects=defects,
+    return validate_governed_model(
+        ModeloInvoiceWithholdingCaptureProjection(
+            outcome="refused",
+            profile_id=profile_id,
+            modelo=command.modelo,
+            period=command.period,
+            refusal_reason=reason,
+            refusal_defects=defects,
+        ),
+        authority=authority,
     )
 
 
@@ -260,20 +265,23 @@ class ModeloInvoiceWithholdingCaptureExecutor:
             or aggregate_result.provider is not PerModeloAggregationContributor.RETENCIONES
         ):
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-        projection = ModeloInvoiceWithholdingCaptureProjection(
-            outcome="captured",
-            profile_id=payload.profile_id,
-            modelo=payload.command.modelo,
-            period=payload.command.period,
-            provider=PerModeloAggregationContributor.RETENCIONES,
-            observation_count=aggregate_result.log_fields.observation_count,
-            source_kinds=aggregate_result.source_kinds,
-            result_row_count=aggregate_result.log_fields.result_row_count,
-            withholding_window=_project_window(
-                baseline=window_state.baseline,
-                generation=window_state.generation,
-                audit=audit,
+        projection = validate_governed_model(
+            ModeloInvoiceWithholdingCaptureProjection(
+                outcome="captured",
+                profile_id=payload.profile_id,
+                modelo=payload.command.modelo,
+                period=payload.command.period,
+                provider=PerModeloAggregationContributor.RETENCIONES,
+                observation_count=aggregate_result.log_fields.observation_count,
+                source_kinds=aggregate_result.source_kinds,
+                result_row_count=aggregate_result.log_fields.result_row_count,
+                withholding_window=_project_window(
+                    baseline=window_state.baseline,
+                    generation=window_state.generation,
+                    audit=audit,
+                ),
             ),
+            authority=operation,
         )
         await context.events.phase(MODELO_INVOICE_WITHHOLDING_RESULT_PHASE)
         report = ModeloInvoiceWithholdingCaptureReport(
@@ -365,6 +373,7 @@ class ModeloInvoiceWithholdingCaptureExecutor:
             command=payload.command,
             reason=reason,
             defects=defects,
+            authority=context.authority_operation,
         )
         detail = ModeloInvoiceWithholdingCaptureReport(projection=projection, local_write_performed=False)
         detail_ref = await context.operands.put(detail, written_at=now())

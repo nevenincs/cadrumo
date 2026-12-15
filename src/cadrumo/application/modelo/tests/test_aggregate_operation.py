@@ -27,6 +27,7 @@ from cadrumo.core.operations import OperationEffect, OperationTerminalCondition,
 from cadrumo.core.operator_action_enums import NoRecoveryOutcome
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from cadrumo.domain.calculations.registry.retenciones_bindings import resolve_retenciones_aggregation_binding_values
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 from cadrumo.domain.calculations.registry.withholding_bindings import WithholdingObservation
@@ -375,7 +376,9 @@ def test_definition_and_access_are_profile_and_period_scoped() -> None:
     assert refused.value.reason is AccessDenialCode.PROFILE_MISMATCH
 
 
-def test_request_rejects_caller_retenciones_and_mixed_capture_before_execution() -> None:
+def test_request_rejects_caller_retenciones_and_mixed_capture_before_execution(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     observation = RetencionObservation(
         source_kind=BindingSourceKind.LEDGER_TRANSACTION,
         source_object_id="transaction-1",
@@ -392,12 +395,15 @@ def test_request_rejects_caller_retenciones_and_mixed_capture_before_execution()
             command=_command().model_copy(update={"retencion_observations": (observation,)}),
         )
 
-    with pytest.raises(ValidationError, match="not supported for this modelo"):
-        ModeloAggregateOperationRequest.from_inputs(
-            profile_id=_PROFILE,
-            command=_command(modelo="115"),
-            ledger_payment=_capital_capture_request(),
-        )
+    # Whether a modelo accepts ledger-payment capture is a registry fact, so the request
+    # is built structurally and refused at the governed admission boundary.
+    unsupported = ModeloAggregateOperationRequest.from_inputs(
+        profile_id=_PROFILE,
+        command=_command(modelo="115"),
+        ledger_payment=_capital_capture_request(),
+    )
+    with pytest.raises(ValueError, match="not supported for this modelo"):
+        validate_governed_model(unsupported, authority=authority_operation)
 
     with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
         annual_detail = WithholdingObservation(
@@ -721,6 +727,7 @@ def test_ledger_capture_reports_updated_or_replay_without_releasing_rows(
 )
 def test_ledger_source_conflict_refuses_and_ambiguous_write_keeps_effect_unknown(
     monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
     refusal_code: str,
 ) -> None:
     events = RecordingEvents()
@@ -730,7 +737,7 @@ def test_ledger_source_conflict_refuses_and_ambiguous_write_keeps_effect_unknown
         cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kwargs: ports))
     )
     request = _request(command=_command(), ledger_payment=_capital_capture_request())
-    context = _executor_context(events, operands)
+    context = _executor_context(events, operands, authority_operation=authority_operation)
     prepared = SimpleNamespace(
         ports=ports,
         aggregate_command=_command(),
@@ -777,6 +784,7 @@ def test_ledger_source_conflict_refuses_and_ambiguous_write_keeps_effect_unknown
 
 def test_catalogue_revision_change_before_commit_refuses_without_producer_write(
     monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
     events = RecordingEvents()
     operands = _Operands()
@@ -787,7 +795,7 @@ def test_catalogue_revision_change_before_commit_refuses_without_producer_write(
         cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kwargs: ports))
     )
     request = _request(command=_command(), ledger_payment=_capital_capture_request())
-    context = _executor_context(events, operands)
+    context = _executor_context(events, operands, authority_operation=authority_operation)
     prepared = SimpleNamespace(
         ports=ports,
         aggregate_command=_command(),

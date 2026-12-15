@@ -16,6 +16,7 @@ from ...core.operations import OperationEffect
 from ...core.period import Period
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.calculations.registry.withholding_clave_breakdown import aggregate_withholding_by_clave
 from ..aggregation.errors import AggregationUnsupportedModeloError
@@ -489,24 +490,27 @@ class ModeloAggregateExecutor:
             prepared.ports,
             window_state,
         )
-        projection = ModeloAggregateProjection(
-            outcome="aggregated",
-            profile_id=payload.profile_id,
-            modelo=str(aggregate_result.modelo),
-            period=PublicPeriod.from_period(aggregate_result.period),
-            provider=aggregate_result.provider,
-            observation_count=aggregate_result.log_fields.observation_count,
-            source_kinds=aggregate_result.source_kinds,
-            result_row_count=aggregate_result.log_fields.result_row_count,
-            clave_breakdown=self._clave_totals(prepared.calculation_rows),
-            absent_source_families=(
-                () if prepared.calculation_rows is None else prepared.calculation_rows.absent_source_families
+        projection = validate_governed_model(
+            ModeloAggregateProjection(
+                outcome="aggregated",
+                profile_id=payload.profile_id,
+                modelo=str(aggregate_result.modelo),
+                period=PublicPeriod.from_period(aggregate_result.period),
+                provider=aggregate_result.provider,
+                observation_count=aggregate_result.log_fields.observation_count,
+                source_kinds=aggregate_result.source_kinds,
+                result_row_count=aggregate_result.log_fields.result_row_count,
+                clave_breakdown=self._clave_totals(prepared.calculation_rows),
+                absent_source_families=(
+                    () if prepared.calculation_rows is None else prepared.calculation_rows.absent_source_families
+                ),
+                calculation_revision_id=(
+                    None if prepared.calculation_rows is None else prepared.calculation_rows.revision_id
+                ),
+                withholding_window=window,
+                received_invoice_findings=self._invoice_finding_counts(invoice_findings),
             ),
-            calculation_revision_id=(
-                None if prepared.calculation_rows is None else prepared.calculation_rows.revision_id
-            ),
-            withholding_window=window,
-            received_invoice_findings=self._invoice_finding_counts(invoice_findings),
+            authority=context.authority_operation,
         )
         await context.events.phase(AGGREGATE_RESULT_PHASE)
         report = ModeloAggregateReport(projection=projection, local_write_performed=local_write_performed)
@@ -570,6 +574,7 @@ class ModeloAggregateExecutor:
                 profile_id=payload.profile_id,
                 command=payload.command,
                 reason=reason,
+                authority=context.authority_operation,
             ),
             local_write_performed=False,
             refusal_code=refusal_code,

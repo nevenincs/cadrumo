@@ -15,9 +15,10 @@ from decimal import Decimal
 from pydantic import BaseModel, Field, model_validator
 
 from ...core.aggregation import BindingSourceKind, RetencionScheme, counterpart_source_kind
-from ...core.errors.hierarchy import CadrumoError
+from ...core.errors.hierarchy import CadrumoError, CoreValidationError
 from ...core.identity.tax_id import TaxIdIdentityToken
 from ...core.models import STRICT_FROZEN_CONFIG
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.withholding_bindings import WithholdingObservation
 from .retenciones import (
@@ -197,17 +198,20 @@ class WithholdingProducer:
                 allocated_withholding=command.retencion_amount,
                 allocated_settlement=command.settlement_amount,
             ),
-            retencion=RetencionObservation(
-                source_kind=command.source_kind,
-                source_object_id=command.source_object_id,
-                perceptor_nif=command.perceptor_nif,
-                perceptor_name=command.perceptor_name,
-                scheme=command.scheme,
-                taxable_base=command.taxable_base,
-                retencion_amount=command.retencion_amount,
-                accrued_on=recognition.recognized_on.isoformat(),
-                modelo_180_property=command.modelo_180_property,
-                modelo_193_capital=modelo_193_capital,
+            retencion=_governed_retencion(
+                RetencionObservation(
+                    source_kind=command.source_kind,
+                    source_object_id=command.source_object_id,
+                    perceptor_nif=command.perceptor_nif,
+                    perceptor_name=command.perceptor_name,
+                    scheme=command.scheme,
+                    taxable_base=command.taxable_base,
+                    retencion_amount=command.retencion_amount,
+                    accrued_on=recognition.recognized_on.isoformat(),
+                    modelo_180_property=command.modelo_180_property,
+                    modelo_193_capital=modelo_193_capital,
+                ),
+                authority=authority,
             ),
         )
         entries: tuple[WithholdingProjectionEntry, ...]
@@ -251,6 +255,14 @@ class WithholdingProducer:
         if mutation is None:
             raise AssertionError("a non-omitted withholding command must produce a mutation result")
         return WithholdingEvidenceCaptureResult(scope=scope, recognition=recognition, mutation=mutation)
+
+
+def _governed_retencion(observation: RetencionObservation, *, authority: GovernedFactSource) -> RetencionObservation:
+    """Admit the observation against the pinned catalogue, refusing before anything is written."""
+    try:
+        return validate_governed_model(observation, authority=authority)
+    except (ValueError, CoreValidationError) as exc:
+        raise WithholdingProducerError("governed_fact_refused") from exc
 
 
 def _require_counterpart_source(source_kind: BindingSourceKind) -> None:

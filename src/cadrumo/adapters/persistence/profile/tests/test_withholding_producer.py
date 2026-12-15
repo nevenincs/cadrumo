@@ -572,6 +572,61 @@ def test_modelo_193_unsupported_cause_and_same_year_settlement_refuse_before_mut
         )
 
 
+def test_capture_refuses_an_out_of_catalogue_193_perception_key_before_any_write(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
+    """A perception key the record design gives no pending treatment never reaches the encrypted window."""
+    original = _capital_pending_payment_detail(transaction_date=date(2025, 12, 15))
+    undeclared = Modelo193PendingPaymentEvidence(
+        perception_key="C",
+        nonpayment_cause=Modelo193NonpaymentCause.HOLDER_NOT_PRESENTED_FOR_COLLECTION,
+        actual_recipient_detail=original.actual_recipient_detail.model_copy(
+            update={"clave": RetencionClave.from_registry("C")}
+        ),
+    )
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        producer, service = _producer_for(profile.repository)
+
+        with pytest.raises(WithholdingProducerError, match="governed_fact_refused"):
+            producer.capture(
+                _capital_command(modelo_193_pending_payment=undeclared),
+                cadence=quarterly_filer_cadence(2025),
+                authority=authority_operation,
+            )
+
+        scope = WithholdingWindowScope(modelo="123", period=Period.from_year_and_code(2025, "4T"))
+        assert service.read_window(scope).entries == ()
+
+
+def test_capture_refuses_an_out_of_catalogue_180_property_situation_before_any_write(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
+    """A Modelo 180 situation code outside the record design is refused at capture, not stored."""
+    undeclared = _rent_property("office-a", "1234567VK4713S0001AA").model_copy(update={"situation": "ZZ"})
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        producer, service = _producer_for(profile.repository)
+
+        with pytest.raises(WithholdingProducerError, match="governed_fact_refused"):
+            producer.capture(
+                _command(
+                    allocation_id="rent-undeclared-situation",
+                    payment_id="rent-payment-undeclared-situation",
+                    paid_on=date(2025, 3, 20),
+                    taxable_base="200.00",
+                    retencion_amount="38.00",
+                    settlement_amount="200.00",
+                    income_kind=WithholdingIncomeKind.URBAN_RENT,
+                    scheme=RetencionScheme("arrendamiento_urbano"),
+                    property_detail=undeclared,
+                ),
+                cadence=quarterly_filer_cadence(2025),
+                authority=authority_operation,
+            )
+
+        scope = WithholdingWindowScope(modelo="115", period=Period.from_year_and_code(2025, "1T"))
+        assert service.read_window(scope).entries == ()
+
+
 def test_capital_exigibility_is_required_before_a_123_window_is_mutated(tmp_path: Path) -> None:
     """A payment-free capital command cannot use an invoice date as a fallback."""
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
