@@ -149,7 +149,7 @@ def test_a_person_stating_no_name_is_asked_for_it_by_the_rule_the_export_applies
     record, overview = _overview("trabajo")
 
     with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
-        missing = filer_identity_missing_paths(record, schema=operation.profile_schema())
+        missing = filer_identity_missing_paths(record, schema=operation.profile_schema(), authority=operation)
         baseline = modelo_work_profile_baseline_missing_paths(record, authority=operation)
     assert not set(_NAME_PATHS) & set(baseline)
     rows = {field.path: field for section in overview.sections for field in section.fields}
@@ -176,7 +176,7 @@ def test_either_name_part_composes_the_name_the_export_prints(stated: str) -> No
                 UserProfileFact(path=stated, value="Garcia"),
             ),
         )
-        missing = filer_identity_missing_paths(record, schema=operation.profile_schema())
+        missing = filer_identity_missing_paths(record, schema=operation.profile_schema(), authority=operation)
         overview = build_profile_overview(record, label="Perfil", schema=operation.profile_schema())
     assert not set(_NAME_PATHS) & set(missing)
     assert not set(_NAME_PATHS) & set(overview.missing_required)

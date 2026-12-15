@@ -340,7 +340,9 @@ def modelo_work_profile_baseline_missing_paths(
     )
 
 
-def filer_identity_missing_paths(record: UserProfileRecord, *, schema: ProfileSchemaDefinition) -> tuple[str, ...]:
+def filer_identity_missing_paths(
+    record: UserProfileRecord, *, schema: ProfileSchemaDefinition, authority: GovernedFactSource
+) -> tuple[str, ...]:
     """Name the filer identity facts the profile lacks, by the one rule the export admits it by.
 
     Core type: :class:`~cadrumo.domain.user_profile.values.UserProfileRecord`.
@@ -349,7 +351,7 @@ def filer_identity_missing_paths(record: UserProfileRecord, *, schema: ProfileSc
     social". Verification and export refuse without it; a surface naming the
     profile's gaps asks this so it names exactly what they would refuse for.
     """
-    return export_identity_missing_paths(profile_fact_index(record, schema), schema=schema)
+    return export_identity_missing_paths(profile_fact_index(record, schema), schema=schema, authority=authority)
 
 
 def modelo_work_profile_baseline_validation_issues(
@@ -954,7 +956,7 @@ def require_every_profile_fact_stated(
         followup_paths = conditional_profile_followup_paths(record_to_path_values(record), asked, authority=operation)
     # The filer's name holds back verification and export rather than this
     # work, so it is not asked here; it is named so it is not a surprise later.
-    identity_paths = filer_identity_missing_paths(record, schema=profile_decode_context.schema)
+    identity_paths = filer_identity_missing_paths(record, schema=profile_decode_context.schema, authority=operation)
     if TaxpayerModelFact.ENTITY_TYPE.value in identity_paths:
         # The entity type selects which name is owed; a natural person's comes from these.
         identity_paths = (*identity_paths, IDENTITY_SURNAMES_PATH, IDENTITY_NAME_PATH)

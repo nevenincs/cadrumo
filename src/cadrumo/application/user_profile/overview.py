@@ -1050,7 +1050,7 @@ def _required_field_paths(
         baseline_missing = _declared_only(
             (
                 *modelo_work_profile_baseline_missing_paths(record, authority=authority),
-                *filer_identity_missing_paths(record, schema=resolved_schema),
+                *filer_identity_missing_paths(record, schema=resolved_schema, authority=authority),
             ),
             declared,
         )
