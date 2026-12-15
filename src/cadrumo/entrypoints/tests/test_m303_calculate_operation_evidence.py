@@ -21,7 +21,7 @@ from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import (
     upsert_test_profile_facts,
 )
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
-from cadrumo.application.modelo.action_errors import ModeloCrossPeriodCleanStateError
+from cadrumo.application.modelo.action_errors import M303FilingEvidenceError, ModeloCrossPeriodCleanStateError
 from cadrumo.application.modelo.calculation_operation import ModeloWorkCalculateExecutor
 from cadrumo.application.modelo.calculation_request_fields import (
     ModeloCalculationInputFieldsV1,
@@ -51,8 +51,10 @@ from cadrumo.application.operations.next_step import (
     OperationOpenWorkStepV1,
 )
 from cadrumo.application.operations.owner import OperationExecutorContext
-from cadrumo.core.errors.error_codes import ErrorCategory, get_registered_error_code
+from cadrumo.core.config import override_settings
+from cadrumo.core.errors.error_codes import ErrorCategory, get_registered_error_code, render_error_text
 from cadrumo.core.external_constants import OutputLanguage
+from cadrumo.core.i18n.render import lookup_translation
 from cadrumo.core.operations import OperationEffect
 from cadrumo.core.period import Period
 from cadrumo.domain.attachments.m303_filing_evidence import M303Exonerado390ApplicabilityAssertion
@@ -62,8 +64,10 @@ from cadrumo.domain.modelos.calculation_revision_m303_handoff import FilingInsta
 from cadrumo.domain.modelos.work_unit import WorkUnit
 from cadrumo.domain.user_profile.values import UserProfileFact
 from cadrumo.entrypoints.adapter_composition_work_ports import build_calculation_action_ports
+from cadrumo.entrypoints.cli.modelo_work_command_specs import MODELO_WORK_COMMAND_SPECS
 from cadrumo.entrypoints.operation_composition_inputs import build_modelo_workbench_read_ports
 from cadrumo.entrypoints.tests.production_operation_registry import production_operation_registry
+from cadrumo_client.commands.parameters import OptionSpec
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
@@ -470,3 +474,85 @@ def test_a_first_quarter_with_no_carry_authority_is_refused_with_its_words_and_n
     assert detail.refusal_words.strip() != ""
     step = refused.value.operation_next_step(OutputLanguage.ES)
     assert isinstance(step, OperationOpenIvaWalletOpeningBalanceStepV1)
+
+
+_OTHER_MODELO = "130"
+_REFUSED_SCENARIO = "modelo.work.calculate.m303_filing_evidence.unsupported_modelo"
+_ATTESTATION_PAIR = ModeloWorkCalculateOrdinaryM303EvidenceRequestV2(
+    joint_return_elected=False,
+    m303_exonerado_390_attachment_id="a" * 64,
+    m303_exonerado_390_sha256="a" * 64,
+)
+
+
+def _refused_other_modelo_evidence(
+    tmp_path: Path,
+    operation: PinnedAuthorityOperation,
+    evidence: ModeloWorkCalculateOrdinaryM303EvidenceRequestV2,
+) -> tuple[M303FilingEvidenceError, _Context, bool]:
+    """Calculate another modelo's work with Modelo 303 evidence and return the refusal, the context and any write."""
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_PROFILE_ID):
+        seed_modelo_ready_profile(bucket_id=_PROFILE_ID, at=_CLOCK)
+        with bound_test_profile_record(_PROFILE_ID):
+            work_unit = _work_unit(operation, modelo=_OTHER_MODELO, period=Period.from_year_and_code(_YEAR, "1T"))
+            context = _Context(operation)
+            with pytest.raises(M303FilingEvidenceError) as refused:
+                _execute(
+                    work_unit=work_unit,
+                    evidence=evidence,
+                    operation=operation,
+                    store=AttachmentStore(),
+                    context=context,
+                )
+            written = bool(
+                CalculationRevisionCatalogueRepository(bucket_id=_PROFILE_ID).load(operation=operation).revisions
+            )
+    return refused.value, context, written
+
+
+@pytest.mark.parametrize(
+    "evidence",
+    (ModeloWorkCalculateOrdinaryM303EvidenceRequestV2(joint_return_elected=True), _ATTESTATION_PAIR),
+    ids=("joint-return-election", "joint-return-election-and-attestation-pair"),
+)
+def test_another_modelo_refuses_the_m303_evidence_before_any_calculation_is_saved(
+    evidence: ModeloWorkCalculateOrdinaryM303EvidenceRequestV2,
+    tmp_path: Path,
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """The calculation operation refuses the evidence on another modelo's work, typed, with nothing written."""
+    refused, context, written = _refused_other_modelo_evidence(tmp_path, operation, evidence)
+
+    assert get_registered_error_code(refused).category is ErrorCategory.REFUSED
+    assert refused.precondition_failure is not None
+    assert refused.precondition_failure.scenario_id == _REFUSED_SCENARIO
+    assert build_operation_error_detail(refused) is not None
+    assert written is False
+    assert context.events.effects == []
+
+
+@pytest.mark.parametrize("locale", ["en", "es", "ca", "hu"])
+def test_the_other_modelo_evidence_refusal_renders_the_category_prefix_exactly_once_in_every_locale(
+    locale: str,
+    tmp_path: Path,
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """The renderer owns the category prefix, so the refusal's own words must not restate it."""
+    refused, _context, _written = _refused_other_modelo_evidence(
+        tmp_path, operation, ModeloWorkCalculateOrdinaryM303EvidenceRequestV2(joint_return_elected=True)
+    )
+
+    with override_settings(cadrumo_output_language=locale):
+        prefix = lookup_translation("errors.prefix.refused", locale=locale)
+        assert prefix is not None and prefix != ""
+        rendered = render_error_text(refused)
+    assert rendered.splitlines()[0].startswith(f"{prefix} ")
+    assert rendered.casefold().count(prefix.rstrip(".").casefold()) == 1
+
+
+def test_every_m303_evidence_field_is_a_calculate_option_the_command_declares() -> None:
+    """The command carries each evidence field to the operation under its own option spelling."""
+    calculate = next(spec for spec in MODELO_WORK_COMMAND_SPECS if spec.key == "app_modelo_work_calculate")
+    declarations = {item.name: item.declarations for item in calculate.parameters if isinstance(item, OptionSpec)}
+    for name in ModeloWorkCalculateOrdinaryM303EvidenceRequestV2.model_fields:
+        assert f"--{name.replace('_', '-')}" in declarations[name]

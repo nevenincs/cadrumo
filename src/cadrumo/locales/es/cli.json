@@ -1007,7 +1007,6 @@
 "cli.app.modelo.work.file_help": "Registrar como presentado un cálculo guardado y comprobado. NO envía nada a la AEAT",
 "cli.app.modelo.work.file_idempotent_noop": "Nada que hacer: el cálculo guardado %{calculation_revision_id} ya está registrado como presentado; se devolvió el registro de presentación existente sin cambios.",
 "cli.app.modelo.work.file_internal_disambiguation": "Esta presentación es solo interna y no se envía a la AEAT.",
-"cli.app.modelo.work.filing_evidence_option_other_modelo": "El Modelo %{modelo} no admite ninguna de estas opciones: %{options}. Son exclusivas del Modelo %{applies_to}. Quítalas y vuelve a calcular; no se ha calculado nada.",
 "cli.app.modelo.work.form_help": "Muestra los registros repetidos guardados del formulario de una declaración, como una fila por inmueble arrendado, tal como los muestra el área de trabajo: una línea por valor con el bloque, el número de fila del registro, la casilla y el valor. Un bloque cuyos registros no se pueden leer se indica como desconocido, nunca como vacío.",
 "cli.app.modelo.work.formula_operation_calculation": "cálculo",
 "cli.app.modelo.work.formula_operation_clamp": "límite",
@@ -2558,5 +2557,5 @@
 "cli.root.version_help": "Mostrar el número de versión y salir."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "873ef90fb62938db68d817896f2d3d2983190168f5d7de74c483935ee31693ac"
+"source_sha256": "11c61615a3d09abd71fc73b5bffc383870121b2e255bd1208a6ad6abb3e8d75e"
 }

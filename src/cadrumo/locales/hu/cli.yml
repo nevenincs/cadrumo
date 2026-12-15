@@ -2109,10 +2109,6 @@ cli:
           visszaadva.'
         file_internal_disambiguation: Ez a benyújtás kizárólag belső, és nem kerül
           beküldésre az AEAT-hoz.
-        filing_evidence_option_other_modelo: 'A Modelo %{modelo} nyomtatvány nem fogadja
-          el ezeket a kapcsolókat: %{options}. Ezek kizárólag a Modelo %{applies_to}
-          nyomtatványhoz tartoznak. Töröld őket, és futtasd újra a számítást; semmi
-          sem lett kiszámolva.'
         form_help: 'Kiírja egy bevallás űrlapjának mentett ismétlődő rekordjait, például
           bérbe adott ingatlanonként egy sort, ahogy a munkaterület mutatja őket:
           értékenként egy sort a blokkal, a rekord sorszámával, a mezővel és az értékkel.
