@@ -533,14 +533,15 @@ def _descendant_identity_answers(
     operation: PinnedAuthorityOperation,
 ) -> tuple[tuple[str, object | None], ...]:
     """Return the relation and civil-identity answers in page order."""
+    relacion = descendant.relacion
     return (
         # The ordinary relación emits no answer: it is the record's own default,
         # so re-emitting it would commit an answer on a resume walk that the
         # original walk never gave, and the two legs would stop matching.
         (
             "relacion",
-            descendant.relacion.value
-            if descendant.relacion != descendant_relacion_default_token(authority=operation)
+            relacion.value
+            if relacion is not None and relacion != descendant_relacion_default_token(authority=operation)
             else None,
         ),
         ("inscripcion-registro-civil", _optional_isoformat(descendant.inscripcion_registro_civil_date)),

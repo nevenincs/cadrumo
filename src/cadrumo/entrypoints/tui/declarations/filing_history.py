@@ -107,12 +107,13 @@ def _chain_detail(filing: DeclarationsWorkspaceFilingRefV1) -> str:
 
 def _populate_filing_history(table: DataTable[str], controller: DeclarationsWorkspaceController) -> None:
     """Render both history axes in one newest-first chronological sequence."""
-    history = [(row.filed_at, "filing", row) for row in controller.projection.filings] + [
-        (row.occurred_at, "lifecycle", row) for row in controller.projection.lifecycle
+    history: list[tuple[datetime, DeclarationsWorkspaceFilingRefV1 | DeclarationsWorkspaceLifecycleRefV1]] = [
+        (row.filed_at, row) for row in controller.projection.filings
     ]
-    for occurred_at, kind, source in sorted(history, key=lambda item: item[0], reverse=True):
-        if kind == "lifecycle":
-            _add_lifecycle_row(table, occurred_at, cast("DeclarationsWorkspaceLifecycleRefV1", source))
+    history += [(row.occurred_at, row) for row in controller.projection.lifecycle]
+    for occurred_at, source in sorted(history, key=lambda item: item[0], reverse=True):
+        if isinstance(source, DeclarationsWorkspaceLifecycleRefV1):
+            _add_lifecycle_row(table, occurred_at, source)
             continue
         _add_filing_row(table, occurred_at, source)
 

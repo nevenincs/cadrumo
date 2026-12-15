@@ -225,30 +225,6 @@ def scrub_text(value: str, *, key: str | None = None) -> str:
     return _mask_home_directory(scrubbed)
 
 
-@overload
-def scrub_value(value: str, *, key: str | None = ...) -> str: ...
-
-
-@overload
-def scrub_value(value: Mapping[str, object], *, key: str | None = ...) -> dict[str, object]: ...
-
-
-@overload
-def scrub_value(value: tuple[object, ...], *, key: str | None = ...) -> tuple[object, ...]: ...
-
-
-@overload
-def scrub_value(value: list[object], *, key: str | None = ...) -> list[object]: ...
-
-
-@overload
-def scrub_value(value: set[object], *, key: str | None = ...) -> set[object]: ...
-
-
-@overload
-def scrub_value(value: object, *, key: str | None = ...) -> object: ...
-
-
 def _scrub_items(values: Iterable[object], key: str | None) -> Iterator[object]:
     """Yield every element of a logging container, each recursively scrubbed.
 
@@ -282,6 +258,30 @@ def _scrub_list_value(value: list[object], key: str | None) -> list[object]:
 def _scrub_set_value(value: set[object], key: str | None) -> set[object]:
     """Rebuild a set from recursively scrubbed logging values."""
     return set(_scrub_items(value, key))
+
+
+@overload
+def scrub_value(value: str, *, key: str | None = ...) -> str: ...
+
+
+@overload
+def scrub_value(value: Mapping[str, object], *, key: str | None = ...) -> dict[str, object]: ...
+
+
+@overload
+def scrub_value(value: tuple[object, ...], *, key: str | None = ...) -> tuple[object, ...]: ...
+
+
+@overload
+def scrub_value(value: list[object], *, key: str | None = ...) -> list[object]: ...
+
+
+@overload
+def scrub_value(value: set[object], *, key: str | None = ...) -> set[object]: ...
+
+
+@overload
+def scrub_value(value: object, *, key: str | None = ...) -> object: ...
 
 
 # ANY-RETURN-RATIONALE-SCRUB-OVERLOAD-IMPL:

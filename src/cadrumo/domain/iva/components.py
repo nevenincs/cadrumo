@@ -700,6 +700,7 @@ def category_bears_taxable_base(
         kind: Whether the taxpayer issued or received the invoice.
         effective_date: The date the law selects the catalogue on: the
             operation's devengo date.
+        authority: The pinned authority whose component catalogue decides the pair.
         component_catalogue: Optional already-projected Axis-A catalogue.
 
     Returns:
@@ -739,6 +740,7 @@ def category_cuota_is_zero_by_law(
         kind: Whether the taxpayer issued or received the invoice.
         effective_date: The date the law selects the catalogue on: the
             operation's devengo date.
+        authority: The pinned authority whose component catalogue decides the pair.
         component_catalogue: Optional already-projected Axis-A catalogue.
 
     Returns:

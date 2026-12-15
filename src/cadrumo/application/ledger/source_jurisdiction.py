@@ -155,6 +155,7 @@ def resolve_source_jurisdiction(
         fiscal_residency: The profile's declared residency, or ``None`` when
             the profile has declared none.
         irpf_special_regime: The profile's declared IRPF special regime, if any.
+        authority: The pinned authority that names the impatriado regime token.
 
     Returns:
         The resolution, carrying a jurisdiction only where the conditions

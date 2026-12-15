@@ -2189,7 +2189,10 @@ def _write_individual_comparison(directory: Path, work: Any, filer: RentaFiler) 
     for language in LANGUAGES:
         with override_settings(cadrumo_output_language=language):
             projection = ModeloTaxationComparisonProjection.from_comparison(
-                built, profile_id=UUID(work.work_unit.bucket_id), work_unit_id=work.work_unit_id
+                built,
+                profile_id=UUID(work.work_unit.bucket_id),
+                work_unit_id=work.work_unit_id,
+                authority=work.operation,
             )
         _write(directory, f"compare-100-{RENTA_PERIOD}-{filer.envelope}-individual-{language}.json", projection)
 
@@ -2400,6 +2403,7 @@ def _store_refused_borrador(work: Any) -> None:
     build_borrador_100_snapshot_repository(bucket_id=bucket).save(
         Borrador100Snapshot(
             snapshot_id=derive_borrador_100_snapshot_id(
+                modelo="100",
                 filing_year=RENTA_YEAR,
                 period=period,
                 registry_snapshot_ref=reference,

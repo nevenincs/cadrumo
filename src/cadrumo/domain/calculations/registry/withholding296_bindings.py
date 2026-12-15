@@ -106,11 +106,10 @@ def validate_withholding296_binding_selector_shape(
                 raise RegistryValidationError("withholding296 fact 'row_field' requires a 'row_field' selector key")
             if selector.grouping is None:
                 raise RegistryValidationError("withholding296 fact 'row_field' requires a 'grouping' selector key")
-        elif fact == "perceptor_count":
-            if op != BindingAggregationOp.COUNT_DISTINCT:
-                raise RegistryValidationError(
-                    "withholding296 fact 'perceptor_count' requires aggregation op 'count_distinct'"
-                )
+        elif fact == "perceptor_count" and op != BindingAggregationOp.COUNT_DISTINCT:
+            raise RegistryValidationError(
+                "withholding296 fact 'perceptor_count' requires aggregation op 'count_distinct'"
+            )
     except RegistryValidationError as exc:
         return [f"binding {binding.id!r} (source={binding.source!r}) withholding296 invariants violated: {exc}"]
     return []

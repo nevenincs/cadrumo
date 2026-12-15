@@ -173,7 +173,7 @@ def _descendiente_row_lines(descendientes: tuple[DescendantInfo, ...]) -> list[s
                 (
                     f"descendiente[{index}]",
                     f"nacimiento={descendant.birth_date.isoformat()}",
-                    f"relacion={descendant.relacion.value}",
+                    f"relacion={descendant.relacion.value if descendant.relacion is not None else '-'}",
                     f"inscripcion={_iso_or_dash(descendant.inscripcion_registro_civil_date)}",
                     f"acogimiento={_iso_or_dash(descendant.acogimiento_resolucion_date)}",
                     f"fallecimiento={_iso_or_dash(descendant.death_date)}",

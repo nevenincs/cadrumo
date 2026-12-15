@@ -240,10 +240,11 @@ class ProfileCustodyInventoryWitness(BaseModel):
     @classmethod
     def from_inventory(cls, inventory: ProfileCustodyInventoryPort) -> ProfileCustodyInventoryWitness:
         """Bind the inventory digest and exact member totals into a witness."""
+        total_bytes: int = sum(entry.size_bytes for entry in inventory.digest_entries)
         return cls(
             digest=inventory.digest,
             file_count=len(inventory.digest_entries),
-            total_bytes=sum(entry.size_bytes for entry in inventory.digest_entries),
+            total_bytes=total_bytes,
         )
 
 
