@@ -13,7 +13,6 @@ import pytest
 from pydantic import ValidationError
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from ....domain.iva.schema import IvaCashAccountingTreatment
 from ....domain.transactions import models as transaction_models
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.errors import TransactionNotFoundError, TransactionValidationError
@@ -125,18 +124,6 @@ def test_a_replacement_with_a_forged_id_is_refused() -> None:
         replace_transaction(ledger, old_transaction_id=first.transaction_id, replacement=forged)
     with pytest.raises((TransactionValidationError, ValidationError)):
         upsert_transaction(ledger, forged)
-
-
-def test_a_replacement_breaking_the_cash_accounting_axis_is_refused() -> None:
-    """TEETH: cross-field invariants are re-checked on the newcomer, not assumed."""
-    ledger = _ledger(3)
-    first = next(iter(ledger.values()))
-    forged = first.model_copy(
-        update={"cash_accounting_treatment": IvaCashAccountingTreatment("supplier_regime"), "operation_date": None},
-    )
-
-    with pytest.raises((TransactionValidationError, ValidationError), match="operation_date"):
-        replace_transaction(ledger, old_transaction_id=first.transaction_id, replacement=forged)
 
 
 def test_replacing_a_missing_member_is_refused() -> None:

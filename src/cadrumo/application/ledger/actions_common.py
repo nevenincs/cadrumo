@@ -680,10 +680,11 @@ def _catalogue_from_validated_members(
     Validating the whole mapping re-runs every transaction's model validators,
     so a bulk edit re-validated the entire ledger once per row. Every other
     member came out of a validated catalogue and is frozen; the newcomer is
-    validated again from its own fields, which re-derives its id and re-checks
-    its cross-field invariants even when it was produced by a copy that skipped
-    validation. The catalogue takes a member as it is, so this is the one check
-    a copied newcomer meets. Keys match ids by construction.
+    validated again from its own fields, which re-derives its id even when it
+    was produced by a copy that skipped validation. The governed cross-field
+    rules need the pinned authority, so they are not checked here: the
+    transaction repository checks them where it writes the row. Keys match ids
+    by construction.
     """
     if newcomer is not None:
         Transaction.model_validate(newcomer.model_dump())
