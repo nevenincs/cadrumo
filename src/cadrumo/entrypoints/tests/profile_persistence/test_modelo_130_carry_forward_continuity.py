@@ -29,7 +29,6 @@ the prior-quarter negative result carried forward "sin signo".
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator, Mapping
 from datetime import UTC, date, datetime
@@ -40,6 +39,7 @@ from typing import Any
 import pytest
 
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.entrypoints.tests.profile_persistence.verification_repository_support import (
     build_test_certificate_secret_backend_factory,
     build_test_verification_repository_bundle,

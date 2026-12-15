@@ -8,7 +8,6 @@ ledger already holds, so the invoice screen passes and the draft calculates.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 import asyncio
 import itertools
@@ -94,6 +93,7 @@ from cadrumo.core.period import Period
 from cadrumo.core.secure_object_write import SecureObjectWriteUnit
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus, operation_performed_role
 from cadrumo.domain.invoices.errors import InvoiceValidationError
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
@@ -952,7 +952,9 @@ def test_fingerprint_round_trips_through_the_encrypted_store(m347: _M347, operat
     assert "2500" not in dumped
 
 
-def test_m303_invoice_moved_out_of_the_period_registers_and_back_in_clears(tmp_path: Path, operation: GovernedFactSource) -> None:
+def test_m303_invoice_moved_out_of_the_period_registers_and_back_in_clears(
+    tmp_path: Path, operation: GovernedFactSource
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=IRENE_BUCKET) as profile:
         objects = profile.repository
         invoices = InvoiceCatalogueRepository(bucket_id=IRENE_BUCKET, objects=objects)
@@ -965,7 +967,12 @@ def test_m303_invoice_moved_out_of_the_period_registers_and_back_in_clears(tmp_p
             bucket_id=IRENE_BUCKET,
             base=Decimal("400.00"),
             iva=Decimal("84.00"),
-        ).model_copy(update={"operation_date": date(2026, 2, 15), "operation_date_role": operation_performed_role(authority=operation)})
+        ).model_copy(
+            update={
+                "operation_date": date(2026, 2, 15),
+                "operation_date_role": operation_performed_role(authority=operation),
+            }
+        )
         invoices.save(build_invoice_catalogue((sale_invoice,)))
         with bundled_indexed_authority().operation() as operation:
             revision, *_ = calculate_irene_revision(objects, operation=operation)

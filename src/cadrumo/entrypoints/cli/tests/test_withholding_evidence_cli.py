@@ -1,7 +1,6 @@
 """Narrow hard-cut contracts for invoice-backed withholding CLI capture."""
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 import json
 from datetime import date
@@ -12,6 +11,7 @@ import typer
 from pydantic import ValidationError
 
 from cadrumo.application.aggregation.tests.withholding_filer_profile_support import quarterly_filer_cadence
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.tests.withholding_zero_blocks import zeroed_withholding_blocks
 
 from ....application.aggregation.invoice_retencion import (
@@ -122,7 +122,9 @@ def _annual_detail(invoice: Invoice) -> WithholdingObservation:
     )
 
 
-def test_invoice_liability_revision_is_stable_across_unrelated_catalogue_revisions(operation: GovernedFactSource) -> None:
+def test_invoice_liability_revision_is_stable_across_unrelated_catalogue_revisions(
+    operation: GovernedFactSource,
+) -> None:
     """A different invoice write cannot consume or strand this invoice's capacity."""
     invoice = _invoice(authority=operation)
     first = build_invoice_withholding_capture(
@@ -154,7 +156,9 @@ def test_cli_evidence_shape_refuses_a_caller_authored_recognition_date(operation
         InvoiceWithholdingEvidenceRequest.model_validate(payload)
 
 
-def test_capital_cli_evidence_derives_the_123_exigibility_period_without_a_payment(operation: GovernedFactSource) -> None:
+def test_capital_cli_evidence_derives_the_123_exigibility_period_without_a_payment(
+    operation: GovernedFactSource,
+) -> None:
     """The public request carries evidence, never a caller-selected 123 quarter."""
     from ..modelo_aggregate_commands import parse_typed_cli_observations
 
@@ -190,9 +194,8 @@ def test_capital_cli_evidence_derives_the_123_exigibility_period_without_a_payme
     ),
 )
 def test_capital_cli_evidence_refuses_partial_underlying_events(
-    update: dict[str, object],
-    message: str,
- operation: GovernedFactSource) -> None:
+    update: dict[str, object], message: str, operation: GovernedFactSource
+) -> None:
     """A CLI payload cannot create an event identity without its legal date."""
     from ..modelo_aggregate_commands import parse_typed_cli_observations
 

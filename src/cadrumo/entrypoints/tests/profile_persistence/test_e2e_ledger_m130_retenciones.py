@@ -24,7 +24,6 @@ Every figure is invoice arithmetic worked out here, with synthetic data.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -68,6 +67,7 @@ from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.ids import BindingId
 from cadrumo.domain.categories.spending_category import SpendingCategory
 from cadrumo.domain.contribuyente.entity_type import EntityType
@@ -238,7 +238,8 @@ def _issued_invoice(
     retencion: Decimal,
     linked: str | None,
     issued_at: date | None = None,
- authority: GovernedFactSource) -> Invoice:
+    authority: GovernedFactSource,
+) -> Invoice:
     rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(_WITHHELD_YEAR, 1, 1), authority=authority)
     assert rate is not None
     line = InvoiceLine(
@@ -272,7 +273,9 @@ def _issued_invoice(
     )
 
 
-def _persist_ledger(secure_objects: SecureObjectRepository, *, older: tuple[Invoice, ...] = (), authority: GovernedFactSource) -> None:
+def _persist_ledger(
+    secure_objects: SecureObjectRepository, *, older: tuple[Invoice, ...] = (), authority: GovernedFactSource
+) -> None:
     """The capped quarter's two invoiced receipts, and an earlier year's receipt paid in full."""
     receipts = [_receipt(number, value_date=date(_WITHHELD_YEAR, 2, 10), cash=cash) for number, _, _, cash in _INVOICES]
     unwithheld = _receipt(
@@ -390,7 +393,9 @@ def _verify(revision: CalculationRevision, operation: PinnedAuthorityOperation) 
     ).report
 
 
-def test_stated_retenciones_reach_casilla_06_at_filing_grade(secure_objects: SecureObjectRepository, operation: GovernedFactSource) -> None:
+def test_stated_retenciones_reach_casilla_06_at_filing_grade(
+    secure_objects: SecureObjectRepository, operation: GovernedFactSource
+) -> None:
     _seed_taxpayer_profile()
     _persist_ledger(secure_objects, authority=operation)
 
@@ -424,8 +429,8 @@ def test_stated_retenciones_reach_casilla_06_at_filing_grade(secure_objects: Sec
 
 
 def test_an_invoice_older_than_the_filing_years_stays_readable_and_moves_no_box(
-    secure_objects: SecureObjectRepository,
- operation: GovernedFactSource) -> None:
+    secure_objects: SecureObjectRepository, operation: GovernedFactSource
+) -> None:
     _seed_taxpayer_profile()
     with bundled_indexed_authority().operation() as operation:
         floor = operation.supported_filing_years().floor
@@ -435,7 +440,8 @@ def test_an_invoice_older_than_the_filing_years_stays_readable_and_moves_no_box(
             retencion=Decimal("150.00"),
             linked=None,
             issued_at=date(floor - 1, 2, 10),
-        , authority=operation)
+            authority=operation,
+        )
         _persist_ledger(secure_objects, older=(older,), authority=operation)
         work_unit = _work_unit(secure_objects, _WITHHELD_YEAR, operation)
         revision = _calculate(work_unit, operation)
@@ -448,8 +454,8 @@ def test_an_invoice_older_than_the_filing_years_stays_readable_and_moves_no_box(
 
 
 def test_receipts_without_a_retencion_state_casilla_06_zero_and_pass_the_gate(
-    secure_objects: SecureObjectRepository,
- operation: GovernedFactSource) -> None:
+    secure_objects: SecureObjectRepository, operation: GovernedFactSource
+) -> None:
     _seed_taxpayer_profile()
     _persist_ledger(secure_objects, authority=operation)
 
@@ -513,8 +519,8 @@ def _store_as_filed_before_stamps(
 
 
 def test_a_revision_filed_before_screen_stamps_with_a_casilla_06_figure_still_exports(
-    secure_objects: SecureObjectRepository,
- operation: GovernedFactSource) -> None:
+    secure_objects: SecureObjectRepository, operation: GovernedFactSource
+) -> None:
     _seed_taxpayer_profile()
     _persist_ledger(secure_objects, authority=operation)
 

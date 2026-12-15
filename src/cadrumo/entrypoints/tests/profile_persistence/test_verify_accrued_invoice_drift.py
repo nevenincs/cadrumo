@@ -7,7 +7,6 @@ holds it and its edits move nothing.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
@@ -57,6 +56,7 @@ from cadrumo.core.casilla_id import validated_casilla_id
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import RegistryModeloObservation
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.schema_formula import FormulaExpression
 from cadrumo.domain.calculations.registry.tests.authored_editions import newest_authored_edition
 from cadrumo.domain.calculations.registry.tests.registry_observations import registry_grounded_observations
@@ -181,7 +181,9 @@ def _facts(criterion: str, regime: str) -> tuple[UserProfileFact, ...]:
     )
 
 
-def _unpaid(number: str = "V-001", *, on: date = _ACCRUED, base: Decimal = Decimal("1000.00"), authority: GovernedFactSource) -> Invoice:
+def _unpaid(
+    number: str = "V-001", *, on: date = _ACCRUED, base: Decimal = Decimal("1000.00"), authority: GovernedFactSource
+) -> Invoice:
     iva = (base * Decimal("0.21")).quantize(Decimal("0.01"))
     return Invoice(
         invoice_id=derive_invoice_id(
@@ -277,7 +279,9 @@ def _drift_counts(report: VerificationReport) -> tuple[object, object, object] |
     return facts["changed_count"], facts["removed_count"], facts["added_count"]
 
 
-def _open_draft(tmp_path: Path, *, modelo: str, period: str, criterion: str, regime: str, authority: GovernedFactSource) -> Iterator[_Draft]:
+def _open_draft(
+    tmp_path: Path, *, modelo: str, period: str, criterion: str, regime: str, authority: GovernedFactSource
+) -> Iterator[_Draft]:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         seed_test_profile_record(
             create_user_profile_record(
@@ -321,14 +325,21 @@ def _open_draft(tmp_path: Path, *, modelo: str, period: str, criterion: str, reg
 @pytest.fixture(params=_WORK, ids=lambda work: f"m{work[0]}")
 def draft(request: pytest.FixtureRequest, tmp_path: Path, operation: GovernedFactSource) -> Iterator[_Draft]:
     modelo, period = request.param
-    yield from _open_draft(tmp_path, modelo=modelo, period=period, criterion="devengo", regime="directa_normal", authority=operation)
+    yield from _open_draft(
+        tmp_path, modelo=modelo, period=period, criterion="devengo", regime="directa_normal", authority=operation
+    )
 
 
 @pytest.fixture
 def cash_draft(tmp_path: Path, operation: GovernedFactSource) -> Iterator[_Draft]:
     yield from _open_draft(
-        tmp_path, modelo="130", period="1T", criterion="cobros_y_pagos", regime="directa_simplificada"
-    , authority=operation)
+        tmp_path,
+        modelo="130",
+        period="1T",
+        criterion="cobros_y_pagos",
+        regime="directa_simplificada",
+        authority=operation,
+    )
 
 
 def test_editing_the_held_invoice_blocks_the_draft(draft: _Draft, operation: GovernedFactSource) -> None:
@@ -439,7 +450,9 @@ def _requires_recalculating(report: VerificationReport) -> None:
     assert _drift_counts(report) is None
 
 
-def test_a_stored_version_one_draft_stays_readable_and_must_be_calculated_again(draft: _Draft, operation: GovernedFactSource) -> None:
+def test_a_stored_version_one_draft_stays_readable_and_must_be_calculated_again(
+    draft: _Draft, operation: GovernedFactSource
+) -> None:
     """Its scope leaves out what the figures rest on, so it cannot prove it is current, whether or not anything moved."""
     stored = _as_stored_by_the_previous_build(draft, _calculate(draft), operation=operation)
     assert stored.invoice_fingerprint is not None
@@ -493,10 +506,14 @@ def test_a_filed_return_contradicting_the_election_leaves_no_accrual_scope_to_mi
     assert _narrower(draft, 1, filings=stated) is False
 
 
-def test_an_oss_draft_of_an_older_version_is_narrower_under_any_criterion(tmp_path: Path, operation: GovernedFactSource) -> None:
+def test_an_oss_draft_of_an_older_version_is_narrower_under_any_criterion(
+    tmp_path: Path, operation: GovernedFactSource
+) -> None:
     """A version 1 OSS digest does not hold the number a correction names, so it never saw a correction move."""
     criterion, regime = "cobros_y_pagos", "directa_simplificada"
-    for drafted in _open_draft(tmp_path, modelo="369", period="EXT-1T", criterion=criterion, regime=regime, authority=operation):
+    for drafted in _open_draft(
+        tmp_path, modelo="369", period="EXT-1T", criterion=criterion, regime=regime, authority=operation
+    ):
         assert _narrower(drafted, 1, criterion=criterion, regime=regime) is True
         current = CURRENT_INVOICE_FIELD_SET_VERSION
         assert _narrower(drafted, current, criterion=criterion, regime=regime) is False
@@ -582,7 +599,9 @@ def _received_unpaid(number: str = "C-001", *, on: date = _ACCRUED, authority: G
     )
 
 
-def test_a_received_invoice_added_after_calculating_blocks_the_draft(draft: _Draft, operation: GovernedFactSource) -> None:
+def test_a_received_invoice_added_after_calculating_blocks_the_draft(
+    draft: _Draft, operation: GovernedFactSource
+) -> None:
     revision = _calculate(draft)
     assert _drift_counts(_verify(draft, revision)) is None
 
@@ -591,13 +610,17 @@ def test_a_received_invoice_added_after_calculating_blocks_the_draft(draft: _Dra
     assert _drift_counts(_verify(draft, revision)) == (0, 0, 1)
 
 
-def test_under_cash_an_unpaid_received_invoice_is_out_of_scope(cash_draft: _Draft, operation: GovernedFactSource) -> None:
+def test_under_cash_an_unpaid_received_invoice_is_out_of_scope(
+    cash_draft: _Draft, operation: GovernedFactSource
+) -> None:
     revision = _calculate(cash_draft)
     cash_draft.invoices.save(build_invoice_catalogue((cash_draft.invoice, _received_unpaid(authority=operation))))
     assert _drift_counts(_verify(cash_draft, revision)) is None
 
 
-def test_a_draft_captured_before_the_expense_scope_must_be_calculated_again(draft: _Draft, operation: GovernedFactSource) -> None:
+def test_a_draft_captured_before_the_expense_scope_must_be_calculated_again(
+    draft: _Draft, operation: GovernedFactSource
+) -> None:
     """A version 2 draft cannot see a received invoice that entered its window, so it cannot prove it is current."""
     stored = _as_stored_by_the_previous_build(draft, _calculate(draft), draft.invoice, version=2, operation=operation)
 

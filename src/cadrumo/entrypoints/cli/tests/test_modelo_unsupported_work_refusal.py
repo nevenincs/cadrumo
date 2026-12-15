@@ -15,12 +15,12 @@ import pytest
 from ....adapters.persistence.storage.tests.secure_sql import (
     isolated_cli_backend,
 )
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.published_authority import (
     published_legal_reference,
     published_modelo_ids,
     published_source_reference,
 )
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..modelo_work_lifecycle_cli import guard_unsupported_work_modelo
 from .cli_runner import invoke_cached_cli
 

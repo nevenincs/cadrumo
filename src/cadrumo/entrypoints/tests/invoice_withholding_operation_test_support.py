@@ -1,7 +1,6 @@
 """Canonical encrypted-profile seed and readback for invoice withholding conformance."""
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from dataclasses import dataclass
 from datetime import date
