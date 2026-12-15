@@ -200,7 +200,9 @@ class TestCandidateSetIsRegistryGrounded:
 class TestVerdictWithinTheCandidateSet:
     """The profile decides the verdict; every arm stays inside the registry candidate set."""
 
-    def test_no_economic_activity_suppresses_the_whole_conditional_set(self, operation: PinnedAuthorityOperation) -> None:
+    def test_no_economic_activity_suppresses_the_whole_conditional_set(
+        self, operation: PinnedAuthorityOperation
+    ) -> None:
         """A salaried/rental-only filer owes no quarterly pago fraccionado at all."""
         bucket_id = _PROFILE_ID
         profile_reader = _profile_reader(
@@ -303,7 +305,9 @@ class TestFailClosed:
             "economic activity, so both pago-fraccionado sources stay enforced"
         )
 
-    def test_economic_activity_with_undeclared_regime_suppresses_nothing(self, operation: PinnedAuthorityOperation) -> None:
+    def test_economic_activity_with_undeclared_regime_suppresses_nothing(
+        self, operation: PinnedAuthorityOperation
+    ) -> None:
         """Economic activity whose estimation regime is undeclared cannot pick a modelo."""
         bucket_id = _PROFILE_ID
         profile_reader = _profile_reader(
@@ -327,7 +331,9 @@ class TestFailClosed:
             "source is positively not applicable, so both stay enforced"
         )
 
-    def test_a_revision_declaring_no_conditional_source_suppresses_nothing(self, operation: PinnedAuthorityOperation) -> None:
+    def test_a_revision_declaring_no_conditional_source_suppresses_nothing(
+        self, operation: PinnedAuthorityOperation
+    ) -> None:
         """A revision with no economic-activity-conditional dependency yields the empty set.
 
         Modelo 303 declares no ``conditional_on_economic_activity`` dependency, so
