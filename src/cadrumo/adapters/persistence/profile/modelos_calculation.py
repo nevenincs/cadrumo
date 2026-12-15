@@ -78,6 +78,7 @@ from ....core.secure_object_write import (
 )
 from ....core.time.clock import now, today_madrid
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.errors import RegistryValidationError
 from ....domain.calculations.registry.form_codes import form_for_role
 from ....domain.calculations.registry.governed_fact_boundary import authority_context, validate_governed_model
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
@@ -756,7 +757,7 @@ class CalculationRevisionCatalogueRepository:
                 raise _persistence_refusal(
                     "saved rendering snapshot row is unreadable", "rendering_snapshot_unreadable"
                 )
-            body = self._decoded_rendering_body(stored.payload, authority=authority)
+            body = self._decoded_rendering_body(stored.payload, object_key=digest, authority=authority)
             if not body.holds_rendering_digest(digest):
                 raise _persistence_refusal(
                     "saved rendering snapshot row does not hold the body of its digest",
@@ -768,7 +769,9 @@ class CalculationRevisionCatalogueRepository:
         return bodies
 
     @staticmethod
-    def _decoded_rendering_body(payload: bytes, *, authority: GovernedFactSource) -> SavedRenderingBody:
+    def _decoded_rendering_body(
+        payload: bytes, *, object_key: str, authority: GovernedFactSource
+    ) -> SavedRenderingBody:
         """Decode one stored rendering body and check its envelope's classification and version."""
         from ..storage.errors import ClassificationError, EnvelopeVersionError
 
@@ -780,7 +783,7 @@ class CalculationRevisionCatalogueRepository:
             decoded = decode_governed_envelope_payload(
                 payload,
                 namespace=definition.namespace,
-                object_key=definition.require_default_object_key(),
+                object_key=object_key,
                 expected_classification=definition.sensitivity,
                 expected_schema_version=definition.schema_version,
                 model_type=SavedRenderingBody,
@@ -788,7 +791,7 @@ class CalculationRevisionCatalogueRepository:
             )
         except (ClassificationError, EnvelopeVersionError):
             unreadable = True
-        except (ValidationError, CadrumoError, TypeError, ValueError):
+        except (ValidationError, RegistryValidationError, TypeError):
             invalid = True
         if unreadable:
             raise _persistence_refusal(
