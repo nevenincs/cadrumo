@@ -29,7 +29,6 @@ DOCUMENT was issued with when the RECORD was entered.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 import json as _json
 from datetime import UTC, date, datetime
@@ -44,6 +43,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import TestRuntimePro
 from cadrumo.core.aggregation import IntracomOperationType, TravelAgencyMediationType
 from cadrumo.core.classification.policies import SensitivityClass
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.iva_category_catalogue import require_iva_category
 from cadrumo.domain.calculations.registry.iva_rate_kind_catalogue import require_iva_rate_kind
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -213,8 +213,8 @@ def _populated_catalogue(authority: GovernedFactSource) -> InvoiceCatalogue:
 
 
 def test_invoice_catalogue_with_retention_and_oss_axes_survives_encrypted_storage_roundtrip(
-    tmp_path: Path,
- operation: GovernedFactSource) -> None:
+    tmp_path: Path, operation: GovernedFactSource
+) -> None:
     """Every optional Invoice field round-trips through encrypted SQL."""
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"):
@@ -288,8 +288,8 @@ def _delete_stored_invoice_field(profile: TestRuntimeProfile, invoice_id: str, f
 
 
 def test_invoice_catalogue_dropped_oss_transaction_kind_surfaces_at_load(
-    tmp_path: Path,
- operation: GovernedFactSource) -> None:
+    tmp_path: Path, operation: GovernedFactSource
+) -> None:
     """Anti-tautology proof: dropping ``oss_transaction_kind`` on disk must surface.
 
     :class:`Invoice` enforces that ``oss_ioss_regime`` and
@@ -371,8 +371,8 @@ def _simplificada_advance_payment_invoice(authority: GovernedFactSource) -> Invo
 
 
 def test_simplificada_advance_payment_invoice_survives_encrypted_storage_roundtrip(
-    tmp_path: Path,
- operation: GovernedFactSource) -> None:
+    tmp_path: Path, operation: GovernedFactSource
+) -> None:
     """A ``None`` counterparty tax id and the pago-anticipado role both round-trip."""
 
     with isolated_runtime_profile(tmp_path=tmp_path):
@@ -426,8 +426,8 @@ def _foreign_currency_invoice(authority: GovernedFactSource) -> Invoice:
 
 
 def test_foreign_currency_conversion_stamp_survives_encrypted_storage_roundtrip(
-    tmp_path: Path,
- operation: GovernedFactSource) -> None:
+    tmp_path: Path, operation: GovernedFactSource
+) -> None:
     """The fx rate and its date round-trip, and the euro views re-derive from them."""
 
     with isolated_runtime_profile(tmp_path=tmp_path):
@@ -449,7 +449,9 @@ def test_foreign_currency_conversion_stamp_survives_encrypted_storage_roundtrip(
 
 
 @pytest.mark.parametrize("dropped_field", ["fx_rate_date", "fx_rate_source"])
-def test_dropping_either_fx_provenance_field_surfaces_at_load(tmp_path: Path, dropped_field: str, operation: GovernedFactSource) -> None:
+def test_dropping_either_fx_provenance_field_surfaces_at_load(
+    tmp_path: Path, dropped_field: str, operation: GovernedFactSource
+) -> None:
     """Anti-tautology proof: deleting a stamp field on disk must refuse the load.
 
     ``fx_rate``, ``fx_rate_date`` and ``fx_rate_source`` are an all-or-nothing
@@ -518,8 +520,8 @@ def _record_lifecycle_stamped_invoice(authority: GovernedFactSource) -> Invoice:
 
 
 def test_record_lifecycle_timestamps_survive_encrypted_storage_roundtrip(
-    tmp_path: Path,
- operation: GovernedFactSource) -> None:
+    tmp_path: Path, operation: GovernedFactSource
+) -> None:
     """Both record-lifecycle stamps round-trip, distinct from the document date.
 
     These carry the fact the slim business-operation store recorded and the

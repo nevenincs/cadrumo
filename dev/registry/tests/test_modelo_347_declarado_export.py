@@ -11,7 +11,6 @@ permanent establishment is declared by its país de residencia (79-80), and the
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -26,6 +25,7 @@ from cadrumo.core.aggregation import BindingSourceKind, ThirdPartyDeclarationRol
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.fixed_width_codec import render_fixed_width_export_field
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.invoice_bindings import (
     InvoiceObservation,
     resolve_invoice_binding_row_values,
