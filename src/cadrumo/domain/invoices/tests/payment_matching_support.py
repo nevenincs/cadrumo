@@ -8,6 +8,8 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any, Final
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ...calculations.registry.authority import bundled_indexed_authority
 from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...iva.schema import InvoiceKind
@@ -18,6 +20,14 @@ from ..enums import IvaRate, PaymentStatus
 from ..models import Invoice, InvoiceLine, load_invoice
 from ..payment_matching import invoice_choices, link_differences, movement_choices, suggest_payments
 from ..service import invoice_settlement
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 ISSUED: Final = date(2026, 10, 1)
 PARTY: Final = "Papeleria Trazo SL"
@@ -147,7 +157,10 @@ def recorded_scenario(question: Mapping[str, Any]) -> dict[str, Any]:
     return {
         **question,
         "totals": {number: str(invoice.grand_total) for number, invoice in invoices.items()},
-        "settlements": {number: str(invoice_settlement(invoice)) for number, invoice in invoices.items()},
+        "settlements": {
+            number: str(invoice_settlement(invoice, authority=_pinned_operation()))
+            for number, invoice in invoices.items()
+        },
         "answer": scenario_answer(question),
     }
 
@@ -169,7 +182,7 @@ def scenario_answer(scenario: Mapping[str, Any]) -> dict[str, Any]:
     staged = {movements[name].transaction_id: invoices[number].invoice_id for name, number in scenario["staged"]}
     focus = scenario.get("focus", {})
     weighed = [invoice for number, invoice in invoices.items() if focus.get("invoice") in (None, number)]
-    found = suggest_payments(movements.values(), weighed, staged=staged)
+    found = suggest_payments(movements.values(), weighed, staged=staged, authority=_pinned_operation())
     wanted = movements[focus["movement"]].transaction_id if "movement" in focus else None
 
     def pair(one: Any) -> dict[str, Any]:
@@ -203,12 +216,16 @@ def scenario_answer(scenario: Mapping[str, Any]) -> dict[str, Any]:
                 "staged_for": None if choice.staged_for is None else names[choice.staged_for],
                 "linked": choice.linked,
             }
-            for choice in invoice_choices(movements[focus["movement"]], invoices.values(), staged=staged)
+            for choice in invoice_choices(
+                movements[focus["movement"]], invoices.values(), staged=staged, authority=_pinned_operation()
+            )
         ]
     if "invoice" in focus:
         answer["movement_choices"] = [
             {"movement": names[choice.transaction.transaction_id], "settles": choice.settles}
-            for choice in movement_choices(invoices[focus["invoice"]], movements.values(), staged=frozenset(staged))
+            for choice in movement_choices(
+                invoices[focus["invoice"]], movements.values(), staged=frozenset(staged), authority=_pinned_operation()
+            )
         ]
     if "judge" in scenario:
         answer["judgements"] = [
@@ -224,7 +241,9 @@ def scenario_answer(scenario: Mapping[str, Any]) -> dict[str, Any]:
                         "invoice": difference.invoice_currency,
                         "count": difference.count,
                     }
-                    for difference in link_differences(movements[movement_name], invoices[number])
+                    for difference in link_differences(
+                        movements[movement_name], invoices[number], authority=_pinned_operation()
+                    )
                 ],
             }
             for movement_name, number in scenario["judge"]

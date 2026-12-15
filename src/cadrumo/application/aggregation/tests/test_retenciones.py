@@ -602,7 +602,7 @@ class TestModelo180PerceptorName:
             "180", str(revision_covering("180", _P_2025_ANNUAL.filing_year).id)
         )
         rows = resolve_retenciones_aggregation_binding_row_values(
-            revision, self._aggregation(operation), parties=parties, party_name_refusals=refusals
+            revision, self._aggregation(operation), parties=parties, party_name_refusals=refusals, authority=operation
         )
         return {index: value for (binding, index), value in rows.items() if binding == self._NAME_BINDING}
 

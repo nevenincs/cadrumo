@@ -60,10 +60,19 @@ from cadrumo.core.iva_category_resolution import IvaCategoryOutcome
 from cadrumo.domain.iva.schema import EUMemberState, IvaCategory, IvaRateKind
 from cadrumo.domain.iva.supply_nature import SupplyNature
 
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.iva.classification import CustomerTaxStatus, IvaInvoiceClassificationCriteria, TransactionKind
 from ....domain.iva.schema import InvoiceKind, IvaTerritorialScope
 from .clean_invoice_draft_support import clean_invoice_draft
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -313,12 +322,14 @@ def test_confirmation_projection_preserves_actual_rerun_and_resolution_facts(cre
         establishment=establishment,
     )
 
-    projected = InvoiceConfirmationProjectionV1.from_result(result, documents=InvoiceDocumentIndex.from_manifests(()))
+    projected = InvoiceConfirmationProjectionV1.from_result(
+        result, documents=InvoiceDocumentIndex.from_manifests(()), authority=_pinned_operation()
+    )
     decoded = InvoiceConfirmationProjectionV1.model_validate_json(projected.model_dump_json())
 
     assert decoded == projected
     assert projected.invoice == CatalogueInvoiceSnapshot.from_invoice(
-        result.invoice, documents=InvoiceDocumentIndex.from_manifests(())
+        result.invoice, documents=InvoiceDocumentIndex.from_manifests(()), authority=_pinned_operation()
     )
     assert projected.created is created
     assert projected.confirmation_id == result.confirmation_id

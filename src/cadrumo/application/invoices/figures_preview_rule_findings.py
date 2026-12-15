@@ -13,7 +13,7 @@ from ...core.identity.tax_id import tax_id_identity_token
 from ...core.parsing.codes import normalise_iso_4217_currency
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
-from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.invoices.business_premises import (
     lease_reference_fit_finding,
     lease_reference_situation_finding,
@@ -223,7 +223,9 @@ def _lease_situation_findings(situacion_inmueble: str | None, reference: str | N
     return () if finding is None else (finding,)
 
 
-def _lease_rule_findings(request: InvoiceFiguresPreviewRequest) -> tuple[InvoiceRuleFinding, ...]:
+def _lease_rule_findings(
+    request: InvoiceFiguresPreviewRequest, *, authority: GovernedFactSource
+) -> tuple[InvoiceRuleFinding, ...]:
     lease = request.business_premises_lease
     if lease is None:
         return ()
@@ -236,7 +238,7 @@ def _lease_rule_findings(request: InvoiceFiguresPreviewRequest) -> tuple[Invoice
     return (
         *(() if kind_finding is None else (kind_finding,)),
         *_lease_situation_findings(lease.situacion_inmueble, reference),
-        *(fit for fit in (lease_reference_fit_finding(reference),) if fit is not None),
+        *(fit for fit in (lease_reference_fit_finding(reference, authority=authority),) if fit is not None),
     )
 
 
@@ -295,7 +297,7 @@ def draft_rule_findings(
                 *_counterparty_rule_findings(request),
                 *_currency_rule_findings(request),
                 *_class_rule_findings(request, on_date, operation),
-                *_lease_rule_findings(request),
+                *_lease_rule_findings(request, authority=operation),
                 *_operation_date_rule_findings(request),
             )
     except RegistryValidationError:

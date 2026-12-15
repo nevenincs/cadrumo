@@ -19,6 +19,8 @@ from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.schema import IvaCategory
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from .....domain.iva.schema import InvoiceKind
 from .source_resolver_test_support import (
     BUCKET_ID,
@@ -33,6 +35,14 @@ from .source_resolver_test_support import (
     generation_pinned_authority as generation_pinned_authority,
 )
 from .source_resolver_test_support import secure_profile as secure_profile
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
@@ -173,8 +183,8 @@ def test_the_only_decomposition_divergence_across_the_fold_is_the_iva_category()
     """
     from cadrumo.domain.invoices.decomposition import InvoiceDecompositionDefect, decompose_invoice
 
-    grounded = decompose_invoice(_same_facts_invoice(with_category=True))
-    ungrounded = decompose_invoice(_same_facts_invoice(with_category=False))
+    grounded = decompose_invoice(_same_facts_invoice(with_category=True), authority=_pinned_operation())
+    ungrounded = decompose_invoice(_same_facts_invoice(with_category=False), authority=_pinned_operation())
 
     assert grounded.is_grounded
     assert not ungrounded.is_grounded
@@ -227,7 +237,7 @@ def test_the_renta_lane_is_where_the_divergence_actually_bites() -> None:
     """
     from cadrumo.domain.invoices.decomposition import InvoiceDecompositionDefect, decompose_invoice
 
-    verdict = decompose_invoice(_same_facts_invoice(with_category=False))
+    verdict = decompose_invoice(_same_facts_invoice(with_category=False), authority=_pinned_operation())
 
     assert not verdict.is_grounded
     assert not verdict.components

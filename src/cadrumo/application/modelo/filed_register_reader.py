@@ -274,7 +274,7 @@ def filed_invoice_reader(
             return InvoiceFingerprintVerdict()
         try:
             revision = operation.revision(work_unit.modelo, work_unit.revision_id)
-            if not screens_invoice_iva_without_criterion(revision, work_unit=work_unit):
+            if not screens_invoice_iva_without_criterion(revision, work_unit=work_unit, authority=operation):
                 return InvoiceFingerprintVerdict()
             return evaluate_invoice_fingerprint(
                 snapshot,
@@ -283,6 +283,7 @@ def filed_invoice_reader(
                 contributors=draft_contributor_identities(target.source_transaction_ids, target.source_issues),
                 ports=pass_ports,
                 criteria=declared_imputation_criteria(None),
+                authority=operation,
             )
         except (CadrumoError, LookupError):
             return None

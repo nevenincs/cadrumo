@@ -243,6 +243,7 @@ def _resolve_ledger_add_jurisdiction(
         payload.source_jurisdiction,
         fiscal_residency=taxpayer.fiscal_residency,
         irpf_special_regime=taxpayer.irpf_special_regime,
+        authority=operation,
     )
     if jurisdiction.requires_operator_statement:
         if jurisdiction.outcome is SourceJurisdictionOutcome.REQUIRED_IMPATRIADO:

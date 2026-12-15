@@ -200,7 +200,7 @@ class ModeloAggregateExecutor:
                     )
                 await context.events.effect(OperationEffect.UNKNOWN)
                 try:
-                    captured = await self._capture_prepared_payment(prepared, capture)
+                    captured = await self._capture_prepared_payment(prepared, capture, operation)
                 except (WithholdingProducerError, WithholdingRecognitionError) as error:
                     # Producer validation and recognition finish before service.apply;
                     # storage failures remain UNKNOWN because their delivery is ambiguous.
@@ -237,7 +237,7 @@ class ModeloAggregateExecutor:
                     capture.scope,
                 )
                 aggregate_command, invoice_findings = await asyncio.to_thread(
-                    self._withholding_command, prepared.aggregate_command, window_state, prepared.ports
+                    self._withholding_command, prepared.aggregate_command, window_state, prepared.ports, operation
                 )
                 aggregate_result = await asyncio.to_thread(self._aggregate, aggregate_command, operation)
                 return await self._publish_aggregate(
@@ -256,6 +256,7 @@ class ModeloAggregateExecutor:
         self,
         prepared: _PreparedModeloAggregate,
         capture: LedgerPaymentWithholdingCapture,
+        operation: PinnedAuthorityOperation,
     ) -> WithholdingEvidenceCaptureResult | None:
         """Apply one prepared payment under the caller's existing commit fence."""
         if prepared.cadence is None:
@@ -265,6 +266,7 @@ class ModeloAggregateExecutor:
             capture.command,
             cadence=prepared.cadence,
             source_catalogue_revision_id=capture.catalogue_read_revision_id,
+            authority=operation,
         )
 
     def _prepare(
@@ -284,7 +286,7 @@ class ModeloAggregateExecutor:
                 if command.modelo in periodic_withholding_modelos()
                 else None
             )
-            command, invoice_findings = self._withholding_command(command, window_state, ports)
+            command, invoice_findings = self._withholding_command(command, window_state, ports, operation)
             calculation_rows = self._calculation_rows(command, ports, profile_id, operation)
             if calculation_rows is not None:
                 command = command.model_copy(update={"retencion_observations": calculation_rows.retenciones or ()})
@@ -349,6 +351,7 @@ class ModeloAggregateExecutor:
                 request=ledger_request,
                 applicable_year=command.period.filing_year,
                 cadence=cadence,
+                authority=operation,
             )
         if capture.scope.modelo != command.modelo or capture.scope.period != command.period:
             raise LedgerPaymentWithholdingEvidenceError("ledger_payment_period_mismatch")
@@ -414,6 +417,7 @@ class ModeloAggregateExecutor:
         command: PerModeloAggregationCommand,
         state: WithholdingWindowState | None,
         ports: ModeloAggregateOperationPorts,
+        operation: PinnedAuthorityOperation,
     ) -> tuple[PerModeloAggregationCommand, tuple[ReceivedInvoiceWithholdingFinding, ...]]:
         """Aggregate a periodic window's stored rows with the received invoices its calculation reads.
 
@@ -433,6 +437,7 @@ class ModeloAggregateExecutor:
             modelo=command.modelo,
             period=command.period,
             stored=stored,
+            authority=operation,
         )
         return (
             command.model_copy(update={"retencion_observations": (*stored, *invoices.observations)}),

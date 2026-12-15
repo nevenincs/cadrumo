@@ -25,6 +25,7 @@ from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import OperationEffect, profile_operation_subject
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.invoices.models import Invoice
 from ...domain.invoices.payment_matching import (
     PICK_HORIZON_DAYS,
@@ -238,6 +239,8 @@ def _judgement_out(
     link: LedgerInvoiceMatchStagedLink,
     by_movement: Mapping[TransactionId, Transaction],
     by_invoice: Mapping[InvoiceId, Invoice],
+    *,
+    authority: GovernedFactSource,
 ) -> LedgerInvoiceMatchJudgement:
     transaction = by_movement.get(link.transaction_id)
     invoice = by_invoice.get(link.invoice_id)
@@ -247,7 +250,7 @@ def _judgement_out(
         transaction_id=link.transaction_id,
         invoice_id=link.invoice_id,
         found=True,
-        mismatches=tuple(_mismatch_out(found) for found in link_differences(transaction, invoice)),
+        mismatches=tuple(_mismatch_out(found) for found in link_differences(transaction, invoice, authority=authority)),
     )
 
 
@@ -266,7 +269,11 @@ def _suggestions_out(
 
 
 def _invoice_choices_out(
-    movement: Transaction | None, invoices: tuple[Invoice, ...], staged: Mapping[str, str]
+    movement: Transaction | None,
+    invoices: tuple[Invoice, ...],
+    staged: Mapping[str, str],
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[LedgerInvoiceMatchInvoiceChoice, ...] | None:
     if movement is None:
         return None
@@ -277,18 +284,22 @@ def _invoice_choices_out(
             staged_for=choice.staged_for,
             linked=choice.linked,
         )
-        for choice in invoice_choices(movement, invoices, staged=staged)
+        for choice in invoice_choices(movement, invoices, staged=staged, authority=authority)
     )
 
 
 def _movement_choices_out(
-    invoice: Invoice | None, transactions: tuple[Transaction, ...], staged: Mapping[str, str]
+    invoice: Invoice | None,
+    transactions: tuple[Transaction, ...],
+    staged: Mapping[str, str],
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[LedgerInvoiceMatchMovementChoice, ...] | None:
     if invoice is None:
         return None
     return tuple(
         LedgerInvoiceMatchMovementChoice(transaction_id=choice.transaction.transaction_id, settles=choice.settles)
-        for choice in movement_choices(invoice, transactions, staged=frozenset(staged))
+        for choice in movement_choices(invoice, transactions, staged=frozenset(staged), authority=authority)
     )
 
 
@@ -305,16 +316,22 @@ class LedgerInvoiceMatchExecutor:
         invoices, transactions = _load_profile_records(self._factory, str(payload.profile_id), operation)
         staged = {link.transaction_id: link.invoice_id for link in payload.staged}
         weighed = tuple(invoice for invoice in invoices if payload.invoice_id in (None, invoice.invoice_id))
-        found = suggest_payments(transactions, weighed, staged=staged)
+        found = suggest_payments(transactions, weighed, staged=staged, authority=operation)
         by_invoice = {invoice.invoice_id: invoice for invoice in invoices}
         by_movement = {transaction.transaction_id: transaction for transaction in transactions}
         return LedgerInvoiceMatchResult(
             profile_id=payload.profile_id,
-            judgements=tuple(_judgement_out(link, by_movement, by_invoice) for link in payload.judge),
+            judgements=tuple(
+                _judgement_out(link, by_movement, by_invoice, authority=operation) for link in payload.judge
+            ),
             window_days=PICK_HORIZON_DAYS,
             suggestions=_suggestions_out(found, payload.transaction_id),
-            invoice_choices=_invoice_choices_out(_found(by_movement, payload.transaction_id), invoices, staged),
-            movement_choices=_movement_choices_out(_found(by_invoice, payload.invoice_id), transactions, staged),
+            invoice_choices=_invoice_choices_out(
+                _found(by_movement, payload.transaction_id), invoices, staged, authority=operation
+            ),
+            movement_choices=_movement_choices_out(
+                _found(by_invoice, payload.invoice_id), transactions, staged, authority=operation
+            ),
         )
 
     async def execute(

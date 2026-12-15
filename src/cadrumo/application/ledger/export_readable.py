@@ -43,6 +43,7 @@ from typing import Final
 
 from ...core.external_constants import DEFAULT_CURRENCY, OutputLanguage
 from ...core.i18n.render import lookup_translation, tr
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.invoices.enums import iva_rate_percentage
 from ...domain.invoices.models import Invoice
 from ...domain.transactions.enums import takes_business_share
@@ -97,6 +98,7 @@ def readable_export_table(
     language: OutputLanguage,
     include_inactive: bool,
     typed: bool,
+    authority: GovernedFactSource,
 ) -> tuple[tuple[str, ...], tuple[dict[str, TabularCell], ...]]:
     """Return the file's headings and one row per movement, keyed by heading.
 
@@ -123,6 +125,7 @@ def readable_export_table(
                 paid=paid_invoices.get(transaction.transaction_id, ()),
                 language=language,
                 typed=typed,
+                authority=authority,
             )
             for transaction in transactions
         )
@@ -164,12 +167,12 @@ def _only[T](values: Sequence[T | None]) -> T | None:
     return next(iter(distinct)) if len(distinct) == 1 else None
 
 
-def _paid_iva_facts(transaction_id: str, paid: Sequence[Invoice]) -> _IvaFacts:
+def _paid_iva_facts(transaction_id: str, paid: Sequence[Invoice], *, authority: GovernedFactSource) -> _IvaFacts:
     """The IVA of the invoices a movement pays, as the 303 reads their lines."""
     lines = tuple(
         (invoice, line, resolve_invoice_devengo(invoice).devengo_date) for invoice in paid for line in invoice.lines
     )
-    rate = _only([iva_rate_percentage(line.iva_rate, devengo) for _, line, devengo in lines])
+    rate = _only([iva_rate_percentage(line.iva_rate, devengo, authority=authority) for _, line, devengo in lines])
     bases = [invoice.line_amount_eur(line.subtotal) for invoice, line, _ in lines]
     cuotas = [invoice.line_amount_eur(line.iva_amount) for invoice, line, _ in lines]
     sole_payment = all(invoice.linked_transaction_ids == (transaction_id,) for invoice in paid)
@@ -196,9 +199,12 @@ def _cells(
     paid: Sequence[Invoice],
     language: OutputLanguage,
     typed: bool,
+    authority: GovernedFactSource,
 ) -> dict[str, TabularCell]:
     raw = transaction.raw
-    iva = _paid_iva_facts(transaction.transaction_id, paid) if paid else _own_iva_facts(transaction)
+    iva = (
+        _paid_iva_facts(transaction.transaction_id, paid, authority=authority) if paid else _own_iva_facts(transaction)
+    )
     invoice = invoices.get(transaction.invoice_id) if transaction.invoice_id is not None else None
     counterparty = raw.display_counterparty or (invoice.counterparty_name if invoice is not None else "")
 

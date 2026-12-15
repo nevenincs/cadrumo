@@ -225,6 +225,7 @@ def _draft_invoice_fingerprint(
             work_unit=work_unit,
             revision=ports.operation.revision(work_unit.modelo, work_unit.revision_id),
             contributors=draft_contributor_identities(source_transaction_ids, source_issues),
+            authority=ports.operation,
             criteria=declared_imputation_criteria(
                 profile.record,
                 imputation_filings_from_repositories(
@@ -559,7 +560,9 @@ def _persist_trusted_evaluation(
         casilla_values=casilla_values,
         source_transaction_ids=source_transaction_ids,
         m210_official_tipo_renta_code=m210_official_tipo_renta_code,
-        m210_gross_income_source_mode=m210_gross_source_mode(work_unit, m210_gross_income_source_mode),
+        m210_gross_income_source_mode=m210_gross_source_mode(
+            work_unit, m210_gross_income_source_mode, authority=ports.operation
+        ),
         borrador_snapshot_id=channels.borrador_snapshot_id,
         bindings_sourced_from_borrador=channels.bindings_sourced_from_borrador,
         cleared_casilla_ids=cleared_casilla_ids,
@@ -1129,6 +1132,7 @@ def _evaluate_prepared_calculation(
         work_unit,
         retencion_ports=ports.retencion_observation_ports,
         stage=Modelo123CountAuthorityStage.CALCULATE,
+        authority=ports.operation,
     )
     require_m303_regimen_simplificado_annual_summary_handoff(
         revision=snapshot.revision,

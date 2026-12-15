@@ -31,7 +31,7 @@ from ...core.operations import (
 )
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.invoices.catalogue import StoredInvoiceCatalogue
 from ...domain.invoices.models import Invoice
 from ...domain.iva.schema import InvoiceKind
@@ -315,8 +315,8 @@ class InvoiceCatalogueReadExecutor:
             if movements.bucket_id != profile:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             if isinstance(payload, InvoiceViewRequest):
-                return _capture_invoice_view(payload, ports, movements)
-            return _capture_invoice_page(payload, ports, movements)
+                return _capture_invoice_view(payload, ports, movements, authority=operation)
+            return _capture_invoice_page(payload, ports, movements, authority=operation)
 
     async def execute(
         self, request: OperationRequest[InvoiceListRequest | InvoiceViewRequest], context: OperationExecutorContext
@@ -397,6 +397,8 @@ def _capture_invoice_page(
     payload: InvoiceListRequest,
     ports: InvoiceInspectionReadPorts,
     movements: TransactionCatalogueRepositoryProtocol,
+    *,
+    authority: GovernedFactSource,
 ) -> InvoiceListResult:
     """Read one page of the list: the index names it, and only its invoices and their movements are read."""
     profile = str(payload.profile_id)
@@ -446,7 +448,9 @@ def _capture_invoice_page(
         profile_id=payload.profile_id,
         kind=payload.kind,
         items=tuple(
-            CatalogueInvoiceSnapshot.from_invoice(invoice, documents=documents, transactions=linked[invoice.invoice_id])
+            CatalogueInvoiceSnapshot.from_invoice(
+                invoice, documents=documents, transactions=linked[invoice.invoice_id], authority=authority
+            )
             for invoice in chosen
         ),
         next_cursor=(
@@ -465,6 +469,8 @@ def _capture_invoice_view(
     payload: InvoiceViewRequest,
     ports: InvoiceInspectionReadPorts,
     movements: TransactionCatalogueRepositoryProtocol,
+    *,
+    authority: GovernedFactSource,
 ) -> InvoiceViewResult:
     """Read the one invoice the selector names: its id from the index, then its row and its movements."""
     selector = payload.invoice_id.strip()
@@ -483,6 +489,7 @@ def _capture_invoice_view(
                 invoice,
                 documents=InvoiceDocumentIndex.read(ports.documents),
                 transactions=_linked_movements((invoice,), movements)[invoice_id],
+                authority=authority,
             )
         )
     return InvoiceViewResult(profile_id=payload.profile_id, invoice_id=payload.invoice_id, outcome=outcome)

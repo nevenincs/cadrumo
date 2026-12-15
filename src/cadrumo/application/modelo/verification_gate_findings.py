@@ -27,6 +27,7 @@ from ...domain.calculations.registry.bindings import CasillaObservation
 from ...domain.calculations.registry.casilla_membership import (
     casillas_by_id,
 )
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.iva_compensation_annual_partition_bindings import (
     M303_COMPENSATION_PENDING_PRIOR_CASILLA as M303_COMPENSACION_PENDIENTE_ANTERIORES_CASILLA,
 )
@@ -417,6 +418,7 @@ def rectification_evidence_is_recordable(
     invoice_repository: InvoiceCatalogueRepositoryProtocol,
     transaction_repository: TransactionCatalogueRepositoryProtocol,
     attachment_store: AttachmentStoreProtocol,
+    authority: GovernedFactSource,
 ) -> bool:
     """Whether the records hold a factura rectificativa grounding ``rectification_evidence``.
 
@@ -430,6 +432,7 @@ def rectification_evidence_is_recordable(
             tuple(invoice_repository.load().invoices.values()),
             documented=documented_invoice_ids(attachment_store),
             window=transaction_repository.load(),
+            authority=authority,
         )
     )
 
@@ -756,6 +759,7 @@ def _ledger_snapshot_findings(
                     provenance=ActionEvidenceProvenance.PERSISTED_STATE,
                 ),
             ),
+            authority=operation,
         ),
     ]
 
@@ -949,6 +953,7 @@ def collect_verification_gate_findings(
                 invoice_repository=invoice_repository,
                 transaction_repository=transaction_repository,
                 attachment_store=attachment_store,
+                authority=operation,
             ),
             operation=operation,
             work_profile=work_profile,

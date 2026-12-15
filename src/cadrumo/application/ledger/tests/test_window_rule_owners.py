@@ -10,6 +10,7 @@ from typing import Final
 import pytest
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
@@ -30,6 +31,14 @@ from ..staged_check import check_stored_row
 from ..staged_check_contracts import LedgerStagedCell, LedgerStagedRow, StageFieldName
 from ..staged_identity import TRANSACTION_IDENTITY_FIELDS
 from .preflight_test_support import BUCKET_ID, Q2_2026, preflight_transaction, raw_transaction
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -145,7 +154,9 @@ def test_the_settling_direction_is_the_only_one_reconciliation_suggests(
     }
 
     suggested = suggest_reconciliations(
-        _invoices(_invoice(kind, Decimal("121.00"))), TransactionCatalogue.from_transactions(tuple(rows.values()))
+        _invoices(_invoice(kind, Decimal("121.00"))),
+        TransactionCatalogue.from_transactions(tuple(rows.values())),
+        authority=_pinned_operation(),
     )
 
     assert [suggestion.transaction_id for suggestion in suggested] == [rows[direction].transaction_id]
@@ -166,7 +177,9 @@ def test_the_match_tolerance_is_where_reconciliation_stops_suggesting(distance: 
     )
 
     answer = suggest_reconciliations(
-        _invoices(_invoice(InvoiceKind.RECEIVED, Decimal("121.00"))), TransactionCatalogue.from_transactions((row,))
+        _invoices(_invoice(InvoiceKind.RECEIVED, Decimal("121.00"))),
+        TransactionCatalogue.from_transactions((row,)),
+        authority=_pinned_operation(),
     )
 
     assert bool(answer) is suggested
@@ -234,12 +247,15 @@ def test_a_derivable_reason_is_one_the_derivation_answers(operation: PinnedAutho
         iva_rate=None,
         iva_amount=None,
     )
-    found = {LedgerPreflightIssueReason(reason.value) for reason in iva_ledger_missing_fact_reasons(missing)}
+    found = {
+        LedgerPreflightIssueReason(reason.value)
+        for reason in iva_ledger_missing_fact_reasons(missing, operation=operation)
+    }
     assert found == IVA_DERIVABLE_REASONS
     filled = Transaction.model_validate(
         missing.model_dump() | {"iva_rate": rate, "taxable_base": base, "iva_amount": amount}
     )
-    assert not iva_ledger_missing_fact_reasons(filled)
+    assert not iva_ledger_missing_fact_reasons(filled, operation=operation)
     assert {READINESS_REASON_FIELDS[reason] for reason in IVA_DERIVABLE_REASONS} == {
         "taxable_base",
         "iva_amount",

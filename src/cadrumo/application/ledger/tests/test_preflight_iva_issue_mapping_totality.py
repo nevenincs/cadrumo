@@ -31,6 +31,7 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 
 from ....core.aggregation import BindingSourceKind
 from ....core.operator_action_enums import OperatorActionAxis
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.iva_category_catalogue import resolve_iva_category_catalogue
 from ....domain.iva.schema import EUMemberState, IvaCategory
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
@@ -43,6 +44,14 @@ from ...aggregation.iva_ledger_classification import (
     iva_ledger_missing_fact_reasons,
     validate_iva_ledger_counterparty_category,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 #: The defining module itself, for the attribute scoping below. Named through
 #: `import_module` rather than `from .. import`: the ledger package facade is
@@ -160,6 +169,7 @@ def _observed_missing_fact_reasons() -> frozenset[IvaLedgerAggregationIssueReaso
                 iva_rate=None,
                 iva_amount=None,
             ),
+            operation=_pinned_operation(),
         ),
     )
 

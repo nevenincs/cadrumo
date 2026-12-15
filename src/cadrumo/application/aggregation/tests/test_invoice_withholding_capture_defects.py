@@ -18,6 +18,8 @@ from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFac
 
 from ....core.config import override_settings
 from ....core.errors.error_codes import build_error_envelope
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.invoices.enums import IvaRate, PaymentStatus, iva_rate_percentage
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind, IvaCategory
@@ -35,6 +37,14 @@ from ..withholding_recognition import (
     WithholdingRecipientTaxStatus,
 )
 from .withholding_filer_profile_support import quarterly_filer_cadence
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -111,6 +121,7 @@ def _capture_refusal(invoice: Invoice) -> InvoiceWithholdingDefectsError:
             request=_request(invoice),
             applicable_year=2025,
             cadence=quarterly_filer_cadence(2025),
+            authority=_pinned_operation(),
         )
     return exc_info.value
 
@@ -130,7 +141,7 @@ def test_an_invoice_with_two_defects_is_refused_with_both(operation: GovernedFac
         InvoiceRetencionProjectionDefect.NON_RESIDENT_SUPPLIER,
     )
     assert refusal.defects == expected
-    assert refusal.defects == invoice_retencion_liability_defects(invoice)
+    assert refusal.defects == invoice_retencion_liability_defects(invoice, authority=operation)
     assert refusal.refusal_code == "no_retencion_declared,non_resident_supplier"
     assert envelope.code == "REFUSED_INVOICE_WITHHOLDING_DEFECTS"
     assert envelope.category == "REFUSED"
@@ -154,7 +165,7 @@ def test_a_single_defect_refuses_with_the_code_it_always_carried(operation: Gove
 def test_a_clean_invoice_still_captures_the_projected_liability(operation: GovernedFactSource) -> None:
     """A routable invoice yields a capture command bounded by its declared euro figures."""
     invoice = _invoice(authority=operation)
-    assert invoice_retencion_liability_defects(invoice) == ()
+    assert invoice_retencion_liability_defects(invoice, authority=operation) == ()
 
     capture = build_invoice_withholding_capture(
         invoice,
@@ -162,6 +173,7 @@ def test_a_clean_invoice_still_captures_the_projected_liability(operation: Gover
         request=_request(invoice),
         applicable_year=2025,
         cadence=quarterly_filer_cadence(2025),
+        authority=operation,
     )
 
     snapshot = capture.command.liability_snapshot

@@ -263,6 +263,7 @@ def test_a_correction_keeps_the_invoice_id_and_its_transaction_links(
                 notes="Razon social corregida.",
             ),
             ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation),
+            authority=operation,
         )
         restored = InvoiceCatalogueRepository(objects=profile.repository).load().get(original.invoice_id)
 
@@ -292,6 +293,7 @@ def test_explicit_clear_removes_optional_payment_id_but_omission_preserves_other
             invoice_id=original.invoice_id,
             patch=CatalogueInvoicePatch(payment_id=None),
             ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation),
+            authority=operation,
         )
         restored = repo.load().get(original.invoice_id)
 
@@ -315,6 +317,7 @@ def test_explicit_clear_of_required_counterparty_refuses_before_mutation(
                 invoice_id=original.invoice_id,
                 patch=CatalogueInvoicePatch(counterparty_name=None),
                 ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation),
+                authority=operation,
             )
 
         assert repo.load().get(original.invoice_id) == original
@@ -339,6 +342,7 @@ def test_a_correction_that_breaks_an_invariant_refuses(tmp_path: Path, operation
                 invoice_id=original.invoice_id,
                 patch=CatalogueInvoicePatch(retention_amount=Decimal("500.00")),
                 ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation),
+                authority=operation,
             )
 
 
@@ -359,6 +363,7 @@ def test_an_empty_correction_refuses(tmp_path: Path, operation: GovernedFactSour
                 invoice_id=original.invoice_id,
                 patch=CatalogueInvoicePatch(),
                 ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation),
+                authority=operation,
             )
         assert exc.value.translated_message == "application.invoices.lifecycle.errors.empty_invoice_patch"
 
@@ -423,6 +428,7 @@ def test_no_lifecycle_refusal_carries_an_authored_sentence(tmp_path: Path, opera
                 invoice_id=linked_invoice.invoice_id,
                 patch=CatalogueInvoicePatch(),
                 ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation),
+                authority=operation,
             )
         raised.append(empty_patch.value)
 

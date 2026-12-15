@@ -25,6 +25,7 @@ from decimal import Decimal
 import pytest
 
 from .....core.aggregation import BindingSourceKind
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ..authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ..errors import RegistryValidationError
 from ..facts.payloads import MappingFactEntry, MappingFactPayload
@@ -40,6 +41,14 @@ from ..snapshot_globals import SupportedFilingYearsCatalogue
 from .authored_editions import authored_revisions, revision_last_exercise
 from .m347_fixture import resolve_m347_counterparty_annual_threshold
 from .published_authority import published_revision
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
@@ -105,12 +114,16 @@ def _declare(
     effective_date: date = _FILING_NEWEST,
 ) -> _Declared:
     revision = published_revision("347", revision_id)
-    row_values = resolve_invoice_binding_row_values(revision, observations, effective_date=effective_date)
+    row_values = resolve_invoice_binding_row_values(
+        revision, observations, effective_date=effective_date, authority=_pinned_operation()
+    )
     rows_by_index: dict[int, dict[str, object]] = {}
     for (binding_id, row_index), value in row_values.items():
         rows_by_index.setdefault(row_index, {})[str(binding_id)] = value
     rows = frozenset((str(row[_NIF_BINDING]), str(row[_CLAVE_BINDING])) for row in rows_by_index.values())
-    summary = resolve_invoice_binding_values(revision, observations, effective_date=effective_date)
+    summary = resolve_invoice_binding_values(
+        revision, observations, effective_date=effective_date, authority=_pinned_operation()
+    )
     return _Declared(rows=rows, count=summary[_COUNT_BINDING], total=summary[_TOTAL_BINDING])
 
 

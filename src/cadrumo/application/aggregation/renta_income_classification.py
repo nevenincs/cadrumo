@@ -11,6 +11,7 @@ from decimal import Decimal
 
 from ...core.aggregation import LedgerIncomeGrounding
 from ...core.casilla_id import CasillaId
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
 from ...domain.iva.schema import InvoiceKind
@@ -52,6 +53,7 @@ def classify_income_transaction(
     activity_category_matcher: Callable[[Transaction], bool],
     employment_category_matcher: Callable[[Transaction], bool],
     criteria: ImputationCriteria | None = None,
+    authority: GovernedFactSource,
 ) -> RentaIncomeObservation | RentaIncomeLedgerAggregationIssue | None:
     """Filter one ledger transaction against the selected income pipeline.
 
@@ -99,6 +101,7 @@ def classify_income_transaction(
             cumulative_start=cumulative_start,
             cumulative_end=cumulative_end,
             criteria=criteria,
+            authority=authority,
         )
     )
     if filing_date_or_issue is None or isinstance(filing_date_or_issue, RentaIncomeLedgerAggregationIssue):
@@ -114,6 +117,7 @@ def classify_income_transaction(
         filing_date=filing_date,
         target_casilla_id=target_casilla_id,
         receipts_by_invoice=receipts_by_invoice,
+        authority=authority,
     )
 
 
@@ -204,7 +208,12 @@ def _income_filing_date_or_issue(
 
 
 def _receipt_unresolved(
-    transaction: Transaction, invoice: Invoice | None, accrual: date | None, criteria: ImputationCriteria
+    transaction: Transaction,
+    invoice: Invoice | None,
+    accrual: date | None,
+    criteria: ImputationCriteria,
+    *,
+    authority: GovernedFactSource,
 ) -> ImputationUnresolved | None:
     """Return the reading a receipt cannot have under the dated election, or ``None`` when it has one."""
     # A capital subsidy follows its asset's amortization under either criterion, and no
@@ -214,13 +223,14 @@ def _receipt_unresolved(
     if invoice is None or accrual is None or criteria.usable(accrual.year) is not ActivityImputationCriterion.DEVENGO:
         return None
     # Under accrual a correction reduces the year's income, so money coming in on one has no reading.
-    if is_rectificativa(invoice):
+    if is_rectificativa(invoice, authority=authority):
         return ImputationUnresolved.RECTIFICATIVA_WITH_RECEIPT
     # A shared receipt of an invoice whose figures cannot be shared out, or a lone receipt
     # above the invoice, stands for nothing known: cash past the invoice is not its income.
     if (
-        len(invoice.linked_transaction_ids) != 1 or renta_income_evidence.receipt_overpays_invoice(invoice, transaction)
-    ) and renta_income_evidence.part_payment_share(invoice, transaction) is None:
+        len(invoice.linked_transaction_ids) != 1
+        or renta_income_evidence.receipt_overpays_invoice(invoice, transaction, authority=authority)
+    ) and renta_income_evidence.part_payment_share(invoice, transaction, authority=authority) is None:
         return ImputationUnresolved.ACCRUAL_UNKNOWN
     return None
 
@@ -232,6 +242,7 @@ def _imputed_income_date_or_issue(
     cumulative_start: date,
     cumulative_end: date,
     criteria: ImputationCriteria,
+    authority: GovernedFactSource,
 ) -> date | RentaIncomeLedgerAggregationIssue | None:
     """Place one receipt by the dated election; a row this window has no claim on returns ``None``."""
     cash = transaction.raw.value_date or transaction.raw.booked_date
@@ -243,8 +254,8 @@ def _imputed_income_date_or_issue(
         on is not None and cumulative_start <= on <= cumulative_end
         for on in (cash, accrual, transaction.accrual_date, entry)
     )
-    imputed = _receipt_unresolved(transaction, invoice, accrual, criteria) or impute_ledger_row(
-        transaction, invoice, kind=InvoiceKind.ISSUED, criteria=criteria
+    imputed = _receipt_unresolved(transaction, invoice, accrual, criteria, authority=authority) or impute_ledger_row(
+        transaction, invoice, kind=InvoiceKind.ISSUED, criteria=criteria, authority=authority
     )
     if isinstance(imputed, ImputationUnresolved):
         if not in_window:
@@ -267,6 +278,7 @@ def _income_observation(
     filing_date: date,
     target_casilla_id: CasillaId,
     receipts_by_invoice: Mapping[str, Sequence[Transaction]] | None = None,
+    authority: GovernedFactSource,
 ) -> RentaIncomeObservation:
     """Enrich an eligible income row with invoice evidence and withholding."""
     transaction_id = transaction.transaction_id
@@ -278,6 +290,7 @@ def _income_observation(
         bucket_id=bucket_id,
         transaction=transaction,
         receipts_by_invoice=receipts_by_invoice,
+        authority=authority,
     )
 
     # The linked invoice's own base takes precedence over the transaction's tax
@@ -298,7 +311,7 @@ def _income_observation(
     # retención derived from the undivided base stayed whole.
     taxable_base_amount: Decimal | None = None if declared_base is None else declared_base * proportion
 
-    withheld = renta_income_evidence.income_withheld_amount(transaction, evidence=evidence)
+    withheld = renta_income_evidence.income_withheld_amount(transaction, evidence=evidence, authority=authority)
 
     return RentaIncomeObservation(
         transaction_id=transaction_id,

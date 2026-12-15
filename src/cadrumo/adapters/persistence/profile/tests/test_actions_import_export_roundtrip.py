@@ -16,11 +16,21 @@ from cadrumo.application.ledger.actions_export import export_ledger_transactions
 from cadrumo.application.ledger.models import LedgerExportCommand, LedgerSourceImportCommand
 from cadrumo.domain.transactions.enums import TransactionDirection
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from .ledger_action_persistence_support import (
     BUCKET_ID,
     import_ledger_source,
     repositories,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -47,6 +57,7 @@ def test_import_ledger_source_honors_explicit_direction_column_on_positive_amoun
         LedgerExportCommand(bucket_id=BUCKET_ID, export_format=ExportSerializationFormat.CSV),
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
+        operation=_pinned_operation(),
     )
 
     assert imported.imported == 1

@@ -18,11 +18,21 @@ from cadrumo.domain.iva.schema import IvaCategory
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import (
     BUCKET_ID,
     repositories,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -77,6 +87,7 @@ def test_export_ledger_transactions_serializes_active_bucket_rows_and_emits_even
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
         occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
+        operation=_pinned_operation(),
     )
 
     parsed = tuple(csv.DictReader(StringIO(result.payload.decode("utf-8-sig")), delimiter=";"))
@@ -133,6 +144,7 @@ def test_export_ledger_transactions_serializes_iva_category_and_counterparty_cou
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
         occurred_at=datetime(2026, 5, 6, 10, 0, tzinfo=UTC),
+        operation=_pinned_operation(),
     )
     text = exported.payload.decode("utf-8-sig")
     reader = csv.DictReader(StringIO(text), delimiter=";")

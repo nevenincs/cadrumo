@@ -309,7 +309,7 @@ def resolve_retenciones_aggregation_binding_values(
     revision: ModeloRevision,
     aggregation: _RetencionesAggregationProtocol,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> dict[BindingId, Decimal]:
     """Materialise scalar ``retenciones_aggregation`` bindings on a :class:`ModeloRevision`.
 
@@ -334,6 +334,7 @@ def resolve_retenciones_aggregation_binding_row_values(
     *,
     parties: Iterable[DeclaredWithholdingParty] = (),
     party_name_refusals: PartyNameRefusals | None = None,
+    authority: GovernedFactSource,
 ) -> dict[tuple[BindingId, int], Decimal | str | int | bool]:
     """Materialise the selected Modelo 180 type-2 record fields by stable row index.
 
@@ -354,7 +355,7 @@ def resolve_retenciones_aggregation_binding_row_values(
     row_bindings = _retenciones_type2_row_bindings(revision)
     if not row_bindings:
         return {}
-    _require_modelo_180_row_bindings(aggregation.modelo)
+    _require_modelo_180_row_bindings(aggregation.modelo, authority=authority)
     resolved: dict[tuple[BindingId, int], Decimal | str | int | bool] = {}
     party_references: RowValues = {}
     for binding, selector in row_bindings:
@@ -389,8 +390,8 @@ def _retenciones_type2_row_bindings(
     ]
 
 
-def _require_modelo_180_row_bindings(modelo: str) -> None:
-    if modelo != form_for_role("withholding.lease_annual"):
+def _require_modelo_180_row_bindings(modelo: str, *, authority: GovernedFactSource) -> None:
+    if modelo != form_for_role("withholding.lease_annual", authority=authority):
         raise RegistryValidationError("retenciones type-2 row bindings are only supported for Modelo 180")
 
 
@@ -465,7 +466,7 @@ def _retenciones_selector_value(
     selector: RetencionesAggregationProvider,
     aggregation: _RetencionesAggregationProtocol,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Decimal:
     if not selector.schemes:
         return _unfiltered_retenciones_value(selector.fact, aggregation)

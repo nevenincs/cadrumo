@@ -210,7 +210,7 @@ def listed_movement_withholding(
         invoices,
         movements,
         bucket_id=bucket_id,
-        operation=ports.operation,
+        authority=ports.operation,
     )
     return {transaction_id: rows for transaction_id, rows in found.items() if transaction_id in listed}
 

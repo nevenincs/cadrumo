@@ -25,7 +25,7 @@ from cadrumo.core.aggregation import BindingSourceKind, ThirdPartyDeclarationRol
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.fixed_width_codec import render_fixed_width_export_field
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from cadrumo.domain.calculations.registry.invoice_bindings import (
     InvoiceObservation,
     resolve_invoice_binding_row_values,
@@ -45,6 +45,14 @@ from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFac
 
 from ..compiler.authority import compiled_bundled_authority
 from ..compiler.validate_revision_rules import validate_informative_class_invariant
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("governed_fact_scope")]
 
@@ -124,7 +132,9 @@ _PARTIES = (
 
 
 def _rows(revision: ModeloRevision) -> dict[str, dict[str, object]]:
-    values = resolve_invoice_binding_row_values(revision, _PARTIES, effective_date=date(_LATER_FIRST, 12, 31))
+    values = resolve_invoice_binding_row_values(
+        revision, _PARTIES, effective_date=date(_LATER_FIRST, 12, 31), authority=_pinned_operation()
+    )
     by_index: dict[int, dict[str, object]] = {}
     for (binding_id, row_index), value in values.items():
         by_index.setdefault(row_index, {})[str(binding_id)] = value
@@ -158,7 +168,10 @@ def test_declarado_rows_identify_residents_by_nif_and_non_residents_by_country_a
 def test_a_malformed_community_identifier_is_declared_by_country_alone() -> None:
     revision = _revision(_LATER_ID)
     values = resolve_invoice_binding_row_values(
-        revision, (_observation("DE12", "DE", "KUNDE GMBH"),), effective_date=date(_LATER_FIRST, 12, 31)
+        revision,
+        (_observation("DE12", "DE", "KUNDE GMBH"),),
+        effective_date=date(_LATER_FIRST, 12, 31),
+        authority=_pinned_operation(),
     )
     row = {str(binding_id): value for (binding_id, _index), value in values.items()}
 
@@ -188,7 +201,9 @@ def test_provincia_export_reads_each_declared_row_binding(revision_id: str, year
     observations = tuple(
         observation.model_copy(update={"transaction_date": date(year, 5, 12)}) for observation in _PARTIES
     )
-    values = resolve_invoice_binding_row_values(revision, observations, effective_date=date(year, 12, 31))
+    values = resolve_invoice_binding_row_values(
+        revision, observations, effective_date=date(year, 12, 31), authority=_pinned_operation()
+    )
     foreign_provinces = [value for (binding_id, _index), value in values.items() if str(binding_id) == _PROVINCIA]
     assert foreign_provinces.count("99") == 2
     assert all(render_fixed_width_export_field(field, value) == "99" for value in foreign_provinces if value == "99")

@@ -19,7 +19,8 @@ from uuid import UUID
 import pytest
 from pydantic import ValidationError
 
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.currency.models import EurRateLookup
 from ....domain.currency.service import OPERATOR_DECLARED_RATE_SOURCE
@@ -39,6 +40,14 @@ from ..catalogue_lifecycle_ports import CatalogueLifecyclePorts
 from ..catalogue_reads_ports import InvoiceCatalogueReadPorts
 from ..catalogue_update_operation import InvoiceUpdatePatch, InvoiceUpdateRequest
 from .catalogue_creation_fakes import in_memory_catalogue_creation_ports
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -181,6 +190,7 @@ def test_a_correction_declaring_the_rate_repairs_an_unconverted_invoice_for_the_
         invoice_id=stored.invoice_id,
         patch=wire.patch.to_patch(),
         ports=_lifecycle_ports(ports),
+        authority=_pinned_operation(),
     ).invoice
 
     assert stored.euro_value_pending, "the stored invoice starts outside every euro total"
@@ -213,6 +223,7 @@ def test_a_correction_stating_the_devengo_and_the_rate_together_stamps_the_corre
         invoice_id=stored.invoice_id,
         patch=CatalogueInvoicePatch(operation_date=corrected_devengo, declared_fx_rate=_DECLARED_RATE),
         ports=_lifecycle_ports(ports),
+        authority=_pinned_operation(),
     ).invoice
 
     assert corrected.operation_date == corrected_devengo
@@ -235,6 +246,7 @@ def test_a_correction_declaring_only_the_rate_keeps_the_stored_devengo_date() ->
         invoice_id=stored.invoice_id,
         patch=CatalogueInvoicePatch(declared_fx_rate=_DECLARED_RATE),
         ports=_lifecycle_ports(ports),
+        authority=_pinned_operation(),
     ).invoice
 
     assert corrected.fx_rate_date == devengo
@@ -254,6 +266,7 @@ def test_a_correction_declaring_a_rate_on_a_euro_invoice_is_refused_and_writes_n
             invoice_id=stored.invoice_id,
             patch=CatalogueInvoicePatch(declared_fx_rate=_DECLARED_RATE),
             ports=_lifecycle_ports(ports),
+            authority=_pinned_operation(),
         )
 
     assert refused.value.translated_message == _EURO_REFUSAL
@@ -272,6 +285,7 @@ def test_a_correction_declaring_a_rate_not_above_zero_is_refused_and_writes_noth
             invoice_id=stored.invoice_id,
             patch=CatalogueInvoicePatch(declared_fx_rate=declared),
             ports=_lifecycle_ports(ports),
+            authority=_pinned_operation(),
         )
 
     assert refused.value.translated_message == _NOT_POSITIVE_REFUSAL

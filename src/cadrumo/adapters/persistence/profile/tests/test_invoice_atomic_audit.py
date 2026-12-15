@@ -64,6 +64,7 @@ def test_create_and_update_reopen_with_their_durable_audit_events(
             ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation),
             occurred_at=_OCCURRED_AT,
             actor="operator",
+            authority=operation,
         )
 
         reloaded_invoice = InvoiceCatalogueRepository(objects=profile.repository).load().get(invoice.invoice_id)

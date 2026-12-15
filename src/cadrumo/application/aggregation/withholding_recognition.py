@@ -16,6 +16,7 @@ from ...core.errors.hierarchy import CadrumoError
 from ...core.filing_year import FourDigitYear
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.calculations.registry.form_codes import resolve_form_codes
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 
 class WithholdingRecognitionRule(StrEnum):
@@ -112,6 +113,7 @@ def derive_withholding_recognition(
     evidence: WithholdingRecognitionEvidence,
     *,
     modelo: str | None = None,
+    authority: GovernedFactSource,
 ) -> WithholdingRecognition:
     """Derive recognition from grounded evidence or refuse before mutation.
 
@@ -169,7 +171,9 @@ def derive_withholding_recognition(
             raise WithholdingRecognitionError("unsupported_operation_kind")
         event = _require_event(evidence.formalization, "missing_formalization_evidence")
         _reject_event(evidence.exigibility, "conflicting_exigibility_evidence")
-        if modelo in resolve_form_codes("withholding-modelo-routing").codes("formalization.refused.modelos"):
+        if modelo in resolve_form_codes("withholding-modelo-routing", authority=authority).codes(
+            "formalization.refused.modelos"
+        ):
             raise WithholdingRecognitionError("unsupported_formalization_projection")
         return WithholdingRecognition(
             rule=WithholdingRecognitionRule.FORMALIZATION,

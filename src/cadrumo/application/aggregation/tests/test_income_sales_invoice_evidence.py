@@ -30,6 +30,8 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 from ....core.aggregation import LedgerIncomeGrounding, LedgerWithholdingDerivation
 from ....core.casilla_id import validated_casilla_id
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import IvaRate, PaymentStatus, iva_rate_percentage
@@ -54,6 +56,14 @@ from .renta_income_aggregation_support import (
     m130_activity_category_matcher,
     m130_employment_category_matcher,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 _YEAR = filing_year_envelope().horizon
 
@@ -183,6 +193,7 @@ def test_a_linked_sales_invoice_puts_casilla_01_on_the_base_not_the_cash(operati
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=operation,
     )
 
     assert aggregation.issues == ()
@@ -205,6 +216,7 @@ def test_the_declared_retencion_is_preferred_over_the_inference(operation: Gover
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=operation,
     ).observations[0]
 
     assert observation.withheld_amount == Decimal("150.00")
@@ -213,9 +225,10 @@ def test_the_declared_retencion_is_preferred_over_the_inference(operation: Gover
         invoices=invoices,
         bucket_id=_BUCKET,
         transaction=transaction,
+        authority=operation,
     )
     assert refusal is None
-    assert income_withheld_amount(transaction, evidence=evidence).derivation is (
+    assert income_withheld_amount(transaction, evidence=evidence, authority=operation).derivation is (
         LedgerWithholdingDerivation.DECLARED_ON_LINKED_INVOICE
     )
 
@@ -250,6 +263,7 @@ def test_a_declared_retencion_is_never_screened_by_the_rate_advisory(operation: 
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=operation,
     ).observations
 
     assert observations[0].withheld_amount == Decimal("123.45")
@@ -258,9 +272,10 @@ def test_a_declared_retencion_is_never_screened_by_the_rate_advisory(operation: 
         invoices=invoices,
         bucket_id=_BUCKET,
         transaction=transaction,
+        authority=operation,
     )
     assert refusal is None
-    assert income_withheld_amount(transaction, evidence=evidence).derivation is (
+    assert income_withheld_amount(transaction, evidence=evidence, authority=operation).derivation is (
         LedgerWithholdingDerivation.DECLARED_ON_LINKED_INVOICE
     )
     assert observations[0].taxable_base_amount == Decimal("1000.00")
@@ -290,6 +305,7 @@ def test_the_annual_m100_path_grounds_identically_to_the_quarterly_one(operation
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=operation,
     )
     annual = aggregate_renta_m100_income_ledger(
         transactions,
@@ -300,6 +316,7 @@ def test_the_annual_m100_path_grounds_identically_to_the_quarterly_one(operation
         target_casilla_id=_M100_ACTIVIDAD_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=operation,
     )
 
     assert quarterly.casilla_aggregation.casilla_values["01"] == Decimal("1000.00")
@@ -322,6 +339,7 @@ def test_an_unlinked_row_is_untouched_by_the_evidence_path() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=_pinned_operation(),
     )
 
     assert aggregation.casilla_aggregation.casilla_values["01"] == Decimal("1060.00")
@@ -347,6 +365,7 @@ def test_a_credit_matching_the_gross_rather_than_the_net_is_refused(operation: G
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=operation,
     )
 
     assert aggregation.observations[0].sales_invoice_refusal is SalesInvoiceEvidenceRefusal.AMOUNT_MISMATCH
@@ -366,6 +385,7 @@ def test_an_invoice_without_retencion_is_matched_on_its_gross(operation: Governe
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=operation,
     )
 
     assert aggregation.issues == ()
@@ -386,6 +406,7 @@ def test_a_received_invoice_is_refused_as_income_evidence(operation: GovernedFac
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=operation,
     )
 
     assert aggregation.observations[0].sales_invoice_refusal is SalesInvoiceEvidenceRefusal.UNSUPPORTED_KIND
@@ -405,6 +426,7 @@ def test_an_invoice_from_another_bucket_is_refused(operation: GovernedFactSource
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=operation,
     )
 
     assert aggregation.observations[0].sales_invoice_refusal is SalesInvoiceEvidenceRefusal.BUCKET_MISMATCH
@@ -436,6 +458,7 @@ def test_a_link_held_on_the_movement_alone_still_pairs_the_receipt(operation: Go
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=operation,
     )
 
     assert aggregation.observations[0].sales_invoice_refusal is None
@@ -461,6 +484,7 @@ def test_an_invoice_spanning_several_transactions_is_refused(operation: Governed
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=operation,
     )
 
     assert aggregation.observations[0].sales_invoice_refusal is (
@@ -480,6 +504,7 @@ def test_each_guard_reports_its_own_reason(operation: GovernedFactSource) -> Non
             target_casilla_id=M130_INGRESOS_CASILLA,
             activity_category_matcher=_is_activity_income,
             employment_category_matcher=_is_employment_income,
+            authority=operation,
         )
         .observations[0]
         .sales_invoice_refusal,
@@ -491,6 +516,7 @@ def test_each_guard_reports_its_own_reason(operation: GovernedFactSource) -> Non
             target_casilla_id=M130_INGRESOS_CASILLA,
             activity_category_matcher=_is_activity_income,
             employment_category_matcher=_is_employment_income,
+            authority=operation,
         )
         .observations[0]
         .sales_invoice_refusal,
@@ -502,6 +528,7 @@ def test_each_guard_reports_its_own_reason(operation: GovernedFactSource) -> Non
             target_casilla_id=M130_INGRESOS_CASILLA,
             activity_category_matcher=_is_activity_income,
             employment_category_matcher=_is_employment_income,
+            authority=operation,
         )
         .observations[0]
         .sales_invoice_refusal,
@@ -538,6 +565,7 @@ def test_an_instalment_paid_invoice_still_declares_its_cash(operation: GovernedF
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=operation,
     )
 
     assert aggregation.casilla_aggregation.casilla_values["01"] == Decimal("1060.00")
@@ -572,6 +600,7 @@ def test_no_evidence_guard_ever_removes_income_from_the_aggregation(operation: G
             target_casilla_id=M130_INGRESOS_CASILLA,
             activity_category_matcher=_is_activity_income,
             employment_category_matcher=_is_employment_income,
+            authority=operation,
         )
         assert len(aggregation.observations) == 1, "an evidence guard excluded a declarable income row"
         assert aggregation.issues == ()
@@ -599,6 +628,7 @@ def test_an_uncategorised_invoice_grounds_its_irpf_base_and_retencion(operation:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=operation,
     )
 
     (observation,) = result.observations
@@ -627,6 +657,7 @@ def test_a_category_that_contradicts_its_cuota_is_still_refused(operation: Gover
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=operation,
     )
 
     (observation,) = result.observations
@@ -652,6 +683,7 @@ def test_a_categorised_invoice_still_grounds_on_its_base(operation: GovernedFact
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=operation,
     )
 
     (observation,) = result.observations

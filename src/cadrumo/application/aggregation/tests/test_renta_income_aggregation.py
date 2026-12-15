@@ -8,6 +8,8 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -27,6 +29,14 @@ from .renta_income_aggregation_support import (
     m130_employment_category_matcher,
     raw_transaction,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -55,6 +65,7 @@ def test_q1_window_includes_jan_mar_transactions() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=_pinned_operation(),
     )
 
     observation_ids = {o.transaction_id for o in result.observations}
@@ -84,6 +95,7 @@ def test_q2_window_accumulates_jan_through_jun() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=_pinned_operation(),
     )
 
     observation_ids = {o.transaction_id for o in result.observations}
@@ -113,6 +125,7 @@ def test_mixed_classification_applies_business_pct() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=_pinned_operation(),
     )
 
     assert len(result.observations) == 1
@@ -136,6 +149,7 @@ def test_personal_transaction_excluded_with_reason() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=_pinned_operation(),
     )
 
     assert result.observations == ()
@@ -155,6 +169,7 @@ def test_non_eur_transaction_excluded_with_reason() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=_pinned_operation(),
     )
 
     assert result.observations == ()
@@ -204,6 +219,7 @@ def test_outgoing_business_expense_is_skipped_silently_by_income_pipeline() -> N
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=_pinned_operation(),
     )
 
     # No income observation and — critically — no issue/advisory: the income
@@ -242,6 +258,7 @@ def test_outgoing_personal_transaction_is_skipped_silently_by_income_pipeline() 
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=_pinned_operation(),
     )
 
     assert result.observations == ()
@@ -265,6 +282,7 @@ def test_inactive_transaction_skipped_silently() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=_pinned_operation(),
     )
 
     assert result.observations == ()
@@ -284,6 +302,7 @@ def test_non_quarterly_period_raises() -> None:
             target_casilla_id=M130_INGRESOS_CASILLA,
             activity_category_matcher=_is_activity_income,
             employment_category_matcher=_is_employment_income,
+            authority=_pinned_operation(),
         )
 
 
@@ -312,6 +331,7 @@ def test_partitioned_aggregation_emits_casilla_01_sum() -> None:
             invoices=InvoiceCatalogue(),
             transactions=catalogue,
         ),
+        authority=_pinned_operation(),
     )
 
     # q2_only is outside Q1 window so it produces one compact summary entry.
@@ -338,6 +358,7 @@ def test_partitioned_aggregation_emits_casilla_01_sum() -> None:
             invoices=InvoiceCatalogue(),
             transactions=catalogue,
         ),
+        authority=_pinned_operation(),
     )
 
     # Q2 is cumulative YTD: Jan-Jun, so all three transactions qualify
@@ -379,6 +400,7 @@ def test_partitioned_aggregation_summarizes_previously_silent_out_of_window_rows
             invoices=InvoiceCatalogue(),
             transactions=catalogue,
         ),
+        authority=_pinned_operation(),
     )
 
     assert {o.transaction_id for o in result.observations} == {in_window.transaction_id}
@@ -417,6 +439,7 @@ def test_partitioned_aggregation_matches_full_scan() -> None:
             invoices=InvoiceCatalogue(),
             transactions=catalogue,
         ),
+        authority=_pinned_operation(),
     )
     full_scan = aggregate_renta_income_ledger(
         catalogue,
@@ -426,6 +449,7 @@ def test_partitioned_aggregation_matches_full_scan() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=_pinned_operation(),
     )
 
     # Declared-value invariance: observations and casilla aggregation identical
@@ -464,6 +488,7 @@ def test_casilla_01_target_matches_expected_binding_contract() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=_pinned_operation(),
     )
 
     assert all(o.target_casilla_id == M130_INGRESOS_CASILLA for o in result.observations)
@@ -482,6 +507,7 @@ def test_income_observation_rejects_legacy_target_casilla_key() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=_pinned_operation(),
     )
     payload = result.observations[0].model_dump()
     payload["target_casilla"] = payload.pop("target_casilla_id")

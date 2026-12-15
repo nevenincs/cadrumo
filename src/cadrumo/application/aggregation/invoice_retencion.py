@@ -61,6 +61,7 @@ from ...core.i18n.render import tr as render_tr
 from ...core.identity.hex_ids import InvoiceId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import ActionEvidenceProvenance, NoRecoveryOutcome
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.withholding_bindings import WithholdingObservation
 from ...domain.iva.components import category_components, registry_retencion_role_token, retencion_role_of_kind
 from ..operator_actions.models import PreconditionVerdict
@@ -283,8 +284,10 @@ def _validate_invoice_capture_coordinates(
 
 def _invoice_withholding_liability(
     invoice: Invoice,
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[Decimal, Decimal, Decimal, str]:
-    defects = invoice_retencion_liability_defects(invoice)
+    defects = invoice_retencion_liability_defects(invoice, authority=authority)
     if defects:
         raise InvoiceWithholdingDefectsError(defects)
     base = invoice.base_total_eur
@@ -337,6 +340,7 @@ def build_invoice_withholding_capture(
     request: InvoiceWithholdingEvidenceRequest,
     applicable_year: int,
     cadence: WithholdingFilerCadence,
+    authority: GovernedFactSource,
 ) -> InvoiceWithholdingCapture:
     """Derive one producer command from the current canonical invoice revision.
 
@@ -355,7 +359,7 @@ def build_invoice_withholding_capture(
         applicable_year=applicable_year,
         cadence=cadence,
     )
-    base, withholding, settlement, perceptor_nif = _invoice_withholding_liability(invoice)
+    base, withholding, settlement, perceptor_nif = _invoice_withholding_liability(invoice, authority=authority)
     evidence = _invoice_capture_recognition_evidence(request, applicable_year=applicable_year)
     # The catalogue revision proves this invoice was read consistently from the
     # encrypted singleton.  It is deliberately not the source revision: that
@@ -401,7 +405,7 @@ def build_invoice_withholding_capture(
         modelo_193_pending_payment=request.modelo_193_pending_payment,
     )
     modelo = _modelo_for_income(request.income_kind)
-    recognition = derive_withholding_recognition(evidence, modelo=modelo)
+    recognition = derive_withholding_recognition(evidence, modelo=modelo, authority=authority)
     return InvoiceWithholdingCapture(
         command=command,
         scope=WithholdingWindowScope(
@@ -423,7 +427,9 @@ def _modelo_for_income(income_kind: WithholdingIncomeKind) -> str:
     return modelo
 
 
-def invoice_retencion_liability_defects(invoice: Invoice) -> tuple[InvoiceRetencionProjectionDefect, ...]:
+def invoice_retencion_liability_defects(
+    invoice: Invoice, *, authority: GovernedFactSource
+) -> tuple[InvoiceRetencionProjectionDefect, ...]:
     """Return every reason the invoice carries no routable retenedor-liability retención.
 
     An empty tuple is the positive answer: this received invoice declares a
@@ -443,7 +449,7 @@ def invoice_retencion_liability_defects(invoice: Invoice) -> tuple[InvoiceRetenc
     a local ``kind is RECEIVED`` test would be a second, unvalidated copy of
     the same fact, free to drift from the table the rest of the engine reads.
     """
-    role_defect = _retencion_role_defect(invoice)
+    role_defect = _retencion_role_defect(invoice, authority=authority)
     defects: list[InvoiceRetencionProjectionDefect] = [] if role_defect is None else [role_defect]
     if invoice.retention_amount is None or invoice.retention_amount == Decimal("0"):
         defects.append(InvoiceRetencionProjectionDefect.NO_RETENCION_DECLARED)
@@ -456,19 +462,23 @@ def invoice_retencion_liability_defects(invoice: Invoice) -> tuple[InvoiceRetenc
     return tuple(defects)
 
 
-def _retencion_role_defect(invoice: Invoice) -> InvoiceRetencionProjectionDefect | None:
+def _retencion_role_defect(
+    invoice: Invoice, *, authority: GovernedFactSource
+) -> InvoiceRetencionProjectionDefect | None:
     """Judge whose money the retención is, on the invoice's devengo date."""
     # An undeclared category still has a kind, and every row of that kind that
     # admits a retención may agree on its role; only a disagreement is undeclared.
     devengo_date = invoice.operation_date or invoice.issued_at
     role = (
-        retencion_role_of_kind(invoice.kind, effective_date=devengo_date)
+        retencion_role_of_kind(invoice.kind, effective_date=devengo_date, authority=authority)
         if invoice.iva_category is None
-        else category_components(invoice.iva_category, invoice.kind, effective_date=devengo_date).retencion_role
+        else category_components(
+            invoice.iva_category, invoice.kind, effective_date=devengo_date, authority=authority
+        ).retencion_role
     )
     if role is None:
         return InvoiceRetencionProjectionDefect.IVA_TREATMENT_UNDECLARED
-    if role != registry_retencion_role_token("taxpayer_liability", effective_date=devengo_date):
+    if role != registry_retencion_role_token("taxpayer_liability", effective_date=devengo_date, authority=authority):
         return InvoiceRetencionProjectionDefect.NOT_A_RETENEDOR_LIABILITY
     return None
 

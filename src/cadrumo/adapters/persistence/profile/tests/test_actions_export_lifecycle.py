@@ -14,11 +14,21 @@ from cadrumo.application.ledger.models import LedgerExportCommand, ManualLedgerT
 from cadrumo.domain.transactions.enums import TransactionDirection
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import (
     BUCKET_ID,
     repositories,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -68,12 +78,14 @@ def test_export_ledger_transactions_excludes_inactive_rows_by_default(secure_obj
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
         occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
+        operation=_pinned_operation(),
     )
     with_inactive = export_ledger_transactions(
         LedgerExportCommand(bucket_id=BUCKET_ID, include_inactive=True),
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
         occurred_at=datetime(2026, 5, 5, 10, 1, tzinfo=UTC),
+        operation=_pinned_operation(),
     )
 
     assert tuple(row.transaction_id for row in active_only.rows) == (active.ref.transaction_id,)

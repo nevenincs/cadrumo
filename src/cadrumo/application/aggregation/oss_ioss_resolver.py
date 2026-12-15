@@ -17,6 +17,7 @@ from ...core.i18n.translatable import Translatable as tr
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.ledger_oss_bindings import (
     OssIossLedgerObservation,
@@ -152,19 +153,26 @@ def _period_close_rate(invoice: Invoice, *, line_index: int, last_day: date) -> 
     return lookup.rate
 
 
-def _rectificativas_naming(target: Invoice, catalogue: InvoiceCatalogue, projection_period: Period) -> list[Invoice]:
+def _rectificativas_naming(
+    target: Invoice, catalogue: InvoiceCatalogue, projection_period: Period, *, authority: GovernedFactSource
+) -> list[Invoice]:
     """Return the rectificativas issued by the period's end that name ``target``."""
     return [
         other
         for other in catalogue.values()
-        if is_rectificativa(other)
+        if is_rectificativa(other, authority=authority)
         and other.issued_at <= projection_period.end_date
-        and target in rectified_invoices(other, catalogue)
+        and target in rectified_invoices(other, catalogue, authority=authority)
     ]
 
 
 def _refuse_earlier_correction_it_cannot_state(
-    invoice: Invoice, target: Invoice, catalogue: InvoiceCatalogue, projection_period: Period
+    invoice: Invoice,
+    target: Invoice,
+    catalogue: InvoiceCatalogue,
+    projection_period: Period,
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse a correction of an earlier period with no sourced euro figure, or above what it names.
 
@@ -178,7 +186,7 @@ def _refuse_earlier_correction_it_cannot_state(
             tr("aggregation.oss_ioss.errors.correction_currency_unsourced"),
             context={**context, "currency": invoice.currency, "corrected_currency": target.currency},
         )
-    named = _rectificativas_naming(target, catalogue, projection_period)
+    named = _rectificativas_naming(target, catalogue, projection_period, authority=authority)
     base = sum((other.base_total for other in named), Decimal("0"))
     cuota = sum((other.iva_total for other in named), Decimal("0"))
     if base > target.base_total or cuota > target.iva_total:
@@ -202,7 +210,7 @@ def _corrected_invoice_devengo(
 ) -> tuple[date, Period | None]:
     """Return the devengo of the invoice a correction names and, when earlier, the period holding it."""
     context = {"invoice_id": invoice.invoice_id, "invoice_number": invoice.invoice_number}
-    candidates = rectified_invoices(invoice, catalogue)
+    candidates = rectified_invoices(invoice, catalogue, authority=operation)
     if len(candidates) > 1:
         raise AggregationValidationError(
             tr("aggregation.oss_ioss.errors.rectificativa_target_ambiguous"),
@@ -231,7 +239,7 @@ def _corrected_invoice_devengo(
             tr("aggregation.oss_ioss.errors.rectificativa_target_later"),
             context=context,
         )
-    _refuse_earlier_correction_it_cannot_state(invoice, target, catalogue, projection_period)
+    _refuse_earlier_correction_it_cannot_state(invoice, target, catalogue, projection_period, authority=operation)
     return devengo_date, period_holding(devengo_date, projection_period)
 
 
@@ -244,7 +252,7 @@ def _project_oss_invoice(
 ) -> list[OssIossLedgerCandidate]:
     if invoice.kind is not InvoiceKind.ISSUED or invoice.oss_ioss_regime is None:
         return []
-    corrects = is_rectificativa(invoice)
+    corrects = is_rectificativa(invoice, authority=operation)
     # A correction is made when it is issued, whatever operation date it repeats.
     made_here = (
         projection_period.contains(invoice.issued_at)

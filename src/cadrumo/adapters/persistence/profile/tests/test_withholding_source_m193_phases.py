@@ -72,7 +72,16 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.calculations.registry.withholding_bindings import WithholdingObservation
 from cadrumo.domain.user_profile.values import UserProfileFact
 
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from .retencion_observation_authoring import replace_retencion_observations
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -93,7 +102,9 @@ _UNRESOLVED_AMOUNTS = "m193_settled_row_amounts_unresolved_authority"
 
 def _capture(capture: LedgerPaymentWithholdingCapture, objects: SecureObjectRepository) -> None:
     assert (
-        withholding_producer(objects).capture(capture.command, cadence=quarterly_filer_cadence_for(capture.command))
+        withholding_producer(objects).capture(
+            capture.command, cadence=quarterly_filer_cadence_for(capture.command), authority=_pinned_operation()
+        )
         is not None
     )
 
@@ -127,6 +138,7 @@ def _collected_next_year(coupon: str = "") -> tuple[str, LedgerPaymentWithholdin
         request=request,
         applicable_year=_GROUNDED_ACCRUAL_EXERCISE,
         cadence=quarterly_filer_cadence(_GROUNDED_ACCRUAL_EXERCISE),
+        authority=_pinned_operation(),
     )
     return transaction.transaction_id, capture
 
@@ -140,6 +152,7 @@ def _collected_same_year() -> LedgerPaymentWithholdingCapture:
         request=capital_request(transaction),
         applicable_year=_GROUNDED_ACCRUAL_EXERCISE,
         cadence=quarterly_filer_cadence(_GROUNDED_ACCRUAL_EXERCISE),
+        authority=_pinned_operation(),
     )
 
 

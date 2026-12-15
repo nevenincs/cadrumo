@@ -17,6 +17,7 @@ from decimal import Decimal
 import pytest
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.invoices.models import Invoice
 from ....domain.transactions.enums import TransactionDirection
 from ....domain.transactions.models import Transaction
@@ -36,6 +37,14 @@ from .test_renta_imputation_criterion import (
 )
 from .test_renta_imputation_findings import messages, part_paid, resolve
 from .test_renta_rectificativa_income import renta_rectificativa_income_refund
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -62,7 +71,7 @@ def _with_refund() -> tuple[tuple[Transaction, ...], Invoice]:
 
 def test_a_refund_comes_off_the_receipts_of_an_issued_invoice() -> None:
     rows, invoice = _with_refund()
-    comparison = settlement_comparison(invoice, rows)
+    comparison = settlement_comparison(invoice, rows, authority=_pinned_operation())
     assert comparison is not None
     assert comparison.cash == BANKED - Decimal("106.00")
     assert not comparison.settled

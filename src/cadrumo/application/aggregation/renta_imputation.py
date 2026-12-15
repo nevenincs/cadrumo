@@ -25,6 +25,7 @@ from ...core.parsing.utils import parse_bool
 from ...core.period import Period, PeriodKind
 from ...domain.calculations.registry.cash_election_minimum_years import cash_election_minimum_years
 from ...domain.calculations.registry.errors import GovernedFactNotApplicableError
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.invoice_legal_classification import advance_payment_received_role
 from ...domain.calculations.registry.iva_category_catalogue import require_iva_category
 from ...domain.categories.spending_category import SpendingCategory
@@ -542,7 +543,7 @@ def linked_accrual_date(invoice: Invoice | None, *, kind: InvoiceKind) -> date |
     return invoice_accrual_date(invoice) if invoice is not None and invoice.kind is kind else None
 
 
-def _accrues_when_charged(row: Transaction, kind: InvoiceKind) -> bool:
+def _accrues_when_charged(row: Transaction, kind: InvoiceKind, *, authority: GovernedFactSource) -> bool:
     """Whether the row accrues on its own date, with no invoice to say otherwise.
 
     A received expense in a self-employed Seguridad Social cuota covers a calendar month and falls
@@ -555,12 +556,12 @@ def _accrues_when_charged(row: Transaction, kind: InvoiceKind) -> bool:
     if kind is InvoiceKind.RECEIVED:
         return row.category_id == SpendingCategory.from_registry("cuotas_autonomos_ss").value
     return row.direction is TransactionDirection.INCOMING and row.iva_category == require_iva_category(
-        "recargo_equivalencia", effective_date=transaction_operation_date(row)
+        "recargo_equivalencia", effective_date=transaction_operation_date(row), authority=authority
     )
 
 
 def row_accrual_date(
-    row: Transaction, invoice: Invoice | None, *, kind: InvoiceKind
+    row: Transaction, invoice: Invoice | None, *, kind: InvoiceKind, authority: GovernedFactSource
 ) -> date | ImputationUnresolved | None:
     """Return the date a row accrues on from its invoice or its stated date, ``None`` when neither gives one.
 
@@ -573,7 +574,7 @@ def row_accrual_date(
     linked = linked_accrual_date(invoice, kind=kind)
     stated = row.accrual_date
     if stated is None:
-        if linked is None and _accrues_when_charged(row, kind):
+        if linked is None and _accrues_when_charged(row, kind, authority=authority):
             return row.raw.value_date or row.raw.booked_date
         return linked
     if linked is None or linked == stated:
@@ -581,7 +582,9 @@ def row_accrual_date(
     return ImputationUnresolved.ACCRUAL_CONFLICT
 
 
-def expense_incurred_date(row: Transaction, invoices: InvoiceCatalogue | None) -> date:
+def expense_incurred_date(
+    row: Transaction, invoices: InvoiceCatalogue | None, *, authority: GovernedFactSource
+) -> date:
     """Return the day an expense row happened: the day its invoice or the operator states, else the payment's.
 
     A daily limit (LIRPF art. 30.2.5.c, RIRPF art. 9.A.3.a) binds a day of meals, whichever
@@ -593,17 +596,22 @@ def expense_incurred_date(row: Transaction, invoices: InvoiceCatalogue | None) -
     """
     invoice_id = received_invoice_reference(row)
     invoice = None if invoices is None or invoice_id is None else invoices.get(invoice_id)
-    accrual = row_accrual_date(row, invoice, kind=InvoiceKind.RECEIVED)
+    accrual = row_accrual_date(row, invoice, kind=InvoiceKind.RECEIVED, authority=authority)
     if accrual is None or isinstance(accrual, ImputationUnresolved):
         return row.raw.value_date or row.raw.booked_date
     return accrual
 
 
 def impute_ledger_row(
-    row: Transaction, invoice: Invoice | None, *, kind: InvoiceKind, criteria: ImputationCriteria
+    row: Transaction,
+    invoice: Invoice | None,
+    *,
+    kind: InvoiceKind,
+    criteria: ImputationCriteria,
+    authority: GovernedFactSource,
 ) -> date | ImputationUnresolved:
     """Place one ledger row by what it and its invoice state about its accrual."""
-    accrual = row_accrual_date(row, invoice, kind=kind)
+    accrual = row_accrual_date(row, invoice, kind=kind, authority=authority)
     if isinstance(accrual, ImputationUnresolved):
         return accrual
     return impute_row(row.raw.value_date or row.raw.booked_date, accrual, criteria)
@@ -678,6 +686,7 @@ def criterion_dependent_invoices(
     bucket_id: str,
     start: date,
     end: date,
+    authority: GovernedFactSource,
 ) -> tuple[str, ...]:
     """Describe each invoice of ``kind`` accruing in the window that the rows banked in the window leave unpaid.
 
@@ -698,7 +707,7 @@ def criterion_dependent_invoices(
             if row.lifecycle_state is TransactionLifecycleState.ACTIVE
             and start <= (row.raw.value_date or row.raw.booked_date) <= end
         ]
-        comparison = settlement_comparison(invoice, banked)
+        comparison = settlement_comparison(invoice, banked, authority=authority)
         if comparison is None or not comparison.settled:
             found.append(
                 f"{ImputationUnresolved.CRITERION_UNDECLARED.value}: {kind.value} invoice {invoice.invoice_number} "

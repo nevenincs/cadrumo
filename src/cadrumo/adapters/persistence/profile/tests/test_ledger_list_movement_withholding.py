@@ -133,6 +133,7 @@ def test_the_listed_retencion_is_the_one_modelo_111_reads(
         bucket_id=_BUCKET_ID,
         modelo="111",
         period=Period.from_year_and_code(year, "1T"),
+        authority=authority_operation,
     )
 
     assert sum(Decimal(item.retencion_amount) for item in declared.observations) == Decimal("45.00")

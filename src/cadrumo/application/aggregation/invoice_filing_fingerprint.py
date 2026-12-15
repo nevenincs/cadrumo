@@ -59,6 +59,7 @@ from ...core.hashing import canonical_json_bytes, sha256_hex
 from ...core.period import Period
 from ...core.type_guards import is_object_collection
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ledger_iva_screen_bindings import invoice_ledger_screen_binding_ids
 from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.invoices.catalogue import InvoiceCatalogue
@@ -200,30 +201,34 @@ class _InvoiceReadSelection:
         return bool(self.direct_sources) or self.iva_screen or self.oss or self.linked
 
 
-def _read_selection(revision: ModeloRevision, *, work_unit: WorkUnit) -> _InvoiceReadSelection:
+def _read_selection(
+    revision: ModeloRevision, *, work_unit: WorkUnit, authority: GovernedFactSource
+) -> _InvoiceReadSelection:
     declared = frozenset(binding.source for binding in revision.bindings)
     return _InvoiceReadSelection(
         direct_sources=invoice_sources_declared(revision),
         iva_screen=BindingSourceKind.LEDGER_IVA_AGGREGATION in declared
-        and bool(invoice_ledger_screen_binding_ids(revision, modelo=work_unit.modelo)),
+        and bool(invoice_ledger_screen_binding_ids(revision, modelo=work_unit.modelo, authority=authority)),
         oss=BindingSourceKind.LEDGER_OSS_AGGREGATION in declared,
         linked=bool(declared & _LINKED_INVOICE_SOURCES),
         # The objective instalment's income has no accrued path: it reads activity volume.
         accrued_income=BindingSourceKind.LEDGER_RENTA_INCOME_AGGREGATION in declared
-        and work_unit.modelo != form_for_role("renta.objective_instalment"),
+        and work_unit.modelo != form_for_role("renta.objective_instalment", authority=authority),
         accrued_expense=bool(declared & _ACCRUED_EXPENSE_SOURCES),
     )
 
 
-def revision_reads_invoices(revision: ModeloRevision, *, work_unit: WorkUnit) -> bool:
+def revision_reads_invoices(revision: ModeloRevision, *, work_unit: WorkUnit, authority: GovernedFactSource) -> bool:
     """Whether any calculation reader of this registry revision consults the catalogue.
 
     ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
     """
-    return _read_selection(revision, work_unit=work_unit).reads_invoices
+    return _read_selection(revision, work_unit=work_unit, authority=authority).reads_invoices
 
 
-def screens_invoice_iva_without_criterion(revision: ModeloRevision, *, work_unit: WorkUnit) -> bool:
+def screens_invoice_iva_without_criterion(
+    revision: ModeloRevision, *, work_unit: WorkUnit, authority: GovernedFactSource
+) -> bool:
     """Whether the revision reads invoices through the IVA screen and its scope needs no imputation criterion.
 
     Only the renta accrued readers consult the criterion, so a revision free of them is
@@ -231,11 +236,13 @@ def screens_invoice_iva_without_criterion(revision: ModeloRevision, *, work_unit
 
     ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
     """
-    selection = _read_selection(revision, work_unit=work_unit)
+    selection = _read_selection(revision, work_unit=work_unit, authority=authority)
     return selection.iva_screen and not (selection.accrued_income or selection.accrued_expense)
 
 
-def iva_screen_scope_contains(revision: ModeloRevision, *, work_unit: WorkUnit, devengo: date) -> bool:
+def iva_screen_scope_contains(
+    revision: ModeloRevision, *, work_unit: WorkUnit, devengo: date, authority: GovernedFactSource
+) -> bool:
     """Whether an invoice devengando on ``devengo`` enters the scope a sealed revision's invoices are compared over.
 
     True only for a revision :func:`screens_invoice_iva_without_criterion` admits, whose
@@ -244,7 +251,7 @@ def iva_screen_scope_contains(revision: ModeloRevision, *, work_unit: WorkUnit, 
 
     ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
     """
-    if not screens_invoice_iva_without_criterion(revision, work_unit=work_unit):
+    if not screens_invoice_iva_without_criterion(revision, work_unit=work_unit, authority=authority):
         return False
     period = aggregation_period_for_modelo(filing_year=work_unit.filing_year, code=work_unit.period.registry_token)
     return period.contains(devengo)
@@ -256,6 +263,7 @@ def fingerprint_scope_is_narrower(
     revision: ModeloRevision,
     work_unit: WorkUnit,
     criteria: ImputationCriteria,
+    authority: GovernedFactSource,
 ) -> bool:
     """Whether this stored fingerprint leaves out invoices or facts the draft's figures may rest on.
 
@@ -265,7 +273,7 @@ def fingerprint_scope_is_narrower(
 
     ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
     """
-    selection = _read_selection(revision, work_unit=work_unit)
+    selection = _read_selection(revision, work_unit=work_unit, authority=authority)
     if snapshot.field_set_version >= CURRENT_INVOICE_FIELD_SET_VERSION:
         return False
     if selection.iva_screen:
@@ -545,8 +553,9 @@ def _current_rows(
     ports: InvoiceCatalogueReadPorts,
     field_set_version: int,
     criteria: ImputationCriteria,
+    authority: GovernedFactSource,
 ) -> dict[str, str]:
-    selection = _read_selection(revision, work_unit=work_unit)
+    selection = _read_selection(revision, work_unit=work_unit, authority=authority)
     invoices = _invoices_in_scope(
         ports.invoice_reader.load(),
         selection=selection,
@@ -579,12 +588,13 @@ def capture_invoice_fingerprint(
     ports: InvoiceCatalogueReadPorts,
     captured_at: datetime,
     criteria: ImputationCriteria,
+    authority: GovernedFactSource,
 ) -> InvoiceFingerprintSnapshot | None:
     """Fingerprint the in-scope invoices, or return ``None`` when the modelo reads none.
 
     ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
     """
-    if not revision_reads_invoices(revision, work_unit=work_unit):
+    if not revision_reads_invoices(revision, work_unit=work_unit, authority=authority):
         return None
     current = _current_rows(
         work_unit=work_unit,
@@ -593,6 +603,7 @@ def capture_invoice_fingerprint(
         ports=ports,
         field_set_version=CURRENT_INVOICE_FIELD_SET_VERSION,
         criteria=criteria,
+        authority=authority,
     )
     rows = tuple(
         InvoiceRowFingerprint(invoice_id=invoice_id, fingerprint=current[invoice_id]) for invoice_id in sorted(current)
@@ -613,6 +624,7 @@ def evaluate_invoice_fingerprint(
     contributors: frozenset[str],
     ports: InvoiceCatalogueReadPorts,
     criteria: ImputationCriteria,
+    authority: GovernedFactSource,
 ) -> InvoiceFingerprintVerdict:
     """Compare a stored fingerprint with the catalogue, under the stored version's fields and scope.
 
@@ -627,6 +639,7 @@ def evaluate_invoice_fingerprint(
             ports=ports,
             field_set_version=snapshot.field_set_version,
             criteria=criteria,
+            authority=authority,
         ),
     )
 

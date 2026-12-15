@@ -24,6 +24,8 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import newest_
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.schema import ModeloRevision
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import IvaRate, PaymentStatus, resolve_invoice_legal_mention
@@ -44,6 +46,14 @@ from ..renta_income_evidence import (
 from ..source_mesh import CalculationSourceContext, CalculationSourceResolution
 from .ledger_source_mesh_support import InMemoryTransactionCatalogueRepository, cash_criterion_profile
 from .renta_income_aggregation_support import catalogue_read_ports, renta_income_aggregation_period
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -169,7 +179,9 @@ def _evidence(
     transactions, invoices = _linked(invoice, movement)
     linked = transactions.get(movement.transaction_id)
     assert linked is not None
-    return sales_invoice_evidence_payload(invoices=invoices, bucket_id=_BUCKET, transaction=linked)
+    return sales_invoice_evidence_payload(
+        invoices=invoices, bucket_id=_BUCKET, transaction=linked, authority=_pinned_operation()
+    )
 
 
 def _resolve(

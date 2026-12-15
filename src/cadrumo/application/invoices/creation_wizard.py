@@ -55,6 +55,7 @@ from ...core.parsing.codes import IsoCurrencyCode, normalise_iso_4217_currency
 from ...core.parsing.dates import parse_iso8601_date
 from ...core.period import Period, PeriodError
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.invoice_legal_classification import (
     InvoiceLegalClassificationCatalogue,
     resolve_invoice_legal_classification_catalogue,
@@ -258,7 +259,7 @@ def validate_taxable_base(raw: str) -> Decimal:
     return value
 
 
-def validate_iva_rate(raw: str | None, *, on_date: date | None) -> Decimal | None:
+def validate_iva_rate(raw: str | None, *, on_date: date | None, authority: GovernedFactSource) -> Decimal | None:
     """Validate the operator-typed IVA percentage against the canonical grammar.
 
     Uncapped fractional digits: this is a percentage, not a euro amount, and the
@@ -279,7 +280,7 @@ def validate_iva_rate(raw: str | None, *, on_date: date | None) -> Decimal | Non
     if on_date is None:
         raise WizardFieldError(field="iva_rate", reason="requires a valid invoice or operation date")
     try:
-        resolve_iva_rate_slot(value, on_date)
+        resolve_iva_rate_slot(value, on_date, authority=authority)
     except IvaRateNotFoundError as exc:
         accepted = (exc.context or {}).get("accepted", "")
         raise WizardFieldError(
@@ -517,6 +518,7 @@ def _validate_wizard_fields(
     exercised_deduction_period: str | None,
     art_80_tres_obligations_attested: bool | None,
     recargo_amount: str | None,
+    authority: GovernedFactSource,
 ) -> tuple[_ValidatedWizardFields, list[InvoiceWizardFieldError]]:
     field_errors: list[InvoiceWizardFieldError] = []
     # A pre-validation placeholder, never an output. It is read below by the NIF
@@ -562,7 +564,7 @@ def _validate_wizard_fields(
     )
     resolved_rate = _collect_wizard_field(
         field_errors,
-        lambda: validate_iva_rate(iva_rate, on_date=resolved_operation_date or resolved_date),
+        lambda: validate_iva_rate(iva_rate, on_date=resolved_operation_date or resolved_date, authority=authority),
         fallback=None,
     )
     resolved_currency = _collect_wizard_field(
@@ -961,6 +963,7 @@ def create_invoice_via_wizard(
         exercised_deduction_period=exercised_deduction_period,
         art_80_tres_obligations_attested=art_80_tres_obligations_attested,
         recargo_amount=recargo_amount,
+        authority=operation,
     )
     _raise_wizard_field_errors(field_errors)
     resolved_date, resolved_base = _require_wizard_core_fields(fields)

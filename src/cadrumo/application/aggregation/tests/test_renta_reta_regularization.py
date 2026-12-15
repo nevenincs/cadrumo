@@ -31,7 +31,8 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.resources.bundled_data import bundled_path
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.ledger_renta_gastos_estimacion_directa_bindings import (
     resolve_ledger_renta_gastos_estimacion_directa_aggregation_binding_values,
 )
@@ -51,6 +52,14 @@ from .renta_income_aggregation_support import (
     renta_income_aggregation_period,
 )
 from .renta_ledger_support import ledger_expense_transaction
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -232,6 +241,7 @@ def test_a_regularisation_refund_lowers_the_pago_fraccionado_expenses_and_is_no_
         target_casilla_id=validated_casilla_id("01"),
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
 
     assert expenses.issues == ()

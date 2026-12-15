@@ -46,6 +46,8 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import filing_
 from cadrumo.domain.invoices.decomposition import decompose_invoice
 from cadrumo.domain.iva.schema import IvaCategory
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from .....domain.iva.schema import InvoiceKind
 from .confirm_from_evidence_support import confirm_invoice_draft_from_evidence
 from .invoice_confirmation_test_support import (
@@ -59,6 +61,14 @@ from .invoice_confirmation_test_support import (
 )
 from .invoice_confirmation_test_support import runtime_profile as runtime_profile
 from .invoice_confirmation_test_support import seeded_filer_profile as seeded_filer_profile
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 _ON_DATE = date(filing_year_envelope().horizon, 6, 15)
 
@@ -118,7 +128,7 @@ def test_a_plain_rated_document_grounds_through_the_decomposition_contract(
         tmp_path=tmp_path,
         authority=invoice_authority,
     )
-    verdict = decompose_invoice(result.invoice)
+    verdict = decompose_invoice(result.invoice, authority=_pinned_operation())
 
     assert result.invoice.iva_category == IvaCategory("domestic_general"), (
         f"the 21% tier was not resolved from the document: {result.invoice.iva_category!r}"

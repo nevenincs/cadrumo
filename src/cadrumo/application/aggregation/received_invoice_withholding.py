@@ -45,6 +45,7 @@ from ...core.aggregation import BindingSourceKind, RetencionScheme
 from ...core.money.rounding import round_to_cents
 from ...core.period import Period
 from ...domain.calculations.registry.form_codes import resolve_form_codes
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import LegalRefId
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
@@ -131,7 +132,9 @@ class ReceivedInvoiceWithholding:
     findings: tuple[ReceivedInvoiceWithholdingFinding, ...]
 
 
-def recipient_tax_regime(tax_id: str, *, country: str | None) -> WithholdingRecipientTaxRegime:
+def recipient_tax_regime(
+    tax_id: str, *, country: str | None, authority: GovernedFactSource
+) -> WithholdingRecipientTaxRegime:
     """Return the income tax a Spanish supplier answers to, from its NIF's leading character.
 
     A supplier outside Spain answers to the non-residents' tax. A leader the fact
@@ -141,7 +144,7 @@ def recipient_tax_regime(tax_id: str, *, country: str | None) -> WithholdingReci
         return WithholdingRecipientTaxRegime.IRNR
     leader = tax_id.strip().upper()[:1]
     token = "digit" if leader.isdigit() else leader
-    value = resolve_form_codes(_REGIME_FACT).under("regime").get(token)
+    value = resolve_form_codes(_REGIME_FACT, authority=authority).under("regime").get(token)
     try:
         return WithholdingRecipientTaxRegime(value) if value is not None else WithholdingRecipientTaxRegime.UNKNOWN
     except ValueError:
@@ -149,13 +152,17 @@ def recipient_tax_regime(tax_id: str, *, country: str | None) -> WithholdingReci
 
 
 def withholding_subjectness(
-    regime: WithholdingRecipientTaxRegime, income_kind: WithholdingIncomeKind, *, on: date
+    regime: WithholdingRecipientTaxRegime,
+    income_kind: WithholdingIncomeKind,
+    *,
+    on: date,
+    authority: GovernedFactSource,
 ) -> tuple[bool | None, tuple[LegalRefId, ...]]:
     """Return whether ``regime``'s income of ``income_kind`` bears retención on ``on``, and the provisions saying so.
 
     ``None`` means the registry declares no row for the pair, which settles nothing.
     """
-    codes = resolve_form_codes(_SUBJECT_FACT, effective_date=on)
+    codes = resolve_form_codes(_SUBJECT_FACT, effective_date=on, authority=authority)
     row = f"{regime.value}.{income_kind.value}"
     value = codes.under("subject").get(row)
     refs: tuple[LegalRefId, ...] = tuple((codes.under("cite").get(row) or "").split())
@@ -209,22 +216,24 @@ def _finding(
 
 
 def _not_subject_finding(
-    invoice: Invoice, payments: tuple[Transaction, ...]
+    invoice: Invoice, payments: tuple[Transaction, ...], *, authority: GovernedFactSource
 ) -> ReceivedInvoiceWithholdingFinding | None:
     """Return the finding for a retención an IS supplier's income of its kind does not bear, or ``None``.
 
     The income kind is the paying movements'; before any payment, a stated
     retención that conforms to an activity rate says it is an activity's fee.
     """
-    if invoice_retencion_liability_defects(invoice):
+    if invoice_retencion_liability_defects(invoice, authority=authority):
         return None
-    regime = recipient_tax_regime(invoice.counterparty_tax_id or "", country=invoice.counterparty_country)
+    regime = recipient_tax_regime(
+        invoice.counterparty_tax_id or "", country=invoice.counterparty_country, authority=authority
+    )
     if regime is not WithholdingRecipientTaxRegime.IS:
         return None
     income_kind = _income_kind(payments) if payments else _activity_kind_by_rate(invoice)
     if income_kind is None:
         return None
-    subject, refs = withholding_subjectness(regime, income_kind, on=invoice.issued_at)
+    subject, refs = withholding_subjectness(regime, income_kind, on=invoice.issued_at, authority=authority)
     if subject is not False:
         return None
     return _finding(
@@ -251,6 +260,7 @@ def received_invoice_withholding(
     modelo: str,
     period: Period,
     captured_invoice_ids: frozenset[str] = frozenset(),
+    authority: GovernedFactSource,
 ) -> ReceivedInvoiceWithholding:
     """Read the bucket's received invoices into ``modelo``'s observations recognised in ``period``.
 
@@ -268,7 +278,7 @@ def received_invoice_withholding(
     for invoice, payments in _stated_invoices(invoices, live, bucket_id=bucket_id):
         if invoice.invoice_id in captured_invoice_ids:
             continue
-        read = _read_invoice(_assess_invoice(invoice, payments), modelo=modelo, period=period)
+        read = _read_invoice(_assess_invoice(invoice, payments, authority=authority), modelo=modelo, period=period)
         observations.extend(read.observations)
         found_on = _paid_on(payments[0]) if payments else invoice.issued_at
         if period.start_date <= found_on <= period.end_date:
@@ -320,6 +330,7 @@ def received_invoice_movement_withholding(
     transactions: TransactionCatalogue,
     *,
     bucket_id: str,
+    authority: GovernedFactSource,
 ) -> dict[str, tuple[MovementWithholding, ...]]:
     """Return, by movement id, the retención each paying movement carries.
 
@@ -334,7 +345,7 @@ def received_invoice_movement_withholding(
     live = _live(transactions)
     by_movement: dict[str, list[MovementWithholding]] = {}
     for invoice, payments in _stated_invoices(invoices, live, bucket_id=bucket_id):
-        assessment = _assess_invoice(invoice, payments)
+        assessment = _assess_invoice(invoice, payments, authority=authority)
         recognised = {row.payment_id: row for row in assessment.recognitions}
         for payment in payments:
             entry = _movement_entry(assessment, payment, recognised.get(payment.transaction_id))
@@ -408,18 +419,20 @@ class _Assessment:
     recognitions: tuple[_Recognition, ...]
 
 
-def _assess_invoice(invoice: Invoice, payments: tuple[Transaction, ...]) -> _Assessment:
+def _assess_invoice(
+    invoice: Invoice, payments: tuple[Transaction, ...], *, authority: GovernedFactSource
+) -> _Assessment:
     """Decide, from the invoice and its payments alone, what its retención is and where it goes."""
 
     def held(kind: ReceivedInvoiceWithholdingFindingKind, target: str | None) -> _Assessment:
         return _Assessment(invoice, target, _finding(invoice, kind, target), None, ())
 
-    not_subject = _not_subject_finding(invoice, payments)
+    not_subject = _not_subject_finding(invoice, payments, authority=authority)
     if not_subject is not None:
         return _Assessment(invoice, not_subject.modelo, not_subject, None, ())
     income_kind = _income_kind(payments)
     target = None if income_kind is None else modelo_for_income_kind(income_kind)
-    defects = invoice_retencion_liability_defects(invoice)
+    defects = invoice_retencion_liability_defects(invoice, authority=authority)
     if InvoiceRetencionProjectionDefect.NON_RESIDENT_SUPPLIER in defects:
         return held(ReceivedInvoiceWithholdingFindingKind.NON_RESIDENT, target)
     if defects:
@@ -430,23 +443,30 @@ def _assess_invoice(invoice: Invoice, payments: tuple[Transaction, ...]) -> _Ass
         return _Assessment(invoice, None, None, None, ())
     if income_kind is None or target is None:
         return held(ReceivedInvoiceWithholdingFindingKind.INCOME_KIND_UNDECLARED, None)
-    return _assess_recipient(invoice, payments, income_kind, target)
+    return _assess_recipient(invoice, payments, income_kind, target, authority=authority)
 
 
 def _assess_recipient(
-    invoice: Invoice, payments: tuple[Transaction, ...], income_kind: WithholdingIncomeKind, target: str
+    invoice: Invoice,
+    payments: tuple[Transaction, ...],
+    income_kind: WithholdingIncomeKind,
+    target: str,
+    *,
+    authority: GovernedFactSource,
 ) -> _Assessment:
     """Decide, once the income kind is known, whether the supplier's retención is declared and on which payments."""
 
     def held(kind: ReceivedInvoiceWithholdingFindingKind) -> _Assessment:
         return _Assessment(invoice, target, _finding(invoice, kind, target), None, ())
 
-    regime = recipient_tax_regime(invoice.counterparty_tax_id or "", country=invoice.counterparty_country)
+    regime = recipient_tax_regime(
+        invoice.counterparty_tax_id or "", country=invoice.counterparty_country, authority=authority
+    )
     if regime is WithholdingRecipientTaxRegime.IRNR:
         return held(ReceivedInvoiceWithholdingFindingKind.NON_RESIDENT)
     if (
         regime is WithholdingRecipientTaxRegime.UNKNOWN
-        or withholding_subjectness(regime, income_kind, on=invoice.issued_at)[0] is not True
+        or withholding_subjectness(regime, income_kind, on=invoice.issued_at, authority=authority)[0] is not True
     ):
         return held(ReceivedInvoiceWithholdingFindingKind.RECIPIENT_UNKNOWN)
     scheme = _scheme(invoice, income_kind)
@@ -456,7 +476,7 @@ def _assess_recipient(
             if income_kind is WithholdingIncomeKind.URBAN_RENT
             else ReceivedInvoiceWithholdingFindingKind.RATE_UNRECOGNISED
         )
-    allocations = _allocations(invoice, payments, regime=regime, income_kind=income_kind)
+    allocations = _allocations(invoice, payments, regime=regime, income_kind=income_kind, authority=authority)
     if allocations is None:
         return held(ReceivedInvoiceWithholdingFindingKind.INVOICE_INCOMPLETE)
     return _Assessment(invoice, target, None, scheme, allocations)
@@ -535,6 +555,7 @@ def _entity_rent_recognition(
     income_kind: WithholdingIncomeKind,
     base_eur: Decimal,
     retencion_eur: Decimal,
+    authority: GovernedFactSource,
 ) -> tuple[_Recognition, ...] | None:
     """Return the whole retención recognised on the first payment, or ``None`` where no date is recognised."""
     evidence = _evidence(
@@ -545,7 +566,7 @@ def _entity_rent_recognition(
         exigible_on=invoice.issued_at,
     )
     try:
-        recognition = derive_withholding_recognition(evidence)
+        recognition = derive_withholding_recognition(evidence, authority=authority)
     except WithholdingRecognitionError:
         return None
     return (_Recognition(first.transaction_id, recognition.recognized_on, base_eur, retencion_eur),)
@@ -557,6 +578,7 @@ def _allocations(
     *,
     regime: WithholdingRecipientTaxRegime,
     income_kind: WithholdingIncomeKind,
+    authority: GovernedFactSource,
 ) -> tuple[_Recognition, ...] | None:
     """Return each payment with the recognition date, euro base and retención recognised on it.
 
@@ -571,7 +593,12 @@ def _allocations(
         return None
     if regime is WithholdingRecipientTaxRegime.IS:
         return _entity_rent_recognition(
-            invoice, payments[0], income_kind=income_kind, base_eur=base_eur, retencion_eur=retencion_eur
+            invoice,
+            payments[0],
+            income_kind=income_kind,
+            base_eur=base_eur,
+            retencion_eur=retencion_eur,
+            authority=authority,
         )
     allocations: list[_Recognition] = []
     recognised_base = Decimal("0")
@@ -579,7 +606,7 @@ def _allocations(
     for index, payment in enumerate(payments):
         if not row_settles_invoice(invoice, payment):
             continue
-        comparison = settlement_comparison(invoice, payments[: index + 1])
+        comparison = settlement_comparison(invoice, payments[: index + 1], authority=authority)
         if comparison is None or comparison.owed <= Decimal("0"):
             return None
         share = (
@@ -591,7 +618,8 @@ def _allocations(
         cumulative_retencion = round_to_cents(retencion_eur * share)
         try:
             recognition = derive_withholding_recognition(
-                _evidence(invoice, regime=regime, income_kind=income_kind, payment=payment, exigible_on=None)
+                _evidence(invoice, regime=regime, income_kind=income_kind, payment=payment, exigible_on=None),
+                authority=authority,
             )
         except WithholdingRecognitionError:
             return None

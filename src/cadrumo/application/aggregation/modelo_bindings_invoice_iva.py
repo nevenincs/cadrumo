@@ -1121,7 +1121,7 @@ def _invoices_screened_for_period(
         for invoice in catalogue
         if invoice.invoice_id not in selected
         and invoice.bucket_id in (None, bucket_id)
-        and is_rectificativa(invoice)
+        and is_rectificativa(invoice, authority=operation)
         and decided_rectificativa_period(invoice, cadence=period.kind, operation=operation).period == period
     )
     return (*in_period, *declared)
@@ -1304,7 +1304,7 @@ def _screened_rectificativa_result(
     """Derive one rectificativa's modification, place it, and declare it where this period holds it."""
     derived = derive_rectification_modification(
         invoice,
-        originals=rectified_invoices(invoice, catalogue),
+        originals=rectified_invoices(invoice, catalogue, authority=operation),
         authority=operation,
     )
     decided = decided_rectificativa_period(invoice, cadence=period.kind, operation=operation)
@@ -1363,7 +1363,7 @@ def _issued_rectification_declaration(
     modification, so nothing about the box depends on the original; it supplies
     only the devengo date the rate is read on.
     """
-    originals = rectified_invoices(invoice, catalogue)
+    originals = rectified_invoices(invoice, catalogue, authority=operation)
     declaration = issued_rectification_observations(
         invoice,
         modification=modification,
@@ -1427,7 +1427,7 @@ def _received_rectification_declaration(
     operation: PinnedAuthorityOperation,
 ) -> tuple[tuple[IvaLedgerObservation, ...], RectificationDeclarationRefusal | None]:
     """Project a received modification into casillas 40 and 41, or say why it reached none."""
-    originals = rectified_invoices(invoice, catalogue)
+    originals = rectified_invoices(invoice, catalogue, authority=operation)
     declaration = received_rectification_observations(
         invoice,
         modification=modification,
@@ -1472,7 +1472,7 @@ def screened_invoice_iva_result(
     read only to place a rectificativa's modification: no other invoice's
     declaration depends on it, because the period selection already happened.
     """
-    if is_rectificativa(invoice):
+    if is_rectificativa(invoice, authority=operation):
         # A rectificativa's lines are magnitudes with no direction, so a rate
         # row would add an abono to the tax it reduces. The Modelo 303 states
         # the modification with its sign in casillas 14/15 (LIVA art. 80) or

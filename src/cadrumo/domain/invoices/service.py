@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from bisect import bisect_left
 from decimal import Decimal
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
@@ -39,6 +39,9 @@ from .errors import (
 )
 from .figures import settlement_amount
 from .models import Invoice
+
+if TYPE_CHECKING:
+    from ..calculations.registry.governed_fact_scope import GovernedFactSource
 
 _LOGGER = get_logger(__name__)
 #: Default closeness for proposing an invoice-to-transaction link.
@@ -224,6 +227,7 @@ def suggest_reconciliations(
     transactions: TransactionCatalogue,
     *,
     amount_tolerance: Decimal = INVOICE_MATCH_TOLERANCE,
+    authority: GovernedFactSource,
 ) -> tuple[ReconciliationSuggestion, ...]:
     """Return auto-suggested invoice/transaction links sorted by score.
 
@@ -240,6 +244,7 @@ def suggest_reconciliations(
         transactions: Source :class:`TransactionCatalogue` to match transactions from.
         amount_tolerance: Absolute tolerance applied to sign-aware amount
             comparisons; defaults to one cent.
+        authority: Pinned governed facts that classify a reverse-charge settlement.
 
     Returns:
         Deterministic tuple of :class:`ReconciliationSuggestion` objects sorted by
@@ -249,8 +254,10 @@ def suggest_reconciliations(
     amount_index = _ReconciliationAmountIndex(_unlinked_reconciliation_transactions(transactions))
     suggestions: list[ReconciliationSuggestion] = []
     for invoice in unmatched_invoices:
-        for transaction in amount_index.candidates(invoice, amount_tolerance=amount_tolerance):
-            suggestion = _suggestion_for_pair(invoice, transaction, amount_tolerance=amount_tolerance)
+        for transaction in amount_index.candidates(invoice, amount_tolerance=amount_tolerance, authority=authority):
+            suggestion = _suggestion_for_pair(
+                invoice, transaction, amount_tolerance=amount_tolerance, authority=authority
+            )
             if suggestion is not None:
                 suggestions.append(suggestion)
     suggestions.sort(key=lambda s: (-s.score, s.invoice_id, s.transaction_id))
@@ -299,24 +306,28 @@ class _ReconciliationAmountIndex:
             members.sort(key=lambda transaction: transaction.raw.amount)
             self._by_direction[direction] = ([member.raw.amount for member in members], members)
 
-    def candidates(self, invoice: Invoice, *, amount_tolerance: Decimal) -> list[Transaction]:
+    def candidates(
+        self, invoice: Invoice, *, amount_tolerance: Decimal, authority: GovernedFactSource
+    ) -> list[Transaction]:
         """Return the expected-direction transactions whose amount the rule accepts."""
         bucket = self._by_direction.get(invoice_settling_direction(invoice.kind))
         if bucket is None:
             return []
         amounts, members = bucket
-        start = bisect_left(amounts, invoice_settlement(invoice))
+        start = bisect_left(amounts, invoice_settlement(invoice, authority=authority))
         stop = start
         while stop < len(members) and _reconciliation_amount_matches(
             invoice,
             members[stop],
             amount_tolerance=amount_tolerance,
+            authority=authority,
         ):
             stop += 1
         while start > 0 and _reconciliation_amount_matches(
             invoice,
             members[start - 1],
             amount_tolerance=amount_tolerance,
+            authority=authority,
         ):
             start -= 1
         return members[start:stop]
@@ -335,12 +346,13 @@ def _reconciliation_amount_matches(
     transaction: Transaction,
     *,
     amount_tolerance: Decimal,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether the transaction settles the invoice within the requested tolerance."""
-    return abs(transaction.raw.amount - invoice_settlement(invoice)) <= amount_tolerance
+    return abs(transaction.raw.amount - invoice_settlement(invoice, authority=authority)) <= amount_tolerance
 
 
-def recipient_self_assesses(invoice: Invoice) -> bool:
+def recipient_self_assesses(invoice: Invoice, *, authority: GovernedFactSource) -> bool:
     """Whether the declarant received the invoice as the sujeto pasivo destinatario (LIVA art. 84.Uno.2.º).
 
     Read through the flow classification the Modelo 303 invoice bindings use to
@@ -352,13 +364,17 @@ def recipient_self_assesses(invoice: Invoice) -> bool:
     devengo_date = invoice.operation_date or invoice.issued_at
     return is_inversion_sujeto_pasivo_flow(
         derive_flow_for_classification(
-            category=invoice.iva_category, invoice_direction=invoice.kind, effective_date=devengo_date
+            category=invoice.iva_category,
+            invoice_direction=invoice.kind,
+            effective_date=devengo_date,
+            authority=authority,
         ),
         effective_date=devengo_date,
+        authority=authority,
     )
 
 
-def invoice_settlement(invoice: Invoice) -> Decimal:
+def invoice_settlement(invoice: Invoice, *, authority: GovernedFactSource) -> Decimal:
     """Return the cash an invoice settles for, in its own currency.
 
     The total less a retención withheld at source. Under inversión del sujeto
@@ -367,17 +383,17 @@ def invoice_settlement(invoice: Invoice) -> Decimal:
     paid. The stored tax figures are unchanged; only the settlement reads them so.
     """
     total = invoice.grand_total
-    if recipient_self_assesses(invoice):
+    if recipient_self_assesses(invoice, authority=authority):
         total -= invoice.iva_total + (invoice.recargo_amount or Decimal("0"))
     return settlement_amount(total, invoice.retention_amount)
 
 
-def invoice_settlement_eur(invoice: Invoice) -> Decimal | None:
+def invoice_settlement_eur(invoice: Invoice, *, authority: GovernedFactSource) -> Decimal | None:
     """Return :func:`invoice_settlement` in euro, or ``None`` when the invoice is unconverted."""
     total = invoice.grand_total_eur
     if total is None:
         return None
-    if recipient_self_assesses(invoice):
+    if recipient_self_assesses(invoice, authority=authority):
         total -= (invoice.iva_total_eur or Decimal("0")) + (invoice.recargo_amount_eur or Decimal("0"))
     return settlement_amount(total, invoice.retention_amount_eur)
 
@@ -420,6 +436,7 @@ def _suggestion_for_pair(
     transaction: Transaction,
     *,
     amount_tolerance: Decimal,
+    authority: GovernedFactSource,
 ) -> ReconciliationSuggestion | None:
     """Build one suggestion when a candidate pair satisfies flow, currency and amount."""
     if (
@@ -431,6 +448,7 @@ def _suggestion_for_pair(
         invoice,
         transaction,
         amount_tolerance=amount_tolerance,
+        authority=authority,
     )
     if not amount_match:
         return None

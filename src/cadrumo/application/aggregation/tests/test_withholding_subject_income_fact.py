@@ -14,9 +14,19 @@ from datetime import date
 
 import pytest
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from ..received_invoice_withholding import withholding_subjectness
 from ..withholding_recognition import WithholdingIncomeKind, WithholdingRecipientTaxRegime
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -51,7 +61,10 @@ def _envelope_years() -> tuple[int, ...]:
 @pytest.mark.parametrize("year", _envelope_years())
 def test_every_row_resolves_with_its_provisions_in_each_supported_year(year: int) -> None:
     for on in (date(year, 1, 1), date(year, 12, 31)):
-        resolved = [(regime, kind, *withholding_subjectness(regime, kind, on=on)) for regime, kind, _, _ in _ORACLE]
+        resolved = [
+            (regime, kind, *withholding_subjectness(regime, kind, on=on, authority=_pinned_operation()))
+            for regime, kind, _, _ in _ORACLE
+        ]
 
         assert resolved == list(_ORACLE), f"{on}"
 
@@ -60,5 +73,8 @@ def test_a_regime_the_fact_does_not_declare_settles_nothing() -> None:
     year = _envelope_years()[-1]
 
     assert withholding_subjectness(
-        WithholdingRecipientTaxRegime.IRNR, WithholdingIncomeKind.PROFESSIONAL, on=date(year, 6, 30)
+        WithholdingRecipientTaxRegime.IRNR,
+        WithholdingIncomeKind.PROFESSIONAL,
+        on=date(year, 6, 30),
+        authority=_pinned_operation(),
     ) == (None, ())

@@ -122,4 +122,4 @@ def test_a_stated_date_that_agrees_with_the_invoice_counts_once(operation: Pinne
     resolution = resolve_m130(ActivityAssetHistory(), "2T", rows=(stated,), profile=profile, invoices=invoices)
 
     assert m130_box(resolution) == _BASE
-    assert row_accrual_date(stated, None, kind=InvoiceKind.RECEIVED) == date(_M130_YEAR, 4, 1)
+    assert row_accrual_date(stated, None, kind=InvoiceKind.RECEIVED, authority=operation) == date(_M130_YEAR, 4, 1)

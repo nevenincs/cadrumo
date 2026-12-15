@@ -427,6 +427,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
             ports=self._ports,
             criteria=criteria,
             rental=rental,
+            authority=context.operation,
         )
 
     def _aggregate_objective_instalment(
@@ -489,6 +490,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
             ports=self._ports,
             criteria=criteria,
             excluded_activity_codes=agrarian_codes,
+            authority=operation,
         )
         if agrarian_target is None:
             return aggregation
@@ -549,6 +551,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
             employment_category_matcher=employment_category_matcher,
             ports=self._ports,
             rental=rental,
+            authority=context.operation,
         )
         values = resolve_ledger_renta_income_aggregation_binding_values(context.revision, paid)
         return {binding_id: value for binding_id, value in values.items() if binding_id in withholding_ids}
@@ -685,6 +688,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
                 year=context.filing_year,
                 criteria=criteria,
                 resolver_id=self.resolver_id,
+                authority=context.operation,
             )
         )
 
@@ -794,6 +798,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
             bucket_id=context.bucket_id,
             start=start,
             end=context.period.end_date,
+            authority=context.operation,
         )
 
     def _agrarian_row_ids(self, context: CalculationSourceContext) -> frozenset[str]:

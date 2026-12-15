@@ -90,6 +90,8 @@ from cadrumo.domain.iva.schema import IvaCategory
 from ....core.aggregation import LedgerIncomeGrounding
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.ledger_renta_income_bindings import (
     resolve_ledger_renta_income_aggregation_binding_values,
     ungrounded_ledger_renta_income_observations,
@@ -112,6 +114,14 @@ from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ..renta_income_ledger import aggregate_renta_m100_income_ledger
 from .renta_income_aggregation_support import m130_activity_category_matcher, m130_employment_category_matcher
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 _ON_DATE = date(filing_year_envelope().horizon, 6, 15)
 
@@ -328,6 +338,7 @@ def _aggregated(
         target_casilla_id=_CASILLA_INGRESOS_EXPLOTACION,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
 
 

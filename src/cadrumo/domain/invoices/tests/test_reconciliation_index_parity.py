@@ -339,14 +339,14 @@ def test_indexed_suggestions_equal_the_all_pairs_oracle_over_seeds(operation: Go
     for seed in _SEEDS:
         invoices, transactions = _world(seed, authority=operation)
 
-        default = suggest_reconciliations(invoices, transactions)
+        default = suggest_reconciliations(invoices, transactions, authority=operation)
         expected_default = _all_pairs_oracle(invoices, transactions)
         assert _exact(default) == _exact(expected_default), f"seed {seed}, default tolerance"
         assert default == expected_default, f"seed {seed}, default tolerance"
         exercised.record(invoices, transactions, expected_default)
 
         for tolerance in _TOLERANCES:
-            indexed = suggest_reconciliations(invoices, transactions, amount_tolerance=tolerance)
+            indexed = suggest_reconciliations(invoices, transactions, amount_tolerance=tolerance, authority=operation)
             expected = _all_pairs_oracle(invoices, transactions, tolerance)
             assert _exact(indexed) == _exact(expected), f"seed {seed}, tolerance {tolerance}"
 
@@ -393,7 +393,7 @@ def test_a_pair_just_past_the_tolerance_is_refused_on_both_sides(operation: Gove
     )
     invoices = load_invoice_catalogue({"invoices": {invoice.invoice_id: invoice}}, authority=operation)
 
-    suggestions = suggest_reconciliations(invoices, transactions)
+    suggestions = suggest_reconciliations(invoices, transactions, authority=operation)
 
     matched = sorted(transactions.transactions[s.transaction_id].raw.amount for s in suggestions)
     assert matched == [Decimal("120.99"), Decimal("121.00"), Decimal("121.000"), Decimal("121.01")]
@@ -415,7 +415,9 @@ def test_parity_holds_when_the_decimal_context_rounds_the_difference(
             context.prec = 3
             context.rounding = rounding
             for tolerance in (Decimal("0"), _CENT, Decimal("0.05"), Decimal("1"), Decimal("10")):
-                indexed = suggest_reconciliations(invoices, transactions, amount_tolerance=tolerance)
+                indexed = suggest_reconciliations(
+                    invoices, transactions, amount_tolerance=tolerance, authority=operation
+                )
                 expected = _all_pairs_oracle(invoices, transactions, tolerance)
                 assert _exact(indexed) == _exact(expected), f"seed {seed}, {rounding}, tolerance {tolerance}"
 
@@ -425,9 +427,9 @@ def test_empty_and_fully_linked_sides_suggest_nothing(operation: GovernedFactSou
     empty_invoices = load_invoice_catalogue({"invoices": {}}, authority=operation)
     empty_transactions = TransactionCatalogue.from_transactions([], authority=operation)
 
-    assert suggest_reconciliations(empty_invoices, transactions) == ()
-    assert suggest_reconciliations(invoices, empty_transactions) == ()
-    assert suggest_reconciliations(empty_invoices, empty_transactions) == ()
+    assert suggest_reconciliations(empty_invoices, transactions, authority=operation) == ()
+    assert suggest_reconciliations(invoices, empty_transactions, authority=operation) == ()
+    assert suggest_reconciliations(empty_invoices, empty_transactions, authority=operation) == ()
 
     linked_invoices = load_invoice_catalogue(
         {
@@ -441,4 +443,4 @@ def test_empty_and_fully_linked_sides_suggest_nothing(operation: GovernedFactSou
         },
         authority=operation,
     )
-    assert suggest_reconciliations(linked_invoices, transactions) == ()
+    assert suggest_reconciliations(linked_invoices, transactions, authority=operation) == ()

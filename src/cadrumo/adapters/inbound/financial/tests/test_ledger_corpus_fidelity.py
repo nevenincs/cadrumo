@@ -65,6 +65,17 @@ from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.tests.ecb_stub import ecb_csv_fetch
 from cadrumo.tests.inventory import FIXTURES_DIR
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
+
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_inbound_adapter,
@@ -386,6 +397,7 @@ def test_renta_income_excludes_salary_rent_and_interest_from_m130(built: _Corpus
                 target_casilla_id=M130_INGRESOS_CASILLA,
                 activity_category_matcher=m130_activity_category_matcher,
                 employment_category_matcher=m130_employment_category_matcher,
+                authority=_pinned_operation(),
             )
             emitted.update(o.transaction_id for o in result.observations)
     leaked = emitted & excluded_ids

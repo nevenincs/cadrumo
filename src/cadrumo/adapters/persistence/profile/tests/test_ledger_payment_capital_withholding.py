@@ -55,6 +55,17 @@ from cadrumo.core.period import Period
 from cadrumo.domain.transactions.enums import TransactionDirection
 from cadrumo.domain.transactions.models import Transaction
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
 
 _ACCRUAL_Q2 = Period.from_year_and_code(CAPITAL_YEAR, "2T")
@@ -72,6 +83,7 @@ def _build(
         request=request,
         applicable_year=year,
         cadence=quarterly_filer_cadence(year),
+        authority=_pinned_operation(),
     )
 
 
@@ -139,10 +151,10 @@ def test_captured_capital_payment_is_stored_in_the_123_window_only(tmp_path: Pat
 
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         result = withholding_producer(profile.repository).capture(
-            capture.command, cadence=quarterly_filer_cadence_for(capture.command)
+            capture.command, cadence=quarterly_filer_cadence_for(capture.command), authority=_pinned_operation()
         )
         replay = withholding_producer(profile.repository).capture(
-            capture.command, cadence=quarterly_filer_cadence_for(capture.command)
+            capture.command, cadence=quarterly_filer_cadence_for(capture.command), authority=_pinned_operation()
         )
         stored = RetencionObservationRepositoryAdapter(objects=profile.repository).load_observations("123", _ACCRUAL_Q2)
         payroll_window = RetencionObservationRepositoryAdapter(objects=profile.repository).load_observations(
@@ -188,7 +200,7 @@ def test_capital_paid_the_next_year_feeds_both_modelo_193_phases(tmp_path: Path)
 
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         result = withholding_producer(profile.repository).capture(
-            capture.command, cadence=quarterly_filer_cadence_for(capture.command)
+            capture.command, cadence=quarterly_filer_cadence_for(capture.command), authority=_pinned_operation()
         )
         stored = RetencionObservationRepositoryAdapter(objects=profile.repository).load_observations(
             "123", Period.from_year_and_code(CAPITAL_YEAR, "4T")
@@ -285,7 +297,7 @@ def test_capital_payment_under_a_work_scheme_is_refused_by_the_shared_producer(t
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         with pytest.raises(WithholdingProducerError) as exc_info:
             withholding_producer(profile.repository).capture(
-                capture.command, cadence=quarterly_filer_cadence_for(capture.command)
+                capture.command, cadence=quarterly_filer_cadence_for(capture.command), authority=_pinned_operation()
             )
         stored = RetencionObservationRepositoryAdapter(objects=profile.repository).load_observations("123", _ACCRUAL_Q2)
 
@@ -305,7 +317,7 @@ def test_pending_evidence_with_a_same_year_payment_is_refused_by_the_shared_prod
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         with pytest.raises(WithholdingProducerError) as exc_info:
             withholding_producer(profile.repository).capture(
-                capture.command, cadence=quarterly_filer_cadence_for(capture.command)
+                capture.command, cadence=quarterly_filer_cadence_for(capture.command), authority=_pinned_operation()
             )
         stored = RetencionObservationRepositoryAdapter(objects=profile.repository).load_observations("123", _ACCRUAL_Q2)
 

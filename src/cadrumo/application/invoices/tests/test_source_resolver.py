@@ -20,6 +20,7 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 from ....core.aggregation import BindingSourceKind, IntracomOperationType
 from ....core.period import Period
 from ....domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.schema import BindingDefinition
 from ....domain.calculations.registry.temporal import select_revision
 from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
@@ -50,6 +51,14 @@ from ..source_resolver import (
     InvoiceCatalogueSourceResolver,
 )
 from ..source_resolver_ports import InvoiceSourcePersistenceError, InvoiceSourceResolverPorts
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -339,8 +348,8 @@ def test_service_categories_resolve_directional_m349_claves_without_storage() ->
         category=IvaCategory("intra_community_service_acquisition_reverse_charge"),
     )
 
-    assert intracommunity_clave(issued) == "S"
-    assert intracommunity_clave(received) == "I"
+    assert intracommunity_clave(issued, authority=_pinned_operation()) == "S"
+    assert intracommunity_clave(received, authority=_pinned_operation()) == "I"
 
 
 def _domestic_invoice(

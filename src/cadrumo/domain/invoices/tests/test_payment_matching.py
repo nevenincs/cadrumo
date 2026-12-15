@@ -15,6 +15,8 @@ from typing import Any, Final, cast
 
 import pytest
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ...calculations.registry.authority import bundled_indexed_authority
 from ...transactions.classification_effects import takes_changes, takes_invoice
 from ...transactions.enums import TransactionDirection, TransactionLifecycleState
@@ -38,6 +40,14 @@ from ..service import (
 )
 from .payment_matching_support import build_invoice, build_movement, day, movement_names, recorded_scenario
 
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 _QUESTIONS: Final = (
@@ -58,7 +68,7 @@ def _suggested(found: tuple[PaymentSuggestion, ...], names: Mapping[str, str]) -
 def test_a_candidate_settles_the_total_less_its_retencion_on_the_invoices_flow_and_currency_to_the_cent() -> None:
     # 1500.00 + 315.00 IVA = 1815.00, less 225.00 retained: the transfer is 1590.00.
     withheld = build_invoice("F-1", kind="issued", base="1500.00", retention="225.00")
-    assert invoice_settlement(withheld) == Decimal("1590.00")
+    assert invoice_settlement(withheld, authority=_pinned_operation()) == Decimal("1590.00")
     rows = {
         "paid": build_movement("paid", amount="1590.00", direction="INCOMING"),
         "cent": build_movement("cent", amount="1590.01", direction="INCOMING"),
@@ -69,7 +79,7 @@ def test_a_candidate_settles_the_total_less_its_retencion_on_the_invoices_flow_a
         "foreign": build_movement("foreign", amount="1590.00", direction="INCOMING", currency="USD"),
         "transfer": build_movement("transfer", amount="1590.00", direction="INTERNAL_TRANSFER"),
     }
-    pairs = {name for name, row in rows.items() if suggest_payments([row], [withheld])}
+    pairs = {name for name, row in rows.items() if suggest_payments([row], [withheld], authority=_pinned_operation())}
     assert pairs == {"paid", "cent", "under"}
 
 
@@ -83,7 +93,7 @@ def test_already_linked_invoices_and_movements_are_never_suggested() -> None:
     cites = build_movement("cites", invoice_id="a" * 64)
     free = build_movement("free")
     archived = build_movement("gone", state=TransactionLifecycleState.ARCHIVED)
-    found = suggest_payments([cites, free, archived], [linked, open_one])
+    found = suggest_payments([cites, free, archived], [linked, open_one], authority=_pinned_operation())
     assert _suggested(found, movement_names(cites, free, archived)) == [("free", "L-2")]
 
 
@@ -91,7 +101,7 @@ def test_the_number_in_the_description_outranks_the_gap_the_gap_the_counterparty
     row = build_movement("m", on="2026-10-10", description="PAGO FRA PT-0412 TRAZO", counterparty="Otra Empresa")
     numbered = build_invoice("PT-0412", issued="2026-08-01")
     close = build_invoice("PT-0999", issued="2026-10-09", party="Otra Empresa SL")
-    found = suggest_payments([row], [close, numbered])
+    found = suggest_payments([row], [close, numbered], authority=_pinned_operation())
     assert [one.pair.invoice.invoice_number for one in found] == ["PT-0412"]
     best = found[0]
     assert (best.ambiguous, best.pair.number, best.pair.counterparty, best.pair.gap) == (False, True, False, 70)
@@ -103,20 +113,30 @@ def test_the_number_in_the_description_outranks_the_gap_the_gap_the_counterparty
     plain = build_movement("p", on="2026-10-10", counterparty="Papeleria Trazo")
     same_party = build_invoice("A-1", issued="2026-09-01")
     nearer = build_invoice("B-1", issued="2026-10-08", party="Nadie SA")
-    assert suggest_payments([plain], [same_party, nearer])[0].pair.invoice.invoice_number == "B-1"
+    assert (
+        suggest_payments([plain], [same_party, nearer], authority=_pinned_operation())[0].pair.invoice.invoice_number
+        == "B-1"
+    )
 
     # With equal numbers and gaps, the counterparty wins over the amount.
     twin_row = build_movement("t", on="2026-10-10", amount="36.30", counterparty="Papeleria Trazo")
     right_party = build_invoice("C-1", issued="2026-10-08")
     other_party = build_invoice("C-2", issued="2026-10-08", party="Nadie SA")
-    assert suggest_payments([twin_row], [other_party, right_party])[0].pair.invoice.invoice_number == "C-1"
+    assert (
+        suggest_payments([twin_row], [other_party, right_party], authority=_pinned_operation())[
+            0
+        ].pair.invoice.invoice_number
+        == "C-1"
+    )
 
     # With nothing else apart, the nearer amount wins.
     cents = build_movement("c", on="2026-10-10", amount="36.31")
     exact = build_invoice("D-1", issued="2026-10-08")
     off = build_invoice("D-2", issued="2026-10-08", base="30.01")
     assert off.grand_total == Decimal("36.31") and exact.grand_total == Decimal("36.30")
-    assert suggest_payments([cents], [exact, off])[0].pair.invoice.invoice_number == "D-2"
+    assert (
+        suggest_payments([cents], [exact, off], authority=_pinned_operation())[0].pair.invoice.invoice_number == "D-2"
+    )
 
 
 def test_a_payment_up_to_three_days_before_the_invoice_ranks_by_its_gap_and_earlier_ranks_last() -> None:
@@ -126,16 +146,24 @@ def test_a_payment_up_to_three_days_before_the_invoice_ranks_by_its_gap_and_earl
     three_before = build_invoice("E-3", issued="2026-10-13")
     four_before = build_invoice("E-4", issued="2026-10-14")
     nine_after = build_invoice("E-9", issued="2026-10-01")
-    assert suggest_payments([row], [four_before, nine_after])[0].pair.invoice.invoice_number == "E-9"
-    assert suggest_payments([row], [nine_after, three_before])[0].pair.invoice.invoice_number == "E-3"
-    assert suggest_payments([row], [four_before, three_before])[0].pair.gap == -3
+    assert (
+        suggest_payments([row], [four_before, nine_after], authority=_pinned_operation())[0].pair.invoice.invoice_number
+        == "E-9"
+    )
+    assert (
+        suggest_payments([row], [nine_after, three_before], authority=_pinned_operation())[
+            0
+        ].pair.invoice.invoice_number
+        == "E-3"
+    )
+    assert suggest_payments([row], [four_before, three_before], authority=_pinned_operation())[0].pair.gap == -3
 
 
 def test_each_invoice_is_offered_one_movement_and_each_movement_gets_one_invoice() -> None:
     first = build_movement("first", on="2026-10-03", counterparty="Papeleria Trazo")
     second = build_movement("second", on="2026-10-20", counterparty="Papeleria Trazo")
     only = build_invoice("ONE-1", issued="2026-10-02")
-    found = suggest_payments([first, second], [only])
+    found = suggest_payments([first, second], [only], authority=_pinned_operation())
     assert _suggested(found, movement_names(first, second)) == [("first", "ONE-1")]
     assert [other.invoice.invoice_number for other in found[0].others] == []
 
@@ -144,7 +172,7 @@ def test_equal_candidates_are_ambiguous_tied_invoices_for_one_movement_and_tied_
     row = build_movement("row", on="2026-10-06", counterparty="Arroyo")
     left = build_invoice("AA-118", party="Arroyo Asesores")
     right = build_invoice("AA-119", party="Arroyo Asesores")
-    found = suggest_payments([row], [left, right])
+    found = suggest_payments([row], [left, right], authority=_pinned_operation())
     assert [one.ambiguous for one in found] == [True]
     # Equal ranks fall to the lower invoice_id; the other candidate is the tie.
     lower, higher = sorted((left, right), key=lambda invoice: invoice.invoice_id)
@@ -155,7 +183,7 @@ def test_equal_candidates_are_ambiguous_tied_invoices_for_one_movement_and_tied_
     b = build_movement("b", on="2026-10-12", direction="INCOMING")
     issued = build_invoice("N-5", kind="issued", issued="2026-10-09")
     names = movement_names(a, b)
-    both = suggest_payments([a, b], [issued])
+    both = suggest_payments([a, b], [issued], authority=_pinned_operation())
     assert sorted(_suggested(both, names)) == [("a", "N-5"), ("b", "N-5")]
     for one in both:
         rival = "b" if names[one.pair.transaction.transaction_id] == "a" else "a"
@@ -168,7 +196,9 @@ def test_staging_a_link_withdraws_every_suggestion_that_uses_the_same_invoice_or
     b = build_movement("b", on="2026-10-12", direction="INCOMING")
     issued = build_invoice("N-5", kind="issued", issued="2026-10-09")
     other = build_invoice("N-6", kind="issued", issued="2026-09-01")
-    found = suggest_payments([a, b], [issued, other], staged={a.transaction_id: issued.invoice_id})
+    found = suggest_payments(
+        [a, b], [issued, other], staged={a.transaction_id: issued.invoice_id}, authority=_pinned_operation()
+    )
     # The rival takes the other invoice; the staged one is offered to no one.
     assert _suggested(found, movement_names(a, b)) == [("b", "N-6")]
     assert found[0].others == ()
@@ -179,29 +209,39 @@ def test_suggestions_run_newest_movement_first() -> None:
     new = build_movement("new", on="2026-10-20", amount="12.10")
     small = build_invoice("S-1", base="10.00")
     big = build_invoice("S-2")
-    found = suggest_payments([old, new], [small, big])
+    found = suggest_payments([old, new], [small, big], authority=_pinned_operation())
     assert _suggested(found, movement_names(old, new)) == [("new", "S-1"), ("old", "S-2")]
 
 
 def test_a_value_date_is_the_day_a_movement_counts_for() -> None:
     booked = build_movement("v", on="2026-10-02")
     valued = booked.model_copy(update={"raw": booked.raw.model_copy(update={"value_date": date(2026, 10, 9)})})
-    assert suggest_payments([valued], [build_invoice("V-1")])[0].pair.gap == 8
+    assert suggest_payments([valued], [build_invoice("V-1")], authority=_pinned_operation())[0].pair.gap == 8
 
 
 def test_the_number_must_be_long_enough_to_tell_from_other_digits() -> None:
     short = build_movement("s", description="PAGO F-12 GRACIAS")
     long = build_movement("l", description="PAGO fra. ab/1234 gracias")
-    assert suggest_payments([short], [build_invoice("F-12")])[0].pair.number is False
-    assert suggest_payments([long], [build_invoice("AB-1234")])[0].pair.number is True
+    assert suggest_payments([short], [build_invoice("F-12")], authority=_pinned_operation())[0].pair.number is False
+    assert suggest_payments([long], [build_invoice("AB-1234")], authority=_pinned_operation())[0].pair.number is True
 
 
 def test_a_name_inside_the_other_is_the_same_party_as_the_link_suggestion_reads_it() -> None:
     row = build_movement("r", counterparty="PAPELERIA TRAZO")
     invoice = build_invoice("P-1")
-    assert suggest_payments([row], [invoice])[0].pair.counterparty is True
-    assert suggest_payments([build_movement("q", counterparty="Otra")], [invoice])[0].pair.counterparty is False
-    assert suggest_payments([build_movement("n", counterparty=None)], [invoice])[0].pair.counterparty is False
+    assert suggest_payments([row], [invoice], authority=_pinned_operation())[0].pair.counterparty is True
+    assert (
+        suggest_payments([build_movement("q", counterparty="Otra")], [invoice], authority=_pinned_operation())[
+            0
+        ].pair.counterparty
+        is False
+    )
+    assert (
+        suggest_payments([build_movement("n", counterparty=None)], [invoice], authority=_pinned_operation())[
+            0
+        ].pair.counterparty
+        is False
+    )
 
 
 def test_the_picker_sorts_invoices_by_whether_they_settle_and_shows_what_is_staged_or_linked() -> None:
@@ -215,6 +255,7 @@ def test_the_picker_sorts_invoices_by_whether_they_settle_and_shows_what_is_stag
         row,
         [settles_it, elsewhere, taken_by, different, issued],
         staged={"d" * 64: taken_by.invoice_id},
+        authority=_pinned_operation(),
     )
     # Newest first; the issued invoice is of the other flow.
     assert [(c.invoice.invoice_number, c.settles) for c in choices] == [
@@ -226,7 +267,9 @@ def test_the_picker_sorts_invoices_by_whether_they_settle_and_shows_what_is_stag
     by_number = {choice.invoice.invoice_number: choice for choice in choices}
     assert (by_number["S-2"].linked, by_number["S-3"].staged_for, by_number["S-1"].staged_for) == (1, "d" * 64, None)
     # An invoice staged for this very movement is not shown as taken.
-    own = invoice_choices(row, [taken_by], staged={row.transaction_id: taken_by.invoice_id})
+    own = invoice_choices(
+        row, [taken_by], staged={row.transaction_id: taken_by.invoice_id}, authority=_pinned_operation()
+    )
     assert own[0].staged_for is None
 
 
@@ -251,7 +294,7 @@ def test_an_invoice_no_movement_settles_is_offered_the_open_movements_near_its_d
     foreign = row("foreign", 0, currency="USD")
     archived = row("archived", 0, state=TransactionLifecycleState.ARCHIVED)
     everything = (near, exact, before, edge_before, far, late, early, income, linked, staged, foreign, archived)
-    offered = movement_choices(ticket, everything, staged={staged.transaction_id})
+    offered = movement_choices(ticket, everything, staged={staged.transaction_id}, authority=_pinned_operation())
     names = movement_names(*everything)
     # Those that settle come first, the nearer day first among equal amounts; the others by nearest amount.
     assert [(names[c.transaction.transaction_id], c.settles) for c in offered] == [
@@ -269,7 +312,7 @@ def test_movements_that_settle_the_same_are_offered_nearest_amount_then_nearest_
     cent_near = build_movement("cent_near", amount="58.40", on="2026-10-16")
     exact_near = build_movement("exact_near", amount="58.39", on="2026-10-16")
     names = movement_names(exact_far, cent_near, exact_near)
-    offered = movement_choices(ticket, [exact_far, cent_near, exact_near])
+    offered = movement_choices(ticket, [exact_far, cent_near, exact_near], authority=_pinned_operation())
     assert [names[c.transaction.transaction_id] for c in offered] == ["exact_near", "exact_far", "cent_near"]
 
 
@@ -281,8 +324,8 @@ def test_what_the_window_may_offer_is_what_the_link_writer_takes() -> None:
             assert can_take_invoice(row) is (takes_changes(state) and takes_invoice(direction))
     # An internal transfer or a retired row can never be offered, whatever its amount.
     transfer = build_movement("t", direction="INTERNAL_TRANSFER")
-    assert suggest_payments([transfer], [build_invoice("X-1")]) == ()
-    assert movement_choices(build_invoice("X-1"), [transfer]) == ()
+    assert suggest_payments([transfer], [build_invoice("X-1")], authority=_pinned_operation()) == ()
+    assert movement_choices(build_invoice("X-1"), [transfer], authority=_pinned_operation()) == ()
 
 
 def test_the_suggestions_agree_with_the_link_suggestion_on_amount_and_counterparty() -> None:
@@ -302,12 +345,13 @@ def test_the_suggestions_agree_with_the_link_suggestion_on_amount_and_counterpar
     read = suggest_reconciliations(
         InvoiceCatalogue.model_validate({"invoices": {invoice.invoice_id: invoice for invoice in invoices}}),
         TransactionCatalogue.from_transactions(rows),
+        authority=_pinned_operation(),
     )
     # Every candidate pair the link suggestion proposes is weighed here, with the same counterparty reading.
     pairs = {(item.transaction_id, item.invoice_id): item.counterparty_match for item in read}
     for invoice in invoices:
         for row in rows:
-            weighed = suggest_payments([row], [invoice])
+            weighed = suggest_payments([row], [invoice], authority=_pinned_operation())
             if (row.transaction_id, invoice.invoice_id) in pairs:
                 assert [one.pair.counterparty for one in weighed] == [
                     pairs[(row.transaction_id, invoice.invoice_id)]
@@ -326,9 +370,10 @@ def test_like_the_link_suggestion_a_movement_in_another_currency_is_never_a_cand
     read = suggest_reconciliations(
         InvoiceCatalogue.model_validate({"invoices": {invoice.invoice_id: invoice}}),
         TransactionCatalogue.from_transactions([dollars, euros]),
+        authority=_pinned_operation(),
     )
     assert [item.transaction_id for item in read] == [euros.transaction_id]
-    assert suggest_payments([dollars], [invoice]) == ()
+    assert suggest_payments([dollars], [invoice], authority=_pinned_operation()) == ()
 
 
 @pytest.mark.parametrize("bare", ("S.L.", "s.l.", "SL", "S. L.", "S.L.U.", "SA", "S.A.", "Sociedad Anónima", " sl "))
@@ -362,6 +407,7 @@ def test_a_bare_legal_form_gives_the_link_suggestion_no_counterparty_boost() -> 
     read = suggest_reconciliations(
         InvoiceCatalogue.model_validate({"invoices": {invoice.invoice_id: invoice}}),
         TransactionCatalogue.from_transactions([bare, named]),
+        authority=_pinned_operation(),
     )
     by_row = {item.transaction_id: item for item in read}
     assert by_row[bare.transaction_id].counterparty_match is False
@@ -371,24 +417,26 @@ def test_a_bare_legal_form_gives_the_link_suggestion_no_counterparty_boost() -> 
 
 def test_a_link_reads_the_amount_against_what_the_invoice_settles_for_not_its_total() -> None:
     invoice = build_invoice("R-1", kind="issued", base="1500.00", retention="225.00")
-    assert invoice_settlement(invoice) == Decimal("1590.00")
+    assert invoice_settlement(invoice, authority=_pinned_operation()) == Decimal("1590.00")
     net = build_movement("net", amount="1590.00", direction="INCOMING", counterparty="Trazo")
     gross = build_movement("gross", amount="1815.00", direction="INCOMING", counterparty="Trazo")
-    assert link_differences(net, invoice) == ()
-    (found,) = link_differences(gross, invoice)
+    assert link_differences(net, invoice, authority=_pinned_operation()) == ()
+    (found,) = link_differences(gross, invoice, authority=_pinned_operation())
     assert (found.kind, found.difference) == ("amount", Decimal("225.00"))
 
 
 def test_a_link_tolerates_the_cent_the_suggestion_does_and_no_more() -> None:
     invoice = build_invoice("T-1")
-    assert link_differences(build_movement("a", amount="36.31"), invoice) == ()
-    assert link_differences(build_movement("b", amount="36.29"), invoice) == ()
-    (found,) = link_differences(build_movement("c", amount="36.32"), invoice)
+    assert link_differences(build_movement("a", amount="36.31"), invoice, authority=_pinned_operation()) == ()
+    assert link_differences(build_movement("b", amount="36.29"), invoice, authority=_pinned_operation()) == ()
+    (found,) = link_differences(build_movement("c", amount="36.32"), invoice, authority=_pinned_operation())
     assert (found.kind, found.difference) == ("amount", Decimal("0.02"))
 
 
 def test_a_link_in_two_currencies_states_them_and_no_amount_difference() -> None:
-    (found,) = link_differences(build_movement("usd", amount="999.00", currency="USD"), build_invoice("C-1"))
+    (found,) = link_differences(
+        build_movement("usd", amount="999.00", currency="USD"), build_invoice("C-1"), authority=_pinned_operation()
+    )
     assert (found.kind, found.movement_currency, found.invoice_currency, found.difference) == (
         "currency",
         "USD",
@@ -400,21 +448,26 @@ def test_a_link_in_two_currencies_states_them_and_no_amount_difference() -> None
 def test_a_link_judges_the_movements_own_counterparty_and_never_its_description() -> None:
     invoice = build_invoice("D-1")
     described = build_movement("described", description="PAPELERIA TRAZO SL FACTURA", counterparty=None)
-    assert link_differences(described, invoice) == ()
+    assert link_differences(described, invoice, authority=_pinned_operation()) == ()
     other = build_movement("other", description="PAPELERIA TRAZO SL", counterparty="Imprenta Turia")
-    assert [found.kind for found in link_differences(other, invoice)] == ["counterparty"]
+    assert [found.kind for found in link_differences(other, invoice, authority=_pinned_operation())] == ["counterparty"]
     blank = build_movement("blank", counterparty="   ")
-    assert link_differences(blank, invoice) == ()
-    assert link_differences(build_movement("tidy", counterparty="papeleria trazo"), invoice) == ()
+    assert link_differences(blank, invoice, authority=_pinned_operation()) == ()
+    assert (
+        link_differences(build_movement("tidy", counterparty="papeleria trazo"), invoice, authority=_pinned_operation())
+        == ()
+    )
 
 
 def test_a_link_counts_the_other_movements_holding_the_invoice_and_not_itself() -> None:
     row = build_movement("own", counterparty="Trazo")
     others = tuple(f"{digit}" * 64 for digit in "bc")
     held = build_invoice("H-1", linked=(row.transaction_id, *others))
-    (found,) = link_differences(row, held)
+    (found,) = link_differences(row, held, authority=_pinned_operation())
     assert (found.kind, found.count) == ("linked_elsewhere", 2)
-    assert link_differences(row, build_invoice("H-2", linked=(row.transaction_id,))) == ()
+    assert (
+        link_differences(row, build_invoice("H-2", linked=(row.transaction_id,)), authority=_pinned_operation()) == ()
+    )
 
 
 # -- the scenarios the window's stand-in is asked about --------------------------------------------

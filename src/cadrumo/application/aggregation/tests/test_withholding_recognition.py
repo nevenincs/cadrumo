@@ -25,7 +25,16 @@ from cadrumo.domain.calculations.registry.tests.published_authority import (
     published_supported_filing_years,
 )
 
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -100,7 +109,7 @@ def test_resident_irpf_paid_or_satisfied_branches_derive_from_payment(
     year: int,
 ) -> None:
     """The grounded work, professional, and urban-rent branches use payment evidence."""
-    derived = derive_withholding_recognition(_evidence(year, income_kind=income_kind))
+    derived = derive_withholding_recognition(_evidence(year, income_kind=income_kind), authority=_pinned_operation())
 
     assert derived.rule is WithholdingRecognitionRule.PAID_OR_SATISFIED
     assert derived.recognized_on == date(year, 4, 2)
@@ -117,7 +126,7 @@ def test_ordinary_capital_uses_earlier_payment_or_exigibility(year: int) -> None
         exigibility=WithholdingDatedEvent(event_id="due-1", occurred_on=date(year, 7, 1)),
         payment_or_satisfaction=WithholdingDatedEvent(event_id="paid-1", occurred_on=date(year, 6, 30)),
     )
-    earlier_payment = derive_withholding_recognition(base)
+    earlier_payment = derive_withholding_recognition(base, authority=_pinned_operation())
     later_payment = derive_withholding_recognition(
         base.model_copy(
             update={
@@ -126,7 +135,8 @@ def test_ordinary_capital_uses_earlier_payment_or_exigibility(year: int) -> None
                     occurred_on=date(year + 1, 1, 15),
                 )
             }
-        )
+        ),
+        authority=_pinned_operation(),
     )
 
     assert earlier_payment.recognized_on == date(year, 6, 30)
@@ -170,7 +180,7 @@ def test_unsupported_or_incomplete_evidence_refuses_before_a_command_is_built(
 ) -> None:
     """All unsupported and incomplete branches fail closed at derivation."""
     with pytest.raises(WithholdingRecognitionError, match=code):
-        derive_withholding_recognition(evidence)
+        derive_withholding_recognition(evidence, authority=_pinned_operation())
 
 
 def test_formalization_is_represented_but_123_and_193_refuse_without_mapping() -> None:
@@ -182,9 +192,12 @@ def test_formalization_is_represented_but_123_and_193_refuse_without_mapping() -
         formalization=WithholdingDatedEvent(event_id="formalization-1", occurred_on=date(_YEAR, 8, 1)),
     )
 
-    assert derive_withholding_recognition(evidence).rule is WithholdingRecognitionRule.FORMALIZATION
+    assert (
+        derive_withholding_recognition(evidence, authority=_pinned_operation()).rule
+        is WithholdingRecognitionRule.FORMALIZATION
+    )
     with pytest.raises(WithholdingRecognitionError, match="unsupported_formalization_projection"):
-        derive_withholding_recognition(evidence, modelo="123")
+        derive_withholding_recognition(evidence, modelo="123", authority=_pinned_operation())
 
 
 def test_recognition_date_cannot_be_supplied_by_callers() -> None:

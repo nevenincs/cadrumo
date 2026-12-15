@@ -1429,6 +1429,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
             invoice_reader=(lambda _revision: None) if invoice_reader is None else invoice_reader(work_units),
             transactions=sources[0],
             invoices=sources[1],
+            authority=self.operation,
         )
 
     def _read_ledger_to_fix(

@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 
 from ...core.errors.hierarchy import InternalInvariantError
 from ...domain.buckets.event import BucketEventType, bucket_event_order_key
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..aggregation.ledger_filing_snapshot import FiledInvoiceReader, FiledRegisterReader, stale_filed_revisions
 from .action_ports import LedgerActionPorts
 from .attachment_review import list_attachment_review_queue
@@ -48,6 +49,7 @@ def read_ledger_workspace_projection(
     invoice_reader: FiledInvoiceReader,
     transactions: TransactionCatalogue | None = None,
     invoices: InvoiceCatalogue | None = None,
+    authority: GovernedFactSource,
 ) -> LedgerWorkspaceProjectionV1:
     """Load one profile's ledger facts once and project the workspace snapshot.
 
@@ -97,6 +99,7 @@ def read_ledger_workspace_projection(
         evidence_pending_review=ledger_evidence_pending_review(bucket_id=bucket_id, ports=ports, events=events),
         last_import_count=_last_import_count(events),
         filing_staleness_reader=read_filing_staleness,
+        authority=authority,
     )
 
 

@@ -12,6 +12,8 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 
 from ....core.aggregation import RetencionScheme
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.invoices.models import Invoice
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ..received_invoice_withholding import (
@@ -25,6 +27,14 @@ from .received_invoice_withholding_support import (
     paying_movement,
     received_invoice,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -72,6 +82,7 @@ def _read(invoice: Invoice, *payments: Transaction, modelo: str = "111") -> Rece
         bucket_id=BUCKET,
         modelo=modelo,
         period=_Q1,
+        authority=_pinned_operation(),
     )
 
 
@@ -208,6 +219,7 @@ def _read_in_year(year: int, *, retencion: str, rate: str, category: str, modelo
         bucket_id=BUCKET,
         modelo=modelo,
         period=Period.from_year_and_code(year, "1T"),
+        authority=_pinned_operation(),
     )
 
 

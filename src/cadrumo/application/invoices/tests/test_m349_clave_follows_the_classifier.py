@@ -84,8 +84,18 @@ def test_an_acquired_service_files_under_a_different_clave_than_acquired_goods()
         assert goods_clave.value == "A"
         assert services_clave.value == "I"
         assert goods_clave is not services_clave
-        assert iva_category_for_operation_type(goods_clave, effective_date=_ON_DATE) == goods.category
-        assert iva_category_for_operation_type(services_clave, effective_date=_ON_DATE) == services.category
+        assert (
+            iva_category_for_operation_type(
+                goods_clave, effective_date=_ON_DATE, authority=_authority_operation_for_test
+            )
+            == goods.category
+        )
+        assert (
+            iva_category_for_operation_type(
+                services_clave, effective_date=_ON_DATE, authority=_authority_operation_for_test
+            )
+            == services.category
+        )
 
 
 def test_every_category_the_inbound_classifier_can_emit_for_the_eu_has_a_clave() -> None:
@@ -110,7 +120,10 @@ def test_every_category_the_inbound_classifier_can_emit_for_the_eu_has_a_clave()
         for kind in (TransactionKind("goods"), TransactionKind("services_general")):
             verdict = classify_iva(_eu_inbound_b2b(kind=kind), operation=_authority_operation_for_test)
             clave = operation_by_category[verdict.category]
-            assert iva_category_for_operation_type(clave, effective_date=_ON_DATE) == verdict.category
+            assert (
+                iva_category_for_operation_type(clave, effective_date=_ON_DATE, authority=_authority_operation_for_test)
+                == verdict.category
+            )
 
 
 def test_the_goods_and_services_acquisition_categories_are_distinct_members() -> None:

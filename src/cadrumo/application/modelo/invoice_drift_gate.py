@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.modelos.calculation_revision import CalculationRevisionState
 from ...domain.modelos.invoice_fingerprint import InvoiceFingerprintVerdict
 from ...domain.modelos.verification_report import (
@@ -75,6 +76,7 @@ def invoice_drift_findings(
     blocking_finding_observer: _InvoiceDriftObserver | None = None,
     narrower_scope_observer: Callable[[ModeloVerificationFinding], None] | None = None,
     filings: ImputationFilingHistory | None = None,
+    authority: GovernedFactSource,
 ) -> list[ModeloVerificationFinding]:
     """Compare a draft's stored invoice fingerprint with the catalogue.
 
@@ -89,7 +91,7 @@ def invoice_drift_findings(
     """
     if target.state is not CalculationRevisionState.BORRADOR:
         return []
-    if not revision_reads_invoices(revision, work_unit=work_unit):
+    if not revision_reads_invoices(revision, work_unit=work_unit, authority=authority):
         return []
     snapshot = target.invoice_fingerprint
     if snapshot is None:
@@ -104,7 +106,9 @@ def invoice_drift_findings(
             )
         ]
     criteria = declared_imputation_criteria(profile.record, filings)
-    if fingerprint_scope_is_narrower(snapshot, revision=revision, work_unit=work_unit, criteria=criteria):
+    if fingerprint_scope_is_narrower(
+        snapshot, revision=revision, work_unit=work_unit, criteria=criteria, authority=authority
+    ):
         finding = ModeloVerificationFinding(
             kind=ModeloVerificationFindingKind.STALE_CALCULATION,
             severity=ModeloVerificationFindingSeverity.BLOCKING,
@@ -124,6 +128,7 @@ def invoice_drift_findings(
             contributors=draft_contributor_identities(target.source_transaction_ids, target.source_issues),
             ports=ports,
             criteria=criteria,
+            authority=authority,
         )
     except InvoiceCatalogueReadPersistenceError:
         finding = ModeloVerificationFinding(

@@ -23,6 +23,7 @@ from ...core.modelo import Modelo
 from ...core.period import Period
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.invoice_bindings import (
     InvoiceObservation,
@@ -109,9 +110,11 @@ _OUTSIDE_ECONOMIC_ACTIVITY = "outside_economic_activity"
 _SUBSIDY_OR_AID = "subsidy_or_aid"
 
 
-def _clave_by_kind_and_category(effective_date: date) -> dict[tuple[InvoiceKind, IvaCategory], IntracomOperationType]:
+def _clave_by_kind_and_category(
+    effective_date: date, *, authority: GovernedFactSource
+) -> dict[tuple[InvoiceKind, IvaCategory], IntracomOperationType]:
     """Project the dated Modelo 349 category-to-clave bindings."""
-    catalogue = resolve_iva_category_catalogue(effective_date=effective_date)
+    catalogue = resolve_iva_category_catalogue(effective_date=effective_date, authority=authority)
     return {
         (InvoiceKind.ISSUED, catalogue.require("intra_community_supply")): IntracomOperationType(
             catalogue.operation_type("issued.intra_community_supply")
@@ -265,13 +268,14 @@ def invoice_observation(
             invoice,
             m347_filer=m347_filer,
             effective_date=filing_period_date(context),
+            authority=context.operation,
         )
-    clave = intracommunity_clave(invoice)
+    clave = intracommunity_clave(invoice, authority=context.operation)
     if clave is None:
         return None
     if context.modelo == form_for_role(
         "iva.intracommunity_summary", authority=context.operation
-    ) and not is_rectificativa(invoice):
+    ) and not is_rectificativa(invoice, authority=context.operation):
         validate_m349_country_prefix_context(
             country_code=invoice.counterparty_country,
             clave_operacion=clave,
@@ -353,7 +357,7 @@ def resolve_m347_filer(context: CalculationSourceContext) -> M347Filer:
             schema=profile.profile_decode_context.schema,
             as_of=as_of,
         )
-        annual_computation_basis = _m347_files_on_an_annual_basis(taxpayer)
+        annual_computation_basis = _m347_files_on_an_annual_basis(taxpayer, authority=operation)
         if taxpayer.irpf_estimation_regime is None:
             # Art. 32.b concerns activities taxed by an IRPF estimation method;
             # a filer that declares none is outside it and relates every invoice.
@@ -372,7 +376,7 @@ def resolve_m347_filer(context: CalculationSourceContext) -> M347Filer:
     )
 
 
-def _m347_files_on_an_annual_basis(taxpayer: TaxpayerProfile) -> bool:
+def _m347_files_on_an_annual_basis(taxpayer: TaxpayerProfile, *, authority: GovernedFactSource) -> bool:
     """Whether RD 1065/2007 art. 33.1 has this filer report every operation on an annual basis.
 
     "Como excepción a lo dispuesto en el segundo párrafo de este apartado, los
@@ -382,16 +386,22 @@ def _m347_files_on_an_annual_basis(taxpayer: TaxpayerProfile) -> bool:
     suministrarán toda la información que vengan obligados a relacionar en su
     declaración anual, sobre una base de cómputo anual."
     """
-    propiedad_horizontal = resolve_third_party_declaration_role_catalogue().require("propiedad_horizontal_entity")
+    propiedad_horizontal = resolve_third_party_declaration_role_catalogue(authority=authority).require(
+        "propiedad_horizontal_entity"
+    )
     criterio_de_caja = taxpayer.iva is not None and taxpayer.iva.cash_accounting_regime_enrolled is True
     return criterio_de_caja or propiedad_horizontal in taxpayer.declaration_roles
 
 
-def m347_category_exclusion(invoice: Invoice, *, effective_date: date) -> IvaCategoryExclusion | None:
+def m347_category_exclusion(
+    invoice: Invoice, *, effective_date: date, authority: GovernedFactSource
+) -> IvaCategoryExclusion | None:
     """How Modelo 347 treats this invoice's IVA category, per the catalogue's dated exclusion keys."""
     if invoice.iva_category is None:
         return None
-    return resolve_iva_category_catalogue(effective_date=effective_date).exclusion(Modelo("347"), invoice.iva_category)
+    return resolve_iva_category_catalogue(effective_date=effective_date, authority=authority).exclusion(
+        Modelo("347"), invoice.iva_category
+    )
 
 
 def carries_withholding(invoice: Invoice) -> bool:
@@ -404,6 +414,7 @@ def _m347_invoice_observation(
     *,
     m347_filer: M347Filer,
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> InvoiceObservation | None:
     """Build the M347 observation for one invoice, or ``None`` if excluded.
 
@@ -450,11 +461,13 @@ def _m347_invoice_observation(
     whoever actually paid this invoice -- so ``party_tax_id`` and
     ``party_legal_name`` are substituted, not merely the clave.
     """
-    if not _m347_invoice_included(invoice, m347_filer=m347_filer, effective_date=effective_date):
+    if not _m347_invoice_included(invoice, m347_filer=m347_filer, effective_date=effective_date, authority=authority):
         return None
     source_kind = BindingSourceKind(invoice_source_kind(invoice))
-    clave = _m347_operation_clave(invoice, source_kind=source_kind, declaration_roles=m347_filer.declaration_roles)
-    is_third_party_collection = clave == resolve_third_party_declaration_role_catalogue().clave_for(
+    clave = _m347_operation_clave(
+        invoice, source_kind=source_kind, declaration_roles=m347_filer.declaration_roles, authority=authority
+    )
+    is_third_party_collection = clave == resolve_third_party_declaration_role_catalogue(authority=authority).clave_for(
         _THIRD_PARTY_COLLECTION
     )
     party_tax_id = invoice.collected_on_behalf_of_tax_id if is_third_party_collection else invoice.counterparty_tax_id
@@ -463,20 +476,22 @@ def _m347_invoice_observation(
         raise RegistryValidationError(
             f"invoice {invoice.invoice_id!r} resolves modelo 347 clave {clave!r} with no declaring party tax id",
         )
-    cash_accounting_operation = _m347_cash_accounting_operation(invoice, effective_date=effective_date)
+    cash_accounting_operation = _m347_cash_accounting_operation(
+        invoice, effective_date=effective_date, authority=authority
+    )
     return InvoiceObservation(
         invoice_id=invoice.invoice_id,
         source_kind=source_kind,
         party_tax_id=party_tax_id,
         country_code=invoice.counterparty_country,
         transaction_date=invoice.issued_at,
-        base_amount=_m347_netted_amount(invoice, _eur(invoice.base_total_eur, invoice)),
-        invoice_total_amount=_m347_netted_amount(invoice, _m347_contraprestacion_eur(invoice)),
+        base_amount=_m347_netted_amount(invoice, _eur(invoice.base_total_eur, invoice), authority=authority),
+        invoice_total_amount=_m347_netted_amount(invoice, _m347_contraprestacion_eur(invoice), authority=authority),
         intracommunity_clave=None,
         operation_clave=clave,
         party_legal_name=party_legal_name,
         cash_accounting_operation=cash_accounting_operation,
-        reverse_charge_recipient=_m347_reverse_charge_recipient(invoice),
+        reverse_charge_recipient=_m347_reverse_charge_recipient(invoice, authority=authority),
         annual_computation_basis=m347_filer.annual_computation_basis or cash_accounting_operation,
         arrendamiento_local_negocio=invoice.business_premises_lease is not None,
         situacion_inmueble=(
@@ -497,10 +512,15 @@ def _m347_reported_in_withholding_summary(invoice: Invoice) -> bool:
     return not (invoice.kind is InvoiceKind.ISSUED and invoice.business_premises_lease is not None)
 
 
-def _m347_invoice_included(invoice: Invoice, *, m347_filer: M347Filer, effective_date: date) -> bool:
-    if intracommunity_clave(invoice) is not None:
+def _m347_invoice_included(
+    invoice: Invoice, *, m347_filer: M347Filer, effective_date: date, authority: GovernedFactSource
+) -> bool:
+    if intracommunity_clave(invoice, authority=authority) is not None:
         return False
-    if m347_category_exclusion(invoice, effective_date=effective_date) is IvaCategoryExclusion.EXCLUDED:
+    if (
+        m347_category_exclusion(invoice, effective_date=effective_date, authority=authority)
+        is IvaCategoryExclusion.EXCLUDED
+    ):
         return False
     if _m347_reported_in_withholding_summary(invoice):
         return False
@@ -510,7 +530,7 @@ def _m347_invoice_included(invoice: Invoice, *, m347_filer: M347Filer, effective
     return invoice.counterparty_tax_id is not None
 
 
-def _m347_cash_accounting_operation(invoice: Invoice, *, effective_date: date) -> bool:
+def _m347_cash_accounting_operation(invoice: Invoice, *, effective_date: date, authority: GovernedFactSource) -> bool:
     """Whether the invoice documents an operation under the régimen especial del criterio de caja.
 
     RD 1619/2012 art. 6.1.p has every invoice of such an operation carry the
@@ -521,11 +541,11 @@ def _m347_cash_accounting_operation(invoice: Invoice, *, effective_date: date) -
     al régimen especial como para destinatarios de las operaciones incluidas en
     el mismo").
     """
-    mention = resolve_invoice_legal_mention("CASH_ACCOUNTING_REGIME", effective_date)
+    mention = resolve_invoice_legal_mention("CASH_ACCOUNTING_REGIME", effective_date, authority=authority)
     return mention in invoice.legal_mentions
 
 
-def _m347_reverse_charge_recipient(invoice: Invoice) -> bool:
+def _m347_reverse_charge_recipient(invoice: Invoice, *, authority: GovernedFactSource) -> bool:
     """Whether the declarant received the operation as the sujeto pasivo destinatario (LIVA art. 84.Uno.2º).
 
     Read through the same flow classification the Modelo 303 invoice bindings
@@ -539,18 +559,24 @@ def _m347_reverse_charge_recipient(invoice: Invoice) -> bool:
     devengo_date = invoice.operation_date or invoice.issued_at
     return is_inversion_sujeto_pasivo_flow(
         derive_flow_for_classification(
-            category=invoice.iva_category, invoice_direction=invoice.kind, effective_date=devengo_date
+            category=invoice.iva_category,
+            invoice_direction=invoice.kind,
+            effective_date=devengo_date,
+            authority=authority,
         ),
         effective_date=devengo_date,
+        authority=authority,
     )
 
 
-def is_rectificativa(invoice: Invoice) -> bool:
+def is_rectificativa(invoice: Invoice, *, authority: GovernedFactSource) -> bool:
     """Whether the invoice is a factura rectificativa, by the registry's invoice-class token."""
-    return invoice.invoice_class == invoice_class_rectificativa()
+    return invoice.invoice_class == invoice_class_rectificativa(authority=authority)
 
 
-def rectified_invoices(rectificativa: Invoice, invoices: Iterable[Invoice]) -> tuple[Invoice, ...]:
+def rectified_invoices(
+    rectificativa: Invoice, invoices: Iterable[Invoice], *, authority: GovernedFactSource
+) -> tuple[Invoice, ...]:
     """Return every ordinary invoice the correction could name, read by its kind, bucket, counterparty and number.
 
     A simplified invoice names no customer, so a correction naming one can still be its correction.
@@ -568,7 +594,7 @@ def rectified_invoices(rectificativa: Invoice, invoices: Iterable[Invoice]) -> t
         for invoice in invoices
         if invoice.kind is rectificativa.kind
         and invoice.bucket_id == rectificativa.bucket_id
-        and not is_rectificativa(invoice)
+        and not is_rectificativa(invoice, authority=authority)
         and invoice.counterparty_tax_id in (None, rectificativa.counterparty_tax_id)
         and invoice.invoice_number == rectificativa.rectifies_invoice_number
     )
@@ -586,7 +612,7 @@ def _m347_contraprestacion_eur(invoice: Invoice) -> Decimal:
     return _eur(invoice.grand_total_eur, invoice) - (invoice.suplido_amount_eur or Decimal("0"))
 
 
-def _m347_netted_amount(invoice: Invoice, amount: Decimal) -> Decimal:
+def _m347_netted_amount(invoice: Invoice, amount: Decimal, *, authority: GovernedFactSource) -> Decimal:
     """Give a rectificativa's amount the sign that nets it against the operations it corrects.
 
     RD 1065/2007 art. 34.4: "el importe total de las operaciones se declarará
@@ -603,15 +629,16 @@ def _m347_netted_amount(invoice: Invoice, amount: Decimal) -> Decimal:
     precio", which can raise it, but the invoice records no direction, so every
     rectificativa nets as a reduction and the netting advisory names them.
     """
-    return -amount if is_rectificativa(invoice) else amount
+    return -amount if is_rectificativa(invoice, authority=authority) else amount
 
 
 def _m347_role_operation_clave(
     invoice: Invoice,
     *,
     declaration_roles: frozenset[ThirdPartyDeclarationRole],
+    authority: GovernedFactSource,
 ) -> str | None:
-    role_catalogue = resolve_third_party_declaration_role_catalogue()
+    role_catalogue = resolve_third_party_declaration_role_catalogue(authority=authority)
     for circumstance, holds in (
         (_THIRD_PARTY_COLLECTION, invoice.collected_on_behalf_of_tax_id is not None),
         (_OUTSIDE_ECONOMIC_ACTIVITY, invoice.outside_economic_activity is True),
@@ -644,6 +671,7 @@ def _m347_operation_clave(
     *,
     source_kind: BindingSourceKind,
     declaration_roles: frozenset[ThirdPartyDeclarationRole] = frozenset(),
+    authority: GovernedFactSource,
 ) -> str | None:
     """Classify the M347 clave de operacion for one invoice, or ``None``.
 
@@ -666,7 +694,7 @@ def _m347_operation_clave(
     tri-state ``None`` never silently classifies either way -- it falls
     through here and is surfaced as an advisory by the caller instead.
     """
-    role_clave = _m347_role_operation_clave(invoice, declaration_roles=declaration_roles)
+    role_clave = _m347_role_operation_clave(invoice, declaration_roles=declaration_roles, authority=authority)
     if role_clave is not None:
         return role_clave
     mediation_clave = _m347_mediation_operation_clave(invoice)
@@ -675,7 +703,7 @@ def _m347_operation_clave(
     return m347_operation_clave(source_kind)
 
 
-def intracommunity_clave(invoice: Invoice) -> str | None:
+def intracommunity_clave(invoice: Invoice, *, authority: GovernedFactSource) -> str | None:
     """Return the Modelo 349 clave de operación for one invoice, or ``None``.
 
     :class:`~cadrumo.core.aggregation.IntracomOperationType` is the clave authority -- its
@@ -718,7 +746,9 @@ def intracommunity_clave(invoice: Invoice) -> str | None:
     devengo_date = invoice.operation_date or invoice.issued_at
     operation_type = invoice.operation_type
     if operation_type is not None:
-        _refuse_clave_contradicting_the_category(invoice, operation_type, effective_date=devengo_date)
+        _refuse_clave_contradicting_the_category(
+            invoice, operation_type, effective_date=devengo_date, authority=authority
+        )
         return _m349_clave_for_operation_type(
             invoice_id=invoice.invoice_id,
             source_kind=BindingSourceKind(invoice_source_kind(invoice)),
@@ -728,11 +758,13 @@ def intracommunity_clave(invoice: Invoice) -> str | None:
     # Triangulation first, and kind-independent: LIVA art. 26.3 exempts the
     # intermediary's adquisición while the onward leg is a supply, so the
     # taxpayer files clave T from either side of the operation.
-    if invoice.iva_category == require_iva_category("intra_community_triangulation", effective_date=devengo_date):
+    if invoice.iva_category == require_iva_category(
+        "intra_community_triangulation", effective_date=devengo_date, authority=authority
+    ):
         return IntracomOperationType.T.value
     if invoice.iva_category is None:
         return None
-    derived = _clave_by_kind_and_category(devengo_date).get((invoice.kind, invoice.iva_category))
+    derived = _clave_by_kind_and_category(devengo_date, authority=authority).get((invoice.kind, invoice.iva_category))
     return None if derived is None else derived.value
 
 
@@ -741,6 +773,7 @@ def _refuse_clave_contradicting_the_category(
     operation_type: IntracomOperationType,
     *,
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse to declare an invoice whose clave and IVA category name different operations.
 
@@ -759,7 +792,9 @@ def _refuse_clave_contradicting_the_category(
     """
     if invoice.iva_category is None:
         return
-    declared = resolve_iva_category_catalogue(effective_date=effective_date).category_for_operation_type(
+    declared = resolve_iva_category_catalogue(
+        effective_date=effective_date, authority=authority
+    ).category_for_operation_type(
         operation_type.value,
     )
     if declared is None or declared == invoice.iva_category:
@@ -862,6 +897,7 @@ def invoice_row_values(
         observations,
         effective_date=filing_period_date(context),
         party_name_refusals=party_name_refusals,
+        authority=context.operation,
     )
 
 
@@ -929,12 +965,14 @@ def iva_category_for_operation_type(
     operation_type: IntracomOperationType | None,
     *,
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> IvaCategory | None:
     """Return the IVA treatment an operator stated by choosing a 349 clave.
 
     Args:
         operation_type: The clave the operator selected, if any.
         effective_date: The operation or issue date whose category vocabulary applies.
+        authority: Pinned governed facts holding that vocabulary.
 
     Returns:
         The category that clave declares, or ``None`` when no clave was chosen.
@@ -944,9 +982,9 @@ def iva_category_for_operation_type(
     """
     if operation_type is None:
         return None
-    return resolve_iva_category_catalogue(effective_date=effective_date).category_for_operation_type(
-        operation_type.value
-    )
+    return resolve_iva_category_catalogue(
+        effective_date=effective_date, authority=authority
+    ).category_for_operation_type(operation_type.value)
 
 
 OWNED_SOURCES: tuple[BindingSourceKind, ...] = (

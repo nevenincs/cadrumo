@@ -23,6 +23,7 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 from ....core.aggregation import LedgerWithholdingDerivation
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.categories.registry import resolve_category_profiles
 from ....domain.categories.spending_category import SpendingCategory
 from ....domain.invoices.catalogue import InvoiceCatalogue
@@ -48,6 +49,14 @@ from ..renta_ledger_models import RentaLedgerAggregationIssue, RentaLedgerAggreg
 from ..source_mesh import CalculationSourceContext, CalculationSourceResolution
 from .ledger_source_mesh_support import BUCKET_ID, InMemoryTransactionCatalogueRepository, cash_criterion_profile
 from .renta_income_aggregation_support import catalogue_read_ports, renta_income_aggregation_period
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -205,7 +214,7 @@ def test_inferred_retencion_on_a_converted_row_is_a_eur_figure() -> None:
     """USD 1.000,00 + 210,00 paid as 1.060,00 at 0,50: 75,00 EUR short, not 150,00."""
     row = _row("1060.00", eur="530.00", base="1000.00", iva="210.00")
 
-    inference = income_withheld_amount(row)
+    inference = income_withheld_amount(row, authority=_pinned_operation())
 
     assert inference.amount == Decimal("75.00")
     assert inference.derivation is LedgerWithholdingDerivation.INFERRED_FROM_DECLARED_CUOTA
@@ -225,14 +234,14 @@ def test_rounding_of_a_converted_gross_is_no_retencion() -> None:
     """80,00 + 20,00 is paid whole; 100,00 at 0,87604 stores 87,60 against 87,604, and that gap withholds nothing."""
     row = _row("100.00", eur="87.60", base="80.00", iva="20.00").model_copy(update={"fx_rate": Decimal("0.87604")})
 
-    inference = income_withheld_amount(row)
+    inference = income_withheld_amount(row, authority=_pinned_operation())
 
     assert inference.amount == Decimal("0")
     assert inference.derivation is LedgerWithholdingDerivation.NONE_WITHHELD
 
 
 def test_an_unconverted_row_infers_nothing_and_stays_unresolved() -> None:
-    inference = income_withheld_amount(_row("1060.00", base="1000.00", iva="210.00"))
+    inference = income_withheld_amount(_row("1060.00", base="1000.00", iva="210.00"), authority=_pinned_operation())
 
     assert inference.amount == Decimal("0")
     assert inference.derivation is LedgerWithholdingDerivation.NO_SUBSTRATE
@@ -250,6 +259,7 @@ def _rectification(invoice: Invoice, row: Transaction, profile: ModeloWorkProfil
             filings=ImputationFilingHistory(filed_on={_YEAR: date(_YEAR, 3, 31)}),
         ),
         resolver_id="prueba",
+        authority=_pinned_operation(),
     )
     assert len(findings) == 1
     return str(findings[0].message)
@@ -370,6 +380,7 @@ def _expense(row: Transaction, invoice: Invoice, operation: PinnedAuthorityOpera
         region_overrides={},
         context=RentaDeductibilityContext(profile_year=_YEAR),
         activity_key="activity-1",
+        authority=operation,
     )
 
 
@@ -453,14 +464,14 @@ def test_a_euro_row_covers_a_foreign_invoice_by_its_eur_base() -> None:
     """EUR 500,00 of base is the whole USD 1.000,00 at 0,50, not half of it."""
     row = _row("605.00", currency="EUR", base="500.00", iva="105.00", direction=TransactionDirection.OUTGOING)
 
-    assert accrual_coverage_gap(_received(), (row,)) is None
+    assert accrual_coverage_gap(_received(), (row,), authority=_pinned_operation()) is None
 
 
 def test_a_foreign_row_does_not_cover_a_euro_invoice_digit_for_digit() -> None:
     """USD 1.000,00 of base at 0,50 is 500,00 EUR of a 1.000,00 EUR base: half is still unclassified."""
     row = _row("1210.00", eur="605.00", base="1000.00", iva="210.00", direction=TransactionDirection.OUTGOING)
 
-    gap = accrual_coverage_gap(_received(currency="EUR", fx_rate=None), (row,))
+    gap = accrual_coverage_gap(_received(currency="EUR", fx_rate=None), (row,), authority=_pinned_operation())
 
     assert gap is not None
     assert "accrues 1000.00" in gap
@@ -470,7 +481,7 @@ def test_a_foreign_row_does_not_cover_a_euro_invoice_digit_for_digit() -> None:
 def test_rows_with_no_eur_value_leave_the_coverage_unknown() -> None:
     row = _row("1210.00", base="1000.00", iva="210.00", direction=TransactionDirection.OUTGOING)
 
-    gap = accrual_coverage_gap(_received(currency="EUR", fx_rate=None), (row,))
+    gap = accrual_coverage_gap(_received(currency="EUR", fx_rate=None), (row,), authority=_pinned_operation())
 
     assert gap is not None
     assert "not known" in gap
@@ -496,6 +507,7 @@ def test_the_durable_expense_question_quotes_the_row_in_eur() -> None:
         tax_year=_YEAR,
         source_kind="ledger_renta_gastos_estimacion_directa_aggregation",
         resolver_id="ledger_renta_gastos_estimacion_directa_aggregation",
+        authority=_pinned_operation(),
     )
 
     assert len(findings) == 1

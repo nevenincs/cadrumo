@@ -18,6 +18,7 @@ from ...core.aggregation import BindingSourceKind, RetencionScheme, counterpart_
 from ...core.errors.hierarchy import CadrumoError
 from ...core.identity.tax_id import TaxIdIdentityToken
 from ...core.models import STRICT_FROZEN_CONFIG
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.withholding_bindings import WithholdingObservation
 from .retenciones import (
     Modelo180PropertyEvidence,
@@ -136,6 +137,7 @@ class WithholdingProducer:
         *,
         cadence: WithholdingFilerCadence,
         source_catalogue_revision_id: str | None = None,
+        authority: GovernedFactSource,
     ) -> WithholdingEvidenceCaptureResult | None:
         """Capture evidence, or leave all persisted evidence untouched when omitted.
 
@@ -161,7 +163,7 @@ class WithholdingProducer:
         if cadence.filing_year != command.recognition_evidence.applicable_year:
             raise WithholdingProducerError("filer_cadence_year_mismatch")
         modelo = modelo_for(command.recognition_evidence.income_kind, command.scheme)
-        recognition = derive_withholding_recognition(command.recognition_evidence, modelo=modelo)
+        recognition = derive_withholding_recognition(command.recognition_evidence, modelo=modelo, authority=authority)
         if recognition.recognized_on.year != command.recognition_evidence.applicable_year:
             raise WithholdingProducerError("recognition_year_mismatch")
         scope = WithholdingWindowScope(

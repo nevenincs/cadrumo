@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, overload
 from ...core.decimal.constants import ZERO
 from ...core.period import Period
 from ...domain.calculations.registry.errors import RegistryValidationError
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.categories.profile import CategoryProfile
 from ...domain.categories.spending_category import SpendingCategory
 from ...domain.contribuyente.ccaa import CCAA
@@ -142,6 +143,7 @@ def classify_renta_transaction(
     activity_key: str,
     criteria: ImputationCriteria | None = None,
     definitive_prorrata_pending: bool = False,
+    authority: GovernedFactSource,
 ) -> RentaDeductibleExpenseObservation | RentaLedgerAggregationIssue:
     """Filter + classify one ledger transaction against the Renta-expense pipeline.
 
@@ -197,6 +199,7 @@ def classify_renta_transaction(
         activity_key=activity_key,
         eur_amount=eur_amount,
         proportion=proportion,
+        authority=authority,
     )
     if isinstance(fact, RentaLedgerAggregationIssue):
         return fact
@@ -213,6 +216,7 @@ def classify_renta_transaction(
             None if fact.invoice_id is None else invoices.get(fact.invoice_id),
             kind=InvoiceKind.RECEIVED,
             criteria=criteria,
+            authority=authority,
         ),
         definitive_prorrata_pending=definitive_prorrata_pending,
     )
@@ -278,12 +282,14 @@ def _renta_expense_fact_or_issue(
     activity_key: str,
     eur_amount: Decimal,
     proportion: Decimal,
+    authority: GovernedFactSource,
 ) -> RentaDeductibleExpenseFact | RentaLedgerAggregationIssue:
     """Enrich a transaction with invoice evidence and construct its expense fact."""
     evidence_payload = purchase_invoice_evidence_payload(
         invoices=invoices,
         bucket_id=bucket_id,
         transaction=transaction,
+        authority=authority,
     )
     if isinstance(evidence_payload, RentaLedgerAggregationIssue):
         return evidence_payload

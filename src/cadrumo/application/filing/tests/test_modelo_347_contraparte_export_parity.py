@@ -28,8 +28,9 @@ from cadrumo.domain.calculations.registry.tests.published_authority import publi
 
 from ....core.aggregation import BindingSourceKind
 from ....core.casilla_id import CasillaId
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.export import derive_export_layouts_from_bindings
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.ids import BindingId
 from ....domain.calculations.registry.invoice_bindings import (
     InvoiceObservation,
@@ -42,6 +43,14 @@ from ....domain.calculations.registry.tests.authored_editions import authored_re
 from ....domain.calculations.registry.tests.m347_fixture import resolve_m347_counterparty_annual_threshold
 from ....domain.filing.declared_party_name import DeclaredPartyFilingName, DeclaredPartyKind
 from ....domain.filing.errors import FilingExportValidationError
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -146,7 +155,9 @@ def test_two_counterparties_resolve_two_distinct_rows_not_a_truncation(revision_
         ),
     )
 
-    resolved = resolve_invoice_binding_row_values(revision, observations, effective_date=_M347_EFFECTIVE_DATE)
+    resolved = resolve_invoice_binding_row_values(
+        revision, observations, effective_date=_M347_EFFECTIVE_DATE, authority=_pinned_operation()
+    )
     row_indexes = {row_index for (_binding_id, row_index) in resolved}
 
     assert row_indexes == {1, 2}
@@ -195,7 +206,9 @@ def test_declaration_floor_gates_the_per_row_family_through_the_real_resolver(re
         ),
     )
 
-    resolved = resolve_invoice_binding_row_values(revision, observations, effective_date=_M347_EFFECTIVE_DATE)
+    resolved = resolve_invoice_binding_row_values(
+        revision, observations, effective_date=_M347_EFFECTIVE_DATE, authority=_pinned_operation()
+    )
     row_indexes = {row_index for (_binding_id, row_index) in resolved}
 
     # Only the above-threshold counterparty produces a row: one row, not three.
@@ -246,7 +259,9 @@ def test_clave_c_uses_its_own_lower_floor_alongside_the_general_one(revision_id:
         ),
     )
 
-    resolved = resolve_invoice_binding_row_values(revision, observations, effective_date=_M347_EFFECTIVE_DATE)
+    resolved = resolve_invoice_binding_row_values(
+        revision, observations, effective_date=_M347_EFFECTIVE_DATE, authority=_pinned_operation()
+    )
     resolved_values = set(resolved.values())
 
     # Only the above-clave-C-floor beneficiary produces a row.
@@ -292,7 +307,9 @@ def test_binding_rows_rendering_emits_one_occurrence_per_counterparty(revision_i
         ),
     )
 
-    resolved = resolve_invoice_binding_row_values(revision, observations, effective_date=_M347_EFFECTIVE_DATE)
+    resolved = resolve_invoice_binding_row_values(
+        revision, observations, effective_date=_M347_EFFECTIVE_DATE, authority=_pinned_operation()
+    )
     binding_values: dict[tuple[BindingId, int | None], object] = dict(resolved.items())
     rendered = record_render_rows(record, binding_values, {})
 
@@ -345,7 +362,9 @@ def test_quarterly_amounts_sum_to_the_annual_total_for_a_real_multi_quarter_coun
         ),
     )
 
-    resolved = resolve_invoice_binding_row_values(revision, observations, effective_date=_M347_EFFECTIVE_DATE)
+    resolved = resolve_invoice_binding_row_values(
+        revision, observations, effective_date=_M347_EFFECTIVE_DATE, authority=_pinned_operation()
+    )
 
     def _value(binding_suffix: str) -> Decimal:
         binding_id = next(bid for (bid, _row) in resolved if bid.endswith(binding_suffix))
@@ -392,7 +411,9 @@ def test_a_quarter_boundary_date_classifies_into_the_correct_quarter(revision_id
         ),
     )
 
-    resolved = resolve_invoice_binding_row_values(revision, observations, effective_date=_M347_EFFECTIVE_DATE)
+    resolved = resolve_invoice_binding_row_values(
+        revision, observations, effective_date=_M347_EFFECTIVE_DATE, authority=_pinned_operation()
+    )
 
     def _value(binding_suffix: str) -> Decimal:
         binding_id = next(bid for (bid, _row) in resolved if bid.endswith(binding_suffix))
@@ -497,7 +518,9 @@ def test_each_counterparty_renders_its_own_country_not_the_first_ones(revision_i
         ),
     )
 
-    resolved = resolve_invoice_binding_row_values(revision, observations, effective_date=_M347_EFFECTIVE_DATE)
+    resolved = resolve_invoice_binding_row_values(
+        revision, observations, effective_date=_M347_EFFECTIVE_DATE, authority=_pinned_operation()
+    )
     pais_binding_id = next(bid for (bid, _row) in resolved if bid.endswith("-pais-codigo"))
     name_binding_id = next(bid for (bid, _row) in resolved if bid.endswith("-nombre"))
     countries_by_name = {
@@ -566,8 +589,12 @@ def test_declarante_totals_count_and_sum_the_emitted_declarado_records(revision_
         ),
     )
 
-    totals = resolve_invoice_binding_values(revision, observations, effective_date=_M347_EFFECTIVE_DATE)
-    rows = resolve_invoice_binding_row_values(revision, observations, effective_date=_M347_EFFECTIVE_DATE)
+    totals = resolve_invoice_binding_values(
+        revision, observations, effective_date=_M347_EFFECTIVE_DATE, authority=_pinned_operation()
+    )
+    rows = resolve_invoice_binding_row_values(
+        revision, observations, effective_date=_M347_EFFECTIVE_DATE, authority=_pinned_operation()
+    )
     importe_binding = next(bid for (bid, _row) in rows if bid.endswith("-row-importe"))
     emitted = [value for (bid, _row), value in rows.items() if bid == importe_binding]
     assert all(isinstance(value, Decimal) for value in emitted)

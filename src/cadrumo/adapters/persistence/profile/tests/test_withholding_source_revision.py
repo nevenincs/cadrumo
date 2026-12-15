@@ -33,8 +33,18 @@ from cadrumo.core.secure_object_write import SecureObjectRevisionAssertion, Secu
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.transactions.models import TransactionCatalogue
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from .test_ledger_payment_withholding import YEAR, ledger_payment_withholding_request, payroll_payment
 from .test_withholding_monthly_filer_capture import professional_request, received_professional_invoice
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [
     pytest.mark.integration,
@@ -61,7 +71,7 @@ class _SourceCapture:
 def _source_capture(objects: SecureObjectRepository, source_kind: _SourceKind) -> _SourceCapture:
     if source_kind is BindingSourceKind.PAYABLE_INVOICE:
         invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects)
-        invoice = received_professional_invoice()
+        invoice = received_professional_invoice(authority=_pinned_operation())
         invoices.save(build_invoice_catalogue((invoice,)))
         loaded_invoices, revision_id = invoices.load_revisioned()
         invoice = loaded_invoices.invoices[invoice.invoice_id]
@@ -71,6 +81,7 @@ def _source_capture(objects: SecureObjectRepository, source_kind: _SourceKind) -
             request=professional_request(invoice),
             applicable_year=YEAR,
             cadence=quarterly_filer_cadence(YEAR),
+            authority=_pinned_operation(),
         )
 
         def edit_invoice() -> None:
@@ -90,6 +101,7 @@ def _source_capture(objects: SecureObjectRepository, source_kind: _SourceKind) -
             request=ledger_payment_withholding_request(transaction),
             applicable_year=YEAR,
             cadence=quarterly_filer_cadence(YEAR),
+            authority=_pinned_operation(),
         )
 
         def edit_transaction() -> None:
@@ -128,7 +140,10 @@ def test_source_guarded_capture_reopens_both_projections_and_replays_after_sourc
         source = _source_capture(profile.repository, source_kind)
         producer, _ = _workflow(profile.repository, source)
         result = producer.capture(
-            source.command, cadence=quarterly_filer_cadence(YEAR), source_catalogue_revision_id=source.revision_id
+            source.command,
+            cadence=quarterly_filer_cadence(YEAR),
+            source_catalogue_revision_id=source.revision_id,
+            authority=_pinned_operation(),
         )
         assert result is not None and not result.mutation.replayed
         assert source.current_revision() == source.revision_id
@@ -156,7 +171,10 @@ def test_source_guarded_capture_reopens_both_projections_and_replays_after_sourc
         fresh_revision = source.current_revision()
         assert fresh_revision is not None and fresh_revision != source.revision_id
         replay = reopened.capture(
-            source.command, cadence=quarterly_filer_cadence(YEAR), source_catalogue_revision_id=fresh_revision
+            source.command,
+            cadence=quarterly_filer_cadence(YEAR),
+            source_catalogue_revision_id=fresh_revision,
+            authority=_pinned_operation(),
         )
         assert replay is not None and replay.mutation.replayed
         assert replay.mutation.baseline == result.mutation.baseline
@@ -194,7 +212,10 @@ def test_source_edit_after_assertion_preparation_refuses_every_withholding_write
         monkeypatch.setattr(profile.repository, "apply_batch", apply_batch)
         with pytest.raises(WithholdingObservationMutationError) as raised:
             producer.capture(
-                source.command, cadence=quarterly_filer_cadence(YEAR), source_catalogue_revision_id=source.revision_id
+                source.command,
+                cadence=quarterly_filer_cadence(YEAR),
+                source_catalogue_revision_id=source.revision_id,
+                authority=_pinned_operation(),
             )
         assert raced
         assert raised.value.refusal_code == "source_revision_changed"
@@ -217,7 +238,10 @@ def test_source_edit_after_assertion_preparation_refuses_every_withholding_write
             == ()
         )
         fresh_result = producer.capture(
-            source.command, cadence=quarterly_filer_cadence(YEAR), source_catalogue_revision_id=fresh_revision
+            source.command,
+            cadence=quarterly_filer_cadence(YEAR),
+            source_catalogue_revision_id=fresh_revision,
+            authority=_pinned_operation(),
         )
         assert fresh_result is not None and not fresh_result.mutation.replayed
         assert len(reopened.load_window(source.scope).entries) == 2

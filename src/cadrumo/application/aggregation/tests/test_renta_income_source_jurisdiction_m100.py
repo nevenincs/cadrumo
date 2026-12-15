@@ -10,6 +10,8 @@ import pytest
 from cadrumo.domain.calculations.registry.tests.published_authority import published_revision
 
 from ....core.modelo import Modelo
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.ledger_renta_income_bindings import (
     resolve_ledger_renta_income_aggregation_binding_values,
 )
@@ -33,6 +35,14 @@ from .renta_income_aggregation_support import (
     m130_activity_category_matcher,
     m130_employment_category_matcher,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -78,6 +88,7 @@ def test_renta_income_observation_preserves_es_source_jurisdiction() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
 
     assert len(result.observations) == 1
@@ -123,6 +134,7 @@ def test_renta_income_aggregation_mixes_es_and_foreign_source() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
 
     # Art. 8 universal-base: both rows enter the casilla aggregation.
@@ -161,6 +173,7 @@ def test_m100_annual_income_sums_full_ejercicio_into_casilla_0171() -> None:
         target_casilla_id=M100_ACTIVIDAD_ECONOMICA_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
 
     assert all(o.target_casilla_id == M100_ACTIVIDAD_ECONOMICA_INGRESOS_CASILLA for o in result.observations)
@@ -201,6 +214,7 @@ def test_partitioned_m100_aggregation_reports_out_of_period_catalogue_transactio
             invoices=InvoiceCatalogue(),
             transactions=catalogue,
         ),
+        authority=_pinned_operation(),
     )
 
     assert {o.transaction_id for o in result.observations} == {jan.transaction_id}
@@ -234,6 +248,7 @@ def test_partitioned_m100_aggregation_matches_full_scan() -> None:
             invoices=InvoiceCatalogue(),
             transactions=catalogue,
         ),
+        authority=_pinned_operation(),
     )
     full_scan = aggregate_renta_m100_income_ledger(
         catalogue,
@@ -243,6 +258,7 @@ def test_partitioned_m100_aggregation_matches_full_scan() -> None:
         target_casilla_id=M100_ACTIVIDAD_ECONOMICA_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
 
     assert set(partitioned.observations) == set(full_scan.observations)
@@ -273,6 +289,7 @@ def test_m100_annual_income_rejects_non_annual_period() -> None:
             target_casilla_id=M100_ACTIVIDAD_ECONOMICA_INGRESOS_CASILLA,
             activity_category_matcher=m130_activity_category_matcher,
             employment_category_matcher=m130_employment_category_matcher,
+            authority=_pinned_operation(),
         )
 
 
@@ -300,6 +317,7 @@ def test_m100_revision_binds_0171_to_income_source_and_resolves() -> None:
         target_casilla_id=M100_ACTIVIDAD_ECONOMICA_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
 
     resolved = resolve_ledger_renta_income_aggregation_binding_values(revision, aggregation.observations)

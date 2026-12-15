@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from ...core.aggregation import LedgerWithholdingDerivation
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.money.rounding import round_to_cents
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.decomposition import decompose_invoice
 from ...domain.invoices.models import Invoice
@@ -113,7 +114,9 @@ def _in_settling_direction(invoice: Invoice, row: Transaction, magnitude: Decima
     return magnitude if row_settles_invoice(invoice, row) else -magnitude
 
 
-def settlement_comparison(invoice: Invoice, receipts: Sequence[Transaction]) -> SettlementComparison | None:
+def settlement_comparison(
+    invoice: Invoice, receipts: Sequence[Transaction], *, authority: GovernedFactSource
+) -> SettlementComparison | None:
     """Put ``receipts`` and ``invoice`` in one currency, or return ``None`` when none can be justified.
 
     What the invoice leaves to be paid is its
@@ -127,9 +130,9 @@ def settlement_comparison(invoice: Invoice, receipts: Sequence[Transaction]) -> 
     if all(receipt.raw.currency == invoice.currency for receipt in receipts):
         return SettlementComparison(
             cash=sum((_in_settling_direction(invoice, row, row.raw.amount) for row in receipts), Decimal("0")),
-            owed=invoice_settlement(invoice),
+            owed=invoice_settlement(invoice, authority=authority),
         )
-    owed_eur = invoice_settlement_eur(invoice)
+    owed_eur = invoice_settlement_eur(invoice, authority=authority)
     if owed_eur is None or any(is_non_eur_without_conversion(receipt) for receipt in receipts):
         return None
     return SettlementComparison(
@@ -206,7 +209,7 @@ def iva_amount_comparison(invoice: Invoice, rows: Sequence[Transaction]) -> Sett
     )
 
 
-def part_payment_share(invoice: Invoice, transaction: Transaction) -> Decimal | None:
+def part_payment_share(invoice: Invoice, transaction: Transaction, *, authority: GovernedFactSource) -> Decimal | None:
     """Return the share of ``invoice`` this receipt settles, or ``None`` when it is no part payment.
 
     The share is cash over what the invoice leaves to be paid, its
@@ -216,7 +219,7 @@ def part_payment_share(invoice: Invoice, transaction: Transaction) -> Decimal | 
     payment, nor is a refund, and an invoice with no EUR value, a receipt that cannot be
     compared or ungrounded figures cannot be shared out.
     """
-    comparison = settlement_comparison(invoice, (transaction,))
+    comparison = settlement_comparison(invoice, (transaction,), authority=authority)
     if (
         not row_settles_invoice(invoice, transaction)
         or invoice.grand_total_eur is None
@@ -225,31 +228,38 @@ def part_payment_share(invoice: Invoice, transaction: Transaction) -> Decimal | 
         or comparison.owed <= Decimal("0")
         or comparison.cash > comparison.owed
         or (comparison.settled and len(invoice.linked_transaction_ids) == 1)
-        or not decompose_invoice(invoice).is_grounded
+        or not decompose_invoice(invoice, authority=authority).is_grounded
     ):
         return None
     return comparison.cash / comparison.owed
 
 
-def receipt_overpays_invoice(invoice: Invoice, transaction: Transaction) -> bool:
+def receipt_overpays_invoice(invoice: Invoice, transaction: Transaction, *, authority: GovernedFactSource) -> bool:
     """Return whether this one receipt exceeds what the invoice leaves to be paid, past the link tolerance."""
-    comparison = settlement_comparison(invoice, (transaction,))
+    comparison = settlement_comparison(invoice, (transaction,), authority=authority)
     return comparison is not None and comparison.cash - comparison.owed > INVOICE_MATCH_TOLERANCE
 
 
-def invoice_settled_in_parts(invoice: Invoice, receipts: Sequence[Transaction]) -> bool:
+def invoice_settled_in_parts(
+    invoice: Invoice, receipts: Sequence[Transaction], *, authority: GovernedFactSource
+) -> bool:
     """Return whether every receipt the invoice links, all of them payments, together settle it."""
-    comparison = settlement_comparison(invoice, receipts)
+    comparison = settlement_comparison(invoice, receipts, authority=authority)
     return (
         comparison is not None
         and comparison.settled
         and 1 < len(invoice.linked_transaction_ids) == len(receipts)
-        and all(part_payment_share(invoice, receipt) is not None for receipt in receipts)
+        and all(part_payment_share(invoice, receipt, authority=authority) is not None for receipt in receipts)
     )
 
 
 def _settled_part_of(
-    invoice: Invoice, transaction: Transaction, receipts: Sequence[Transaction], amount: Decimal
+    invoice: Invoice,
+    transaction: Transaction,
+    receipts: Sequence[Transaction],
+    amount: Decimal,
+    *,
+    authority: GovernedFactSource,
 ) -> Decimal:
     """Return the cents of ``amount`` this receipt carries when its receipts settle the invoice.
 
@@ -258,7 +268,7 @@ def _settled_part_of(
     ordered = sorted(receipts, key=lambda row: (row.raw.value_date or row.raw.booked_date, row.transaction_id))
     paid_before = Decimal("0")
     for position, receipt in enumerate(ordered, start=1):
-        paid_after = paid_before + (part_payment_share(invoice, receipt) or Decimal("0"))
+        paid_after = paid_before + (part_payment_share(invoice, receipt, authority=authority) or Decimal("0"))
         reached = Decimal("1") if position == len(ordered) else min(paid_after, Decimal("1"))
         if receipt.transaction_id == transaction.transaction_id:
             return round_to_cents(amount * reached) - round_to_cents(amount * paid_before)
@@ -272,6 +282,7 @@ def sales_invoice_evidence_payload(
     bucket_id: str,
     transaction: Transaction,
     receipts_by_invoice: Mapping[str, Sequence[Transaction]] | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[SalesInvoiceEvidencePayload, SalesInvoiceEvidenceRefusal | None]:
     """Return the figures a linked sales invoice contributes, or why it is refused.
 
@@ -303,7 +314,7 @@ def sales_invoice_evidence_payload(
     refusal = _linkage_refusal(invoice, transaction, bucket_id=bucket_id)
     if refusal is not None:
         return SalesInvoiceEvidencePayload(), refusal
-    return _linked_invoice_payload(invoice, transaction, receipts_by_invoice=receipts_by_invoice)
+    return _linked_invoice_payload(invoice, transaction, receipts_by_invoice=receipts_by_invoice, authority=authority)
 
 
 def _part_payment_payload(
@@ -314,14 +325,15 @@ def _part_payment_payload(
     share: Decimal,
     base_eur: Decimal,
     iva_eur: Decimal,
+    authority: GovernedFactSource,
 ) -> SalesInvoiceEvidencePayload:
     """Return the receipt's part of the invoice: exact when the receipts settle it in parts, else by share."""
-    if receipts is not None and invoice_settled_in_parts(invoice, receipts):
+    if receipts is not None and invoice_settled_in_parts(invoice, receipts, authority=authority):
         return SalesInvoiceEvidencePayload(
-            taxable_base=_settled_part_of(invoice, transaction, receipts, base_eur),
-            iva_amount=_settled_part_of(invoice, transaction, receipts, iva_eur),
+            taxable_base=_settled_part_of(invoice, transaction, receipts, base_eur, authority=authority),
+            iva_amount=_settled_part_of(invoice, transaction, receipts, iva_eur, authority=authority),
             retencion_amount=_settled_part_of(
-                invoice, transaction, receipts, invoice.retention_amount_eur or Decimal("0")
+                invoice, transaction, receipts, invoice.retention_amount_eur or Decimal("0"), authority=authority
             ),
         )
     return SalesInvoiceEvidencePayload(
@@ -333,19 +345,25 @@ def _part_payment_payload(
 
 
 def _linked_invoice_payload(
-    invoice: Invoice, transaction: Transaction, *, receipts_by_invoice: Mapping[str, Sequence[Transaction]] | None
+    invoice: Invoice,
+    transaction: Transaction,
+    *,
+    receipts_by_invoice: Mapping[str, Sequence[Transaction]] | None,
+    authority: GovernedFactSource,
 ) -> tuple[SalesInvoiceEvidencePayload, SalesInvoiceEvidenceRefusal | None]:
     """Return the figures of an invoice already linked back to the row: its part-payment share, else the whole."""
     base_eur = invoice.base_total_eur
     iva_eur = invoice.iva_total_eur
     receipts = None if receipts_by_invoice is None else receipts_by_invoice.get(invoice.invoice_id, ())
-    share = None if receipts is None else part_payment_share(invoice, transaction)
+    share = None if receipts is None else part_payment_share(invoice, transaction, authority=authority)
     if share is not None and base_eur is not None and iva_eur is not None:
         return (
-            _part_payment_payload(invoice, transaction, receipts, share=share, base_eur=base_eur, iva_eur=iva_eur),
+            _part_payment_payload(
+                invoice, transaction, receipts, share=share, base_eur=base_eur, iva_eur=iva_eur, authority=authority
+            ),
             None,
         )
-    refusal = _whole_invoice_refusal(invoice, transaction)
+    refusal = _whole_invoice_refusal(invoice, transaction, authority=authority)
     if refusal is not None:
         return SalesInvoiceEvidencePayload(), refusal
     if base_eur is None or iva_eur is None:
@@ -374,11 +392,13 @@ def _linkage_refusal(
     return None
 
 
-def _whole_invoice_refusal(invoice: Invoice, transaction: Transaction) -> SalesInvoiceEvidenceRefusal | None:
+def _whole_invoice_refusal(
+    invoice: Invoice, transaction: Transaction, *, authority: GovernedFactSource
+) -> SalesInvoiceEvidenceRefusal | None:
     """Return the first reason a single receipt cannot stand for the whole invoice."""
     if len(invoice.linked_transaction_ids) != 1:
         return SalesInvoiceEvidenceRefusal.PARTIAL_OR_MULTI_TRANSACTION
-    comparison = settlement_comparison(invoice, (transaction,))
+    comparison = settlement_comparison(invoice, (transaction,), authority=authority)
     if comparison is None:
         return SalesInvoiceEvidenceRefusal.NO_EUR_VALUE
     if not comparison.settled:
@@ -392,7 +412,7 @@ def _whole_invoice_refusal(invoice: Invoice, transaction: Transaction) -> SalesI
     # decomposition contract is the single authority on whether an invoice's own
     # figures are legally interpretable. This path reads the IRPF figures alone,
     # so an undeclared IVA treatment, which stays an IVA defect, does not refuse.
-    if not decompose_invoice(invoice).irpf_figures_grounded:
+    if not decompose_invoice(invoice, authority=authority).irpf_figures_grounded:
         return SalesInvoiceEvidenceRefusal.UNGROUNDED_DECOMPOSITION
     return None
 
@@ -404,7 +424,7 @@ class _WithheldInference(NamedTuple):
     derivation: LedgerWithholdingDerivation
 
 
-def _determinable_cuota(transaction: Transaction) -> Decimal | None:
+def _determinable_cuota(transaction: Transaction, *, authority: GovernedFactSource) -> Decimal | None:
     """Return the row's IVA cuota in EUR when it can be known, else ``None``.
 
     A recorded ``iva_amount`` is the cuota. Failing that, the declared IVA
@@ -425,6 +445,7 @@ def _determinable_cuota(transaction: Transaction) -> Decimal | None:
         category,
         InvoiceKind.ISSUED,
         effective_date=transaction_operation_date(transaction),
+        authority=authority,
     ):
         return Decimal("0")
     return None
@@ -434,6 +455,7 @@ def income_withheld_amount(
     transaction: Transaction,
     *,
     evidence: SalesInvoiceEvidencePayload | None = None,
+    authority: GovernedFactSource,
 ) -> _WithheldInference:
     """Derive the retención practicada on one income row.
 
@@ -458,7 +480,7 @@ def income_withheld_amount(
     stated = _stated_withholding(evidence)
     if stated is not None:
         return stated
-    return _inferred_withholding(transaction)
+    return _inferred_withholding(transaction, authority=authority)
 
 
 def _stated_withholding(evidence: SalesInvoiceEvidencePayload | None) -> _WithheldInference | None:
@@ -475,14 +497,14 @@ def _stated_withholding(evidence: SalesInvoiceEvidencePayload | None) -> _Withhe
     return None
 
 
-def _inferred_withholding(transaction: Transaction) -> _WithheldInference:
+def _inferred_withholding(transaction: Transaction, *, authority: GovernedFactSource) -> _WithheldInference:
     """Reconstruct the retención from the invoice gross less the cash that reached the bank."""
     if is_non_eur_without_conversion(transaction):
         return _WithheldInference(Decimal("0"), LedgerWithholdingDerivation.NO_SUBSTRATE)
     base = effective_eur_taxable_base(transaction)
     if base is None:
         return _WithheldInference(Decimal("0"), LedgerWithholdingDerivation.NO_SUBSTRATE)
-    cuota = _determinable_cuota(transaction)
+    cuota = _determinable_cuota(transaction, authority=authority)
     if cuota is None:
         return _WithheldInference(Decimal("0"), LedgerWithholdingDerivation.NO_SUBSTRATE)
     derivation = (

@@ -27,6 +27,7 @@ from ...core.identity.hex_ids import CalculationRevisionId, InvoiceId
 from ...core.identity.transaction_ids import PERIOD_ISSUE_ANCHOR, TransactionId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.service import (
     LinkInconsistency,
@@ -264,6 +265,8 @@ class LedgerInvoiceReconciliationReaderProtocol(Protocol):
         invoices: InvoiceCatalogue,
         transactions: TransactionCatalogue,
         /,
+        *,
+        authority: GovernedFactSource,
     ) -> tuple[ReconciliationSuggestion, ...]:
         """Return deterministic local match suggestions."""
         ...
@@ -369,6 +372,7 @@ def _project_reconciliation_facts(
     invoice_reconciliation_reader: LedgerInvoiceReconciliationReaderProtocol,
     link_consistency_reader: LedgerLinkConsistencyReaderProtocol,
     filing_staleness_reader: LedgerFilingStalenessReaderProtocol,
+    authority: GovernedFactSource,
 ) -> tuple[
     tuple[LedgerInvoiceReconciliationRefV1, ...],
     tuple[LedgerLinkInconsistencyRefV1, ...],
@@ -387,7 +391,7 @@ def _project_reconciliation_facts(
             invoice_counterparty=invoices.invoices[row.invoice_id].counterparty_name or "",
             transaction_counterparty=transactions.transactions[row.transaction_id].raw.counterparty or "",
         )
-        for row in invoice_reconciliation_reader(invoices, transactions)
+        for row in invoice_reconciliation_reader(invoices, transactions, authority=authority)
     )
     inconsistencies = tuple(
         LedgerLinkInconsistencyRefV1(
@@ -526,6 +530,7 @@ def project_ledger_workspace(
     filing_staleness_reader: LedgerFilingStalenessReaderProtocol,
     invoice_reconciliation_reader: LedgerInvoiceReconciliationReaderProtocol = suggest_reconciliations,
     link_consistency_reader: LedgerLinkConsistencyReaderProtocol = verify_link_consistency,
+    authority: GovernedFactSource,
 ) -> LedgerWorkspaceProjectionV1:
     """Build one deterministic, frontend-neutral snapshot from canonical facts.
 
@@ -554,6 +559,7 @@ def project_ledger_workspace(
         invoice_reconciliation_reader=invoice_reconciliation_reader,
         link_consistency_reader=link_consistency_reader,
         filing_staleness_reader=filing_staleness_reader,
+        authority=authority,
     )
     areas = project_workspace_areas(
         entries=entries,

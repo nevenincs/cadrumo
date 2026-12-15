@@ -225,7 +225,9 @@ async def _commit_invoice_add(
         # The stored invoice is projected under the same reach that built it: its
         # category is read on its own date, which may precede the filing years.
         with validating_governed_facts(authority_operation), reading_dated_facts_below_support():
-            snapshot = CatalogueInvoiceSnapshot.from_invoice(created.invoice, documents=documents)
+            snapshot = CatalogueInvoiceSnapshot.from_invoice(
+                created.invoice, documents=documents, authority=authority_operation
+            )
         result = InvoiceAddResult.created(
             payload.profile_id,
             invoice=snapshot,
@@ -383,7 +385,7 @@ def build_invoice_from_add_request(
     with validating_governed_facts(authority_operation):
         # Resolve required vocabularies before validating request membership so
         # corrupt authority remains a registry failure, not input validation.
-        rate_slots = iva_rate_slots_on(effective_date) if payload.lines else ()
+        rate_slots = iva_rate_slots_on(effective_date, authority=authority_operation) if payload.lines else ()
         rate_kind_catalogue = _resolve_invoice_add_rate_kind_catalogue(
             payload.lines,
             effective_date=effective_date,

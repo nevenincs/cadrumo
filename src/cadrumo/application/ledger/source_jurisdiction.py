@@ -42,6 +42,7 @@ from pydantic import BaseModel, model_validator
 
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.models import STRICT_FROZEN_CONFIG
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.irpf_regimes import irpf_special_regime_impatriado_token
 from ...domain.calculations.registry.renta_codes_catalogue import fiscal_residency_requires_country
 from ...domain.contribuyente.renta_codes import FiscalResidency
@@ -137,6 +138,7 @@ def resolve_source_jurisdiction(
     *,
     fiscal_residency: FiscalResidency | None,
     irpf_special_regime: IrpfSpecialRegime | None,
+    authority: GovernedFactSource,
 ) -> SourceJurisdictionResolution:
     """Decide this row's source jurisdiction from the taxpayer's conditions.
 
@@ -165,7 +167,7 @@ def resolve_source_jurisdiction(
         )
     if fiscal_residency_requires_country(fiscal_residency):
         return SourceJurisdictionResolution(outcome=SourceJurisdictionOutcome.REQUIRED_NON_RESIDENT_IRNR)
-    if irpf_special_regime == irpf_special_regime_impatriado_token():
+    if irpf_special_regime == irpf_special_regime_impatriado_token(authority=authority):
         return SourceJurisdictionResolution(outcome=SourceJurisdictionOutcome.REQUIRED_IMPATRIADO)
     if fiscal_residency is None:
         return SourceJurisdictionResolution(outcome=SourceJurisdictionOutcome.UNRESOLVED)

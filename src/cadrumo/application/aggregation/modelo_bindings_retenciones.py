@@ -11,6 +11,7 @@ from ...core.modelo import Modelo
 from ...core.period import Period
 from ...domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.retenciones_bindings import (
     resolve_retenciones_aggregation_binding_row_values,
     resolve_retenciones_aggregation_binding_values,
@@ -149,7 +150,10 @@ class RetencionesAggregationSourceResolver:
             InvoiceSourcePersistenceError: The declared filing names cannot be read.
         """
         if self._filing_names is None:
-            return resolve_retenciones_aggregation_binding_row_values(context.revision, aggregation), ()
+            return (
+                resolve_retenciones_aggregation_binding_row_values(context.revision, aggregation, authority=operation),
+                (),
+            )
         perceptors = declare_perceptors(
             (
                 PerceptorReference(
@@ -166,6 +170,7 @@ class RetencionesAggregationSourceResolver:
             aggregation,
             parties=perceptors.parties,
             party_name_refusals=refusals,
+            authority=operation,
         )
         return values, perceptor_name_refusal_diagnostics(
             refusals.refusals, perceptors, context=context, resolver_id=self.resolver_id
@@ -234,6 +239,7 @@ class RetencionesAggregationSourceResolver:
         modelo: str,
         period: Period,
         stored: tuple[RetencionObservation, ...],
+        authority: GovernedFactSource,
     ) -> ReceivedInvoiceWithholding:
         """Read the received invoices a periodic modelo declares, beside the ``stored`` rows.
 
@@ -255,6 +261,7 @@ class RetencionesAggregationSourceResolver:
             modelo=modelo,
             period=period,
             captured_invoice_ids=captured_invoice_ids(stored),
+            authority=authority,
         )
 
     def uncaptured_prize_withholding(
@@ -298,7 +305,11 @@ class RetencionesAggregationSourceResolver:
         if stored is None or stored:
             return None
         invoices = self.invoice_stated_withholding(
-            bucket_id=context.bucket_id, modelo=context.modelo, period=context.period, stored=stored
+            bucket_id=context.bucket_id,
+            modelo=context.modelo,
+            period=context.period,
+            stored=stored,
+            authority=context.operation,
         )
         prizes = self.uncaptured_prize_withholding(modelo=context.modelo, period=context.period, stored=stored)
         if invoices.observations or invoices.findings or prizes or self._m115_attested(context):
@@ -333,7 +344,11 @@ class RetencionesAggregationSourceResolver:
         if observations is None:
             return empty_source_resolution(self.resolver_id, self.owned_sources)
         invoices = self.invoice_stated_withholding(
-            bucket_id=context.bucket_id, modelo=context.modelo, period=context.period, stored=observations
+            bucket_id=context.bucket_id,
+            modelo=context.modelo,
+            period=context.period,
+            stored=observations,
+            authority=context.operation,
         )
         prizes = self.uncaptured_prize_withholding(modelo=context.modelo, period=context.period, stored=observations)
         observations = (*observations, *invoices.observations)
@@ -361,7 +376,9 @@ class RetencionesAggregationSourceResolver:
                 return CalculationSourceResolution(
                     resolver_id=self.resolver_id,
                     owned_sources=self.owned_sources,
-                    binding_values=resolve_retenciones_aggregation_binding_values(context.revision, aggregation),
+                    binding_values=resolve_retenciones_aggregation_binding_values(
+                        context.revision, aggregation, authority=context.operation
+                    ),
                     row_binding_values=attested_rows,
                     diagnostics=(
                         *attested_name_diagnostics,
@@ -394,7 +411,9 @@ class RetencionesAggregationSourceResolver:
         return CalculationSourceResolution(
             resolver_id=self.resolver_id,
             owned_sources=self.owned_sources,
-            binding_values=resolve_retenciones_aggregation_binding_values(context.revision, aggregation),
+            binding_values=resolve_retenciones_aggregation_binding_values(
+                context.revision, aggregation, authority=context.operation
+            ),
             row_binding_values=row_values,
             diagnostics=(
                 *name_diagnostics,

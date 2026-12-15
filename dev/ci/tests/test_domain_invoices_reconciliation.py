@@ -13,7 +13,8 @@ from cadrumo.adapters.persistence.profile.transactions import TransactionCatalog
 from cadrumo.adapters.persistence.tests.runtime_profile_fixture import bucket_scoped_runtime_profile_fixture
 from cadrumo.application.invoices.transaction_linking import link_invoice_transaction_repositories
 from cadrumo.core.invoice_link import LinkInconsistencyDirection
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
@@ -26,6 +27,14 @@ from cadrumo.domain.iva.schema import InvoiceKind
 from cadrumo.domain.transactions.enums import TransactionDirection
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 FILING_YEAR = filing_year_envelope().horizon
 
@@ -127,6 +136,7 @@ def test_issued_invoice_matches_positive_incoming_transaction() -> None:
     suggestions = suggest_reconciliations(
         build_invoice_catalogue([invoice]),
         TransactionCatalogue.from_transactions([transaction]),
+        authority=_pinned_operation(),
     )
     assert len(suggestions) == 1
     assert suggestions[0].invoice_id == invoice.invoice_id
@@ -146,6 +156,7 @@ def test_received_invoice_matches_outgoing_transaction() -> None:
     suggestions = suggest_reconciliations(
         build_invoice_catalogue([invoice]),
         TransactionCatalogue.from_transactions([transaction]),
+        authority=_pinned_operation(),
     )
     assert len(suggestions) == 1
     assert suggestions[0].score == Decimal("1.0")
@@ -162,6 +173,7 @@ def test_amount_match_without_counterparty_scores_half() -> None:
     suggestions = suggest_reconciliations(
         build_invoice_catalogue([invoice]),
         TransactionCatalogue.from_transactions([transaction]),
+        authority=_pinned_operation(),
     )
     assert len(suggestions) == 1
     assert suggestions[0].amount_match is True
@@ -185,6 +197,7 @@ def test_none_counterparty_does_not_boost_score() -> None:
     suggestions = suggest_reconciliations(
         build_invoice_catalogue([invoice]),
         TransactionCatalogue.from_transactions([transaction]),
+        authority=_pinned_operation(),
     )
     assert len(suggestions) == 1
     assert suggestions[0].counterparty_match is False
@@ -203,6 +216,7 @@ def test_counterparty_only_match_emits_no_suggestion() -> None:
         suggest_reconciliations(
             build_invoice_catalogue([invoice]),
             TransactionCatalogue.from_transactions([transaction]),
+            authority=_pinned_operation(),
         )
         == ()
     )
@@ -227,6 +241,7 @@ def test_already_linked_items_are_excluded() -> None:
     suggestions = suggest_reconciliations(
         build_invoice_catalogue([linked_invoice, unlinked_invoice]),
         TransactionCatalogue.from_transactions([linked_transaction, unlinked_transaction]),
+        authority=_pinned_operation(),
     )
     assert all(s.invoice_id == unlinked_invoice.invoice_id for s in suggestions)
     assert all(s.transaction_id == unlinked_transaction.transaction_id for s in suggestions)
@@ -241,6 +256,7 @@ def test_suggestion_ordering_is_deterministic() -> None:
     suggestions = suggest_reconciliations(
         build_invoice_catalogue([invoice_b, invoice_a]),
         TransactionCatalogue.from_transactions([tx_b, tx_a]),
+        authority=_pinned_operation(),
     )
     # high-score suggestions (score 1.0 with tx_a) come first
     assert suggestions[0].score == Decimal("1.0")

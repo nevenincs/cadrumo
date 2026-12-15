@@ -15,6 +15,8 @@ from ....core.aggregation import (
     BindingValueOutcome,
     LedgerWithholdingDerivation,
 )
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.ledger_renta_income_bindings import (
     ledger_renta_withholding_derivation_partition,
     resolve_ledger_renta_income_aggregation_binding_values,
@@ -44,6 +46,14 @@ from .renta_income_aggregation_support import (
     m130_employment_category_matcher,
     renta_income_aggregation_period,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -180,6 +190,7 @@ def test_irpf_actividad_economica_flows_despite_unclassified_business() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
 
     assert len(result.observations) == 1, result
@@ -218,6 +229,7 @@ def test_trabajo_income_excluded_from_m130() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
 
     assert len(result.observations) == 1
@@ -256,6 +268,7 @@ def test_taxable_base_amount_populated_when_set() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
 
     assert len(result.observations) == 1
@@ -291,6 +304,7 @@ def test_net_paid_professional_invoice_derives_withheld_amount_for_m130() -> Non
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
     assert len(aggregation.observations) == 1
     observation = aggregation.observations[0]
@@ -360,6 +374,7 @@ def test_a_mixed_classified_activity_receipt_is_undivided_at_the_binding() -> No
             target_casilla_id=M130_INGRESOS_CASILLA,
             activity_category_matcher=m130_activity_category_matcher,
             employment_category_matcher=m130_employment_category_matcher,
+            authority=_pinned_operation(),
         )
         # The projected retención, not the credit: this receipt's figure is
         # reconstructed from the bank shortfall, and the declared-only credit
@@ -538,6 +553,7 @@ def test_casilla_projection_uses_base_for_tagged_and_gross_for_untagged() -> Non
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
 
     # Field-selection wiring contract: tagged row contributes its declared
@@ -582,6 +598,7 @@ def test_anti_tautology_irpf_category_controls_flow() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
 
     # Scenario B: both transactions as actividad — both should flow
@@ -606,6 +623,7 @@ def test_anti_tautology_irpf_category_controls_flow() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
 
     casilla_a = result_a.casilla_aggregation.casilla_values.get(M130_INGRESOS_CASILLA, Decimal("0"))

@@ -15,6 +15,8 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.contribuyente.renta_codes import FiscalResidency
 from ....domain.deadlines.models import IrpfSpecialRegime
 from ..source_jurisdiction import (
@@ -23,6 +25,14 @@ from ..source_jurisdiction import (
     SourceJurisdictionResolution,
     resolve_source_jurisdiction,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -33,6 +43,7 @@ def test_a_declared_resident_defaults_to_spain() -> None:
         None,
         fiscal_residency=FiscalResidency.from_registry("resident_irpf"),
         irpf_special_regime=IrpfSpecialRegime.from_registry("general"),
+        authority=_pinned_operation(),
     )
 
     assert resolution.outcome is SourceJurisdictionOutcome.DEFAULTED
@@ -50,6 +61,7 @@ def test_an_undeclared_residency_is_unresolved_and_never_spain() -> None:
         None,
         fiscal_residency=None,
         irpf_special_regime=None,
+        authority=_pinned_operation(),
     )
 
     assert resolution.outcome is SourceJurisdictionOutcome.UNRESOLVED
@@ -63,7 +75,9 @@ def test_an_unresolved_row_is_not_an_obligation_to_state_one() -> None:
     point of adding a row, which is not what the aggregation asks for: it
     asks to receive the ``None`` and segregate it.
     """
-    resolution = resolve_source_jurisdiction(None, fiscal_residency=None, irpf_special_regime=None)
+    resolution = resolve_source_jurisdiction(
+        None, fiscal_residency=None, irpf_special_regime=None, authority=_pinned_operation()
+    )
 
     assert resolution.requires_operator_statement is False
 
@@ -99,6 +113,7 @@ def test_a_taxpayer_taxed_on_spanish_source_income_must_state_it(
         None,
         fiscal_residency=fiscal_residency,
         irpf_special_regime=irpf_special_regime,
+        authority=_pinned_operation(),
     )
 
     assert resolution.outcome is expected
@@ -117,6 +132,7 @@ def test_the_impatriado_obligation_outranks_the_undeclared_path() -> None:
         None,
         fiscal_residency=None,
         irpf_special_regime=IrpfSpecialRegime.from_registry("impatriado"),
+        authority=_pinned_operation(),
     )
 
     assert resolution.outcome is SourceJurisdictionOutcome.REQUIRED_IMPATRIADO
@@ -146,6 +162,7 @@ def test_a_stated_value_wins_over_every_profile_signal(
         "PT",
         fiscal_residency=fiscal_residency,
         irpf_special_regime=irpf_special_regime,
+        authority=_pinned_operation(),
     )
 
     assert resolution.outcome is SourceJurisdictionOutcome.STATED
@@ -168,7 +185,9 @@ def test_every_outcome_the_enum_declares_is_reachable() -> None:
     ]
 
     produced = {
-        resolve_source_jurisdiction(value, fiscal_residency=residency, irpf_special_regime=regime).outcome
+        resolve_source_jurisdiction(
+            value, fiscal_residency=residency, irpf_special_regime=regime, authority=_pinned_operation()
+        ).outcome
         for value, residency, regime in conditions
     }
 

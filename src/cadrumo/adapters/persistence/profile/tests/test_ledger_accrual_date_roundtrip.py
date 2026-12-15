@@ -34,7 +34,17 @@ from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.domain.transactions.enums import TransactionDirection
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from .ledger_action_persistence_support import BUCKET_ID
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
 
@@ -128,6 +138,7 @@ def test_an_undated_row_keeps_no_accrual_date_and_the_export_carries_the_stated_
             LedgerExportCommand(bucket_id=BUCKET_ID, output_path=output),
             transaction_repository=ports.transaction_repository,
             bucket_event_repository=ports.bucket_event_repository,
+            operation=_pinned_operation(),
         )
 
     rows = {

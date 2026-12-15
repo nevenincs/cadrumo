@@ -24,7 +24,8 @@ from typing import Any
 
 import pytest
 
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
 )
@@ -39,6 +40,14 @@ from ..invoice_iva_source import (
     invoices_missing_source_document,
     rectification_evidence_grounding_invoices,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -144,6 +153,7 @@ def test_a_received_rectificativa_holding_its_document_and_its_reception_date_gr
         (rectificativa,),
         documented=frozenset({rectificativa.invoice_id}),
         window=_NO_MOVEMENTS,
+        authority=_pinned_operation(),
     )
 
     assert grounding == (rectificativa,)
@@ -160,6 +170,7 @@ def test_a_paying_movement_carrying_registered_purchase_invoice_evidence_grounds
         (rectificativa,),
         documented=_NO_DOCUMENTS,
         window=window,
+        authority=_pinned_operation(),
     )
 
     assert tuple(invoice.invoice_id for invoice in grounding) == (rectificativa.invoice_id,)
@@ -177,6 +188,7 @@ def test_a_rectificativa_whose_document_the_records_do_not_hold_grounds_nothing_
             (rectificativa,),
             documented=_NO_DOCUMENTS,
             window=window,
+            authority=_pinned_operation(),
         )
         == ()
     )
@@ -192,6 +204,7 @@ def test_a_received_rectificativa_with_no_reception_date_grounds_nothing() -> No
         (rectificativa,),
         documented=frozenset({rectificativa.invoice_id}),
         window=_NO_MOVEMENTS,
+        authority=_pinned_operation(),
     )
 
     assert grounding == ()
@@ -206,6 +219,7 @@ def test_an_issued_rectificativa_and_an_ordinary_received_invoice_ground_nothing
         (issued, ordinary),
         documented=frozenset({issued.invoice_id, ordinary.invoice_id}),
         window=_NO_MOVEMENTS,
+        authority=_pinned_operation(),
     )
 
     assert grounding == ()

@@ -27,6 +27,7 @@ from ...domain.calculations.registry.actividad_asset_disposal_bindings import (
 from ...domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
 from ...domain.calculations.registry.errors import RegistryError
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.ledger_renta_gastos_estimacion_directa_bindings import (
     RentaGastosEstimacionDirectaObservationProtocol,
@@ -169,12 +170,14 @@ def _split_register_owned[IssueT: RefusedExpenseRow, LedgerT: _TransactionRow, A
     refused: Sequence[UnregisteredAmortizationRow],
     asset_observations: Sequence[AssetT],
     tax_year: int,
+    authority: GovernedFactSource,
 ) -> _RegisterSplit[IssueT, LedgerT, AssetT]:
     refused_owned = refused_register_owned_rows(
         aggregation_issues,
         assets=asset_history.revisions,
         tax_year=tax_year,
         effective_date=date(tax_year, 12, 31),
+        authority=authority,
     )
     excluded_transaction_ids = classification.excluded_transaction_ids
     ledger_observations = tuple(
@@ -299,9 +302,11 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
         asset_history: ActivityAssetHistory,
         amortization_boxes: frozenset[CasillaId],
         inventory_claims: tuple[InventoryPurchaseClaim, ...],
+        authority: GovernedFactSource,
     ) -> LedgerExpenseRegisterClassification:
         labelled = amortization_labelled_expense_categories(
             effective_date=date(aggregation.period.filing_year, 12, 31),
+            authority=authority,
         )
         capital_goods = capital_good_transaction_ids(
             (observation.transaction_id for observation in aggregation.observations),
@@ -470,12 +475,14 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
                 asset_history=asset_history,
                 amortization_boxes=frozenset(activity_asset_amortization_casillas(context.revision).values()),
                 inventory_claims=inventory_claims,
+                authority=context.operation,
             )
             refused = refused_amortization_rows(
                 aggregation.issues,
                 assets=asset_history.revisions,
                 tax_year=aggregation.period.filing_year,
                 effective_date=date(aggregation.period.filing_year, 12, 31),
+                authority=context.operation,
             )
             asset_projection = m100_activity_asset_projection(
                 asset_history,
@@ -497,6 +504,7 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
                 tax_year=aggregation.period.filing_year,
                 source_kind="ledger_renta_gastos_estimacion_directa_aggregation",
                 resolver_id=self.resolver_id,
+                authority=context.operation,
             )
         split = _split_register_owned(
             aggregation_issues=aggregation.issues,
@@ -506,6 +514,7 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
             refused=refused,
             asset_observations=asset_projection.observations,
             tax_year=aggregation.period.filing_year,
+            authority=context.operation,
         )
         issues = split.issues
         ledger_observations = split.ledger_observations
@@ -610,7 +619,9 @@ def _received_invoice_rows(transactions: TransactionCatalogue) -> dict[str, list
     return rows_by_invoice
 
 
-def _sole_payment_takes_invoice_base(invoice: Invoice, rows: Sequence[Transaction]) -> bool:
+def _sole_payment_takes_invoice_base(
+    invoice: Invoice, rows: Sequence[Transaction], *, authority: GovernedFactSource
+) -> bool:
     """Whether one payment that states no base settles the invoice it alone links, and so carries its base.
 
     The expense aggregation reads such a payment at the invoice's base imponible, so the
@@ -621,15 +632,15 @@ def _sole_payment_takes_invoice_base(invoice: Invoice, rows: Sequence[Transactio
     (row,) = rows
     if tuple(invoice.linked_transaction_ids) != (row.transaction_id,) or invoice.base_total_eur is None:
         return False
-    comparison = settlement_comparison(invoice, rows)
+    comparison = settlement_comparison(invoice, rows, authority=authority)
     return comparison is not None and comparison.settled
 
 
-def accrual_coverage_gap(invoice: Invoice, rows: Sequence[Transaction]) -> str | None:
+def accrual_coverage_gap(invoice: Invoice, rows: Sequence[Transaction], *, authority: GovernedFactSource) -> str | None:
     """Say what of an accruing received invoice its ledger rows leave unclassified, or ``None``."""
     if not rows:
         return f"accrual_unclassified: received invoice {invoice.invoice_number} has no ledger row"
-    if _sole_payment_takes_invoice_base(invoice, rows):
+    if _sole_payment_takes_invoice_base(invoice, rows, authority=authority):
         return None
     comparison = taxable_base_comparison(invoice, rows)
     if comparison is None:
@@ -681,16 +692,18 @@ def _unpaid_received_invoices(
     rows_by_invoice: Mapping[str, Sequence[Transaction]],
     criteria: ImputationCriteria,
     year: int,
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[_UnclassifiedInvoice, ...]:
     """Each accruing received invoice whose ledger rows leave part of its base unplaced."""
     if criteria.usable(year) is not ActivityImputationCriterion.DEVENGO:
         return ()
     found: list[_UnclassifiedInvoice] = []
     for invoice in accruing:
-        if is_rectificativa(invoice):
+        if is_rectificativa(invoice, authority=authority):
             continue
         rows = rows_by_invoice.get(invoice.invoice_id, ())
-        detail = accrual_coverage_gap(invoice, rows)
+        detail = accrual_coverage_gap(invoice, rows, authority=authority)
         if detail is not None:
             cause = UnclassifiedInvoiceCause.PART_COVERED if rows else UnclassifiedInvoiceCause.NO_MOVEMENT
             found.append(_UnclassifiedInvoice(invoice.invoice_id, invoice.invoice_number, cause, detail))
@@ -755,7 +768,9 @@ def _expense_imputation_diagnostics(
             criteria=criteria,
         )
     rows_by_invoice = _received_invoice_rows(transactions)
-    unpaid = _unpaid_received_invoices(accruing, rows_by_invoice, criteria, period.filing_year)
+    unpaid = _unpaid_received_invoices(
+        accruing, rows_by_invoice, criteria, period.filing_year, authority=context.operation
+    )
     # With no criterion declared, an invoice the window's payments leave unpaid is placed by the election.
     dependent = (
         criterion_dependent_invoices(
@@ -765,6 +780,7 @@ def _expense_imputation_diagnostics(
             bucket_id=context.bucket_id,
             start=date(period.filing_year, 1, 1),
             end=period.end_date,
+            authority=context.operation,
         )
         if criteria.declared(period.filing_year) is None
         else ()
@@ -776,6 +792,7 @@ def _expense_imputation_diagnostics(
         window_start=date(period.filing_year, 1, 1),
         window_end=period.end_date,
         criteria=criteria,
+        authority=context.operation,
     )
     return (
         received_rectificativa_netting_diagnostics(corrected.netted, source_kind=source_kind, resolver_id=resolver_id)
@@ -958,6 +975,8 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
         asset_history: ActivityAssetHistory,
         excluded_transaction_ids: frozenset[str],
         tax_year: int,
+        *,
+        authority: GovernedFactSource,
     ) -> tuple[CalculationSourceDiagnostic, ...]:
         return possibly_durable_expense_findings(
             (
@@ -971,6 +990,7 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
             tax_year=tax_year,
             source_kind="ledger_renta_gastos_pago_fraccionado_aggregation",
             resolver_id=self.resolver_id,
+            authority=authority,
         )
 
     def _diagnostics(
@@ -1130,6 +1150,7 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
                             ledger=self._transaction_repository,
                             tax_year=aggregation_period.filing_year,
                         ),
+                        authority=context.operation,
                     ),
                 )
                 refused = refused_amortization_rows(
@@ -1137,6 +1158,7 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
                     assets=asset_history.revisions,
                     tax_year=aggregation_period.filing_year,
                     effective_date=date(aggregation_period.filing_year, 12, 31),
+                    authority=context.operation,
                 )
                 asset_projection = m130_activity_asset_projection(
                     asset_history,
@@ -1148,7 +1170,11 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
                     resolver_id=self.resolver_id,
                 )
                 may_be_durable = self._possibly_durable_findings(
-                    aggregation, asset_history, classification.excluded_transaction_ids, aggregation_period.filing_year
+                    aggregation,
+                    asset_history,
+                    classification.excluded_transaction_ids,
+                    aggregation_period.filing_year,
+                    authority=context.operation,
                 )
         except STORAGE_DEGRADATION_ERRORS as exc:
             return storage_degradation_resolution(
@@ -1165,6 +1191,7 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
             refused=refused,
             asset_observations=asset_projection.observations,
             tax_year=aggregation_period.filing_year,
+            authority=context.operation,
         )
         issues = split.issues
         ledger_observations = split.ledger_observations
@@ -1249,6 +1276,7 @@ def _m130_asset_register_treatments(
     *,
     filing_year: int,
     capital_goods: frozenset[str],
+    authority: GovernedFactSource,
 ) -> tuple[LedgerRentaExpenseTreatment, ...]:
     """Weigh the quarterly gasto rows against the activity-asset register.
 
@@ -1263,7 +1291,7 @@ def _m130_asset_register_treatments(
     candidates = tuple(observations)
     if not candidates:
         return ()
-    labelled = amortization_labelled_expense_categories(effective_date=date(filing_year, 12, 31))
+    labelled = amortization_labelled_expense_categories(effective_date=date(filing_year, 12, 31), authority=authority)
     return tuple(
         LedgerRentaExpenseTreatment(
             transaction_id=observation.transaction_id,

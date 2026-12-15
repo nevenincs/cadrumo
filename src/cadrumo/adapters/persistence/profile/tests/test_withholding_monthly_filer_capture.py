@@ -61,7 +61,17 @@ from cadrumo.domain.iva.schema import IvaCategory
 from cadrumo.domain.user_profile.values import UserProfileFact
 from cadrumo.tests.withholding_zero_blocks import zeroed_withholding_blocks
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from .....domain.iva.schema import InvoiceKind
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
 
@@ -173,6 +183,7 @@ def test_invoice_capture_refuses_a_monthly_111_filer_and_writes_nothing(
                 request=professional_request(invoice),
                 applicable_year=YEAR,
                 cadence=published_filer_cadence(YEAR, facts=facts),
+                authority=operation,
             )
         stored = _stored(profile.repository, "111", "2T")
 
@@ -193,6 +204,7 @@ def test_ledger_payroll_capture_refuses_a_monthly_111_filer_and_writes_nothing(
                 request=ledger_payment_withholding_request(transaction),
                 applicable_year=YEAR,
                 cadence=published_filer_cadence(YEAR, facts=facts),
+                authority=_pinned_operation(),
             )
         stored = _stored(profile.repository, "111", "2T")
 
@@ -210,6 +222,7 @@ def test_ledger_capital_capture_refuses_a_large_company_whose_123_is_monthly(tmp
                 request=capital_request(transaction),
                 applicable_year=CAPITAL_YEAR,
                 cadence=published_filer_cadence(CAPITAL_YEAR, facts=LARGE_COMPANY_FACTS),
+                authority=_pinned_operation(),
             )
         stored = _stored(profile.repository, "123", "2T", year=CAPITAL_YEAR)
 
@@ -247,12 +260,14 @@ def test_the_producer_refuses_a_command_built_for_another_cadence_and_writes_not
         request=request,
         applicable_year=year,
         cadence=quarterly_filer_cadence(year),
+        authority=_pinned_operation(),
     )
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         with pytest.raises(WithholdingFilingCadenceError) as raised:
             withholding_producer(profile.repository).capture(
                 capture.command,
                 cadence=published_filer_cadence(year, facts=facts),
+                authority=_pinned_operation(),
             )
         stored = _stored(profile.repository, modelo, "2T", year=year)
         annual = PercepcionObservationRepositoryAdapter(objects=profile.repository).load_annual_source_observations(
@@ -274,9 +289,12 @@ def test_a_redeme_filer_still_captures_quarterly_as_the_calendar_shows(tmp_path:
         request=ledger_payment_withholding_request(transaction),
         applicable_year=YEAR,
         cadence=cadence,
+        authority=_pinned_operation(),
     )
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
-        result = withholding_producer(profile.repository).capture(capture.command, cadence=cadence)
+        result = withholding_producer(profile.repository).capture(
+            capture.command, cadence=cadence, authority=_pinned_operation()
+        )
         stored = _stored(profile.repository, "111", "2T")
 
     assert result is not None
@@ -293,6 +311,7 @@ def test_a_cadence_for_another_year_is_refused_before_any_command() -> None:
             request=ledger_payment_withholding_request(transaction),
             applicable_year=YEAR,
             cadence=quarterly_filer_cadence(YEAR + 1),
+            authority=_pinned_operation(),
         )
 
     assert raised.value.refusal_code == "filer_cadence_year_mismatch"

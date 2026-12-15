@@ -309,7 +309,7 @@ def _calculate_111(
         period=Period.from_year_and_code(filing_year, period),
         operation=operation,
     )
-    binding_values = resolve_retenciones_aggregation_binding_values(snapshot.revision, retenciones)
+    binding_values = resolve_retenciones_aggregation_binding_values(snapshot.revision, retenciones, authority=operation)
     bound_inputs = resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values)
     # Supply all remaining manual-input zero casillas plus the scenario inputs.
     zero_inputs = {cid: Decimal("0") for cid in _ZERO_CASILLAS if cid not in bound_inputs}

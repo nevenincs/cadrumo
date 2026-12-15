@@ -23,6 +23,7 @@ from ...core.period import Period
 from ...core.text_bounds import NonEmptyStr
 from ...domain.attachments.enums import AttachmentSource
 from ...domain.attachments.models import Attachment, normalize_media_type
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.invoices.enums import PaymentStatus
 from ...domain.invoices.linked_payment import LinkedPayment, PaymentCoverage, UncountedCause, linked_payment
 from ...domain.invoices.models import Invoice, InvoiceLine
@@ -407,6 +408,7 @@ class CatalogueInvoiceSnapshot(BaseModel):
         *,
         documents: InvoiceDocumentIndex,
         transactions: Mapping[str, Transaction] | None = None,
+        authority: GovernedFactSource,
     ) -> Self:
         """Copy the existing list/view surface and the invoice's stored documents without forwarding the aggregate.
 
@@ -480,12 +482,14 @@ class CatalogueInvoiceSnapshot(BaseModel):
                 if invoice.business_premises_lease is not None
                 else None
             ),
-            settlement_amount=_decimal(invoice_settlement(invoice)),
+            settlement_amount=_decimal(invoice_settlement(invoice, authority=authority)),
             documents=documents.of(invoice.invoice_id),
             linked_payment=(
                 None
                 if transactions is None
-                else InvoiceLinkedPaymentSnapshot.from_linked_payment(linked_payment(invoice, transactions))
+                else InvoiceLinkedPaymentSnapshot.from_linked_payment(
+                    linked_payment(invoice, transactions, authority=authority)
+                )
             ),
             payment_reference=(
                 None

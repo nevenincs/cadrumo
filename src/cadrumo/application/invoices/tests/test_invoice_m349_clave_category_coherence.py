@@ -194,7 +194,7 @@ def test_clave_s_on_an_intracommunity_service_supply_is_accepted_and_reaches_m34
         operation_type=IntracomOperationType.S,
         authority=operation,
     )
-    assert intracommunity_clave(invoice) == "S"
+    assert intracommunity_clave(invoice, authority=operation) == "S"
 
 
 def test_clave_s_on_a_domestic_general_invoice_is_refused(operation: GovernedFactSource) -> None:
@@ -284,7 +284,7 @@ def test_clave_m_keeps_the_intra_community_supply_category_of_an_ordinary_entreg
             operation_type=letter,
             authority=operation,
         )
-        assert intracommunity_clave(invoice) == letter.value
+        assert intracommunity_clave(invoice, authority=operation) == letter.value
 
 
 def test_claves_m_and_h_are_outside_this_rules_reach_and_that_is_recorded(operation: GovernedFactSource) -> None:
@@ -335,8 +335,8 @@ def test_an_intracommunity_category_without_a_clave_is_not_dropped_from_m349(ope
         operation_type=None,
         authority=operation,
     )
-    assert intracommunity_clave(goods) == "E"
-    assert intracommunity_clave(services) == "I"
+    assert intracommunity_clave(goods, authority=operation) == "E"
+    assert intracommunity_clave(services, authority=operation) == "I"
 
 
 def test_the_call_off_stock_claves_declare_no_iva_category_to_agree_with() -> None:
@@ -369,4 +369,4 @@ def test_a_record_stored_before_this_rule_hydrates_but_is_refused_at_declaration
     assert stored.operation_type is IntracomOperationType.S
     assert stored.iva_category == IvaCategory("domestic_general")
     with pytest.raises(RegistryValidationError, match="must be corrected on the record"):
-        intracommunity_clave(stored)
+        intracommunity_clave(stored, authority=operation)

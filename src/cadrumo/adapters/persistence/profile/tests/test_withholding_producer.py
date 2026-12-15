@@ -63,6 +63,16 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import newest_
 from cadrumo.domain.calculations.registry.withholding_bindings import WithholdingObservation
 from cadrumo.tests.withholding_zero_blocks import zeroed_withholding_blocks
 
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
 _PROFESSIONAL_SCHEME = RetencionScheme("actividades_profesionales")
 _CAPITAL_SCHEME = RetencionScheme("intereses")
@@ -271,7 +281,7 @@ def test_professional_payment_producer_reopens_and_feeds_pinned_m111_resolver(tm
     """Two partial 2T payments feed Modelo 111, despite a 1T invoice source."""
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         producer, _service = _producer_for(profile.repository)
-        first = producer.capture(_command(), cadence=quarterly_filer_cadence(2025))
+        first = producer.capture(_command(), cadence=quarterly_filer_cadence(2025), authority=_pinned_operation())
         second = producer.capture(
             _command(
                 allocation_id="allocation-2",
@@ -281,6 +291,7 @@ def test_professional_payment_producer_reopens_and_feeds_pinned_m111_resolver(tm
                 retencion_amount="38.00",
             ),
             cadence=quarterly_filer_cadence(2025),
+            authority=_pinned_operation(),
         )
 
         assert first is not None and first.scope.period == Period.from_year_and_code(2025, "2T")
@@ -336,6 +347,7 @@ def _capture_unpaid_capital_and_reopen(
             modelo_193_pending_payment=_capital_pending_payment_detail(transaction_date=date(2025, 12, 15))
         ),
         cadence=quarterly_filer_cadence(2025),
+        authority=_pinned_operation(),
     )
 
     assert unpaid is not None
@@ -390,7 +402,9 @@ def _settle_capital_later(
             "idempotency_key": "capital-settlement-capture-2026-01",
         }
     )
-    settled = reopened_producer.capture(settled_command, cadence=quarterly_filer_cadence(2025))
+    settled = reopened_producer.capture(
+        settled_command, cadence=quarterly_filer_cadence(2025), authority=_pinned_operation()
+    )
 
     assert settled is not None
     assert settled.scope == unpaid.scope
@@ -464,7 +478,9 @@ def _assert_replay_is_idempotent_and_stale_baseline_refused(
     settled: WithholdingEvidenceCaptureResult,
     settled_command: WithholdingEvidenceCaptureCommand,
 ) -> None:
-    replay = reopened_producer.capture(settled_command, cadence=quarterly_filer_cadence(2025))
+    replay = reopened_producer.capture(
+        settled_command, cadence=quarterly_filer_cadence(2025), authority=_pinned_operation()
+    )
     assert replay is not None and replay.mutation.replayed
     assert len(reopened_service.read_window(unpaid.scope).entries) == 1
 
@@ -475,7 +491,7 @@ def _assert_replay_is_idempotent_and_stale_baseline_refused(
         }
     )
     with pytest.raises(WithholdingObservationMutationError, match="stale_baseline"):
-        reopened_producer.capture(stale, cadence=quarterly_filer_cadence(2025))
+        reopened_producer.capture(stale, cadence=quarterly_filer_cadence(2025), authority=_pinned_operation())
     assert len(reopened_service.read_window(unpaid.scope).entries) == 1
 
     audit = reopened_service.read_generation(unpaid.scope, settled.mutation.baseline.generation_id)
@@ -540,7 +556,7 @@ def test_modelo_193_unsupported_cause_and_same_year_settlement_refuse_before_mut
         )
 
         with pytest.raises(WithholdingProducerError, match="nonpayment_cause_conflicts_with_same_year_settlement"):
-            producer.capture(contradictory, cadence=quarterly_filer_cadence(2025))
+            producer.capture(contradictory, cadence=quarterly_filer_cadence(2025), authority=_pinned_operation())
 
         scope = WithholdingWindowScope(modelo="123", period=Period.from_year_and_code(2025, "4T"))
         assert service.read_window(scope).entries == ()
@@ -560,7 +576,7 @@ def test_capital_exigibility_is_required_before_a_123_window_is_mutated(tmp_path
         )
 
         with pytest.raises(WithholdingRecognitionError, match="missing_exigibility_evidence"):
-            producer.capture(missing_exigibility, cadence=quarterly_filer_cadence(2025))
+            producer.capture(missing_exigibility, cadence=quarterly_filer_cadence(2025), authority=_pinned_operation())
 
         scope = WithholdingWindowScope(modelo="123", period=Period.from_year_and_code(2025, "4T"))
         assert service.read_window(scope).entries == ()
@@ -579,6 +595,7 @@ def test_capital_producer_refuses_noncapital_scheme_before_a_123_window_is_mutat
             producer.capture(
                 _capital_command(scheme=RetencionScheme("actividades_profesionales")),
                 cadence=quarterly_filer_cadence(2025),
+                authority=_pinned_operation(),
             )
 
         scope = WithholdingWindowScope(modelo="123", period=Period.from_year_and_code(2025, "4T"))
@@ -592,7 +609,7 @@ def test_invalid_recognition_refuses_before_any_encrypted_projection_write(tmp_p
         command = _command(recipient_status=WithholdingRecipientTaxStatus.NONRESIDENT)
 
         with pytest.raises(WithholdingRecognitionError, match="irnr_unsupported"):
-            producer.capture(command, cadence=quarterly_filer_cadence(2025))
+            producer.capture(command, cadence=quarterly_filer_cadence(2025), authority=_pinned_operation())
 
         scope = Period.from_year_and_code(2025, "2T")
         assert RetencionObservationRepositoryAdapter(objects=profile.repository).load_observations("111", scope) == ()
@@ -611,7 +628,7 @@ def test_omitted_capture_does_not_create_a_window(tmp_path: Path) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         producer, _service = _producer_for(profile.repository)
 
-        assert producer.capture(None, cadence=quarterly_filer_cadence(2025)) is None
+        assert producer.capture(None, cadence=quarterly_filer_cadence(2025), authority=_pinned_operation()) is None
         assert (
             RetencionObservationRepositoryAdapter(objects=profile.repository).load_observations(
                 "111", Period.from_year_and_code(2025, "2T")
@@ -626,7 +643,9 @@ def test_missing_modelo_190_detail_refuses_before_any_encrypted_projection_write
         producer, service = _producer_for(profile.repository)
 
         with pytest.raises(ValueError, match="Modelo 190 annual detail"):
-            producer.capture(_command(modelo_190_detail=None), cadence=quarterly_filer_cadence(2025))
+            producer.capture(
+                _command(modelo_190_detail=None), cadence=quarterly_filer_cadence(2025), authority=_pinned_operation()
+            )
 
         scope = WithholdingWindowScope(modelo="111", period=Period.from_year_and_code(2025, "2T"))
         assert service.read_window(scope).entries == ()
@@ -643,7 +662,9 @@ def test_correction_replaces_active_m111_and_m190_projections_without_erasing_hi
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         producer, service = _producer_for(profile.repository)
         original_command = _command()
-        original = producer.capture(original_command, cadence=quarterly_filer_cadence(2025))
+        original = producer.capture(
+            original_command, cadence=quarterly_filer_cadence(2025), authority=_pinned_operation()
+        )
         assert original is not None
 
         corrected_liability = original_command.liability_snapshot.model_copy(
@@ -669,7 +690,7 @@ def test_correction_replaces_active_m111_and_m190_projections_without_erasing_hi
                 "idempotency_key": "corrected-capture-1",
             }
         )
-        result = producer.capture(corrected, cadence=quarterly_filer_cadence(2025))
+        result = producer.capture(corrected, cadence=quarterly_filer_cadence(2025), authority=_pinned_operation())
         assert result is not None
         state = service.read_window(result.scope)
         assert len(state.entries) == 2
@@ -691,7 +712,9 @@ def test_income_scheme_mismatch_refuses_without_choosing_another_modelo(tmp_path
 
         with pytest.raises(WithholdingProducerError, match="scheme_income_kind_mismatch"):
             producer.capture(
-                _command(scheme=RetencionScheme("arrendamiento_urbano")), cadence=quarterly_filer_cadence(2025)
+                _command(scheme=RetencionScheme("arrendamiento_urbano")),
+                cadence=quarterly_filer_cadence(2025),
+                authority=_pinned_operation(),
             )
 
         assert (
@@ -744,12 +767,13 @@ def test_liability_dimensions_refuse_before_a_second_projection_write(
     """Each monetary dimension is bounded independently at the atomic boundary."""
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         producer, service = _producer_for(profile.repository)
-        producer.capture(_amounts_command(first), cadence=quarterly_filer_cadence(2025))
+        producer.capture(_amounts_command(first), cadence=quarterly_filer_cadence(2025), authority=_pinned_operation())
 
         with pytest.raises(WithholdingObservationMutationError, match=expected):
             producer.capture(
                 _amounts_command(second, allocation_id="allocation-2", payment_id="payment-2"),
                 cadence=quarterly_filer_cadence(2025),
+                authority=_pinned_operation(),
             )
 
         scope = WithholdingWindowScope(modelo="111", period=Period.from_year_and_code(2025, "2T"))
@@ -761,8 +785,8 @@ def test_exact_liability_cap_and_replay_do_not_double_count(tmp_path: Path) -> N
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         producer, service = _producer_for(profile.repository)
         first = _command(taxable_base="300.00", retencion_amount="57.00", settlement_amount="300.00")
-        producer.capture(first, cadence=quarterly_filer_cadence(2025))
-        replay = producer.capture(first, cadence=quarterly_filer_cadence(2025))
+        producer.capture(first, cadence=quarterly_filer_cadence(2025), authority=_pinned_operation())
+        replay = producer.capture(first, cadence=quarterly_filer_cadence(2025), authority=_pinned_operation())
         producer.capture(
             _command(
                 allocation_id="allocation-2",
@@ -772,6 +796,7 @@ def test_exact_liability_cap_and_replay_do_not_double_count(tmp_path: Path) -> N
                 settlement_amount="200.00",
             ),
             cadence=quarterly_filer_cadence(2025),
+            authority=_pinned_operation(),
         )
         assert replay is not None and replay.mutation.replayed
         assert len(service.read_window(replay.scope).entries) == 4
@@ -796,6 +821,7 @@ def test_rent_allocations_reopen_as_two_annual_property_rows(
                 property_detail=_rent_property("office-a", "1234567VK4713S0001AA"),
             ),
             cadence=quarterly_filer_cadence(2025),
+            authority=authority_operation,
         )
         producer.capture(
             _command(
@@ -810,6 +836,7 @@ def test_rent_allocations_reopen_as_two_annual_property_rows(
                 property_detail=_rent_property("office-a", "1234567VK4713S0001AA"),
             ),
             cadence=quarterly_filer_cadence(2025),
+            authority=authority_operation,
         )
         producer.capture(
             _command(
@@ -824,6 +851,7 @@ def test_rent_allocations_reopen_as_two_annual_property_rows(
                 property_detail=_rent_property("office-b", "1234567VK4713S0002BB"),
             ),
             cadence=quarterly_filer_cadence(2025),
+            authority=authority_operation,
         )
 
         repository = RetencionObservationRepositoryAdapter(objects=profile.repository)

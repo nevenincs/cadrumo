@@ -38,7 +38,8 @@ from cadrumo.application.invoices.source_resolver_ports import InvoiceSourceReso
 from cadrumo.core.aggregation import IntracomOperationType, InvoiceDevengoRank
 from cadrumo.core.period import Period
 from cadrumo.core.resources.bundled_data import bundled_path
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope, open_ended_revision
 from cadrumo.domain.currency.models import EurRateLookup
 from cadrumo.domain.currency.tests.fx_lookup import eur_rate_lookup
@@ -63,9 +64,15 @@ def _build_catalogue_invoice(**kwargs: Any) -> Invoice:
         "rate_provider",
         CatalogueCreationRateProviderAdapter(provider=exchange_rate_provider()),
     )
-    with bundled_indexed_authority().operation() as operation:
-        kwargs.setdefault("operation", operation)
-        return build_catalogue_invoice(**kwargs)
+    kwargs.setdefault("operation", _pinned_operation())
+    return build_catalogue_invoice(**kwargs)
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this module scopes every test to."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
 
 
 pytestmark = [
@@ -456,7 +463,12 @@ def test_an_operator_supplied_operation_date_survives_to_a_declared_devengo_rank
         devengo = resolve_invoice_devengo(reloaded)
         assert devengo.devengo_date == date(_YEAR, 3, 28)
         assert devengo.rank is InvoiceDevengoRank.OPERATION_DATE_DECLARED
-        assert invoice_devengo_in_period(reloaded, period=Period.from_year_and_code(_YEAR, "1T")) is True
+        assert (
+            invoice_devengo_in_period(
+                reloaded, period=Period.from_year_and_code(_YEAR, "1T"), operation=_pinned_operation()
+            )
+            is True
+        )
         assert (
             devengo_proxy_attribution_diagnostics(
                 (reloaded,), source_kind="ledger_iva_aggregation", resolver_id="ledger_iva_aggregation"
@@ -669,7 +681,7 @@ def test_intracommunity_services_now_carry_a_category_and_reach_m349(tmp_path: P
     # Grounded now: the decomposition contract can answer for these records,
     # which is what the category being absent previously made impossible.
     for invoice in (issued, received):
-        assert decompose_invoice(invoice).defects == ()
+        assert decompose_invoice(invoice, authority=_pinned_operation()).defects == ()
 
     assert resolution.binding_values["iva-349-declarante-numero-operadores"] == Decimal("2")
     assert resolution.binding_values["iva-349-declarante-importe-operaciones"] == Decimal("7000.00")

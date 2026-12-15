@@ -46,6 +46,7 @@ from ...core.time.clock import now
 from ...domain.attachments.models import Attachment
 from ...domain.buckets.event import BucketEvent, BucketEventType
 from ...domain.buckets.event_repository import build_bucket_event
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.enums import InvoiceClass, PaymentStatus, advance_payment_received_role
 from ...domain.invoices.errors import InvoiceValidationError
@@ -118,9 +119,9 @@ def _refuse_sealed_write(invoice_id: str, citation: tuple[CalculationRevision, W
     )
 
 
-def _as_a_sealed_revision_read_it(existing: Invoice, corrected: Invoice) -> Invoice:
+def _as_a_sealed_revision_read_it(existing: Invoice, corrected: Invoice, *, authority: GovernedFactSource) -> Invoice:
     """Leave out a collection recorded on an invoice whose devengo does not rest on it."""
-    advance = advance_payment_received_role()
+    advance = advance_payment_received_role(authority=authority)
     if corrected.payment_status is existing.payment_status or advance in (
         existing.operation_date_role,
         corrected.operation_date_role,
@@ -133,8 +134,10 @@ def _require_sealed_revisions_undisturbed(
     existing: Invoice,
     corrected: Invoice,
     ports: CatalogueLifecyclePorts,
+    *,
+    authority: GovernedFactSource,
 ) -> None:
-    candidate = _as_a_sealed_revision_read_it(existing, corrected)
+    candidate = _as_a_sealed_revision_read_it(existing, corrected, authority=authority)
     for citation in _sealed_citations(existing.invoice_id, ports):
         snapshot = citation[0].invoice_fingerprint
         version = 1 if snapshot is None else snapshot.field_set_version
@@ -311,6 +314,7 @@ def _rebased_payload(
     grand_total: Decimal | None,
     devengo_date: date,
     ports: CatalogueLifecyclePorts,
+    authority: GovernedFactSource,
 ) -> dict[str, object]:
     """Restate ``payload`` on its corrected printed figures.
 
@@ -346,7 +350,9 @@ def _rebased_payload(
     (line,) = existing.lines
     base_total = line.subtotal if taxable_base is None else round_to_cents(taxable_base)
     if iva_amount is None:
-        iva_amount = computed_line_iva(base_total, iva_rate_percentage(line.iva_rate, devengo_date))
+        iva_amount = computed_line_iva(
+            base_total, iva_rate_percentage(line.iva_rate, devengo_date, authority=authority)
+        )
     total = computed_grand_total(base_total, iva_amount, None) + (existing.suplido_amount or Decimal(0))
     if grand_total is not None and grand_total != total:
         raise stated_total_refusal(stated=grand_total, expected=total)
@@ -367,7 +373,12 @@ def _rebased_payload(
 
 
 def _admitted_correction(
-    existing: Invoice, patch: CatalogueInvoicePatch, ports: CatalogueLifecyclePorts, *, updated_at: datetime
+    existing: Invoice,
+    patch: CatalogueInvoicePatch,
+    ports: CatalogueLifecyclePorts,
+    *,
+    updated_at: datetime,
+    authority: GovernedFactSource,
 ) -> Invoice:
     """Patch ``existing`` and admit the corrected record, or raise the refusal a person reads.
 
@@ -395,6 +406,7 @@ def _admitted_correction(
             grand_total=figures["total"],
             devengo_date=devengo_date or existing.issued_at,
             ports=ports,
+            authority=authority,
         )
     if declared_fx_rate is not None:
         from .catalogue_creation import declared_fx_conversion_fields
@@ -425,7 +437,7 @@ def _admitted_correction(
         if refusal is None:
             raise
         raise refusal from error
-    _require_sealed_revisions_undisturbed(existing, corrected, ports)
+    _require_sealed_revisions_undisturbed(existing, corrected, ports, authority=authority)
     return corrected
 
 
@@ -565,6 +577,7 @@ def update_catalogue_invoice(
     actor: str = "cli",
     expected_invoice: Invoice | None = None,
     displayed_invoice: CatalogueInvoiceSnapshot | None = None,
+    authority: GovernedFactSource,
 ) -> CatalogueInvoiceUpdateResult:
     """Apply a correction to one persisted canonical invoice.
 
@@ -592,6 +605,7 @@ def update_catalogue_invoice(
         actor: Who performed the correction, recorded on the event.
         expected_invoice: Optional displayed baseline; a changed record refuses inside the guarded mutation.
         displayed_invoice: The exact record snapshot a registered client opened for review.
+        authority: Pinned governed facts the correction's figures and roles resolve from.
 
     Returns:
         The corrected invoice, the updated catalogue, and the emitted event id.
@@ -607,15 +621,17 @@ def update_catalogue_invoice(
         raise _invoice_changed(baseline.invoice_id)
 
     def plan(
-        catalogue: InvoiceCatalogue, transactions: TransactionCatalogue, manifests: tuple[Attachment, ...]
+        catalogue: InvoiceCatalogue,
+        transactions: TransactionCatalogue,
+        manifests: tuple[Attachment, ...],
     ) -> InvoiceCorrection:
         existing = _require_current_invoice(catalogue, baseline, bucket_id)
         documents = InvoiceDocumentIndex.from_manifests(manifests)
         if displayed_invoice is not None and displayed_invoice != CatalogueInvoiceSnapshot.from_invoice(
-            existing, documents=documents, transactions=transactions.transactions
+            existing, documents=documents, transactions=transactions.transactions, authority=authority
         ):
             raise _invoice_changed(existing.invoice_id)
-        corrected = _admitted_correction(existing, patch, ports, updated_at=commit_time)
+        corrected = _admitted_correction(existing, patch, ports, updated_at=commit_time, authority=authority)
         updated = _catalogue_after_correction(catalogue, existing, corrected)
         movements: tuple[Transaction, ...] = ()
         if corrected.invoice_id != existing.invoice_id:
@@ -633,6 +649,7 @@ def update_catalogue_invoice(
             corrected,
             documents=documents.with_corrected_invoice(existing.invoice_id, corrected.invoice_id),
             transactions=transactions.transactions,
+            authority=authority,
         )
         return InvoiceCorrection(
             catalogue=updated,
@@ -668,7 +685,7 @@ def update_catalogue_invoice(
 
     def _apply(catalogue: InvoiceCatalogue) -> InvoiceCatalogue:
         existing = _require_current_invoice(catalogue, baseline, bucket_id)
-        corrected = _admitted_correction(existing, patch, ports, updated_at=commit_time)
+        corrected = _admitted_correction(existing, patch, ports, updated_at=commit_time, authority=authority)
         return _catalogue_after_correction(catalogue, existing, corrected)
 
     new_catalogue = ports.audit_commit.mutate_with_event(_apply, event)

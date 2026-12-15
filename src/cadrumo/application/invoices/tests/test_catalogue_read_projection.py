@@ -10,7 +10,8 @@ from pydantic import ValidationError
 
 from ....domain.attachments.enums import AttachmentKind, AttachmentSource
 from ....domain.attachments.models import Attachment
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.invoices.business_premises import BusinessPremisesLease, SituacionInmueble
 from ....domain.invoices.models import Invoice
 from ....domain.invoices.tests.payment_matching_support import build_movement
@@ -28,6 +29,14 @@ from ..catalogue_read_projection import (
     InvoicePaymentReferenceSnapshot,
     InvoiceReferencedMovementSnapshot,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -59,7 +68,9 @@ def _snapshot(
     *, kind: InvoiceKind = InvoiceKind.RECEIVED, lease: BusinessPremisesLease | None = None
 ) -> CatalogueInvoiceSnapshot:
     return CatalogueInvoiceSnapshot.from_invoice(
-        _invoice(kind=kind, lease=lease), documents=InvoiceDocumentIndex.from_manifests(())
+        _invoice(kind=kind, lease=lease),
+        documents=InvoiceDocumentIndex.from_manifests(()),
+        authority=_pinned_operation(),
     )
 
 
@@ -203,7 +214,7 @@ def test_the_snapshot_serves_exactly_the_documents_indexed_for_its_invoice() -> 
     )
     invoice = _invoice()
 
-    documented = CatalogueInvoiceSnapshot.from_invoice(invoice, documents=index)
+    documented = CatalogueInvoiceSnapshot.from_invoice(invoice, documents=index, authority=_pinned_operation())
 
     assert documented.invoice_id == plain.invoice_id
     assert documented.documents == (
@@ -228,6 +239,7 @@ def test_a_stored_payment_reference_is_served_as_the_movement_it_names() -> None
         _paid_by(transfer.transaction_id),
         documents=InvoiceDocumentIndex.from_manifests(()),
         transactions={transfer.transaction_id: transfer},
+        authority=_pinned_operation(),
     )
     reference = snapshot.payment_reference
     assert reference is not None
@@ -245,7 +257,10 @@ def test_a_stored_payment_reference_is_served_as_the_movement_it_names() -> None
 
 def test_a_reference_to_a_movement_no_longer_stored_is_served_as_missing() -> None:
     snapshot = CatalogueInvoiceSnapshot.from_invoice(
-        _paid_by("a" * 64), documents=InvoiceDocumentIndex.from_manifests(()), transactions={}
+        _paid_by("a" * 64),
+        documents=InvoiceDocumentIndex.from_manifests(()),
+        transactions={},
+        authority=_pinned_operation(),
     )
     assert snapshot.payment_reference is not None
     assert (snapshot.payment_reference.state, snapshot.payment_reference.movement) == ("missing", None)
@@ -253,12 +268,15 @@ def test_a_reference_to_a_movement_no_longer_stored_is_served_as_missing() -> No
 
 def test_a_readback_without_movements_says_the_reference_was_not_read_and_no_reference_serves_none() -> None:
     unread = CatalogueInvoiceSnapshot.from_invoice(
-        _paid_by("b" * 64), documents=InvoiceDocumentIndex.from_manifests(())
+        _paid_by("b" * 64), documents=InvoiceDocumentIndex.from_manifests(()), authority=_pinned_operation()
     ).payment_reference
     assert unread is not None
     assert (unread.transaction_id, unread.state, unread.movement) == ("b" * 64, "unread", None)
     none = CatalogueInvoiceSnapshot.from_invoice(
-        _paid_by(None), documents=InvoiceDocumentIndex.from_manifests(()), transactions={}
+        _paid_by(None),
+        documents=InvoiceDocumentIndex.from_manifests(()),
+        transactions={},
+        authority=_pinned_operation(),
     )
     assert none.payment_reference is None
 

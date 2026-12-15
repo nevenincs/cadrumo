@@ -229,6 +229,7 @@ class InvoiceUpdateExecutor:
                 ports=ports,
                 actor=actor,
                 displayed_invoice=payload.expected_invoice,
+                authority=context.authority_operation,
             )
             if updated.snapshot is None:
                 raise InternalInvariantError("guarded invoice update did not return its commit snapshot")

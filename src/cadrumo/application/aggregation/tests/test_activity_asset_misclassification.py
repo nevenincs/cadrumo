@@ -25,6 +25,8 @@ from cadrumo.domain.renta.actividad_asset.lifecycle import (
 )
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ...actividad_asset.history import ActivityAssetHistory
 from ...modelo.calculation_notes import CALCULATION_NOTE_ATTENTION
 from ...modelo.work_form_findings import ModeloFormAttention
@@ -43,6 +45,14 @@ from .ledger_source_mesh_support import (
 from .ledger_source_mesh_support import (
     reasons as ledger_source_mesh_reasons,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -344,6 +354,7 @@ def test_the_question_itself_refuses_owned_capital_and_amortizable_rows() -> Non
         tax_year=2025,
         source_kind="ledger_renta_gastos_estimacion_directa_aggregation",
         resolver_id="ledger_renta_gastos_estimacion_directa_aggregation",
+        authority=_pinned_operation(),
     )
 
     assert [finding.source_ref for finding in findings] == [f"transaction:{asked.transaction_id}"]

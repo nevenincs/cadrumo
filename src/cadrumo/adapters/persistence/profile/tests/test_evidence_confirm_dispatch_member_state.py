@@ -10,6 +10,8 @@ from .....application.aggregation.invoice_filing_fingerprint import invoice_row_
 from .....application.invoices.catalogue_read_projection import CatalogueInvoiceSnapshot, InvoiceDocumentIndex
 from .....application.ledger.confirmation_record_repository import confirmation_record_repository
 from .....core.config import Settings
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from .....domain.invoices.errors import InvoiceValidationError
 from .....domain.iva.schema import EUMemberState, InvoiceKind, require_eu_member_state
 from ...storage.sql.secure_objects import SecureObjectRepository
@@ -26,6 +28,14 @@ from .invoice_confirmation_test_support import (
 )
 from .invoice_confirmation_test_support import runtime_profile as runtime_profile
 from .invoice_confirmation_test_support import seeded_filer_profile as seeded_filer_profile
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 __all__ = ["isolated_settings", "runtime_profile", "secure_objects", "seeded_filer_profile"]
@@ -62,6 +72,7 @@ def test_dispatch_is_persisted_and_attributed_to_the_operator(
         documents=InvoiceDocumentIndex.from_manifests(
             ports["invoice_confirmation_ports"].attachment_store.iter_manifests()
         ),
+        authority=_pinned_operation(),
     )
     assert projection.dispatch_member_state == (None if stated is None else str(stated))
     assert result.confirmation_id is not None

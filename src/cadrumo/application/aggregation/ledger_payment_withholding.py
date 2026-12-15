@@ -89,6 +89,7 @@ from ...core.identity.tax_id import TaxIdIdentityToken
 from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import ActionEvidenceProvenance, NoRecoveryOutcome
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.withholding_bindings import WithholdingObservation
 from ...domain.transactions.enums import TransactionDirection, TransactionLifecycleState
 from ...domain.transactions.irpf_categories import has_prize_irpf_category
@@ -270,6 +271,7 @@ def build_ledger_payment_withholding_capture(
     request: LedgerPaymentWithholdingEvidenceRequest,
     applicable_year: int,
     cadence: WithholdingFilerCadence,
+    authority: GovernedFactSource,
 ) -> LedgerPaymentWithholdingCapture:
     """Derive one work, prize or capital producer command from the paying ledger transaction.
 
@@ -293,6 +295,7 @@ def build_ledger_payment_withholding_capture(
         modelo=modelo,
         applicable_year=applicable_year,
         payment_on=payment_on,
+        authority=authority,
     )
     period = quarterly_withholding_capture_period(cadence, modelo=modelo, recognized_on=recognized_on)
     perceptor_nif, perceptor_name = _perceptor(request)
@@ -399,9 +402,10 @@ def _recognized_payment_date(
     modelo: str,
     applicable_year: int,
     payment_on: date,
+    authority: GovernedFactSource,
 ) -> date:
     try:
-        recognition = derive_withholding_recognition(evidence, modelo=modelo)
+        recognition = derive_withholding_recognition(evidence, modelo=modelo, authority=authority)
     except WithholdingRecognitionError as exc:
         raise LedgerPaymentWithholdingEvidenceError(exc.refusal_code) from exc
     recognized_on = recognition.recognized_on

@@ -272,7 +272,9 @@ class LedgerEvidenceConfirmExecutor:
                 attachment_id=payload.attachment_id,
                 source_sha256=payload.expected_source_sha256,
                 reviewed_draft_sha256=payload.expected_draft_review_sha256,
-                confirmation=InvoiceConfirmationProjectionV1.from_result(confirmation, documents=documents),
+                confirmation=InvoiceConfirmationProjectionV1.from_result(
+                    confirmation, documents=documents, authority=context.authority_operation
+                ),
             )
             check_invoice_evidence_result_size(result)
             return await context.operands.put(

@@ -36,6 +36,7 @@ from ...core.money.rounding import round_to_cents
 from ...core.period import Period, PeriodKind
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.iva_regime_vocabulary import (
     iva_regime_exento_token,
     iva_regime_recargo_equivalencia_token,
@@ -804,6 +805,7 @@ def aggregate_renta_ledger_expenses(
         activity_key=activity_key,
         criteria=criteria,
         definitive_prorrata_pending=definitive_prorrata_pending,
+        authority=operation,
     )
 
     if criteria is not None:
@@ -814,9 +816,12 @@ def aggregate_renta_ledger_expenses(
             window_start=date(resolved_period.filing_year, 1, 1),
             window_end=resolved_period.end_date,
             criteria=criteria,
+            authority=operation,
         )
         observations = _net_received_corrections(observations, corrected.fractions)
-    observations = _apply_statutory_cap_trims(observations, rules=rules, transactions=transactions, invoices=invoices)
+    observations = _apply_statutory_cap_trims(
+        observations, rules=rules, transactions=transactions, invoices=invoices, authority=operation
+    )
     observations, unplaced_refunds = place_excess_regularization_refunds(observations)
     issues = [*issues, *unplaced_refunds]
     casilla_aggregation = renta_ledger_casilla_aggregation(resolved_period, observations, modelo=modelo)
@@ -888,6 +893,7 @@ def _classified_renta_rows(
     activity_key: str,
     criteria: ImputationCriteria | None,
     definitive_prorrata_pending: bool,
+    authority: GovernedFactSource,
 ) -> tuple[list[RentaDeductibleExpenseObservation], list[RentaLedgerAggregationIssue], list[RentaExpenseAdvisory]]:
     """Place every active ledger row into an accepted observation, an exclusion issue or an advisory."""
     observations: list[RentaDeductibleExpenseObservation] = []
@@ -907,7 +913,7 @@ def _classified_renta_rows(
         if has_rental_link(arrendamiento_ref=transaction.arrendamiento_ref, inmueble_ref=transaction.inmueble_ref):
             # The rental resolver owns a row linked to a lease or a property.
             continue
-        if criteria is not None and refund_left_to_correction_netting(transaction, invoices):
+        if criteria is not None and refund_left_to_correction_netting(transaction, invoices, authority=authority):
             continue
         outcome = classify_renta_transaction(
             transaction,
@@ -921,6 +927,7 @@ def _classified_renta_rows(
             activity_key=activity_key,
             criteria=criteria,
             definitive_prorrata_pending=definitive_prorrata_pending,
+            authority=authority,
         )
         if isinstance(outcome, RentaLedgerAggregationIssue):
             issues.append(outcome)
@@ -938,6 +945,7 @@ def _apply_statutory_cap_trims(
     rules: RentaCategoryDeductionRules,
     transactions: TransactionCatalogue,
     invoices: InvoiceCatalogue,
+    authority: GovernedFactSource,
 ) -> list[RentaDeductibleExpenseObservation]:
     """Hold the observations that share one statutory cap to that cap together."""
     trims = statutory_cap_trims(
@@ -947,7 +955,9 @@ def _apply_statutory_cap_trims(
                 transaction_id=observation.transaction_id,
                 category=observation.category,
                 imputed_on=observation.filing_date,
-                incurred_on=expense_incurred_date(transactions.transactions[observation.transaction_id], invoices),
+                incurred_on=expense_incurred_date(
+                    transactions.transactions[observation.transaction_id], invoices, authority=authority
+                ),
                 deductible_amount=observation.deductible_amount,
             )
             for observation in observations

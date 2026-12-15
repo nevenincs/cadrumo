@@ -61,6 +61,7 @@ from typing import TYPE_CHECKING, Final
 from ...core.aggregation import BindingSourceKind
 from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.modelos.verification_report import (
     ModeloVerificationFinding,
     ModeloVerificationFindingKind,
@@ -197,6 +198,7 @@ def _contradicting_invoice_ids(
     *,
     filing_year: int,
     invoice_repository: InvoiceCatalogueRepositoryProtocol,
+    authority: GovernedFactSource,
 ) -> tuple[str, ...]:
     """Return the year's received invoices whose retenedor-liability retención routes.
 
@@ -216,7 +218,8 @@ def _contradicting_invoice_ids(
         sorted(
             invoice.invoice_id
             for invoice in catalogue.invoices.values()
-            if invoice.issued_at.year == filing_year and not invoice_retencion_liability_defects(invoice)
+            if invoice.issued_at.year == filing_year
+            and not invoice_retencion_liability_defects(invoice, authority=authority)
         ),
     )
 
@@ -340,6 +343,7 @@ def resolve_withholding_detail_absence(
         contradicting_invoice_ids=_contradicting_invoice_ids(
             filing_year=filing_year,
             invoice_repository=invoice_repository,
+            authority=operation,
         ),
         contradicting_ledger_row_ids=_contradicting_ledger_row_ids(
             work_unit=work_unit,

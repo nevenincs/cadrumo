@@ -9,7 +9,8 @@ from functools import cache
 import pytest
 
 from ....core.external_constants import SUPPORTED_OUTPUT_LANGUAGES
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.ledger_renta_gastos_estimacion_directa_bindings import (
     activity_asset_amortization_casillas,
 )
@@ -43,6 +44,14 @@ from ..activity_asset_expense_reconciliation import (
     unregistered_amortization_row_diagnostics,
 )
 from ..renta_ledger_models import RentaLedgerAggregationIssue, RentaLedgerAggregationIssueReason
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -195,6 +204,7 @@ def test_a_row_refused_once_its_route_is_gone_still_counts_as_unowned() -> None:
             assets=(asset,),
             tax_year=2025,
             effective_date=date(2025, 12, 31),
+            authority=_pinned_operation(),
         )
 
     assert [row.transaction_id for row in rows] == ["a" * 64]
@@ -213,9 +223,11 @@ def test_refused_rows_do_not_invent_dates_or_amounts_in_notes() -> None:
     )
     with bundled_indexed_authority().operation():
         unregistered = refused_amortization_rows(
-            issues, assets=(asset,), tax_year=2025, effective_date=date(2025, 12, 31)
+            issues, assets=(asset,), tax_year=2025, effective_date=date(2025, 12, 31), authority=_pinned_operation()
         )
-        owned = refused_register_owned_rows(issues, assets=(asset,), tax_year=2025, effective_date=date(2025, 12, 31))
+        owned = refused_register_owned_rows(
+            issues, assets=(asset,), tax_year=2025, effective_date=date(2025, 12, 31), authority=_pinned_operation()
+        )
     diagnostics = (
         *unregistered_amortization_row_diagnostics(unregistered, resolver_id="test"),
         *register_owned_acquisition_diagnostics(owned, source_kind="test", resolver_id="test"),
@@ -382,7 +394,9 @@ def test_withheld_acquisition_advisory_names_the_asset_and_the_amount(year: int)
 def test_amortization_labelled_categories_come_from_the_governed_catalogue(year: int) -> None:
     """The label is a registry fact: the catalogue names the categories, not a list in code."""
     with bundled_indexed_authority().operation():
-        labelled = amortization_labelled_expense_categories(effective_date=date(year, 6, 30))
+        labelled = amortization_labelled_expense_categories(
+            effective_date=date(year, 6, 30), authority=_pinned_operation()
+        )
 
     assert "hardware_amortizable" in labelled
     assert "mobiliario_amortizable" in labelled
@@ -396,7 +410,7 @@ def test_no_labelled_category_reaches_an_amortization_casilla(year: int) -> None
     """The register is the only route to 0208 and 0227: no ledger category routes there, and each deducts nothing."""
     effective_date = date(year, 6, 30)
     with bundled_indexed_authority().operation() as operation:
-        labelled = amortization_labelled_expense_categories(effective_date=effective_date)
+        labelled = amortization_labelled_expense_categories(effective_date=effective_date, authority=operation)
         routing = renta_first_slice_expense_routing(effective_date=effective_date)
         profiles = resolve_category_profiles(year, operation=operation)
         boxes = activity_asset_amortization_casillas(

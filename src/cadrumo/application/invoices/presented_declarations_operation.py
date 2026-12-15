@@ -84,7 +84,8 @@ def presented_declarations_touched(
             continue
         registry_revision = operation.revision(work_unit.modelo, work_unit.revision_id)
         if not any(
-            iva_screen_scope_contains(registry_revision, work_unit=work_unit, devengo=devengo) for devengo in devengos
+            iva_screen_scope_contains(registry_revision, work_unit=work_unit, devengo=devengo, authority=operation)
+            for devengo in devengos
         ):
             continue
         touched.append(

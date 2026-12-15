@@ -41,6 +41,7 @@ from ....core.decimal.formatting import format_decimal
 from ....core.iva_category_resolution import IvaCategoryOutcome
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.invoices.catalogue import InvoiceCatalogue
@@ -80,6 +81,14 @@ from .ledger_source_mesh_support import (
     empty_prorrata_repository,
     ledger_iva_resolver,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -325,11 +334,16 @@ def test_an_invoice_fingerprint_without_dispatch_cannot_prove_iva_current(year: 
         rows=(), snapshot_fingerprint="a" * 64, captured_at=stamp, field_set_version=5
     )
     assert fingerprint_scope_is_narrower(
-        before_dispatch, revision=snapshot.revision, work_unit=work_unit, criteria=ImputationCriteria()
+        before_dispatch,
+        revision=snapshot.revision,
+        work_unit=work_unit,
+        criteria=ImputationCriteria(),
+        authority=_pinned_operation(),
     )
     assert not fingerprint_scope_is_narrower(
         before_dispatch.model_copy(update={"field_set_version": CURRENT_INVOICE_FIELD_SET_VERSION}),
         revision=snapshot.revision,
         work_unit=work_unit,
         criteria=ImputationCriteria(),
+        authority=_pinned_operation(),
     )

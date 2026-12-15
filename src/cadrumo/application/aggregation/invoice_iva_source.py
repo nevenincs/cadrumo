@@ -53,6 +53,7 @@ from .source_mesh import CalculationSourceDiagnostic
 if TYPE_CHECKING:
     from ...domain.attachments.protocols import AttachmentStoreProtocol
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
     from ...domain.calculations.registry.ledger_iva_bindings import IvaLedgerObservation
     from ...domain.user_profile.values import UserProfileRecord
     from .modelo_bindings_invoice_iva import ScreenedInvoiceIva, ScreenedRectificativa
@@ -393,6 +394,7 @@ def rectification_evidence_grounding_invoices(
     *,
     documented: frozenset[str],
     window: TransactionCatalogue,
+    authority: GovernedFactSource,
 ) -> tuple[Invoice, ...]:
     """The received facturas rectificativas that ground the ``rectification_evidence`` authority.
 
@@ -411,7 +413,7 @@ def rectification_evidence_grounding_invoices(
         invoice
         for invoice in linked
         if invoice.kind is InvoiceKind.RECEIVED
-        and is_rectificativa(invoice)
+        and is_rectificativa(invoice, authority=authority)
         and invoice.document_received_on is not None
         and _holds_its_received_document(invoice, documented=documented, window=window)
     )
@@ -524,7 +526,9 @@ class InvoiceIvaSource:
     screen: ScreenedInvoiceIva
 
 
-def _rectificativa_finding(screened: ScreenedRectificativa) -> InvoiceIvaFinding | None:
+def _rectificativa_finding(
+    screened: ScreenedRectificativa, *, authority: GovernedFactSource
+) -> InvoiceIvaFinding | None:
     """Hold one rectificativa, or answer ``None`` when nothing about it blocks this period.
 
     Four blocking outcomes, each naming a different thing the person does: a
@@ -544,7 +548,7 @@ def _rectificativa_finding(screened: ScreenedRectificativa) -> InvoiceIvaFinding
         return InvoiceIvaFinding(
             reason=InvoiceIvaFindingReason.RECTIFICATIVA_MODIFICATION_UNMODELLED,
             invoice_id=screened.invoice.invoice_id,
-            missing_rectification_facts=missing_rectification_facts(screened.invoice),
+            missing_rectification_facts=missing_rectification_facts(screened.invoice, authority=authority),
             rectification_refusal=(
                 None if derived.refusal is RectificationModificationRefusal.FACTS_NOT_STATED else derived.refusal
             ),
@@ -573,7 +577,7 @@ def _rectificativa_finding(screened: ScreenedRectificativa) -> InvoiceIvaFinding
     return None
 
 
-def _screen_findings(screen: ScreenedInvoiceIva) -> list[InvoiceIvaFinding]:
+def _screen_findings(screen: ScreenedInvoiceIva, *, authority: GovernedFactSource) -> list[InvoiceIvaFinding]:
     """Return the findings the invoice screen itself raises, in their reported order."""
     findings = [
         InvoiceIvaFinding(reason=InvoiceIvaFindingReason.DEDUCTION_FAMILY_UNRESOLVED, invoice_id=invoice.invoice_id)
@@ -592,7 +596,9 @@ def _screen_findings(screen: ScreenedInvoiceIva) -> list[InvoiceIvaFinding]:
         for invoice in screen.recargo_not_declarable
     )
     findings.extend(
-        finding for screened in screen.rectificativas if (finding := _rectificativa_finding(screened)) is not None
+        finding
+        for screened in screen.rectificativas
+        if (finding := _rectificativa_finding(screened, authority=authority)) is not None
     )
     findings.extend(
         InvoiceIvaFinding(reason=InvoiceIvaFindingReason.USED_GOODS_MARGIN_UNMODELLED, invoice_id=invoice.invoice_id)
@@ -633,7 +639,7 @@ def _double_count_findings(
             invoice_id=suggestion.pair.invoice.invoice_id,
             transaction_id=suggestion.pair.transaction.transaction_id,
         )
-        for suggestion in suggest_payments(self_figured, in_period)
+        for suggestion in suggest_payments(self_figured, in_period, authority=operation)
     ]
 
 
@@ -655,7 +661,7 @@ def invoice_iva_source(
         linked_movements=partition.linked_movements,
         operation=operation,
     )
-    findings = _screen_findings(screen)
+    findings = _screen_findings(screen, authority=operation)
     findings.extend(
         _double_count_findings(
             partition,

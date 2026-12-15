@@ -687,7 +687,7 @@ def test_ledger_capture_reports_updated_or_replay_without_releasing_rows(
         def __init__(self, *, service: object) -> None:
             self.service = service
 
-        def capture(self, _command: object, *, cadence: object, source_catalogue_revision_id: str):
+        def capture(self, _command: object, *, cadence: object, source_catalogue_revision_id: str, authority: object):
             assert cadence is prepared.cadence
             assert source_catalogue_revision_id == prepared.capture.catalogue_read_revision_id
             return SimpleNamespace(scope=_SCOPE, mutation=SimpleNamespace(replayed=replayed))
@@ -745,7 +745,7 @@ def test_ledger_source_conflict_refuses_and_ambiguous_write_keeps_effect_unknown
         def __init__(self, *, service: object) -> None:
             self.service = service
 
-        def capture(self, _command: object, *, cadence: object, source_catalogue_revision_id: str):
+        def capture(self, _command: object, *, cadence: object, source_catalogue_revision_id: str, authority: object):
             del cadence
             assert source_catalogue_revision_id == prepared.capture.catalogue_read_revision_id
             raise WithholdingObservationMutationError(refusal_code)
@@ -925,7 +925,10 @@ def test_the_modelo_111_report_counts_a_professionals_invoice_retencion_as_its_c
     ]
     assert calculation.diagnostics == ()
     assert calculation.binding_values
-    assert resolve_retenciones_aggregation_binding_values(snapshot.revision, aggregation) == calculation.binding_values
+    assert (
+        resolve_retenciones_aggregation_binding_values(snapshot.revision, aggregation, authority=authority_operation)
+        == calculation.binding_values
+    )
 
 
 def test_the_modelo_111_report_holds_an_slps_fee_back_as_its_calculation_does(

@@ -13,6 +13,8 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 from cadrumo.domain.modelos.tests.work_unit_catalogue_support import build_work_unit_catalogue
 
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
@@ -35,6 +37,14 @@ from ..workspace import (
     project_affected_declaration_reconciliations,
     project_ledger_workspace,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -137,6 +147,7 @@ def _project(transaction: Transaction):
         evidence_pending_review=0,
         last_import_count=0,
         filing_staleness_reader=lambda **_kwargs: (),
+        authority=_pinned_operation(),
     )
 
 
@@ -247,6 +258,8 @@ def test_each_injected_reader_runs_once_and_no_hidden_reader_is_needed() -> None
     def suggestions(
         _invoices: InvoiceCatalogue,
         _transactions: TransactionCatalogue,
+        *,
+        authority: GovernedFactSource,
     ) -> tuple[()]:
         calls.append("suggestions")
         return ()
@@ -275,6 +288,7 @@ def test_each_injected_reader_runs_once_and_no_hidden_reader_is_needed() -> None
         invoice_reconciliation_reader=suggestions,
         link_consistency_reader=consistency,
         filing_staleness_reader=staleness,
+        authority=_pinned_operation(),
     )
 
     assert calls == ["suggestions", "consistency", "staleness"]
@@ -315,6 +329,7 @@ def test_bucket_sources_cannot_be_mixed() -> None:
             evidence_pending_review=0,
             last_import_count=0,
             filing_staleness_reader=lambda **_kwargs: (),
+            authority=_pinned_operation(),
         )
 
 
@@ -341,6 +356,7 @@ def test_foreign_invoice_is_refused_before_any_reconciliation_reader() -> None:
             invoice_reconciliation_reader=reader,
             link_consistency_reader=reader,
             filing_staleness_reader=reader,
+            authority=_pinned_operation(),
         )
     assert calls == []
 
@@ -373,6 +389,7 @@ def test_contradictory_summary_or_review_facts_are_refused(
             evidence_pending_review=0,
             last_import_count=0,
             filing_staleness_reader=lambda **_kwargs: (),
+            authority=_pinned_operation(),
         )
 
 

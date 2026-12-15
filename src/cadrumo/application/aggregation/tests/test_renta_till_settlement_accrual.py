@@ -21,6 +21,8 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import filing_
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....core.casilla_id import validated_casilla_id
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.iva_category_catalogue import require_iva_category
 from ....domain.transactions.enums import BusinessClassification
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -32,6 +34,14 @@ from .renta_income_aggregation_support import (
     renta_income_aggregation_period,
 )
 from .test_renta_gasto_linked_invoice import BUCKET, YEAR, criteria
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 _ON_DATE = date(filing_year_envelope().horizon, 6, 15)
 
@@ -64,6 +74,7 @@ def _first_quarter_income(*rows: Transaction) -> tuple[Decimal, list[str]]:
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
         criteria=criteria(),
+        authority=_pinned_operation(),
     )
     return (
         sum((o.taxable_base_amount or o.gross_amount for o in result.observations), Decimal("0.00")),

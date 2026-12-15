@@ -31,6 +31,8 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 from .....application.aggregation.renta_income_evidence import income_withheld_amount, sales_invoice_evidence_payload
 from .....application.ledger.evidence_errors import PurchaseInvoiceEvidenceInputError
 from .....core.aggregation import LedgerWithholdingDerivation
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from .....domain.iva.schema import InvoiceKind
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from .....domain.transactions.models import Transaction
@@ -47,6 +49,14 @@ from .invoice_confirmation_test_support import (
     seed_filer_profile,
 )
 from .invoice_confirmation_test_support import runtime_profile as runtime_profile
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -123,7 +133,7 @@ def test_a_structured_confirm_grounds_through_the_decomposition_contract(
         authority=invoice_authority,
     )
 
-    decomposition = decompose_invoice(result.invoice)
+    decomposition = decompose_invoice(result.invoice, authority=_pinned_operation())
 
     assert decomposition.is_grounded, (
         "an invoice read from a structured document must be legally interpretable; "
@@ -153,7 +163,7 @@ def test_the_grounding_rests_on_a_declared_treatment_not_a_defaulted_one(
         authority=invoice_authority,
     )
 
-    defects = set(decompose_invoice(result.invoice).defects)
+    defects = set(decompose_invoice(result.invoice, authority=_pinned_operation()).defects)
 
     assert InvoiceDecompositionDefect.IVA_TREATMENT_UNDECLARED not in defects
     assert InvoiceDecompositionDefect.FX_UNRESOLVED not in defects
@@ -184,7 +194,9 @@ def test_an_unreadable_document_is_not_grounded_by_this_path(
 
     stripped = invoice.model_copy(update={"iva_category": None})
 
-    assert InvoiceDecompositionDefect.IVA_TREATMENT_UNDECLARED in set(decompose_invoice(stripped).defects), (
+    assert InvoiceDecompositionDefect.IVA_TREATMENT_UNDECLARED in set(
+        decompose_invoice(stripped, authority=_pinned_operation()).defects
+    ), (
         "removing the declared treatment must reintroduce the defect; if it does not, the "
         "grounding assertions above are not reading the category at all"
     )
@@ -250,8 +262,9 @@ def test_a_read_retention_makes_the_net_cash_match_the_linked_invoice(
         invoices=build_invoice_catalogue((linked_invoice,)),
         bucket_id=BUCKET_ID,
         transaction=linked_transaction,
+        authority=_pinned_operation(),
     )
-    withheld = income_withheld_amount(linked_transaction, evidence=payload)
+    withheld = income_withheld_amount(linked_transaction, evidence=payload, authority=_pinned_operation())
 
     assert refusal is None
     assert invoice.suplido_amount == Decimal("45.00")

@@ -20,6 +20,7 @@ from ...core.external_constants import DEFAULT_CURRENCY, SUPPORTED_OUTPUT_LANGUA
 from ...core.i18n.render import lookup_translation
 from ...core.i18n.translatable import Translatable as tr
 from ...core.text_fold import fold_diacritics
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.iva_deduction_catalogue import is_iva_deduction_kind
 from ...domain.categories.spending_category import SpendingCategory, SpendingCategoryFamily
 from ...domain.categories.spending_category_catalogue import (
@@ -332,6 +333,7 @@ def possibly_durable_expense_findings(
     tax_year: int,
     source_kind: str,
     resolver_id: str,
+    authority: GovernedFactSource,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Ask about the deducted rows whose own words describe an amortizable element.
 
@@ -346,14 +348,14 @@ def possibly_durable_expense_findings(
         One finding per row, naming it through ``source_ref``.
     """
     candidates, amortizable = _durable_candidates(
-        transaction_ids, revisions=revisions, ledger=ledger, tax_year=tax_year
+        transaction_ids, revisions=revisions, ledger=ledger, tax_year=tax_year, authority=authority
     )
     if not candidates:
         return ()
     # Goods only: a dwelling's own words ("casa", "vivienda") also describe rent and IBI rows.
-    office = resolve_spending_category_catalogue(effective_date=date(tax_year, 12, 31)).categories_for_family(
-        SpendingCategoryFamily.OFFICE
-    )
+    office = resolve_spending_category_catalogue(
+        effective_date=date(tax_year, 12, 31), authority=authority
+    ).categories_for_family(SpendingCategoryFamily.OFFICE)
     keywords = _amortizable_keywords(category for category in amortizable if category in office)
     degraded: tuple[CalculationSourceDiagnostic, ...] = ()
     catalogue = InvoiceCatalogue()
@@ -379,6 +381,7 @@ def _durable_candidates(
     revisions: tuple[ActivityAssetRevision, ...],
     ledger: TransactionCatalogueReader,
     tax_year: int,
+    authority: GovernedFactSource,
 ) -> tuple[tuple[Transaction, ...], tuple[SpendingCategory, ...]]:
     owned = frozenset(
         row for revision in current_revisions(revisions).values() for row in revision.acquisition_transaction_ids
@@ -386,7 +389,7 @@ def _durable_candidates(
     addressed = frozenset(transaction_ids) - owned
     if not addressed:
         return (), ()
-    amortizable = amortizable_spending_categories(effective_date=date(tax_year, 12, 31))
+    amortizable = amortizable_spending_categories(effective_date=date(tax_year, 12, 31), authority=authority)
     excluded = {category.value for category in amortizable}
     capital_goods = capital_good_transaction_ids(addressed, ledger=ledger, tax_year=tax_year)
     found = ledger.load().transactions

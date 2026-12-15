@@ -102,13 +102,13 @@ def _resolved_inputs(
         **{
             str(binding_id): value
             for binding_id, value in resolve_invoice_binding_values(
-                revision, observations, effective_date=effective_date
+                revision, observations, effective_date=effective_date, authority=operation
             ).items()
         },
     }
     rows: dict[str, dict[str, ModeloInputScalar]] = {}
     for (binding_id, row_index), value in resolve_invoice_binding_row_values(
-        revision, observations, effective_date=effective_date
+        revision, observations, effective_date=effective_date, authority=operation
     ).items():
         rows.setdefault(str(binding_id), {})[str(row_index)] = value
     inputs.update(rows)

@@ -183,7 +183,7 @@ class ModeloInvoiceWithholdingCaptureExecutor:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             await context.events.phase(MODELO_INVOICE_WITHHOLDING_COMMIT_PHASE)
             await context.events.effect(OperationEffect.UNKNOWN)
-            captured = await self._capture_or_refuse(payload, context, prepared)
+            captured = await self._capture_or_refuse(payload, context, prepared, operation)
             if isinstance(captured, OperationRefusalEvidence):
                 return captured
             if captured is None or captured.scope != prepared.capture.scope:
@@ -206,6 +206,7 @@ class ModeloInvoiceWithholdingCaptureExecutor:
         payload: ModeloInvoiceWithholdingCaptureRequest,
         context: OperationExecutorContext,
         prepared: PreparedCapture,
+        operation: PinnedAuthorityOperation,
     ) -> WithholdingEvidenceCaptureResult | OperationRefusalEvidence | None:
         try:
             return await asyncio.to_thread(
@@ -213,6 +214,7 @@ class ModeloInvoiceWithholdingCaptureExecutor:
                 prepared.capture.command,
                 cadence=prepared.cadence,
                 source_catalogue_revision_id=prepared.capture.catalogue_read_revision_id,
+                authority=operation,
             )
         except (WithholdingProducerError, WithholdingRecognitionError) as error:
             # These validation boundaries run before producer service.apply.
@@ -318,6 +320,7 @@ class ModeloInvoiceWithholdingCaptureExecutor:
                     request=evidence,
                     applicable_year=command.period.filing_year,
                     cadence=cadence,
+                    authority=operation,
                 )
         except InvoiceWithholdingEvidenceError:
             raise

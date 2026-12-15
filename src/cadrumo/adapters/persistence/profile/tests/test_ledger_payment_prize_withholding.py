@@ -46,6 +46,17 @@ from cadrumo.domain.transactions.enums import TransactionDirection
 from cadrumo.domain.transactions.models import Transaction
 from cadrumo.tests.withholding_zero_blocks import zeroed_withholding_blocks
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
 
 
@@ -202,8 +213,11 @@ def _capture(
         request=request,
         applicable_year=year,
         cadence=quarterly_filer_cadence(year),
+        authority=_pinned_operation(),
     )
-    result = _producer(objects).capture(capture.command, cadence=quarterly_filer_cadence_for(capture.command))
+    result = _producer(objects).capture(
+        capture.command, cadence=quarterly_filer_cadence_for(capture.command), authority=_pinned_operation()
+    )
     assert result is not None
     assert result.recognition.rule is WithholdingRecognitionRule.PAID_OR_SATISFIED
     assert result.recognition.recognized_on == date(year, 5, 30)
@@ -242,6 +256,7 @@ def _refusal(transaction: Transaction, request: LedgerPaymentWithholdingEvidence
             request=request,
             applicable_year=year,
             cadence=quarterly_filer_cadence(year),
+            authority=_pinned_operation(),
         )
     return exc_info.value.refusal_code
 
