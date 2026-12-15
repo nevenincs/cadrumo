@@ -80,7 +80,7 @@ def test_an_authenticated_read_returns_what_full_validation_returns(
 
         assert trusted.invoice_ids() == tuple(full.invoices)
         for invoice_id in trusted.invoice_ids():
-            read = trusted.require(invoice_id)
+            read = trusted.require(invoice_id, authority=operation)
             assert read == full.invoices[invoice_id]
             assert read.model_dump_json() == full.invoices[invoice_id].model_dump_json()
             assert fields_set(read) == fields_set(full.invoices[invoice_id])
@@ -115,7 +115,7 @@ def test_every_write_path_reads_the_stored_catalogue_through_full_validation(
 
         _mutate_stored(profile, invoice_id, renumber)
 
-        assert repo.load_authenticated().require(invoice_id).invoice_number == "PASS-9999"
+        assert repo.load_authenticated().require(invoice_id, authority=operation).invoice_number == "PASS-9999"
         with pytest.raises(ValidationError, match=_DERIVED_ID_REFUSAL):
             repo.load()
         with pytest.raises(ValidationError, match=_DERIVED_ID_REFUSAL):
@@ -142,11 +142,11 @@ def test_a_rate_not_in_force_still_refuses_the_invoice_an_authenticated_read_ret
         _mutate_stored(profile, stale_id, move_out_of_window)
         trusted = repo.load_authenticated()
 
-        assert trusted.require(fine_id).invoice_id == fine_id
+        assert trusted.require(fine_id, authority=operation).invoice_id == fine_id
         with pytest.raises(
             (ValidationError, InvoiceValidationError), match="line rate RATE_2 was not in force on 2025-02-03"
         ):
-            trusted.require(stale_id)
+            trusted.require(stale_id, authority=operation)
         with pytest.raises(
             (ValidationError, InvoiceValidationError), match="line rate RATE_2 was not in force on 2025-02-03"
         ):

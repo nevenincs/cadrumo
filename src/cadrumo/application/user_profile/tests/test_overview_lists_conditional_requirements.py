@@ -36,7 +36,7 @@ def _overview(facts: tuple[UserProfileFact, ...]):
             setup_state=ProfileSetupState.INCOMPLETE,
             facts=facts,
         )
-        return build_profile_overview(record, label="Perfil", schema=operation.profile_schema())
+        return build_profile_overview(record, label="Perfil", schema=operation.profile_schema(), authority=operation)
 
 
 def test_a_claimed_iva_block_lists_every_path_it_owes() -> None:

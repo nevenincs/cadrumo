@@ -17,7 +17,7 @@ from ..calculations.registry.facts.string_mapping import (
     StringMappingFact,
     StringMappingPolicy,
 )
-from ..calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calculations.registry.schema_base import DateAxis
 
 _ENTRY_SUBJECT: Final = "OSS/IOSS regime mapping"
@@ -125,14 +125,9 @@ def _no_activity_declaration(entries: Mapping[str, str]) -> OssIossNoActivityDec
 def resolve_oss_ioss_regime_catalogue(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> OssIossRegimeCatalogue:
     """Resolve the complete OSS / IOSS regime catalogue through facts authority."""
-    authority = authority or governed_facts_in_scope()
-    if authority is None:
-        raise RegistryValidationError(
-            "OSS/IOSS regime catalogue requires an explicit authority operation or scope",
-        )
     entries = _ENTRIES_FACT.resolve_entries(authority, effective_date=effective_date)
     ordered_tokens = unique_mapping_tokens(
         entries, _ORDER_KEY, subject=_ENTRY_SUBJECT, requirement=_UNIQUE_TOKENS_REQUIREMENT
@@ -168,7 +163,7 @@ def require_oss_ioss_regime(
     value: object,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> OssIossRegime:
     """Return one registry-declared OSS/IOSS token or refuse it."""
     return resolve_oss_ioss_regime_catalogue(

@@ -96,8 +96,8 @@ def _m210_canonical_payload(operation: PinnedAuthorityOperation) -> LedgerTransa
     payer_mode = required_m210_payer_mode_for_code(
         _M210_CODE,
         effective_date=_M210_EFFECTIVE_DATE,
-        operation=operation,
-    ) or resolve_m210_payer_mode(effective_date=_M210_EFFECTIVE_DATE, operation=operation)
+        authority=operation,
+    ) or resolve_m210_payer_mode(effective_date=_M210_EFFECTIVE_DATE, authority=operation)
     classification = M210IncomeClassification(
         official_tipo_renta_code=_M210_CODE,
         gross_income_amount=_GROSS_INCOME,

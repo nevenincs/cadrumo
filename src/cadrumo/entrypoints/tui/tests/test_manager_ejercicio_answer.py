@@ -38,6 +38,7 @@ def _overview() -> ProfileOverview:
             label=_LABEL,
             schema=operation.profile_schema(),
             flow=build_setup_flow(operation),
+            authority=operation,
         )
 
 

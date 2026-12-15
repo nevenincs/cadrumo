@@ -64,7 +64,11 @@ def _complete_setup():
             expected_content_digest=current.content_digest,
         )
         return build_profile_overview(
-            promoted, label="Manager Subject", schema=decode_context.schema, flow=build_setup_flow(operation)
+            promoted,
+            label="Manager Subject",
+            schema=decode_context.schema,
+            flow=build_setup_flow(operation),
+            authority=operation,
         )
 
 
@@ -83,7 +87,11 @@ def _add_row(section_key: str, values: Mapping[str, str], revision: int, digest:
             authority=operation,
         )
         return build_profile_overview(
-            outcome.record, label="Manager Subject", schema=decode_context.schema, flow=build_setup_flow(operation)
+            outcome.record,
+            label="Manager Subject",
+            schema=decode_context.schema,
+            flow=build_setup_flow(operation),
+            authority=operation,
         )
 
 

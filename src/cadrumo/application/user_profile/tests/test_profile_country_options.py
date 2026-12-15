@@ -83,8 +83,10 @@ def test_the_overview_offers_each_list_and_keeps_a_stored_code_outside_it() -> N
             setup_state=ProfileSetupState.INCOMPLETE,
             facts=(UserProfileFact(path="taxpayer_type.country_of_fiscal_residence", value="AQ"),),
         )
-        overview = build_profile_overview(record, schema=authority.profile_schema(), code_lists=lists)
-        unlisted = build_profile_overview(record, schema=authority.profile_schema())
+        overview = build_profile_overview(
+            record, schema=authority.profile_schema(), code_lists=lists, authority=authority
+        )
+        unlisted = build_profile_overview(record, schema=authority.profile_schema(), authority=authority)
         schema = authority.profile_schema()
     fields = {field.path: field for section in overview.sections for field in section.fields}
     plain = {field.path: field for section in unlisted.sections for field in section.fields}

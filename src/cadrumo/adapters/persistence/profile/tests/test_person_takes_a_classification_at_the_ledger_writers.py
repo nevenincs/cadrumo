@@ -184,14 +184,14 @@ def test_a_person_running_the_derivation_automation_ran_or_accepting_the_proposa
         assert ledger.row(row).classification_origin is ClassificationOrigin.PERSON
 
 
-def _m210(_ledger_unused: Ledger) -> M210IncomeClassification:
+def _m210(ledger: Ledger) -> M210IncomeClassification:
     devengo = date(2025, 1, 21)
     return M210IncomeClassification(
         official_tipo_renta_code="35",
         gross_income_amount=Decimal("121.00"),
         applicable_rate=Decimal("0.24"),
-        payer_mode=required_m210_payer_mode_for_code("35", effective_date=devengo)
-        or resolve_m210_payer_mode(effective_date=devengo),
+        payer_mode=required_m210_payer_mode_for_code("35", effective_date=devengo, authority=ledger.ports.operation)
+        or resolve_m210_payer_mode(effective_date=devengo, authority=ledger.ports.operation),
         payer_id=None,
         asset_or_right_id="ES-ACTIVO-210",
     )

@@ -164,7 +164,7 @@ class _StoredRow:
 
     It names the admission checks such a row may skip. Validators recognise the
     context by identity of this private class, so no dictionary, flag or
-    ambient state reaches it: the instances below are passed only by
+    ambient state reaches it: it is built only by
     :func:`validate_authenticated_stored_transaction_json` and
     :func:`validate_stored_transaction_json`.
     """
@@ -175,7 +175,7 @@ class _StoredRow:
         self,
         skipped_checks: frozenset[str],
         *,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> None:
         self.skipped_checks = skipped_checks
         self.authority = authority
@@ -196,15 +196,15 @@ _IVA_RATE_FRACTION_CHECK = "iva_rate_fraction"
 #: such as ``21``. Reading it never refuses either: the row loads as stored, the
 #: IVA aggregation gate refuses that rate as unsupported and names the row, and
 #: the operator corrects it through the ledger edit, whose patch states a fraction.
-_STORED_ROW = _StoredRow(frozenset({_FIGURES_WITHOUT_BUSINESS_CHECK, _IVA_RATE_FRACTION_CHECK}))
+_STORED_ROW_SKIPPED_CHECKS = frozenset({_FIGURES_WITHOUT_BUSINESS_CHECK, _IVA_RATE_FRACTION_CHECK})
 
 #: The derived-id re-hash re-proves what the store's binding already proves:
 #: the transaction id is the object key the AEAD authenticates, and the
 #: repository asserts the decoded id equals the addressed key. Every dated
 #: registry rule stays, because a stored row does not record the authority
 #: generation it was admitted under.
-_AUTHENTICATED_STORED_ROW = _StoredRow(
-    frozenset({_DERIVED_TRANSACTION_ID_CHECK, _FIGURES_WITHOUT_BUSINESS_CHECK, _IVA_RATE_FRACTION_CHECK})
+_AUTHENTICATED_STORED_ROW_SKIPPED_CHECKS = frozenset(
+    {_DERIVED_TRANSACTION_ID_CHECK, _FIGURES_WITHOUT_BUSINESS_CHECK, _IVA_RATE_FRACTION_CHECK}
 )
 
 
@@ -248,7 +248,7 @@ def validate_authenticated_stored_transaction_json[ModelT: BaseModel](
     selected = require_explicit_authority(authority, subject="validate_authenticated_stored_transaction_json")
     loaded = model.model_validate_json(
         payload,
-        context=_StoredRow(_AUTHENTICATED_STORED_ROW.skipped_checks, authority=selected),
+        context=_StoredRow(_AUTHENTICATED_STORED_ROW_SKIPPED_CHECKS, authority=selected),
     )
     return validate_governed_model(loaded, authority=selected)
 
@@ -278,7 +278,7 @@ def validate_stored_transaction_json[ModelT: BaseModel](
     selected = require_explicit_authority(authority, subject="validate_stored_transaction_json")
     loaded = model.model_validate_json(
         payload,
-        context=_StoredRow(_STORED_ROW.skipped_checks, authority=selected),
+        context=_StoredRow(_STORED_ROW_SKIPPED_CHECKS, authority=selected),
     )
     return validate_governed_model(loaded, authority=selected)
 

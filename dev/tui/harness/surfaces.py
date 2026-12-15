@@ -147,6 +147,7 @@ def _manager() -> App[Any]:
             label=label,
             schema=profile_decode_context.schema,
             flow=build_setup_flow(operation),
+            authority=operation,
         )
 
     def _persist(path: str, value: str, expected_revision: int, expected_content_digest: str):
@@ -164,6 +165,7 @@ def _manager() -> App[Any]:
                 label=label,
                 schema=operation.profile_decode_context().schema,
                 flow=build_setup_flow(operation),
+                authority=operation,
             )
 
     return ScreenHostApp(

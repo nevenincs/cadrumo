@@ -69,10 +69,12 @@ _ENUM_PATH = "renta_taxpayer.sex"
 
 def _live_overview():
     # Building the overview validates facts against registry authority; lease it here, on whatever thread runs this.
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation:
         publish_manager_subject_session(label=_LABEL, passphrase=_CREDENTIAL_INPUT)
         record = load_test_profile_record(require_active_bucket_id())
-        return build_profile_overview(record, label=_LABEL, schema=profile_authority_contexts()[1].schema)
+        return build_profile_overview(
+            record, label=_LABEL, schema=profile_authority_contexts()[1].schema, authority=operation
+        )
 
 
 def _persist(
@@ -83,7 +85,7 @@ def _persist(
 ) -> ProfileOverview:
     """The production write door, so an edit here travels the real path."""
     # Building the overview validates facts against registry authority; lease it here, on whatever thread runs this.
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation:
         _profile_create_context_for_test, _profile_decode_context_for_test = profile_authority_contexts()
         publish_manager_subject_session(label=_LABEL, passphrase=_CREDENTIAL_INPUT)
         record = apply_manager_profile_field_mutation(
@@ -94,7 +96,9 @@ def _persist(
             expected_content_digest=expected_content_digest,
             profile_decode_context=_profile_decode_context_for_test,
         )
-        return build_profile_overview(record, label=_LABEL, schema=profile_authority_contexts()[1].schema)
+        return build_profile_overview(
+            record, label=_LABEL, schema=profile_authority_contexts()[1].schema, authority=operation
+        )
 
 
 def _stored() -> dict[str, object | None]:

@@ -31,6 +31,8 @@ import pytest
 from cadrumo.domain.user_profile.values import create_user_profile_record
 
 from ....core.classification.policies import SensitivityClass
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.published_authority import (
     leased_profile_create_context,
     published_profile_schema,
@@ -113,17 +115,21 @@ def _record() -> UserProfileRecord:
     )
 
 
-def _rendered_paths(*, derived: bool) -> set[str]:
-    overview = build_profile_overview(_record(), schema=_schema(derived=derived))
+def _rendered_paths(*, derived: bool, authority: GovernedFactSource) -> set[str]:
+    overview = build_profile_overview(_record(), schema=_schema(derived=derived), authority=authority)
     return {view.path for section in overview.sections for view in section.fields}
 
 
-def test_a_declared_field_inside_a_derived_namespace_renders_no_row() -> None:
+def test_a_declared_field_inside_a_derived_namespace_renders_no_row(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The filter's whole job, driven through the only schema that reaches it."""
-    assert _DERIVED_PATH not in _rendered_paths(derived=True)
+    assert _DERIVED_PATH not in _rendered_paths(derived=True, authority=authority_operation)
 
 
-def test_the_same_field_renders_once_the_derived_namespace_is_empty() -> None:
+def test_the_same_field_renders_once_the_derived_namespace_is_empty(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Discrimination: with the namespace emptied, the row comes back.
 
     Identical schema and record, differing only in whether the pattern is
@@ -131,13 +137,13 @@ def test_the_same_field_renders_once_the_derived_namespace_is_empty() -> None:
     by a projection that dropped the field for an unrelated reason -- a
     mis-typed key, a sensitivity rule, a namespace-type branch.
     """
-    assert _DERIVED_PATH in _rendered_paths(derived=False)
+    assert _DERIVED_PATH in _rendered_paths(derived=False, authority=authority_operation)
 
 
-def test_the_filter_does_not_reach_an_operator_field_beside_it() -> None:
+def test_the_filter_does_not_reach_an_operator_field_beside_it(authority_operation: PinnedAuthorityOperation) -> None:
     """Scope: the neighbouring operator-entered field is untouched either way."""
-    assert _OPERATOR_PATH in _rendered_paths(derived=True)
-    assert _OPERATOR_PATH in _rendered_paths(derived=False)
+    assert _OPERATOR_PATH in _rendered_paths(derived=True, authority=authority_operation)
+    assert _OPERATOR_PATH in _rendered_paths(derived=False, authority=authority_operation)
 
 
 def test_the_shipped_schema_declares_no_field_the_filter_would_catch() -> None:

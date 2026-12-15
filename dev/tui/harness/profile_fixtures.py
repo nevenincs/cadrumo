@@ -133,6 +133,7 @@ class ProfileReviewDoors:
             label=self.label,
             schema=self.operation.profile_decode_context().schema,
             flow=build_setup_flow(self.operation),
+            authority=self.operation,
         )
 
     def overview(self) -> ProfileOverview:

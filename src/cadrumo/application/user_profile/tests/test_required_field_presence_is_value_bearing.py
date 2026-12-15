@@ -19,6 +19,7 @@ import pytest
 from cadrumo.domain.user_profile.tests.profile_creation_authority import profile_creation_context_for_test
 from cadrumo.domain.user_profile.values import create_user_profile_record
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.published_authority import published_profile_schema
 from ....domain.user_profile.values import ProfileSetupState, UserProfileFact
 from ..overview import build_profile_overview
@@ -101,7 +102,9 @@ def test_the_check_does_not_merely_echo_which_paths_carry_a_fact() -> None:
 
 
 @pytest.mark.parametrize("value", [None, ""])
-def test_the_enforcing_check_agrees_with_the_overview_the_operator_is_shown(value: str | None) -> None:
+def test_the_enforcing_check_agrees_with_the_overview_the_operator_is_shown(
+    value: str | None, authority_operation: PinnedAuthorityOperation
+) -> None:
     """The two surfaces must not disagree about what "present" means.
 
     The overview computes ``missing_required`` from the same record with
@@ -120,7 +123,7 @@ def test_the_enforcing_check_agrees_with_the_overview_the_operator_is_shown(valu
         updated_at=_STAMP,
         context=profile_creation_context_for_test(),
     )
-    overview = build_profile_overview(record, schema=published_profile_schema())
+    overview = build_profile_overview(record, schema=published_profile_schema(), authority=authority_operation)
 
     assert TAX_ID in overview.missing_required
     assert TAX_ID in _missing(*facts)

@@ -373,7 +373,7 @@ def ledger_entry_options(
         ),
         (
             "m210_payer_mode",
-            _worded("m210_payer_mode", tuple(mode.value for mode in m210_payer_modes(operation=operation))),
+            _worded("m210_payer_mode", tuple(mode.value for mode in m210_payer_modes(authority=operation))),
         ),
         ("m210_tipo_renta", _tipo_renta_options(operation)),
         (

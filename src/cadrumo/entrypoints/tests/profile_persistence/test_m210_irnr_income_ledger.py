@@ -68,6 +68,7 @@ from cadrumo.tests.env_scope import ready_clave_settings
 from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from ....core.casilla_id import validated_casilla_id
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.iva_regime_vocabulary import default_iva_regime
 from ....domain.modelos.calculation_revision_sources import bound_input_source_ref
 
@@ -82,9 +83,13 @@ _DEVENGO_DATE = date(2025, 12, 31)
 __all__ = ["register_wizard_catalogue"]
 
 
-def _classification(code: str, gross_income_amount: Decimal) -> M210IncomeClassification:
+def _classification(
+    code: str, gross_income_amount: Decimal, *, authority: GovernedFactSource
+) -> M210IncomeClassification:
     effective_date = _DEVENGO_DATE
-    payer_mode = required_m210_payer_mode_for_code(code, effective_date=effective_date) or resolve_m210_payer_mode(
+    payer_mode = required_m210_payer_mode_for_code(
+        code, effective_date=effective_date, authority=authority
+    ) or resolve_m210_payer_mode(
         effective_date=effective_date,
     )
     return M210IncomeClassification(
@@ -207,7 +212,7 @@ def test_bucket_calculation_uses_injected_transaction_store_over_distinct_ambien
             objects=injected_objects,
             label="injected-store-only",
             source_jurisdiction="ES",
-            classification=_classification("01", Decimal("1234.56")),
+            classification=_classification("01", Decimal("1234.56"), authority=operation),
             transaction_repository=injected_transaction_repository,
             event_repository=injected_event_repository,
         )
@@ -261,7 +266,9 @@ def test_bucket_calculation_uses_injected_transaction_store_over_distinct_ambien
         assert ambient_transaction_repository.exists() is False
 
 
-def test_secure_store_keeps_explicit_classification_and_source_mutation_changes_admission(tmp_path: Path) -> None:
+def test_secure_store_keeps_explicit_classification_and_source_mutation_changes_admission(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """ES-only M210 aggregation retains only the selected-code source evidence.
 
     The actual encrypted transaction catalogue contains rows that differ by
@@ -278,7 +285,7 @@ def test_secure_store_keeps_explicit_classification_and_source_mutation_changes_
             objects=runtime.repository,
             label="es-code-01",
             source_jurisdiction="ES",
-            classification=_classification("01", Decimal("825.00")),
+            classification=_classification("01", Decimal("825.00"), authority=operation),
             transaction_repository=transaction_repository,
             event_repository=event_repository,
         )
@@ -286,7 +293,7 @@ def test_secure_store_keeps_explicit_classification_and_source_mutation_changes_
             objects=runtime.repository,
             label="foreign-code-01",
             source_jurisdiction="FR",
-            classification=_classification("01", Decimal("500.00")),
+            classification=_classification("01", Decimal("500.00"), authority=operation),
             transaction_repository=transaction_repository,
             event_repository=event_repository,
         )
@@ -294,7 +301,7 @@ def test_secure_store_keeps_explicit_classification_and_source_mutation_changes_
             objects=runtime.repository,
             label="unresolved-code-01",
             source_jurisdiction=None,
-            classification=_classification("01", Decimal("400.00")),
+            classification=_classification("01", Decimal("400.00"), authority=operation),
             transaction_repository=transaction_repository,
             event_repository=event_repository,
         )
@@ -310,7 +317,7 @@ def test_secure_store_keeps_explicit_classification_and_source_mutation_changes_
             objects=runtime.repository,
             label="es-code-03",
             source_jurisdiction="ES",
-            classification=_classification("03", Decimal("700.00")),
+            classification=_classification("03", Decimal("700.00"), authority=operation),
             transaction_repository=transaction_repository,
             event_repository=event_repository,
         )
@@ -365,7 +372,7 @@ def test_secure_store_keeps_explicit_classification_and_source_mutation_changes_
     assert _gross_total(after_mutation) == Decimal("1325.00")
     assert {observation.transaction_id for observation in after_mutation.observations} == {es_id, foreign_id}
     assert persisted_foreign.source_jurisdiction == "ES"
-    assert persisted_foreign.m210_income_classification == _classification("01", Decimal("500.00"))
+    assert persisted_foreign.m210_income_classification == _classification("01", Decimal("500.00"), authority=operation)
 
 
 def _calculate_m210(work_unit_id, *, casilla_inputs, tipo_renta, **options):
@@ -449,15 +456,14 @@ def _assert_ledger_mode_calculation(ledger, manual, es_id) -> None:
     assert derived_row.bien_derecho_id == "ES-ACTIVO-210"
 
 
-def _assert_code_35_ledger_calculation(ledger_code_35, code_35_id) -> None:
+def _assert_code_35_ledger_calculation(ledger_code_35, code_35_id, *, authority: GovernedFactSource) -> None:
     assert ledger_code_35.source_transaction_ids == (code_35_id,)
     assert len(ledger_code_35.detail_rows) == 1
     derived_code_35_row = ledger_code_35.detail_rows[0]
     assert isinstance(derived_code_35_row, Modelo210AgrupacionRentaRow)
     assert derived_code_35_row.tipo_renta_code == "35"
     assert derived_code_35_row.pagador_mode == required_m210_payer_mode_for_code(
-        "35",
-        effective_date=_DEVENGO_DATE,
+        "35", effective_date=_DEVENGO_DATE, authority=authority
     )
     assert derived_code_35_row.pagador_id is None
 
@@ -487,7 +493,7 @@ def test_m210_gross_income_source_mode_keeps_manual_and_ledger_authority_exclusi
             objects=runtime.repository,
             label="mode-es",
             source_jurisdiction="ES",
-            classification=_classification("01", Decimal("900.00")),
+            classification=_classification("01", Decimal("900.00"), authority=operation),
             transaction_repository=transaction_repository,
             event_repository=event_repository,
         )
@@ -495,7 +501,7 @@ def test_m210_gross_income_source_mode_keeps_manual_and_ledger_authority_exclusi
             objects=runtime.repository,
             label="mode-foreign",
             source_jurisdiction="DE",
-            classification=_classification("01", Decimal("300.00")),
+            classification=_classification("01", Decimal("300.00"), authority=operation),
             transaction_repository=transaction_repository,
             event_repository=event_repository,
         )
@@ -503,7 +509,7 @@ def test_m210_gross_income_source_mode_keeps_manual_and_ledger_authority_exclusi
             objects=runtime.repository,
             label="mode-code-35",
             source_jurisdiction="ES",
-            classification=_classification("35", Decimal("650.00")),
+            classification=_classification("35", Decimal("650.00"), authority=operation),
             transaction_repository=transaction_repository,
             event_repository=event_repository,
         )
@@ -599,7 +605,7 @@ def test_m210_gross_income_source_mode_keeps_manual_and_ledger_authority_exclusi
                 bucket_id=_BUCKET_ID,
                 transaction_id=es_id,
                 patch=ManualLedgerTransactionPatch(
-                    m210_income_classification=_classification("01", Decimal("901.00")),
+                    m210_income_classification=_classification("01", Decimal("901.00"), authority=operation),
                 ),
                 actor="operator",
                 source_command="aeat app ledger classify",
@@ -631,7 +637,7 @@ def test_m210_gross_income_source_mode_keeps_manual_and_ledger_authority_exclusi
 
     _assert_manual_mode_calculation(manual_result, manual)
     _assert_ledger_mode_calculation(ledger, manual, es_id)
-    _assert_code_35_ledger_calculation(ledger_code_35, code_35_id)
+    _assert_code_35_ledger_calculation(ledger_code_35, code_35_id, authority=operation)
     _assert_ledger_evidence_and_staleness(
         ledger_evidence, ledger, classification_staleness, jurisdiction_staleness, es_id
     )
@@ -662,7 +668,7 @@ def test_m210_ledger_mode_evidence_bundle_records_no_manual_gross_income(
             objects=runtime.repository,
             label="bundle-es",
             source_jurisdiction="ES",
-            classification=_classification("01", Decimal("900.00")),
+            classification=_classification("01", Decimal("900.00"), authority=operation),
             transaction_repository=transaction_repository,
             event_repository=event_repository,
         )

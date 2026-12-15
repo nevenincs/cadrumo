@@ -452,14 +452,16 @@ def test_build_draft_preserves_modelo_131_page_one_structured_binding_values() -
     assert binding_values["modelo-131.page1.justificante-anterior"] == "1234567890123"
 
 
-def test_validator_reports_schema_version_mismatch_against_registry_schema() -> None:
+def test_validator_reports_schema_version_mismatch_against_registry_schema(operation: PinnedAuthorityOperation) -> None:
     draft = _draft()
     stale = draft.model_copy(update={"schema_version": f"{draft.schema_version}:changed"})
-    findings = ModeloValidator(schema_provider=_schema_provider()).validate(stale)
+    findings = ModeloValidator(schema_provider=_schema_provider()).validate(stale, authority=operation)
     assert any(f.code == "filing-schema-version-mismatch" for f in findings)
 
 
-def test_validator_reports_formula_divergence_against_registry_formula_trace() -> None:
+def test_validator_reports_formula_divergence_against_registry_formula_trace(
+    operation: PinnedAuthorityOperation,
+) -> None:
     schema_provider = _schema_provider()
     draft = _draft(schema_provider)
     values = tuple(
@@ -469,17 +471,17 @@ def test_validator_reports_formula_divergence_against_registry_formula_trace() -
         for value in draft.values
     )
     divergent = draft.model_copy(update={"values": values})
-    findings = ModeloValidator(schema_provider=schema_provider).validate(divergent)
+    findings = ModeloValidator(schema_provider=schema_provider).validate(divergent, authority=operation)
     assert any(f.code == "formula-divergence" and f.casilla_id == _M130_CASILLA_19 for f in findings)
 
 
-def test_validator_reports_unknown_casilla_id_against_registry_schema() -> None:
+def test_validator_reports_unknown_casilla_id_against_registry_schema(operation: PinnedAuthorityOperation) -> None:
     schema_provider = _schema_provider()
     draft = _draft(schema_provider)
     unknown_value = draft.values[0].model_copy(update={"casilla_id": _UNKNOWN_CASILLA})
     mutated = draft.model_copy(update={"values": (*draft.values, unknown_value)})
 
-    findings = ModeloValidator(schema_provider=schema_provider).validate(mutated)
+    findings = ModeloValidator(schema_provider=schema_provider).validate(mutated, authority=operation)
 
     assert any(f.code == "casilla-unknown" and f.casilla_id == _UNKNOWN_CASILLA for f in findings)
 
@@ -771,7 +773,7 @@ def test_refresh_review_status_preserves_submitted_status_but_clears_stale_appro
     [(False, ModeloValueKind.EMPTY), (True, ModeloValueKind.EMPTY), (False, ModeloValueKind.LITERAL)],
 )
 def test_formula_validation_distinguishes_optional_absence_required_absence_and_false_provenance(
-    required: bool, kind: ModeloValueKind
+    required: bool, kind: ModeloValueKind, operation: PinnedAuthorityOperation
 ) -> None:
     provider = _schema_provider()
     draft = _draft(provider)
@@ -808,7 +810,7 @@ def test_formula_validation_distinguishes_optional_absence_required_absence_and_
     )
     findings = [
         finding
-        for finding in ModeloValidator(schema_provider=Provider()).validate(mutated)
+        for finding in ModeloValidator(schema_provider=Provider()).validate(mutated, authority=operation)
         if finding.casilla_id == _M130_CASILLA_19
     ]
     if kind is ModeloValueKind.LITERAL:

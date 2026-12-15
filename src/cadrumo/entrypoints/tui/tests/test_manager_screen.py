@@ -63,7 +63,11 @@ def live_overview(label: str = "Manager Subject"):
         )
         record = load_test_profile_record(require_active_bucket_id())
         return build_profile_overview(
-            record, label=label, schema=profile_authority_contexts()[1].schema, flow=build_setup_flow(operation)
+            record,
+            label=label,
+            schema=profile_authority_contexts()[1].schema,
+            flow=build_setup_flow(operation),
+            authority=operation,
         )
 
 
@@ -83,6 +87,7 @@ def persist(path: str, value: str, _expected_revision: int, _expected_content_di
             label="Manager Subject",
             schema=profile_authority_contexts()[1].schema,
             flow=build_setup_flow(operation),
+            authority=operation,
         )
 
 

@@ -14,7 +14,6 @@ from decimal import Decimal
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.resources.bundled_data import bundled_path
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.schema import ModeloDefinition, ModeloRevision, RegistrySnapshot
 from cadrumo.domain.calculations.registry.schema_catalogues import RegistryCatalogues
@@ -190,14 +189,10 @@ def keyed_bracket(
     key: str,
     value: str = "0.24",
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> KeyedBracketEntry:
     """Build a one-year keyed bracket fixture over the published support horizon."""
-    if authority is None:
-        with bundled_indexed_authority().operation() as operation:
-            year = operation.supported_filing_years().horizon
-    else:
-        year = authority.supported_filing_years().horizon
+    year = authority.supported_filing_years().horizon
     return KeyedBracketEntry(
         key=key,
         value=Decimal(value),

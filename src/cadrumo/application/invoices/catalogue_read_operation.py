@@ -414,7 +414,7 @@ def _capture_invoice_page(
     more = named is None
     if named is not None:
         stored = _own_invoices(ports.invoices.load_authenticated_by_ids(named), profile)
-        found = (stored.get(invoice_id) for invoice_id in stored.invoice_ids())
+        found = (stored.get(invoice_id, authority=authority) for invoice_id in stored.invoice_ids())
         chosen = sorted(
             (
                 invoice
@@ -435,7 +435,7 @@ def _capture_invoice_page(
         for index, pair in enumerate(pairs):
             position = pair
             # An invoice removed since the index was read is simply not listed.
-            invoice = stored.get(pair[1])
+            invoice = stored.get(pair[1], authority=authority)
             if invoice is None or (payload.kind is not None and invoice.kind is not payload.kind):
                 continue
             chosen.append(invoice)
@@ -478,7 +478,7 @@ def _capture_invoice_view(
         candidates = ports.invoices.invoice_ids_with_prefix(selector) if selector else ()
         invoice_id = select_catalogue_invoice_id(candidates, payload.invoice_id)
         stored = _own_invoices(ports.invoices.load_authenticated_by_ids((invoice_id,)), str(payload.profile_id))
-        invoice = stored.get(invoice_id)
+        invoice = stored.get(invoice_id, authority=authority)
         if invoice is None:
             raise InvoiceLookupRefusedError(reason=InvoiceLookupRefusalReason.NOT_FOUND, invoice_id=selector)
     except InvoiceLookupRefusedError as exc:

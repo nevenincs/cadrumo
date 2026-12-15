@@ -157,6 +157,7 @@ def test_real_encrypted_overview_pages_round_trip_every_field(tmp_path: Path) ->
                             for identifier, name in cnae_classification_names(authority=authority).items()
                         ),
                     },
+                    authority=authority,
                 )
                 floor = profile_kdf_floor_notice(profile_id)
             # The isolated storage declines KDF measurement, so the envelope sits at the fixed fallback and the

@@ -45,7 +45,7 @@ from ...core.i18n.translatable import Translatable as tr
 from ...core.logging import get_logger
 from ...core.time.clock import now
 from ..calculations.registry.form_codes import form_for_role
-from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from ..submission.models import ModeloDraftStatus
 from .protocols import (
     CasillaCollection,
@@ -98,7 +98,6 @@ class ModeloValidator:
         *,
         schema_provider: CasillaSchemaProvider,
         deadline_checker: DeadlineChecker | None = None,
-        authority: GovernedFactSource | None = None,
     ) -> None:
         """Construct the validator.
 
@@ -110,35 +109,30 @@ class ModeloValidator:
             deadline_checker: Optional deadline check Protocol
                 implementation. When ``None`` the validator skips the
                 deadline rule.
-            authority: Optional explicit governed-fact authority for
-                role-routing lookups.
         """
         self._schema_provider = schema_provider
         self._deadline_checker = deadline_checker
-        self._authority = authority
 
     def validate(
         self,
         draft: ModeloDraft,
         *,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> tuple[ModeloValidationFinding, ...]:
         """Run every validation rule against ``draft``.
 
         Args:
             draft: The :class:`ModeloDraft` to validate.
-            authority: Optional explicit governed-fact authority for
-                role-routing lookups.
+            authority: The governed-fact authority for role-routing lookups.
 
         Returns:
             A tuple of :class:`ModeloValidationFinding` items, possibly empty.
         """
         collection = self._schema_provider.get_collection(draft.modelo)
-        selected_authority = authority if authority is not None else self._authority
         findings: list[ModeloValidationFinding] = []
         findings.extend(self._validate_schema_version(draft, collection))
         findings.extend(self._validate_declared_casillas(draft, collection))
-        findings.extend(self._validate_required(draft, collection, authority=selected_authority))
+        findings.extend(self._validate_required(draft, collection, authority=authority))
         findings.extend(self._validate_ranges(draft, collection))
         findings.extend(self._validate_formula_traces(draft, collection))
         findings.extend(self._validate_deadline(draft))
@@ -195,7 +189,7 @@ class ModeloValidator:
         draft: ModeloDraft,
         collection: CasillaCollection,
         *,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> list[ModeloValidationFinding]:
         by_id = {v.casilla_id: v for v in draft.values}
         out: list[ModeloValidationFinding] = []
@@ -331,10 +325,9 @@ def _required_casilla_satisfied_by_row_bindings(
     draft: ModeloDraft,
     casilla_id: str,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
-    resolved_authority = require_governed_fact_authority(authority, subject="modelo validator row bindings")
-    if draft.modelo != form_for_role("iva.intracommunity_summary", authority=resolved_authority):
+    if draft.modelo != form_for_role("iva.intracommunity_summary", authority=authority):
         return False
     binding_ids = _M349_OPERADOR_TEMPLATE_BINDINGS_BY_CASILLA.get(casilla_id)
     if binding_ids is not None:

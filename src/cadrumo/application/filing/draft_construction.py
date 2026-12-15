@@ -45,6 +45,7 @@ from ...domain.calculations.registry.formula_runtime import (
     RegistryCalculationResult,
     calculate_registry_snapshot,
 )
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId, LegalRefId, RelationId, SourceRefId
 from ...domain.calculations.registry.manual_input_selector import ManualInputProvider
 from ...domain.calculations.registry.relations import relation_prefill_bindings_for_period
@@ -181,6 +182,7 @@ def build_draft(
         schema_provider=schema_provider,
         deadline_checker=deadline_checker,
         fail_on_warning=fail_on_warning,
+        authority=operation,
     )
 
 
@@ -451,9 +453,10 @@ def _validate_built_draft(
     schema_provider: CasillaSchemaProvider,
     deadline_checker: DeadlineChecker | None,
     fail_on_warning: bool,
+    authority: GovernedFactSource,
 ) -> ModeloDraft:
     validator = ModeloValidator(schema_provider=schema_provider, deadline_checker=deadline_checker)
-    findings = validator.validate(draft)
+    findings = validator.validate(draft, authority=authority)
     if fail_on_warning and findings:
         raise ModeloApplicationError(
             translated_message="application.filing.build_draft.errors.findings_under_fail_on_warning",

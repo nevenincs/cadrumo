@@ -58,7 +58,9 @@ def render_fixture(root: Path) -> str:
         flow = build_setup_flow(operation)
         for language in LANGUAGES:
             with override_settings(cadrumo_output_language=language):
-                overview = build_profile_overview(record, schema=schema, flow=flow, label=PROFILE_LABEL)
+                overview = build_profile_overview(
+                    record, schema=schema, flow=flow, label=PROFILE_LABEL, authority=operation
+                )
             data = overview.model_dump(mode="json")
             data.pop("label")
             data.update(profile_id=PROFILE_ID, name=overview.heading_name, valid=True, pages=1, content_digest="a" * 64)

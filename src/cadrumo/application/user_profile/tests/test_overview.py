@@ -21,6 +21,7 @@ import pytest
 from cadrumo.domain.user_profile.values import create_user_profile_record
 
 from ....core.classification.policies import SensitivityClass
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.published_authority import (
     leased_profile_create_context,
 )
@@ -98,7 +99,7 @@ def _record(*facts: UserProfileFact) -> UserProfileRecord:
     )
 
 
-def test_every_declared_field_appears_even_when_never_filled_in() -> None:
+def test_every_declared_field_appears_even_when_never_filled_in(authority_operation: PinnedAuthorityOperation) -> None:
     """A schema field with no fact is a visible blank row, not an omission.
 
     The operator needs to see what is still empty. A fact-driven walk would
@@ -107,6 +108,7 @@ def test_every_declared_field_appears_even_when_never_filled_in() -> None:
     overview = build_profile_overview(
         _record(UserProfileFact(path="identity.tax_id", value="12345678Z")),
         schema=_schema(),
+        authority=authority_operation,
     )
 
     paths = {field.path for section in overview.sections for field in section.fields}
@@ -118,11 +120,12 @@ def test_every_declared_field_appears_even_when_never_filled_in() -> None:
     assert by_path["identity.nickname"].value is None
 
 
-def test_a_secret_value_never_appears_in_the_projection() -> None:
+def test_a_secret_value_never_appears_in_the_projection(authority_operation: PinnedAuthorityOperation) -> None:
     """The raw secret must not survive anywhere in the serialised view."""
     overview = build_profile_overview(
         _record(UserProfileFact(path="access.portal_token", value=_FIELD_VALUE)),
         schema=_schema(),
+        authority=authority_operation,
     )
 
     token = next(
@@ -133,13 +136,15 @@ def test_a_secret_value_never_appears_in_the_projection() -> None:
     assert _FIELD_VALUE not in overview.model_dump_json()
 
 
-def test_a_blank_secret_field_is_not_masked_into_looking_populated() -> None:
+def test_a_blank_secret_field_is_not_masked_into_looking_populated(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """An unset secret renders empty, not as dots.
 
     Masking a blank would read as "something is set here" and send the
     operator looking for a value that does not exist.
     """
-    overview = build_profile_overview(_record(), schema=_schema())
+    overview = build_profile_overview(_record(), schema=_schema(), authority=authority_operation)
     token = next(
         field for section in overview.sections for field in section.fields if field.path == "access.portal_token"
     )
@@ -148,24 +153,26 @@ def test_a_blank_secret_field_is_not_masked_into_looking_populated() -> None:
     assert not token.present
 
 
-def test_missing_required_names_only_required_blanks() -> None:
+def test_missing_required_names_only_required_blanks(authority_operation: PinnedAuthorityOperation) -> None:
     """Completeness tracks required fields; optional blanks are not missing."""
-    overview = build_profile_overview(_record(), schema=_schema())
+    overview = build_profile_overview(_record(), schema=_schema(), authority=authority_operation)
     assert overview.missing_required == ("identity.tax_id",)
     assert not overview.complete
 
     filled = build_profile_overview(
         _record(UserProfileFact(path="identity.tax_id", value="12345678Z")),
         schema=_schema(),
+        authority=authority_operation,
     )
     assert filled.missing_required == ()
     assert filled.complete, "optional fields left blank still count as complete"
 
 
-def test_counts_reflect_populated_versus_declared_fields() -> None:
+def test_counts_reflect_populated_versus_declared_fields(authority_operation: PinnedAuthorityOperation) -> None:
     overview = build_profile_overview(
         _record(UserProfileFact(path="identity.tax_id", value="12345678Z")),
         schema=_schema(),
+        authority=authority_operation,
     )
     assert overview.total_count == 3
     assert overview.present_count == 1
@@ -175,9 +182,9 @@ def test_counts_reflect_populated_versus_declared_fields() -> None:
     assert identity.present_count == 1
 
 
-def test_sections_keep_their_schema_declaration_order() -> None:
+def test_sections_keep_their_schema_declaration_order(authority_operation: PinnedAuthorityOperation) -> None:
     """Order is the schema's, so the page reads the way the schema declares."""
-    overview = build_profile_overview(_record(), schema=_schema())
+    overview = build_profile_overview(_record(), schema=_schema(), authority=authority_operation)
     assert [section.key for section in overview.sections] == ["identity", "access"]
 
 

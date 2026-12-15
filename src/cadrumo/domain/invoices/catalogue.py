@@ -273,36 +273,26 @@ class StoredInvoiceCatalogue:
         self,
         invoice_id: str,
         *,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> Invoice | None:
         """Validate and return one stored invoice, or ``None`` when no record has that id."""
         record = self._records.get(invoice_id)
         if record is None:
             return None
-        selected = (
-            self._authority
-            if authority is None
-            else require_explicit_authority(authority, subject="StoredInvoiceCatalogue.get")
-        )
-        return _validate_stored_invoice(invoice_id, record, authority=selected)
+        return _validate_stored_invoice(invoice_id, record, authority=authority)
 
     def require(
         self,
         invoice_id: str,
         *,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> Invoice:
         """Validate and return one stored invoice.
 
         Raises:
             KeyError: No stored record has ``invoice_id``.
         """
-        selected = (
-            self._authority
-            if authority is None
-            else require_explicit_authority(authority, subject="StoredInvoiceCatalogue.require")
-        )
-        return _validate_stored_invoice(invoice_id, self._records[invoice_id], authority=selected)
+        return _validate_stored_invoice(invoice_id, self._records[invoice_id], authority=authority)
 
     def values(
         self,

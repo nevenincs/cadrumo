@@ -159,7 +159,9 @@ def test_a_nie_holder_sets_reads_back_and_is_refused_a_malformed_support_number(
             assert door.write(_TAX_ID, _NIE).terminal_condition is OperationTerminalCondition.SUCCEEDED
 
             # The overview offers the field to a NIE holder, with the format it takes as its help.
-            overview = build_profile_overview(_current(profile_id, authority), schema=authority.profile_schema())
+            overview = build_profile_overview(
+                _current(profile_id, authority), schema=authority.profile_schema(), authority=authority
+            )
             offered = {view.path: view for section in overview.sections for view in section.fields}
             assert offered[_SUPPORT].help == (tr("profile.schema.field.auth.numero_soporte.format"),)
 
@@ -191,11 +193,15 @@ def test_a_dni_holder_is_not_offered_nor_admitted_a_support_number(tmp_path: Pat
             supervisor, operands = _supervisor(root, objects, authority)
             door = _Door(profile_id, supervisor, authority)
             # While the tax identifier is unstated, which document the taxpayer holds is undecided.
-            unstated = build_profile_overview(_current(profile_id, authority), schema=authority.profile_schema())
+            unstated = build_profile_overview(
+                _current(profile_id, authority), schema=authority.profile_schema(), authority=authority
+            )
             assert _SUPPORT in {view.path for section in unstated.sections for view in section.fields}
 
             assert door.write(_TAX_ID, _DNI).terminal_condition is OperationTerminalCondition.SUCCEEDED
-            overview = build_profile_overview(_current(profile_id, authority), schema=authority.profile_schema())
+            overview = build_profile_overview(
+                _current(profile_id, authority), schema=authority.profile_schema(), authority=authority
+            )
             offered = {view.path for section in overview.sections for view in section.fields}
             assert _SUPPORT not in offered
             # The DNI holder's own contraste stays offered.
@@ -236,11 +242,15 @@ def test_a_nie_holder_is_not_offered_nor_admitted_a_dni_validity_date(tmp_path: 
             assert isinstance(objects, SecureObjectRepository)
             supervisor, operands = _supervisor(root, objects, authority)
             door = _Door(profile_id, supervisor, authority)
-            unstated = build_profile_overview(_current(profile_id, authority), schema=authority.profile_schema())
+            unstated = build_profile_overview(
+                _current(profile_id, authority), schema=authority.profile_schema(), authority=authority
+            )
             assert _VALIDITY in {view.path for section in unstated.sections for view in section.fields}
 
             assert door.write(_TAX_ID, _NIE).terminal_condition is OperationTerminalCondition.SUCCEEDED
-            overview = build_profile_overview(_current(profile_id, authority), schema=authority.profile_schema())
+            overview = build_profile_overview(
+                _current(profile_id, authority), schema=authority.profile_schema(), authority=authority
+            )
             offered = {view.path for section in overview.sections for view in section.fields}
             assert _VALIDITY not in offered
             assert _SUPPORT in offered

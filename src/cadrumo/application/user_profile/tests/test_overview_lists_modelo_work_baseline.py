@@ -51,7 +51,9 @@ def _overview(income_category: str):
             setup_state=ProfileSetupState.INCOMPLETE,
             facts=facts,
         )
-        return record, build_profile_overview(record, label="Perfil", schema=operation.profile_schema())
+        return record, build_profile_overview(
+            record, label="Perfil", schema=operation.profile_schema(), authority=operation
+        )
 
 
 def _economic_activity() -> str:
@@ -177,6 +179,8 @@ def test_either_name_part_composes_the_name_the_export_prints(stated: str) -> No
             ),
         )
         missing = filer_identity_missing_paths(record, schema=operation.profile_schema(), authority=operation)
-        overview = build_profile_overview(record, label="Perfil", schema=operation.profile_schema())
+        overview = build_profile_overview(
+            record, label="Perfil", schema=operation.profile_schema(), authority=operation
+        )
     assert not set(_NAME_PATHS) & set(missing)
     assert not set(_NAME_PATHS) & set(overview.missing_required)

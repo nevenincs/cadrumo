@@ -53,7 +53,9 @@ async def test_sensitive_profile_input_hides_values_while_typing(profile_operati
         require_active_bucket_id(),
         profile_decode_context=profile_operation.profile_decode_context(),
     ).load(require_active_bucket_id())
-    overview = build_profile_overview(record, schema=profile_operation.profile_decode_context().schema)
+    overview = build_profile_overview(
+        record, schema=profile_operation.profile_decode_context().schema, authority=profile_operation
+    )
     field = next(
         field for section in overview.sections for field in section.fields if field.path == "auth.numero_soporte"
     )

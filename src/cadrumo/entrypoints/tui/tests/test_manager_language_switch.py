@@ -114,7 +114,7 @@ def _ensure_logged_in() -> None:
 
 def _manager() -> ProfileManagerScreen:
     # Building the overview validates facts against registry authority; lease it here, on whatever thread runs this.
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation:
         _ensure_logged_in()
         record = load_test_profile_record(require_active_bucket_id())
 
@@ -122,7 +122,7 @@ def _manager() -> ProfileManagerScreen:
             path: str, value: str, expected_revision: int, expected_content_digest: str
         ) -> ProfileOverview:
             # The write door runs on a worker thread, which inherits no lease.
-            with bundled_indexed_authority().operation():
+            with bundled_indexed_authority().operation() as operation:
                 _profile_create_context_for_test, _profile_decode_context_for_test = profile_authority_contexts()
                 applied = apply_manager_profile_field_mutation(
                     profile_id=require_active_bucket_id(),
@@ -132,12 +132,17 @@ def _manager() -> ProfileManagerScreen:
                     expected_content_digest=expected_content_digest,
                     profile_decode_context=_profile_decode_context_for_test,
                 )
-                return build_profile_overview(applied, label=_LABEL, schema=profile_authority_contexts()[1].schema)
+                return build_profile_overview(
+                    applied, label=_LABEL, schema=profile_authority_contexts()[1].schema, authority=operation
+                )
 
         persist: ProfileFieldPersist = persist_door
 
         return ProfileManagerScreen(
-            build_profile_overview(record, label=_LABEL, schema=profile_authority_contexts()[1].schema), persist=persist
+            build_profile_overview(
+                record, label=_LABEL, schema=profile_authority_contexts()[1].schema, authority=operation
+            ),
+            persist=persist,
         )
 
 

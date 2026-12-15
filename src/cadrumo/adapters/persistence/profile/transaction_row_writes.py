@@ -20,8 +20,7 @@ from ....domain.buckets.event import (
     BucketEventType,
 )
 from ....domain.buckets.event_repository import append_bucket_event, build_bucket_event
-from ....domain.calculations.registry.governed_fact_boundary import require_explicit_authority
-from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.transactions.import_fingerprints import (
     derive_movement_day_key,
     existing_transaction_import_fingerprints,
@@ -163,7 +162,7 @@ def stored_rows_holding_figures(
     bucket_id: str,
     transaction_ids: Iterable[str],
     refuse_legacy: Callable[[tuple[str, ...]], None],
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> dict[str, Transaction]:
     """Return the stored rows among ``transaction_ids`` that hold figures their classification refuses.
 
@@ -172,11 +171,7 @@ def stored_rows_holding_figures(
     from ..storage.crypto.encrypted_columns import secure_object_key_digest
     from ..storage.envelope.contract import Envelope
 
-    selected = (
-        require_explicit_authority(authority, subject="stored_rows_holding_figures")
-        if authority is not None
-        else require_governed_fact_authority(None, subject="stored_rows_holding_figures")
-    )
+    selected = authority
     object_key_by_id = {
         transaction_id: transaction_object_key(bucket_id, transaction_id) for transaction_id in transaction_ids
     }

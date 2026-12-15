@@ -37,6 +37,7 @@ from ...core.logging import get_logger
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.bindings import RegistryModeloObservation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ...domain.categories.profile import CategoryProfile
 from ...domain.categories.registry import resolve_category_profiles
@@ -413,7 +414,7 @@ def approve_draft(
             translated_message="application.filing.review.errors.draft_not_ready",
             precondition_verdict=draft_approval_decision_verdict("draft_ready"),
         )
-    _require_registry_review_alignment(draft, schema_provider=schema_provider)
+    _require_registry_review_alignment(draft, schema_provider=schema_provider, authority=operation)
 
     timestamp = approved_at or now()
     approval_basis = compute_current_approval_basis(
@@ -634,11 +635,9 @@ def _has_review_metadata(draft: ModeloDraft) -> bool:
 
 
 def _require_registry_review_alignment(
-    draft: ModeloDraft,
-    *,
-    schema_provider: CasillaSchemaProvider,
+    draft: ModeloDraft, *, schema_provider: CasillaSchemaProvider, authority: GovernedFactSource
 ) -> None:
-    findings = ModeloValidator(schema_provider=schema_provider).validate(draft)
+    findings = ModeloValidator(schema_provider=schema_provider).validate(draft, authority=authority)
     if derive_validation_status(findings) is ModeloDraftStatus.LISTO_PARA_PRESENTAR:
         return
     codes = tuple(finding.code for finding in findings)

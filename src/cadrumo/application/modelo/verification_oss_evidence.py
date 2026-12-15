@@ -86,7 +86,7 @@ def m369_source_issue_finding(
     return missing_oss_evidence_finding(legal_refs=legal_refs, source_refs=source_refs)
 
 
-def _declares_no_activity(work_unit: WorkUnit, target: CalculationRevision) -> bool:
+def _declares_no_activity(work_unit: WorkUnit, target: CalculationRevision, *, authority: GovernedFactSource) -> bool:
     """Read the operator's own answer on the return's no-activity row through the dated fact."""
     period = work_unit.period
     # An Exterior token such as EXT-1T files the calendar quarter it names, which carries the date.
@@ -97,7 +97,7 @@ def _declares_no_activity(work_unit: WorkUnit, target: CalculationRevision) -> b
         effective_date = period.end_date
     else:
         effective_date = date(period.filing_year, 12, 31)
-    declaration = resolve_oss_ioss_regime_catalogue(effective_date=effective_date).no_activity
+    declaration = resolve_oss_ioss_regime_catalogue(effective_date=effective_date, authority=authority).no_activity
     if declaration is None:
         return False
     for binding_id, entered in target.binding_overrides.items():
@@ -143,7 +143,7 @@ def m369_unresolved_oss_source_finding(
         target=target,
         legal_refs=legal_refs,
         source_refs=source_refs,
-        declares_no_activity=_declares_no_activity(work_unit, target),
+        declares_no_activity=_declares_no_activity(work_unit, target, authority=authority),
     )
 
 

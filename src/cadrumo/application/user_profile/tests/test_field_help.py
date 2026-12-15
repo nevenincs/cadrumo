@@ -145,14 +145,14 @@ def test_the_overview_serves_wizard_help_and_keeps_the_schema_description_for_ot
         )
         helped = {
             field.path: field
-            for section in build_profile_overview(record, schema=schema, flow=flow).sections
+            for section in build_profile_overview(record, schema=schema, flow=flow, authority=authority).sections
             for field in section.fields
         }
         assert helped["identity.tax_id"].help == profile_field_help(flow)["identity.tax_id"]
         assert helped["contact.fiscal_address"].help is None
         assert helped["contact.fiscal_address"].about
         # Without the wizard only a field declaring a printed format says what it takes.
-        unhelped = build_profile_overview(record, schema=schema)
+        unhelped = build_profile_overview(record, schema=schema, authority=authority)
         assert {
             field.path: field.help
             for section in unhelped.sections
@@ -173,7 +173,7 @@ def test_the_overview_help_is_the_producer_output_for_the_active_language() -> N
         )
         for locale in SUPPORTED_OUTPUT_LANGUAGES:
             with override_settings(cadrumo_output_language=locale):
-                overview = build_profile_overview(record, schema=schema, flow=flow)
+                overview = build_profile_overview(record, schema=schema, flow=flow, authority=authority)
                 # The record states no taxpayer entity type, so a field that concerns only one type is not offered;
                 # a field the wizard does not ask that declares a printed format says that format.
                 expected = {
@@ -202,7 +202,7 @@ def test_relocalizing_a_field_keeps_the_help_the_backend_served() -> None:
             setup_state=ProfileSetupState.INCOMPLETE,
             facts=(),
         )
-        overview = build_profile_overview(record, schema=authority.profile_schema(), flow=flow)
+        overview = build_profile_overview(record, schema=authority.profile_schema(), flow=flow, authority=authority)
         field = next(field for section in overview.sections for field in section.fields if field.path == "iva.regime")
         assert field.help is not None
         assert relocalize_profile_field(field).help == field.help

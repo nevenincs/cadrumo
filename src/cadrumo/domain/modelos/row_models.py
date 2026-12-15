@@ -905,7 +905,7 @@ class Modelo210AgrupacionRentaRow(BaseModel):
         )
         require_form_width_for(self.tipo_renta_code, "m210.tipo_renta_digits", authority=selected)
         if isinstance(selected, PinnedAuthorityOperation):
-            resolve_m210_payer_mode(self.pagador_mode, operation=selected)
+            resolve_m210_payer_mode(self.pagador_mode, authority=selected)
         else:
             declarations, _ = _registry_detail_catalogue(effective_date=today_madrid(), operation=selected)
             declared_modes = tuple(
