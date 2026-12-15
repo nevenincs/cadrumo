@@ -14,7 +14,7 @@ from cadrumo.application.invoices.source_resolver import InvoiceCatalogueSourceR
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.registry_tree import bundled_registry_tree
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.schema import IvaCategory
@@ -145,6 +145,7 @@ def _same_facts_invoice(*, with_category: bool):
         ),
         bucket_id=BUCKET_ID,
         kind=kind,
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         invoice_number=number,
         issued_at=issued,
         counterparty_name="Cliente Paridad SL",
@@ -381,6 +382,7 @@ def test_m347_declarable_facts_are_reachable_on_the_canonical_path(
         ),
         bucket_id=secure_profile.bucket_id,
         kind=InvoiceKind.ISSUED,
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         invoice_number="M347-C-2025-001",
         issued_at=date(2025, 2, 10),
         counterparty_name="Cliente M347 SL",

@@ -122,7 +122,7 @@ def _draft(
     ``casilla_values`` are the calculated casillas the revision holds.
     """
     operation = published_authority_operation()
-    modelo = form_for_role("iva.periodic")
+    modelo = form_for_role("iva.periodic", authority=operation)
     period = Period.from_year_and_code(_YEAR, period_code)
     snapshot = operation.snapshot(
         modelo, filing_year=_YEAR, period=period.registry_token, grade=RegistryAuthorityGrade.CALCULATION
@@ -205,7 +205,7 @@ def _findings(draft: tuple[WorkUnit, CalculationRevision]) -> tuple[ProrrataSeed
 
 def _save_prior_annual_summary(percentage: Decimal) -> None:
     operation = published_authority_operation()
-    modelo = form_for_role("iva.annual_summary")
+    modelo = form_for_role("iva.annual_summary", authority=operation)
     prior_year = _YEAR - 1
     revision = operation.snapshot(
         modelo,
@@ -455,7 +455,7 @@ def test_a_stated_figure_gives_way_to_the_held_prior_return_on_reseeding() -> No
     commit = _service().seed_whole_carried(_YEAR, observation_repository=CalculationObservationRepository())
 
     assert not commit.seed.operator_stated
-    assert commit.seed.source_modelo == form_for_role("iva.annual_summary")
+    assert commit.seed.source_modelo == form_for_role("iva.annual_summary", authority=published_authority_operation())
     entry = ProrrataRegisterRepository().load().entry_for(_YEAR)
     assert entry is not None
     assert entry.provisional_percentage == _SECOND

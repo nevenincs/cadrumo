@@ -89,7 +89,9 @@ def _listed(
         )
     return {
         transaction.transaction_id: ledger_list_row(
-            transaction, withholding=withholding.get(transaction.transaction_id, ())
+            transaction,
+            withholding=withholding.get(transaction.transaction_id, ()),
+            operation=authority_operation,
         )
         for transaction in listed
     }

@@ -43,7 +43,7 @@ from cadrumo.domain.attachments.service import AttachmentBytesContent, Attachmen
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.iva.schema import InvoiceKind
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -89,6 +89,7 @@ def _invoice(kind: InvoiceKind, number: str) -> Invoice:
     return Invoice.model_validate(
         {
             "kind": kind,
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": _BUCKET,
             "invoice_number": number,
             "issued_at": _DAY,
@@ -226,7 +227,7 @@ def test_an_income_collecting_its_issued_invoice_stays_ready_after_the_invoice_p
     assert stored.purchase_invoice_evidence_id == "c3c3c3c3c3c3c3c3"
     assert stored.category_id is None
     assert sale not in _missing_category_rows(profile, operation)
-    assert ledger_list_row(stored, invoices=invoices).takes_expense_category is False
+    assert ledger_list_row(stored, invoices=invoices, operation=operation).takes_expense_category is False
     assert check_stored_row(LedgerStagedRow(transaction_id=sale), stored, invoices=invoices).takes_expense_category is (
         False
     )
@@ -243,6 +244,6 @@ def test_a_supplier_refund_and_an_expense_still_ask_for_their_spending_category(
     invoices = profile.invoices().load()
 
     assert _missing_category_rows(profile, operation) == {refund, expense}
-    assert ledger_list_row(profile.row(refund), invoices=invoices).takes_expense_category is True
-    assert ledger_list_row(profile.row(expense), invoices=invoices).takes_expense_category is True
+    assert ledger_list_row(profile.row(refund), invoices=invoices, operation=operation).takes_expense_category is True
+    assert ledger_list_row(profile.row(expense), invoices=invoices, operation=operation).takes_expense_category is True
     assert is_supplier_refund(profile.row(refund), invoices) is True

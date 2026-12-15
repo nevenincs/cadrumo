@@ -245,7 +245,7 @@ class TestTheNoPrintedTaxLineAsksThePaperQuestion:
         self, category: IvaCategory, *, operation: PinnedAuthorityOperation
     ) -> None:
         """Fixture anchor: pinned by member, so a rename cannot pass this vacuously."""
-        assert category in registry_category_projection("no_printed_tax", effective_date=_ON_DATE)
+        assert category in registry_category_projection("no_printed_tax", effective_date=_ON_DATE, authority=operation)
         assert category.value.replace("_", " ") in _compiled(operation=operation)
 
     def test_the_line_enumerates_the_derived_set_exactly(self, *, operation: PinnedAuthorityOperation) -> None:
@@ -255,7 +255,8 @@ class TestTheNoPrintedTaxLineAsksThePaperQuestion:
         rendered = text[text.index(opening) + len(opening) : text.index(").")]
 
         assert set(rendered.split(", ")) == {
-            c.value.replace("_", " ") for c in registry_category_projection("no_printed_tax", effective_date=_ON_DATE)
+            c.value.replace("_", " ")
+            for c in registry_category_projection("no_printed_tax", effective_date=_ON_DATE, authority=operation)
         }
 
 

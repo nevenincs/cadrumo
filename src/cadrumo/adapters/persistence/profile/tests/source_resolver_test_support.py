@@ -24,8 +24,8 @@ from cadrumo.domain.calculations.registry.temporal import select_revision
 from cadrumo.domain.calculations.registry.tests.registry_tree import bundled_registry_tree
 from cadrumo.domain.filing.declared_party_name import DeclaredPartyFilingName, DeclaredPartyKind
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
-from cadrumo.domain.invoices.models import Invoice, InvoiceLine
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
+from cadrumo.domain.invoices.models import Invoice, InvoiceLine, load_invoice
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.schema import IvaCategory
 from cadrumo.domain.modelos.row_models import Modelo349OperadorRow
@@ -170,6 +170,7 @@ def source_resolver_invoice(
         invoice_id=invoice_id,
         bucket_id=bucket_id,
         kind=kind,
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         invoice_number=invoice_number,
         issued_at=issued_at,
         counterparty_name=counterparty_name,
@@ -237,6 +238,7 @@ def domestic_invoice(
         ),
         bucket_id=bucket_id,
         kind=kind,
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         invoice_number=invoice_number,
         issued_at=issued_at,
         counterparty_name=counterparty_name,
@@ -304,21 +306,23 @@ def clave_probe_invoice(kind: InvoiceKind, category: IvaCategory) -> Invoice:
     # invoice_id is omitted deliberately: a before-validator on the model derives
     # it from the identity-bearing fields, so supplying one here would test a
     # different construction path than production uses.
-    return Invoice(
-        kind=kind,
-        invoice_number="CLAVE/1",
-        issued_at=date(2026, 2, 1),
-        counterparty_name="Contraparte UE",
-        counterparty_tax_id="FR12345678901",
-        counterparty_country="FR",
-        base_total=base,
-        iva_total=Decimal("0.00"),
-        grand_total=base,
-        currency="EUR",
-        lines=(line,),
-        payment_status=PaymentStatus.PAID,
-        iva_category=category,
-    )
+    payload: dict[str, object] = {
+        "kind": kind,
+        "invoice_number": "CLAVE/1",
+        "issued_at": date(2026, 2, 1),
+        "counterparty_name": "Contraparte UE",
+        "counterparty_tax_id": "FR12345678901",
+        "counterparty_country": "FR",
+        "base_total": base,
+        "iva_total": Decimal("0.00"),
+        "grand_total": base,
+        "currency": "EUR",
+        "lines": (line,),
+        "payment_status": PaymentStatus.PAID,
+        "iva_category": category,
+    }
+    with bundled_indexed_authority().operation() as active:
+        return load_invoice(payload, authority=active)
 
 
 def unsettled_reading_refs(resolution) -> list[str | None]:

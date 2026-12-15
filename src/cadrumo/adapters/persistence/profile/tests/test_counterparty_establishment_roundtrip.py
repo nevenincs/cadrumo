@@ -76,7 +76,7 @@ def _fully_populated_fact(*, operation: PinnedAuthorityOperation) -> ConfirmedCo
         tax_identifier="B00015016",
         territorial_scope=IvaTerritorialScope.from_registry("es_canarias"),
         asserted_by="operator@example.test",
-        identification_state=require_eu_member_state("FR"),
+        identification_state=require_eu_member_state("FR", authority=operation),
         note="supplier confirmed established in Las Palmas by telephone on 2026-04-17",
         asserted_at=_ASSERTED_AT,
         operation=operation,
@@ -99,7 +99,7 @@ def test_establishment_fact_roundtrips_through_encrypted_storage(
     assert loaded is not None
     assert loaded.territorial_scope == IvaTerritorialScope.from_registry("es_canarias")
     assert loaded.source is ClassifierInputSource.OPERATOR_ASSERTION
-    assert loaded.identification_state == require_eu_member_state("FR")
+    assert loaded.identification_state == require_eu_member_state("FR", authority=operation)
     # The two axes survived as the DIFFERENT facts they are: nothing collapsed
     # the registration onto the territory beside it.
     assert loaded.territorial_scope != IvaTerritorialScope.from_registry("eu_member")

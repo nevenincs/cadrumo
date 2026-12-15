@@ -33,7 +33,7 @@ from .....application.invoices.catalogue_lifecycle import (
     update_catalogue_invoice,
 )
 from .....application.invoices.catalogue_selection import InvoiceLookupRefusalReason, InvoiceLookupRefusedError
-from .....domain.invoices.enums import PaymentStatus, resolve_iva_rate_slot
+from .....domain.invoices.enums import InvoiceClass, PaymentStatus, resolve_iva_rate_slot
 from .....domain.invoices.errors import InvoiceValidationError
 from .....domain.invoices.models import Invoice, InvoiceLine
 from .....domain.iva.schema import InvoiceKind
@@ -211,6 +211,7 @@ def _linked_invoice(bucket_id: str, authority: GovernedFactSource):
         ),
         bucket_id=bucket_id,
         kind=kind,
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         invoice_number=number,
         issued_at=issued,
         counterparty_name="Papeleria Sol SL",
@@ -236,7 +237,7 @@ def _linked_invoice(bucket_id: str, authority: GovernedFactSource):
 
 
 def test_a_correction_keeps_the_invoice_id_and_its_transaction_links(
-    tmp_path: Path, operation: GovernedFactSource
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     """The canonical update corrects in place without re-keying the record.
 
@@ -281,7 +282,7 @@ def test_a_correction_keeps_the_invoice_id_and_its_transaction_links(
 
 
 def test_explicit_clear_removes_optional_payment_id_but_omission_preserves_other_fields(
-    tmp_path: Path, operation: GovernedFactSource
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         original = _linked_invoice(_BUCKET_ID, authority=operation).model_copy(update={"payment_id": "b" * 64})
@@ -304,7 +305,7 @@ def test_explicit_clear_removes_optional_payment_id_but_omission_preserves_other
 
 
 def test_explicit_clear_of_required_counterparty_refuses_before_mutation(
-    tmp_path: Path, operation: GovernedFactSource
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         original = _linked_invoice(_BUCKET_ID, authority=operation)
@@ -323,7 +324,7 @@ def test_explicit_clear_of_required_counterparty_refuses_before_mutation(
         assert repo.load().get(original.invoice_id) == original
 
 
-def test_a_correction_that_breaks_an_invariant_refuses(tmp_path: Path, operation: GovernedFactSource) -> None:
+def test_a_correction_that_breaks_an_invariant_refuses(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     """The corrected record is re-validated in full, not patched blindly.
 
     A retención cannot exceed the base it is withheld from. Merging a patch
@@ -346,7 +347,7 @@ def test_a_correction_that_breaks_an_invariant_refuses(tmp_path: Path, operation
             )
 
 
-def test_an_empty_correction_refuses(tmp_path: Path, operation: GovernedFactSource) -> None:
+def test_an_empty_correction_refuses(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     """A patch stating no change is an operator error, not a no-op.
 
     Accepting it would emit an UPDATED audit event for a record nothing

@@ -32,7 +32,7 @@ from .....application.overview.payer_fact_answers import (
 from .....domain.calculations.registry.applicability_models import LedgerPayerFactDerivation
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.invoices.catalogue import InvoiceCatalogue
-from .....domain.invoices.enums import IvaRate, PaymentStatus
+from .....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from .....domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from .....domain.iva.schema import InvoiceKind
 from .....domain.user_profile.values import (
@@ -72,6 +72,7 @@ def _invoice(year: int, number: str, *, tax_id: str, base: str, iva: str, kind: 
             grand_total=grand_total,
         ),
         kind=kind,
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         invoice_number=number,
         issued_at=issued_at,
         counterparty_name="CONTRAPARTE SL",

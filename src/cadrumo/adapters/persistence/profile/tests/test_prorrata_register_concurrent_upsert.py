@@ -87,10 +87,9 @@ def test_a_concurrent_upsert_does_not_discard_the_other_entry() -> None:
             sector_definitions=current.sector_definitions,
         )
 
-    # Reaches through the repository's storage kernel deliberately: the point is
-    # to interleave INSIDE one guarded upsert, which the public method does not
-    # expose a seam for.
-    repo._storage.mutate(_apply_2024_while_2025_lands)
+    # The guarded mutation is driven directly, not through an upsert method: the
+    # point is to interleave INSIDE one guarded read-modify-write.
+    repo.mutate(_apply_2024_while_2025_lands)
 
     ejercicios = [entry.ejercicio for entry in ProrrataRegisterRepository().load().entries]
     assert sorted(ejercicios) == [2024, 2025]

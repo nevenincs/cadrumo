@@ -19,6 +19,7 @@ from .....application.prorrata_register.service import (
 from .....application.prorrata_register.tests.provisional_override import record_aeat_autorizada
 from .....core.casilla_id import validated_casilla_id
 from .....core.prorrata_register import ProrrataProvisionalProvenance, ProrrataRegisterRegime
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.tests.registry_observations import registry_grounded_modelo_observation
 from .....domain.prorrata_register.register import ProrrataRegister, ProrrataRegisterEntry
 from ...tests.runtime_profile_fixture import bucket_scoped_runtime_profile_fixture
@@ -84,6 +85,7 @@ class _RacingWholeSeedRepository(ProrrataRegisterRepository):
         ejercicio: int,
         expected_revision_id: str,
         source_snapshot: ProrrataPriorSettlementSourceSnapshot,
+        authority: GovernedFactSource | None = None,
     ) -> None:
         if not self._raced:
             self._raced = True
@@ -93,6 +95,7 @@ class _RacingWholeSeedRepository(ProrrataRegisterRepository):
             ejercicio=ejercicio,
             expected_revision_id=expected_revision_id,
             source_snapshot=source_snapshot,
+            authority=authority,
         )
 
 
@@ -165,10 +168,15 @@ def test_sector_carry_retry_uses_new_prior_definitive(monkeypatch: pytest.Monkey
     """Sector carry derives inside CAS retry rather than retaining the first read."""
     ProrrataRegisterRepository().upsert_entry(_sector_entry(2025, provisional="75", definitive="80"))
     repository = ProrrataRegisterRepository()
-    original_mutate = repository._storage.mutate
+    original_mutate = repository.mutate
     raced = False
 
-    def _mutate_with_interloper(mutation: Callable[[ProrrataRegister], ProrrataRegister]) -> ProrrataRegister:
+    def _mutate_with_interloper(
+        mutation: Callable[[ProrrataRegister], ProrrataRegister],
+        *,
+        authority: GovernedFactSource | None = None,
+        attempts: int = 4,
+    ) -> ProrrataRegister:
         def _apply(current: ProrrataRegister) -> ProrrataRegister:
             nonlocal raced
             if not raced:
@@ -176,9 +184,9 @@ def test_sector_carry_retry_uses_new_prior_definitive(monkeypatch: pytest.Monkey
                 ProrrataRegisterRepository().upsert_entry(_sector_entry(2025, provisional="75", definitive="90"))
             return mutation(current)
 
-        return original_mutate(_apply)
+        return original_mutate(_apply, authority=authority, attempts=attempts)
 
-    monkeypatch.setattr(repository._storage, "mutate", _mutate_with_interloper)
+    monkeypatch.setattr(repository, "mutate", _mutate_with_interloper)
     committed, entry = _service(repository).seed_sector_carried(2026, "comercio")
 
     assert entry.provisional_percentage == Decimal("90")
@@ -189,10 +197,15 @@ def test_sector_settlement_retry_preserves_new_provisional(monkeypatch: pytest.M
     """Settlement re-reads current sector state after CAS conflict, preserving its new provisional."""
     ProrrataRegisterRepository().upsert_entry(_sector_entry(2026, provisional="70"))
     repository = ProrrataRegisterRepository()
-    original_mutate = repository._storage.mutate
+    original_mutate = repository.mutate
     raced = False
 
-    def _mutate_with_interloper(mutation: Callable[[ProrrataRegister], ProrrataRegister]) -> ProrrataRegister:
+    def _mutate_with_interloper(
+        mutation: Callable[[ProrrataRegister], ProrrataRegister],
+        *,
+        authority: GovernedFactSource | None = None,
+        attempts: int = 4,
+    ) -> ProrrataRegister:
         def _apply(current: ProrrataRegister) -> ProrrataRegister:
             nonlocal raced
             if not raced:
@@ -200,9 +213,9 @@ def test_sector_settlement_retry_preserves_new_provisional(monkeypatch: pytest.M
                 ProrrataRegisterRepository().upsert_entry(_sector_entry(2026, provisional="60"))
             return mutation(current)
 
-        return original_mutate(_apply)
+        return original_mutate(_apply, authority=authority, attempts=attempts)
 
-    monkeypatch.setattr(repository._storage, "mutate", _mutate_with_interloper)
+    monkeypatch.setattr(repository, "mutate", _mutate_with_interloper)
     producing_ref = published_authority_operation().snapshot("303", filing_year=2026, period="4T").snapshot_ref
     committed, entry = _service(repository).settle_sector(
         2026,

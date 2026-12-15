@@ -17,7 +17,7 @@ from .....application.modelo.prorrata_regularizacion_advisory import collect_pro
 from .....core.casilla_id import validated_casilla_id
 from .....core.period import Period
 from .....core.prorrata_exclusions import Art104TresExclusion
-from .....domain.calculations.registry.authority import bundled_indexed_authority
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .....domain.calculations.registry.iva_category_catalogue import require_iva_category
 from .....domain.calculations.registry.iva_legal_vocabulary import require_iva_exemption_article
 from .....domain.transactions.models import Transaction, TransactionCatalogue
@@ -38,6 +38,7 @@ _SETTLEMENT = "4T"
 def _sale(
     name: str,
     *,
+    authority: PinnedAuthorityOperation,
     category: str = "domestic_general",
     article: str | None = None,
     excluded: bool = False,
@@ -48,7 +49,7 @@ def _sale(
     data.pop("transaction_id")
     raw = original.raw.model_dump()
     raw.update(booked_date=date(year, 10, 10), value_date=date(year, 10, 10))
-    data.update(raw=raw, iva_category=require_iva_category(category, effective_date=_ON_DATE))
+    data.update(raw=raw, iva_category=require_iva_category(category, effective_date=_ON_DATE, authority=authority))
     if category == "domestic_exempt":
         raw["amount"] = Decimal("50")
         data.update(
@@ -76,11 +77,16 @@ def test_annual_volume_comparison_preserves_authority_and_marks_incomplete_evide
         prorrata = ProrrataRegisterRepository(bucket_id=_BUCKET, objects=profile.repository)
         bienes = BienesInversionIvaRegisterRepository(bucket_id=_BUCKET, objects=profile.repository)
         rows = (
-            _sale("first-sale"),
-            _sale("second-sale"),
-            _sale("exempt-sale", category="domestic_exempt", article=None if unclassified else "art_20_uno_8"),
-            _sale("excluded-sale", excluded=True),
-            _sale("prior-year-sale", year=2025),
+            _sale("first-sale", authority=operation),
+            _sale("second-sale", authority=operation),
+            _sale(
+                "exempt-sale",
+                authority=operation,
+                category="domestic_exempt",
+                article=None if unclassified else "art_20_uno_8",
+            ),
+            _sale("excluded-sale", authority=operation, excluded=True),
+            _sale("prior-year-sale", authority=operation, year=2025),
             fully_taxable_purchase_row("purchase-not-turnover"),
         )
         transactions.save(TransactionCatalogue.from_transactions(rows))
