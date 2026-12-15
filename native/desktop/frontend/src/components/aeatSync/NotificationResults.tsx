@@ -7,6 +7,7 @@ import type {
   AeatSyncResultsPort,
   NotificationRow,
 } from "../../shell/aeatSyncResults";
+import { SidePaneNotices } from "../panes/SidePaneNotices";
 import { useStrings } from "../../shell/strings";
 import { NotificationDocument } from "./NotificationDocument";
 
@@ -136,15 +137,17 @@ export function NotificationResults({
   return (
     <div className="flex flex-col gap-3">
       {unread.length > 0 && (
-        <Alert tone="warning" icon={<Icon name="alert" />}>
-          {t("desktop.aeat_sync.results.notifications.warning")}
-          <span>
-            <Button size="xs" variant="outline" onClick={onOpenAeat}>
-              <Icon name="external" size="xs" />
-              {t("desktop.aeat_sync.results.notifications.open")}
-            </Button>
-          </span>
-        </Alert>
+        <SidePaneNotices>
+          <Alert tone="warning" icon={<Icon name="alert" />}>
+            {t("desktop.aeat_sync.results.notifications.warning")}
+            <span>
+              <Button size="xs" variant="outline" onClick={onOpenAeat}>
+                <Icon name="external" size="xs" />
+                {t("desktop.aeat_sync.results.notifications.open")}
+              </Button>
+            </span>
+          </Alert>
+        </SidePaneNotices>
       )}
       {[
         { id: "unread", list: unread },

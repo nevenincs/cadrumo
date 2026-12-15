@@ -14,6 +14,7 @@ import {
   type AeatSyncRunPort,
   type AeatSyncRunSnapshot,
 } from "../../shell/aeatSyncRun";
+import { SidePaneNotices } from "../panes/SidePaneNotices";
 import { useStrings, type Translate } from "../../shell/strings";
 import { OUTCOME_ICONS } from "./outcomeIcons";
 import { UnknownWarning } from "./UnknownWarning";
@@ -73,12 +74,13 @@ function Action({
         {t(`${KEY}try_again`)}
       </Button>
     );
-  if (item.state === "unknown" && !confirming)
+  // While its warning is in the notices, the button stays where it is.
+  if (item.state === "unknown")
     return (
       <Button
         size="xs"
         variant="outline"
-        disabled={busy}
+        disabled={busy || confirming}
         aria-label={t(`${KEY}check_again_for`, { name })}
         onClick={() => onConfirm(item.item)}
       >
@@ -177,6 +179,7 @@ function AreaRow({
       </div>
       {only && confirming === only.item && (
         <UnknownWarning
+          subject={name}
           busy={busy}
           onProceed={() => {
             onConfirm(null);
@@ -214,6 +217,7 @@ function AreaRow({
               </div>
               {confirming === item.item && (
                 <UnknownWarning
+                  subject={`${name} ${item.year ?? ""}`.trim()}
                   busy={busy}
                   onProceed={() => {
                     onConfirm(null);
@@ -351,31 +355,35 @@ export function AeatSyncRunView({
       aria-label={t(`${KEY}title`)}
       className="aeat-sync-progress flex w-full flex-col gap-3"
     >
-      {run.error && (
-        <Alert role="alert" tone="warning" icon={<Icon name="alert" />}>
-          <div className="flex flex-col items-start gap-2">
-            <p>{t(`${KEY}unavailable`)}</p>
-            <p>{t(`${KEY}uncertain`)}</p>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={run.loading}
-              onClick={run.refresh}
-            >
-              {run.loading && <Spinner />}
-              {t(`${KEY}reload`)}
-            </Button>
-          </div>
-        </Alert>
-      )}
-      {run.problem && (
-        <Alert role="alert" tone="danger" icon={<Icon name="alert" />}>
-          {t(
-            run.problem === "unknown"
-              ? `${KEY}action_unknown`
-              : `${KEY}action_failed`,
+      {(run.error || run.problem) && (
+        <SidePaneNotices>
+          {run.error && (
+            <Alert role="alert" tone="warning" icon={<Icon name="alert" />}>
+              <div className="flex flex-col items-start gap-2">
+                <p>{t(`${KEY}unavailable`)}</p>
+                <p>{t(`${KEY}uncertain`)}</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={run.loading}
+                  onClick={run.refresh}
+                >
+                  {run.loading && <Spinner />}
+                  {t(`${KEY}reload`)}
+                </Button>
+              </div>
+            </Alert>
           )}
-        </Alert>
+          {run.problem && (
+            <Alert role="alert" tone="danger" icon={<Icon name="alert" />}>
+              {t(
+                run.problem === "unknown"
+                  ? `${KEY}action_unknown`
+                  : `${KEY}action_failed`,
+              )}
+            </Alert>
+          )}
+        </SidePaneNotices>
       )}
       {run.loading && !snapshot && (
         <div

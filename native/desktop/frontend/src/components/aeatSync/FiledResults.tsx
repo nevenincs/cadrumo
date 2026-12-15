@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -8,6 +9,7 @@ import {
   type FiledMatch,
   type FiledRow,
 } from "../../shell/aeatSyncResults";
+import { SidePaneNotices } from "../panes/SidePaneNotices";
 import { useStrings, type Translate } from "../../shell/strings";
 import { OUTCOME_ICONS } from "./outcomeIcons";
 import { UnknownWarning } from "./UnknownWarning";
@@ -117,31 +119,35 @@ function RowActions({
               data-state={shown.state}
               className="flex flex-wrap items-center gap-2"
             >
-              {confirming === view.action ? (
+              {/* Its warning goes to the notices; the button stays where
+                  it is meanwhile. */}
+              {confirming === view.action && (
                 <UnknownWarning
+                  subject={`${name}: ${label}`}
                   busy={blocked || starting !== null}
                   onProceed={() => void start(view.action, true)}
                   onCancel={() => setConfirming(null)}
                 />
-              ) : (
-                <Button
-                  size="xs"
-                  variant="outline"
-                  pending={running}
-                  disabled={blocked || starting !== null}
-                  aria-label={t(
-                    "desktop.aeat_sync.results.filed.action.label",
-                    { action: label, name },
-                  )}
-                  onClick={() =>
-                    view.state === "unknown"
-                      ? setConfirming(view.action)
-                      : void start(view.action, false)
-                  }
-                >
-                  {label}
-                </Button>
               )}
+              <Button
+                size="xs"
+                variant="outline"
+                pending={running}
+                disabled={
+                  blocked || starting !== null || confirming === view.action
+                }
+                aria-label={t("desktop.aeat_sync.results.filed.action.label", {
+                  action: label,
+                  name,
+                })}
+                onClick={() =>
+                  view.state === "unknown"
+                    ? setConfirming(view.action)
+                    : void start(view.action, false)
+                }
+              >
+                {label}
+              </Button>
               {sentence && (
                 <span
                   role={shown.state === "running" ? "status" : undefined}
@@ -158,15 +164,18 @@ function RowActions({
         })}
       </ul>
       {trouble && (
-        <p role="alert" className="text-sm text-destructive">
-          {t(
-            trouble === "busy"
-              ? "desktop.aeat_sync.results.filed.action.busy"
-              : trouble === "unknown"
-                ? "desktop.aeat_sync.results.filed.action.unknown"
-                : "desktop.aeat_sync.results.retry_failed",
-          )}
-        </p>
+        <SidePaneNotices>
+          <Alert role="alert" tone="danger" icon={<Icon name="alert" />}>
+            <AlertTitle>{name}</AlertTitle>
+            {t(
+              trouble === "busy"
+                ? "desktop.aeat_sync.results.filed.action.busy"
+                : trouble === "unknown"
+                  ? "desktop.aeat_sync.results.filed.action.unknown"
+                  : "desktop.aeat_sync.results.retry_failed",
+            )}
+          </Alert>
+        </SidePaneNotices>
       )}
     </div>
   );

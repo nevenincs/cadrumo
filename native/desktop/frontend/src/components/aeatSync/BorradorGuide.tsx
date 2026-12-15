@@ -7,6 +7,7 @@ import { Icon } from "@/components/ui/icon";
 import { NativeSelect } from "@/components/ui/native-select";
 import { formatInstantDay } from "../../shared/dateFormats";
 import { aeatSyncFailure } from "../../shell/aeatSync";
+import { SidePaneNotices } from "../panes/SidePaneNotices";
 import { useStrings, type Translate } from "../../shell/strings";
 import type {
   BorradorFile,
@@ -107,27 +108,31 @@ function Outcome({
 }) {
   if (phase.kind === "unknown")
     return (
-      <Alert role="alert" tone="danger" icon={<Icon name="alert" />}>
-        <p>
-          {t("desktop.aeat_sync.results.borrador.unknown", {
-            name: phase.name,
-          })}
-        </p>
-      </Alert>
+      <SidePaneNotices>
+        <Alert role="alert" tone="danger" icon={<Icon name="alert" />}>
+          <p>
+            {t("desktop.aeat_sync.results.borrador.unknown", {
+              name: phase.name,
+            })}
+          </p>
+        </Alert>
+      </SidePaneNotices>
     );
   const { result, name } = phase;
   if (result.outcome === "refused")
     return (
-      <Alert role="alert" tone="danger" icon={<Icon name="alert" />}>
-        <div className="flex flex-col gap-1">
-          <p>{t("desktop.aeat_sync.results.borrador.failed", { name })}</p>
-          {result.reason && (
-            <p data-borrador-refusal="" className="text-foreground">
-              {result.reason}
-            </p>
-          )}
-        </div>
-      </Alert>
+      <SidePaneNotices>
+        <Alert role="alert" tone="danger" icon={<Icon name="alert" />}>
+          <div className="flex flex-col gap-1">
+            <p>{t("desktop.aeat_sync.results.borrador.failed", { name })}</p>
+            {result.reason && (
+              <p data-borrador-refusal="" className="text-foreground">
+                {result.reason}
+              </p>
+            )}
+          </div>
+        </Alert>
+      </SidePaneNotices>
     );
   if (result.outcome === "nothing_found")
     return (
@@ -332,16 +337,20 @@ export function BorradorGuide({
               </p>
             )}
             {importing && (
-              <p role="status" className="text-sm text-muted-foreground">
-                {t("desktop.aeat_sync.borrador_guide.import.importing", {
-                  name: phase.name,
-                })}
-              </p>
+              <SidePaneNotices>
+                <p role="status" className="text-sm text-muted-foreground">
+                  {t("desktop.aeat_sync.borrador_guide.import.importing", {
+                    name: phase.name,
+                  })}
+                </p>
+              </SidePaneNotices>
             )}
             {phase.kind === "pick_failed" && (
-              <Alert role="alert" tone="danger" icon={<Icon name="alert" />}>
-                {t("desktop.aeat_sync.borrador_guide.import.pick_failed")}
-              </Alert>
+              <SidePaneNotices>
+                <Alert role="alert" tone="danger" icon={<Icon name="alert" />}>
+                  {t("desktop.aeat_sync.borrador_guide.import.pick_failed")}
+                </Alert>
+              </SidePaneNotices>
             )}
             {(phase.kind === "settled" || phase.kind === "unknown") && (
               <Outcome phase={phase} locale={locale} t={t} />

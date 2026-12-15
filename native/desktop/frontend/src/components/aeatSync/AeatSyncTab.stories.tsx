@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import { aeatSyncFixture } from "@/dev/aeatSyncFixture";
+import { aeatSyncFixture, type AeatSyncMode } from "@/dev/aeatSyncFixture";
 import {
   aeatSyncPrepareFixture,
   type AeatSyncPrepareMode,
@@ -18,14 +18,19 @@ import { ProvisioningStage } from "@/dev/ProvisioningStage";
 import type { SetupShape } from "@/dev/setupFixture";
 import { useProvisioning } from "../../shell/provisioning";
 import { translator } from "../../shell/strings";
-import { AeatSyncPage } from "./AeatSyncPage";
+import { SidePaneNoticesProvider } from "../panes/SidePaneNotices";
+import { AeatSyncTab } from "./AeatSyncTab";
 
-// The whole AEAT data page over synthetic ports: the overview, "Update from
+// The AEAT sync tab of Home over synthetic ports: the overview, "Update from
 // AEAT" through the checks that block (the browser, AEAT access) or
 // straight on, the update as it goes, and its results. Nothing is read from
-// AEAT; each story names where the update ends.
+// AEAT; each story names where the update ends. The stage stands in for
+// Home's frame: the page width, and a status pane on the right that the
+// tab's notices are drawn in, so a story shows where each one lands.
 
 type Args = {
+  /** What the status read serves. */
+  status: AeatSyncMode;
   /** What the check before the update finds. */
   before: AeatSyncPrepareMode;
   /** Where the update ends. */
@@ -48,19 +53,20 @@ function Reader({ ready }: { ready: { current: boolean } }) {
 }
 
 function Screen({
+  status,
   before,
   run,
   results,
   shape,
   language,
 }: Args & { language: string }) {
-  const page = useRef<HTMLElement | null>(null);
-  const ready = useRef(false);
+  const [notices, setNotices] = useState<HTMLElement | null>(null);
+  const ready = useMemo(() => ({ current: false }), []);
   const ports = useMemo(() => {
     const running = aeatSyncRunFixture("idle", noop);
     return {
       status: aeatSyncFixture(
-        "mixed",
+        status,
         noop,
         () => running.begin(run),
         () => running.begin("whole_history_partial"),
@@ -71,7 +77,7 @@ function Screen({
         browserReady: () => ready.current,
       }),
     };
-  }, [before, run, results]);
+  }, [status, before, run, results, ready]);
   const starts = useMemo(() => [{ item: "browser", approve: true }], []);
   return (
     <ProvisioningStage
@@ -80,33 +86,48 @@ function Screen({
       starts={before === "browser_missing" ? starts : []}
     >
       <Reader ready={ready} />
-      <div className="flex h-full min-h-0 flex-col">
-        <AeatSyncPage
-          port={ports.status}
-          results={ports.results}
-          run={ports.running}
-          prepare={ports.prepare}
-          reader="synthetic"
-          language={language}
-          shown
-          page={page}
-          pane={{ controls: [], onToggleMaximize: () => {} }}
-          onOpenAccess={noop}
-          onOpenAeat={noop}
-          onOpenExternal={noop}
-          onReviewCensus={noop}
-        />
-      </div>
+      <SidePaneNoticesProvider place={notices}>
+        <div className="flex h-full min-h-0">
+          <div className="flex min-w-0 flex-1 justify-center">
+            <div className="flex min-h-0 w-full max-w-page flex-col">
+              <AeatSyncTab
+                port={ports.status}
+                results={ports.results}
+                run={ports.running}
+                prepare={ports.prepare}
+                reader="synthetic"
+                language={language}
+                shown
+                onOpenAccess={noop}
+                onOpenAeat={noop}
+                onOpenExternal={noop}
+                onReviewCensus={noop}
+              />
+            </div>
+          </div>
+          <div
+            ref={setNotices}
+            data-testid="story-notices"
+            className="flex w-80 shrink-0 flex-col gap-3 overflow-y-auto border-l bg-muted/40 p-3"
+          />
+        </div>
+      </SidePaneNoticesProvider>
     </ProvisioningStage>
   );
 }
 
 const meta: Meta<Args> = {
-  title: "AEAT data/Page",
-  args: { before: "ready", run: "done", results: "mixed", shape: "ready" },
+  title: "AEAT data/Sync tab",
+  args: {
+    status: "mixed",
+    before: "ready",
+    run: "done",
+    results: "mixed",
+    shape: "ready",
+  },
   render: (args, { globals }) => (
     <Screen
-      key={`${args.before}${args.run}${args.results}${args.shape}`}
+      key={`${args.status}${args.before}${args.run}${args.results}${args.shape}`}
       {...args}
       language={String(globals.locale ?? "en")}
     />
@@ -162,6 +183,16 @@ const wholeHistory: NonNullable<Story["play"]> = async (context) => {
 
 /** What was brought and when, with "Update from AEAT". */
 export const Overview: Story = {};
+/** Nothing was ever brought. */
+export const NeverBrought: Story = { args: { status: "never" } };
+/** The saved Borrador cannot be used: its standing and the count of what
+ * the host refused. */
+export const BorradorCaptureRefused: Story = {
+  args: { status: "capture_refused" },
+};
+/** The status cannot be read: the failure is in the notices pane and the
+ * tab's content does not move. */
+export const Unavailable: Story = { args: { status: "unavailable" } };
 /** The choice before the update: areas, then the years and modelos of filed
  * declarations, everything chosen to begin with. */
 export const Choose: Story = { play: choose };
