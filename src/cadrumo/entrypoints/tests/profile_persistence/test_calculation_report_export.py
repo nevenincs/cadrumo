@@ -186,7 +186,9 @@ def _stored_unstamped(
     unstamped = unstamped.model_copy(
         update={"calculation_revision_id": derive_calculation_revision_id_from_revision(unstamped)}
     )
-    calculation_repo.save(upsert_calculation_revision(calculation_repo.load(operation=operation), unstamped))
+    calculation_repo.save(
+        upsert_calculation_revision(calculation_repo.load(operation=operation), unstamped), operation=operation
+    )
     return calculation_repo.load(operation=operation).revisions[unstamped.calculation_revision_id]
 
 
@@ -378,7 +380,9 @@ def _filed_with_box(
     changed = changed.model_copy(
         update={"calculation_revision_id": derive_calculation_revision_id_from_revision(changed)}
     )
-    calculation_repo.save(upsert_calculation_revision(calculation_repo.load(operation=operation), changed))
+    calculation_repo.save(
+        upsert_calculation_revision(calculation_repo.load(operation=operation), changed), operation=operation
+    )
     return work_unit, calculation_repo.load(operation=operation).revisions[changed.calculation_revision_id]
 
 

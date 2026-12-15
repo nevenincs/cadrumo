@@ -159,6 +159,7 @@ def persist_blocked_review(tmp_path: Path, *, operation: PinnedAuthorityOperatio
         work_repository.save(upsert_work_unit(work_repository.load(), work_unit))
         calculation_repository.save(
             upsert_calculation_revision(calculation_repository.load(operation=operation), calculation_revision),
+            operation=operation,
         )
         verification_repository.save(upsert_verification_report(verification_repository.load(), report))
 

@@ -471,7 +471,8 @@ def test_encrypted_persistence_reloads_and_revalidates_joined_authority(
                     }
                 },
                 context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context},
-            )
+            ),
+            operation=operation,
         )
         loaded = calculation_repo.load(operation=operation).get(revision.calculation_revision_id)
         assert loaded is not None
@@ -532,7 +533,8 @@ def test_ledger_action_composition_revalidates_persisted_identity_from_profile(
                         }
                     },
                     context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context},
-                )
+                ),
+                operation=operation,
             )
             loaded = ports.calculation_repository.load(operation=operation).get(revision.calculation_revision_id)
             assert loaded is not None
@@ -569,7 +571,8 @@ def test_invoice_lifecycle_scan_reads_a_sealed_rectificativa_only_with_the_profi
                     }
                 },
                 context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context},
-            )
+            ),
+            operation=operation,
         )
 
         with open_test_profile_session(_BUCKET_ID):
@@ -652,7 +655,8 @@ def test_public_amend_service_refuses_missing_motive_before_identity_with_real_p
         filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}))
         justificante_repo.save(receipt)
         calculation_repo.save(
-            CalculationRevisionCatalogue(revisions={baseline_revision.calculation_revision_id: baseline_revision})
+            CalculationRevisionCatalogue(revisions={baseline_revision.calculation_revision_id: baseline_revision}),
+            operation=operation,
         )
 
         with pytest.raises(AmendmentM303RectificativaMotiveError), bundled_indexed_authority().operation() as operation:
@@ -904,7 +908,8 @@ def test_public_export_requires_injected_persisted_justificante_authority(
                     }
                 },
                 context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context},
-            )
+            ),
+            operation=operation,
         )
 
         with pytest.raises(ModeloExportError) as raised, bundled_indexed_authority().operation() as operation:

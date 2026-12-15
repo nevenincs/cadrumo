@@ -196,7 +196,9 @@ def seed_unverified_filing(
         filed_by="operator",
     )
     calculations = CalculationRevisionCatalogueRepository()
-    calculations.save(upsert_calculation_revision(calculations.load(operation=operation), revision))
+    calculations.save(
+        upsert_calculation_revision(calculations.load(operation=operation), revision), operation=operation
+    )
     filing_id = derive_filing_record_id(
         work_unit_id=work_unit_id,
         calculation_revision_id=revision_id,

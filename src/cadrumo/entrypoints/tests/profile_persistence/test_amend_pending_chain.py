@@ -142,7 +142,7 @@ def _seed_operation_backed_original(repos: Repos, *, operation: PinnedAuthorityO
         filed_at=T1,
         filed_by="aeat-import",
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision), operation=operation)
     record_id = derive_filing_record_id(
         work_unit_id=work_unit.work_unit_id,
         calculation_revision_id=revision_id,

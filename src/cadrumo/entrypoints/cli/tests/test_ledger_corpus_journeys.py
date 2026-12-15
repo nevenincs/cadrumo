@@ -408,6 +408,7 @@ def test_modification_refused_when_row_feeds_finalized_modelo(
                 ),
             },
         ),
+        operation=operation,
     )
 
     blockers = blocking_modelo_references(
@@ -437,7 +438,9 @@ def test_modification_refused_when_row_feeds_finalized_modelo(
     draft = CalculationRevision.model_validate(
         {**sealed.model_dump(), "state": CalculationRevisionState.BORRADOR, "verified_at": None, "verified_by": None}
     )
-    CalculationRevisionCatalogueRepository().save(CalculationRevisionCatalogue(revisions={revision_id: draft}))
+    CalculationRevisionCatalogueRepository().save(
+        CalculationRevisionCatalogue(revisions={revision_id: draft}), operation=operation
+    )
     released = invoke_corpus_cli(
         ["--format", "json", "app", "ledger", "update", tx, "--notes", "tweak"], invoke_cli=invoke_cli
     )

@@ -355,6 +355,7 @@ def seed_modelo_303_1t_clean_state(
     )
     calculation_repository.save(
         upsert_calculation_revision(calculation_repository.load(operation=operation), prior_revision),
+        operation=operation,
     )
     prior_filing_record_id = derive_filing_record_id(
         work_unit_id=work_unit.work_unit_id,

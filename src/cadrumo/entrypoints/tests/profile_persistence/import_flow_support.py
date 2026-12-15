@@ -241,7 +241,8 @@ def seed_local_filing_record(
         },
     )
     calculation_repository.save(
-        upsert_calculation_revision(calculation_repository.load(operation=operation), filed_revision)
+        upsert_calculation_revision(calculation_repository.load(operation=operation), filed_revision),
+        operation=operation,
     )
     filing_id = derive_filing_record_id(
         work_unit_id=work_unit.work_unit_id,
