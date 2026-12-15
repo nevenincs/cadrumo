@@ -583,16 +583,6 @@ class CalculationRevisionCatalogueRepository:
                 supports, or an integrity error surfaces while decrypting and
                 decoding the record.
         """
-        if operation is None:
-            selected = self._authority if isinstance(self._authority, PinnedAuthorityOperation) else None
-            if selected is None:
-                scoped = governed_facts_in_scope()
-                if isinstance(scoped, PinnedAuthorityOperation):
-                    selected = scoped
-            if selected is not None:
-                return self.load(operation=selected)
-            with bundled_indexed_authority().operation() as indexed_operation:
-                return self.load(operation=indexed_operation)
         catalogue, _revision_id = self._load_revisioned(operation=operation)
         return catalogue
 
