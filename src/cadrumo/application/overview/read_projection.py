@@ -35,6 +35,7 @@ class OverviewStatusSnapshot(BaseModel):
     unreadable_rows: NonNegativeInt | None
     filing_obligation_advisories: tuple[str, ...]
     unsupported_work_create_modelos: tuple[str, ...]
+    sede_only_irnr_modelo: str | None
 
     @classmethod
     def from_report(cls, report: OverviewStatusReport) -> Self:

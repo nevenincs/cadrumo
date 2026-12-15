@@ -817,6 +817,16 @@ class OverviewStatusReport(BaseModel):
     """Rows the current key cannot decrypt, or ``None`` when storage integrity was not checked."""
     filing_obligation_advisories: tuple[str, ...] = Field(default=())
     unsupported_work_create_modelos: tuple[str, ...] = Field(default=())
+    sede_only_irnr_modelo: str | None = None
+    """The IRNR income modelo the authority names for a non-resident profile, filed through the Sede only."""
+
+    @model_validator(mode="after")
+    def _sede_only_modelo_is_unsupported(self) -> Self:
+        if self.sede_only_irnr_modelo is not None and (
+            self.sede_only_irnr_modelo not in self.unsupported_work_create_modelos
+        ):
+            raise ValueError("a Sede-only IRNR modelo has no local work-create path")
+        return self
 
 
 __all__ = [

@@ -747,6 +747,7 @@ export type OverviewStatusSnapshot = {
   unreadable_rows: number | null;
   filing_obligation_advisories: string[];
   unsupported_work_create_modelos: string[];
+  sede_only_irnr_modelo: string | null;
 };
 
 /**
