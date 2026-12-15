@@ -290,10 +290,11 @@ def _rendered(
         layout,
         registry_snapshot=snapshot,
         draft=draft,
-        headers=filing_producer_values(producer_snapshot),
+        headers=filing_producer_values(producer_snapshot, authority=operation),
         producer_snapshot=producer_snapshot,
         prior_domiciliation_election=PriorDomiciliationElection.KEEP,
         product_software_identity=None,
+        authority=operation,
     )
     return payload, layout
 

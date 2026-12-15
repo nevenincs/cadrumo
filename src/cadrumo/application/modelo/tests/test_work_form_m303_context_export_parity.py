@@ -24,6 +24,7 @@ from ....core.prorrata_register import ProrrataEspecialTransitionKind, ProrrataR
 from ....core.result_disposition import ResultDisposition
 from ....domain.bienes_inversion.register import BienesInversionIvaRegister
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.schema_exports import ExportLayoutDefinition
 from ....domain.calculations.registry.schema_form_layouts import FormContextFieldBlock
@@ -525,7 +526,11 @@ def _producer_snapshot(
 
 
 def _decoded_export_fields(
-    snapshot: RegistrySnapshot, producer_snapshot: FilingProducerSnapshot, addressed: frozenset[tuple[str, str]]
+    snapshot: RegistrySnapshot,
+    producer_snapshot: FilingProducerSnapshot,
+    addressed: frozenset[tuple[str, str]],
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> dict[tuple[str, str], str]:
     """Render the real envelope for the addressed records and slice each addressed field back out."""
     (layout,) = snapshot.revision.export_layouts
@@ -564,8 +569,8 @@ def _decoded_export_fields(
         updated_at=_NOW,
         schema_version=f"registry:303:{snapshot.revision.id}",
     )
-    rendered = render_filing_envelope(
-        FilingEnvelopeRenderRequest(
+    with validating_governed_facts(operation):
+        request = FilingEnvelopeRenderRequest(
             registry_snapshot=narrowed_snapshot,
             layout=narrowed,
             draft=draft,
@@ -577,7 +582,7 @@ def _decoded_export_fields(
                 evidence=(AeatProductSoftwareEvidence(reference="aeat-software-registration:parity", digest="a" * 64),),
             ),
         )
-    )
+    rendered = render_filing_envelope(request, authority=operation)
     payloads = {item.record_id: item.payload for item in rendered.occurrences}
     decoded: dict[tuple[str, str], str] = {}
     for record in narrowed.records:
@@ -616,6 +621,7 @@ def test_form_identification_answers_equal_the_exported_fields(
         snapshot,
         _producer_snapshot(operation, evidence, arrivals),
         frozenset(("m303-declaration", field_id) for field_id in field_ids.values()),
+        operation=operation,
     )
     shown = _shown(form)
 
@@ -644,6 +650,7 @@ def test_every_declared_context_field_equals_its_exported_field(
         snapshot,
         _producer_snapshot(operation, evidence, arrivals),
         frozenset((block.export_record_id, block.export_field_id) for block in declared.values()),
+        operation=operation,
     )
 
     for context_id, block in declared.items():

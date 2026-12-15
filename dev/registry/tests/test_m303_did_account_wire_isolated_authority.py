@@ -45,6 +45,7 @@ from cadrumo.domain.bienes_inversion.regularizacion_parameters import (
 )
 from cadrumo.domain.calculations.export_field_kind import CasillaFieldKind
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.m303_orden_resolution import resolve_m303_regimen_simplificado_snapshot
 from cadrumo.domain.calculations.registry.m303_schema_vocabulary import (
     m303_regime_composition_simplified_scope,
@@ -614,11 +615,13 @@ def _product_software_identity() -> AeatProductSoftwareIdentity:
     )
 
 
-def _schema_provider_for_snapshot(snapshot: RegistrySnapshot) -> RegistrySchemaAccessor:
+def _schema_provider_for_snapshot(
+    snapshot: RegistrySnapshot, *, authority: PinnedAuthorityOperation
+) -> RegistrySchemaAccessor:
     """Project the test-owned validated snapshot through the real runtime accessor."""
     modelo_id = snapshot.modelo.id
     return RegistrySchemaAccessor(
-        collections={modelo_id: collection_from_snapshot(snapshot)},
+        collections={modelo_id: collection_from_snapshot(snapshot, authority=authority)},
         subviews={modelo_id: subview_from_snapshot(snapshot)},
         snapshots={modelo_id: snapshot},
         sources=snapshot.sources,
@@ -847,10 +850,11 @@ def test_isolated_m303_did_wire_uses_only_the_snapshot_selected_account(
         layout,
         registry_snapshot=registry_snapshot,
         draft=_draft(),
-        headers=filing_producer_values(snapshot),
+        headers=filing_producer_values(snapshot, authority=operation),
         producer_snapshot=snapshot,
         prior_domiciliation_election=PriorDomiciliationElection.KEEP,
         product_software_identity=_product_software_identity(),
+        authority=operation,
     )
 
     assert len(wire) == 823
@@ -873,26 +877,27 @@ def test_filing_envelope_facade_derives_ordered_bytes_from_the_canonical_resolve
         authority=operation,
     )
 
-    result = render_filing_envelope(
-        FilingEnvelopeRenderRequest(
+    with validating_governed_facts(operation):
+        request = FilingEnvelopeRenderRequest(
             registry_snapshot=registry_snapshot,
             layout=envelope_layout,
             draft=_draft(),
             producer_snapshot=producer_snapshot,
             prior_domiciliation_election=PriorDomiciliationElection.KEEP,
             product_software_identity=_product_software_identity(),
-        ),
-    )
+        )
+    result = render_filing_envelope(request, authority=operation)
 
     assert tuple((item.record_id, item.occurrence) for item in result.occurrences) == (("test-owned-m303-page-did", 1),)
     assert result.occurrences[0].payload == render_filing_layout(
         envelope_layout,
         registry_snapshot=registry_snapshot,
         draft=_draft(),
-        headers=filing_producer_values(producer_snapshot),
+        headers=filing_producer_values(producer_snapshot, authority=operation),
         producer_snapshot=producer_snapshot,
         prior_domiciliation_election=PriorDomiciliationElection.KEEP,
         product_software_identity=_product_software_identity(),
+        authority=operation,
     )
     assert result.prefix.startswith(f"<T3030{_YEAR}1T0000><AUX>".encode("ascii"))
     assert result.payload == result.prefix + result.occurrences[0].payload + result.closer
@@ -914,19 +919,19 @@ def test_export_draft_routes_m303_only_through_the_full_envelope_and_refuses_ope
         authority=operation,
     )
     product_identity = _product_software_identity()
-    provider = _schema_provider_for_snapshot(registry_snapshot)
+    provider = _schema_provider_for_snapshot(registry_snapshot, authority=operation)
     draft = _draft()
 
-    rendered = render_filing_envelope(
-        FilingEnvelopeRenderRequest(
+    with validating_governed_facts(operation):
+        request = FilingEnvelopeRenderRequest(
             registry_snapshot=registry_snapshot,
             layout=envelope_layout,
             draft=draft,
             producer_snapshot=producer_snapshot,
             prior_domiciliation_election=PriorDomiciliationElection.KEEP,
             product_software_identity=product_identity,
-        ),
-    )
+        )
+    rendered = render_filing_envelope(request, authority=operation)
     output_path = tmp_path / "modelo-303-envelope.boe"
     with bundled_indexed_authority().operation() as operation:
         receipt = export_draft(

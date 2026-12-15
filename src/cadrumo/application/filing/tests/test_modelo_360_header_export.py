@@ -195,7 +195,7 @@ def _pagina_1(snapshot: FilingProducerSnapshot, *, extra_inputs: dict[str, Model
     pagina_1 = render_record(
         record,
         draft=draft,
-        producer_values=filing_producer_values(snapshot),
+        producer_values=filing_producer_values(snapshot, authority=pinned_operation_for_tests()),
         producer_snapshot=snapshot,
         casilla_values=casilla_values,
         binding_values={},
@@ -603,7 +603,11 @@ def test_another_modelo_resolves_every_m360_key_to_nothing() -> None:
         charge_account=None,
         m303_filing_facts=None,
     )
-    m360 = {key: value for key, value in filing_producer_values(snapshot).items() if key.value.startswith("m360.")}
+    m360 = {
+        key: value
+        for key, value in filing_producer_values(snapshot, authority=pinned_operation_for_tests()).items()
+        if key.value.startswith("m360.")
+    }
 
     assert len(m360) == 70
     assert set(m360.values()) == {None}

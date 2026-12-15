@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.casilla_id import validated_casilla_id
 from ....core.filing_producer_key import FilingProducerKey
@@ -156,7 +157,7 @@ def _rendered(filing_year: int, draft: ModeloDraft) -> bytes:
     snapshot = _provider(filing_year).get_snapshot(_MODELO)
     producer_snapshot = general_ingreso_producer_snapshot(_MODELO)
     headers = {
-        **filing_producer_values(producer_snapshot),
+        **filing_producer_values(producer_snapshot, authority=pinned_operation_for_tests()),
         FilingProducerKey.IRNR_DECLARACION_TIPO: "N",
         FilingProducerKey.IRNR_DECLARANTE_FULL_NAME: "Ana Prueba",
         FilingProducerKey.IRNR_DECLARANTE_TAX_ID: "12345678Z",
@@ -169,6 +170,7 @@ def _rendered(filing_year: int, draft: ModeloDraft) -> bytes:
         producer_snapshot=producer_snapshot,
         prior_domiciliation_election=PriorDomiciliationElection.KEEP,
         product_software_identity=None,
+        authority=pinned_operation_for_tests(),
     )
 
 

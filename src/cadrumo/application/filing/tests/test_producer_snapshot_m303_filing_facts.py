@@ -203,7 +203,7 @@ def _m303_foral_snapshot(
     )
 
 
-def test_modelo_303_uses_the_canonical_iva_profile_type() -> None:
+def test_modelo_303_uses_the_canonical_iva_profile_type(operation: PinnedAuthorityOperation) -> None:
     snapshot = build_filing_producer_snapshot(
         modelo=Modelo("303"),
         taxpayer_tax_id=TAXPAYER_TAX_ID,
@@ -217,7 +217,7 @@ def test_modelo_303_uses_the_canonical_iva_profile_type() -> None:
         m303_filing_facts=m303_filing_facts(),
     )
     assert type(snapshot.model_profile) is ModeloIVAProfile
-    values = filing_producer_values(snapshot)
+    values = filing_producer_values(snapshot, authority=operation)
     assert values[FilingProducerKey.M303_EXCLUSIVELY_FORAL] == "2"
     assert values[FilingProducerKey.M303_REDEME_ENROLLED] == "2"
     assert values[FilingProducerKey.M303_ANNUAL_VOLUME_NONZERO] == "0"
@@ -244,9 +244,7 @@ def test_modelo_303_uses_the_canonical_iva_profile_type() -> None:
     ),
 )
 def test_modelo_303_hydrocarbon_entitlement_uses_the_official_period_and_yes_no_codes(
-    period_code: str,
-    entitled: bool,
-    expected: str,
+    period_code: str, entitled: bool, expected: str, operation: PinnedAuthorityOperation
 ) -> None:
     """DP30301 Nota 8/9 reserves ``0`` and maps the applicable decision to 1/2.
 
@@ -262,12 +260,12 @@ def test_modelo_303_hydrocarbon_entitlement_uses_the_official_period_and_yes_no_
     # instance keeps the proof at the producer boundary instead of requiring a
     # whole bundled-registry load unrelated to this source-stated wire rule.
     facts = M303FilingFacts.model_construct(period=Period.from_year_and_code(_YEAR, period_code))
-    lexical = m303_profile_lexicals(profile, facts.period)
+    lexical = m303_profile_lexicals(profile, facts.period, authority=operation)
 
     assert lexical.hydrocarbon_deposit_advance_payment_deduction_entitled == expected
 
 
-def test_modelo_303_annual_volume_marker_requires_explicit_evidence() -> None:
+def test_modelo_303_annual_volume_marker_requires_explicit_evidence(operation: PinnedAuthorityOperation) -> None:
     """The art. 121 marker is not silently inferred from rows or the profile."""
     facts = m303_filing_facts(annual_volume_nonzero=True)
     payload = facts.model_dump(mode="python")
@@ -288,7 +286,7 @@ def test_modelo_303_annual_volume_marker_requires_explicit_evidence() -> None:
         m303_filing_facts=facts,
     )
     # Not exempt from Modelo 390, so the affirmative answer is not printed (DP30301 Nota 3).
-    assert filing_producer_values(snapshot)[FilingProducerKey.M303_ANNUAL_VOLUME_NONZERO] == "0"
+    assert filing_producer_values(snapshot, authority=operation)[FilingProducerKey.M303_ANNUAL_VOLUME_NONZERO] == "0"
 
 
 @pytest.mark.parametrize(
@@ -305,10 +303,7 @@ def test_modelo_303_annual_volume_marker_requires_explicit_evidence() -> None:
     ),
 )
 def test_modelo_303_annual_volume_marker_prints_only_for_a_390_exempt_filer_in_the_last_period(
-    period_code: str,
-    exonerado_390: bool,
-    answer: bool,
-    expected: str,
+    period_code: str, exonerado_390: bool, answer: bool, expected: str, operation: PinnedAuthorityOperation
 ) -> None:
     """DP30301 Nota 3: "0" in every period but 12 and 4T, and there too for a filer not exempt from Modelo 390."""
     facts = m303_filing_facts(annual_volume_nonzero=answer).model_copy(
@@ -318,10 +313,12 @@ def test_modelo_303_annual_volume_marker_prints_only_for_a_390_exempt_filer_in_t
         }
     )
 
-    assert m303_filing_lexicals(facts).annual_volume_nonzero == expected
+    assert m303_filing_lexicals(facts, authority=operation).annual_volume_nonzero == expected
 
 
-def test_modelo_303_foral_territory_projects_true_without_a_constant_fallback() -> None:
+def test_modelo_303_foral_territory_projects_true_without_a_constant_fallback(
+    operation: PinnedAuthorityOperation,
+) -> None:
     snapshot = build_filing_producer_snapshot(
         modelo=Modelo("303"),
         taxpayer_tax_id=TAXPAYER_TAX_ID,
@@ -337,7 +334,7 @@ def test_modelo_303_foral_territory_projects_true_without_a_constant_fallback() 
         m303_filing_facts=m303_filing_facts(),
     )
 
-    assert filing_producer_values(snapshot)[FilingProducerKey.M303_EXCLUSIVELY_FORAL] == "1"
+    assert filing_producer_values(snapshot, authority=operation)[FilingProducerKey.M303_EXCLUSIVELY_FORAL] == "1"
 
 
 @pytest.mark.parametrize(
@@ -355,7 +352,7 @@ def test_modelo_303_foral_note_5_overrides_each_a16_to_a30_lexical_branch(
     arrival, register = _m303_prorrata_transition_arrival(transition, operation=operation)
     snapshot = _m303_foral_snapshot(prorrata_transition=arrival, prorrata_register=register)
 
-    values = filing_producer_values(snapshot)
+    values = filing_producer_values(snapshot, authority=operation)
 
     assert {
         FilingProducerKey.M303_REDEME_ENROLLED: values[FilingProducerKey.M303_REDEME_ENROLLED],
@@ -400,7 +397,9 @@ def test_modelo_303_foral_note_5_overrides_each_a16_to_a30_lexical_branch(
     }
 
 
-def test_modelo_303_foral_note_5_prints_two_in_prorrata_slots_before_final_period() -> None:
+def test_modelo_303_foral_note_5_prints_two_in_prorrata_slots_before_final_period(
+    operation: PinnedAuthorityOperation,
+) -> None:
     period = Period.from_year_and_code(_YEAR, "1T")
     snapshot = _m303_foral_snapshot(
         prorrata_transition=M303ProrrataTransitionArrival(
@@ -408,7 +407,7 @@ def test_modelo_303_foral_note_5_prints_two_in_prorrata_slots_before_final_perio
         )
     )
 
-    values = filing_producer_values(snapshot)
+    values = filing_producer_values(snapshot, authority=operation)
 
     # DP30301 Nota 5 gives a foral filer "2" in both election slots, and Nota 6 gives every filer "2" outside
     # the last period. "0" is Nota 3's code for other fields, a value these slots do not admit.
@@ -425,8 +424,7 @@ def test_modelo_303_foral_note_5_prints_two_in_prorrata_slots_before_final_perio
     ),
 )
 def test_m303_regime_composition_projects_only_the_exclusively_simplified_arm(
-    composition: M303RegimeComposition,
-    expected: str,
+    composition: M303RegimeComposition, expected: str, operation: PinnedAuthorityOperation
 ) -> None:
     snapshot = build_filing_producer_snapshot(
         modelo=Modelo("303"),
@@ -440,7 +438,10 @@ def test_m303_regime_composition_projects_only_the_exclusively_simplified_arm(
         charge_account=None,
         m303_filing_facts=m303_filing_facts(),
     )
-    assert filing_producer_values(snapshot)[FilingProducerKey.M303_REGIME_COMPOSITION_CODE] == expected
+    assert (
+        filing_producer_values(snapshot, authority=operation)[FilingProducerKey.M303_REGIME_COMPOSITION_CODE]
+        == expected
+    )
 
 
 @pytest.mark.parametrize(
@@ -451,8 +452,7 @@ def test_m303_regime_composition_projects_only_the_exclusively_simplified_arm(
     ),
 )
 def test_m303_insolvency_fact_projects_coupled_date_and_official_subtype_code(
-    subtype: M303InsolvencyFilingSubtype,
-    expected: str,
+    subtype: M303InsolvencyFilingSubtype, expected: str, operation: PinnedAuthorityOperation
 ) -> None:
     facts = m303_filing_facts().model_copy(
         update={
@@ -474,7 +474,7 @@ def test_m303_insolvency_fact_projects_coupled_date_and_official_subtype_code(
         charge_account=None,
         m303_filing_facts=facts,
     )
-    values = filing_producer_values(snapshot)
+    values = filing_producer_values(snapshot, authority=operation)
     assert values[FilingProducerKey.M303_INSOLVENCY_DECLARED] == "1"
     assert values[FilingProducerKey.M303_INSOLVENCY_JUDICIAL_ORDER_DATE] == f"1108{_YEAR}"
     assert values[FilingProducerKey.M303_INSOLVENCY_FILING_SUBTYPE] == expected
@@ -795,13 +795,15 @@ def test_m303_evidence_requires_the_modelo_390_exemption_only_in_the_last_period
         assert M303FilingInstanceEvidence.model_validate(payload).exonerado_390 is None
 
 
-def test_m303_filing_facts_without_the_exemption_question_print_zero_for_both_marks() -> None:
+def test_m303_filing_facts_without_the_exemption_question_print_zero_for_both_marks(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Outside the last period both DP30301 fields 23 and 24 carry "0", whether or not evidence was stored."""
     facts = m303_filing_facts(period_code="2T").model_copy(
         update={"exonerado_390": None, "annual_volume_nonzero": None}
     )
 
-    lexicals = m303_filing_lexicals(facts)
+    lexicals = m303_filing_lexicals(facts, authority=operation)
 
     assert (lexicals.exonerado_390_applicable, lexicals.annual_volume_nonzero) == ("0", "0")
 

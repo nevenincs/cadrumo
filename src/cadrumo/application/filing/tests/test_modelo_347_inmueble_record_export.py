@@ -137,10 +137,11 @@ def _fichero_lines(
         provider.get_subview("347").export_layouts[0],
         registry_snapshot=provider.get_snapshot("347"),
         draft=draft,
-        headers=filing_producer_values(producer_snapshot),
+        headers=filing_producer_values(producer_snapshot, authority=operation),
         producer_snapshot=producer_snapshot,
         prior_domiciliation_election=PriorDomiciliationElection.KEEP,
         product_software_identity=None,
+        authority=operation,
     )
     return payload.decode("iso-8859-1").splitlines()
 

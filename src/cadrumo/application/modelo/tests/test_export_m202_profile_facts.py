@@ -268,7 +268,7 @@ def _resolve(
         charge_account=None,
         m303_filing_facts=None,
     )
-    return filing_producer_values(snapshot)
+    return filing_producer_values(snapshot, authority=operation)
 
 
 def _rendered(

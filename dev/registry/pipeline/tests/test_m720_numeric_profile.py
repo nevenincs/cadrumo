@@ -169,7 +169,7 @@ def _assert_each_record_renders_exactly_500_positions(rendered) -> None:
         wire = render_record(
             record,
             draft=draft,
-            producer_values=filing_producer_values(producer),
+            producer_values=filing_producer_values(producer, authority=pinned_operation_for_tests()),
             producer_snapshot=producer,
             casilla_values={},
             binding_values=boundary_values,

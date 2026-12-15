@@ -375,7 +375,7 @@ def test_a_sociedad_stating_every_page_01_fact_exports_its_1p_instalment(
         layout,
         registry_snapshot=provider.get_snapshot("202"),
         draft=draft,
-        headers=filing_producer_values(snapshot),
+        headers=filing_producer_values(snapshot, authority=operation),
         producer_snapshot=snapshot,
         prior_domiciliation_election=PriorDomiciliationElection.KEEP,
         product_software_identity=None,

@@ -6,6 +6,7 @@ from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.deadlines.models import IVARegime, M303RegimeComposition, M303TaxTerritory
 
@@ -118,7 +119,7 @@ def test_presenter_is_required_and_never_derived_from_taxpayer() -> None:
     )
     assert snapshot.presenter.tax_id == PRESENTER_TAX_ID
     assert snapshot.taxpayer_tax_id == TAXPAYER_TAX_ID
-    producer_values = filing_producer_values(snapshot)
+    producer_values = filing_producer_values(snapshot, authority=pinned_operation_for_tests())
     assert producer_values[FilingProducerKey.PRESENTER_TAX_ID] == PRESENTER_TAX_ID
     assert producer_values[FilingProducerKey.TAXPAYER_TAX_ID] == TAXPAYER_TAX_ID
     with pytest.raises(ValidationError, match="frozen"):
@@ -183,7 +184,12 @@ def test_a_derived_colegio_concertado_no_is_accepted_and_emits_blank() -> None:
         m303_filing_facts=None,
     )
 
-    assert filing_producer_values(snapshot)[FilingProducerKey.M111_COLEGIO_CONCERTADO] is False
+    assert (
+        filing_producer_values(snapshot, authority=pinned_operation_for_tests())[
+            FilingProducerKey.M111_COLEGIO_CONCERTADO
+        ]
+        is False
+    )
 
 
 def test_an_attested_colegio_concertado_is_never_derived() -> None:
@@ -229,7 +235,12 @@ def test_modelo_202_uses_canonical_taxpayer_profile_without_scalarising_repeatab
         m303_filing_facts=None,
     )
     # Repeatable activities never become the declared principal CNAE.
-    assert filing_producer_values(snapshot)[FilingProducerKey.M202_CNAE_ACTIVIDAD_PRINCIPAL] is None
+    assert (
+        filing_producer_values(snapshot, authority=pinned_operation_for_tests())[
+            FilingProducerKey.M202_CNAE_ACTIVIDAD_PRINCIPAL
+        ]
+        is None
+    )
 
 
 def test_modelo_iva_profile_refuses_absent_tax_territory() -> None:
@@ -280,7 +291,7 @@ def test_disposition_selects_only_the_secure_account_with_the_matching_role() ->
     assert isinstance(refund_snapshot.model_profile, ModeloIVAProfile)
     assert _REFUND_IBAN in refund_snapshot.model_dump_json()
     assert _CHARGE_IBAN not in refund_snapshot.model_dump_json()
-    refund_values = filing_producer_values(refund_snapshot)
+    refund_values = filing_producer_values(refund_snapshot, authority=pinned_operation_for_tests())
     assert refund_values[FilingProducerKey.SELECTED_ACCOUNT_IBAN] == _REFUND_IBAN
     assert refund_values[FilingProducerKey.SELECTED_ACCOUNT_SWIFT_BIC] == ""
 
@@ -299,7 +310,7 @@ def test_disposition_selects_only_the_secure_account_with_the_matching_role() ->
     assert isinstance(charge_snapshot.selected_account, ChargeAccountSelection)
     assert _CHARGE_IBAN in charge_snapshot.model_dump_json()
     assert _REFUND_IBAN not in charge_snapshot.model_dump_json()
-    charge_values = filing_producer_values(charge_snapshot)
+    charge_values = filing_producer_values(charge_snapshot, authority=pinned_operation_for_tests())
     assert charge_values[FilingProducerKey.SELECTED_ACCOUNT_IBAN] == _CHARGE_IBAN
     assert charge_values[FilingProducerKey.SELECTED_ACCOUNT_SWIFT_BIC] is None
 
@@ -347,7 +358,7 @@ def test_modelo_200_account_fields_follow_the_selected_account_role(
         m303_filing_facts=None,
     )
 
-    values = filing_producer_values(snapshot)
+    values = filing_producer_values(snapshot, authority=pinned_operation_for_tests())
 
     assert {key: values[key] for key in expected} == expected
 
@@ -375,7 +386,7 @@ def test_modelo_200_slots_a_later_design_reshapes_resolve_only_from_their_own_fa
         m303_filing_facts=None,
     )
 
-    values = filing_producer_values(snapshot)
+    values = filing_producer_values(snapshot, authority=pinned_operation_for_tests())
 
     assert values[FilingProducerKey.M200_CUOTA_CERO] == "1"
     assert values[FilingProducerKey.M200_DATOS_DE_LA_SOCIEDAD_MATRIZ_ULTIMA_NIF_O_EQUIVALENTE] == "FR123456789"
@@ -481,7 +492,7 @@ def test_amendment_flags_are_derived_from_one_typed_kind() -> None:
         charge_account=None,
         m303_filing_facts=None,
     )
-    values = filing_producer_values(snapshot)
+    values = filing_producer_values(snapshot, authority=pinned_operation_for_tests())
     assert values[FilingProducerKey.AMENDMENT_IS_COMPLEMENTARIA] is True
     assert values[FilingProducerKey.AMENDMENT_IS_RECTIFICATIVA] is False
     assert values[FilingProducerKey.AMENDMENT_ORIGINAL_AEAT_RECEIPT] == "1234567890123"
@@ -540,7 +551,7 @@ def test_taxpayer_tax_id_is_a_distinct_producer_without_presenter_fallback() -> 
         m303_filing_facts=None,
     )
 
-    values = filing_producer_values(snapshot)
+    values = filing_producer_values(snapshot, authority=pinned_operation_for_tests())
 
     assert values[FilingProducerKey.TAXPAYER_TAX_ID] == TAXPAYER_TAX_ID
     assert values[FilingProducerKey.PRESENTER_TAX_ID] == PRESENTER_TAX_ID
