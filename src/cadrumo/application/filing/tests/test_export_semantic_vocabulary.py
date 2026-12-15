@@ -114,7 +114,11 @@ def _m303_envelope_definition() -> FilingEnvelopeDefinition:
 
 def test_filing_envelope_defining_module_exposes_one_closed_request() -> None:
     assert render_filing_envelope is export_module.render_filing_envelope
-    assert tuple(inspect.signature(render_filing_envelope).parameters) == ("request",)
+    parameters = inspect.signature(render_filing_envelope).parameters
+    assert tuple(parameters) == ("request", "authority")
+    assert parameters["request"].kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
+    assert parameters["authority"].kind is inspect.Parameter.KEYWORD_ONLY
+    assert parameters["authority"].annotation == "GovernedFactSource"
     assert set(FilingEnvelopeRenderRequest.model_fields) == {
         "registry_snapshot",
         "layout",
