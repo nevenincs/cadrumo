@@ -161,15 +161,15 @@ def _filing_snapshots_for_coordinates(
 ) -> tuple[RegistrySnapshot, ...] | RegistryDiagnosticFilingRevision:
     """Build the selected filing snapshots or retain the exact refusal class."""
     try:
-        with validating_governed_facts(
-            CandidateFactAuthority(catalogues.facts, catalogues.require_supported_filing_years())
-        ):
+        authority = CandidateFactAuthority(catalogues.facts, catalogues.require_supported_filing_years())
+        with validating_governed_facts(authority):
             snapshots = tuple(
                 build_validated_snapshot(
                     modelo,
                     catalogues,
                     filing_year=filing_year,
                     period=period,
+                    authority=authority,
                     grade=RegistryAuthorityGrade.FILING,
                 )
                 for filing_year, period in selection_coordinates

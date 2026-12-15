@@ -24,11 +24,12 @@ from .schema_input_kind import InputKind
 from .validate_cross_domain_snapshot import check_cross_domain_snapshot_routing
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import RegistrySnapshot
     from .schema_extraction import ExtractionProfileDefinition
 
 
-def _check_all_id_references(snapshot: RegistrySnapshot) -> None:
+def _check_all_id_references(snapshot: RegistrySnapshot, *, authority: GovernedFactSource) -> None:
     """Assert every typed-ID reference in the snapshot points at an existing entity.
 
     Walks all 20 typed-ID reference fields across the snapshot's revision and
@@ -65,7 +66,7 @@ def _check_all_id_references(snapshot: RegistrySnapshot) -> None:
     check_dependency_classification_refs(checker, revision)
     check_export_layout_refs(checker, revision)
     check_cross_domain_snapshot_routing(checker, snapshot)
-    check_binding_selector_shapes(checker, revision)
+    check_binding_selector_shapes(checker, revision, authority=authority)
 
     if checker.failures:
         raise RegistryValidationError(
@@ -73,13 +74,14 @@ def _check_all_id_references(snapshot: RegistrySnapshot) -> None:
         )
 
 
-def check_all_id_references(snapshot: RegistrySnapshot) -> None:
+def check_all_id_references(snapshot: RegistrySnapshot, *, authority: GovernedFactSource) -> None:
     """Run the public referential-integrity gate for a :class:`RegistrySnapshot`.
 
     Args:
         snapshot: The :class:`RegistrySnapshot` whose revision references are checked.
+        authority: The governed-fact generation the binding validators read.
     """
-    _check_all_id_references(snapshot)
+    _check_all_id_references(snapshot, authority=authority)
 
 
 def _check_completeness_manifest_refs(checker: IdReferenceChecker, revision: ModeloRevision) -> None:

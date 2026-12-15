@@ -44,6 +44,7 @@ from .schema_base import coerce_enum_member
 from .schema_exports import ExportFieldDataType
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition, ModeloRevision
 
 
@@ -427,7 +428,7 @@ _OPERATOR_CLAVE_PERIOD_ONLY_FIELDS: frozenset[str] = frozenset(
 _OPTIONAL_ONLY_INVOICE_ROW_FIELDS: frozenset[str] = frozenset[str]()
 
 
-def validate_invoice_binding(binding: BindingDefinition) -> list[str]:
+def validate_invoice_binding(binding: BindingDefinition, *, authority: GovernedFactSource) -> list[str]:
     """Validate an invoice-source binding at registry-build time.
 
     Accumulating ``list[str]`` validator: validates the selector against

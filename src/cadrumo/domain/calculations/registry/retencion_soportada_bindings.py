@@ -36,6 +36,7 @@ from .schema_base import coerce_enum_member
 from .schema_input_kind import InputKind
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .ids import BindingId
     from .schema import BindingDefinition, ModeloRevision
 
@@ -145,7 +146,7 @@ class RetencionSoportadaProvider(BaseModel):
     quantity: Annotated[RetencionSoportadaCantidad, BeforeValidator(coerce_enum_member(RetencionSoportadaCantidad))]
 
 
-def validate_retencion_soportada_binding(binding: BindingDefinition) -> list[str]:
+def validate_retencion_soportada_binding(binding: BindingDefinition, *, authority: GovernedFactSource) -> list[str]:
     """Return the build-time diagnostics for one ``retencion_soportada`` binding.
 
     The resolver adds up the drawn quantity of every record of the class, so the

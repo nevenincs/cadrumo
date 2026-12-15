@@ -15,6 +15,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from enum import Enum, auto
+from typing import TYPE_CHECKING
 
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.errors.hierarchy import InternalInvariantError
@@ -54,6 +55,9 @@ from .temporal import (
     select_revision,
 )
 from .validate_revision_identity import revision_reference_identity_failures
+
+if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
 
 
 def _catalogue_slice[RecordT](catalogue: Mapping[str, RecordT], record_ids: set[str]) -> dict[str, RecordT]:
@@ -211,6 +215,7 @@ class _SnapshotCheckContext:
     on: date | None
     grade: RegistryAuthorityGrade
     revision_directory: ModeloRevisionDirectory | None
+    authority: GovernedFactSource
     revision: ModeloRevision | None = None
     legal_ids: set[str] | None = None
     snapshot: RegistrySnapshot | None = None
@@ -302,7 +307,7 @@ def _source_windows_step(context: _SnapshotCheckContext) -> None:
 
 
 def _id_references_step(context: _SnapshotCheckContext) -> None:
-    check_all_id_references(context.assembled_snapshot())
+    check_all_id_references(context.assembled_snapshot(), authority=context.authority)
 
 
 # Every check snapshot assembly runs, in the order it runs them. A publication
@@ -342,6 +347,7 @@ def build_validated_snapshot(
     *,
     filing_year: int,
     period: str,
+    authority: GovernedFactSource,
     on: date | None = None,
     revision_id: RevisionId | None = None,
     grade: RegistryAuthorityGrade = RegistryAuthorityGrade.FILING,
@@ -386,6 +392,7 @@ def build_validated_snapshot(
         on=on,
         grade=grade,
         revision_directory=revision_directory,
+        authority=authority,
     )
     _run_snapshot_cross_checks(_SnapshotCheckStage.REQUEST, context, proof)
     revision = select_revision(
@@ -461,7 +468,7 @@ def build_validated_snapshot(
     context.snapshot = snapshot
     _run_snapshot_cross_checks(_SnapshotCheckStage.ASSEMBLED, context, proof)
     if grade is RegistryAuthorityGrade.CALCULATION:
-        return _apply_calculation_delta(snapshot, catalogues.calculation_deltas, on=on)
+        return _apply_calculation_delta(snapshot, catalogues.calculation_deltas, on=on, authority=authority)
     return snapshot
 
 
@@ -470,6 +477,7 @@ def _apply_calculation_delta(
     deltas: tuple[ProjectedCalculationDelta, ...],
     *,
     on: date | None,
+    authority: GovernedFactSource,
 ) -> RegistrySnapshot:
     """Apply one compiled amendment after every check of the underlying edition."""
     matches = tuple(
@@ -487,7 +495,7 @@ def _apply_calculation_delta(
     _require_calculation_delta_scope(snapshot, delta)
     if on is not None and any(on < item.legal.effective_from for item in delta.evidence):
         return snapshot
-    return _materialize_calculation_delta(snapshot, delta)
+    return _materialize_calculation_delta(snapshot, delta, authority=authority)
 
 
 def _require_calculation_delta_scope(snapshot: RegistrySnapshot, delta: ProjectedCalculationDelta) -> None:
@@ -529,7 +537,9 @@ def _calculation_delta_references(
     return legal, sources
 
 
-def _materialize_calculation_delta(snapshot: RegistrySnapshot, delta: ProjectedCalculationDelta) -> RegistrySnapshot:
+def _materialize_calculation_delta(
+    snapshot: RegistrySnapshot, delta: ProjectedCalculationDelta, *, authority: GovernedFactSource
+) -> RegistrySnapshot:
     revision = snapshot.revision
     base_formula = _calculation_delta_base_formula(revision, delta)
     legal, sources = _calculation_delta_references(snapshot, delta)
@@ -581,7 +591,7 @@ def _materialize_calculation_delta(snapshot: RegistrySnapshot, delta: ProjectedC
     )
     # The published base proof does not cover the calculation-only members.
     _install_cross_domain_snapshot_checks()
-    check_all_id_references(projected)
+    check_all_id_references(projected, authority=authority)
     return projected
 
 

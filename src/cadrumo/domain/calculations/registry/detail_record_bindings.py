@@ -34,6 +34,7 @@ from .schema_exports import ExportFieldDataType
 
 if TYPE_CHECKING:
     from ...foreign_assets.record_join import Modelo720Record
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition, ModeloRevision
 
 __all__ = [
@@ -214,7 +215,7 @@ def _validated_foreign_asset_selector(binding: BindingDefinition) -> ForeignAsse
     return selector
 
 
-def validate_foreign_asset_binding(binding: BindingDefinition) -> list[str]:
+def validate_foreign_asset_binding(binding: BindingDefinition, *, authority: GovernedFactSource) -> list[str]:
     """Validate a foreign-asset binding at registry-build time.
 
     Accumulating ``list[str]`` validator: validates the selector against
@@ -474,7 +475,7 @@ def _validated_atribucion_selector(binding: BindingDefinition) -> AtribucionMemb
     return selector
 
 
-def validate_atribucion_binding(binding: BindingDefinition) -> list[str]:
+def validate_atribucion_binding(binding: BindingDefinition, *, authority: GovernedFactSource) -> list[str]:
     """Validate an atribuci�n-member binding at registry-build time.
 
     Accumulating ``list[str]`` validator: validates the selector against

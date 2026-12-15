@@ -32,6 +32,7 @@ from .ledger_binding_validation import (
 )
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition, ModeloRevision
 
 _DEDUCTIBLE_AMOUNT_FACTS: frozenset[str] = frozenset({"deductible_amount_sum"})
@@ -250,7 +251,9 @@ def unsupported_ledger_renta_gastos_pago_fraccionado_observations(
     )
 
 
-def validate_ledger_renta_gastos_pago_fraccionado_aggregation_binding(binding: BindingDefinition) -> list[str]:
+def validate_ledger_renta_gastos_pago_fraccionado_aggregation_binding(
+    binding: BindingDefinition, *, authority: GovernedFactSource
+) -> list[str]:
     """Validate a ``ledger_renta_gastos_pago_fraccionado_aggregation`` binding at registry-build time.
 
     Accumulating ``list[str]`` validator over :class:`LedgerRentaGastosPagoFraccionadoProvider`;

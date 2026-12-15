@@ -18,6 +18,7 @@ from .errors import RegistryValidationError
 from .form_codes import form_role_validator
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition
 
 __all__ = [
@@ -130,7 +131,7 @@ class ProrrataRegularizacionProvider(BaseModel):
         return value
 
 
-def validate_prorrata_regularizacion_binding(binding: BindingDefinition) -> list[str]:
+def validate_prorrata_regularizacion_binding(binding: BindingDefinition, *, authority: GovernedFactSource) -> list[str]:
     """Return the build-time diagnostics for one prorrata regularisation binding.
 
     The provider model pins the source casillas, the cadence-derived source

@@ -85,6 +85,7 @@ import collections
 import sys
 from collections.abc import Mapping, Sequence
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import CandidateFactAuthority, validating_governed_facts
 from cadrumo.domain.calculations.registry.schema import ModeloDefinition
 
 from ..compiler.loader import load_shared_catalogues
@@ -123,11 +124,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     loaded, load_failures = load_corpus(discover_modelo_sources(MODELOS_ROOT))
-    oracle = DesignOracle(load_shared_catalogues(REGISTRY_ROOT).sources)
+    shared = load_shared_catalogues(REGISTRY_ROOT)
+    oracle = DesignOracle(shared.sources)
     rulings = load_rulings()
     modelo_ids, selected = _select_scope(loaded, load_failures, rulings, args.modelo)
     plans, partial_stampings = _plan_scope(selected, modelo_ids, loaded, oracle, rulings, args.modelo)
-    checks = _checks_by_modelo(plans, loaded)
+    # The registry-scope gate validates bindings against the candidate's own governed facts.
+    with validating_governed_facts(CandidateFactAuthority(shared.facts, shared.require_supported_filing_years())):
+        checks = _checks_by_modelo(plans, loaded)
 
     _print_load_failures(load_failures)
     _print_partial_stampings(partial_stampings)

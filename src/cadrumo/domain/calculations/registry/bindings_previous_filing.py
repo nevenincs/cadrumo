@@ -59,6 +59,7 @@ from .relations import RegistryFoldRequirement
 from .schema_base import filing_period_from_scope
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition, ModeloRevision
 
 
@@ -792,7 +793,7 @@ def _validate_previous_filing_invariants(binding: BindingDefinition) -> None:
         )
 
 
-def validate_previous_filing_binding(binding: BindingDefinition) -> list[str]:
+def validate_previous_filing_binding(binding: BindingDefinition, *, authority: GovernedFactSource) -> list[str]:
     """Validate a previous_filing binding at registry-build time.
 
     Accumulating ``list[str]`` validator: validates the selector shape against

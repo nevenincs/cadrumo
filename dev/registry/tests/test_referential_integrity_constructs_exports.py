@@ -9,6 +9,7 @@ import pytest
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.export_field_kind import CasillaFieldKind
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.reference_checks import check_all_id_references
 from cadrumo.domain.calculations.registry.schema import FormulaDefinition, ModeloRevision
@@ -77,10 +78,12 @@ def _catalogues_with_layout_source() -> RegistryCatalogues:
     )
 
 
-def _assert_missing_legal_ref_rejected(revision: ModeloRevision, expected_match: str) -> None:
+def _assert_missing_legal_ref_rejected(
+    revision: ModeloRevision, expected_match: str, authority: ValidatedRegistryAuthority
+) -> None:
     snapshot = build_snapshot_with_missing_legal(revision, _MISSING_LEGAL_ID)
     with pytest.raises(RegistryValidationError, match=expected_match):
-        check_all_id_references(snapshot)
+        check_all_id_references(snapshot, authority=authority)
 
 
 def test_modelo_validation_rejects_modelo_sourced_only_by_executable_parity() -> None:
@@ -110,7 +113,9 @@ def test_modelo_validation_rejects_revision_sourced_only_by_executable_parity() 
         ).validate_modelo(minimal_modelo(revision))
 
 
-def test_snapshot_integrity_rejects_dangling_legal_refs_on_revision_surfaces() -> None:
+def test_snapshot_integrity_rejects_dangling_legal_refs_on_revision_surfaces(
+    registry_authority: ValidatedRegistryAuthority,
+) -> None:
     """Missing LegalRefId values are rejected across revision-level surfaces."""
     link = ApplicationLinkDefinition(
         id="al.test2",
@@ -145,7 +150,7 @@ def test_snapshot_integrity_rejects_dangling_legal_refs_on_revision_surfaces() -
         ),
     )
     for revision, surface_match in cases:
-        _assert_missing_legal_ref_rejected(revision, rf"{surface_match}.legal_refs")
+        _assert_missing_legal_ref_rejected(revision, rf"{surface_match}.legal_refs", authority=registry_authority)
 
 
 def test_dangling_construct_casilla_ref() -> None:
@@ -162,7 +167,9 @@ def test_dangling_construct_casilla_ref() -> None:
         build_minimal_snapshot(revision)
 
 
-def test_snapshot_integrity_checks_construct_filing_schedule_ref() -> None:
+def test_snapshot_integrity_checks_construct_filing_schedule_ref(
+    registry_authority: ValidatedRegistryAuthority,
+) -> None:
     """construct.filing_schedules must point at declared filing schedules."""
 
     schedule = ModeloScheduleDefinition(
@@ -187,7 +194,7 @@ def test_snapshot_integrity_checks_construct_filing_schedule_ref() -> None:
     snapshot = snapshot.model_copy(update={"revision": patched_revision})
 
     with pytest.raises(RegistryValidationError, match=r"construct ct\.filing-schedule\.filing_schedules"):
-        check_all_id_references(snapshot)
+        check_all_id_references(snapshot, authority=registry_authority)
 
 
 def test_dangling_dependency_classification_target_construct() -> None:
@@ -302,7 +309,7 @@ def test_dangling_revision_orden_aplicabilidad_refs() -> None:
         build_minimal_snapshot(revision)
 
 
-def test_dangling_modelo_source_refs() -> None:
+def test_dangling_modelo_source_refs(registry_authority: ValidatedRegistryAuthority) -> None:
     """modelo.source_refs referencing a SourceRefId absent from snapshot.sources raises."""
     _extra = "aeat-dr-extra-v1"
     revision = minimal_revision()
@@ -317,7 +324,7 @@ def test_dangling_modelo_source_refs() -> None:
     patched_sources = {k: v for k, v in snapshot.sources.items() if k != _extra}
     snapshot = snapshot.model_copy(update={"sources": patched_sources})
     with pytest.raises(RegistryValidationError, match=r"modelo.source_refs"):
-        check_all_id_references(snapshot)
+        check_all_id_references(snapshot, authority=registry_authority)
 
 
 def test_informative_modelo_with_formula_fails_validation() -> None:

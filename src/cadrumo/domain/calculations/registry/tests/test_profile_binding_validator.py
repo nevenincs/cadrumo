@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
+from ..authority import PinnedAuthorityOperation
 from ..bindings import validate_binding_selector_shape
 from .binding_family_support import family_binding
 
@@ -21,25 +22,25 @@ _COLLECTION = {
 }
 
 
-def test_a_scalar_on_a_scalar_channel_passes() -> None:
+def test_a_scalar_on_a_scalar_channel_passes(registry_authority: PinnedAuthorityOperation) -> None:
     binding = family_binding(_SCALAR, data_type="text", channel="text", aggregation={"op": "copy"})
 
-    assert validate_binding_selector_shape(binding) == []
+    assert validate_binding_selector_shape(binding, authority=registry_authority) == []
 
 
-def test_a_repeating_collection_on_the_row_set_channel_passes() -> None:
+def test_a_repeating_collection_on_the_row_set_channel_passes(registry_authority: PinnedAuthorityOperation) -> None:
     binding = family_binding(_COLLECTION, data_type="text", channel="row_set", aggregation={"op": "rows"})
 
-    assert validate_binding_selector_shape(binding) == []
+    assert validate_binding_selector_shape(binding, authority=registry_authority) == []
 
 
-def test_a_composite_projection_on_the_text_channel_passes() -> None:
+def test_a_composite_projection_on_the_text_channel_passes(registry_authority: PinnedAuthorityOperation) -> None:
     binding = family_binding(_COMPOSITE, data_type="text", channel="text", aggregation={"op": "copy"})
 
-    assert validate_binding_selector_shape(binding) == []
+    assert validate_binding_selector_shape(binding, authority=registry_authority) == []
 
 
-def test_a_repeating_collection_on_a_scalar_channel_is_refused() -> None:
+def test_a_repeating_collection_on_a_scalar_channel_is_refused(registry_authority: PinnedAuthorityOperation) -> None:
     binding = family_binding(
         _COLLECTION,
         data_type="text",
@@ -48,14 +49,14 @@ def test_a_repeating_collection_on_a_scalar_channel_is_refused() -> None:
         binding_id="test.profile.repeating-scalar",
     )
 
-    failures = validate_binding_selector_shape(binding)
+    failures = validate_binding_selector_shape(binding, authority=registry_authority)
 
     assert len(failures) == 1
     assert "test.profile.repeating-scalar" in failures[0]
     assert "must use the row_set channel" in failures[0]
 
 
-def test_a_scalar_selector_on_the_row_set_channel_is_refused() -> None:
+def test_a_scalar_selector_on_the_row_set_channel_is_refused(registry_authority: PinnedAuthorityOperation) -> None:
     binding = family_binding(
         _SCALAR,
         data_type="text",
@@ -64,14 +65,14 @@ def test_a_scalar_selector_on_the_row_set_channel_is_refused() -> None:
         binding_id="test.profile.scalar-rows",
     )
 
-    failures = validate_binding_selector_shape(binding)
+    failures = validate_binding_selector_shape(binding, authority=registry_authority)
 
     assert len(failures) == 1
     assert "test.profile.scalar-rows" in failures[0]
     assert "requires a repeating collection" in failures[0]
 
 
-def test_a_composite_projection_on_the_boolean_channel_is_refused() -> None:
+def test_a_composite_projection_on_the_boolean_channel_is_refused(registry_authority: PinnedAuthorityOperation) -> None:
     binding = family_binding(
         _COMPOSITE,
         data_type="boolean",
@@ -80,7 +81,7 @@ def test_a_composite_projection_on_the_boolean_channel_is_refused() -> None:
         binding_id="test.profile.composite-boolean",
     )
 
-    failures = validate_binding_selector_shape(binding)
+    failures = validate_binding_selector_shape(binding, authority=registry_authority)
 
     assert len(failures) == 1
     assert "test.profile.composite-boolean" in failures[0]
@@ -103,16 +104,19 @@ _ROWS = {
 }
 
 
-def test_a_row_object_leaf_on_the_row_set_channel_passes() -> None:
+def test_a_row_object_leaf_on_the_row_set_channel_passes(registry_authority: PinnedAuthorityOperation) -> None:
     binding = family_binding(_ROWS, data_type="text", channel="row_set", aggregation={"op": "rows"})
 
-    assert validate_binding_selector_shape(binding) == []
+    assert validate_binding_selector_shape(binding, authority=registry_authority) == []
 
 
-def test_a_row_object_leaf_on_a_scalar_channel_is_refused() -> None:
+def test_a_row_object_leaf_on_a_scalar_channel_is_refused(registry_authority: PinnedAuthorityOperation) -> None:
     binding = family_binding(_ROWS, data_type="text", channel="text", aggregation={"op": "copy"})
 
-    assert any("must use the row_set channel" in failure for failure in validate_binding_selector_shape(binding))
+    assert any(
+        "must use the row_set channel" in failure
+        for failure in validate_binding_selector_shape(binding, authority=registry_authority)
+    )
 
 
 def test_a_row_object_that_does_not_repeat_is_refused_at_hydration() -> None:

@@ -585,7 +585,9 @@ def _withholding_selector(binding: BindingDefinition) -> WithholdingProvider:
     return provider_member(binding, WithholdingProvider)
 
 
-def validate_withholding_binding_selector_shape(binding: BindingDefinition) -> list[str]:
+def validate_withholding_binding_selector_shape(
+    binding: BindingDefinition, *, authority: GovernedFactSource
+) -> list[str]:
     """Validate the withholding fact/op invariants for snapshot build.
 
     The provider shape itself is the union member's own gate, already enforced

@@ -24,6 +24,7 @@ from .errors import RegistryValidationError
 from .form_codes import form_role_validator
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition
 
 __all__ = [
@@ -145,7 +146,9 @@ class IvaCompensationAnnualPartitionProvider(BaseModel):
         return value
 
 
-def validate_iva_compensation_annual_partition_binding(binding: BindingDefinition) -> list[str]:
+def validate_iva_compensation_annual_partition_binding(
+    binding: BindingDefinition, *, authority: GovernedFactSource
+) -> list[str]:
     """Return the build-time diagnostics for one annual-partition binding.
 
     The provider model pins the source casillas and periods; what remains is the

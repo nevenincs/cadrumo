@@ -240,7 +240,7 @@ class RetencionesAggregationProvider(BaseModel):
     data_type: ExportFieldDataType | None = None
 
 
-def validate_retenciones_aggregation_binding(binding: BindingDefinition) -> list[str]:
+def validate_retenciones_aggregation_binding(binding: BindingDefinition, *, authority: GovernedFactSource) -> list[str]:
     """Accumulating registry-build validator for a ``retenciones_aggregation`` binding.
 
     Validates the selector shape against :class:`RetencionesAggregationProvider`

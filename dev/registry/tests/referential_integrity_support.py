@@ -58,7 +58,10 @@ from cadrumo.domain.calculations.registry.schema_verification import (
 )
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.calculations.registry.tests.published_authority import published_supported_filing_years
-from cadrumo.domain.calculations.registry.tests.snapshot_support import build_snapshot_for_validated_modelo
+from cadrumo.domain.calculations.registry.tests.snapshot_support import (
+    build_snapshot_for_validated_modelo,
+    fixture_authority,
+)
 
 from ..compiler.validator import RegistryValidator
 from .profile_schema_support import load_user_profile_schema
@@ -148,6 +151,7 @@ def _snapshot_for_revision(
         catalogues,
         filing_year=filing_year,
         period=period,
+        authority=fixture_authority(modelo, catalogues),
         revision_id=revision.id,
         grade=RegistryAuthorityGrade.APPLICABILITY,
     )
@@ -527,8 +531,9 @@ def assert_extra_catalogue_ids_resolve(revision: ModeloRevision) -> None:
         },
     )
 
-    snapshot = snapshot_for_revision(minimal_modelo(revision), catalogues, revision)
+    modelo = minimal_modelo(revision)
+    snapshot = snapshot_for_revision(modelo, catalogues, revision)
 
     assert EXTRA_LEGAL_ID in snapshot.legal
     assert EXTRA_SOURCE_ID in snapshot.sources
-    check_all_id_references(snapshot)
+    check_all_id_references(snapshot, authority=fixture_authority(modelo, catalogues))

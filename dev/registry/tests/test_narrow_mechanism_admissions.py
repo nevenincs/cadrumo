@@ -138,7 +138,8 @@ def test_the_design_constant_admission_is_not_an_empty_filter() -> None:
     fields. Exercise the retained binding representation independently instead
     of demanding an obsolete live binding just to make a filter nonempty.
     """
-    revision = compiled_bundled_authority().modelo("720").revisions[str(open_ended_revision("720").id)]
+    authority = compiled_bundled_authority()
+    revision = authority.modelo("720").revisions[str(open_ended_revision("720").id)]
     constants = [
         field
         for layout in revision.export_layouts
@@ -151,7 +152,7 @@ def test_the_design_constant_admission_is_not_an_empty_filter() -> None:
         record="declaracion", field="modelo", offset=2, length=3, data_type=CasillaDataType.TEXT, value="720"
     )
     binding = revision.bindings[0].model_copy(update={"provider": provider})
-    assert validate_design_constant_binding(binding) == []
+    assert validate_design_constant_binding(binding, authority=authority) == []
     with pytest.raises(ValidationError, match="fill its run exactly"):
         DesignConstantProvider(
             record="declaracion", field="modelo", offset=2, length=4, data_type=CasillaDataType.TEXT, value="720"

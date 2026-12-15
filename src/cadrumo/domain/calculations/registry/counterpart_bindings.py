@@ -11,6 +11,7 @@ from .invoice_bindings import (
 )
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition
 
 
@@ -25,7 +26,7 @@ def _validated_counterpart_selector(binding: BindingDefinition) -> InvoiceProvid
     return selector
 
 
-def validate_counterpart_binding(binding: BindingDefinition) -> list[str]:
+def validate_counterpart_binding(binding: BindingDefinition, *, authority: GovernedFactSource) -> list[str]:
     """Validate a reserved counterpart-source declaration at registry build time."""
     failures = selector_against_model(binding, InvoiceProviderBase)
     if failures:

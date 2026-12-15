@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from cadrumo.tests.withholding_zero_blocks import zeroed_withholding_blocks
 
 from .....core.aggregation import BindingAggregation, BindingAggregationOp, RetencionClave
+from ..authority import PinnedAuthorityOperation
 from ..binding_value_contract import BindingDataType, BindingValueChannel, BindingValueContract
 from ..errors import RegistryValidationError
 from ..schema import BindingDefinition, ModeloRevision
@@ -392,9 +393,11 @@ def test_declarant_totals_follow_the_selector_clave_scope() -> None:
         ),
     ],
 )
-def test_malformed_grouped_fact_declarations_refuse(binding: BindingDefinition, message: str) -> None:
+def test_malformed_grouped_fact_declarations_refuse(
+    binding: BindingDefinition, message: str, registry_authority: PinnedAuthorityOperation
+) -> None:
     """The build gate and the resolver both refuse, naming the broken invariant."""
-    diagnostics = validate_withholding_binding_selector_shape(binding)
+    diagnostics = validate_withholding_binding_selector_shape(binding, authority=registry_authority)
 
     assert len(diagnostics) == 1
     assert message in diagnostics[0]
@@ -402,9 +405,11 @@ def test_malformed_grouped_fact_declarations_refuse(binding: BindingDefinition, 
         resolve_withholding_binding_values(_revision_with(binding), ())
 
 
-def test_well_formed_grouped_fact_declarations_pass_the_build_gate() -> None:
+def test_well_formed_grouped_fact_declarations_pass_the_build_gate(
+    registry_authority: PinnedAuthorityOperation,
+) -> None:
     for binding in (_record_count(), _base_total(), _retencion_total()):
-        assert validate_withholding_binding_selector_shape(binding) == []
+        assert validate_withholding_binding_selector_shape(binding, authority=registry_authority) == []
 
 
 @pytest.mark.parametrize(

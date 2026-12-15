@@ -15,6 +15,7 @@ from .....core.aggregation import (
 )
 from .....core.modelo import Modelo
 from .....domain.calculations.registry.authority import bundled_indexed_authority
+from ..authority import PinnedAuthorityOperation
 from ..binding_provider_registration import validator_for
 from ..binding_selector_utils import binding_row_set_selector
 from ..binding_value_contract import (
@@ -99,6 +100,7 @@ def test_inventory_selector_accepts_each_exact_operation_destination(
 def test_inventory_binding_validator_refuses_crossed_operation_destination_identity(
     operation: str,
     destination: str,
+    registry_authority: PinnedAuthorityOperation,
 ) -> None:
     binding = BindingDefinition.model_construct(
         id="inventory-crossed",
@@ -107,7 +109,7 @@ def test_inventory_binding_validator_refuses_crossed_operation_destination_ident
         aggregation=BindingAggregation(op=BindingAggregationOp.ROWS),
     )
 
-    failures = validate_inventory_binding(binding)
+    failures = validate_inventory_binding(binding, authority=registry_authority)
 
     assert len(failures) == 1
     assert "must target casilla" in failures[0]
@@ -156,7 +158,9 @@ def test_inventory_selector_roundtrips_without_taxpayer_activity_identity() -> N
     assert InventoryProvider.model_validate(selector.model_dump()) == selector
 
 
-def test_inventory_binding_validator_preserves_the_operation_destination_failure() -> None:
+def test_inventory_binding_validator_preserves_the_operation_destination_failure(
+    registry_authority: PinnedAuthorityOperation,
+) -> None:
     binding = BindingDefinition.model_construct(
         id="inventory-stock-increase",
         # ``model_construct`` on both levels: the binding-level validator owns
@@ -166,13 +170,13 @@ def test_inventory_binding_validator_preserves_the_operation_destination_failure
         aggregation=BindingAggregation(op=BindingAggregationOp.ROWS),
     )
 
-    failures = validate_inventory_binding(binding)
+    failures = validate_inventory_binding(binding, authority=registry_authority)
 
     assert len(failures) == 1
     assert "must target casilla '0177', not '0182'" in failures[0]
 
 
-def test_inventory_binding_validator_requires_rows_aggregation() -> None:
+def test_inventory_binding_validator_requires_rows_aggregation(registry_authority: PinnedAuthorityOperation) -> None:
     binding = BindingDefinition.model_construct(
         id="inventory-purchases",
         provider=InventoryProvider.model_validate(_selector("complete_acquisition_cost", "0181")),
@@ -180,7 +184,7 @@ def test_inventory_binding_validator_requires_rows_aggregation() -> None:
         aggregation=BindingAggregation(op=BindingAggregationOp.SUM),
     )
 
-    assert validate_inventory_binding(binding) == [
+    assert validate_inventory_binding(binding, authority=registry_authority) == [
         "binding 'inventory-purchases' inventory operation template requires aggregation op 'rows'",
     ]
 
@@ -212,7 +216,9 @@ def test_inventory_selector_is_frozen_and_has_only_the_three_unsigned_destinatio
     assert selector.model_config["frozen"] is True
 
 
-def test_enrolled_inventory_validator_reports_the_crossed_destination() -> None:
+def test_enrolled_inventory_validator_reports_the_crossed_destination(
+    registry_authority: PinnedAuthorityOperation,
+) -> None:
     """The validator the dispatch table hands the snapshot build carries the same tooth."""
     binding = BindingDefinition.model_construct(
         id="inventory-stock-decrease",
@@ -223,13 +229,13 @@ def test_enrolled_inventory_validator_reports_the_crossed_destination() -> None:
     validator = validator_for(BindingSourceKind.INVENTORY)
 
     assert validator is not None
-    failures = validator(binding)
+    failures = validator(binding, authority=registry_authority)
 
     assert len(failures) == 1
     assert "must target casilla '0182', not '0181'" in failures[0]
 
 
-def test_inventory_binding_validator_refuses_an_unknown_operation() -> None:
+def test_inventory_binding_validator_refuses_an_unknown_operation(registry_authority: PinnedAuthorityOperation) -> None:
     """An operation outside the declared vocabulary is unknown, never silently accepted."""
     binding = BindingDefinition.model_construct(
         id="inventory-invented",
@@ -238,7 +244,7 @@ def test_inventory_binding_validator_refuses_an_unknown_operation() -> None:
         aggregation=BindingAggregation(op=BindingAggregationOp.ROWS),
     )
 
-    failures = validate_inventory_binding(binding)
+    failures = validate_inventory_binding(binding, authority=registry_authority)
 
     assert len(failures) == 1
     assert "inventory-invented" in failures[0]

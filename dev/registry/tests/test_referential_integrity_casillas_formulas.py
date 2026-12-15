@@ -79,10 +79,12 @@ _MISSING_LEGAL_ID = "ley-35-2006:art-9999"
 _MISSING_SOURCE_ID = "aeat-missing-source"
 
 
-def _assert_missing_legal_ref_rejected(revision: ModeloRevision, expected_match: str) -> None:
+def _assert_missing_legal_ref_rejected(
+    revision: ModeloRevision, expected_match: str, authority: ValidatedRegistryAuthority
+) -> None:
     snapshot = build_snapshot_with_missing_legal(revision, _MISSING_LEGAL_ID)
     with pytest.raises(RegistryValidationError, match=expected_match):
-        check_all_id_references(snapshot)
+        check_all_id_references(snapshot, authority=authority)
 
 
 def test_committed_registry_passes_referential_integrity(
@@ -100,7 +102,7 @@ def test_committed_registry_passes_referential_integrity(
             except Exception as exc:
                 construction_failures.append(f"{modelo.id}/{revision.id}: {exc}")
                 continue
-            check_all_id_references(snapshot)  # must not raise
+            check_all_id_references(snapshot, authority=registry_authority)  # must not raise
             passed += 1
     assert not construction_failures, "snapshot construction failed:\n  " + "\n  ".join(construction_failures)
     assert passed > 0, "no snapshots were successfully built for the committed registry"
@@ -171,23 +173,23 @@ def test_bound_casilla_dangling_alternate_binding_fails_snapshot_integrity() -> 
         build_minimal_snapshot(revision)
 
 
-def test_dangling_casilla_legal_refs() -> None:
+def test_dangling_casilla_legal_refs(registry_authority: ValidatedRegistryAuthority) -> None:
     """casilla.legal_refs referencing a LegalRefId absent from snapshot.legal raises."""
     casilla = minimal_casilla(NUMERIC_CASILLA_01).model_copy(
         update={"legal_refs": (REFERENCE_LEGAL_ID, _MISSING_LEGAL_ID)},
     )
     revision = minimal_revision(casillas=(casilla,))
-    _assert_missing_legal_ref_rejected(revision, r"casilla 01.legal_refs")
+    _assert_missing_legal_ref_rejected(revision, r"casilla 01.legal_refs", authority=registry_authority)
 
 
-def test_dangling_casilla_source_refs() -> None:
+def test_dangling_casilla_source_refs(registry_authority: ValidatedRegistryAuthority) -> None:
     """casilla.source_refs referencing a SourceRefId absent from snapshot.sources raises."""
     _extra = "aeat-dr-extra-v1"
     casilla = minimal_casilla(NUMERIC_CASILLA_01).model_copy(update={"source_refs": (REFERENCE_SOURCE_ID, _extra)})
     revision = minimal_revision(casillas=(casilla,))
     snapshot = build_snapshot_with_missing_source(revision, _extra)
     with pytest.raises(RegistryValidationError, match=r"casilla 01.source_refs"):
-        check_all_id_references(snapshot)
+        check_all_id_references(snapshot, authority=registry_authority)
 
 
 def test_casilla_alias_and_constraints_refs_must_resolve_in_registry_validation() -> None:
@@ -289,7 +291,7 @@ def test_snapshot_carries_casilla_alias_and_constraints_refs() -> None:
     assert_extra_catalogue_ids_resolve(revision)
 
 
-def test_snapshot_integrity_checks_casilla_alias_refs() -> None:
+def test_snapshot_integrity_checks_casilla_alias_refs(registry_authority: ValidatedRegistryAuthority) -> None:
     """Snapshot integrity rejects alias refs missing from the slice catalogue."""
     alias = CasillaAlias(
         localization_key=_ALTERNATE_ALIAS_KEY,
@@ -303,10 +305,10 @@ def test_snapshot_integrity_checks_casilla_alias_refs() -> None:
     with pytest.raises(
         RegistryValidationError, match=rf"casilla 01\.alias {re.escape(_ALTERNATE_ALIAS_KEY)}\.legal_refs"
     ):
-        check_all_id_references(snapshot)
+        check_all_id_references(snapshot, authority=registry_authority)
 
 
-def test_snapshot_integrity_checks_casilla_constraints_refs() -> None:
+def test_snapshot_integrity_checks_casilla_constraints_refs(registry_authority: ValidatedRegistryAuthority) -> None:
     """Snapshot integrity rejects constraints refs missing from the slice catalogue."""
     constraints = CasillaConstraints(
         sign="non_negative",
@@ -318,7 +320,7 @@ def test_snapshot_integrity_checks_casilla_constraints_refs() -> None:
     snapshot = build_snapshot_with_missing_source(revision, _MISSING_SOURCE_ID)
 
     with pytest.raises(RegistryValidationError, match=r"casilla 01\.constraints\.source_refs"):
-        check_all_id_references(snapshot)
+        check_all_id_references(snapshot, authority=registry_authority)
 
 
 def test_dangling_formula_target() -> None:
@@ -335,7 +337,7 @@ def test_dangling_formula_target() -> None:
         build_minimal_snapshot(revision)
 
 
-def test_dangling_formula_legal_refs() -> None:
+def test_dangling_formula_legal_refs(registry_authority: ValidatedRegistryAuthority) -> None:
     """formula.legal_refs referencing a LegalRefId absent from snapshot.legal raises."""
     casilla = minimal_casilla(NUMERIC_CASILLA_01)
     formula = FormulaDefinition(
@@ -347,10 +349,10 @@ def test_dangling_formula_legal_refs() -> None:
     )
     casilla_computed = casilla.model_copy(update={"input_kind": InputKind.COMPUTED, "formula": "test.formula"})
     revision = minimal_revision(casillas=(casilla_computed,), formulas=(formula,))
-    _assert_missing_legal_ref_rejected(revision, r"formula test.formula.legal_refs")
+    _assert_missing_legal_ref_rejected(revision, r"formula test.formula.legal_refs", authority=registry_authority)
 
 
-def test_dangling_parameter_source_refs() -> None:
+def test_dangling_parameter_source_refs(registry_authority: ValidatedRegistryAuthority) -> None:
     """parameter.source_refs referencing a SourceRefId absent from snapshot.sources raises."""
     _extra = "aeat-dr-param-v1"
     parameter = ParameterDefinition(
@@ -368,10 +370,10 @@ def test_dangling_parameter_source_refs() -> None:
     revision = minimal_revision(parameters=(parameter,))
     snapshot = build_snapshot_with_missing_source(revision, _extra)
     with pytest.raises(RegistryValidationError, match=r"parameter test.param.source_refs"):
-        check_all_id_references(snapshot)
+        check_all_id_references(snapshot, authority=registry_authority)
 
 
-def test_dangling_binding_source_refs() -> None:
+def test_dangling_binding_source_refs(registry_authority: ValidatedRegistryAuthority) -> None:
     """binding.source_refs referencing a SourceRefId absent from snapshot.sources raises."""
     _extra = "aeat-dr-binding-v1"
     binding = BindingDefinition(
@@ -388,7 +390,7 @@ def test_dangling_binding_source_refs() -> None:
     revision = minimal_revision(bindings=(binding,))
     snapshot = build_snapshot_with_missing_source(revision, _extra)
     with pytest.raises(RegistryValidationError, match=r"binding test.binding.source_refs"):
-        check_all_id_references(snapshot)
+        check_all_id_references(snapshot, authority=registry_authority)
 
 
 def test_dangling_extraction_profile_target_casilla() -> None:
@@ -480,7 +482,7 @@ def test_text_casilla_with_named_label_strategy_passes_gate() -> None:
     assert snapshot is not None
 
 
-def test_dangling_cross_reference_legal_refs() -> None:
+def test_dangling_cross_reference_legal_refs(registry_authority: ValidatedRegistryAuthority) -> None:
     """cross_reference.legal_refs referencing a LegalRefId absent from snapshot.legal raises."""
     cross_ref = LiveCrossReferenceDecision(
         id="test.cross-ref",
@@ -497,7 +499,9 @@ def test_dangling_cross_reference_legal_refs() -> None:
         source_refs=(REFERENCE_SOURCE_ID,),
     )
     revision = minimal_revision(live_cross_references=(cross_ref,))
-    _assert_missing_legal_ref_rejected(revision, r"cross_reference test.cross-ref.legal_refs")
+    _assert_missing_legal_ref_rejected(
+        revision, r"cross_reference test.cross-ref.legal_refs", authority=registry_authority
+    )
 
 
 def test_cross_reference_applicability_predicate_refs_must_resolve_in_registry_validation() -> None:
@@ -566,7 +570,9 @@ def test_snapshot_carries_cross_reference_applicability_predicate_refs() -> None
     assert_extra_catalogue_ids_resolve(revision)
 
 
-def test_snapshot_integrity_checks_cross_reference_applicability_predicate_refs() -> None:
+def test_snapshot_integrity_checks_cross_reference_applicability_predicate_refs(
+    registry_authority: ValidatedRegistryAuthority,
+) -> None:
     """Snapshot integrity rejects cross-reference predicate refs missing from the slice catalogue."""
     predicate = ProfilePredicateDefinition(
         field="iva.roi_enrolled",
@@ -596,10 +602,10 @@ def test_snapshot_integrity_checks_cross_reference_applicability_predicate_refs(
         RegistryValidationError,
         match=r"cross_reference test\.cross-ref\.applicability_predicates\.iva\.roi_enrolled\.legal_refs",
     ):
-        check_all_id_references(snapshot)
+        check_all_id_references(snapshot, authority=registry_authority)
 
 
-def test_dangling_workbook_parity_workbook_source() -> None:
+def test_dangling_workbook_parity_workbook_source(registry_authority: ValidatedRegistryAuthority) -> None:
     """workbook_parity_ref.workbook_source referencing a SourceRefId absent from snapshot.sources raises.
 
     The workbook_source must be in source_refs (enforced by the schema model validator),
@@ -611,7 +617,7 @@ def test_dangling_workbook_parity_workbook_source() -> None:
     revision = minimal_revision(extra_workbook_ref=workbook)
     snapshot = build_snapshot_with_missing_source(revision, _extra_source)
     with pytest.raises(RegistryValidationError, match=r"workbook_parity_ref wp.test.workbook_source"):
-        check_all_id_references(snapshot)
+        check_all_id_references(snapshot, authority=registry_authority)
 
 
 def test_dangling_verification_expectation_computed_casillas() -> None:
@@ -655,7 +661,7 @@ def test_verification_predicate_refs_must_resolve_in_registry_validation() -> No
     ), f"verification predicate legal_refs must be checked against the legal catalogue; got: {failures}"
 
 
-def test_snapshot_carries_verification_predicate_legal_refs() -> None:
+def test_snapshot_carries_verification_predicate_legal_refs(registry_authority: ValidatedRegistryAuthority) -> None:
     """Slice snapshots retain verification-predicate legal evidence."""
     predicate = VerificationPredicateDefinition(
         id="any-nonzero:test.predicate",
@@ -676,10 +682,12 @@ def test_snapshot_carries_verification_predicate_legal_refs() -> None:
     snapshot = snapshot_for_revision(minimal_modelo(revision), catalogues, revision)
 
     assert EXTRA_LEGAL_ID in snapshot.legal
-    check_all_id_references(snapshot)
+    check_all_id_references(snapshot, authority=registry_authority)
 
 
-def test_snapshot_integrity_checks_verification_predicate_legal_refs() -> None:
+def test_snapshot_integrity_checks_verification_predicate_legal_refs(
+    registry_authority: ValidatedRegistryAuthority,
+) -> None:
     """Snapshot integrity rejects verification-predicate legal refs missing from the slice catalogue."""
     predicate = VerificationPredicateDefinition(
         id="any-nonzero:test.predicate",
@@ -691,10 +699,12 @@ def test_snapshot_integrity_checks_verification_predicate_legal_refs() -> None:
     snapshot = build_snapshot_with_missing_legal(revision, _MISSING_LEGAL_ID)
 
     with pytest.raises(RegistryValidationError, match=r"verification_predicate test\.predicate\.legal_refs"):
-        check_all_id_references(snapshot)
+        check_all_id_references(snapshot, authority=registry_authority)
 
 
-def test_snapshot_integrity_rejects_legal_ref_without_legal_authority() -> None:
+def test_snapshot_integrity_rejects_legal_ref_without_legal_authority(
+    registry_authority: ValidatedRegistryAuthority,
+) -> None:
     revision = minimal_revision()
     snapshot = build_minimal_snapshot(revision)
     legal = dict(snapshot.legal)
@@ -704,4 +714,4 @@ def test_snapshot_integrity_rejects_legal_ref_without_legal_authority() -> None:
     mutated_snapshot = snapshot.model_copy(update={"legal": legal})
 
     with pytest.raises(RegistryValidationError, match=r"revision\.legal_refs legal ref .* is not legal authority"):
-        check_all_id_references(mutated_snapshot)
+        check_all_id_references(mutated_snapshot, authority=registry_authority)

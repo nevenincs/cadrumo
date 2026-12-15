@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING
 from .reference_checker import IdReferenceChecker
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import ModeloRevision
 
 
@@ -113,7 +114,9 @@ def check_export_layout_refs(checker: IdReferenceChecker, revision: ModeloRevisi
                 checker.chk_legal_source_refs(efp, field.legal_refs, field.source_refs)
 
 
-def check_binding_selector_shapes(checker: IdReferenceChecker, revision: ModeloRevision) -> None:
+def check_binding_selector_shapes(
+    checker: IdReferenceChecker, revision: ModeloRevision, *, authority: GovernedFactSource
+) -> None:
     """Validate each binding's provider against its family's build-time invariants.
 
     Args:
@@ -122,8 +125,12 @@ def check_binding_selector_shapes(checker: IdReferenceChecker, revision: ModeloR
         revision: The
             :class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision` whose
             binding selectors are validated.
+        authority: The governed-fact generation the snapshot build validates
+            against, handed to every family validator.
     """
     from .bindings import validate_binding_selector_shape
 
     for binding in revision.bindings:
-        checker.failures.extend(f"{checker.prefix}: {fail}" for fail in validate_binding_selector_shape(binding))
+        checker.failures.extend(
+            f"{checker.prefix}: {fail}" for fail in validate_binding_selector_shape(binding, authority=authority)
+        )

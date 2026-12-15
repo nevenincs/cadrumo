@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from ..authority import PinnedAuthorityOperation
 from ..bindings import validate_binding_selector_shape
 from ..iva_compensation_annual_partition_bindings import (
     M303_COMPENSATION_APLICADA_CASILLA,
@@ -54,15 +55,15 @@ _PROVIDERS = {
 
 
 @pytest.mark.parametrize("kind", sorted(_PROVIDERS))
-def test_a_plain_money_output_passes(kind: str) -> None:
-    assert validate_binding_selector_shape(family_binding(_PROVIDERS[kind])) == []
+def test_a_plain_money_output_passes(kind: str, registry_authority: PinnedAuthorityOperation) -> None:
+    assert validate_binding_selector_shape(family_binding(_PROVIDERS[kind]), authority=registry_authority) == []
 
 
 @pytest.mark.parametrize("kind", sorted(_PROVIDERS))
-def test_a_decimal_value_is_refused(kind: str) -> None:
+def test_a_decimal_value_is_refused(kind: str, registry_authority: PinnedAuthorityOperation) -> None:
     binding = family_binding(_PROVIDERS[kind], data_type="decimal", binding_id=f"test.{kind}.decimal")
 
-    failures = validate_binding_selector_shape(binding)
+    failures = validate_binding_selector_shape(binding, authority=registry_authority)
 
     assert len(failures) == 1
     assert f"test.{kind}.decimal" in failures[0]
@@ -70,10 +71,10 @@ def test_a_decimal_value_is_refused(kind: str) -> None:
 
 
 @pytest.mark.parametrize("kind", sorted(_PROVIDERS))
-def test_an_authored_aggregation_is_refused(kind: str) -> None:
+def test_an_authored_aggregation_is_refused(kind: str, registry_authority: PinnedAuthorityOperation) -> None:
     binding = family_binding(_PROVIDERS[kind], aggregation={"op": "sum"}, binding_id=f"test.{kind}.aggregation")
 
-    failures = validate_binding_selector_shape(binding)
+    failures = validate_binding_selector_shape(binding, authority=registry_authority)
 
     assert len(failures) == 1
     assert f"test.{kind}.aggregation" in failures[0]
@@ -81,7 +82,7 @@ def test_an_authored_aggregation_is_refused(kind: str) -> None:
 
 
 @pytest.mark.parametrize("kind", sorted(_PROVIDERS))
-def test_both_defects_are_reported_together(kind: str) -> None:
+def test_both_defects_are_reported_together(kind: str, registry_authority: PinnedAuthorityOperation) -> None:
     binding = family_binding(_PROVIDERS[kind], data_type="decimal", aggregation={"op": "sum"})
 
-    assert len(validate_binding_selector_shape(binding)) == 2
+    assert len(validate_binding_selector_shape(binding, authority=registry_authority)) == 2

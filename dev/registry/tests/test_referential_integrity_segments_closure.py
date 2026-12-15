@@ -6,6 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from cadrumo.core.toml import freeze_toml
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.governed_fact_scope import CandidateFactAuthority, validating_governed_facts
 from cadrumo.domain.calculations.registry.record_design_coverage import calculation_closure_casilla_ids
@@ -648,7 +649,7 @@ def test_snapshot_carries_manifest_and_continuity_refs() -> None:
     assert_extra_catalogue_ids_resolve(revision)
 
 
-def test_snapshot_integrity_checks_completeness_manifest_refs() -> None:
+def test_snapshot_integrity_checks_completeness_manifest_refs(registry_authority: ValidatedRegistryAuthority) -> None:
     """Snapshot integrity rejects manifest refs missing from the slice catalogue."""
     cases = (
         (
@@ -674,10 +675,12 @@ def test_snapshot_integrity_checks_completeness_manifest_refs() -> None:
         snapshot = snapshot_builder(revision, missing_ref)
 
         with pytest.raises(RegistryValidationError, match=match):
-            check_all_id_references(snapshot)
+            check_all_id_references(snapshot, authority=registry_authority)
 
 
-def test_snapshot_integrity_checks_casilla_continuidad_evolution_refs() -> None:
+def test_snapshot_integrity_checks_casilla_continuidad_evolution_refs(
+    registry_authority: ValidatedRegistryAuthority,
+) -> None:
     """Snapshot integrity rejects continuity-evolution refs missing from the slice catalogue."""
     evolution = CasillaContinuidadEvolutionDefinition(
         id="test-continuidad-2024-2025",
@@ -694,7 +697,7 @@ def test_snapshot_integrity_checks_casilla_continuidad_evolution_refs() -> None:
     snapshot = build_snapshot_with_missing_legal(revision, _MISSING_LEGAL_ID)
 
     with pytest.raises(RegistryValidationError, match=r"casilla_continuidad_evolution test-continuidad-2024-2025"):
-        check_all_id_references(snapshot)
+        check_all_id_references(snapshot, authority=registry_authority)
 
 
 def test_filing_modelo_with_formula_passes_invariant() -> None:

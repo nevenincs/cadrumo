@@ -16,7 +16,9 @@ from pydantic import BaseModel
 from .....core.aggregation import BindingAggregation, BindingAggregationOp, BindingSourceKind
 from .....core.casilla_id import validated_casilla_id
 from .....domain.calculations.registry.authority import bundled_indexed_authority
+from ..authority import PinnedAuthorityOperation
 from ..errors import RegistryValidationError
+from ..governed_fact_scope import GovernedFactSource
 from ..irnr_ledger_bindings import (
     LedgerIrnrIncomeProvider,
     validate_ledger_irnr_income_aggregation_binding,
@@ -57,8 +59,19 @@ _IRNR_SELECTOR: Mapping[str, object] = {
     "source_jurisdictions": ("ES",),
 }
 
-_FAMILY_CASES: tuple[tuple[Mapping[str, object], Callable[[BindingDefinition], None]], ...] = (
-    (_IRNR_SELECTOR, validate_ledger_irnr_income_aggregation_binding_definition),
+type _FamilyValidator = Callable[[BindingDefinition, GovernedFactSource], None]
+
+
+def _reads_no_governed_fact(validate: Callable[[BindingDefinition], None]) -> _FamilyValidator:
+    return lambda binding, _authority: validate(binding)
+
+
+def _validate_renta_income(binding: BindingDefinition, authority: GovernedFactSource) -> None:
+    validate_ledger_renta_income_aggregation_binding_definition(binding, authority=authority)
+
+
+_FAMILY_CASES: tuple[tuple[Mapping[str, object], _FamilyValidator], ...] = (
+    (_IRNR_SELECTOR, _reads_no_governed_fact(validate_ledger_irnr_income_aggregation_binding_definition)),
     (
         {
             "kind": "ledger_impatriado_income_aggregation",
@@ -66,7 +79,7 @@ _FAMILY_CASES: tuple[tuple[Mapping[str, object], Callable[[BindingDefinition], N
             "target_casilla_id": "impatriado.base-liquidable-general",
             "fact": "ingresos_integros_sum",
         },
-        validate_ledger_impatriado_income_aggregation_binding_definition,
+        _reads_no_governed_fact(validate_ledger_impatriado_income_aggregation_binding_definition),
     ),
     (
         {
@@ -75,15 +88,15 @@ _FAMILY_CASES: tuple[tuple[Mapping[str, object], Callable[[BindingDefinition], N
             "target_casilla_id": "01",
             "fact": "cash_received_sum",
         },
-        validate_ledger_renta_income_aggregation_binding_definition,
+        _validate_renta_income,
     ),
     (
         {"kind": "ledger_renta_gastos_estimacion_directa_aggregation", "modelo": "100", "target_casilla_id": "0183"},
-        validate_ledger_renta_gastos_estimacion_directa_aggregation_binding_definition,
+        _reads_no_governed_fact(validate_ledger_renta_gastos_estimacion_directa_aggregation_binding_definition),
     ),
     (
         {"kind": "ledger_renta_gastos_pago_fraccionado_aggregation", "modelo": "130", "target_casilla_id": "02"},
-        validate_ledger_renta_gastos_pago_fraccionado_aggregation_binding_definition,
+        _reads_no_governed_fact(validate_ledger_renta_gastos_pago_fraccionado_aggregation_binding_definition),
     ),
 )
 _FAMILY_IDS = tuple(str(selector["kind"]) for selector, _ in _FAMILY_CASES)
@@ -108,27 +121,33 @@ def _binding(selector: Mapping[str, object], op: BindingAggregationOp | None) ->
 @pytest.mark.parametrize("op", [BindingAggregationOp.SUM, None], ids=["declared-sum", "defaulted-sum"])
 def test_every_ledger_family_admits_a_sum_declaration(
     selector: Mapping[str, object],
-    validate: Callable[[BindingDefinition], None],
+    validate: _FamilyValidator,
     op: BindingAggregationOp | None,
+    registry_authority: PinnedAuthorityOperation,
 ) -> None:
-    validate(_binding(selector, op))
+    validate(_binding(selector, op), registry_authority)
 
 
 @pytest.mark.parametrize(("selector", "validate"), _FAMILY_CASES, ids=_FAMILY_IDS)
 @pytest.mark.parametrize("op", _NON_SUM_OPS, ids=[op.value for op in _NON_SUM_OPS])
 def test_every_ledger_family_refuses_an_operator_its_resolver_cannot_evaluate(
     selector: Mapping[str, object],
-    validate: Callable[[BindingDefinition], None],
+    validate: _FamilyValidator,
     op: BindingAggregationOp,
+    registry_authority: PinnedAuthorityOperation,
 ) -> None:
     binding = _binding(selector, op)
 
     with pytest.raises(RegistryValidationError, match=rf"supports only aggregation op 'sum', got '{op.value}'"):
-        validate(binding)
+        validate(binding, registry_authority)
 
 
-def test_build_diagnostics_report_a_refused_operator_against_its_binding() -> None:
-    diagnostics = validate_ledger_irnr_income_aggregation_binding(_binding(_IRNR_SELECTOR, BindingAggregationOp.COPY))
+def test_build_diagnostics_report_a_refused_operator_against_its_binding(
+    registry_authority: PinnedAuthorityOperation,
+) -> None:
+    diagnostics = validate_ledger_irnr_income_aggregation_binding(
+        _binding(_IRNR_SELECTOR, BindingAggregationOp.COPY), authority=registry_authority
+    )
 
     assert len(diagnostics) == 1
     assert "'ledger-validation-probe'" in diagnostics[0]

@@ -21,6 +21,7 @@ from .errors import RegistryValidationError
 from .schema_exports import ExportFieldDataType
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition
 
 __all__ = [
@@ -90,7 +91,9 @@ class Withholding296Provider(BaseModel):
     data_type: ExportFieldDataType | None = None
 
 
-def validate_withholding296_binding_selector_shape(binding: BindingDefinition) -> list[str]:
+def validate_withholding296_binding_selector_shape(
+    binding: BindingDefinition, *, authority: GovernedFactSource
+) -> list[str]:
     """Validate a ``withholding296`` binding's selector shape and fact/aggregation invariants."""
     selector = provider_member(binding, Withholding296Provider)
     try:

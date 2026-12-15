@@ -44,6 +44,7 @@ from .errors import RegistryValidationError
 from .manual_input_selector import ManualInputDataType
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition
 
 __all__ = [
@@ -92,7 +93,7 @@ class DesignConstantProvider(BaseModel):
         return self
 
 
-def validate_design_constant_binding(binding: BindingDefinition) -> list[str]:
+def validate_design_constant_binding(binding: BindingDefinition, *, authority: GovernedFactSource) -> list[str]:
     """Return every build-time diagnostic for a ``design_constant`` binding.
 
     Accumulating and never raising, per the one-validator-per-family contract:
