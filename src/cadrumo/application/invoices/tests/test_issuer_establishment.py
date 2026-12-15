@@ -8,7 +8,6 @@ invoice, not of the document itself.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -16,6 +15,7 @@ from typing import Any
 
 import pytest
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.invoice_legal_classification import require_invoice_class
 from cadrumo.domain.contribuyente.renta_codes import FiscalResidency
 from cadrumo.domain.deadlines.models import IVARegime
@@ -50,7 +50,7 @@ def _line(authority: GovernedFactSource) -> InvoiceLine:
     )
 
 
-def _invoice(authority: GovernedFactSource**overrides: Any) -> Invoice:
+def _invoice(authority: GovernedFactSource, **overrides: Any) -> Invoice:
     payload: dict[str, Any] = {
         "kind": InvoiceKind.ISSUED,
         "invoice_class": require_invoice_class("SIMPLIFICADA", authority=authority),
@@ -110,7 +110,11 @@ def test_a_domestic_ticket_from_a_non_resident_issuer_does_not_trigger_case_3(op
 
 def test_an_ordinaria_is_not_evaluated_under_case_3(operation: GovernedFactSource) -> None:
     """Ordinaria/rectificativa already require the tax id unconditionally; this predicate is simplificada-only."""
-    invoice = _invoice(invoice_class=require_invoice_class("ORDINARIA", authority=operation), counterparty_tax_id="B00015016", authority=operation)
+    invoice = _invoice(
+        invoice_class=require_invoice_class("ORDINARIA", authority=operation),
+        counterparty_tax_id="B00015016",
+        authority=operation,
+    )
     profile = _profile(fiscal_residency=FiscalResidency.from_registry("resident_irpf"))
 
     assert simplificada_requires_tax_id_for_domestic_issuer(invoice, profile) is False
