@@ -174,7 +174,7 @@ def _row_observation(
         iva_rate=row.iva_rate,
         invoice_kind=InvoiceKind.ISSUED,
         on_date=priced_on,
-        authority=operation,
+        operation=operation,
     )
     if classification.rate_kind is None:
         return IssuedRectificationDeclarationRefusal.ROW_UNDECLARABLE

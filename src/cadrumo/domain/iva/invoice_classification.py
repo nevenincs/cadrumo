@@ -65,7 +65,7 @@ from .prorrata import InputClassification
 from .schema import InvoiceKind, IvaCategory, IvaLedgerObservationRole, IvaRateKind
 
 if TYPE_CHECKING:
-    from ..calculations.registry.governed_fact_scope import GovernedFactSource
+    from ..calculations.registry.authority import PinnedAuthorityOperation
     from ..calculations.registry.ledger_iva_bindings import IvaLedgerObservation
     from ..invoices.enums import IvaRate
 else:
@@ -82,12 +82,12 @@ def _invoice_validation_error(message: str) -> Exception:
 def _scoped_rate_categories(
     on_date: date,
     *,
-    authority: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> Mapping[IvaRateKind, IvaCategory]:
-    """Project the dated rate-tier to domestic-category table from the leased authority."""
+    """Project the dated rate-tier to domestic-category table from the pinned operation's authority."""
     from .classification import resolve_iva_classification_inputs
 
-    return resolve_iva_classification_inputs(effective_date=on_date, operation=authority).rate_categories
+    return resolve_iva_classification_inputs(effective_date=on_date, operation=operation).rate_categories
 
 
 class IvaInvoiceClassification(BaseModel):
@@ -144,7 +144,7 @@ def classify_invoice_line_for_iva(
     iva_rate: IvaRate,
     invoice_kind: InvoiceKind,
     on_date: date,
-    authority: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> IvaInvoiceClassification:
     """Build a classification record for the standard domestic-IVA case.
 
@@ -181,7 +181,7 @@ def classify_invoice_line_for_iva(
             received (purchase).
         on_date: Date selecting the registry rate-tier table: the operation's
             devengo date.
-        authority: The operation's governed-fact source resolving the rate, category and flow vocabularies.
+        operation: The pinned operation resolving the rate, category and flow vocabularies.
 
     Returns:
         A frozen :class:`IvaInvoiceClassification` with the derived
@@ -193,7 +193,7 @@ def classify_invoice_line_for_iva(
     """
     from ..invoices.enums import iva_rate_kind
 
-    rate_kind = iva_rate_kind(iva_rate, on_date, authority=authority)
+    rate_kind = iva_rate_kind(iva_rate, on_date, authority=operation)
     if rate_kind is None:
         raise _invoice_validation_error(
             "classify_invoice_line_for_iva does not handle an out-of-scope IVA slot — "
@@ -203,14 +203,14 @@ def classify_invoice_line_for_iva(
 
     # One canonical rate-kind to domestic-category table, composed with the
     # public rate-kind accessor.
-    category = domestic_categories_by_rate_kind(_scoped_rate_categories(on_date, authority=authority))[rate_kind]
-    flow_direction = flow_direction_for_invoice_kind(invoice_kind, effective_date=on_date, authority=authority)
-    with validating_governed_facts(authority):
+    category = domestic_categories_by_rate_kind(_scoped_rate_categories(on_date, operation=operation))[rate_kind]
+    flow_direction = flow_direction_for_invoice_kind(invoice_kind, effective_date=on_date, authority=operation)
+    with validating_governed_facts(operation):
         return IvaInvoiceClassification(
             category=category,
             rate_kind=rate_kind,
             flow_direction=flow_direction,
-            settlement_sides=settlement_sides_for_flow(flow_direction, effective_date=on_date, authority=authority),
+            settlement_sides=settlement_sides_for_flow(flow_direction, effective_date=on_date, authority=operation),
             effective_date=on_date,
         )
 
@@ -221,7 +221,7 @@ def invoice_line_to_iva_observation(
     issued_at: date,
     invoice_kind: InvoiceKind,
     iva_rate: IvaRate,
-    authority: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
     base_amount: Decimal,
     iva_amount: Decimal,
     deduction_fact_kind: IvaDeductionFactKind | None,
@@ -256,7 +256,7 @@ def invoice_line_to_iva_observation(
         invoice_kind: Whether the invoice was issued or received.
         iva_rate: Registry-governed IvaRate slot for the line. An out-of-scope
             slot raises (the substrate-NULL category needs explicit construction).
-        authority: The operation's governed-fact source resolving the classification and applied rate.
+        operation: The pinned operation resolving the classification and applied rate.
         base_amount: Taxable base in EUR.
         iva_amount: IVA amount in EUR.
         deduction_fact_kind: Exact statutory deduction family for a received
@@ -299,11 +299,11 @@ def invoice_line_to_iva_observation(
         iva_rate=iva_rate,
         invoice_kind=invoice_kind,
         on_date=issued_at,
-        authority=authority,
+        operation=operation,
     )
     if classification.rate_kind is None:
         raise _invoice_validation_error("standard IVA invoice observations require a rate_kind")
-    with validating_governed_facts(authority):
+    with validating_governed_facts(operation):
         return IvaLedgerObservation(
             ledger_id=invoice_id,
             transaction_date=issued_at,
@@ -324,7 +324,7 @@ def invoice_line_to_iva_observation(
             # slot's own authority record and confirms it was in force on issued_at
             # rather than consulting the tier default. Withholding the rate would drop
             # the line out of its rate-specific return bucket.
-            applied_rate=iva_rate_percentage(iva_rate, issued_at, authority=authority),
+            applied_rate=iva_rate_percentage(iva_rate, issued_at, authority=operation),
             observation_role=IvaLedgerObservationRole.SETTLEMENT,
         )
 

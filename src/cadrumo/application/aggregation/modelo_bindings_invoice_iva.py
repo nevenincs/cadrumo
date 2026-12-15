@@ -454,7 +454,7 @@ def _declared_category_line_observation(
         iva_rate=line.iva_rate,
         invoice_kind=invoice.kind,
         on_date=devengo_date,
-        authority=operation,
+        operation=operation,
     )
     if classification.rate_kind is None:
         return None
@@ -573,7 +573,7 @@ def _standard_invoice_line_iva_observation(
         issued_at=devengo_date,
         invoice_kind=invoice.kind,
         iva_rate=line.iva_rate,
-        authority=operation,
+        operation=operation,
         base_amount=base_amount_eur,
         iva_amount=iva_amount_eur,
         recargo_amount=recargo_amount,
@@ -1795,7 +1795,7 @@ def _cuota_line_frame(
         iva_rate=line.iva_rate,
         invoice_kind=invoice.kind,
         on_date=devengo_date,
-        authority=operation,
+        operation=operation,
     )
     if classification.rate_kind is None:
         return None

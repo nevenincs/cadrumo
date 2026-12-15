@@ -89,7 +89,7 @@ def test_an_exempt_line_builds_a_declarable_observation(operation: GovernedFactS
             issued_at=date(_YEAR, 2, 10),
             invoice_kind=InvoiceKind.ISSUED,
             iva_rate=iva_rate,
-            authority=operation,
+            operation=operation,
             base_amount=Decimal("1000.00"),
             iva_amount=Decimal("0"),
             deduction_fact_kind=None,

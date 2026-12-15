@@ -141,7 +141,7 @@ def _rated_rows(operation: PinnedAuthorityOperation) -> tuple[IvaLedgerObservati
             issued_at=on,
             invoice_kind=InvoiceKind.ISSUED,
             iva_rate=slot,
-            authority=operation,
+            operation=operation,
             base_amount=Decimal(base),
             iva_amount=Decimal(cuota),
             deduction_fact_kind=None,
