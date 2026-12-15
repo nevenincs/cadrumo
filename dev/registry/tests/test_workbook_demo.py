@@ -68,7 +68,7 @@ def test_390_demo_preserves_live_annual_totals_and_unknown_detail() -> None:
     case = next(case for case in demo_cases() if case.modelo == "390")
     snapshot, plan = build_demonstration_plan(case)
     assert case.authority_grade is RegistryAuthorityGrade.APPLICABILITY
-    inputs, bindings = demonstration_inputs(snapshot, case)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
     values = numeric_inputs(inputs)
     expected = {
         "iva.anual.total-bases-iva": "48000",
@@ -260,7 +260,7 @@ def test_303_early_2024_demo_omits_year_end_facts_and_pages() -> None:
     assert saved.filing_instance_evidence.m303.exonerado_390 is None
     assert saved.filing_instance_evidence.m303.annual_volume_nonzero is None
     assert saved.created_at.date() == date(early.valid_from.year, 6, 30)
-    inputs, bindings = demonstration_inputs(snapshot, case)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
     values = numeric_inputs(inputs)
     assert "80" not in values
     assert expected_result(snapshot, values, bindings, "71") == Decimal("1680")
@@ -277,7 +277,7 @@ def test_303_demo_renders_saved_facts_and_live_registry_totals(year: int) -> Non
         case for case in demo_cases() if case.modelo == "303" and case.filing_year == year and case.period == "4T"
     )
     snapshot, plan = build_demonstration_plan(case)
-    inputs, bindings = demonstration_inputs(snapshot, case)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
     values = numeric_inputs(inputs)
     assert expected_result(snapshot, values, bindings, "71") == Decimal("1680")
     assert expected_result(snapshot, values, bindings, "88") == Decimal("48000")
@@ -378,7 +378,7 @@ def test_303_annual_volume_matches_every_printed_addition_and_deduction(revision
 def test_322_form_uses_printed_calculations_and_independent_activity_description() -> None:
     case = next(case for case in demo_cases() if case.modelo == "322")
     snapshot, plan = build_demonstration_plan(case)
-    inputs, bindings = demonstration_inputs(snapshot, case)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
     values = numeric_inputs(inputs)
     for box, expected in (
         ("38", "2100"),
@@ -407,7 +407,7 @@ def test_194_summary_and_form_share_five_transactions(case: DemoCase, operation:
     snapshot, plan = build_demonstration_plan(case)
     with validating_governed_facts(compiled_bundled_authority()):
         saved = financial_asset_records(snapshot)
-        inputs, bindings = demonstration_inputs(snapshot, case)
+        inputs, bindings = demonstration_inputs(snapshot, case, authority=operation)
     values = numeric_inputs(inputs)
     assert values == {"01": Decimal("2"), "04": Decimal("3")}
     for box, expected in (("02", "125"), ("03", "23.75"), ("05", "50")):
@@ -473,7 +473,7 @@ def test_193_expense_rows_do_not_leak_into_recipient_sections(
                             assert value is None
                         if column == "gasto.importe":
                             assert value == Decimal("25")
-    inputs, bindings = demonstration_inputs(snapshot, case)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=operation)
     values = numeric_inputs(inputs)
     assert expected_result(snapshot, values, bindings, "decl.base-total") == Decimal("3000")
     _, withholding = scenario_leaves(snapshot, "decl.retenciones-total")
@@ -521,7 +521,7 @@ def test_190_sections_keep_recipient_identity_and_unknown_circumstances(
         ("Persona ficticia B", "08", Decimal("18000")),
     ]
     assert all(v["perc.nif-representante-legal"] is None for v in values_by_recipient.values())
-    inputs, bindings = demonstration_inputs(snapshot, case)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=operation)
     assert expected_result(snapshot, numeric_inputs(inputs), bindings, "decl.percepciones-total") == Decimal("42000")
     form_values = [c.value for c in plan.value_cells if c.address.tab is TabName.FORM]
     assert "Persona ficticia A" in form_values and "Persona ficticia B" in form_values
@@ -859,7 +859,7 @@ def test_232_populated_related_parties_remain_separate_rows() -> None:
     snapshot, plan = build_demonstration_plan(case)
     assert case.result_casilla is None
     assert not snapshot.revision.formulas
-    inputs, _ = demonstration_inputs(snapshot, case)
+    inputs, _ = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
     values = {item.casilla_id: item.value for item in inputs.values}
     _assert_232_related_party_values(values)
     _assert_232_rows_are_separate(plan)
@@ -931,7 +931,7 @@ def test_122_uses_annual_frame_and_discloses_manual_result() -> None:
     assert case.authority_grade is RegistryAuthorityGrade.APPLICABILITY
     result = next(c for c in snapshot.revision.casillas if c.id == "resultado.a-ingresar")
     assert result.formula is None
-    inputs, _ = demonstration_inputs(snapshot, case)
+    inputs, _ = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
     values = numeric_inputs(inputs)
     assert values["resultado.a-ingresar"] == Decimal("300")
     assert values["familia-numerosa.abono-anticipado"] - values["familia-numerosa.deduccion"] == Decimal("300")
@@ -949,7 +949,7 @@ def test_122_uses_annual_frame_and_discloses_manual_result() -> None:
 
 def test_136_context_is_generated_from_inputs_and_payment_remains_unknown(case: DemoCase) -> None:
     snapshot, plan = build_demonstration_plan(case)
-    inputs, _ = demonstration_inputs(snapshot, case)
+    inputs, _ = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
     supplied = {item.casilla_id: item.value for item in inputs.values}
     expected = {
         "declarante-nif": "12345678Z",
@@ -1010,7 +1010,7 @@ def test_145_family_cells_reference_distinct_inputs_and_do_not_invent_receipt(
 ) -> None:
     case = next(case for case in demo_cases() if case.modelo == "145")
     snapshot, plan = build_demonstration_plan(case)
-    inputs, _ = demonstration_inputs(snapshot, case)
+    inputs, _ = demonstration_inputs(snapshot, case, authority=operation)
     _assert_145_is_a_communication_not_a_calculation(snapshot, plan, case)
     _assert_145_spanish_caption_and_guide(snapshot, authority=operation)
     workbook = load_workbook(BytesIO(materialize_export_plan(plan)), data_only=False)
@@ -1033,7 +1033,7 @@ def test_145_family_cells_reference_distinct_inputs_and_do_not_invent_receipt(
 def test_202_four_rate_rows_feed_the_result_independently() -> None:
     case = next(case for case in demo_cases() if case.modelo == "202")
     snapshot, plan = build_demonstration_plan(case)
-    inputs, bindings = demonstration_inputs(snapshot, case)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
     values = numeric_inputs(inputs)
     for target, expected in (("22", "1000"), ("25", "3000"), ("63", "6000"), ("66", "10000")):
         assert expected_result(snapshot, values, bindings, target) == Decimal(expected)
@@ -1048,7 +1048,7 @@ def test_202_four_rate_rows_feed_the_result_independently() -> None:
 def test_222_preserves_pre_group_adjustments_in_live_result_formulas() -> None:
     case = next(case for case in demo_cases() if case.modelo == "222")
     snapshot, plan = build_demonstration_plan(case)
-    inputs, bindings = demonstration_inputs(snapshot, case)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
     values = numeric_inputs(inputs)
     assert "19" not in values
     assert values["04"] == Decimal("0")
@@ -1067,7 +1067,7 @@ def test_222_preserves_pre_group_adjustments_in_live_result_formulas() -> None:
 
 def test_historical_222_keeps_its_year_rates_and_group_adjustments(case: DemoCase) -> None:
     snapshot, plan = build_demonstration_plan(case)
-    inputs, bindings = demonstration_inputs(snapshot, case)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
     values = numeric_inputs(inputs)
     calculated = {str(c.id) for c in snapshot.revision.casillas if c.formula is not None}
     assert not calculated & set(values)
@@ -1100,7 +1100,7 @@ def test_202_regime_details_do_not_invent_unavailable_profile_values(case: DemoC
 
 def test_202_historical_rate_rows_do_not_import_later_rates(case: DemoCase) -> None:
     snapshot, plan = build_demonstration_plan(case)
-    inputs, bindings = demonstration_inputs(snapshot, case)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
     values = numeric_inputs(inputs)
     assert expected_result(snapshot, values, bindings, "34") == Decimal("3200")
     assert expected_result(snapshot, {**values, "23": Decimal("22000")}, bindings, "34") == Decimal("3500")
@@ -1111,13 +1111,13 @@ def test_202_historical_rate_rows_do_not_import_later_rates(case: DemoCase) -> N
 def test_demo_and_oracle_refuse_calculated_input_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     case = next(c for c in demo_cases() if c.modelo == "222")
     snapshot, _ = build_demonstration_plan(case)
-    inputs, bindings = demonstration_inputs(snapshot, case)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
     with pytest.raises(ValueError, match="oracle inputs cannot override"):
         expected_result(snapshot, {**numeric_inputs(inputs), "19": Decimal("100000")}, bindings, "34")
     leaves, binding_ids = scenario_leaves(snapshot, "34")
     monkeypatch.setattr(workbook_demo_formula_inputs, "scenario_leaves", lambda *_: (leaves | {"34"}, binding_ids))
     with pytest.raises(ValueError, match="demonstration inputs cannot override"):
-        demonstration_inputs(snapshot, case)
+        demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
 
 
 def test_current_registry_generates_form_geometry_and_xlsx(case: DemoCase) -> None:
@@ -1160,7 +1160,7 @@ def test_current_registry_generates_form_geometry_and_xlsx(case: DemoCase) -> No
         assert len(plan.row_sets) == 2
     elif case.result_casilla is not None:
         with validating_governed_facts(compiled_bundled_authority()):
-            inputs, bindings = demonstration_inputs(snapshot, case)
+            inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
             text_bindings = demonstration_text_bindings(snapshot, case)
         values = numeric_inputs(inputs)
         assert not {str(c.id) for c in snapshot.revision.casillas if c.formula is not None} & set(values)
@@ -1173,7 +1173,7 @@ def test_current_registry_generates_form_geometry_and_xlsx(case: DemoCase) -> No
 def test_fictional_303_does_not_turn_unrelated_unknown_inputs_into_zero() -> None:
     cases = demo_cases()
     snapshot, plan = build_demonstration_plan(cases[1])
-    inputs, _ = demonstration_inputs(snapshot, cases[1])
+    inputs, _ = demonstration_inputs(snapshot, cases[1], authority=pinned_operation_for_tests())
     supplied = inputs.by_casilla_id()
     unseeded = [
         cell
@@ -1202,7 +1202,7 @@ def test_fictional_form_projects_only_declared_identity_facts(case: DemoCase) ->
 def test_216_nonwithheld_income_changes_its_totals_without_changing_amount_payable() -> None:
     case = next(case for case in demo_cases() if case.modelo == "216")
     snapshot, _ = build_demonstration_plan(case)
-    inputs, bindings = demonstration_inputs(snapshot, case)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
     values = numeric_inputs(inputs)
     assert expected_result(snapshot, values, bindings, "16") == Decimal("3")
     assert expected_result(snapshot, values, bindings, "19") == Decimal("2000")
@@ -1216,7 +1216,7 @@ def test_216_nonwithheld_income_changes_its_totals_without_changing_amount_payab
 def test_fictional_130_recalculates_after_an_income_change() -> None:
     first_case = demo_cases()[0]
     snapshot, _ = build_demonstration_plan(first_case)
-    inputs, bindings = demonstration_inputs(snapshot, first_case)
+    inputs, bindings = demonstration_inputs(snapshot, first_case, authority=pinned_operation_for_tests())
     text_bindings = demonstration_text_bindings(snapshot, first_case)
     values = numeric_inputs(inputs)
     values["01"] += Decimal("100")

@@ -145,7 +145,7 @@ from cadrumo.domain.calculations.registry.authority import (
     bundled_indexed_authority,
 )
 from cadrumo.domain.calculations.registry.errors import RegistryError
-from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from cadrumo.domain.calculations.registry.iva_deduction_catalogue import iva_deduction_fact_kinds
 from cadrumo.domain.calculations.registry.m303_orden_resolution import resolve_m303_regimen_simplificado_snapshot
 from cadrumo.domain.calculations.registry.m303_schema_vocabulary import (
@@ -288,7 +288,7 @@ _M303_EXONERADO_ACTIVITY_SLOTS: Final = range(1, 7)
 _M303_PRORRATA_ACTIVITY_SLOTS: Final = range(1, 6)
 
 
-def _m303_differentiated_sectors() -> tuple[SectorDefinition, ...]:
+def _m303_differentiated_sectors(*, authority: GovernedFactSource) -> tuple[SectorDefinition, ...]:
     """Modelo 303's two differentiated sectors, built on demand rather than at import.
 
     `SectorDiferenciadoLetra` is an opaque registry-projected token: it refuses
@@ -304,7 +304,7 @@ def _m303_differentiated_sectors() -> tuple[SectorDefinition, ...]:
     construction of a projected token is the anti-pattern that has broken this
     import chain repeatedly; this is one instance of it removed.
     """
-    letters = prorrata_sector_letters()
+    letters = prorrata_sector_letters(authority=authority)
     return (
         SectorDefinition(sector_id="a", letra=letters[0], member_activity_codes=("4711",)),
         SectorDefinition(sector_id="b", letra=letters[1], member_activity_codes=("6820",)),
@@ -616,27 +616,31 @@ def _m303_prorrata_provisional_source(
     prior_year = period.filing_year - 1
     if prior_year >= operation.supported_filing_years().floor:
         prior_snapshot_ref = operation.snapshot(str(Modelo("303")), filing_year=prior_year, period="4T").snapshot_ref
-        return carried_prior_definitiva_prorrata_provenance(), None, (prior_snapshot_ref,)
-    return require_prorrata_provenance("inicio_actividad"), "edition-round-trip:prorrata:inicio-actividad", ()
+        return carried_prior_definitiva_prorrata_provenance(authority=operation), None, (prior_snapshot_ref,)
+    return (
+        require_prorrata_provenance("inicio_actividad", authority=operation),
+        "edition-round-trip:prorrata:inicio-actividad",
+        (),
+    )
 
 
 def _m303_prorrata_register(period: Period, *, operation: PinnedAuthorityOperation) -> ProrrataRegister:
     """A general-regime register carrying the prior year's definitive percentage for the common and both sectors."""
     provenance, reference, snapshot_refs = _m303_prorrata_provisional_source(period, operation=operation)
     return ProrrataRegister(
-        sector_definitions=_m303_differentiated_sectors(),
+        sector_definitions=_m303_differentiated_sectors(authority=operation),
         entries=tuple(
             ProrrataRegisterEntry(
                 ejercicio=period.filing_year,
                 sector_id=sector_id,
-                regime=general_prorrata_register_regime(),
+                regime=general_prorrata_register_regime(authority=operation),
                 especial_transition=None,
                 provisional_percentage=Decimal("50"),
                 provisional_provenance=provenance,
                 authorisation_reference=reference,
                 source_registry_snapshot_refs=snapshot_refs,
             )
-            for sector_id in (None, *(sector.sector_id for sector in _m303_differentiated_sectors()))
+            for sector_id in (None, *(sector.sector_id for sector in _m303_differentiated_sectors(authority=operation)))
         ),
         activity_rows=tuple(
             ProrrataActivityRow(
@@ -671,7 +675,7 @@ def _m303_differentiated_contributions(
             base_amount=Decimal("100"),
             deducible_iva_amount=Decimal("20"),
         )
-        for sector in _m303_differentiated_sectors()
+        for sector in _m303_differentiated_sectors(authority=operation)
         for index, kind in enumerate(kinds, start=1)
     )
 

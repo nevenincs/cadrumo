@@ -167,6 +167,7 @@ def aggregate_renta_income_ledger_from_repositories(
             start=window.start,
             end=window.end,
             criteria=criteria,
+            authority=authority,
         )
         return aggregate_renta_income_ledger(
             touching,
@@ -427,6 +428,7 @@ def aggregate_renta_m100_income_ledger_from_repositories(
             start=date(period.filing_year, 1, 1),
             end=period.end_date,
             criteria=criteria,
+            authority=authority,
         )
         return aggregate_renta_m100_income_ledger(
             touching,

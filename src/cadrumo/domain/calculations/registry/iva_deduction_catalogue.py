@@ -195,7 +195,7 @@ def is_iva_deduction_kind(
     projection_key: str,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Test membership in one fact-0085 projection without local values."""
     catalogue = resolve_iva_deduction_catalogue(

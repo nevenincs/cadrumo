@@ -203,7 +203,7 @@ def art95_refs(
 def administrador_refs(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[LegalRefId, ...]:
     """Return the administrator-rate grounding, resolved once per process.
 
@@ -215,9 +215,7 @@ def administrador_refs(
 
 
 def administrador_retencion_rate_advisory_observations(
-    observations: Iterable[RetencionObservation],
-    *,
-    effective_date: date,
+    observations: Iterable[RetencionObservation], *, effective_date: date, authority: GovernedFactSource
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Return advisories for administrator rows inconsistent with authority rates.
 
@@ -231,6 +229,7 @@ def administrador_retencion_rate_advisory_observations(
     Args:
         observations: The per-perceptor retención rows feeding the calculation.
         effective_date: Endpoint of the actual filing period whose legal rates apply.
+        authority: Governed-fact authority the caller holds.
 
     Returns:
         A tuple of non-blocking rate-mismatch diagnostics, in input order.
@@ -240,7 +239,7 @@ def administrador_retencion_rate_advisory_observations(
     if len(fixed_treatments) != 1:
         raise ValueError("withholding treatment catalogue must declare exactly one fixed-rate scheme")
     fixed_scheme = fixed_treatments[0].scheme
-    rates = load_administrador_retencion_rates(effective_date=effective_date)
+    rates = load_administrador_retencion_rates(effective_date=effective_date, authority=authority)
     general_rate = rates.general_rate
     reduced_rate = rates.reduced_rate
     diagnostics: list[CalculationSourceDiagnostic] = []
@@ -272,7 +271,7 @@ def administrador_retencion_rate_advisory_observations(
                 # resolved rather than restating it here. The machine consumer
                 # routes on this field, while legal provenance moves with the
                 # selected registry revision instead of living in this layer.
-                legal_refs=administrador_refs(effective_date=effective_date),
+                legal_refs=administrador_refs(effective_date=effective_date, authority=authority),
             ),
         )
     return tuple(diagnostics)
@@ -518,7 +517,7 @@ def inferred_actividad_retencion_rate_advisory_observations(
     profile_decode_context: ProfileDecodeContext | None = None,
     resolver_id: str | None = None,
     profile: ModeloWorkProfile | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Return advisories for inferred retención against governed activity rates.
 

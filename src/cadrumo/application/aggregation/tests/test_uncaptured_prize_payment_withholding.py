@@ -27,6 +27,7 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 from ....core.aggregation import BindingSourceKind, RetencionScheme
 from ....core.money.rounding import round_to_cents
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.retenciones_bindings import RetencionesAggregationProvider
 from ....domain.modelos.calculation_revision_sources import CalculationNoteSentence
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -203,9 +204,11 @@ def test_the_same_movement_captured_fills_the_premios_block_and_says_nothing(yea
 
 
 @pytest.mark.parametrize("year", _supported_years())
-def test_a_prize_payment_too_small_to_bear_retencion_says_nothing(year: int) -> None:
+def test_a_prize_payment_too_small_to_bear_retencion_says_nothing(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
     """A prize whose base the payment cannot place above the exclusion threshold bears no retención."""
-    terms = load_premios_retencion_terms(effective_date=date(year, 5, 30))
+    terms = load_premios_retencion_terms(effective_date=date(year, 5, 30), authority=operation)
     # The largest payment whose implied base reaches the threshold exactly, which does not exceed it.
     at_threshold = round_to_cents(terms.exclusion_threshold_eur * (Decimal("1") - terms.rate))
     small = paying_movement(f"PREMIO-{year}-0531", date(year, 5, 30), cash=at_threshold, irpf_category="premios")

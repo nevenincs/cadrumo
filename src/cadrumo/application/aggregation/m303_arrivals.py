@@ -292,11 +292,12 @@ def _validate_m303_prorrata_revocation_evidence(
     period: Period,
     prorrata_register: ProrrataRegister,
     evidence: tuple[ProrrataRegisterEntry, ...],
+    authority: GovernedFactSource,
 ) -> None:
     invalid_revocation_sectors: list[str | None] = []
     for entry in evidence:
         prior_entry = prorrata_register.entry_for(period.filing_year - 1, sector_id=entry.sector_id)
-        if prior_entry is None or prior_entry.regime != especial_prorrata_register_regime():
+        if prior_entry is None or prior_entry.regime != especial_prorrata_register_regime(authority=authority):
             invalid_revocation_sectors.append(entry.sector_id)
     if invalid_revocation_sectors:
         raise AggregationValidationError(
@@ -330,11 +331,9 @@ def resolve_m303_prorrata_transition_arrival(
         )
     evidence = _m303_prorrata_transition_evidence(period=period, prorrata_register=prorrata_register)
     transition = _m303_prorrata_transition_kind(evidence)
-    if transition == revocacion_prorrata_transition():
+    if transition == revocacion_prorrata_transition(authority=operation):
         _validate_m303_prorrata_revocation_evidence(
-            period=period,
-            prorrata_register=prorrata_register,
-            evidence=evidence,
+            period=period, prorrata_register=prorrata_register, evidence=evidence, authority=operation
         )
     return M303ProrrataTransitionArrival(
         period=period,

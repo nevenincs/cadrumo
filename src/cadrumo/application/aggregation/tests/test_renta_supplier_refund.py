@@ -23,6 +23,7 @@ import pytest
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.categories.spending_category import SpendingCategory
 from ....domain.invoices.models import Invoice
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -109,13 +110,15 @@ def _case_a() -> tuple[tuple[Transaction, Transaction], tuple[Invoice, Invoice]]
     ), (first, second)
 
 
-def _case_b(*, accrual_date: date | None) -> tuple[tuple[Transaction, Transaction], tuple[Invoice, Invoice]]:
+def _case_b(
+    *, accrual_date: date | None, authority: GovernedFactSource
+) -> tuple[tuple[Transaction, Transaction], tuple[Invoice, Invoice]]:
     """Paid on R-1, a 100,00 correction naming R-1, the refund linked to the correction."""
     paid_unlinked = expense_row(_PAID_ON, evidence_id=None)
     refund_unlinked = _supplier_refund(_REFUNDED_ON, evidence_id=None, accrual_date=accrual_date)
     first = received(_PAID_ON, linked=(paid_unlinked.transaction_id,))
     correction = renta_rectificativa_expense_correction(
-        _REFUNDED_ON, base=_HUNDRED, linked=(refund_unlinked.transaction_id,)
+        _REFUNDED_ON, base=_HUNDRED, linked=(refund_unlinked.transaction_id,), authority=authority
     )
     return (
         expense_row(_PAID_ON, evidence_id=first.invoice_id),
@@ -181,7 +184,7 @@ def test_the_instalment_before_the_refund_keeps_the_whole_expense(operation: Pin
 def test_a_refund_on_a_correction_is_left_to_the_netting_in_both_returns(
     operation: PinnedAuthorityOperation, accrual_date: date | None
 ) -> None:
-    rows, invoices = _case_b(accrual_date=accrual_date)
+    rows, invoices = _case_b(accrual_date=accrual_date, authority=operation)
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR, DEVENGO)))
     income = _income(operation, DEVENGO, rows, invoices)
     annual = resolve_m100(ActivityAssetHistory(), rows=rows, profile=profile, invoices=_repository(*invoices))

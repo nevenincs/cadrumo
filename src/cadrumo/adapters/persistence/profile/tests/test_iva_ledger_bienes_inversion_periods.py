@@ -190,6 +190,7 @@ def test_a_quarter_proven_from_its_own_rows_alone_would_refuse_the_good(
             ledger_profile_id=_BUCKET_ID,
             asset_profile_id=_BUCKET_ID,
             filing_year=_YEAR,
+            authority=operation,
         )
 
 

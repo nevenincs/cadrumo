@@ -168,7 +168,9 @@ def _stated_class(
     operation: PinnedAuthorityOperation,
 ) -> InvoiceClass | InvoiceRuleFinding:
     try:
-        return declared_invoice_class(request.invoice_class) or default_invoice_class(authority=operation)
+        return declared_invoice_class(request.invoice_class, authority=operation) or default_invoice_class(
+            authority=operation
+        )
     except InvoiceValidationError as refused:
         return InvoiceRuleFinding(InvoiceRuleFindingCode.INVOICE_CLASS_UNDECLARED, str(refused), ("invoice_class",))
 

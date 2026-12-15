@@ -41,6 +41,7 @@ from pydantic import BaseModel
 from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.prose_elision import IssueDetail
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.categories.proportionality import ProportionalityRule
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
 from ...domain.transactions.irpf_categories import has_activity_irpf_category
@@ -101,7 +102,7 @@ def is_regularization_refund(transaction: Transaction) -> bool:
     return transaction.direction is TransactionDirection.INCOMING and transaction.regularized_year is not None
 
 
-def relies_on_activity_marker(transaction: Transaction) -> bool:
+def relies_on_activity_marker(transaction: Transaction, *, authority: GovernedFactSource) -> bool:
     """Return whether eligibility rests only on the explicit actividad marker.
 
     True when the row carries the ``actividad_economica`` IRPF category but its
@@ -115,15 +116,13 @@ def relies_on_activity_marker(transaction: Transaction) -> bool:
     """
     if transaction.business_classification is BusinessClassification.REVIEWED_EXCLUDED:
         return False
-    if not has_activity_irpf_category(transaction.irpf_category, direction=transaction.direction):
+    if not has_activity_irpf_category(transaction.irpf_category, direction=transaction.direction, authority=authority):
         return False
     return business_proportion(transaction.business_classification, transaction.business_pct) is None
 
 
 def renta_expense_business_proportion(
-    transaction: Transaction,
-    *,
-    accept_activity_marker: bool,
+    transaction: Transaction, *, accept_activity_marker: bool, authority: GovernedFactSource
 ) -> Decimal | None:
     """Return the business-attributed proportion of ``transaction``, or ``None``.
 
@@ -137,6 +136,7 @@ def renta_expense_business_proportion(
             (filing-grade, so it requires the business-classification review
             to have resolved the row). A classification that states a
             proportion is never overridden by the marker.
+        authority: Governed-fact authority the caller holds.
 
     Returns:
         The proportion of the row attributable to the business, or ``None``
@@ -150,8 +150,7 @@ def renta_expense_business_proportion(
         # so it cannot lift a MIXED row's share to full attribution.
         return classified
     if accept_activity_marker and has_activity_irpf_category(
-        transaction.irpf_category,
-        direction=transaction.direction,
+        transaction.irpf_category, direction=transaction.direction, authority=authority
     ):
         return _FULL_BUSINESS_PROPORTION
     return None

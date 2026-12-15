@@ -140,7 +140,7 @@ def has_non_work_irpf_category(
 
 
 def has_activity_irpf_category(
-    value: str | None, *, direction: TransactionDirection, authority: GovernedFactSource | None = None
+    value: str | None, *, direction: TransactionDirection, authority: GovernedFactSource
 ) -> bool:
     """Resolve the registry-owned activity-income predicate."""
     descriptor = ledger_irpf_category(value, direction=direction, authority=authority)
@@ -148,7 +148,7 @@ def has_activity_irpf_category(
 
 
 def has_rent_irpf_category(
-    value: str | None, *, direction: TransactionDirection, authority: GovernedFactSource | None = None
+    value: str | None, *, direction: TransactionDirection, authority: GovernedFactSource
 ) -> bool:
     """Resolve the registry-owned rental predicate."""
     descriptor = ledger_irpf_category(value, direction=direction, authority=authority)
@@ -164,7 +164,7 @@ def has_prize_irpf_category(
 
 
 def has_employment_irpf_category(
-    value: str | None, *, direction: TransactionDirection, authority: GovernedFactSource | None = None
+    value: str | None, *, direction: TransactionDirection, authority: GovernedFactSource
 ) -> bool:
     """Resolve the registry-owned employment predicate."""
     descriptor = ledger_irpf_category(value, direction=direction, authority=authority)

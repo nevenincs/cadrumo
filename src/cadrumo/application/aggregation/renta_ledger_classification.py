@@ -176,7 +176,7 @@ def classify_renta_transaction(
     # Use the EUR projection after rejecting unconverted non-EUR rows, so converted
     # rows contribute their EUR equivalent while EUR rows retain their raw amount.
     eur_amount = effective_eur_amount(transaction)
-    proportion = _renta_business_proportion_or_issue(transaction)
+    proportion = _renta_business_proportion_or_issue(transaction, authority=authority)
     if isinstance(proportion, RentaLedgerAggregationIssue):
         return proportion
     category_profile = _renta_category_profile_or_issue(
@@ -223,15 +223,15 @@ def classify_renta_transaction(
 
 
 def _renta_business_proportion_or_issue(
-    transaction: Transaction,
+    transaction: Transaction, *, authority: GovernedFactSource
 ) -> Decimal | RentaLedgerAggregationIssue:
     """Return the annual filing business proportion or its precise refusal."""
     # Annual filing deliberately refuses the actividad marker that quarterly M130
     # accepts, through the shared predicate rather than a second policy copy.
-    proportion = renta_expense_business_proportion(transaction, accept_activity_marker=False)
+    proportion = renta_expense_business_proportion(transaction, accept_activity_marker=False, authority=authority)
     if proportion is not None:
         return proportion
-    if relies_on_activity_marker(transaction):
+    if relies_on_activity_marker(transaction, authority=authority):
         return _renta_transaction_issue(
             transaction,
             RentaLedgerAggregationIssueReason.ACTIVITY_MARKED_PENDING_ANNUAL_REVIEW,

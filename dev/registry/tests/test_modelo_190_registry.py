@@ -342,7 +342,9 @@ def test_modelo_190_totals_sum_the_type_2_records_in_every_supported_exercise() 
                     )
                 )
             )
-        binding_values = resolve_withholding_binding_values(snapshot.revision, observations)
+        binding_values = resolve_withholding_binding_values(
+            snapshot.revision, observations, authority=pinned_operation_for_tests()
+        )
         result = calculate_registry_snapshot(
             snapshot,
             operation=pinned_operation_for_tests(),

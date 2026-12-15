@@ -337,7 +337,9 @@ class ProrrataRegisterRepository:
         """Read the prior definitive again on every register CAS attempt."""
 
         def _apply(current: ProrrataRegister) -> ProrrataRegister:
-            entry = seed_sector_carried_definitive_from_register(current, ejercicio=ejercicio, sector_id=sector_id)
+            entry = seed_sector_carried_definitive_from_register(
+                current, ejercicio=ejercicio, sector_id=sector_id, authority=operation
+            )
             if entry is None:
                 raise ProrrataSectorLifecycleUnavailableError(
                     f"prior definitive prorrata is absent for sector {sector_id} in {ejercicio - 1}"

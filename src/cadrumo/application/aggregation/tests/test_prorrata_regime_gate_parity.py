@@ -91,7 +91,9 @@ def test_the_iva_gate_follows_the_shared_predicate_for_every_regime(
             _register(regime), _EJERCICIO, sector_id=None, operation=_authority_operation_for_test
         )
 
-        assert (apportionment is not None) is regime_apportions_deduction(regime)
+        assert (apportionment is not None) is regime_apportions_deduction(
+            regime, authority=_authority_operation_for_test
+        )
         if apportionment is not None:
             assert apportionment.percentage == _PERCENTAGE
             assert apportionment.regime == regime
@@ -144,7 +146,9 @@ def test_an_entry_recording_a_regime_but_no_percentage_yields_no_apportionment()
             ),
         )
 
-        assert regime_apportions_deduction(ProrrataRegisterRegime.from_registry("general"))
+        assert regime_apportions_deduction(
+            ProrrataRegisterRegime.from_registry("general"), authority=_authority_operation_for_test
+        )
         assert (
             sector_scoped_apportionment(register, _EJERCICIO, sector_id=None, operation=_authority_operation_for_test)
             is None

@@ -584,7 +584,9 @@ def test_catalogue_create_records_the_recipient_period_election_from_its_year_an
     with native_invoice_runtime_session(
         tmp_path, invoke_cli=run_cadrumo_cli, operation_ids=_RUNTIME_OPERATIONS
     ) as session:
-        catalogue = resolve_invoice_legal_classification_catalogue(effective_date=date(_YEAR, 3, 10))
+        catalogue = resolve_invoice_legal_classification_catalogue(
+            effective_date=date(_YEAR, 3, 10), authority=authority_operation
+        )
         result = session.invoke_password(
             "app", "ledger", "invoice", "add",
             "--kind", "received",
@@ -615,12 +617,16 @@ def test_catalogue_create_records_the_recipient_period_election_from_its_year_an
         assert stored.art_80_tres_obligations_attested is None
 
 
-def test_catalogue_create_refuses_an_elected_year_with_no_period_token(tmp_path: Path, run_cadrumo_cli) -> None:
+def test_catalogue_create_refuses_an_elected_year_with_no_period_token(
+    tmp_path: Path, run_cadrumo_cli, authority_operation: PinnedAuthorityOperation
+) -> None:
     """A year names no declaración-liquidación on its own, so the half-stated pair refuses."""
     with native_invoice_runtime_session(
         tmp_path, invoke_cli=run_cadrumo_cli, operation_ids=_RUNTIME_OPERATIONS
     ) as session:
-        catalogue = resolve_invoice_legal_classification_catalogue(effective_date=date(_YEAR, 3, 10))
+        catalogue = resolve_invoice_legal_classification_catalogue(
+            effective_date=date(_YEAR, 3, 10), authority=authority_operation
+        )
         result = session.invoke_password(
             "app", "ledger", "invoice", "add",
             "--kind", "received",

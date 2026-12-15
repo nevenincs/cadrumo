@@ -311,8 +311,8 @@ def _source_findings(
     operation: PinnedAuthorityOperation,
 ) -> tuple[ProrrataSeedVerificationFinding, ...]:
     """Check a carried or stated figure against the held prior returns."""
-    stated = operator_stated_prior_definitiva_prorrata_provenance()
-    if entry.provisional_provenance not in (carried_prior_definitiva_prorrata_provenance(), stated):
+    stated = operator_stated_prior_definitiva_prorrata_provenance(authority=operation)
+    if entry.provisional_provenance not in (carried_prior_definitiva_prorrata_provenance(authority=operation), stated):
         return ()
     cross_findings = cross_check_prorrata_entry_against_observations(
         entry,

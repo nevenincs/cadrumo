@@ -196,7 +196,7 @@ def test_invoice_classes_are_the_ones_the_registry_declares(
     served: dict[str, tuple[tuple[str, str | None], ...]], operation: PinnedAuthorityOperation
 ) -> None:
     classes = _values(served, "invoice_class")
-    catalogue = resolve_invoice_legal_classification_catalogue()
+    catalogue = resolve_invoice_legal_classification_catalogue(authority=operation)
 
     assert classes == [str(token) for token in catalogue.invoice_class_choices]
     assert {
@@ -402,7 +402,9 @@ def test_a_dated_catalogue_is_read_on_the_day_asked_and_the_undated_ones_ignore_
         ]
         assert by_family["invoice_class"] == [
             str(token)
-            for token in resolve_invoice_legal_classification_catalogue(effective_date=day).invoice_class_choices
+            for token in resolve_invoice_legal_classification_catalogue(
+                effective_date=day, authority=operation
+            ).invoice_class_choices
         ]
         assert by_family["spending_category"] == [
             str(category)

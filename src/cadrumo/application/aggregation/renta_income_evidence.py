@@ -475,7 +475,7 @@ def income_withheld_amount(
     converted ``value_in_eur`` is rounded while the converted base and cuota are not,
     and that gap is no retención.
     """
-    if not has_activity_irpf_category(transaction.irpf_category, direction=transaction.direction):
+    if not has_activity_irpf_category(transaction.irpf_category, direction=transaction.direction, authority=authority):
         return _WithheldInference(Decimal("0"), LedgerWithholdingDerivation.NOT_APPLICABLE)
     stated = _stated_withholding(evidence)
     if stated is not None:
@@ -522,6 +522,7 @@ def _inferred_withholding(transaction: Transaction, *, authority: GovernedFactSo
                 value_date=transaction.raw.value_date,
                 booked_date=transaction.raw.booked_date,
             ),
+            authority=authority,
         )
     )
     if inferred > maximum_supported:

@@ -112,7 +112,7 @@ def test_preflight_reads_the_same_normalized_trabajo_token_as_the_domain(
         operation=operation,
     )
 
-    assert has_employment_irpf_category(spelling, direction=TransactionDirection.INCOMING) is True
+    assert has_employment_irpf_category(spelling, direction=TransactionDirection.INCOMING, authority=operation) is True
     assert report.ready is True, [issue.reason for issue in report.issues]
     assert report.issues == ()
 
@@ -142,6 +142,8 @@ def test_preflight_does_not_treat_a_near_miss_token_as_employment(
         operation=operation,
     )
 
-    assert has_employment_irpf_category("trabajos", direction=TransactionDirection.INCOMING) is False
+    assert (
+        has_employment_irpf_category("trabajos", direction=TransactionDirection.INCOMING, authority=operation) is False
+    )
     assert report.ready is False
     assert LedgerPreflightIssueReason.MISSING_TAXABLE_BASE in {issue.reason for issue in report.issues}

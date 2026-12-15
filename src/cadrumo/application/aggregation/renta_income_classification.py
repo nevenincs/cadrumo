@@ -247,7 +247,7 @@ def _imputed_income_date_or_issue(
     """Place one receipt by the dated election; a row this window has no claim on returns ``None``."""
     cash = transaction.raw.value_date or transaction.raw.booked_date
     invoice = None if transaction.invoice_id is None else invoices.get(transaction.invoice_id)
-    accrual = linked_accrual_date(invoice, kind=InvoiceKind.ISSUED)
+    accrual = linked_accrual_date(invoice, kind=InvoiceKind.ISSUED, authority=authority)
     # A row the window has to account for, so a refusal must not read as nothing to place.
     entry = None if accrual is None else accrual_entry_date(accrual, criteria, through_year=cumulative_end.year)
     in_window = any(

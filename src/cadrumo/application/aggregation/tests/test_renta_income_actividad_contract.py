@@ -326,7 +326,7 @@ def test_net_paid_professional_invoice_derives_withheld_amount_for_m130() -> Non
     assert partition.inferred_observations == (observation,)
 
 
-def test_a_mixed_classified_activity_receipt_is_undivided_at_the_binding() -> None:
+def test_a_mixed_classified_activity_receipt_is_undivided_at_the_binding(operation: PinnedAuthorityOperation) -> None:
     """Partial affectation divides assets, never an activity receipt.
 
     LIRPF art. 29.2 limits partial affectation to "elementos patrimoniales que
@@ -405,7 +405,8 @@ def test_a_mixed_classified_activity_receipt_is_undivided_at_the_binding() -> No
     # withholding would present a 30 % rate no article fixes.
     assert (
         mixed_retencion
-        == mixed_income * load_retencion_actividades_rates(effective_date=date(2026, 3, 15)).general_rate
+        == mixed_income
+        * load_retencion_actividades_rates(effective_date=date(2026, 3, 15), authority=operation).general_rate
     )
 
 

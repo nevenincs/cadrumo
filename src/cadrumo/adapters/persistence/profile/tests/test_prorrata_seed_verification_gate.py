@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.aggregation.iva_ledger import sector_scoped_apportionment
 from .....application.aggregation.modelo_bindings_iva import (
@@ -243,7 +244,7 @@ def test_an_apportioning_entry_without_a_figure_blocks_with_the_seed_door() -> N
     _service().declare(
         ProrrataRegisterEntry(
             ejercicio=_YEAR,
-            regime=general_prorrata_register_regime(),
+            regime=general_prorrata_register_regime(authority=pinned_operation_for_tests()),
             especial_transition=None,
             sector_id=None,
             source_registry_snapshot_refs=(),
@@ -411,7 +412,7 @@ def test_a_last_return_after_an_especial_year_with_no_declaration_blocks_before_
     _service().declare(
         ProrrataRegisterEntry(
             ejercicio=_YEAR - 1,
-            regime=especial_prorrata_register_regime(),
+            regime=especial_prorrata_register_regime(authority=pinned_operation_for_tests()),
             especial_transition=None,
             sector_id=None,
             source_registry_snapshot_refs=(),
@@ -459,4 +460,6 @@ def test_a_stated_figure_gives_way_to_the_held_prior_return_on_reseeding() -> No
     entry = ProrrataRegisterRepository().load(operation=published_authority_operation()).entry_for(_YEAR)
     assert entry is not None
     assert entry.provisional_percentage == _SECOND
-    assert entry.provisional_provenance == carried_prior_definitiva_prorrata_provenance()
+    assert entry.provisional_provenance == carried_prior_definitiva_prorrata_provenance(
+        authority=pinned_operation_for_tests()
+    )

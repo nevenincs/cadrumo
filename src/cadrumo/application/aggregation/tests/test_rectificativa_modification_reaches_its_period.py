@@ -43,6 +43,7 @@ from cadrumo.domain.calculations.registry.tests.published_authority import publi
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.governed_fact_boundary import authority_context
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
 )
@@ -134,8 +135,8 @@ def _original() -> Invoice:
     return _invoice(issued_at=_ORIGINAL_ISSUED_AT)
 
 
-def _rectificativa(**overrides: Any) -> Invoice:
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT)
+def _rectificativa(*, authority: GovernedFactSource, **overrides: Any) -> Invoice:
+    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT, authority=authority)
     payload: dict[str, Any] = {
         "invoice_class": InvoiceClass.from_registry("RECTIFICATIVA"),
         "series": "R",
@@ -185,10 +186,12 @@ def _finding(side: PeriodInvoiceIvaSide) -> InvoiceIvaFinding:
     return finding
 
 
-def test_a_received_minoracion_received_in_the_period_reaches_casillas_40_and_41_negative() -> None:
+def test_a_received_minoracion_received_in_the_period_reaches_casillas_40_and_41_negative(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Art. 114.Dos.2.º places it in the reception period, and the instructions sign it negative."""
     original = _original()
-    rectificativa = _rectificativa()
+    rectificativa = _rectificativa(authority=_authority_operation)
 
     side = _side((original, rectificativa), period=_Q2)
 
@@ -198,10 +201,12 @@ def test_a_received_minoracion_received_in_the_period_reaches_casillas_40_and_41
     assert values[_CASILLA_CUOTA] == -_CUOTA
 
 
-def test_the_same_document_received_in_the_next_period_is_excluded_here_and_declared_there() -> None:
+def test_the_same_document_received_in_the_next_period_is_excluded_here_and_declared_there(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     """One modification reaches exactly one declaración-liquidación, and the other one says so."""
     original = _original()
-    rectificativa = _rectificativa(document_received_on=_RECEIVED_IN_Q3)
+    rectificativa = _rectificativa(document_received_on=_RECEIVED_IN_Q3, authority=_authority_operation)
 
     second_quarter = _side((original, rectificativa), period=_Q2)
     third_quarter = _side((original, rectificativa), period=_Q3)
@@ -220,9 +225,11 @@ def test_the_same_document_received_in_the_next_period_is_excluded_here_and_decl
     assert third_values[_CASILLA_CUOTA] == -_CUOTA
 
 
-def test_an_issued_minoracion_without_its_election_blocks_naming_it() -> None:
+def test_an_issued_minoracion_without_its_election_blocks_naming_it(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Art. 89.Cinco hands the issuer two routes, and this application makes neither choice."""
-    rectificativa = _rectificativa(kind=InvoiceKind.ISSUED, document_received_on=None)
+    rectificativa = _rectificativa(kind=InvoiceKind.ISSUED, document_received_on=None, authority=_authority_operation)
 
     side = _side((_invoice(issued_at=_ORIGINAL_ISSUED_AT, kind=InvoiceKind.ISSUED), rectificativa), period=_Q2)
 
@@ -232,10 +239,14 @@ def test_an_issued_minoracion_without_its_election_blocks_naming_it() -> None:
     assert side.source.observations == ()
 
 
-def test_a_recipient_aumento_without_its_elected_period_blocks_naming_it() -> None:
+def test_a_recipient_aumento_without_its_elected_period_blocks_naming_it(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Art. 114.Dos.1.º's election is the recipient's, and an unrecorded one is not guessed."""
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT)
-    rectificativa = _rectificativa(rectification_direction=str(catalogue.aumento_token))
+    catalogue = resolve_invoice_legal_classification_catalogue(
+        effective_date=_ISSUED_AT, authority=_authority_operation
+    )
+    rectificativa = _rectificativa(rectification_direction=str(catalogue.aumento_token), authority=_authority_operation)
 
     side = _side((_original(), rectificativa), period=_Q2)
 
@@ -245,9 +256,9 @@ def test_a_recipient_aumento_without_its_elected_period_blocks_naming_it() -> No
     assert side.source.observations == ()
 
 
-def test_art_80_tres_without_the_riva_art_24_attestation_blocks() -> None:
+def test_art_80_tres_without_the_riva_art_24_attestation_blocks(_authority_operation: PinnedAuthorityOperation) -> None:
     """The application cannot observe the communication or the remittance art. 24 requires."""
-    rectificativa = _rectificativa(rectification_cause="art_80_tres")
+    rectificativa = _rectificativa(rectification_cause="art_80_tres", authority=_authority_operation)
 
     side = _side((_original(), rectificativa), period=_Q2)
 
@@ -257,9 +268,11 @@ def test_art_80_tres_without_the_riva_art_24_attestation_blocks() -> None:
     assert side.source.observations == ()
 
 
-def test_a_received_modification_whose_original_the_catalogue_lacks_blocks_rather_than_routes_a_guess() -> None:
+def test_a_received_modification_whose_original_the_catalogue_lacks_blocks_rather_than_routes_a_guess(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The deduction family that routes the box is the ORIGINAL's, never the rectificativa's."""
-    rectificativa = _rectificativa()
+    rectificativa = _rectificativa(authority=_authority_operation)
 
     side = _side((rectificativa,), period=_Q2)
 
@@ -268,7 +281,9 @@ def test_a_received_modification_whose_original_the_catalogue_lacks_blocks_rathe
     assert side.source.observations == ()
 
 
-def test_an_issued_minoracion_this_period_declares_reaches_casillas_14_and_15_signed() -> None:
+def test_an_issued_minoracion_this_period_declares_reaches_casillas_14_and_15_signed(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Art. 89.Cinco places it here, and the instructions declare it "con el signo que corresponda".
 
     A minoración by difference of a 100.00 base at 21 % is a 100.00 base and a
@@ -278,12 +293,15 @@ def test_an_issued_minoracion_this_period_declares_reaches_casillas_14_and_15_si
     itself is declared in, and the semantic carriers of boxes 14 and 15 are the
     ones that read it.
     """
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT)
+    catalogue = resolve_invoice_legal_classification_catalogue(
+        effective_date=_ISSUED_AT, authority=_authority_operation
+    )
     rectificativa = _rectificativa(
         kind=InvoiceKind.ISSUED,
         document_received_on=None,
         issuer_minoracion_election=str(catalogue.regularizacion_en_autoliquidacion_token),
         issuer_minoracion_regularisation_period=_Q2,
+        authority=_authority_operation,
     )
 
     side = _side((_invoice(issued_at=_ORIGINAL_ISSUED_AT, kind=InvoiceKind.ISSUED), rectificativa), period=_Q2)
@@ -298,13 +316,18 @@ def test_an_issued_minoracion_this_period_declares_reaches_casillas_14_and_15_si
     assert values[_CASILLA_MODIFICACION_CUOTA] == -_CUOTA
 
 
-def test_the_same_minoracion_under_the_art_120_3_route_is_disclosed_and_declared_nowhere_here() -> None:
+def test_the_same_minoracion_under_the_art_120_3_route_is_disclosed_and_declared_nowhere_here(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The art. 120.3 LGT procedure is outside these returns, so this period declares nothing."""
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT)
+    catalogue = resolve_invoice_legal_classification_catalogue(
+        effective_date=_ISSUED_AT, authority=_authority_operation
+    )
     rectificativa = _rectificativa(
         kind=InvoiceKind.ISSUED,
         document_received_on=None,
         issuer_minoracion_election=str(catalogue.procedimiento_120_3_lgt_token),
+        authority=_authority_operation,
     )
 
     side = _side((_invoice(issued_at=_ORIGINAL_ISSUED_AT, kind=InvoiceKind.ISSUED), rectificativa), period=_Q2)
@@ -328,7 +351,9 @@ def test_the_14_and_15_projections_add_the_invoice_half_to_the_operator_contribu
         assert [str(arg.casilla_id) for arg in expression.args] == [carrier, operator]
 
 
-def test_an_issued_minoracion_carrying_recargo_reaches_casilla_26_signed() -> None:
+def test_an_issued_minoracion_carrying_recargo_reaches_casilla_26_signed(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The instructions put the recargo half of a modification in casillas 25 and 26.
 
     LIVA art. 161 pairs one recargo rate with each IVA rate, so a modification
@@ -337,7 +362,9 @@ def test_an_issued_minoracion_carrying_recargo_reaches_casilla_26_signed() -> No
     [16], [19] and [22] do, because a base sum cannot select only the rows that
     bore recargo.
     """
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT)
+    catalogue = resolve_invoice_legal_classification_catalogue(
+        effective_date=_ISSUED_AT, authority=_authority_operation
+    )
     recargo = Decimal("5.20")
     rectificativa = _rectificativa(
         kind=InvoiceKind.ISSUED,
@@ -346,6 +373,7 @@ def test_an_issued_minoracion_carrying_recargo_reaches_casilla_26_signed() -> No
         issuer_minoracion_regularisation_period=_Q2,
         recargo_amount=recargo,
         grand_total=_BASE + _CUOTA + recargo,
+        authority=_authority_operation,
     )
 
     side = _side((_invoice(issued_at=_ORIGINAL_ISSUED_AT, kind=InvoiceKind.ISSUED), rectificativa), period=_Q2)

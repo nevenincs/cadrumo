@@ -30,7 +30,6 @@ from .schema_base import DateAxis
 _ENTRY_SUBJECT: Final = "invoice legal-classification catalogue"
 
 if TYPE_CHECKING:
-    from .authority import ValidatedRegistryAuthority
     from .governed_fact_scope import GovernedFactSource
 
 
@@ -596,7 +595,7 @@ def _operation_date_role_semantic_tokens(
 def resolve_invoice_legal_classification_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> InvoiceLegalClassificationCatalogue:
     """Resolve the dated invoice class and operation-date vocabulary.
 
@@ -615,12 +614,12 @@ def require_invoice_class(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: ValidatedRegistryAuthority | None = None,
+    authority: GovernedFactSource,
 ) -> InvoiceClass:
     """Return an invoice-class token only when fact 0141 declares it.
 
     Core types:
-    :class:`~cadrumo.domain.calculations.registry.authority.ValidatedRegistryAuthority`.
+    :class:`~cadrumo.domain.calculations.registry.governed_fact_scope.GovernedFactSource`.
     """
     return resolve_invoice_legal_classification_catalogue(
         effective_date=effective_date,
@@ -632,12 +631,12 @@ def require_invoice_operation_date_role(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: ValidatedRegistryAuthority | None = None,
+    authority: GovernedFactSource,
 ) -> InvoiceOperationDateRole:
     """Return an operation-date role only when fact 0141 declares it.
 
     Core types:
-    :class:`~cadrumo.domain.calculations.registry.authority.ValidatedRegistryAuthority`.
+    :class:`~cadrumo.domain.calculations.registry.governed_fact_scope.GovernedFactSource`.
     """
     return resolve_invoice_legal_classification_catalogue(
         effective_date=effective_date,
@@ -648,12 +647,12 @@ def require_invoice_operation_date_role(
 def invoice_class_ordinaria(
     *,
     effective_date: date | None = None,
-    authority: ValidatedRegistryAuthority | None = None,
+    authority: GovernedFactSource,
 ) -> InvoiceClass:
     """Return the registry-declared ordinary invoice-class token.
 
     Core types:
-    :class:`~cadrumo.domain.calculations.registry.authority.ValidatedRegistryAuthority`.
+    :class:`~cadrumo.domain.calculations.registry.governed_fact_scope.GovernedFactSource`.
     """
     return resolve_invoice_legal_classification_catalogue(
         effective_date=effective_date,
@@ -664,12 +663,12 @@ def invoice_class_ordinaria(
 def invoice_class_simplificada(
     *,
     effective_date: date | None = None,
-    authority: ValidatedRegistryAuthority | None = None,
+    authority: GovernedFactSource,
 ) -> InvoiceClass:
     """Return the registry-declared simplified invoice-class token.
 
     Core types:
-    :class:`~cadrumo.domain.calculations.registry.authority.ValidatedRegistryAuthority`.
+    :class:`~cadrumo.domain.calculations.registry.governed_fact_scope.GovernedFactSource`.
     """
     return resolve_invoice_legal_classification_catalogue(
         effective_date=effective_date,
@@ -680,12 +679,12 @@ def invoice_class_simplificada(
 def invoice_class_rectificativa(
     *,
     effective_date: date | None = None,
-    authority: ValidatedRegistryAuthority | None = None,
+    authority: GovernedFactSource,
 ) -> InvoiceClass:
     """Return the registry-declared corrective invoice-class token.
 
     Core types:
-    :class:`~cadrumo.domain.calculations.registry.authority.ValidatedRegistryAuthority`.
+    :class:`~cadrumo.domain.calculations.registry.governed_fact_scope.GovernedFactSource`.
     """
     return resolve_invoice_legal_classification_catalogue(
         effective_date=effective_date,
@@ -696,12 +695,12 @@ def invoice_class_rectificativa(
 def operation_performed_role(
     *,
     effective_date: date | None = None,
-    authority: ValidatedRegistryAuthority | None = None,
+    authority: GovernedFactSource,
 ) -> InvoiceOperationDateRole:
     """Return the registry-declared performed-operation date role.
 
     Core types:
-    :class:`~cadrumo.domain.calculations.registry.authority.ValidatedRegistryAuthority`.
+    :class:`~cadrumo.domain.calculations.registry.governed_fact_scope.GovernedFactSource`.
     """
     return resolve_invoice_legal_classification_catalogue(
         effective_date=effective_date,
@@ -712,12 +711,12 @@ def operation_performed_role(
 def advance_payment_received_role(
     *,
     effective_date: date | None = None,
-    authority: ValidatedRegistryAuthority | None = None,
+    authority: GovernedFactSource,
 ) -> InvoiceOperationDateRole:
     """Return the registry-declared advance-payment date role.
 
     Core types:
-    :class:`~cadrumo.domain.calculations.registry.authority.ValidatedRegistryAuthority`.
+    :class:`~cadrumo.domain.calculations.registry.governed_fact_scope.GovernedFactSource`.
     """
     return resolve_invoice_legal_classification_catalogue(
         effective_date=effective_date,
@@ -729,12 +728,12 @@ def require_rectification_method(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: ValidatedRegistryAuthority | None = None,
+    authority: GovernedFactSource,
 ) -> RectificationMethod:
     """Return an RD 1619/2012 art. 15.5 method token only when fact 0141 declares it.
 
     Core types:
-    :class:`~cadrumo.domain.calculations.registry.authority.ValidatedRegistryAuthority`.
+    :class:`~cadrumo.domain.calculations.registry.governed_fact_scope.GovernedFactSource`.
     """
     return resolve_invoice_legal_classification_catalogue(
         effective_date=effective_date,
@@ -746,12 +745,12 @@ def require_rectification_direction(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: ValidatedRegistryAuthority | None = None,
+    authority: GovernedFactSource,
 ) -> RectificationDirection:
     """Return a rectification direction token only when fact 0141 declares it.
 
     Core types:
-    :class:`~cadrumo.domain.calculations.registry.authority.ValidatedRegistryAuthority`.
+    :class:`~cadrumo.domain.calculations.registry.governed_fact_scope.GovernedFactSource`.
     """
     return resolve_invoice_legal_classification_catalogue(
         effective_date=effective_date,
@@ -763,12 +762,12 @@ def require_rectification_cause(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: ValidatedRegistryAuthority | None = None,
+    authority: GovernedFactSource,
 ) -> RectificationCause:
     """Return a rectification cause token only when fact 0141 declares it.
 
     Core types:
-    :class:`~cadrumo.domain.calculations.registry.authority.ValidatedRegistryAuthority`.
+    :class:`~cadrumo.domain.calculations.registry.governed_fact_scope.GovernedFactSource`.
     """
     return resolve_invoice_legal_classification_catalogue(
         effective_date=effective_date,
@@ -780,12 +779,12 @@ def require_issuer_increase_election(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: ValidatedRegistryAuthority | None = None,
+    authority: GovernedFactSource,
 ) -> IssuerIncreaseElection:
     """Return a LIVA art. 89.Cinco increase election only when fact 0141 declares it.
 
     Core types:
-    :class:`~cadrumo.domain.calculations.registry.authority.ValidatedRegistryAuthority`.
+    :class:`~cadrumo.domain.calculations.registry.governed_fact_scope.GovernedFactSource`.
     """
     return resolve_invoice_legal_classification_catalogue(
         effective_date=effective_date,
@@ -797,12 +796,12 @@ def require_issuer_minoracion_election(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: ValidatedRegistryAuthority | None = None,
+    authority: GovernedFactSource,
 ) -> IssuerMinoracionElection:
     """Return a LIVA art. 89.Cinco minoración election only when fact 0141 declares it.
 
     Core types:
-    :class:`~cadrumo.domain.calculations.registry.authority.ValidatedRegistryAuthority`.
+    :class:`~cadrumo.domain.calculations.registry.governed_fact_scope.GovernedFactSource`.
     """
     return resolve_invoice_legal_classification_catalogue(
         effective_date=effective_date,

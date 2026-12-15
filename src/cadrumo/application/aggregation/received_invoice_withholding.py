@@ -230,7 +230,11 @@ def _not_subject_finding(
     )
     if regime is not WithholdingRecipientTaxRegime.IS:
         return None
-    income_kind = _income_kind(payments) if payments else _activity_kind_by_rate(invoice)
+    income_kind = (
+        _income_kind(payments, authority=authority)
+        if payments
+        else _activity_kind_by_rate(invoice, authority=authority)
+    )
     if income_kind is None:
         return None
     subject, refs = withholding_subjectness(regime, income_kind, on=invoice.issued_at, authority=authority)
@@ -244,8 +248,8 @@ def _not_subject_finding(
     )
 
 
-def _activity_kind_by_rate(invoice: Invoice) -> WithholdingIncomeKind | None:
-    rates = statutory_activity_retencion_rates(effective_date=invoice.issued_at)
+def _activity_kind_by_rate(invoice: Invoice, *, authority: GovernedFactSource) -> WithholdingIncomeKind | None:
+    rates = statutory_activity_retencion_rates(effective_date=invoice.issued_at, authority=authority)
     retencion = invoice.retention_amount or Decimal("0")
     if any(conforms_to_fixed_rate(invoice.base_total, retencion, rate) for rate in rates):
         return WithholdingIncomeKind.PROFESSIONAL
@@ -430,7 +434,7 @@ def _assess_invoice(
     not_subject = _not_subject_finding(invoice, payments, authority=authority)
     if not_subject is not None:
         return _Assessment(invoice, not_subject.modelo, not_subject, None, ())
-    income_kind = _income_kind(payments)
+    income_kind = _income_kind(payments, authority=authority)
     target = None if income_kind is None else modelo_for_income_kind(income_kind)
     defects = invoice_retencion_liability_defects(invoice, authority=authority)
     if InvoiceRetencionProjectionDefect.NON_RESIDENT_SUPPLIER in defects:
@@ -469,7 +473,7 @@ def _assess_recipient(
         or withholding_subjectness(regime, income_kind, on=invoice.issued_at, authority=authority)[0] is not True
     ):
         return held(ReceivedInvoiceWithholdingFindingKind.RECIPIENT_UNKNOWN)
-    scheme = _scheme(invoice, income_kind)
+    scheme = _scheme(invoice, income_kind, authority=authority)
     if scheme is None:
         return held(
             ReceivedInvoiceWithholdingFindingKind.RENT_RATE_UNRECOGNISED
@@ -517,32 +521,36 @@ def _paid_on(movement: Transaction) -> date:
     return movement.raw.value_date or movement.raw.booked_date
 
 
-def _income_kind(payments: Iterable[Transaction]) -> WithholdingIncomeKind | None:
+def _income_kind(payments: Iterable[Transaction], *, authority: GovernedFactSource) -> WithholdingIncomeKind | None:
     """Return the one income kind the paying movements' IRPF categories state, or ``None``."""
     kinds: set[WithholdingIncomeKind] = set()
     for movement in payments:
-        if has_rent_irpf_category(movement.irpf_category, direction=TransactionDirection.OUTGOING):
+        if has_rent_irpf_category(movement.irpf_category, direction=TransactionDirection.OUTGOING, authority=authority):
             kinds.add(WithholdingIncomeKind.URBAN_RENT)
-        elif has_activity_irpf_category(movement.irpf_category, direction=TransactionDirection.OUTGOING):
+        elif has_activity_irpf_category(
+            movement.irpf_category, direction=TransactionDirection.OUTGOING, authority=authority
+        ):
             kinds.add(WithholdingIncomeKind.PROFESSIONAL)
         else:
             return None
     return next(iter(kinds)) if len(kinds) == 1 else None
 
 
-def _scheme(invoice: Invoice, income_kind: WithholdingIncomeKind) -> RetencionScheme | None:
+def _scheme(
+    invoice: Invoice, income_kind: WithholdingIncomeKind, *, authority: GovernedFactSource
+) -> RetencionScheme | None:
     """Return the scheme the retención falls under, from its income kind and the rate it conforms to."""
     base = invoice.base_total
     retencion = invoice.retention_amount or Decimal("0")
     if income_kind is WithholdingIncomeKind.URBAN_RENT:
-        rent = urban_rent_retencion_rates(effective_date=invoice.issued_at)
+        rent = urban_rent_retencion_rates(effective_date=invoice.issued_at, authority=authority)
         if any(conforms_to_fixed_rate(base, retencion, rate) for rate in rent):
             return RetencionScheme("arrendamiento_urbano")
         return None
-    professional = professional_activity_retencion_rates(effective_date=invoice.issued_at)
+    professional = professional_activity_retencion_rates(effective_date=invoice.issued_at, authority=authority)
     if any(conforms_to_fixed_rate(base, retencion, rate) for rate in professional):
         return RetencionScheme("actividades_profesionales")
-    other = statutory_activity_retencion_rates(effective_date=invoice.issued_at) - professional
+    other = statutory_activity_retencion_rates(effective_date=invoice.issued_at, authority=authority) - professional
     if any(conforms_to_fixed_rate(base, retencion, rate) for rate in other):
         return RetencionScheme("actividades_economicas")
     return None

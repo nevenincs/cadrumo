@@ -45,6 +45,7 @@ from ...domain.calculations.registry.binding_temporal import NonCalculation
 from ...domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
 from ...domain.calculations.registry.errors import RegistryError
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.irnr_ledger_bindings import (
     LedgerIrnrIncomeProvider,
@@ -394,7 +395,13 @@ class LedgerRentaIncomeAggregationSourceResolver:
                 )
         applicability = activity_ledger_applicability(context, self.owned_sources)
         resolution = self._assemble_resolution(
-            context, aggregation, profile_decode_context, disposal_excess, criteria, applicability
+            context,
+            aggregation,
+            profile_decode_context,
+            disposal_excess,
+            criteria,
+            applicability,
+            authority=context.operation,
         )
         return resolution.model_copy(
             update={
@@ -564,6 +571,8 @@ class LedgerRentaIncomeAggregationSourceResolver:
         disposal_excess: tuple[ActivityAssetDisposalExcess, ...],
         criteria: ImputationCriteria,
         applicability: ActivityLedgerApplicability,
+        *,
+        authority: GovernedFactSource,
     ) -> CalculationSourceResolution:
         declared_excess = _declared_disposal_excess(context, disposal_excess)
         binding_values = resolve_ledger_renta_income_aggregation_binding_values(
@@ -633,7 +642,12 @@ class LedgerRentaIncomeAggregationSourceResolver:
             )
         )
         value_outcomes = _resolved_income_value_outcomes(
-            context, aggregation, binding_values, invoices=self._ports.invoice_reader.load(), criteria=criteria
+            context,
+            aggregation,
+            binding_values,
+            invoices=self._ports.invoice_reader.load(),
+            criteria=criteria,
+            authority=authority,
         )
         diagnostics = _named_routed_withholding_box(context, diagnostics)
         # A binding reported unresolved hands nothing on, the casilla 06 handoff included:
@@ -747,6 +761,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
                     start=window_start,
                     end=context.period.end_date,
                     criteria=criteria,
+                    authority=context.operation,
                 )
             ),
             criterion_dependent=self._criterion_dependent_income(context, criteria, invoices, start=window_start),
@@ -830,6 +845,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
                 profile_decode_context=profile_decode_context,
                 resolver_id=self.resolver_id,
                 profile=context.profile,
+                authority=context.operation,
             )
             # Fourth screen, and the only one that can speak when there are NO
             # observations at all. Every screen above reasons about rows that
@@ -926,6 +942,7 @@ def _resolved_income_value_outcomes(
     *,
     invoices: InvoiceCatalogue,
     criteria: ImputationCriteria,
+    authority: GovernedFactSource,
 ) -> dict[BindingId, BindingValueOutcome]:
     """State what each resolved income-source value rests on, withholding and income alike.
 
@@ -941,6 +958,7 @@ def _resolved_income_value_outcomes(
             start=date(aggregation.period.filing_year, 1, 1),
             end=aggregation.period.end_date,
             criteria=criteria,
+            authority=authority,
         )
     withholding = ledger_renta_withholding_value_outcomes(context.revision, aggregation.observations)
     bearing_invoice = any(invoice.retention_amount for invoice in accruing)

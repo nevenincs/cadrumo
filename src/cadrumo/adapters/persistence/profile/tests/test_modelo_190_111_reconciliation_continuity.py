@@ -57,6 +57,7 @@ from .....domain.calculations.registry.bindings import (
     resolve_available_bound_inputs_by_casilla_id,
 )
 from .....domain.calculations.registry.formula_runtime import RegistryCalculationResult, calculate_registry_snapshot
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.retenciones_bindings import resolve_retenciones_aggregation_binding_values
 from .....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -338,13 +339,13 @@ def _111_observation(*, filing_year: int, period: str, result: RegistryCalculati
 
 
 def _calculate_190(
-    *,
-    filing_year: int,
-    withholding_observations: tuple[WithholdingObservation, ...],
+    *, filing_year: int, withholding_observations: tuple[WithholdingObservation, ...], authority: GovernedFactSource
 ) -> RegistryCalculationResult:
     """Run the REAL 190 annual calculation from its withholding records alone."""
     snapshot = published_authority_operation().snapshot(_MODELO_190, filing_year=filing_year, period="0A")
-    binding_values = resolve_withholding_binding_values(snapshot.revision, withholding_observations)
+    binding_values = resolve_withholding_binding_values(
+        snapshot.revision, withholding_observations, authority=authority
+    )
     return calculate_registry_snapshot(
         snapshot,
         operation=pinned_operation_for_tests(),
@@ -430,9 +431,13 @@ def test_modelo_190_resumen_totals_each_exercise_own_withholding_records(tmp_pat
         filed_111_n1 = _file_111_quarters(
             _YEAR_N_PLUS_1_QUARTERS, filing_year=_YEAR_N_PLUS_1, obs_repo=obs_repo, operation=operation
         )
-        result_n = _calculate_190(filing_year=_YEAR_N, withholding_observations=_year_n_withholding_observations())
+        result_n = _calculate_190(
+            filing_year=_YEAR_N, withholding_observations=_year_n_withholding_observations(), authority=operation
+        )
         result_n1 = _calculate_190(
-            filing_year=_YEAR_N_PLUS_1, withholding_observations=_year_n_plus_1_withholding_observations()
+            filing_year=_YEAR_N_PLUS_1,
+            withholding_observations=_year_n_plus_1_withholding_observations(),
+            authority=operation,
         )
 
     year_n_records = len(_year_n_withholding_observations())
@@ -527,7 +532,7 @@ def _reconcile(
         records = tuple(
             _withholding_obs(f"y-{index}", "00001500M", "A", filing_year=exercise) for index in range(len(quarters))
         )
-        result = _calculate_190(filing_year=exercise, withholding_observations=records)
+        result = _calculate_190(filing_year=exercise, withholding_observations=records, authority=operation)
         work_unit, target = _summary_target(exercise, result, operation)
         finding = withholding_total_reconciliation_finding(
             work_unit=work_unit, target=target, observation_repository=obs_repo, operation=operation

@@ -48,7 +48,7 @@ _ENTRIES_FACT = StringMappingFact(fact_id=_FACT_ID, date_axis=DateAxis.FILING_PE
 def resolve_prorrata_register_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> prorrata_register_models.ProrrataRegisterCatalogue:
     """Resolve all register vocabularies through the dated 0116 mapping fact."""
     entries = _ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority)
@@ -173,7 +173,7 @@ def _validate_prorrata_register_catalogue(catalogue: prorrata_register_models.Pr
 def general_prorrata_register_regime(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataRegisterRegime:
     """Return the registry-declared general-prorrata regime token."""
     return resolve_prorrata_register_catalogue(effective_date=effective_date, authority=authority).general_regime
@@ -182,7 +182,7 @@ def general_prorrata_register_regime(
 def especial_prorrata_register_regime(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataRegisterRegime:
     """Return the registry-declared special-prorrata regime token."""
     return resolve_prorrata_register_catalogue(effective_date=effective_date, authority=authority).especial_regime
@@ -191,7 +191,7 @@ def especial_prorrata_register_regime(
 def ninguna_prorrata_register_regime(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataRegisterRegime:
     """Return the registry-declared no-prorrata regime token."""
     return resolve_prorrata_register_catalogue(effective_date=effective_date, authority=authority).no_prorrata_regime
@@ -200,7 +200,7 @@ def ninguna_prorrata_register_regime(
 def opcion_prorrata_transition(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataEspecialTransitionKind:
     """Return the registry-declared special-prorrata option transition token."""
     return resolve_prorrata_register_catalogue(effective_date=effective_date, authority=authority).opcion_transition
@@ -209,7 +209,7 @@ def opcion_prorrata_transition(
 def revocacion_prorrata_transition(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataEspecialTransitionKind:
     """Return the registry-declared special-prorrata revocation token."""
     return resolve_prorrata_register_catalogue(
@@ -221,7 +221,7 @@ def revocacion_prorrata_transition(
 def carried_prior_definitiva_prorrata_provenance(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataProvisionalProvenance:
     """Return the registry-declared carried-prior-definitive provenance token."""
     return resolve_prorrata_register_catalogue(
@@ -233,7 +233,7 @@ def carried_prior_definitiva_prorrata_provenance(
 def operator_stated_prior_definitiva_prorrata_provenance(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataProvisionalProvenance:
     """Return the registry-declared provenance of a prior definitive the taxpayer stated."""
     return resolve_prorrata_register_catalogue(
@@ -245,7 +245,7 @@ def operator_stated_prior_definitiva_prorrata_provenance(
 def prorrata_provenance_precedence(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[ProrrataProvisionalProvenance, ...]:
     """Return the registry-authored provisional-provenance precedence ladder."""
     return resolve_prorrata_register_catalogue(
@@ -257,7 +257,7 @@ def prorrata_provenance_precedence(
 def prorrata_referenced_provenances(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> frozenset[ProrrataProvisionalProvenance]:
     """Return registry provenances that require an operator-held reference."""
     return resolve_prorrata_register_catalogue(
@@ -269,7 +269,7 @@ def prorrata_referenced_provenances(
 def prorrata_electable_provenances(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[ProrrataProvisionalProvenance, ...]:
     """Return the registry-authored provenances that may be elected."""
     return resolve_prorrata_register_catalogue(
@@ -281,7 +281,7 @@ def prorrata_electable_provenances(
 def prorrata_sector_letters(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[SectorDiferenciadoLetra, ...]:
     """Return differentiated-sector letters in registry-authored order."""
     return tuple(
@@ -297,7 +297,7 @@ def regime_apportions_deduction(
     regime: ProrrataRegisterRegime,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether a registry-declared regime applies a percentage."""
     catalogue = resolve_prorrata_register_catalogue(effective_date=effective_date, authority=authority)
@@ -309,7 +309,7 @@ def require_prorrata_register_regime(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataRegisterRegime:
     """Validate one value against the dated prorrata register vocabulary."""
     return resolve_prorrata_register_catalogue(effective_date=effective_date, authority=authority).require_regime(value)
@@ -319,7 +319,7 @@ def require_prorrata_transition(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataEspecialTransitionKind:
     """Validate one value against the dated prorrata transition vocabulary."""
     return resolve_prorrata_register_catalogue(effective_date=effective_date, authority=authority).require_transition(
@@ -331,7 +331,7 @@ def require_prorrata_provenance(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataProvisionalProvenance:
     """Validate one value against the dated prorrata provenance vocabulary."""
     return resolve_prorrata_register_catalogue(effective_date=effective_date, authority=authority).require_provenance(
@@ -343,7 +343,7 @@ def require_sector_diferenciado_letra(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> SectorDiferenciadoLetra:
     """Validate one value against the dated differentiated-sector vocabulary."""
     return resolve_prorrata_register_catalogue(

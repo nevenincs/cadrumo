@@ -6,6 +6,7 @@ from io import BytesIO
 
 import pytest
 from openpyxl import load_workbook
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.outbound.workbook.calc_sheets_xlsx import materialize_export_plan
 from cadrumo.application.storage.calc_sheets.engine import build_export_plan
@@ -199,7 +200,7 @@ def test_surcharge_form_uses_rate_inputs_and_total_ignores_aggregate_aliases(
 def test_historical_demo_seeds_only_the_declared_deduction_scenario(year: int) -> None:
     case = next(c for c in demo_cases() if c.modelo == "390" and c.filing_year == year)
     snapshot, plan = build_demonstration_plan(case)
-    inputs, bindings = demonstration_inputs(snapshot, case)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
     assert bindings == {} and len(inputs.values) == 27
     assert all("sector-diferenciado-" in value.casilla_id for value in inputs.values)
     for group in range(1, 4):

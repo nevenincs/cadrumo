@@ -58,7 +58,11 @@ from cadrumo.application.aggregation.tests.renta_income_aggregation_support impo
 from cadrumo.core.aggregation import LedgerIncomeGrounding, LedgerWithholdingDerivation
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.period import Period
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import (
+    PinnedAuthorityOperation,
+    ValidatedRegistryAuthority,
+    bundled_indexed_authority,
+)
 from cadrumo.domain.calculations.registry.ledger_renta_income_bindings import (
     ledger_renta_withholding_derivation_partition,
     resolve_ledger_renta_income_aggregation_binding_values,
@@ -214,6 +218,7 @@ def test_the_declared_invoice_reaches_casilla_01_as_its_published_base(
 
 def test_the_exempt_invoice_recovers_its_retencion_at_the_statutory_figure(
     pinned_operation: PinnedAuthorityOperation,
+    governed_fact_scope: ValidatedRegistryAuthority,
 ) -> None:
     """The recovered retencion equals the statutory 15 % of the base.
 
@@ -240,9 +245,9 @@ def test_the_exempt_invoice_recovers_its_retencion_at_the_statutory_figure(
     aggregation = _aggregated(pinned_operation, declares_substrate=True)
 
     recovered = aggregation.observations[0].withheld_amount
-    statutory = (_BASE * load_retencion_actividades_rates(effective_date=_VALUE_DATE).general_rate).quantize(
-        Decimal("0.01")
-    )
+    statutory = (
+        _BASE * load_retencion_actividades_rates(effective_date=_VALUE_DATE, authority=governed_fact_scope).general_rate
+    ).quantize(Decimal("0.01"))
 
     assert recovered == statutory
     assert recovered == _RETENCION

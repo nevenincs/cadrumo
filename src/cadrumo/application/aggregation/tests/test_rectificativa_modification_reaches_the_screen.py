@@ -36,6 +36,7 @@ import pytest
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.governed_fact_boundary import authority_context
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
 )
@@ -108,8 +109,10 @@ def _invoice(*, base: Decimal, cuota: Decimal, issued_at: date = _ISSUED_AT, **o
         return validate_invoice(built, authority=operation, write_admission=True)
 
 
-def _rectificativa(*, method: str, base: Decimal, cuota: Decimal, **overrides: Any) -> Invoice:
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT)
+def _rectificativa(
+    *, method: str, base: Decimal, cuota: Decimal, authority: GovernedFactSource, **overrides: Any
+) -> Invoice:
+    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT, authority=authority)
     return _invoice(
         base=base,
         cuota=cuota,
@@ -164,35 +167,43 @@ def _derived_modification(invoices: Sequence[Invoice]) -> RectificationModificat
     return modification
 
 
-def _methods() -> tuple[str, str]:
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT)
+def _methods(*, authority: GovernedFactSource) -> tuple[str, str]:
+    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT, authority=authority)
     return str(catalogue.diferencia_token), str(catalogue.sustitucion_token)
 
 
-def test_a_complete_difference_rectificativa_is_held_with_its_signed_figures() -> None:
+def test_a_complete_difference_rectificativa_is_held_with_its_signed_figures(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The document's own lines, negated once by the minoración it records, and declared nowhere."""
-    diferencia, _ = _methods()
-    rectificativa = _rectificativa(method=diferencia, base=Decimal("100.00"), cuota=Decimal("21.00"))
+    diferencia, _ = _methods(authority=_authority_operation)
+    rectificativa = _rectificativa(
+        method=diferencia, base=Decimal("100.00"), cuota=Decimal("21.00"), authority=_authority_operation
+    )
 
     modification = _derived_modification((rectificativa,))
 
     assert (modification.base, modification.cuota) == (Decimal("-100.00"), Decimal("-21.00"))
 
 
-def test_a_complete_substitution_is_held_with_the_difference_from_the_invoice_it_replaces() -> None:
+def test_a_complete_substitution_is_held_with_the_difference_from_the_invoice_it_replaces(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     """800.00 replacing 1000.00 modifies by -200.00 and -42.00, read across periods.
 
     The original accrued in an earlier quarter, which is the ordinary case: the
     screen resolves it from the bucket's invoices, and that earlier invoice
     still contributes nothing to this period.
     """
-    _, sustitucion = _methods()
+    _, sustitucion = _methods(authority=_authority_operation)
     original = _invoice(
         base=Decimal("1000.00"),
         cuota=Decimal("210.00"),
         issued_at=_ORIGINAL_ISSUED_AT,
     )
-    substitute = _rectificativa(method=sustitucion, base=Decimal("800.00"), cuota=Decimal("168.00"))
+    substitute = _rectificativa(
+        method=sustitucion, base=Decimal("800.00"), cuota=Decimal("168.00"), authority=_authority_operation
+    )
 
     modification = _derived_modification((original, substitute))
 
@@ -200,10 +211,14 @@ def test_a_complete_substitution_is_held_with_the_difference_from_the_invoice_it
     assert modification.original_invoice_id == original.invoice_id
 
 
-def test_a_substitution_whose_original_the_catalogue_does_not_hold_is_held_naming_that() -> None:
+def test_a_substitution_whose_original_the_catalogue_does_not_hold_is_held_naming_that(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Nothing to subtract from, so no modification is derived and the finding says why."""
-    _, sustitucion = _methods()
-    substitute = _rectificativa(method=sustitucion, base=Decimal("800.00"), cuota=Decimal("168.00"))
+    _, sustitucion = _methods(authority=_authority_operation)
+    substitute = _rectificativa(
+        method=sustitucion, base=Decimal("800.00"), cuota=Decimal("168.00"), authority=_authority_operation
+    )
 
     finding, observations = _finding((substitute,))
 
@@ -214,9 +229,11 @@ def test_a_substitution_whose_original_the_catalogue_does_not_hold_is_held_namin
     assert finding.missing_rectification_facts == ()
 
 
-def test_a_substitution_whose_original_answers_to_two_invoices_is_held_naming_the_ambiguity() -> None:
+def test_a_substitution_whose_original_answers_to_two_invoices_is_held_naming_the_ambiguity(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     """A correction records the number it replaces and not that invoice's series, so two can answer."""
-    _, sustitucion = _methods()
+    _, sustitucion = _methods(authority=_authority_operation)
     first = _invoice(base=Decimal("1000.00"), cuota=Decimal("210.00"), issued_at=_ORIGINAL_ISSUED_AT)
     second = _invoice(
         base=Decimal("900.00"),
@@ -224,7 +241,9 @@ def test_a_substitution_whose_original_answers_to_two_invoices_is_held_naming_th
         issued_at=_ORIGINAL_ISSUED_AT,
         series="B",
     )
-    substitute = _rectificativa(method=sustitucion, base=Decimal("800.00"), cuota=Decimal("168.00"))
+    substitute = _rectificativa(
+        method=sustitucion, base=Decimal("800.00"), cuota=Decimal("168.00"), authority=_authority_operation
+    )
 
     finding, observations = _finding((first, second, substitute))
 

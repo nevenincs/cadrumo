@@ -480,7 +480,7 @@ def _iva_deduction_source(
         prorrata_register_repository.load(operation=operation), operation=operation
     )
     entry = register.entry_for(ejercicio, sector_id=None)
-    if entry is None or not regime_apportions_deduction(entry.regime):
+    if entry is None or not regime_apportions_deduction(entry.regime, authority=operation):
         return _IvaDeductionSource(percentage_divisor=percentage_divisor)
     return _IvaDeductionSource(percentage_divisor=percentage_divisor, register=register)
 

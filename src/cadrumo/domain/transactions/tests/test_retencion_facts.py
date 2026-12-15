@@ -114,28 +114,33 @@ def test_the_cited_provision_resolves_in_the_bundled_legal_catalogue() -> None:
     assert entry["corpus_ref"] == "corpus/normatives/html/rd-439-2007-art-95.html#a95"
 
 
-def test_loader_returns_the_registry_values_as_a_typed_record() -> None:
+def test_loader_returns_the_registry_values_as_a_typed_record(authority_operation: PinnedAuthorityOperation) -> None:
     """Third link: the typed record carries exactly the resolved facts."""
-    rates = load_retencion_actividades_rates(effective_date=_CURRENT_EFFECTIVE_DATE)
+    rates = load_retencion_actividades_rates(effective_date=_CURRENT_EFFECTIVE_DATE, authority=authority_operation)
 
     assert isinstance(rates, RirpfArt95RetencionRates)
     assert rates.general_rate == _resolved_fact(_GENERAL_FACT_ID).payload.value
     assert rates.inicio_actividad_rate == _resolved_fact(_INICIO_FACT_ID).payload.value
 
 
-def test_the_inference_bound_is_the_general_rate() -> None:
+def test_the_inference_bound_is_the_general_rate(authority_operation: PinnedAuthorityOperation) -> None:
     """Fourth link: the bound the transaction model applies is the registry rate.
 
     The inicio-de-actividades rate is lower, so the general rate is the correct
     upper bound for a bounded inference that must not reject a legitimate 15 %
     withholding.
     """
-    rates = load_retencion_actividades_rates(effective_date=_CURRENT_EFFECTIVE_DATE)
-    assert maximum_supported_activity_retencion_rate(effective_date=_CURRENT_EFFECTIVE_DATE) == rates.general_rate
+    rates = load_retencion_actividades_rates(effective_date=_CURRENT_EFFECTIVE_DATE, authority=authority_operation)
+    assert (
+        maximum_supported_activity_retencion_rate(effective_date=_CURRENT_EFFECTIVE_DATE, authority=authority_operation)
+        == rates.general_rate
+    )
     assert rates.inicio_actividad_rate < rates.general_rate
 
 
-def test_the_rate_is_chosen_by_the_caller_date_inside_the_supported_span() -> None:
+def test_the_rate_is_chosen_by_the_caller_date_inside_the_supported_span(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The caller's date, not the wall clock, chooses the settled legal rate.
 
     The general rate resolves at the supported floor and is carried forward past
@@ -144,16 +149,28 @@ def test_the_rate_is_chosen_by_the_caller_date_inside_the_supported_span() -> No
     with bundled_indexed_authority().operation() as operation:
         envelope = operation.supported_filing_years().date_envelope()
 
-    at_floor = load_retencion_actividades_rates(effective_date=envelope.floor)
-    past_horizon = load_retencion_actividades_rates(effective_date=envelope.horizon + timedelta(days=1))
-    assert past_horizon.general_rate == load_retencion_actividades_rates(effective_date=envelope.horizon).general_rate
+    at_floor = load_retencion_actividades_rates(effective_date=envelope.floor, authority=authority_operation)
+    past_horizon = load_retencion_actividades_rates(
+        effective_date=envelope.horizon + timedelta(days=1), authority=authority_operation
+    )
+    assert (
+        past_horizon.general_rate
+        == load_retencion_actividades_rates(effective_date=envelope.horizon, authority=authority_operation).general_rate
+    )
     assert at_floor.general_rate > 0
-    assert load_retencion_actividades_rates(effective_date=envelope.floor - timedelta(days=1)).general_rate > 0
+    assert (
+        load_retencion_actividades_rates(
+            effective_date=envelope.floor - timedelta(days=1), authority=authority_operation
+        ).general_rate
+        > 0
+    )
 
 
-def test_a_date_before_the_first_edition_reads_it() -> None:
+def test_a_date_before_the_first_edition_reads_it(authority_operation: PinnedAuthorityOperation) -> None:
     """RIRPF art. 95 as authored from 1 April 2007 states 15 %; an earlier date carries it back."""
-    assert load_retencion_actividades_rates(effective_date=date(2007, 3, 31)).general_rate == Decimal("0.15")
+    assert load_retencion_actividades_rates(
+        effective_date=date(2007, 3, 31), authority=authority_operation
+    ).general_rate == Decimal("0.15")
 
 
 def test_transaction_coordinate_prefers_value_date_and_refuses_when_absent() -> None:

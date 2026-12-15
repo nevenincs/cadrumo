@@ -254,10 +254,7 @@ def _total_taxable_base(group: _AcquisitionGroup, rows: tuple[Transaction, ...])
 
 
 def capital_good_transaction_ids(
-    transaction_ids: Iterable[str],
-    *,
-    ledger: TransactionCatalogueReader,
-    tax_year: int,
+    transaction_ids: Iterable[str], *, ledger: TransactionCatalogueReader, tax_year: int, authority: GovernedFactSource
 ) -> frozenset[str]:
     """Return the rows whose IVA treatment already declares them a bien de inversión.
 
@@ -280,6 +277,7 @@ def capital_good_transaction_ids(
             row.deduction_fact_kind,
             _INVESTMENT_ACQUISITION_KINDS,
             effective_date=date(tax_year, 12, 31),
+            authority=authority,
         )
     )
 
@@ -391,7 +389,7 @@ def _durable_candidates(
         return (), ()
     amortizable = amortizable_spending_categories(effective_date=date(tax_year, 12, 31), authority=authority)
     excluded = {category.value for category in amortizable}
-    capital_goods = capital_good_transaction_ids(addressed, ledger=ledger, tax_year=tax_year)
+    capital_goods = capital_good_transaction_ids(addressed, ledger=ledger, tax_year=tax_year, authority=authority)
     found = ledger.load().transactions
     candidates = tuple(
         found[row]

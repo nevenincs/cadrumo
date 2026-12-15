@@ -21,6 +21,7 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import newest_
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.invoice_legal_classification import invoice_class_rectificativa
 from ....domain.categories.spending_category import SpendingCategory
 from ....domain.invoices.enums import IvaRate, PaymentStatus
@@ -104,14 +105,14 @@ def test_an_accruing_invoice_no_row_names_still_withholds_the_expense_boxes(
     assert _accrual_gap(resolution)
 
 
-def _correction(*, linked: tuple[str, ...]) -> Invoice:
+def _correction(*, linked: tuple[str, ...], authority: GovernedFactSource) -> Invoice:
     base = Decimal("20.00")
     iva = Decimal("4.20")
     return Invoice.model_validate(
         {
             "bucket_id": BUCKET_ID,
             "kind": InvoiceKind.RECEIVED,
-            "invoice_class": invoice_class_rectificativa(),
+            "invoice_class": invoice_class_rectificativa(authority=authority),
             "series": "AB",
             "rectifies_invoice_number": "R-1",
             "invoice_number": "AB-1",
@@ -162,7 +163,7 @@ def test_a_supplier_refund_linked_by_invoice_id_to_a_correction_refuses_under_ca
     bare = expense_row(_PAID_ON, evidence_id=None)
     invoice = received(_PAID_ON, linked=(bare.transaction_id,))
     refund = _supplier_refund()
-    corrected = _correction(linked=(refund.transaction_id,))
+    corrected = _correction(linked=(refund.transaction_id,), authority=operation)
     repository = InMemoryInvoiceCatalogueRepository()
     repository.save(build_invoice_catalogue((invoice, corrected)))
     row = bare.model_copy(update={"invoice_id": invoice.invoice_id})

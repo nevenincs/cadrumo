@@ -68,7 +68,7 @@ from ...core.prorrata_register import (
     ProrrataRegisterRegime,
 )
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.calculations.registry.prorrata_register_catalogue import (
     carried_prior_definitiva_prorrata_provenance,
     especial_prorrata_register_regime,
@@ -202,8 +202,8 @@ def _snapshot(operation: PinnedAuthorityOperation, year: int) -> RegistrySnapsho
     return operation.snapshot(Modelo("303").value, filing_year=year, period="4T").snapshot_ref
 
 
-def _sector_definition(sector_id: str = "sector-conformance") -> SectorDefinition:
-    letters = prorrata_sector_letters()
+def _sector_definition(sector_id: str = "sector-conformance", *, authority: GovernedFactSource) -> SectorDefinition:
+    letters = prorrata_sector_letters(authority=authority)
     if not letters:
         raise AssertionError("published prorrata authority has no differentiated-sector letter")
     return SectorDefinition(
@@ -377,11 +377,11 @@ def _prepare_case(
     declared_after: datetime | None = None
 
     if definition_id == PRORRATA_LIST_OPERATION_DEFINITION_ID:
-        sector = _sector_definition()
+        sector = _sector_definition(authority=operation)
         entry = _entry(
             year=2025,
-            regime=general_prorrata_register_regime(),
-            provenance=carried_prior_definitiva_prorrata_provenance(),
+            regime=general_prorrata_register_regime(authority=operation),
+            provenance=carried_prior_definitiva_prorrata_provenance(authority=operation),
             percentage=Decimal("76.50"),
             source_observation_ref="303:2024:4T",
             source_registry_snapshot_refs=(_snapshot(operation, 2024),),
@@ -404,7 +404,7 @@ def _prepare_case(
 
     register = service.list_all()
     if definition_id == PRORRATA_DECLARE_SECTOR_OPERATION_DEFINITION_ID:
-        expected_sector = _sector_definition()
+        expected_sector = _sector_definition(authority=operation)
         register = _register_with_sector(register, expected_sector)
         request = ProrrataDeclareSectorRequest(
             profile_id=profile_id,
@@ -415,12 +415,12 @@ def _prepare_case(
     elif definition_id == PRORRATA_ELECT_ESPECIAL_OPERATION_DEFINITION_ID:
         expected_entry = _entry(
             year=2026,
-            regime=especial_prorrata_register_regime(),
-            provenance=aeat_autorizada_prorrata_provenance(),
+            regime=especial_prorrata_register_regime(authority=operation),
+            provenance=aeat_autorizada_prorrata_provenance(authority=operation),
             percentage=Decimal("64.25"),
             authorisation_reference="AEAT-PRORRATA-CONFORMANCE-2026",
             transition=ProrrataEspecialTransitionEvidence(
-                kind=opcion_prorrata_transition(),
+                kind=opcion_prorrata_transition(authority=operation),
                 evidence_reference="option-evidence-conformance-2026",
             ),
         )
@@ -428,7 +428,7 @@ def _prepare_case(
             profile_id=profile_id,
             ejercicio=2026,
             percentage=PublicDecimal(decimal="64.25"),
-            provenance=aeat_autorizada_prorrata_provenance().value,
+            provenance=aeat_autorizada_prorrata_provenance(authority=operation).value,
             reference="AEAT-PRORRATA-CONFORMANCE-2026",
             evidence_reference="option-evidence-conformance-2026",
         )
@@ -436,8 +436,8 @@ def _prepare_case(
     elif definition_id == PRORRATA_ELECT_GENERAL_OPERATION_DEFINITION_ID:
         expected_entry = _entry(
             year=2026,
-            regime=general_prorrata_register_regime(),
-            provenance=aeat_autorizada_prorrata_provenance(),
+            regime=general_prorrata_register_regime(authority=operation),
+            provenance=aeat_autorizada_prorrata_provenance(authority=operation),
             percentage=Decimal("63.75"),
             authorisation_reference="AEAT-PRORRATA-CONFORMANCE-GENERAL-2026",
         )
@@ -445,19 +445,19 @@ def _prepare_case(
             profile_id=profile_id,
             ejercicio=2026,
             percentage=PublicDecimal(decimal="63.75"),
-            provenance=aeat_autorizada_prorrata_provenance().value,
+            provenance=aeat_autorizada_prorrata_provenance(authority=operation).value,
             reference="AEAT-PRORRATA-CONFORMANCE-GENERAL-2026",
         )
         register = _register_with_entry(register, expected_entry)
     elif definition_id == PRORRATA_REVOKE_ESPECIAL_OPERATION_DEFINITION_ID:
         previous = _entry(
             year=2025,
-            regime=especial_prorrata_register_regime(),
-            provenance=aeat_autorizada_prorrata_provenance(),
+            regime=especial_prorrata_register_regime(authority=operation),
+            provenance=aeat_autorizada_prorrata_provenance(authority=operation),
             percentage=Decimal("60"),
             authorisation_reference="AEAT-PRORRATA-CONFORMANCE-SPECIAL-2025",
             transition=ProrrataEspecialTransitionEvidence(
-                kind=opcion_prorrata_transition(),
+                kind=opcion_prorrata_transition(authority=operation),
                 evidence_reference="option-evidence-conformance-2025",
             ),
         )
@@ -465,12 +465,12 @@ def _prepare_case(
         register = service.list_all()
         expected_entry = _entry(
             year=2026,
-            regime=general_prorrata_register_regime(),
-            provenance=aeat_autorizada_prorrata_provenance(),
+            regime=general_prorrata_register_regime(authority=operation),
+            provenance=aeat_autorizada_prorrata_provenance(authority=operation),
             percentage=Decimal("60"),
             authorisation_reference="AEAT-PRORRATA-CONFORMANCE-REVOKE-2026",
             transition=ProrrataEspecialTransitionEvidence(
-                kind=revocacion_prorrata_transition(),
+                kind=revocacion_prorrata_transition(authority=operation),
                 evidence_reference="revocation-evidence-conformance-2026",
             ),
         )
@@ -478,7 +478,7 @@ def _prepare_case(
             profile_id=profile_id,
             ejercicio=2026,
             percentage=PublicDecimal(decimal="60"),
-            provenance=aeat_autorizada_prorrata_provenance().value,
+            provenance=aeat_autorizada_prorrata_provenance(authority=operation).value,
             reference="AEAT-PRORRATA-CONFORMANCE-REVOKE-2026",
             evidence_reference="revocation-evidence-conformance-2026",
         )
@@ -506,12 +506,12 @@ def _prepare_case(
             ejercicio=_SEED_TARGET_YEAR,
         )
     elif definition_id == PRORRATA_SEED_SECTOR_OPERATION_DEFINITION_ID:
-        sector = _sector_definition()
+        sector = _sector_definition(authority=operation)
         service.declare_sector(sector)
         prior = _entry(
             year=2025,
-            regime=general_prorrata_register_regime(),
-            provenance=aeat_autorizada_prorrata_provenance(),
+            regime=general_prorrata_register_regime(authority=operation),
+            provenance=aeat_autorizada_prorrata_provenance(authority=operation),
             percentage=Decimal("61"),
             authorisation_reference="AEAT-PRORRATA-SECTOR-2025",
             sector_id=sector.sector_id,
@@ -526,9 +526,7 @@ def _prepare_case(
         )
         register = service.list_all()
         expected_entry = seed_sector_carried_definitive_from_register(
-            register,
-            ejercicio=_SEED_TARGET_YEAR,
-            sector_id=sector.sector_id,
+            register, ejercicio=_SEED_TARGET_YEAR, sector_id=sector.sector_id, authority=operation
         )
         if expected_entry is None:
             raise AssertionError("canonical sector settlement did not produce a prior definitive")
@@ -540,12 +538,12 @@ def _prepare_case(
             sector_id=sector.sector_id,
         )
     elif definition_id == PRORRATA_SETTLE_SECTOR_OPERATION_DEFINITION_ID:
-        sector = _sector_definition()
+        sector = _sector_definition(authority=operation)
         service.declare_sector(sector)
         provisional = _entry(
             year=_SEED_TARGET_YEAR,
-            regime=general_prorrata_register_regime(),
-            provenance=aeat_autorizada_prorrata_provenance(),
+            regime=general_prorrata_register_regime(authority=operation),
+            provenance=aeat_autorizada_prorrata_provenance(authority=operation),
             percentage=Decimal("59.75"),
             authorisation_reference="AEAT-PRORRATA-SETTLE-2026",
             sector_id=sector.sector_id,
@@ -696,6 +694,7 @@ def prepare_prorrata_whole_seed_refusal_case(
                 ejercicio=_SEED_TARGET_YEAR,
                 provisional_percentage=Decimal("55.00"),
                 authorisation_reference="AEAT-PRORRATA-STANDING-2026",
+                authority=operation,
             )
             standing = register.entry_for(_SEED_TARGET_YEAR)
             if standing is None or standing.provisional_provenance is None:

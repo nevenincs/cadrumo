@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.form_codes import resolve_form_codes
 from cadrumo.domain.calculations.registry.governed_fact_scope import (
@@ -132,8 +133,8 @@ def test_an_expired_geometry_fact_is_not_treated_as_absent(
         validator.validate_registry(())
 
 
-def test_a_prorrata_catalogue_of_another_size_is_refused() -> None:
-    catalogue = resolve_prorrata_register_catalogue()
+def test_a_prorrata_catalogue_of_another_size_is_refused(governed_fact_scope: ValidatedRegistryAuthority) -> None:
+    catalogue = resolve_prorrata_register_catalogue(authority=governed_fact_scope)
     assert prorrata_catalogue_failures(catalogue, _codes()) == []
     short = dataclasses.replace(catalogue, sector_letters=catalogue.sector_letters[:-1])
     assert any("sector_letters" in failure for failure in prorrata_catalogue_failures(short, _codes()))

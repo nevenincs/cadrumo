@@ -186,9 +186,9 @@ def test_inference_above_the_supported_rate_is_refused_not_capped() -> None:
     assert inference.derivation is LedgerWithholdingDerivation.REFUSED_ABOVE_SUPPORTED_RATE
 
 
-def test_the_refusal_boundary_is_the_registry_rate_not_a_local_literal() -> None:
+def test_the_refusal_boundary_is_the_registry_rate_not_a_local_literal(operation: PinnedAuthorityOperation) -> None:
     """A withholding exactly at the registry maximum is accepted, a cent more is not."""
-    rate = maximum_supported_activity_retencion_rate(effective_date=date(_YEAR, 3, 15))
+    rate = maximum_supported_activity_retencion_rate(effective_date=date(_YEAR, 3, 15), authority=operation)
     base = Decimal("2000.00")
     at_bound = base * rate
 

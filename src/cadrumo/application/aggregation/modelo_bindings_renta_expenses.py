@@ -312,6 +312,7 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
             (observation.transaction_id for observation in aggregation.observations),
             ledger=self._ports.transaction_reader,
             tax_year=aggregation.period.filing_year,
+            authority=authority,
         )
         return classify_ledger_expenses_against_asset_register(
             asset_history.revisions,
@@ -556,6 +557,7 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
                 held_back_rows=any(issue.reason.value not in _NOT_AN_EXPENSE_ISSUES for issue in issues),
                 period=aggregation.period,
                 invoices=self._ports.invoice_reader.load(),
+                authority=context.operation,
             ),
             source_transaction_ids=sorted_ids(ledger_observations, lambda observation: observation.transaction_id),
             diagnostics=self._diagnostics(
@@ -587,6 +589,7 @@ def _ledger_expense_value_outcomes(
     held_back_rows: bool,
     period: Period,
     invoices: InvoiceCatalogue,
+    authority: GovernedFactSource,
 ) -> dict[BindingId, BindingValueOutcome]:
     """State what each resolved expense box rests on.
 
@@ -602,6 +605,7 @@ def _ledger_expense_value_outcomes(
             start=date(period.filing_year, 1, 1),
             end=period.end_date,
             criteria=declared_imputation_criteria(context.profile.record if context.profile is not None else None),
+            authority=authority,
         )
     return {
         binding_id: ledger_sum_outcome(value, rows_present=held_back_rows, accruing_invoice_present=bool(accruing))
@@ -766,6 +770,7 @@ def _expense_imputation_diagnostics(
             start=date(period.filing_year, 1, 1),
             end=period.end_date,
             criteria=criteria,
+            authority=context.operation,
         )
     rows_by_invoice = _received_invoice_rows(transactions)
     unpaid = _unpaid_received_invoices(
@@ -1149,6 +1154,7 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
                             (observation.transaction_id for observation in aggregation.observations),
                             ledger=self._transaction_repository,
                             tax_year=aggregation_period.filing_year,
+                            authority=context.operation,
                         ),
                         authority=context.operation,
                     ),
@@ -1212,6 +1218,7 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
                 held_back_rows=any(issue.reason.value not in _NOT_AN_EXPENSE_ISSUES for issue in issues),
                 period=aggregation_period,
                 invoices=invoices,
+                authority=context.operation,
             ),
             source_transaction_ids=sorted_ids(ledger_observations, lambda observation: observation.transaction_id),
             diagnostics=self._diagnostics(

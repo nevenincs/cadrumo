@@ -111,6 +111,7 @@ def test_the_manual_worked_example_reproduces_through_the_real_resolver() -> Non
             list(resolution.pairs),
             filing_year=_MANUAL_EXERCISE,
             alta_posterior_hijos=resolution.alta_posterior_hijos,
+            authority=_authority_operation_for_test,
         )
 
         assert deduccion == 1900
@@ -133,6 +134,7 @@ def test_the_older_hijo_mayor_figure_reproduces_through_the_real_resolver() -> N
             list(resolution.pairs),
             filing_year=_MANUAL_EXERCISE,
             alta_posterior_hijos=resolution.alta_posterior_hijos,
+            authority=_authority_operation_for_test,
         )
 
         assert deduccion == 550
@@ -174,6 +176,7 @@ def test_the_same_declared_profile_carries_no_increment_one_filing_year_earlier(
                 list(resolution.pairs),
                 filing_year=_MANUAL_EXERCISE - 1,
                 alta_posterior_hijos=resolution.alta_posterior_hijos,
+                authority=_authority_operation_for_test,
             )
             == 800
         )

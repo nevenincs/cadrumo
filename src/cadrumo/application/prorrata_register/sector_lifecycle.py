@@ -30,6 +30,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from ...core.prorrata_register import ProrrataRegisterRegime
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.prorrata_register_catalogue import (
     carried_prior_definitiva_prorrata_provenance,
     general_prorrata_register_regime,
@@ -53,6 +54,7 @@ def seed_sector_carried_definitive_from_register(
     ejercicio: int,
     sector_id: str,
     regime: ProrrataRegisterRegime | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataRegisterEntry | None:
     """Seed a sector's current-year provisional from its own prior-year definitive.
 
@@ -73,13 +75,14 @@ def seed_sector_carried_definitive_from_register(
         ejercicio: Ejercicio whose per-sector provisional is being seeded.
         sector_id: The differentiated sector to seed.
         regime: Prorrata regime in force for the sector this ejercicio.
+        authority: Governed-fact authority the caller holds.
 
     Returns:
         A seeded :class:`ProrrataRegisterEntry` carrying the sector's provisional
         percentage with ``CARRIED_PRIOR_DEFINITIVA`` provenance, or ``None``.
     """
     if regime is None:
-        regime = general_prorrata_register_regime()
+        regime = general_prorrata_register_regime(authority=authority)
     prior = register.entry_for(ejercicio - 1, sector_id=sector_id)
     if prior is None or prior.definitive_percentage is None:
         return None
@@ -89,7 +92,7 @@ def seed_sector_carried_definitive_from_register(
         especial_transition=None,
         sector_id=sector_id,
         provisional_percentage=prior.definitive_percentage,
-        provisional_provenance=carried_prior_definitiva_prorrata_provenance(),
+        provisional_provenance=carried_prior_definitiva_prorrata_provenance(authority=authority),
         source_observation_ref=f"prorrata-register:{ejercicio - 1}:{sector_id}",
         source_registry_snapshot_refs=prior.source_registry_snapshot_refs,
     )

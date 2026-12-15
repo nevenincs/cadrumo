@@ -61,7 +61,7 @@ def _within_supported_activity_rate(
     irpf_category: str | None,
     direction: TransactionDirection,
     effective_date: date,
-    authority: GovernedFactSource | None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether an activity row's cash gap stays inside the supported rate."""
     if not has_activity_irpf_category(irpf_category, direction=direction, authority=authority):
@@ -78,7 +78,7 @@ def _withholding_shape_declared(
     category_id: str | None,
     irpf_category: str | None,
     direction: TransactionDirection,
-    authority: GovernedFactSource | None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether a declared IRPF category explains cash below the substrate.
 
@@ -97,7 +97,7 @@ def _withholding_shape_declared(
 
 
 def _withholding_shape_available(
-    *, category_id: str | None, direction: TransactionDirection, authority: GovernedFactSource | None
+    *, category_id: str | None, direction: TransactionDirection, authority: GovernedFactSource
 ) -> bool:
     """Return whether an IRPF category could legitimately explain this row's gap.
 
@@ -199,7 +199,7 @@ _RECEIVED_INVOICE_RETENTION_ROLES = ("withholding.work_periodic", "withholding.l
 """The periodic returns a retención practised on a received invoice is paid in: professional services, then rent."""
 
 
-def withholding_route_context(*, authority: GovernedFactSource | None = None) -> Mapping[str, str]:
+def withholding_route_context(*, authority: GovernedFactSource) -> Mapping[str, str]:
     """Return the untranslated tokens of a retención's route to its return, its modelos read from the registry."""
     return MappingProxyType(
         {
@@ -309,7 +309,7 @@ def _raise_gross_mismatch(
 
 
 def _accepted_irpf_categories(
-    *, direction: TransactionDirection, category_id: str | None, authority: GovernedFactSource | None
+    *, direction: TransactionDirection, category_id: str | None, authority: GovernedFactSource
 ) -> tuple[str, ...]:
     """Return the taxonomy's IRPF categories that would settle this row's withholding gap."""
     catalogue = ledger_irpf_category_catalogue(authority=authority)
@@ -323,7 +323,7 @@ def _accepted_irpf_categories(
     return tuple(descriptor.id for descriptor in catalogue if descriptor.net_paid and token in descriptor.related_ids)
 
 
-def _net_paid_pairs(*, authority: GovernedFactSource | None) -> str:
+def _net_paid_pairs(*, authority: GovernedFactSource) -> str:
     """Name the taxonomy's net-paid ``category_id``/``irpf_category`` pairs, in untranslated tokens."""
     return "; ".join(
         f"{GROSS_CATEGORY_FIELD}={'/'.join(descriptor.related_ids)} + "
@@ -355,7 +355,7 @@ def _names_net_paid_pairs(
 
 
 def _raise_needs_withholding_category(
-    *, direction: TransactionDirection, category_id: str | None, authority: GovernedFactSource | None
+    *, direction: TransactionDirection, category_id: str | None, authority: GovernedFactSource
 ) -> NoReturn:
     """Raise the refusal that says what is missing instead of restating the arithmetic.
 
@@ -434,7 +434,7 @@ def _substrate_above_cash_finding(
     category_id: str | None,
     irpf_category: str | None,
     effective_date: date,
-    authority: GovernedFactSource | None,
+    authority: GovernedFactSource,
 ) -> GrossReconstitutionFinding:
     """Judge a tax substrate above the cash amount as the withholding shape or a mismatch."""
     if _withholding_shape_declared(

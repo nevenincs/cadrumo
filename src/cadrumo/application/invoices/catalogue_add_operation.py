@@ -20,7 +20,7 @@ from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.facts.resolution import reading_dated_facts_below_support
-from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.calculations.registry.invoice_legal_classification import (
     InvoiceLegalClassificationCatalogue,
     resolve_invoice_legal_classification_catalogue,
@@ -293,8 +293,10 @@ def _invoice_add_category(
     return category
 
 
-def _resolve_invoice_add_class_catalogue(class_input: str | None) -> InvoiceLegalClassificationCatalogue | None:
-    return resolve_invoice_legal_classification_catalogue() if class_input is not None else None
+def _resolve_invoice_add_class_catalogue(
+    class_input: str | None, *, authority: GovernedFactSource
+) -> InvoiceLegalClassificationCatalogue | None:
+    return resolve_invoice_legal_classification_catalogue(authority=authority) if class_input is not None else None
 
 
 def _invoice_add_class(
@@ -353,9 +355,9 @@ def declared_invoice_category(
     )
 
 
-def declared_invoice_class(class_input: str | None) -> InvoiceClass | None:
+def declared_invoice_class(class_input: str | None, *, authority: GovernedFactSource) -> InvoiceClass | None:
     """Read a stated invoice class as add reads it, under the governed scope the caller holds."""
-    return _invoice_add_class(class_input, _resolve_invoice_add_class_catalogue(class_input))
+    return _invoice_add_class(class_input, _resolve_invoice_add_class_catalogue(class_input, authority=authority))
 
 
 def invoice_date_outside_registry_support(on_date: date, operation: PinnedAuthorityOperation) -> bool:
@@ -421,7 +423,7 @@ def build_invoice_from_add_request(
             effective_date=effective_date,
             authority_operation=authority_operation,
         )
-        class_catalogue = _resolve_invoice_add_class_catalogue(payload.invoice_class)
+        class_catalogue = _resolve_invoice_add_class_catalogue(payload.invoice_class, authority=authority_operation)
         iva_category = _invoice_add_category(category_input, category_catalogue)
         invoice_class = _invoice_add_class(payload.invoice_class, class_catalogue)
         lines = _invoice_add_lines(

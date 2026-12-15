@@ -414,7 +414,9 @@ def _investment_observation(
     )
 
 
-def test_investment_asset_reciprocity_accepts_one_real_matching_observation() -> None:
+def test_investment_asset_reciprocity_accepts_one_real_matching_observation(
+    _governed_fact_scope: PinnedAuthorityOperation,
+) -> None:
     """The ledger acquisition, asset identity, profile, year, and sector agree."""
     register = BienesInversionIvaRegister(
         records=(
@@ -433,6 +435,7 @@ def test_investment_asset_reciprocity_accepts_one_real_matching_observation() ->
         ledger_profile_id="profile-a",
         asset_profile_id="profile-a",
         filing_year=_MID,
+        authority=_governed_fact_scope,
     )
 
 
@@ -473,6 +476,7 @@ def test_investment_asset_reciprocity_refuses_mismatched_edges(
     filing_year: int,
     message: str,
     expected_context: dict[str, str] | None,
+    _governed_fact_scope: PinnedAuthorityOperation,
 ) -> None:
     """Every stored cross-boundary edge is exact; no identifier is inferred.
 
@@ -499,5 +503,6 @@ def test_investment_asset_reciprocity_refuses_mismatched_edges(
             ledger_profile_id=ledger_profile_id,
             asset_profile_id=asset_profile_id,
             filing_year=filing_year,
+            authority=_governed_fact_scope,
         )
     assert exc_info.value.context == expected_context

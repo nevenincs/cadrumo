@@ -229,10 +229,7 @@ async def _execute_prorrata_mutation(
     try:
         with validating_governed_facts(context.authority_operation):
             prepared = preflight_prorrata_operation(
-                operation_id,
-                payload,
-                context,
-                calculation_action_ports_factory,
+                operation_id, payload, context, calculation_action_ports_factory, authority=context.authority_operation
             )
     except ProrrataPreflightRefusalError as exc:
         return await _store_prorrata_refusal(

@@ -763,7 +763,7 @@ def percibido_total(observations: Iterable[WithholdingObservation]) -> Decimal:
 def withholding_role_declarations(
     effective_date: date,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> dict[str, tuple[str, ...]]:
     """Resolve the selected withholding role mapping without Python facts."""
     from .facts.resolution import MappingFactQuery, ResolvedMappingFact
@@ -862,7 +862,7 @@ def resolve_withholding_binding_values(
     revision: ModeloRevision,
     observations: Iterable[WithholdingObservation],
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> dict[BindingId, Decimal]:
     """Resolve scalar withholding-source bindings into Decimal aggregates.
 
@@ -897,7 +897,7 @@ def _resolve_scalar_withholding_fact(
     *,
     binding_id: BindingId,
     revision: ModeloRevision,
-    authority: GovernedFactSource | None,
+    authority: GovernedFactSource,
     role_declarations: dict[str, tuple[str, ...]] | None,
 ) -> tuple[Decimal, dict[str, tuple[str, ...]] | None]:
     if selector.fact == "perceptor_count":

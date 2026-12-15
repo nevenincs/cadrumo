@@ -131,9 +131,9 @@ def test_the_fact_cited_provision_resolves_in_the_bundled_legal_catalogue() -> N
     assert lirpf_entry["corpus_ref"] == "corpus/normatives/html/ley-35-2006-art-101.html#a101"
 
 
-def test_loader_returns_the_registry_values_as_a_typed_record() -> None:
+def test_loader_returns_the_registry_values_as_a_typed_record(authority_operation: PinnedAuthorityOperation) -> None:
     """Third link: the typed record carries exactly the resolved facts."""
-    rates = load_administrador_retencion_rates(effective_date=_CURRENT_EFFECTIVE_DATE)
+    rates = load_administrador_retencion_rates(effective_date=_CURRENT_EFFECTIVE_DATE, authority=authority_operation)
 
     assert isinstance(rates, AdministradorRetencionRates)
     assert rates.general_rate == _resolved_fact(_GENERAL_FACT_ID).payload.value
@@ -141,15 +141,15 @@ def test_loader_returns_the_registry_values_as_a_typed_record() -> None:
     assert rates.reduced_incn_threshold_eur == _resolved_fact(_UMBRAL_FACT_ID).payload.value
 
 
-def test_the_reduced_rate_is_strictly_below_the_general_rate() -> None:
+def test_the_reduced_rate_is_strictly_below_the_general_rate(authority_operation: PinnedAuthorityOperation) -> None:
     """A sanity ordering: the INCN-conditioned rate is the LOWER of the two."""
-    rates = load_administrador_retencion_rates(effective_date=_CURRENT_EFFECTIVE_DATE)
+    rates = load_administrador_retencion_rates(effective_date=_CURRENT_EFFECTIVE_DATE, authority=authority_operation)
     assert rates.reduced_rate < rates.general_rate
 
 
-def test_administrador_legal_refs_names_the_fact_provision() -> None:
+def test_administrador_legal_refs_names_the_fact_provision(authority_operation: PinnedAuthorityOperation) -> None:
     """Fourth link: the grounding function returns the fact's legal basis."""
-    refs = administrador_retencion_legal_refs(effective_date=_CURRENT_EFFECTIVE_DATE)
+    refs = administrador_retencion_legal_refs(effective_date=_CURRENT_EFFECTIVE_DATE, authority=authority_operation)
     assert _LIRPF_REF in refs
 
 

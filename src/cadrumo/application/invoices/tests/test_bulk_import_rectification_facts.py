@@ -28,6 +28,7 @@ import pytest
 from ....core.field_role import FieldRole
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
 )
@@ -54,9 +55,9 @@ def _issue_date() -> date:
     return date(filing_year_envelope().horizon, 3, 14)
 
 
-def _served_tokens(on: date) -> tuple[str, str, str]:
+def _served_tokens(on: date, *, authority: GovernedFactSource) -> tuple[str, str, str]:
     """A method, cause and direction fact 0141 declares for ``on``, read rather than spelled."""
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=on)
+    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=on, authority=authority)
     return (
         str(catalogue.diferencia_token),
         str(catalogue.otra_modificacion_cause_token),
@@ -115,7 +116,7 @@ def test_a_received_rectificativa_row_imports_with_every_fact(
 ) -> None:
     """The complete row reaches the catalogue as a rectificativa with nothing left to supply."""
     issued = _issue_date()
-    method, cause, direction = _served_tokens(issued)
+    method, cause, direction = _served_tokens(issued, authority=operation)
     received = issued.replace(day=issued.day + 6)
 
     result, stored = _import(
@@ -149,7 +150,7 @@ def test_a_rectificativa_row_missing_facts_imports_and_stays_blocked(
     document said, and the declaration -- not the import -- is what refuses.
     """
     issued = _issue_date()
-    method, _, _ = _served_tokens(issued)
+    method, _, _ = _served_tokens(issued, authority=operation)
 
     result, stored = _import(
         f"{_HEADER},{_RECTIFICATION_HEADER}\n"
@@ -178,7 +179,7 @@ def test_a_rectification_fact_on_an_ordinaria_row_is_refused(
 ) -> None:
     """The write boundary's class rule reaches the importer, naming the row and the fact."""
     issued = _issue_date()
-    _, cause, _ = _served_tokens(issued)
+    _, cause, _ = _served_tokens(issued, authority=operation)
 
     result, stored = _import(
         f"{_HEADER},{_RECTIFICATION_HEADER}\n"
@@ -211,7 +212,7 @@ def test_an_undeclared_rectification_token_is_refused_with_the_served_vocabulary
 
     assert [(row.row_number, row.field) for row in result.refused] == [(2, "rectification_cause")]
     accepted = resolve_invoice_legal_classification_catalogue(
-        effective_date=issued,
+        effective_date=issued, authority=operation
     ).rectification_cause_choices
     for token in accepted:
         assert str(token) in result.refused[0].reason
@@ -272,7 +273,7 @@ def test_a_received_row_states_the_recipient_period_election_and_it_reaches_the_
 ) -> None:
     """LIVA art. 114.Dos.1.º lets the recipient choose the period, and the book can state that choice."""
     issued = _issue_date()
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=issued)
+    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=issued, authority=operation)
     method = str(catalogue.diferencia_token)
     cause = str(catalogue.otra_modificacion_cause_token)
     aumento = str(catalogue.aumento_token)
@@ -302,7 +303,7 @@ def test_an_issued_row_states_the_minoracion_route_and_the_period_it_regularises
 ) -> None:
     """Art. 89.Cinco letter b) names a route and the declaración-liquidación it is regularised in."""
     issued = _issue_date()
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=issued)
+    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=issued, authority=operation)
     method = str(catalogue.diferencia_token)
     cause = str(catalogue.otra_modificacion_cause_token)
     minoracion = str(catalogue.minoracion_token)
@@ -331,7 +332,7 @@ def test_a_calendar_cell_in_an_elected_period_column_is_refused_under_that_colum
 ) -> None:
     """A period is a filing year and a registry code, so a date cell refuses rather than resolving one."""
     issued = _issue_date()
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=issued)
+    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=issued, authority=operation)
     method = str(catalogue.diferencia_token)
     cause = str(catalogue.otra_modificacion_cause_token)
     aumento = str(catalogue.aumento_token)
@@ -356,7 +357,7 @@ def test_a_blank_attestation_cell_stays_unanswered_and_a_stated_denial_is_record
 ) -> None:
     """Absent holds the art. 80.Tres modification; a stated ``no`` is the denial that refuses it."""
     issued = _issue_date()
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=issued)
+    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=issued, authority=operation)
     method = str(catalogue.diferencia_token)
     cause = str(catalogue.art_80_tres_cause_token)
     aumento = str(catalogue.aumento_token)

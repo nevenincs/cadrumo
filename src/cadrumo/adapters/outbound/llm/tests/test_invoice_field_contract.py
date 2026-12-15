@@ -130,7 +130,7 @@ class TestCompiledEnumerationsComeFromTheRegistry:
 
         expected = sorted(
             rate * Decimal("100")
-            for rate in statutory_activity_retencion_rates(effective_date=_HORIZON_ANNUAL.end_date)
+            for rate in statutory_activity_retencion_rates(effective_date=_HORIZON_ANNUAL.end_date, authority=operation)
         )
 
         assert list(compiled.retencion_rate_pcts) == expected

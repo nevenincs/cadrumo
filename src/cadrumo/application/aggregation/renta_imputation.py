@@ -52,7 +52,7 @@ if TYPE_CHECKING:
     from ...domain.modelos.filing_record import ModeloRecordCatalogue
 
 
-def invoice_accrual_date(invoice: Invoice) -> date | None:
+def invoice_accrual_date(invoice: Invoice, *, authority: GovernedFactSource) -> date | None:
     """Return the date ``invoice`` accrues on, or ``None`` when its document does not state one.
 
     RD 1619/2012 art. 6.1.i records an operation date only when it differs from
@@ -62,7 +62,7 @@ def invoice_accrual_date(invoice: Invoice) -> date | None:
     """
     if invoice.operation_date is None:
         return invoice.issued_at
-    if invoice.operation_date_role == advance_payment_received_role():
+    if invoice.operation_date_role == advance_payment_received_role(authority=authority):
         return None
     return invoice.operation_date
 
@@ -75,21 +75,22 @@ def accruing_invoices(
     start: date,
     end: date,
     criteria: ImputationCriteria,
+    authority: GovernedFactSource,
 ) -> tuple[Invoice, ...]:
     """Return the bucket's invoices of ``kind`` accruing in the window, or carried into it by a change of criterion.
 
     An unknown accrual is read at its issue date.
     """
 
-    def reaches_window(invoice: Invoice) -> bool:
-        accrual = invoice_accrual_date(invoice) or invoice.issued_at
+    def reaches_window(invoice: Invoice, *, authority: GovernedFactSource) -> bool:
+        accrual = invoice_accrual_date(invoice, authority=authority) or invoice.issued_at
         entry = accrual_entry_date(accrual, criteria, through_year=end.year)
         return start <= accrual <= end or (entry is not None and start <= entry <= end)
 
     return tuple(
         invoice
         for invoice in invoices
-        if invoice.kind is kind and invoice.bucket_id == bucket_id and reaches_window(invoice)
+        if invoice.kind is kind and invoice.bucket_id == bucket_id and reaches_window(invoice, authority=authority)
     )
 
 
@@ -538,9 +539,9 @@ def received_invoice_reference(row: Transaction) -> str | None:
     return row.invoice_id if row.invoice_id is not None else row.purchase_invoice_evidence_id
 
 
-def linked_accrual_date(invoice: Invoice | None, *, kind: InvoiceKind) -> date | None:
+def linked_accrual_date(invoice: Invoice | None, *, kind: InvoiceKind, authority: GovernedFactSource) -> date | None:
     """Return the accrual of the invoice a row links to, when it links to one of ``kind``."""
-    return invoice_accrual_date(invoice) if invoice is not None and invoice.kind is kind else None
+    return invoice_accrual_date(invoice, authority=authority) if invoice is not None and invoice.kind is kind else None
 
 
 def _accrues_when_charged(row: Transaction, kind: InvoiceKind, *, authority: GovernedFactSource) -> bool:
@@ -571,7 +572,7 @@ def row_accrual_date(
     linked invoice documents a different date neither is preferred, because the
     disagreement is the operator's to settle.
     """
-    linked = linked_accrual_date(invoice, kind=kind)
+    linked = linked_accrual_date(invoice, kind=kind, authority=authority)
     stated = row.accrual_date
     if stated is None:
         if linked is None and _accrues_when_charged(row, kind, authority=authority):
@@ -626,6 +627,7 @@ def rows_touching_window(
     start: date,
     end: date,
     criteria: ImputationCriteria,
+    authority: GovernedFactSource,
 ) -> TransactionCatalogue:
     """Keep the rows banked in the window or linked to an invoice accruing in it or carried into it.
 
@@ -643,19 +645,27 @@ def rows_touching_window(
         entry = None if accrual is None else accrual_entry_date(accrual, criteria, through_year=end.year)
         return entry is not None and start <= entry <= end
 
-    def touches(row: Transaction) -> bool:
+    def touches(row: Transaction, *, authority: GovernedFactSource) -> bool:
         cash = row.raw.value_date or row.raw.booked_date
         if start <= cash <= end:
             return True
         if row.accrual_date is not None and start <= row.accrual_date <= end:
             return True
         invoice_id = invoice_id_of(row)
-        accrual = linked_accrual_date(None if invoice_id is None else invoices.get(invoice_id), kind=kind)
+        accrual = linked_accrual_date(
+            None if invoice_id is None else invoices.get(invoice_id), kind=kind, authority=authority
+        )
         return (accrual is not None and start <= accrual <= end) or carried_in(accrual) or carried_in(row.accrual_date)
 
-    touching_invoices = {invoice_id_of(row) for row in transactions.values() if touches(row)} - {None}
+    touching_invoices = {invoice_id_of(row) for row in transactions.values() if touches(row, authority=authority)} - {
+        None
+    }
     return TransactionCatalogue.from_transactions(
-        tuple(row for row in transactions.values() if touches(row) or invoice_id_of(row) in touching_invoices)
+        tuple(
+            row
+            for row in transactions.values()
+            if touches(row, authority=authority) or invoice_id_of(row) in touching_invoices
+        )
     )
 
 
@@ -698,7 +708,7 @@ def criterion_dependent_invoices(
     for invoice in invoices:
         if invoice.kind is not kind or invoice.bucket_id != bucket_id:
             continue
-        accrual = invoice_accrual_date(invoice)
+        accrual = invoice_accrual_date(invoice, authority=authority)
         if accrual is None or not start <= accrual <= end:
             continue
         banked = [

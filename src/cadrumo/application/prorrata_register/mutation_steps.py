@@ -15,6 +15,7 @@ from ...core.period import Period, PeriodError
 from ...core.prorrata_register import ProrrataProvisionalProvenance, ProrrataRegisterRegime
 from ...core.time.clock import now
 from ...domain.calculations.registry.errors import NoRevisionForPeriodError, RegistryValidationError
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.prorrata_register_catalogue import (
     carried_prior_definitiva_prorrata_provenance,
     especial_prorrata_register_regime,
@@ -120,19 +121,23 @@ def build_prorrata_refusal_projection(
 def _build_election_entry(
     operation_id: operation_requests.ProrrataOperationId,
     payload: operation_requests.ProrrataElectionRequest,
+    *,
+    authority: GovernedFactSource,
 ) -> ProrrataRegisterEntry:
-    provenance, reference = _resolve_election_authority(payload)
-    regime, transition = _election_regime_transition(operation_id, payload)
+    provenance, reference = _resolve_election_authority(payload, authority=authority)
+    regime, transition = _election_regime_transition(operation_id, payload, authority=authority)
     return _create_election_entry(
         payload, provenance=provenance, reference=reference, regime=regime, transition=transition
     )
 
 
 def _resolve_election_authority(
-    payload: operation_requests.ProrrataElectionRequest,
+    payload: operation_requests.ProrrataElectionRequest, *, authority: GovernedFactSource
 ) -> tuple[ProrrataProvisionalProvenance, str | None]:
-    carried = carried_prior_definitiva_prorrata_provenance()
-    accepted_provenances = tuple(item.value for item in prorrata_electable_provenances() if item != carried)
+    carried = carried_prior_definitiva_prorrata_provenance(authority=authority)
+    accepted_provenances = tuple(
+        item.value for item in prorrata_electable_provenances(authority=authority) if item != carried
+    )
     if payload.provenance is None:
         raise ProrrataPreflightRefusalError(
             "provenance_required",
@@ -140,7 +145,7 @@ def _resolve_election_authority(
             accepted_provenances=accepted_provenances,
         )
     try:
-        provenance = require_prorrata_provenance(payload.provenance)
+        provenance = require_prorrata_provenance(payload.provenance, authority=authority)
     except ProrrataRegisterValidationError as exc:
         raise ProrrataPreflightRefusalError(
             "provenance_not_electable",
@@ -156,7 +161,9 @@ def _resolve_election_authority(
     try:
         from .election import validate_prorrata_election
 
-        provenance, reference = validate_prorrata_election(provenance=provenance, reference=payload.reference)
+        provenance, reference = validate_prorrata_election(
+            provenance=provenance, reference=payload.reference, authority=authority
+        )
     except ProrrataElectionError as exc:
         raise ProrrataPreflightRefusalError(
             exc.refusal.value,
@@ -169,23 +176,25 @@ def _resolve_election_authority(
 def _election_regime_transition(
     operation_id: operation_requests.ProrrataOperationId,
     payload: operation_requests.ProrrataElectionRequest,
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[ProrrataRegisterRegime, ProrrataEspecialTransitionEvidence | None]:
     transition: ProrrataEspecialTransitionEvidence | None = None
-    regime = general_prorrata_register_regime()
+    regime = general_prorrata_register_regime(authority=authority)
     if operation_id == "elect_especial":
-        regime = especial_prorrata_register_regime()
+        regime = especial_prorrata_register_regime(authority=authority)
         if not isinstance(payload, operation_requests.ProrrataElectEspecialRequest):
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
         if payload.evidence_reference is not None:
             transition = ProrrataEspecialTransitionEvidence(
-                kind=opcion_prorrata_transition(),
+                kind=opcion_prorrata_transition(authority=authority),
                 evidence_reference=payload.evidence_reference,
             )
     elif operation_id == "revoke_especial":
         if not isinstance(payload, operation_requests.ProrrataRevokeEspecialRequest):
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
         transition = ProrrataEspecialTransitionEvidence(
-            kind=revocacion_prorrata_transition(),
+            kind=revocacion_prorrata_transition(authority=authority),
             evidence_reference=payload.evidence_reference,
         )
     return regime, transition
@@ -228,10 +237,10 @@ def whole_seed_refusal_reason(reason: ProrrataWholeSeedUnavailableReason) -> Pro
         raise InternalInvariantError("whole-entity seed refusal returned an unknown finite reason") from None
 
 
-def _preflight_sector_declaration(payload: BaseModel) -> SectorDefinition:
+def _preflight_sector_declaration(payload: BaseModel, *, authority: GovernedFactSource) -> SectorDefinition:
     if not isinstance(payload, operation_requests.ProrrataDeclareSectorRequest):
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
-    letter = next((item for item in prorrata_sector_letters() if item.value == payload.letra), None)
+    letter = next((item for item in prorrata_sector_letters(authority=authority) if item.value == payload.letra), None)
     if letter is None:
         raise ProrrataPreflightRefusalError(
             "validation",
@@ -245,12 +254,11 @@ def _preflight_sector_declaration(payload: BaseModel) -> SectorDefinition:
 
 
 def _preflight_election(
-    operation_id: operation_requests.ProrrataOperationId,
-    payload: BaseModel,
+    operation_id: operation_requests.ProrrataOperationId, payload: BaseModel, *, authority: GovernedFactSource
 ) -> ProrrataRegisterEntry:
     if not isinstance(payload, operation_requests.ProrrataElectionRequest):
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
-    return _build_election_entry(operation_id, payload)
+    return _build_election_entry(operation_id, payload, authority=authority)
 
 
 def _preflight_sector_settlement(
@@ -543,12 +551,14 @@ def preflight_prorrata_operation(
     payload: BaseModel,
     context: OperationExecutorContext,
     calculation_action_ports_factory: CalculationActionPortsFactory | None,
+    *,
+    authority: GovernedFactSource,
 ) -> object:
     """Validate operation inputs and authority before any unknown effect."""
     if operation_id == "declare_sector":
-        return _preflight_sector_declaration(payload)
+        return _preflight_sector_declaration(payload, authority=authority)
     if operation_id in {"elect_especial", "elect_general", "revoke_especial"}:
-        return _preflight_election(operation_id, payload)
+        return _preflight_election(operation_id, payload, authority=authority)
     if operation_id == "settle_sector":
         return _preflight_sector_settlement(payload, context)
     if operation_id == "seed":

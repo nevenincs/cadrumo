@@ -356,6 +356,7 @@ def _invoices_in_scope(
     contributors: frozenset[str],
     accrued_kinds: frozenset[InvoiceKind],
     criteria: ImputationCriteria,
+    authority: GovernedFactSource,
 ) -> tuple[Invoice, ...]:
     period = work_unit.period
     bucket_id = work_unit.bucket_id
@@ -373,7 +374,7 @@ def _invoices_in_scope(
         else None
     )
 
-    def in_accrued_scope(invoice: Invoice) -> bool:
+    def in_accrued_scope(invoice: Invoice, *, authority: GovernedFactSource) -> bool:
         return (
             accrued_end is not None
             and invoice.kind in accrued_kinds
@@ -384,10 +385,11 @@ def _invoices_in_scope(
                 window_start=date(work_unit.filing_year, 1, 1),
                 window_end=accrued_end,
                 criteria=criteria,
+                authority=authority,
             )
         )
 
-    def in_scope(invoice: Invoice) -> bool:
+    def in_scope(invoice: Invoice, *, authority: GovernedFactSource) -> bool:
         if invoice.bucket_id is not None and invoice.bucket_id != bucket_id:
             return False
         devengo = resolve_invoice_devengo(invoice).devengo_date
@@ -398,10 +400,10 @@ def _invoices_in_scope(
             or _in_linked_scope(
                 invoice, selection=selection, linked_invoice_ids=linked_invoice_ids, contributors=contributors
             )
-            or in_accrued_scope(invoice)
+            or in_accrued_scope(invoice, authority=authority)
         )
 
-    return tuple(invoice for invoice in catalogue.values() if in_scope(invoice))
+    return tuple(invoice for invoice in catalogue.values() if in_scope(invoice, authority=authority))
 
 
 def _canonical(value: object) -> object:
@@ -564,6 +566,7 @@ def _current_rows(
         contributors=contributors,
         accrued_kinds=_accrued_kinds(selection, field_set_version=field_set_version),
         criteria=criteria,
+        authority=authority,
     )
     paying = (
         _paying_movements_by_invoice(ports, invoices)

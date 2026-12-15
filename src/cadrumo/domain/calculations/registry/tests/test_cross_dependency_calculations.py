@@ -49,6 +49,7 @@ from test_support.authority_operation import pinned_operation_for_tests
 from .....core.aggregation import RetencionClave
 from .....core.casilla_id import CasillaId, validated_casilla_id, validated_casilla_id_map
 from .....tests.inventory import FIXTURES_DIR
+from ..authority import PinnedAuthorityOperation
 from ..binding_selector_utils import selector_as_dict
 from ..binding_temporal import BindingTemporalKind
 from ..bindings import RegistryModeloObservation, resolve_available_bound_inputs_by_casilla_id
@@ -570,8 +571,7 @@ def test_annual_summary_cross_dependency_calculation_resolves_quarterly_filings(
 
 @pytest.mark.parametrize("exercise", filing_year_envelope().years)
 def test_modelo_190_declarante_totals_sum_the_declarations_own_perceptor_records(
-    exercise: int,
-    registry_snapshot: Callable[[str, int, str], RegistrySnapshot],
+    exercise: int, registry_snapshot: Callable[[str, int, str], RegistrySnapshot], operation: PinnedAuthorityOperation
 ) -> None:
     """Every supported exercise totals the Modelo 190 resumen over its own type-2 records.
 
@@ -616,7 +616,9 @@ def test_modelo_190_declarante_totals_sum_the_declarations_own_perceptor_records
             zip(claves, _M190_PERCEPCION_PROBES, _M190_RETENCION_PROBES, strict=True), start=1
         )
     )
-    binding_values = resolve_withholding_binding_values(snapshot.revision, withholding_observations)
+    binding_values = resolve_withholding_binding_values(
+        snapshot.revision, withholding_observations, authority=operation
+    )
     assert binding_values[_M190_PERCEPCIONES_BINDING] == Decimal("2"), (
         "modelo-190-percepciones-anual must count DISTINCT (perceptor, clave, subclave) "
         f"records, so two clave {detail_clave} rows plus one clave {_M190_SECOND_CLAVE} row "

@@ -171,7 +171,7 @@ def test_the_prior_annual_summary_box_seeds_before_the_final_periodic_return(
     assert seed.source_period == StandardPeriodCode.ANNUAL.value
     assert seed.source_casilla_id == _annual_percentage_casillas(operation, prior_year)[1]
     assert seed.entry.provisional_percentage == _ANNUAL_PERCENTAGE
-    assert seed.entry.provisional_provenance == carried_prior_definitiva_prorrata_provenance()
+    assert seed.entry.provisional_provenance == carried_prior_definitiva_prorrata_provenance(authority=operation)
     assert not seed.operator_stated
 
 
@@ -210,7 +210,9 @@ def test_with_neither_return_held_only_a_statement_seeds_and_it_is_disclosed(
     assert seed is not None
     assert seed.operator_stated
     assert seed.entry.provisional_percentage == Decimal("58")
-    assert seed.entry.provisional_provenance == operator_stated_prior_definitiva_prorrata_provenance()
+    assert seed.entry.provisional_provenance == operator_stated_prior_definitiva_prorrata_provenance(
+        authority=operation
+    )
     assert seed.entry.source_observation_ref is None
     assert seed.source_modelo == form_for_role("iva.annual_summary", authority=operation)
     assert seed.source_casilla_id == _annual_percentage_casillas(operation, ejercicio - 1)[1]

@@ -375,6 +375,7 @@ def _missing_carry_diagnostics(
         ledger_rollup=ledger_rollup,
         declared_volume_total=declared_volume_total if declarations_present else None,
         declared_volume_con_derecho=declared_volume_con_derecho if declarations_present else None,
+        authority=operation,
     )
     diagnostic = build_prorrata_missing_provisional_advisory(
         applicability=applicability,

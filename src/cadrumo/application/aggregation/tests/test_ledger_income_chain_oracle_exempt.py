@@ -218,7 +218,7 @@ def test_the_declared_invoice_reaches_casilla_01_as_its_published_base() -> None
     assert resolved[_INGRESOS_BINDING] != _CASH, "casilla 01 is pre-retencion, not what the bank credited"
 
 
-def test_the_exempt_invoice_recovers_its_retencion_at_the_statutory_figure() -> None:
+def test_the_exempt_invoice_recovers_its_retencion_at_the_statutory_figure(operation: PinnedAuthorityOperation) -> None:
     """The recovered retencion equals the statutory 15 % of the base.
 
     This is the recovery the old both-fields precondition made impossible: no
@@ -244,9 +244,9 @@ def test_the_exempt_invoice_recovers_its_retencion_at_the_statutory_figure() -> 
     aggregation = _aggregated(declares_substrate=True)
 
     recovered = aggregation.observations[0].withheld_amount
-    statutory = (_BASE * load_retencion_actividades_rates(effective_date=_VALUE_DATE).general_rate).quantize(
-        Decimal("0.01")
-    )
+    statutory = (
+        _BASE * load_retencion_actividades_rates(effective_date=_VALUE_DATE, authority=operation).general_rate
+    ).quantize(Decimal("0.01"))
 
     assert recovered == statutory
     assert recovered == _RETENCION

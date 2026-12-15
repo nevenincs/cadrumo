@@ -96,6 +96,7 @@ def test_record_aeat_autorizada_persists_authorised_override(
             ejercicio=2026,
             provisional_percentage=Decimal("63.5"),
             authorisation_reference="AEAT-AUTH-2026-0007",
+            authority=authority_operation,
         )
         loaded = repository.load(operation=published_authority_operation())
 

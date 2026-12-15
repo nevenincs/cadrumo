@@ -35,6 +35,7 @@ from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.formula_runtime_ops import resolve_parameter
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema_base import DateAxis
 from ...domain.modelos.work_unit import WorkUnit
 from ...domain.transactions.enums import (
@@ -313,12 +314,14 @@ def _is_current_period_candidate(transaction: Transaction, *, period: Period) ->
     return period.contains(filing_date)
 
 
-def _classify_current_period_row(transaction: Transaction, *, period: Period) -> _RowKind:
+def _classify_current_period_row(
+    transaction: Transaction, *, period: Period, authority: GovernedFactSource
+) -> _RowKind:
     if not _is_current_period_candidate(transaction, period=period):
         return _RowKind.IGNORE
-    if has_employment_irpf_category(transaction.irpf_category, direction=transaction.direction):
+    if has_employment_irpf_category(transaction.irpf_category, direction=transaction.direction, authority=authority):
         return _RowKind.IGNORE
-    if has_activity_irpf_category(transaction.irpf_category, direction=transaction.direction):
+    if has_activity_irpf_category(transaction.irpf_category, direction=transaction.direction, authority=authority):
         return _RowKind.ACTIVITY_INCOME
     if transaction.business_classification is BusinessClassification.PERSONAL:
         return _RowKind.IGNORE
@@ -342,7 +345,7 @@ def _current_period_income_contribution(
     insufficiency would silently leave the coverage fact unapplied while the
     stored value stayed uncorrected.
     """
-    row = _classify_current_period_row(transaction, period=period)
+    row = _classify_current_period_row(transaction, period=period, authority=operation)
     if row is _RowKind.IGNORE:
         return None, None
     if row is _RowKind.INSUFFICIENT:

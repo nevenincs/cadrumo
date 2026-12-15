@@ -31,7 +31,7 @@ from cadrumo.domain.calculations.registry.tests.published_authority import Publi
 
 from ....core.descendant_relacion import DescendantRelacion
 from ....core.errors.hierarchy import ProfileAnswerTypeError
-from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...calculations.registry.descendant_relacion_catalogue import (
     descendant_relacion_entitling_tokens,
     descendant_relacion_tokens,
@@ -280,7 +280,7 @@ class TestMaternidadAltaPosteriorIncrementApplies:
 class TestCLIHelpers:
     """Unit tests for compute_deduccion_maternidad_0611 (domain arithmetic)."""
 
-    def test_compute_oracle_examples(self) -> None:
+    def test_compute_oracle_examples(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         """Domain arithmetic matches the Art. 81 oracle examples."""
         from ..deduccion_maternidad import compute_deduccion_maternidad_0611
 
@@ -291,14 +291,17 @@ class TestCLIHelpers:
             ("zero-months", [("0", 0)], 0),
         )
         for case_id, inputs, expected in cases:
-            assert compute_deduccion_maternidad_0611(inputs, filing_year=EXERCISE) == expected, case_id
+            assert (
+                compute_deduccion_maternidad_0611(inputs, filing_year=EXERCISE, authority=governed_fact_scope)
+                == expected
+            ), case_id
 
-    def test_compute_anti_tautology_delta(self) -> None:
+    def test_compute_anti_tautology_delta(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         """Incrementing meses from 6 to 12 must change result by exactly 600."""
         from ..deduccion_maternidad import compute_deduccion_maternidad_0611
 
-        r6 = compute_deduccion_maternidad_0611([("0", 6)], filing_year=EXERCISE)
-        r12 = compute_deduccion_maternidad_0611([("0", 12)], filing_year=EXERCISE)
+        r6 = compute_deduccion_maternidad_0611([("0", 6)], filing_year=EXERCISE, authority=governed_fact_scope)
+        r12 = compute_deduccion_maternidad_0611([("0", 12)], filing_year=EXERCISE, authority=governed_fact_scope)
         assert r12 - r6 == 600
 
 
@@ -318,7 +321,7 @@ class TestComputeDeduccionMaternidadAltaPosterior:
     test without the increment: every one is the manual's own printed total.
     """
 
-    def test_the_manual_worked_example_reproduces_verbatim(self) -> None:
+    def test_the_manual_worked_example_reproduces_verbatim(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         """Every printed figure from the manual's own worked example."""
         from ..deduccion_maternidad import compute_deduccion_maternidad_0611
 
@@ -326,6 +329,7 @@ class TestComputeDeduccionMaternidadAltaPosterior:
             [("mellizo_a", 8), ("mellizo_b", 8)],
             filing_year=EXERCISE - 1,
             alta_posterior_hijos=frozenset({"mellizo_a", "mellizo_b"}),
+            authority=governed_fact_scope,
         )
         assert mellizos_total == 1900
 
@@ -333,6 +337,7 @@ class TestComputeDeduccionMaternidadAltaPosterior:
             [("mellizo_a", 8)],
             filing_year=EXERCISE - 1,
             alta_posterior_hijos=frozenset({"mellizo_a"}),
+            authority=governed_fact_scope,
         )
         assert one_mellizo == 950
 
@@ -340,21 +345,22 @@ class TestComputeDeduccionMaternidadAltaPosterior:
             [("hijo_mayor", 4)],
             filing_year=EXERCISE - 1,
             alta_posterior_hijos=frozenset({"hijo_mayor"}),
+            authority=governed_fact_scope,
         )
         assert hijo_mayor == 550
 
-    def test_the_increment_raises_the_per_hijo_cap_to_1350(self) -> None:
+    def test_the_increment_raises_the_per_hijo_cap_to_1350(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         """A hijo whose months alone would exceed 1.200 is capped at 1.350, not 1.200."""
         from ..deduccion_maternidad import compute_deduccion_maternidad_0611
 
         capped = compute_deduccion_maternidad_0611(
-            [("0", 12)],
-            filing_year=EXERCISE - 1,
-            alta_posterior_hijos=frozenset({"0"}),
+            [("0", 12)], filing_year=EXERCISE - 1, alta_posterior_hijos=frozenset({"0"}), authority=governed_fact_scope
         )
         assert capped == 1350
 
-    def test_a_hijo_absent_from_alta_posterior_hijos_keeps_the_ordinary_cap(self) -> None:
+    def test_a_hijo_absent_from_alta_posterior_hijos_keeps_the_ordinary_cap(
+        self, governed_fact_scope: PinnedAuthorityOperation
+    ) -> None:
         """The increment adds to a named hijo only; an unnamed one is untouched."""
         from ..deduccion_maternidad import compute_deduccion_maternidad_0611
 
@@ -362,10 +368,13 @@ class TestComputeDeduccionMaternidadAltaPosterior:
             [("alta", 8), ("ordinary", 8)],
             filing_year=EXERCISE - 1,
             alta_posterior_hijos=frozenset({"alta"}),
+            authority=governed_fact_scope,
         )
         assert mixed == 950 + 800
 
-    def test_filing_years_before_the_increment_take_no_increment(self) -> None:
+    def test_filing_years_before_the_increment_take_no_increment(
+        self, governed_fact_scope: PinnedAuthorityOperation
+    ) -> None:
         """The route is year-gated: the SAME pair and hijo id, one year earlier, gets nothing extra.
 
         Proves the boundary runs both ways: the worked example's exercise grants the
@@ -377,10 +386,13 @@ class TestComputeDeduccionMaternidadAltaPosterior:
             [("mellizo_a", 8)],
             filing_year=_ALTA_POSTERIOR_FIRST_EXERCISE - 1,
             alta_posterior_hijos=frozenset({"mellizo_a"}),
+            authority=governed_fact_scope,
         )
         assert before_increment == 800
 
-    def test_exercise_before_the_increment_never_exceeds_the_ordinary_1200_cap(self) -> None:
+    def test_exercise_before_the_increment_never_exceeds_the_ordinary_1200_cap(
+        self, governed_fact_scope: PinnedAuthorityOperation
+    ) -> None:
         """The raised 1.350 cap must not leak into a filing year before the increment."""
         from ..deduccion_maternidad import compute_deduccion_maternidad_0611
 
@@ -388,6 +400,7 @@ class TestComputeDeduccionMaternidadAltaPosterior:
             [("0", 12)],
             filing_year=_ALTA_POSTERIOR_FIRST_EXERCISE - 1,
             alta_posterior_hijos=frozenset({"0"}),
+            authority=governed_fact_scope,
         )
         assert before_increment_capped == 1200
 

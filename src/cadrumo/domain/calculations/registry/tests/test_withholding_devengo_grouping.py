@@ -9,6 +9,7 @@ from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.tests.withholding_zero_blocks import zeroed_withholding_blocks
 
@@ -213,7 +214,7 @@ def test_ordinary_pending_and_settled_rows_for_one_perceptor_and_clave_stay_thre
     observations = _ordinary_pending_and_settled_observations()
 
     row_values = resolve_withholding_binding_row_values(revision, observations)
-    scalar_values = resolve_withholding_binding_values(revision, observations)
+    scalar_values = resolve_withholding_binding_values(revision, observations, authority=pinned_operation_for_tests())
 
     assert _row_indexes(row_values, nif.id) == {1, 2, 3}
     assert scalar_values[count.id] == Decimal("3")
@@ -244,7 +245,7 @@ def test_the_clave_grouping_merges_the_same_phase_rows_into_one_record() -> None
     observations = _ordinary_pending_and_settled_observations()
 
     row_values = resolve_withholding_binding_row_values(revision, observations)
-    scalar_values = resolve_withholding_binding_values(revision, observations)
+    scalar_values = resolve_withholding_binding_values(revision, observations, authority=pinned_operation_for_tests())
 
     assert _row_indexes(row_values, nif.id) == {1}
     assert row_values[(base.id, 1)] == Decimal("600.00")
@@ -265,7 +266,9 @@ def test_pending_rows_of_different_accrual_years_stay_separate() -> None:
     row_values = resolve_withholding_binding_row_values(revision, observations)
 
     assert row_values == {(base.id, 1): Decimal("200.00"), (base.id, 2): Decimal("50.00")}
-    assert resolve_withholding_binding_values(revision, observations) == {count.id: Decimal("2")}
+    assert resolve_withholding_binding_values(revision, observations, authority=pinned_operation_for_tests()) == {
+        count.id: Decimal("2")
+    }
 
 
 def test_rows_sharing_the_full_key_merge_into_one_record() -> None:
@@ -282,7 +285,9 @@ def test_rows_sharing_the_full_key_merge_into_one_record() -> None:
     row_values = resolve_withholding_binding_row_values(revision, observations)
 
     assert row_values == {(base.id, 1): Decimal("250.00"), (retencion.id, 1): Decimal("47.50")}
-    assert resolve_withholding_binding_values(revision, observations) == {count.id: Decimal("1")}
+    assert resolve_withholding_binding_values(revision, observations, authority=pinned_operation_for_tests()) == {
+        count.id: Decimal("1")
+    }
 
 
 def test_declarant_totals_count_records_and_sum_the_emitted_rows() -> None:
@@ -311,7 +316,7 @@ def test_declarant_totals_count_records_and_sum_the_emitted_rows() -> None:
         ),
     )
 
-    values = resolve_withholding_binding_values(revision, observations)
+    values = resolve_withholding_binding_values(revision, observations, authority=pinned_operation_for_tests())
 
     # Records: holder/A/payment year (100 + 40), holder/A/prior devengo, holder/B/payment year.
     assert values[count.id] == Decimal("3")
@@ -337,7 +342,9 @@ def test_declarant_totals_follow_the_selector_clave_scope() -> None:
         _observation(source_id="b", base="1.00", withholding="0.19", transaction_date=date(_year(0), 1, 1), clave="B"),
     )
 
-    assert resolve_withholding_binding_values(revision, observations) == {count.id: Decimal("1")}
+    assert resolve_withholding_binding_values(revision, observations, authority=pinned_operation_for_tests()) == {
+        count.id: Decimal("1")
+    }
 
 
 @pytest.mark.parametrize(
@@ -402,7 +409,7 @@ def test_malformed_grouped_fact_declarations_refuse(
     assert len(diagnostics) == 1
     assert message in diagnostics[0]
     with pytest.raises(RegistryValidationError, match=re.escape(message)):
-        resolve_withholding_binding_values(_revision_with(binding), ())
+        resolve_withholding_binding_values(_revision_with(binding), (), authority=registry_authority)
 
 
 def test_well_formed_grouped_fact_declarations_pass_the_build_gate(

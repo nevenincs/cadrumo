@@ -121,7 +121,7 @@ def validate_migrated_deduction_fact(transaction: Transaction, *, operation: Pin
 def migration_investment_links(
     transactions: Iterable[Transaction],
     *,
-    authority: PinnedAuthorityOperation | None = None,
+    authority: PinnedAuthorityOperation,
 ) -> dict[int, list[InvestmentAssetAcquisitionLink]]:
     """Group migrated investment deductions by filing year."""
     links_by_year: dict[int, list[InvestmentAssetAcquisitionLink]] = {}
@@ -182,6 +182,7 @@ def validate_iva_authority_migration(
             ledger_profile_id=bucket_id,
             asset_profile_id=asset_profile_id,
             filing_year=filing_year,
+            authority=operation,
         )
 
 

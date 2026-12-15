@@ -8,6 +8,7 @@ from decimal import Decimal
 from typing import override
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
@@ -123,6 +124,7 @@ def test_concurrent_regulated_override_survives_target_revision_retry() -> None:
             ejercicio=2026,
             provisional_percentage=Decimal("55"),
             authorisation_reference="AEAT-PRORRATA-RACE-2026",
+            authority=pinned_operation_for_tests(),
         )
     )
 

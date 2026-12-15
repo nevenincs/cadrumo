@@ -7,6 +7,7 @@ from io import BytesIO
 
 import pytest
 from openpyxl import load_workbook
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.outbound.workbook.calc_sheets_xlsx import materialize_export_plan
 from cadrumo.application.modelo.work_form_records import saved_form_records
@@ -67,7 +68,7 @@ def _assert_156_form_shows_members_and_declarant(plan, values: dict[str, Decimal
 def test_156_calendar_keeps_status_and_money_as_independent_facts(operation: PinnedAuthorityOperation) -> None:
     case = next(case for case in demo_cases() if case.modelo == "156")
     snapshot, plan = build_demonstration_plan(case)
-    inputs, bindings = demonstration_inputs(snapshot, case)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=operation)
     values = {str(value.casilla_id): value.value for value in inputs.values}
     assert bindings == {} and snapshot.revision.formulas == ()
     saved = workbook_demo.demonstration_records(snapshot, authority=operation)
@@ -132,7 +133,7 @@ def test_156_receipt_checks_are_derived_from_registered_predicates() -> None:
 def test_308_refund_form_compiles_declared_quotas_and_preserves_unknown_branches() -> None:
     case = next(c for c in demo_cases() if c.modelo == "308")
     snapshot, plan = build_demonstration_plan(case)
-    inputs, bindings = demonstration_inputs(snapshot, case)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
     values = numeric_inputs(inputs)
     target = "decl.req-iva-devolver-17"
     assert target not in values
@@ -157,7 +158,7 @@ def test_308_refund_form_compiles_declared_quotas_and_preserves_unknown_branches
 def test_309_payment_copy_and_liquidation_share_one_live_result() -> None:
     case = next(c for c in demo_cases() if c.modelo == "309")
     snapshot, plan = build_demonstration_plan(case)
-    inputs, bindings = demonstration_inputs(snapshot, case)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
     values = numeric_inputs(inputs)
     target = "decl.resultado-24"
     assert target not in values
@@ -183,7 +184,7 @@ def test_309_historical_example_keeps_seven_rows_and_cannot_acquire_filing_autho
     covering = str(revision_covering("309", floor).id)
     case = next(c for c in demo_cases() if c.modelo == "309" and c.revision == covering)
     snapshot, plan = build_demonstration_plan(case)
-    inputs, bindings = demonstration_inputs(snapshot, case)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
     values = numeric_inputs(inputs)
     assert snapshot.revision.authority_grade is RegistryAuthorityGrade.APPLICABILITY
     with pytest.raises(RegistryValidationError, match="authority"):

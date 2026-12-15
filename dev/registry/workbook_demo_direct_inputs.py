@@ -8,7 +8,7 @@ from cadrumo.application.storage.calc_sheets.records import (
     OperatorInput,
     OperatorInputs,
 )
-from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from cadrumo.domain.calculations.registry.schema import RegistrySnapshot
 from cadrumo.domain.calculations.registry.withholding_bindings import resolve_withholding_binding_values
 
@@ -84,8 +84,10 @@ def _inputs_156(snapshot: RegistrySnapshot, case: DemoCase) -> InputResult:
     return OperatorInputs(values=tuple(OperatorInput(casilla_id=k, value=v) for k, v in monthly_values.items())), {}
 
 
-def _inputs_194(snapshot: RegistrySnapshot, case: DemoCase) -> InputResult:
-    resolved = resolve_withholding_binding_values(snapshot.revision, financial_asset_observations(case.filing_year))
+def _inputs_194(snapshot: RegistrySnapshot, case: DemoCase, *, authority: GovernedFactSource) -> InputResult:
+    resolved = resolve_withholding_binding_values(
+        snapshot.revision, financial_asset_observations(case.filing_year), authority=authority
+    )
     inputs = OperatorInputs(
         values=tuple(
             OperatorInput(casilla_id=str(c.id), value=resolved[c.binding])
@@ -282,7 +284,6 @@ _DIRECT_INPUTS = {
     "349": _inputs_349,
     "347": _inputs_347,
     "156": _inputs_156,
-    "194": _inputs_194,
     "193": _inputs_193,
     "190": _inputs_190,
     "189": _inputs_189,
@@ -296,7 +297,16 @@ _DIRECT_INPUTS = {
 }
 
 
-def direct_inputs(snapshot: RegistrySnapshot, case: DemoCase) -> InputResult | None:
+#: Resolvers whose fictional figures are derived through governed registry facts.
+_GOVERNED_DIRECT_INPUTS = {
+    "194": _inputs_194,
+}
+
+
+def direct_inputs(snapshot: RegistrySnapshot, case: DemoCase, *, authority: GovernedFactSource) -> InputResult | None:
     """Resolve direct fictional inputs for a scenario when provided."""
+    governed = _GOVERNED_DIRECT_INPUTS.get(case.modelo)
+    if governed is not None:
+        return governed(snapshot, case, authority=authority)
     resolver = _DIRECT_INPUTS.get(case.modelo)
     return resolver(snapshot, case) if resolver is not None else None

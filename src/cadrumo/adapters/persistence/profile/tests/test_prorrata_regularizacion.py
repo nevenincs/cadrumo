@@ -239,11 +239,14 @@ def _settlement_revision() -> ModeloRevision:
     )
 
 
-def test_mixed_trader_in_year_missing_carry_is_visible_not_defaulted_to_100() -> None:
+def test_mixed_trader_in_year_missing_carry_is_visible_not_defaulted_to_100(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Positive sin-derecho volume with no provisional carry emits an in-year advisory."""
     applicability = derive_prorrata_applicability(
         declared_volume_total=Decimal("100000.00"),
         declared_volume_con_derecho=Decimal("80000.00"),
+        authority=authority_operation,
     )
 
     diagnostic = build_prorrata_missing_provisional_advisory(
@@ -307,9 +310,9 @@ def test_modelo_303_period_below_the_support_floor_refuses() -> None:
         published_authority_operation().snapshot(Modelo("303").value, filing_year=2020, period="4T")
 
 
-def test_fully_taxable_art94_no_volume_default_stays_quiet() -> None:
+def test_fully_taxable_art94_no_volume_default_stays_quiet(authority_operation: PinnedAuthorityOperation) -> None:
     """No prorrata-volume evidence leaves the full-deduction default without advisory noise."""
-    applicability = derive_prorrata_applicability()
+    applicability = derive_prorrata_applicability(authority=authority_operation)
     missing_carry = build_prorrata_missing_provisional_advisory(
         applicability=applicability,
         provisional_resolution=_unresolved_prorrata(),

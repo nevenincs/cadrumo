@@ -119,17 +119,25 @@ def test_ledger_add_refusal_of_a_net_of_withholding_row_names_the_request_fields
 
     opening = tr(refusal_key, locale=language.value, reconstituted="1210.00", expected="1060.00")
     assert message.startswith(opening)
-    assert message.endswith(tr(WITHHOLDING_ROUTE_LOCALE_KEY, locale=language.value, **withholding_route_context()))
+    assert message.endswith(
+        tr(
+            WITHHOLDING_ROUTE_LOCALE_KEY,
+            locale=language.value,
+            **withholding_route_context(authority=authority_operation),
+        )
+    )
     for token in (*named, "kind", "issued", "received", "retention_amount", "ledger.invoice.add", "ledger.link"):
         assert token in message
     assert "errors." not in message
 
 
 @pytest.mark.usefixtures("authority_operation")
-def test_the_route_tokens_a_refusal_carries_name_real_operations_and_request_fields() -> None:
+def test_the_route_tokens_a_refusal_carries_name_real_operations_and_request_fields(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The untranslated tokens of a retención's route resolve to the operations and fields that exist."""
     assert set(LedgerAddRequest.model_fields) >= {"category_id", "irpf_category", "recargo_amount"}
-    route = withholding_route_context()
+    route = withholding_route_context(authority=authority_operation)
     assert route["invoice_add_operation"] == INVOICE_ADD_OPERATION_DEFINITION_ID
     assert route["link_operation"] == LEDGER_LINK_OPERATION_DEFINITION_ID
     fields = InvoiceAddRequest.model_fields

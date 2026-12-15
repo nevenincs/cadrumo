@@ -576,7 +576,7 @@ def _parse_bulk_row_rectification_facts(
     text because the record projects them again on its own ``issued_at``.
     """
     with validating_governed_facts(operation):
-        catalogue = resolve_invoice_legal_classification_catalogue(effective_date=invoice_date)
+        catalogue = resolve_invoice_legal_classification_catalogue(effective_date=invoice_date, authority=operation)
         method = _bulk_row_declared_token(
             raw_row,
             field="rectification_method",
@@ -638,7 +638,7 @@ def _parse_bulk_row_rectification_elections(
     the one tri-state cell: blank holds the modification, false refuses it.
     """
     with validating_governed_facts(operation):
-        catalogue = resolve_invoice_legal_classification_catalogue(effective_date=invoice_date)
+        catalogue = resolve_invoice_legal_classification_catalogue(effective_date=invoice_date, authority=operation)
         increase_election = _bulk_row_declared_token(
             raw_row,
             field="issuer_increase_election",

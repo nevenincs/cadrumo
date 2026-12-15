@@ -26,6 +26,7 @@ import pytest
 from cadrumo.core.prorrata_register import ProrrataProvisionalProvenance, ProrrataRegisterRegime
 
 from ....core.modelo import Modelo
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.prorrata_register.register import ProrrataRegister, ProrrataRegisterEntry
@@ -74,7 +75,7 @@ def test_settle_sector_definitive_derives_percentage_from_its_own_volumes() -> N
     assert _YEAR_END_REF in settled.source_registry_snapshot_refs
 
 
-def test_sector_provisional_carries_its_own_prior_definitive() -> None:
+def test_sector_provisional_carries_its_own_prior_definitive(operation: PinnedAuthorityOperation) -> None:
     """Next year's per-sector provisional is that sector's prior-year definitive (art. 105.Uno)."""
     settled = settle_sector_definitive(
         _provisional_entry(ejercicio=2025, sector_id="comercio", percentage=Decimal("85")),
@@ -83,7 +84,9 @@ def test_sector_provisional_carries_its_own_prior_definitive() -> None:
         producing_snapshot_ref=_YEAR_END_REF,
     )
     register = ProrrataRegister(entries=(settled,))
-    seed = seed_sector_carried_definitive_from_register(register, ejercicio=2026, sector_id="comercio")
+    seed = seed_sector_carried_definitive_from_register(
+        register, ejercicio=2026, sector_id="comercio", authority=operation
+    )
     assert seed is not None
     assert seed.ejercicio == 2026
     assert seed.sector_id == "comercio"
@@ -92,7 +95,7 @@ def test_sector_provisional_carries_its_own_prior_definitive() -> None:
     assert seed.provisional_percentage == Decimal("90")
 
 
-def test_two_sectors_carry_distinct_prior_definitives() -> None:
+def test_two_sectors_carry_distinct_prior_definitives(operation: PinnedAuthorityOperation) -> None:
     """Each sector seeds from ITS OWN prior definitive — no cross-sector leak.
 
     Anti-tautology: comercio and arrendamiento settle to different definitives
@@ -113,9 +116,11 @@ def test_two_sectors_carry_distinct_prior_definitives() -> None:
     )
     register = ProrrataRegister(entries=(comercio_2025, arrendamiento_2025))
 
-    comercio_seed = seed_sector_carried_definitive_from_register(register, ejercicio=2026, sector_id="comercio")
+    comercio_seed = seed_sector_carried_definitive_from_register(
+        register, ejercicio=2026, sector_id="comercio", authority=operation
+    )
     arrendamiento_seed = seed_sector_carried_definitive_from_register(
-        register, ejercicio=2026, sector_id="arrendamiento"
+        register, ejercicio=2026, sector_id="arrendamiento", authority=operation
     )
 
     assert comercio_seed is not None
@@ -131,7 +136,7 @@ def test_two_sectors_carry_distinct_prior_definitives() -> None:
     assert (comercio_percentage - arrendamiento_percentage) > Decimal("50")
 
 
-def test_sector_without_prior_definitive_returns_none_never_defaults() -> None:
+def test_sector_without_prior_definitive_returns_none_never_defaults(operation: PinnedAuthorityOperation) -> None:
     """A sector with no settled prior-year definitive seeds ``None`` (no silent default).
 
     A first ejercicio, or a gap year, must surface the missing-provisional
@@ -143,12 +148,20 @@ def test_sector_without_prior_definitive_returns_none_never_defaults() -> None:
             _provisional_entry(ejercicio=2025, sector_id="comercio", percentage=Decimal("80")),
         ),
     )
-    assert seed_sector_carried_definitive_from_register(register, ejercicio=2026, sector_id="comercio") is None
+    assert (
+        seed_sector_carried_definitive_from_register(
+            register, ejercicio=2026, sector_id="comercio", authority=operation
+        )
+        is None
+    )
     # A sector entirely absent from the prior year is likewise unseeded.
-    assert seed_sector_carried_definitive_from_register(register, ejercicio=2026, sector_id="nuevo") is None
+    assert (
+        seed_sector_carried_definitive_from_register(register, ejercicio=2026, sector_id="nuevo", authority=operation)
+        is None
+    )
 
 
-def test_sector_seed_does_not_read_whole_entity_definitive() -> None:
+def test_sector_seed_does_not_read_whole_entity_definitive(operation: PinnedAuthorityOperation) -> None:
     """The per-sector seed reads the sector's key, never the whole-entity entry.
 
     A whole-entity (``sector_id=None``) settled definitive must not leak into a
@@ -170,4 +183,9 @@ def test_sector_seed_does_not_read_whole_entity_definitive() -> None:
         producing_snapshot_ref=_YEAR_END_REF,
     )
     register = ProrrataRegister(entries=(whole_entity_2025,))
-    assert seed_sector_carried_definitive_from_register(register, ejercicio=2026, sector_id="comercio") is None
+    assert (
+        seed_sector_carried_definitive_from_register(
+            register, ejercicio=2026, sector_id="comercio", authority=operation
+        )
+        is None
+    )

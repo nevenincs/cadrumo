@@ -25,6 +25,7 @@ from cadrumo.core.prorrata_register import ProrrataRegisterRegime
 
 from ....core.aggregation import BindingSourceKind
 from ....core.modelo import Modelo
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.binding_targets import casillas_by_binding
 from ....domain.calculations.registry.prorrata_regularizacion_bindings import (
     ProrrataRegularizacionOutput,
@@ -49,10 +50,9 @@ def _unresolved() -> ProrrataProvisionalResolution:
     return ProrrataProvisionalResolution(percentage=None, provenance=None)
 
 
-def test_missing_provisional_advisory_names_prior_definitive_follow_up() -> None:
+def test_missing_provisional_advisory_names_prior_definitive_follow_up(operation: PinnedAuthorityOperation) -> None:
     applicability = derive_prorrata_applicability(
-        declared_volume_total=Decimal("100000.00"),
-        declared_volume_con_derecho=Decimal("80000.00"),
+        declared_volume_total=Decimal("100000.00"), declared_volume_con_derecho=Decimal("80000.00"), authority=operation
     )
 
     diagnostic = build_prorrata_missing_provisional_advisory(
@@ -79,7 +79,9 @@ def test_missing_provisional_advisory_names_prior_definitive_follow_up() -> None
     assert "por defecto" in diagnostic.message
 
 
-def test_missing_provisional_advisory_names_inicio_action_for_first_ejercicio() -> None:
+def test_missing_provisional_advisory_names_inicio_action_for_first_ejercicio(
+    operation: PinnedAuthorityOperation,
+) -> None:
     applicability = derive_prorrata_applicability(
         register_entries=(
             ProrrataRegisterEntry(
@@ -89,6 +91,7 @@ def test_missing_provisional_advisory_names_inicio_action_for_first_ejercicio() 
                 source_registry_snapshot_refs=(),
             ),
         ),
+        authority=operation,
     )
 
     diagnostic = build_prorrata_missing_provisional_advisory(
@@ -103,7 +106,9 @@ def test_missing_provisional_advisory_names_inicio_action_for_first_ejercicio() 
     assert "inicio de actividad" in diagnostic.message
 
 
-def test_missing_provisional_advisory_is_silent_when_prorrata_does_not_apply() -> None:
+def test_missing_provisional_advisory_is_silent_when_prorrata_does_not_apply(
+    operation: PinnedAuthorityOperation,
+) -> None:
     applicability = derive_prorrata_applicability(
         register_entries=(
             ProrrataRegisterEntry(
@@ -115,6 +120,7 @@ def test_missing_provisional_advisory_is_silent_when_prorrata_does_not_apply() -
         ),
         declared_volume_total=Decimal("100000.00"),
         declared_volume_con_derecho=Decimal("100000.00"),
+        authority=operation,
     )
 
     diagnostic = build_prorrata_missing_provisional_advisory(
@@ -127,10 +133,9 @@ def test_missing_provisional_advisory_is_silent_when_prorrata_does_not_apply() -
     assert diagnostic is None
 
 
-def test_missing_provisional_advisory_is_silent_when_ladder_resolves() -> None:
+def test_missing_provisional_advisory_is_silent_when_ladder_resolves(operation: PinnedAuthorityOperation) -> None:
     applicability = derive_prorrata_applicability(
-        declared_volume_total=Decimal("100000.00"),
-        declared_volume_con_derecho=Decimal("80000.00"),
+        declared_volume_total=Decimal("100000.00"), declared_volume_con_derecho=Decimal("80000.00"), authority=operation
     )
 
     diagnostic = build_prorrata_missing_provisional_advisory(

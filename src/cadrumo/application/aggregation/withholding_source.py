@@ -491,7 +491,7 @@ class WithholdingSourceResolver:
         # scalar facts as zero (distinct of nothing) — the bound casilla still gets
         # its fact, so a nil-percepciones filer can calculate; the advisory below
         # makes the zero loud (no-silent-under-declaration), never a hard refusal.
-        binding_values = resolve_withholding_binding_values(context.revision, observations)
+        binding_values = resolve_withholding_binding_values(context.revision, observations, authority=context.operation)
         try:
             with source_context_operation(context) as operation:
                 perceptors = self._declared_perceptors(observations, operation=operation)

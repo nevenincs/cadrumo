@@ -18,6 +18,7 @@ import pytest
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.invoice_legal_classification import invoice_class_rectificativa
 from ....domain.categories.spending_category import SpendingCategory
 from ....domain.invoices.enums import IvaRate, PaymentStatus
@@ -58,13 +59,14 @@ def renta_rectificativa_expense_correction(
     base: Decimal = Decimal("20.00"),
     number: str = "AB-1",
     linked: tuple[str, ...] = (),
+    authority: GovernedFactSource,
 ) -> Invoice:
     iva = (base * Decimal("0.21")).quantize(Decimal("0.01"))
     return Invoice.model_validate(
         {
             "bucket_id": BUCKET_ID,
             "kind": InvoiceKind.RECEIVED,
-            "invoice_class": invoice_class_rectificativa(),
+            "invoice_class": invoice_class_rectificativa(authority=authority),
             "series": "AB",
             "rectifies_invoice_number": rectifies,
             "invoice_number": number,
@@ -113,7 +115,7 @@ def _blocked(resolution: CalculationSourceResolution) -> bool:
 
 
 def test_a_same_year_correction_nets_the_annual_expense(operation: PinnedAuthorityOperation) -> None:
-    row, invoices = _ledger(renta_rectificativa_expense_correction(_R_ON))
+    row, invoices = _ledger(renta_rectificativa_expense_correction(_R_ON, authority=operation))
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR, DEVENGO)))
     resolution = resolve_m100(ActivityAssetHistory(), rows=(row,), profile=profile, invoices=invoices)
     assert _m100_total(resolution) == Decimal("80.00")
@@ -124,7 +126,7 @@ def test_a_same_year_correction_nets_the_annual_expense(operation: PinnedAuthori
 def test_the_instalment_nets_from_the_quarter_the_correction_accrues(
     operation: PinnedAuthorityOperation, period: str, expected: Decimal
 ) -> None:
-    row, invoices = _ledger(renta_rectificativa_expense_correction(_R_ON))
+    row, invoices = _ledger(renta_rectificativa_expense_correction(_R_ON, authority=operation))
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR, DEVENGO)))
     resolution = resolve_m130(ActivityAssetHistory(), period, rows=(row,), profile=profile, invoices=invoices)
     assert m130_box(resolution) == expected
@@ -138,7 +140,9 @@ def test_a_correction_keeps_each_rows_share(operation: PinnedAuthorityOperation)
     second = expense_row(second_on, evidence_id=None, amount=Decimal("48.40"), base=Decimal("40.00"))
     invoice = received(_F_ON, linked=(first.transaction_id, second.transaction_id))
     repository = InMemoryInvoiceCatalogueRepository()
-    repository.save(build_invoice_catalogue((invoice, renta_rectificativa_expense_correction(_R_ON))))
+    repository.save(
+        build_invoice_catalogue((invoice, renta_rectificativa_expense_correction(_R_ON, authority=operation)))
+    )
     rows = (
         expense_row(first_on, evidence_id=invoice.invoice_id, amount=Decimal("72.60"), base=Decimal("60.00")),
         expense_row(second_on, evidence_id=invoice.invoice_id, amount=Decimal("48.40"), base=Decimal("40.00")),
@@ -149,7 +153,9 @@ def test_a_correction_keeps_each_rows_share(operation: PinnedAuthorityOperation)
 
 
 def test_a_correction_in_a_later_year_refuses(operation: PinnedAuthorityOperation) -> None:
-    row, invoices = _ledger(renta_rectificativa_expense_correction(date(_YEAR, 3, 1)), accrued=date(_YEAR - 1, 11, 1))
+    row, invoices = _ledger(
+        renta_rectificativa_expense_correction(date(_YEAR, 3, 1), authority=operation), accrued=date(_YEAR - 1, 11, 1)
+    )
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR - 1, DEVENGO), (_YEAR, DEVENGO)))
     resolution = resolve_m100(ActivityAssetHistory(), rows=(row,), profile=profile, invoices=invoices)
     assert _m100_total(resolution) == Decimal("0")
@@ -157,7 +163,7 @@ def test_a_correction_in_a_later_year_refuses(operation: PinnedAuthorityOperatio
 
 
 def test_a_correction_whose_invoice_is_not_recorded_refuses(operation: PinnedAuthorityOperation) -> None:
-    row, invoices = _ledger(renta_rectificativa_expense_correction(_R_ON, rectifies="R-404"))
+    row, invoices = _ledger(renta_rectificativa_expense_correction(_R_ON, rectifies="R-404", authority=operation))
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR, DEVENGO)))
     resolution = resolve_m100(ActivityAssetHistory(), rows=(row,), profile=profile, invoices=invoices)
     assert _m100_total(resolution) == Decimal("100.00")
@@ -165,7 +171,7 @@ def test_a_correction_whose_invoice_is_not_recorded_refuses(operation: PinnedAut
 
 
 def test_a_correction_above_its_invoice_refuses(operation: PinnedAuthorityOperation) -> None:
-    row, invoices = _ledger(renta_rectificativa_expense_correction(_R_ON, base=Decimal("120.00")))
+    row, invoices = _ledger(renta_rectificativa_expense_correction(_R_ON, base=Decimal("120.00"), authority=operation))
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR, DEVENGO)))
     resolution = resolve_m100(ActivityAssetHistory(), rows=(row,), profile=profile, invoices=invoices)
     assert _m100_total(resolution) == Decimal("100.00")
@@ -191,7 +197,7 @@ def _supplier_refund(on: date, *, evidence_id: str | None) -> Transaction:
 def test_a_supplier_refund_under_cash_refuses_in_its_year(operation: PinnedAuthorityOperation) -> None:
     """Under cash only a pago places an expense, and no source says a cobro on a correction nets it."""
     unlinked = _supplier_refund(_R_ON, evidence_id=None)
-    corrected = renta_rectificativa_expense_correction(_R_ON, linked=(unlinked.transaction_id,))
+    corrected = renta_rectificativa_expense_correction(_R_ON, linked=(unlinked.transaction_id,), authority=operation)
     row, invoices = _ledger(corrected)
     refund = _supplier_refund(_R_ON, evidence_id=corrected.invoice_id)
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR, CASH)))
@@ -201,7 +207,7 @@ def test_a_supplier_refund_under_cash_refuses_in_its_year(operation: PinnedAutho
 
 
 def test_an_unpaid_correction_moves_nothing_under_cash(operation: PinnedAuthorityOperation) -> None:
-    row, invoices = _ledger(renta_rectificativa_expense_correction(_R_ON))
+    row, invoices = _ledger(renta_rectificativa_expense_correction(_R_ON, authority=operation))
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR, CASH)))
     resolution = resolve_m100(ActivityAssetHistory(), rows=(row,), profile=profile, invoices=invoices)
     assert _m100_total(resolution) == Decimal("100.00")
@@ -235,7 +241,9 @@ def test_a_correction_two_invoices_could_answer_refuses(
     other = _same_number_in_series_b()
     repository = InMemoryInvoiceCatalogueRepository()
     ordered = (other, invoice) if second_first else (invoice, other)
-    repository.save(build_invoice_catalogue((*ordered, renta_rectificativa_expense_correction(_R_ON))))
+    repository.save(
+        build_invoice_catalogue((*ordered, renta_rectificativa_expense_correction(_R_ON, authority=operation)))
+    )
     row = expense_row(_F_ON, evidence_id=invoice.invoice_id)
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR, DEVENGO)))
     resolution = resolve_m100(ActivityAssetHistory(), rows=(row,), profile=profile, invoices=repository)

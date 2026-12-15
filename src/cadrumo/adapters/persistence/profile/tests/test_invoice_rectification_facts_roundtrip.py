@@ -77,9 +77,9 @@ def _authority_operation() -> Iterator[PinnedAuthorityOperation]:
         yield operation
 
 
-def _served_tokens() -> tuple[str, str, str]:
+def _served_tokens(*, authority: GovernedFactSource) -> tuple[str, str, str]:
     """A method, cause and direction fact 0141 declares, read rather than spelled."""
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT)
+    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT, authority=authority)
     return (
         str(catalogue.sustitucion_token),
         str(catalogue.art_80_tres_cause_token),
@@ -87,9 +87,9 @@ def _served_tokens() -> tuple[str, str, str]:
     )
 
 
-def _received_rectificativa() -> Invoice:
+def _received_rectificativa(*, authority: GovernedFactSource) -> Invoice:
     """A received rectificativa stating all four facts, each diverging from its default."""
-    method, cause, direction = _served_tokens()
+    method, cause, direction = _served_tokens(authority=authority)
     payload: dict[str, object] = {
         "kind": InvoiceKind.RECEIVED,
         "invoice_class": InvoiceClass.from_registry("RECTIFICATIVA"),
@@ -125,8 +125,8 @@ def _received_rectificativa() -> Invoice:
         return validate_invoice(built, authority=operation, write_admission=True)
 
 
-def _catalogue() -> InvoiceCatalogue:
-    invoice = _received_rectificativa()
+def _catalogue(*, authority: GovernedFactSource) -> InvoiceCatalogue:
+    invoice = _received_rectificativa(authority=authority)
     return InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
 
 
@@ -134,10 +134,10 @@ def test_every_rectification_fact_survives_the_encrypted_roundtrip_intact(
     tmp_path: Path, operation: GovernedFactSource
 ) -> None:
     """Strict equality across the real encrypted cycle, with all four facts non-default."""
-    method, cause, direction = _served_tokens()
+    method, cause, direction = _served_tokens(authority=operation)
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="cccccccc-cccc-4ccc-8ccc-cccccccccccc"):
-        original = _catalogue()
+        original = _catalogue(authority=operation)
         InvoiceCatalogueRepository().save(original)
         loaded = InvoiceCatalogueRepository().load()
 
@@ -164,7 +164,7 @@ def test_a_record_stored_without_the_fields_loads_with_them_absent(
     defaulted a value would invent a modification nobody stated.
     """
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
-        original = _catalogue()
+        original = _catalogue(authority=operation)
         invoice = next(iter(original.values()))
         InvoiceCatalogueRepository().save(original)
 

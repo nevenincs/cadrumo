@@ -96,7 +96,7 @@ def project_m303_differentiated_deduction_rows(
         return ()
     apportioned = tuple(contributions)
     regularisations = () if regularisation_result is None else regularisation_result.sector_contributions
-    _validate_ordinary_contributions(apportioned)
+    _validate_ordinary_contributions(apportioned, authority=authority)
     _validate_regularisation_result(regularisation_result, ejercicio, regularisations)
     _validate_consumption_identities(apportioned, regularisations)
     _validate_sector_identities(sector_ids, apportioned, regularisations)
@@ -127,9 +127,12 @@ def _sector_ids(register: ProrrataRegister, *, authority: GovernedFactSource) ->
 
 
 def _validate_ordinary_contributions(
-    contributions: tuple[IvaDifferentiatedDeductionContributionProtocol, ...],
+    contributions: tuple[IvaDifferentiatedDeductionContributionProtocol, ...], *, authority: GovernedFactSource
 ) -> None:
-    if any(is_iva_deduction_kind(item.deduction_fact_kind, "kind.owner_only") for item in contributions):
+    if any(
+        is_iva_deduction_kind(item.deduction_fact_kind, "kind.owner_only", authority=authority)
+        for item in contributions
+    ):
         raise RegistryValidationError(
             "investment-goods regularisation cannot enter the ordinary deduction contribution channel"
         )
@@ -223,7 +226,7 @@ def _project_sector_row(
     authority: GovernedFactSource,
 ) -> M303DifferentiatedDeductionRowProjection:
     entry = register.entry_for(ejercicio, sector_id=sector_id)
-    if entry is None or entry.interrupted or not regime_apportions_deduction(entry.regime):
+    if entry is None or entry.interrupted or not regime_apportions_deduction(entry.regime, authority=authority):
         raise RegistryValidationError(f"differentiated sector {sector_id!r} has no applicable regime for {ejercicio}")
     if entry.provisional_percentage is None:
         raise RegistryValidationError(f"differentiated sector {sector_id!r} has no resolved percentage for {ejercicio}")

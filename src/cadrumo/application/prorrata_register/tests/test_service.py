@@ -154,6 +154,7 @@ def test_record_aeat_autorizada_preserves_sector_and_regime(
         authorisation_reference="AEAT-AUTH-2026-SECTOR-02",
         sector_id="arrendamiento",
         regime=ProrrataRegisterRegime.from_registry("especial"),
+        authority=authority_operation,
     )
 
     entry = updated.entry_for(2026, sector_id="arrendamiento")
@@ -170,7 +171,11 @@ def test_record_inicio_actividad_uses_registry_provenance(
     service = _service(authority_operation)
 
     updated = record_inicio_actividad(
-        service, ejercicio=2026, provisional_percentage=Decimal("50"), proposal_reference="INICIO-2026-01"
+        service,
+        ejercicio=2026,
+        provisional_percentage=Decimal("50"),
+        proposal_reference="INICIO-2026-01",
+        authority=authority_operation,
     )
 
     entry = updated.entry_for(2026)

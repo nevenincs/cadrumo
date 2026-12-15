@@ -97,7 +97,7 @@ def _stored_record(
             "payment_status": PaymentStatus.PAID,
             "invoice_class": invoice_class_ordinaria(authority=authority),
             "operation_date": advance_collected,
-            "operation_date_role": require_invoice_operation_date_role("ADVANCE_PAYMENT_RECEIVED"),
+            "operation_date_role": require_invoice_operation_date_role("ADVANCE_PAYMENT_RECEIVED", authority=authority),
         },
     )
     return {**admitted.model_dump(mode="json"), "payment_status": payment_status.value}

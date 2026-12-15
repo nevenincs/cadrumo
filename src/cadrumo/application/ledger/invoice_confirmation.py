@@ -1095,7 +1095,7 @@ def prepare_invoice_confirmation_from_evidence(
         classification_date = resolve_confirmed_invoice_date(invoice_date, preparation.draft)
         with validating_governed_facts(operation):
             invoice_class = resolve_invoice_legal_classification_catalogue(
-                effective_date=classification_date,
+                effective_date=classification_date, authority=operation
             ).require_invoice_class(invoice_class_token)
     candidate = build_confirmed_invoice_candidate(
         bucket_id=bucket_id,

@@ -104,7 +104,9 @@ def test_a_rectifying_purchase_invoice_reduces_the_303_deduction_of_its_period(
         tmp_path, invoke_cli=run_cadrumo_cli, operation_ids=frozenset({INVOICE_ADD_OPERATION_DEFINITION_ID})
     ) as session:
         issued_on = date(_YEAR, 5, 12)
-        catalogue = resolve_invoice_legal_classification_catalogue(effective_date=issued_on)
+        catalogue = resolve_invoice_legal_classification_catalogue(
+            effective_date=issued_on, authority=authority_operation
+        )
         original_id = _add(session, number=_ORIGINAL_NUMBER, issued_on=date(_YEAR, 2, 10))
         rectificativa_id = _add(
             session,

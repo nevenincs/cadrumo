@@ -65,7 +65,7 @@ from ....core.aggregation import LedgerIncomeGrounding, LedgerWithholdingDerivat
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.calculations.registry.ledger_renta_income_bindings import (
     ledger_renta_withholding_derivation_partition,
     resolve_ledger_renta_income_aggregation_binding_values,
@@ -203,7 +203,9 @@ def test_the_worked_example_figures_satisfy_the_invoice_identity() -> None:
     assert (_BASE * _IVA_RATE).quantize(Decimal("0.01")) == _CUOTA
 
 
-def test_the_retencion_expectation_is_the_statutory_rate_not_the_engine_route() -> None:
+def test_the_retencion_expectation_is_the_statutory_rate_not_the_engine_route(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """150 is 15 % of the base, read from the registry, not gross minus cash.
 
     The engine only ever computes ``gross - cash``. If this module expected
@@ -213,14 +215,15 @@ def test_the_retencion_expectation_is_the_statutory_rate_not_the_engine_route() 
     article names as the base -- and the fact that the two routes meet is what
     the assertions further down are entitled to rely on.
     """
-    statutory = (_BASE * load_retencion_actividades_rates(effective_date=_VALUE_DATE).general_rate).quantize(
-        Decimal("0.01")
-    )
+    statutory = (
+        _BASE * load_retencion_actividades_rates(effective_date=_VALUE_DATE, authority=authority_operation).general_rate
+    ).quantize(Decimal("0.01"))
 
     assert statutory == _RETENCION
-    assert statutory != (_TOTAL * load_retencion_actividades_rates(effective_date=_VALUE_DATE).general_rate).quantize(
-        Decimal("0.01")
-    ), "the retencion base is the base imponible, never the IVA-inclusive total"
+    assert statutory != (
+        _TOTAL
+        * load_retencion_actividades_rates(effective_date=_VALUE_DATE, authority=authority_operation).general_rate
+    ).quantize(Decimal("0.01")), "the retencion base is the base imponible, never the IVA-inclusive total"
 
 
 def test_the_declared_invoice_reaches_casilla_01_as_its_published_base() -> None:
@@ -241,7 +244,9 @@ def test_the_declared_invoice_reaches_casilla_01_as_its_published_base() -> None
     assert resolved[_INGRESOS_BINDING] != _CASH, "casilla 01 is pre-retencion, not what the bank credited"
 
 
-def test_the_declared_invoice_reaches_the_retenciones_casilla_at_the_statutory_figure() -> None:
+def test_the_declared_invoice_reaches_the_retenciones_casilla_at_the_statutory_figure(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The inferred retención equals the statutory 15 % of the base.
 
     The engine reached 150 by subtracting cash from gross; the expectation
@@ -260,11 +265,11 @@ def test_the_declared_invoice_reaches_the_retenciones_casilla_at_the_statutory_f
     aggregation = _aggregated(declares_substrate=True)
 
     inferred = aggregation.observations[0].withheld_amount
-    statutory = (_BASE * load_retencion_actividades_rates(effective_date=_VALUE_DATE).general_rate).quantize(
-        Decimal("0.01")
-    )
+    statutory = (
+        _BASE * load_retencion_actividades_rates(effective_date=_VALUE_DATE, authority=authority_operation).general_rate
+    ).quantize(Decimal("0.01"))
 
-    rate = load_retencion_actividades_rates(effective_date=_VALUE_DATE).general_rate
+    rate = load_retencion_actividades_rates(effective_date=_VALUE_DATE, authority=authority_operation).general_rate
 
     assert inferred == statutory
     assert inferred == _RETENCION
@@ -363,31 +368,35 @@ def test_the_unrecorded_invoice_is_surfaced_rather_than_silently_folded() -> Non
 # invoices.
 
 
-def _inicio_retencion() -> Decimal:
-    return (_BASE * load_retencion_actividades_rates(effective_date=_VALUE_DATE).inicio_actividad_rate).quantize(
-        Decimal("0.01")
-    )
+def _inicio_retencion(*, authority: GovernedFactSource) -> Decimal:
+    return (
+        _BASE * load_retencion_actividades_rates(effective_date=_VALUE_DATE, authority=authority).inicio_actividad_rate
+    ).quantize(Decimal("0.01"))
 
 
-def _inicio_cash() -> Decimal:
-    return _TOTAL - _inicio_retencion()
+def _inicio_cash(*, authority: GovernedFactSource) -> Decimal:
+    return _TOTAL - _inicio_retencion(authority=authority)
 
 
-def test_the_inicio_de_actividad_rate_is_genuinely_below_the_general_rate() -> None:
+def test_the_inicio_de_actividad_rate_is_genuinely_below_the_general_rate(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The two registry rates differ, so the case below calibrates a second point.
 
     Cheap, and it is what makes the case below more than a duplicate: if the registry ever
     published the same figure for both, this case would silently stop testing a
     sub-cap path while still passing, and the calibration claim would be false.
     """
-    rates = load_retencion_actividades_rates(effective_date=_VALUE_DATE)
+    rates = load_retencion_actividades_rates(effective_date=_VALUE_DATE, authority=authority_operation)
 
     assert rates.inicio_actividad_rate < rates.general_rate
-    assert _inicio_retencion() < _RETENCION
-    assert _inicio_cash() > _CASH
+    assert _inicio_retencion(authority=authority_operation) < _RETENCION
+    assert _inicio_cash(authority=authority_operation) > _CASH
 
 
-def test_a_sub_cap_withholding_is_inferred_at_its_own_rate_not_clamped_to_the_bound() -> None:
+def test_a_sub_cap_withholding_is_inferred_at_its_own_rate_not_clamped_to_the_bound(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The inference reports what was withheld, not the most it would accept.
 
     This is the calibration the module lacked. The general-rate cases sit
@@ -396,16 +405,18 @@ def test_a_sub_cap_withholding_is_inferred_at_its_own_rate_not_clamped_to_the_bo
     strictly below the ceiling, and returning the ceiling is wrong by 80 euros
     on a single invoice -- an over-claimed credit against the pago fraccionado.
     """
-    aggregation = _aggregated(declares_substrate=True, cash=_inicio_cash())
+    aggregation = _aggregated(declares_substrate=True, cash=_inicio_cash(authority=authority_operation))
 
     observation = aggregation.observations[0]
 
-    assert observation.withheld_amount == _inicio_retencion()
+    assert observation.withheld_amount == _inicio_retencion(authority=authority_operation)
     assert observation.withheld_amount != _RETENCION, "the bound is a ceiling, never the answer"
     assert observation.taxable_base_amount == _BASE
 
 
-def test_the_sub_cap_invoice_reaches_the_retenciones_casilla_at_its_own_statutory_figure() -> None:
+def test_the_sub_cap_invoice_reaches_the_retenciones_casilla_at_its_own_statutory_figure(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The inferred retención carries the 7 % figure, and the income is unchanged.
 
     Asserted against the statutory product rather than against the engine's
@@ -418,12 +429,15 @@ def test_the_sub_cap_invoice_reaches_the_retenciones_casilla_at_its_own_statutor
     so the credit excludes it and reports the excluded amount instead.
     """
     revision = modelo_130_revision()
-    aggregation = _aggregated(declares_substrate=True, cash=_inicio_cash())
+    aggregation = _aggregated(declares_substrate=True, cash=_inicio_cash(authority=authority_operation))
 
     resolved = resolve_ledger_renta_income_aggregation_binding_values(revision, aggregation.observations)
-    statutory = (_BASE * load_retencion_actividades_rates(effective_date=_VALUE_DATE).inicio_actividad_rate).quantize(
-        Decimal("0.01")
-    )
+    statutory = (
+        _BASE
+        * load_retencion_actividades_rates(
+            effective_date=_VALUE_DATE, authority=authority_operation
+        ).inicio_actividad_rate
+    ).quantize(Decimal("0.01"))
 
     assert aggregation.observations[0].withheld_amount == statutory
     assert resolved[_RETENCIONES_BINDING] == Decimal("0")

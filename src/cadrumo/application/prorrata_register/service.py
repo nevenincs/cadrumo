@@ -389,8 +389,8 @@ def _whole_seed_findings_for_register(
         operation=operation,
     )
     if existing.provisional_provenance is not None and existing.provisional_provenance not in (
-        carried_prior_definitiva_prorrata_provenance(),
-        operator_stated_prior_definitiva_prorrata_provenance(),
+        carried_prior_definitiva_prorrata_provenance(authority=operation),
+        operator_stated_prior_definitiva_prorrata_provenance(authority=operation),
     ):
         if any(finding.blocking for finding in cross_findings):
             raise ProrrataWholeSeedUnavailableError("existing_blocked", findings=cross_findings)

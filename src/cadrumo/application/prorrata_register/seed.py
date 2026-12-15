@@ -221,7 +221,7 @@ def evaluate_carried_prior_definitiva_seed_from_observations(
                 ),
             )
         return ProrrataPriorDefinitivaSeedEvaluation(
-            seed=_seed_from_source(ejercicio=ejercicio, source=source, sector_id=sector_id),
+            seed=_seed_from_source(ejercicio=ejercicio, source=source, sector_id=sector_id, authority=operation),
             findings=(),
         )
     if stated_percentage is None:
@@ -263,7 +263,7 @@ def cross_check_prorrata_entry_against_observations(
         evaluation.findings,
         fallback=seed.stamped_revision_id,
     )
-    if entry.provisional_provenance == carried_prior_definitiva_prorrata_provenance():
+    if entry.provisional_provenance == carried_prior_definitiva_prorrata_provenance(authority=operation):
         contradiction_detail = _carried_entry_contradiction_detail(entry, seed.entry)
         if contradiction_detail is None:
             return evaluation.findings
@@ -275,7 +275,7 @@ def cross_check_prorrata_entry_against_observations(
                 detail=contradiction_detail,
             ),
         )
-    if entry.provisional_provenance == operator_stated_prior_definitiva_prorrata_provenance():
+    if entry.provisional_provenance == operator_stated_prior_definitiva_prorrata_provenance(authority=operation):
         if entry.provisional_percentage == seed.entry.provisional_percentage:
             return evaluation.findings
         return (
@@ -287,7 +287,7 @@ def cross_check_prorrata_entry_against_observations(
             ),
         )
     if (
-        entry.provisional_provenance in prorrata_referenced_provenances()
+        entry.provisional_provenance in prorrata_referenced_provenances(authority=operation)
         and entry.provisional_percentage != seed.entry.provisional_percentage
     ):
         return (
@@ -534,11 +534,11 @@ def _operator_stated_seed(
         return None
     entry = ProrrataRegisterEntry(
         ejercicio=ejercicio,
-        regime=general_prorrata_register_regime(),
+        regime=general_prorrata_register_regime(authority=operation),
         especial_transition=None,
         sector_id=sector_id,
         provisional_percentage=percentage,
-        provisional_provenance=operator_stated_prior_definitiva_prorrata_provenance(),
+        provisional_provenance=operator_stated_prior_definitiva_prorrata_provenance(authority=operation),
         source_registry_snapshot_refs=(),
     )
     return ProrrataPriorDefinitivaSeed(
@@ -553,18 +553,15 @@ def _operator_stated_seed(
 
 
 def _seed_from_source(
-    *,
-    ejercicio: int,
-    source: _PriorSettlementObservation,
-    sector_id: str | None,
+    *, ejercicio: int, source: _PriorSettlementObservation, sector_id: str | None, authority: GovernedFactSource
 ) -> ProrrataPriorDefinitivaSeed:
     entry = ProrrataRegisterEntry(
         ejercicio=ejercicio,
-        regime=general_prorrata_register_regime(),
+        regime=general_prorrata_register_regime(authority=authority),
         especial_transition=None,
         sector_id=sector_id,
         provisional_percentage=source.percentage,
-        provisional_provenance=carried_prior_definitiva_prorrata_provenance(),
+        provisional_provenance=carried_prior_definitiva_prorrata_provenance(authority=authority),
         source_observation_ref=_source_observation_ref(source),
         source_registry_snapshot_refs=(
             RegistrySnapshotRef(

@@ -71,7 +71,7 @@ def _correction(
         UNION, number, country=country, tier=tier, base=base, cuota=cuota, supply_date=supply_date, authority=operation
     ).model_copy(
         update={
-            "invoice_class": invoice_class_rectificativa(),
+            "invoice_class": invoice_class_rectificativa(authority=operation),
             "series": "R",
             "counterparty_tax_id": _CUSTOMER,
             "rectifies_invoice_number": rectifies,
@@ -182,7 +182,7 @@ def _regime_correction(
         regime, number, country="FR", tier="general", base=base, cuota=cuota, supply_date=day, authority=operation
     ).model_copy(
         update={
-            "invoice_class": invoice_class_rectificativa(),
+            "invoice_class": invoice_class_rectificativa(authority=operation),
             "series": "R",
             "counterparty_tax_id": _CUSTOMER,
             "rectifies_invoice_number": "F-1",
@@ -399,7 +399,7 @@ def test_a_consignment_within_the_ceiling_is_still_read_with_its_correction(
         IMPORT, "R-1", country="FR", tier="general", base="50.00", cuota="10.00", authority=operation
     ).model_copy(
         update={
-            "invoice_class": invoice_class_rectificativa(),
+            "invoice_class": invoice_class_rectificativa(authority=operation),
             "series": "R",
             "counterparty_tax_id": _CUSTOMER,
             "rectifies_invoice_number": "F-1",

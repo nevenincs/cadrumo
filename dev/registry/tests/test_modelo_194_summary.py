@@ -8,6 +8,7 @@ import pytest
 from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.aggregation import RetencionClave
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.formula_expression import evaluate_expression
 from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions, revision_first_exercise
 from cadrumo.domain.calculations.registry.withholding_bindings import (
@@ -45,13 +46,15 @@ def _transaction(index: int, year: int, base: str, retention: str) -> Withholdin
 
 @pytest.mark.parametrize("epoch", [str(revision.id) for revision in authored_revisions("194")])
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_official_five_box_summary_uses_the_actual_registry_formulas(epoch: str) -> None:
+def test_official_five_box_summary_uses_the_actual_registry_formulas(
+    epoch: str, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
     revision = load_modelo_directory(Path("src/cadrumo/_data/registry/aeat/modelos/194")).revisions[epoch]
     observations = tuple(
         _transaction(i, revision_first_exercise("194", epoch), base, retention)
         for i, (base, retention) in enumerate((("100", "19"), ("25", "5"), ("0", "0"), ("-40", "0"), ("-10", "0")))
     )
-    bindings = resolve_withholding_binding_values(revision, observations)
+    bindings = resolve_withholding_binding_values(revision, observations, authority=governed_fact_scope)
     actual = {
         str(c.id): bindings[c.binding] for c in revision.casillas if c.binding is not None and str(c.id) in ("01", "04")
     }

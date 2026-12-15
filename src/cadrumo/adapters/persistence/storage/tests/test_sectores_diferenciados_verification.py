@@ -189,9 +189,11 @@ def test_two_sectors_apportion_at_own_percentage_with_common_use_split(
     register_2025 = ProrrataRegister(entries=(comercio_2025, arrendamiento_2025, common_2025))
 
     # 2. Seed 2026 provisionals from each sector's own prior definitive.
-    comercio_2026 = seed_sector_carried_definitive_from_register(register_2025, ejercicio=2026, sector_id="comercio")
+    comercio_2026 = seed_sector_carried_definitive_from_register(
+        register_2025, ejercicio=2026, sector_id="comercio", authority=authority_operation
+    )
     arrendamiento_2026 = seed_sector_carried_definitive_from_register(
-        register_2025, ejercicio=2026, sector_id="arrendamiento"
+        register_2025, ejercicio=2026, sector_id="arrendamiento", authority=authority_operation
     )
     assert comercio_2026 is not None
     assert arrendamiento_2026 is not None

@@ -21,6 +21,7 @@ from ...core.casilla_id import validated_casilla_id
 from ...core.i18n.translatable import Translatable as tr
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.prorrata_register_catalogue import (
     especial_prorrata_register_regime,
     general_prorrata_register_regime,
@@ -104,6 +105,7 @@ def settled_prorrata_register_entry(
     volumen_total: Decimal,
     volumen_con_derecho: Decimal,
     definitive_percentage: Decimal,
+    authority: GovernedFactSource,
 ) -> ProrrataRegisterEntry:
     """The whole-entity entry of the work unit's year with its definitive figures settled.
 
@@ -136,11 +138,13 @@ def settled_prorrata_register_entry(
         )
 
     prior = register.entry_for(work_unit.filing_year - 1)
-    if prior is not None and prior.regime == especial_prorrata_register_regime():
+    if prior is not None and prior.regime == especial_prorrata_register_regime(authority=authority):
         raise ProrrataSettlementEspecialContinuationError(filing_year=work_unit.filing_year)
 
     regime = (
-        general_prorrata_register_regime() if volumen_sin_derecho > Decimal("0") else ninguna_prorrata_register_regime()
+        general_prorrata_register_regime(authority=authority)
+        if volumen_sin_derecho > Decimal("0")
+        else ninguna_prorrata_register_regime(authority=authority)
     )
     return ProrrataRegisterEntry(
         ejercicio=work_unit.filing_year,
@@ -189,6 +193,7 @@ def settled_prorrata_register(
         volumen_total=values[0],
         volumen_con_derecho=values[1],
         definitive_percentage=values[2],
+        authority=operation,
     )
     retained = tuple(
         existing

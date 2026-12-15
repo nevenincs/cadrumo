@@ -319,6 +319,7 @@ def aggregate_renta_gasto_ledger_from_repositories(
             start=window.start,
             end=window.end,
             criteria=criteria,
+            authority=operation,
         )
         left_out = rows_left_out_summary(whole_catalogue, catalogue)
     iva_deduction_ratio = resolve_iva_deduction_ratio(
@@ -568,7 +569,10 @@ def classify_gasto_transaction(
     refunded = is_supplier_refund(transaction, invoices if invoices is not None else dict[str, Invoice]())
     regularization_refund = is_regularization_refund(transaction)
     proportion = _owned_gasto_proportion(
-        transaction, refunded=refunded or regularization_refund, accept_activity_marker=accept_activity_marker
+        transaction,
+        refunded=refunded or regularization_refund,
+        accept_activity_marker=accept_activity_marker,
+        authority=operation,
     )
     if proportion is None:
         return None
@@ -640,7 +644,7 @@ def classify_gasto_transaction(
 
 
 def _owned_gasto_proportion(
-    transaction: Transaction, *, refunded: bool, accept_activity_marker: bool
+    transaction: Transaction, *, refunded: bool, accept_activity_marker: bool, authority: GovernedFactSource
 ) -> Decimal | None:
     """Return the business proportion of a row this expense pass owns, or ``None`` when it skips the row.
 
@@ -659,7 +663,7 @@ def _owned_gasto_proportion(
     if has_savings_link(posicion_ref=transaction.posicion_ref):
         # A savings-position expense belongs to the position's capital-mobiliario return.
         return None
-    return _gasto_business_proportion(transaction, accept_activity_marker=accept_activity_marker)
+    return _gasto_business_proportion(transaction, accept_activity_marker=accept_activity_marker, authority=authority)
 
 
 def _evaluated_gasto_deduction(
@@ -1050,9 +1054,7 @@ def _gasto_gate_issue(
 
 
 def _gasto_business_proportion(
-    transaction: Transaction,
-    *,
-    accept_activity_marker: bool,
+    transaction: Transaction, *, accept_activity_marker: bool, authority: GovernedFactSource
 ) -> Decimal | None:
     """Return the business-attributed gasto proportion, or None if not eligible.
 
@@ -1063,7 +1065,9 @@ def _gasto_business_proportion(
     choosing a category marker. Reviewed exclusions are short-circuited by the
     caller before reaching this helper.
     """
-    return renta_expense_business_proportion(transaction, accept_activity_marker=accept_activity_marker)
+    return renta_expense_business_proportion(
+        transaction, accept_activity_marker=accept_activity_marker, authority=authority
+    )
 
 
 def _gasto_casilla_aggregation(

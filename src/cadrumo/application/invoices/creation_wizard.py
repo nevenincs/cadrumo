@@ -357,10 +357,12 @@ def _validate_declared_text(raw: str | None, *, field: str) -> str | None:
     return value
 
 
-def _validate_declared_invoice_class(raw: str | None, *, on_date: date | None) -> InvoiceClass | None:
+def _validate_declared_invoice_class(
+    raw: str | None, *, on_date: date | None, authority: GovernedFactSource
+) -> InvoiceClass | None:
     if raw is None:
         return None
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=on_date)
+    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=on_date, authority=authority)
     value = next((token for token in catalogue.invoice_class_choices if str(token) == raw.strip()), None)
     if value is None:
         raise WizardFieldError(field="invoice_class", reason="must be a declared invoice class")
@@ -373,6 +375,7 @@ def _validate_declared_rectification_fact[TokenT](
     field: str,
     choices: Callable[[InvoiceLegalClassificationCatalogue], tuple[TokenT, ...]],
     on_date: date | None,
+    authority: GovernedFactSource,
 ) -> TokenT | None:
     """Admit one rectification token the served vocabulary declares for ``on_date``.
 
@@ -383,7 +386,7 @@ def _validate_declared_rectification_fact[TokenT](
     """
     if raw is None:
         return None
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=on_date)
+    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=on_date, authority=authority)
     value = next((token for token in choices(catalogue) if str(token) == raw.strip()), None)
     if value is None:
         accepted = ", ".join(str(token) for token in choices(catalogue))
@@ -584,7 +587,9 @@ def _validate_wizard_fields(
     )
     resolved_class = _collect_wizard_field(
         field_errors,
-        lambda: _validate_declared_invoice_class(invoice_class, on_date=resolved_operation_date or resolved_date),
+        lambda: _validate_declared_invoice_class(
+            invoice_class, on_date=resolved_operation_date or resolved_date, authority=authority
+        ),
         fallback=None,
     )
     resolved_series = _collect_wizard_field(
@@ -603,6 +608,7 @@ def _validate_wizard_fields(
             field="rectification_method",
             choices=lambda catalogue: catalogue.rectification_method_choices,
             on_date=rectification_on_date,
+            authority=authority,
         ),
         fallback=None,
     )
@@ -613,6 +619,7 @@ def _validate_wizard_fields(
             field="rectification_cause",
             choices=lambda catalogue: catalogue.rectification_cause_choices,
             on_date=rectification_on_date,
+            authority=authority,
         ),
         fallback=None,
     )
@@ -623,6 +630,7 @@ def _validate_wizard_fields(
             field="rectification_direction",
             choices=lambda catalogue: catalogue.rectification_direction_choices,
             on_date=rectification_on_date,
+            authority=authority,
         ),
         fallback=None,
     )
@@ -636,6 +644,7 @@ def _validate_wizard_fields(
             field="issuer_increase_election",
             choices=lambda catalogue: catalogue.issuer_increase_election_choices,
             on_date=rectification_on_date,
+            authority=authority,
         ),
         fallback=None,
     )
@@ -646,6 +655,7 @@ def _validate_wizard_fields(
             field="issuer_minoracion_election",
             choices=lambda catalogue: catalogue.issuer_minoracion_election_choices,
             on_date=rectification_on_date,
+            authority=authority,
         ),
         fallback=None,
     )

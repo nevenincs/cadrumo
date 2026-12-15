@@ -41,9 +41,11 @@ def _excerpt_percentages() -> tuple[Decimal, Decimal]:
 
 
 @pytest.mark.parametrize("year", tuple(filing_year_envelope().years))
-def test_the_rent_rates_are_the_general_and_ceuta_melilla_rates_the_excerpt_states(year: int) -> None:
+def test_the_rent_rates_are_the_general_and_ceuta_melilla_rates_the_excerpt_states(
+    year: int, authority_operation: PinnedAuthorityOperation
+) -> None:
     general, reduction = _excerpt_percentages()
 
-    rates = urban_rent_retencion_rates(effective_date=date(year, 1, 1))
+    rates = urban_rent_retencion_rates(effective_date=date(year, 1, 1), authority=authority_operation)
 
     assert rates == frozenset({general, general - general * reduction})

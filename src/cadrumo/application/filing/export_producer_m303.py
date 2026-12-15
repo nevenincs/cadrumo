@@ -294,8 +294,8 @@ def _m303_prorrata_election_lexicals(
         blank = _m303_blank_outside_final_period(authority=authority)
         return blank, blank
     return (
-        yes_no(transition.transition == opcion_prorrata_transition(), authority=authority),
-        yes_no(transition.transition == revocacion_prorrata_transition(), authority=authority),
+        yes_no(transition.transition == opcion_prorrata_transition(authority=authority), authority=authority),
+        yes_no(transition.transition == revocacion_prorrata_transition(authority=authority), authority=authority),
     )
 
 

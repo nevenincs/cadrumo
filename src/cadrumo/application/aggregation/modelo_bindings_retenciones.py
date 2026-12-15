@@ -265,11 +265,7 @@ class RetencionesAggregationSourceResolver:
         )
 
     def uncaptured_prize_withholding(
-        self,
-        *,
-        modelo: str,
-        period: Period,
-        stored: tuple[RetencionObservation, ...],
+        self, *, modelo: str, period: Period, stored: tuple[RetencionObservation, ...], authority: GovernedFactSource
     ) -> tuple[UncapturedPrizePayment, ...]:
         """Read the window's paid prizes that bear retención and no ``stored`` allocation declares.
 
@@ -283,6 +279,7 @@ class RetencionesAggregationSourceResolver:
             modelo=modelo,
             period=period,
             captured_transaction_ids=captured_ledger_transaction_ids(stored),
+            authority=authority,
         )
 
     def empty_window_refusal(self, context: CalculationSourceContext) -> RetencionesWindowEmptyError | None:
@@ -311,7 +308,9 @@ class RetencionesAggregationSourceResolver:
             stored=stored,
             authority=context.operation,
         )
-        prizes = self.uncaptured_prize_withholding(modelo=context.modelo, period=context.period, stored=stored)
+        prizes = self.uncaptured_prize_withholding(
+            modelo=context.modelo, period=context.period, stored=stored, authority=context.operation
+        )
         if invoices.observations or invoices.findings or prizes or self._m115_attested(context):
             return None
         return _empty_window_refusal(context)
@@ -350,7 +349,9 @@ class RetencionesAggregationSourceResolver:
             stored=observations,
             authority=context.operation,
         )
-        prizes = self.uncaptured_prize_withholding(modelo=context.modelo, period=context.period, stored=observations)
+        prizes = self.uncaptured_prize_withholding(
+            modelo=context.modelo, period=context.period, stored=observations, authority=context.operation
+        )
         observations = (*observations, *invoices.observations)
         findings = (
             *(_finding_diagnostic(self.resolver_id, finding) for finding in invoices.findings),
@@ -418,7 +419,7 @@ class RetencionesAggregationSourceResolver:
             diagnostics=(
                 *name_diagnostics,
                 *administrador_retencion_rate_advisory_observations(
-                    observations, effective_date=context.period.end_date
+                    observations, effective_date=context.period.end_date, authority=context.operation
                 ),
                 *findings,
             ),

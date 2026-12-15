@@ -23,6 +23,7 @@ import pytest
 
 from ....core.external_constants import OutputLanguage
 from ....core.prorrata_register import ProrrataRegisterRegime
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.prorrata_register.register import ProrrataRegisterEntry
 from ..prorrata_regularizacion import (
     ProrrataDeclaredVolumeLedgerRollup,
@@ -42,9 +43,9 @@ def _entry(regime: ProrrataRegisterRegime) -> ProrrataRegisterEntry:
     )
 
 
-def test_prorrata_applies_when_register_holds_active_general_entry() -> None:
+def test_prorrata_applies_when_register_holds_active_general_entry(operation: PinnedAuthorityOperation) -> None:
     projection = derive_prorrata_applicability(
-        register_entries=(_entry(ProrrataRegisterRegime.from_registry("general")),)
+        register_entries=(_entry(ProrrataRegisterRegime.from_registry("general")),), authority=operation
     )
 
     assert projection.applies is True
@@ -52,19 +53,20 @@ def test_prorrata_applies_when_register_holds_active_general_entry() -> None:
     assert projection.evidence_kinds == ("register_active",)
 
 
-def test_prorrata_applies_when_register_holds_active_especial_entry() -> None:
+def test_prorrata_applies_when_register_holds_active_especial_entry(operation: PinnedAuthorityOperation) -> None:
     projection = derive_prorrata_applicability(
-        register_entries=(_entry(ProrrataRegisterRegime.from_registry("especial")),)
+        register_entries=(_entry(ProrrataRegisterRegime.from_registry("especial")),), authority=operation
     )
 
     assert projection.applies is True
     assert projection.evidence_kinds == ("register_active",)
 
 
-def test_prorrata_applies_from_declared_sin_derecho_volume_without_register_entry() -> None:
+def test_prorrata_applies_from_declared_sin_derecho_volume_without_register_entry(
+    operation: PinnedAuthorityOperation,
+) -> None:
     projection = derive_prorrata_applicability(
-        declared_volume_total=Decimal("100000.00"),
-        declared_volume_con_derecho=Decimal("80000.00"),
+        declared_volume_total=Decimal("100000.00"), declared_volume_con_derecho=Decimal("80000.00"), authority=operation
     )
 
     assert projection.applies is True
@@ -73,7 +75,7 @@ def test_prorrata_applies_from_declared_sin_derecho_volume_without_register_entr
     assert projection.evidence_kinds == ("declared_sin_derecho_volume",)
 
 
-def test_prorrata_applies_from_ledger_projected_sin_derecho_volume() -> None:
+def test_prorrata_applies_from_ledger_projected_sin_derecho_volume(operation: PinnedAuthorityOperation) -> None:
     rollup = ProrrataDeclaredVolumeLedgerRollup(
         declared_volume_total=Decimal("100000.00"),
         declared_volume_con_derecho=Decimal("100000.00"),
@@ -83,18 +85,21 @@ def test_prorrata_applies_from_ledger_projected_sin_derecho_volume() -> None:
         ledger_volume_sin_derecho=Decimal("30000.00"),
     )
 
-    projection = derive_prorrata_applicability(ledger_rollup=rollup)
+    projection = derive_prorrata_applicability(ledger_rollup=rollup, authority=operation)
 
     assert projection.applies is True
     assert projection.ledger_volume_sin_derecho == Decimal("30000.00")
     assert projection.evidence_kinds == ("ledger_sin_derecho_volume",)
 
 
-def test_prorrata_does_not_apply_for_ninguna_and_full_declared_right_to_deduct() -> None:
+def test_prorrata_does_not_apply_for_ninguna_and_full_declared_right_to_deduct(
+    operation: PinnedAuthorityOperation,
+) -> None:
     projection = derive_prorrata_applicability(
         register_entries=(_entry(ProrrataRegisterRegime.from_registry("ninguna")),),
         declared_volume_total=Decimal("100000.00"),
         declared_volume_con_derecho=Decimal("100000.00"),
+        authority=operation,
     )
 
     assert projection.applies is False
@@ -103,9 +108,9 @@ def test_prorrata_does_not_apply_for_ninguna_and_full_declared_right_to_deduct()
     assert projection.evidence_kinds == ()
 
 
-def test_declared_volume_inputs_must_travel_together() -> None:
+def test_declared_volume_inputs_must_travel_together(operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(ValueError, match="declared_volume_total and declared_volume_con_derecho"):
-        derive_prorrata_applicability(declared_volume_total=Decimal("100000.00"))
+        derive_prorrata_applicability(declared_volume_total=Decimal("100000.00"), authority=operation)
 
 
 @pytest.mark.parametrize(

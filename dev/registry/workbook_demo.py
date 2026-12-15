@@ -268,8 +268,9 @@ def _annotate_demonstration(plan: SheetExportPlan, case: DemoCase) -> SheetExpor
 def build_demonstration_plan(case: DemoCase) -> tuple[RegistrySnapshot, SheetExportPlan]:
     """Use the same typed form compiler for each modelo and preserve its formulas."""
     snapshot = demonstration_snapshot(case)
-    with validating_governed_facts(compiled_bundled_authority()):
-        inputs, bindings = demonstration_inputs(snapshot, case)
+    authority = compiled_bundled_authority()
+    with validating_governed_facts(authority):
+        inputs, bindings = demonstration_inputs(snapshot, case, authority=authority)
         text_bindings = demonstration_text_bindings(snapshot, case)
     plan = _build_form_plan(snapshot, case, inputs, bindings, text_bindings)
     return snapshot, _annotate_demonstration(plan, case)

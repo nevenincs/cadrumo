@@ -807,6 +807,7 @@ def _validate_investment_asset_authority(
         ledger_profile_id=ledger_profile_id,
         asset_profile_id=investment_asset_profile_id,
         filing_year=period.filing_year,
+        authority=operation,
     )
 
 

@@ -104,7 +104,7 @@ def _resolved_scalar_fact(
     *,
     effective_date: date,
     expected_unit: str,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ResolvedScalarFact:
     """Resolve one rate fact with the authority evidence required by its consumer."""
     from ..calculations.registry.errors import RegistryError
@@ -139,7 +139,7 @@ def _legal_refs_of(
     fact_id: str,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[str, ...]:
     """Return one resolved fact's legal references, refusing an ungrounded result."""
     return tuple(
@@ -155,7 +155,7 @@ def _legal_refs_of(
 def load_retencion_actividades_rates(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> RirpfArt95RetencionRates:
     """Return the authority-selected activity withholding rates.
 
@@ -183,7 +183,7 @@ def load_retencion_actividades_rates(
 def rirpf_art95_retencion_legal_refs(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[str, ...]:
     """Return legal references grounding the selected activity-rate set.
 
@@ -204,9 +204,7 @@ def rirpf_art95_retencion_legal_refs(
     return tuple(seen)
 
 
-def statutory_activity_retencion_rates(
-    *, effective_date: date, authority: GovernedFactSource | None = None
-) -> frozenset[Decimal]:
+def statutory_activity_retencion_rates(*, effective_date: date, authority: GovernedFactSource) -> frozenset[Decimal]:
     """Return every distinct authority-declared activity withholding rate.
 
     Distinct values are returned because callers use this surface only for
@@ -230,9 +228,7 @@ def statutory_activity_retencion_rates(
     )
 
 
-def professional_activity_retencion_rates(
-    *, effective_date: date, authority: GovernedFactSource | None = None
-) -> frozenset[Decimal]:
+def professional_activity_retencion_rates(*, effective_date: date, authority: GovernedFactSource) -> frozenset[Decimal]:
     """Return the authority-declared professional-classified rates.
 
     This projection is separate because consumers assign different confidence
@@ -246,9 +242,7 @@ def professional_activity_retencion_rates(
     return frozenset({rates.general_rate, rates.inicio_actividad_rate})
 
 
-def maximum_supported_activity_retencion_rate(
-    *, effective_date: date, authority: GovernedFactSource | None = None
-) -> Decimal:
+def maximum_supported_activity_retencion_rate(*, effective_date: date, authority: GovernedFactSource) -> Decimal:
     """Return the authority-selected upper bound for amount inference.
 
     The inference refuses a result above the selected authority bound rather
@@ -294,7 +288,7 @@ _ADMINISTRADOR_FACT_IDS: Final[tuple[str, ...]] = (
 def load_administrador_retencion_rates(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> AdministradorRetencionRates:
     """Return authority-selected administrator withholding data.
 
@@ -324,7 +318,7 @@ def load_administrador_retencion_rates(
 def administrador_retencion_legal_refs(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[str, ...]:
     """Return legal references grounding the administrator-rate set.
 
@@ -352,9 +346,7 @@ _ARRENDAMIENTO_URBANO_REDUCCION_CEUTA_MELILLA_FACT_ID: Final[str] = (
 )
 
 
-def urban_rent_retencion_rates(
-    *, effective_date: date, authority: GovernedFactSource | None = None
-) -> frozenset[Decimal]:
+def urban_rent_retencion_rates(*, effective_date: date, authority: GovernedFactSource) -> frozenset[Decimal]:
     """Return the authority-declared rates a retención on urban rent may be practised at.
 
     The registry declares the general rate and the fraction by which it is
@@ -391,9 +383,7 @@ _PREMIOS_RATE_FACT_ID: Final[str] = "premios-withholding-rate"
 _PREMIOS_EXCLUSION_THRESHOLD_FACT_ID: Final[str] = "premios-withholding-exclusion-threshold-eur"
 
 
-def load_premios_retencion_terms(
-    *, effective_date: date, authority: GovernedFactSource | None = None
-) -> PremiosRetencionTerms:
+def load_premios_retencion_terms(*, effective_date: date, authority: GovernedFactSource) -> PremiosRetencionTerms:
     """Return the authority-selected retención rate and exclusion threshold for premios en metálico.
 
     Raises:
@@ -414,7 +404,7 @@ def load_premios_retencion_terms(
 def _decimal_fact(
     fact_id: str,
     effective_date: date,
-    authority: GovernedFactSource | None,
+    authority: GovernedFactSource,
     *,
     expected_unit: str = "fraction",
 ) -> Decimal:

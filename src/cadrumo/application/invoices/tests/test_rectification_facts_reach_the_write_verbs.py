@@ -29,6 +29,7 @@ from decimal import Decimal
 import pytest
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
 )
@@ -50,9 +51,9 @@ _ISSUED_AT = date(_YEAR, 4, 15)
 _RECEIVED_ON = _ISSUED_AT + timedelta(days=9)
 
 
-def _served_tokens() -> tuple[str, str, str]:
+def _served_tokens(*, authority: GovernedFactSource) -> tuple[str, str, str]:
     """A method, cause and direction fact 0141 declares for the issue date."""
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT)
+    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT, authority=authority)
     return (
         str(catalogue.sustitucion_token),
         str(catalogue.error_fundado_de_derecho_cause_token),
@@ -99,7 +100,7 @@ def _built(payload: InvoiceAddRequest, operation: PinnedAuthorityOperation):
 
 def test_the_add_request_carries_every_fact_onto_the_record(operation: PinnedAuthorityOperation) -> None:
     """Each stated token reaches the invoice as the projected registry token it names."""
-    method, cause, direction = _served_tokens()
+    method, cause, direction = _served_tokens(authority=operation)
 
     invoice = _built(
         _add_request(
@@ -148,9 +149,9 @@ def test_an_add_request_with_a_reception_date_on_an_issued_invoice_is_refused(
     assert "only applies to a received invoice" in str(refusal.value)
 
 
-def test_the_update_patch_carries_the_facts_across_its_wire_round_trip() -> None:
+def test_the_update_patch_carries_the_facts_across_its_wire_round_trip(operation: PinnedAuthorityOperation) -> None:
     """A correction's four facts survive serialisation with their field mask intact."""
-    method, cause, direction = _served_tokens()
+    method, cause, direction = _served_tokens(authority=operation)
     patch = CatalogueInvoicePatch.model_validate(
         {
             "rectification_method": method,

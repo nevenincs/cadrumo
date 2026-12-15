@@ -86,7 +86,7 @@ def validate_form_geometry(modelos: Iterable[ModeloDefinition]) -> tuple[str, ..
         return ()
     codes = resolve_form_codes("form-row-codes", authority=authority)
     tipo_renta_widths = codes.codes("m210.tipo_renta_digits")
-    failures = prorrata_catalogue_failures(resolve_prorrata_register_catalogue(), codes)
+    failures = prorrata_catalogue_failures(resolve_prorrata_register_catalogue(authority=authority), codes)
     failures.extend(
         f"official tipo-renta code {code!r} does not have the declared width"
         for code in resolve_tipo_renta_irnr_catalogue().official_codes

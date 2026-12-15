@@ -35,6 +35,8 @@ from cadrumo.adapters.inbound.einvoice.parsers import FacturaeInvoiceClass, Pars
 from cadrumo.core.directory_scan import iter_directory
 from cadrumo.domain.calculations.registry.invoice_legal_classification import require_invoice_class
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_inbound_adapter, pytest.mark.usefixtures("operation")]
 
 #: A bundled Facturae 3.2 document that corrects invoice ``0028`` in its own
@@ -101,7 +103,7 @@ def test_an_ordinary_document_states_no_correction() -> None:
     assert parse_einvoice_document(ordinary.read_bytes()).rectifies_invoice_number is None
 
 
-def test_the_class_follows_the_reference_in_both_directions() -> None:
+def test_the_class_follows_the_reference_in_both_directions(operation: PinnedAuthorityOperation) -> None:
     """The parser preserves both the declared class and its corrective reference.
 
     The domain ``InvoiceClass`` is intentionally distinct from Facturae's
@@ -110,7 +112,9 @@ def test_the_class_follows_the_reference_in_both_directions() -> None:
     """
     parsed = _parsed()
 
-    assert require_invoice_class("ORDINARIA") != require_invoice_class("RECTIFICATIVA")
+    assert require_invoice_class("ORDINARIA", authority=operation) != require_invoice_class(
+        "RECTIFICATIVA", authority=operation
+    )
     assert parsed.facturae_invoice_class is FacturaeInvoiceClass.ORIGINAL_CORRECTIVE
     assert parsed.rectifies_invoice_number is not None
 

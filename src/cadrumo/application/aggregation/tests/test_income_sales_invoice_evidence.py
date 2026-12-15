@@ -281,10 +281,10 @@ def test_a_declared_retencion_is_never_screened_by_the_rate_advisory(operation: 
     assert observations[0].taxable_base_amount == Decimal("1000.00")
     assert not any(
         conforms_to_fixed_rate(Decimal("1000.00"), observations[0].withheld_amount, rate)
-        for rate in statutory_activity_retencion_rates(effective_date=_QUARTER.end_date)
+        for rate in statutory_activity_retencion_rates(effective_date=_QUARTER.end_date, authority=operation)
     ), "the figure must match no statutory rate, or the silence below proves nothing"
 
-    assert inferred_actividad_retencion_rate_advisory_observations(observations) == ()
+    assert inferred_actividad_retencion_rate_advisory_observations(observations, authority=operation) == ()
 
 
 def test_the_annual_m100_path_grounds_identically_to_the_quarterly_one(operation: GovernedFactSource) -> None:
