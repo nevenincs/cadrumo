@@ -38,6 +38,7 @@ from ...core.external_constants import DEFAULT_CURRENCY
 from ...core.parsing.dates import parse_iso8601_date
 from ...core.percentage import fraction_of_percentage
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.invoices.enums import (
     InvoiceClass,
     invoice_class_ordinaria,
@@ -150,16 +151,21 @@ def resolve_invoice_class(
     *,
     invoice_class: InvoiceClass | None,
     rectifies_invoice_number: str | None,
+    authority: GovernedFactSource,
 ) -> InvoiceClass:
     """Resolve Facturae class, preserving explicit operator and rectification facts."""
     if invoice_class is not None:
         return invoice_class
     declared_class = draft.facturae_invoice_class
     if declared_class is not None and declared_class.kind is StructuredInvoiceClassificationKind.ORDINARY:
-        return invoice_class_ordinaria()
+        return invoice_class_ordinaria(authority=authority)
     if declared_class is not None and declared_class.kind is StructuredInvoiceClassificationKind.CORRECTIVE:
-        return invoice_class_rectificativa()
-    return invoice_class_rectificativa() if rectifies_invoice_number is not None else invoice_class_ordinaria()
+        return invoice_class_rectificativa(authority=authority)
+    return (
+        invoice_class_rectificativa(authority=authority)
+        if rectifies_invoice_number is not None
+        else invoice_class_ordinaria(authority=authority)
+    )
 
 
 def confirmed_retention(
@@ -313,6 +319,7 @@ def _document_breakdown_lines(
     invoice_number: str,
     devengo_date: date,
     taxable_base: Decimal,
+    authority: GovernedFactSource,
 ) -> tuple[InvoiceLine, ...] | None:
     """Build lines only when every document breakdown entry is fully priced."""
     priced = [
@@ -328,7 +335,7 @@ def _document_breakdown_lines(
             quantity=Decimal("1"),
             unit_price=taxable_base,
             subtotal=taxable_base,
-            iva_rate=resolve_iva_rate_slot(entry.iva_rate, devengo_date),
+            iva_rate=resolve_iva_rate_slot(entry.iva_rate, devengo_date, authority=authority),
             iva_amount=iva_amount,
         )
         for entry, taxable_base, iva_amount in priced
@@ -342,6 +349,7 @@ def _flat_confirmed_line(
     taxable_base: Decimal,
     iva_rate: Decimal | None,
     iva_amount: Decimal | None,
+    authority: GovernedFactSource,
 ) -> tuple[InvoiceLine, ...] | None:
     """Build the single fallback line when a printed cuota is available."""
     if iva_amount is None:
@@ -355,7 +363,7 @@ def _flat_confirmed_line(
             # The SAME resolver the writer applies to the same value, so an
             # unrepresentable percentage refuses identically whether or not
             # the document printed a cuota.
-            iva_rate=resolve_iva_rate_slot(iva_rate, devengo_date),
+            iva_rate=resolve_iva_rate_slot(iva_rate, devengo_date, authority=authority),
             iva_amount=iva_amount,
         ),
     )
@@ -370,6 +378,7 @@ def confirmed_lines_from_the_document(
     iva_rate: Decimal | None,
     iva_amount: Decimal | None,
     operator_overrode_the_amounts: bool,
+    authority: GovernedFactSource,
 ) -> tuple[InvoiceLine, ...] | None:
     """Build the confirmed lines from what the document itself declared.
 
@@ -397,6 +406,7 @@ def confirmed_lines_from_the_document(
         iva_amount: The operator-supplied printed cuota, or ``None``.
         operator_overrode_the_amounts: Whether the operator restated any of the
             base, rate or cuota.
+        authority: Generation-pinned governed-fact source the rate slots resolve under.
 
     Returns:
         The lines to hand the writer, or ``None`` to let it derive one line.
@@ -407,6 +417,7 @@ def confirmed_lines_from_the_document(
             invoice_number=invoice_number,
             devengo_date=devengo_date,
             taxable_base=taxable_base,
+            authority=authority,
         )
         if lines is not None:
             return lines
@@ -416,4 +427,5 @@ def confirmed_lines_from_the_document(
         taxable_base=taxable_base,
         iva_rate=iva_rate,
         iva_amount=iva_amount,
+        authority=authority,
     )

@@ -287,7 +287,9 @@ def _spending_options(
     )
 
 
-def _invoice_class_options(on_date: date | None) -> tuple[LedgerEntryOptionProjection, ...]:
+def _invoice_class_options(
+    on_date: date | None, operation: PinnedAuthorityOperation
+) -> tuple[LedgerEntryOptionProjection, ...]:
     """Offer each invoice class, filed under what it means to whoever fills a form in.
 
     A form starts on the ``default`` class, a ``corrective`` one names the invoice it
@@ -295,13 +297,15 @@ def _invoice_class_options(on_date: date | None) -> tuple[LedgerEntryOptionProje
     tokens stay the registry's.
     """
     groups = {
-        default_invoice_class(effective_date=on_date): "default",
-        invoice_class_simplificada(effective_date=on_date): "simplified",
-        invoice_class_rectificativa(effective_date=on_date): "corrective",
+        default_invoice_class(effective_date=on_date, authority=operation): "default",
+        invoice_class_simplificada(effective_date=on_date, authority=operation): "simplified",
+        invoice_class_rectificativa(effective_date=on_date, authority=operation): "corrective",
     }
     return tuple(
         LedgerEntryOptionProjection(value=str(token), group=groups.get(token))
-        for token in resolve_invoice_legal_classification_catalogue(effective_date=on_date).invoice_class_choices
+        for token in resolve_invoice_legal_classification_catalogue(
+            effective_date=on_date, authority=operation
+        ).invoice_class_choices
     )
 
 
@@ -312,7 +316,7 @@ def _usage_ratio_options(
 
     Which categories take a ratio is the registry's proportionality kind, which does not vary by day.
     """
-    eligible = eligible_usage_ratio_categories()
+    eligible = eligible_usage_ratio_categories(operation)
     catalogue = resolve_spending_category_catalogue(effective_date=on_date, authority=operation)
     return _plain(category for category in catalogue.categories if category in eligible)
 
@@ -381,7 +385,7 @@ def ledger_entry_options(
         ("usage_ratio_category", _usage_ratio_options(on_date, operation)),
         (
             "invoice_class",
-            _invoice_class_options(on_date),
+            _invoice_class_options(on_date, operation),
         ),
         (
             "premises_situation",

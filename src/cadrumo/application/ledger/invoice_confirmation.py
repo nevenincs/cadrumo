@@ -768,6 +768,7 @@ def build_confirmed_invoice_candidate(
         iva_rate=resolved_iva_rate,
         iva_amount=iva_amount,
         operator_overrode_the_amounts=preparation.operator_restated_amounts,
+        authority=operation,
     )
     resolved_recargo_amount = (
         recargo_amount
@@ -786,6 +787,7 @@ def build_confirmed_invoice_candidate(
         draft,
         invoice_class=invoice_class,
         rectifies_invoice_number=resolved_rectifies,
+        authority=operation,
     )
     try:
         return build_catalogue_invoice(

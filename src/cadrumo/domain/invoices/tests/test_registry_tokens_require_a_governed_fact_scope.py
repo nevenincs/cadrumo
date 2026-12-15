@@ -19,8 +19,8 @@ _RATE_SLOT = "RATE_2"
 
 
 def _declared_legal_mention() -> str:
-    with bundled_indexed_authority().operation():
-        return str(invoice_legal_mention_declarations(today_madrid())[0].token)
+    with bundled_indexed_authority().operation() as operation:
+        return str(invoice_legal_mention_declarations(today_madrid(), authority=operation)[0].token)
 
 
 @pytest.mark.parametrize("token_type", (IvaRate, InvoiceLegalMention))

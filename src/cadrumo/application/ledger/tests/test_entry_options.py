@@ -178,7 +178,7 @@ def test_usage_ratio_categories_are_the_ones_a_ratio_may_be_stated_for(
     offered = _values(served, "usage_ratio_category")
 
     assert offered
-    assert set(offered) == {str(category) for category in eligible_usage_ratio_categories()}
+    assert set(offered) == {str(category) for category in eligible_usage_ratio_categories(operation)}
     assert set(offered) <= set(_values(served, "spending_category"))
     assert "ibi_vivienda_afecto" in offered
     assert "material_oficina" not in offered

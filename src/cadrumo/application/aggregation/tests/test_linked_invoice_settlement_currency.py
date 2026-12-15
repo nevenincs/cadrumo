@@ -384,7 +384,6 @@ def test_a_third_currency_settles_a_rated_foreign_invoice_through_eur() -> None:
 
 def test_modelo_347_reads_a_cash_accounting_invoice_the_same_with_or_without_a_link() -> None:
     """Its record comes from the invoice and its printed mention; a mismatched link moves nothing on it."""
-    mention = resolve_invoice_legal_mention("CASH_ACCOUNTING_REGIME", _ON)
     movement = _movement("1060.00", eur="530.00")
     revision = published_snapshot("347", filing_year=_YEAR, period="0A").revision
     with bundled_indexed_authority().operation() as operation:
@@ -397,6 +396,7 @@ def test_modelo_347_reads_a_cash_accounting_invoice_the_same_with_or_without_a_l
             profile=cash_criterion_profile(_YEAR),
             operation=operation,
         )
+        mention = resolve_invoice_legal_mention("CASH_ACCOUNTING_REGIME", _ON, authority=operation)
 
     # A withholding would exclude the operation under art. 33.2.i, which is not what this case reads.
     unwithheld = {"retention_rate": None, "retention_amount": None}

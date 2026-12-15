@@ -173,6 +173,6 @@ def resolve_simplificada_tax_id_advisory(
     profile = _active_taxpayer_profile(operation=operation) if profile_resolver is None else profile_resolver()
     if profile is None:
         return SimplificadaTaxIdAdvisory.ISSUER_UNKNOWN
-    if simplificada_requires_tax_id_for_domestic_issuer(invoice, profile):
+    if simplificada_requires_tax_id_for_domestic_issuer(invoice, profile, authority=operation):
         return SimplificadaTaxIdAdvisory.REQUIRED
     return SimplificadaTaxIdAdvisory.NOT_REQUIRED

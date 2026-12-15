@@ -530,7 +530,7 @@ def _parse_bulk_row_iva_treatment(
                 reason=f"IVA category {category_text!r} is not declared by the registry for {invoice_date.isoformat()}",
             ) from exc
         if category is None and operation_type is not None:
-            category = iva_category_for_operation_type(operation_type, effective_date=invoice_date)
+            category = iva_category_for_operation_type(operation_type, effective_date=invoice_date, authority=operation)
     return category, operation_type
 
 
@@ -552,7 +552,7 @@ def _parse_bulk_row_invoice_class(
         return None
     with validating_governed_facts(operation):
         try:
-            return require_invoice_class(text, effective_date=invoice_date)
+            return require_invoice_class(text, effective_date=invoice_date, authority=operation)
         except (RegistryValidationError, InvoiceValidationError, ValueError) as exc:
             raise RowParseError(
                 row_number=row_number,
