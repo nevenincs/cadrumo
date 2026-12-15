@@ -29,7 +29,7 @@ from ....domain.categories.proportionality import (
 )
 from ....domain.contribuyente.ccaa import CCAA
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import PaymentStatus
+from ....domain.invoices.enums import PaymentStatus, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
 from ....domain.renta.ledger_expenses import RentaExpenseDirection
@@ -94,6 +94,7 @@ def _invoice(
         {
             "bucket_id": bucket_id,
             "kind": kind,
+            "invoice_class": invoice_class_ordinaria(authority=authority),
             "invoice_number": f"INV-{tx_id[:8]}",
             "issued_at": issued_at,
             "counterparty_name": "Proveedor SL",

@@ -27,6 +27,7 @@ import pytest
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tests.modelo_100_registry_support import M100_NO_LET_PROPERTY_BINDINGS
 from ....domain.calculations.registry.tests.scenarios import (
     RegistryCalculationScenario,
@@ -35,7 +36,7 @@ from ....domain.calculations.registry.tests.scenarios import (
     run_registry_calculation_scenario,
 )
 from ....domain.categories.spending_category import SpendingCategory
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.models import Transaction
@@ -79,10 +80,13 @@ def _linked_expense() -> tuple[Transaction, Invoice]:
         iva_rate=IvaRate.from_registry("RATE_0"),
         iva_amount=Decimal("0.00"),
     )
+    with bundled_indexed_authority().operation() as operation:
+        invoice_class = invoice_class_ordinaria(authority=operation)
     invoice = Invoice.model_validate(
         {
             "bucket_id": BUCKET_ID,
             "kind": InvoiceKind.RECEIVED,
+            "invoice_class": invoice_class,
             "invoice_number": "ASE-RET-1",
             "issued_at": date(_YEAR, 2, 5),
             "counterparty_name": "Asesor Profesional",

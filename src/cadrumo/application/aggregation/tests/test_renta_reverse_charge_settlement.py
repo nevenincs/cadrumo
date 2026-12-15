@@ -23,7 +23,7 @@ from ....domain.calculations.registry.governed_fact_scope import governed_facts_
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.categories.registry import resolve_category_profiles
 from ....domain.categories.spending_category import SpendingCategory
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.invoices.service import invoice_settlement, invoice_settlement_eur, recipient_self_assesses
 from ....domain.iva.schema import InvoiceKind, IvaCategory
@@ -93,6 +93,7 @@ def _invoice(*, number: str, iva_category: str | None, supplier: tuple[str, str]
     payload: dict[str, object] = {
         "bucket_id": _BUCKET,
         "kind": InvoiceKind.RECEIVED,
+        "invoice_class": invoice_class_ordinaria(authority=_pinned_operation()),
         "invoice_number": number,
         "issued_at": _DAY,
         "counterparty_name": "Cloud Hosting Ltd",

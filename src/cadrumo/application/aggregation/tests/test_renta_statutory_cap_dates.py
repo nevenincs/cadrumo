@@ -26,7 +26,7 @@ from ....core.casilla_id import validated_casilla_id
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.categories.spending_category import SpendingCategory
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
 from ....domain.renta.ledger_expenses import StatutoryCapClaim, statutory_cap_trims
@@ -95,10 +95,13 @@ def _invoice(transaction_id: str, *, amount: str, issued: date, number: str) -> 
         iva_rate=IvaRate.from_registry("RATE_0"),
         iva_amount=_NO_IVA,
     )
+    with bundled_indexed_authority().operation() as operation:
+        invoice_class = invoice_class_ordinaria(authority=operation)
     return Invoice.model_validate(
         {
             "bucket_id": _BUCKET,
             "kind": InvoiceKind.RECEIVED,
+            "invoice_class": invoice_class,
             "invoice_number": number,
             "issued_at": issued,
             "counterparty_name": "Proveedor SL",

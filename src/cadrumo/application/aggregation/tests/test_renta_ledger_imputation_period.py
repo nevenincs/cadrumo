@@ -26,7 +26,7 @@ from ....core.aggregation import BindingValueOutcome
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.binding_grade_cap_reach import capped_binding_reach, snapshot_reach_date
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
@@ -96,8 +96,11 @@ def _issued(*, linked: tuple[str, ...], status: PaymentStatus) -> Invoice:
         iva_rate=IvaRate.from_registry("RATE_21"),
         iva_amount=_IVA,
     )
+    with bundled_indexed_authority().operation() as operation:
+        invoice_class = invoice_class_ordinaria(authority=operation)
     return Invoice.model_validate(
         {
+            "invoice_class": invoice_class,
             "kind": InvoiceKind.ISSUED,
             "invoice_number": "F-1",
             "issued_at": _ACCRUED,
