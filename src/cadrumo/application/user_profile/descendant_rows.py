@@ -259,7 +259,6 @@ def replace_profile_descendants(
     current = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=decode,
-        authority=operation,
     ).load(profile_id)
     if current.record_revision != expected_revision or current.content_digest != expected_content_digest:
         raise ProfileRecordConflictError("descendant family replacement baseline is stale")

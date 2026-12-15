@@ -555,7 +555,6 @@ def profile_path_values_for_bucket(bucket_id: str, *, operation: PinnedAuthority
         record = ProfileRecordRepository.for_current_session(
             bucket_id,
             profile_decode_context=operation.profile_decode_context(),
-            authority=operation,
         ).load(bucket_id)
     except ProfileNotFoundError:
         return None

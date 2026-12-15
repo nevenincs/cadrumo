@@ -214,7 +214,6 @@ def _commit_profile_capsule(
         envelope=envelope,
         dek=dek,
         profile_decode_context=profile_decode_context,
-        authority=authority,
     )
     # A profile is born incomplete, so missing filing fields are legitimate
     # here -- but an unknown path, an engine-derived path, or a mis-shaped
@@ -240,7 +239,6 @@ def _commit_profile_capsule(
                     profile_id=str(identity),
                     facts=facts,
                     setup_state=ProfileSetupState.INCOMPLETE,
-                    authority=authority,
                 ),
                 record_session=session,
             )

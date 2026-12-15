@@ -522,7 +522,6 @@ def read_profile_view_page(
     record = ProfileRecordRepository.for_current_session(
         str(request.profile_id),
         profile_decode_context=profile_decode_context,
-        authority=authority_operation,
     ).load(str(request.profile_id))
     with override_settings(cadrumo_output_language=request.output_language):
         report = ProfileValidationService(

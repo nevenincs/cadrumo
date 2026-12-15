@@ -83,7 +83,6 @@ def serialize_profile_bundle(
     record = ProfileRecordRepository.for_current_session(
         bucket_id,
         profile_decode_context=profile_decode_context,
-        authority=authority_operation,
     ).load(bucket_id)
 
     work_unit_catalogue = work_unit_catalogue_repository(bucket_id=bucket_id).load()

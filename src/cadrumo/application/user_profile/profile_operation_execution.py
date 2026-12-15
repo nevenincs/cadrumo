@@ -620,7 +620,6 @@ class ProfileCompleteSetupOperationExecutor:
                     lambda: ProfileRecordRepository.for_current_session(
                         payload.profile_id,
                         profile_decode_context=context.authority_operation.profile_decode_context(),
-                        authority=context.authority_operation,
                     ).complete_setup(
                         payload.profile_id,
                         expected_revision=payload.expected_revision,

@@ -381,7 +381,6 @@ def read_profile_record_groups(
     record = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=decode,
-        authority=authority_operation,
     ).load(profile_id)
     with override_settings(cadrumo_output_language=request.output_language.value):
         stream = _stream(

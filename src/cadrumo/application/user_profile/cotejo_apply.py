@@ -253,7 +253,6 @@ def apply_cotejo[StateT](
     repository = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
-        authority=authority,
     )
     record = repository.load(profile_id)
     profile_context = repository.session.profile_decode_context
@@ -287,7 +286,6 @@ def apply_cotejo[StateT](
             "adopted_count": str(len(tuple(adopted))),
             "divergence_count": str(len(divergences)),
         },
-        authority=authority,
     )
     if replacement.record_revision != record.record_revision + 1:
         # A bare assert here was stripped under optimised interpretation and,

@@ -215,7 +215,6 @@ def _load_exact_baseline(
     record = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
-        authority=authority,
     ).load(profile_id)
     if record.profile_id != baseline.profile_id:
         raise ProfileRecordConflictError("censal preview baseline does not identify the active profile")

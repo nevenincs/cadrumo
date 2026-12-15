@@ -325,7 +325,6 @@ def add_profile_repeatable_section_row(
     current = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
-        authority=authority,
     ).load(profile_id)
     _require_baseline(
         current,
@@ -388,7 +387,6 @@ def update_profile_repeatable_section_row(
     repository = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
-        authority=authority,
     )
     current = repository.load(profile_id)
     _require_baseline(
@@ -492,7 +490,6 @@ def remove_profile_repeatable_section_row(
     repository = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
-        authority=authority,
     )
     current = repository.load(profile_id)
     _require_baseline(

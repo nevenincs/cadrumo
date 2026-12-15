@@ -314,7 +314,6 @@ def prepare_profile_export(
     require_profile_record_session(
         pointer.bucket_id,
         profile_decode_context=profile_decode_context,
-        authority=authority_operation,
     )
     bundle = _serialize_export_bundle(
         pointer.bucket_id,

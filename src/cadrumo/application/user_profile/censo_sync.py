@@ -590,7 +590,6 @@ def bound_raw_afectacion_ratio(
         profiles = ProfileRecordRepository.for_current_session(
             profile_id,
             profile_decode_context=operation.profile_decode_context(),
-            authority=operation,
         )
     except ProfileNotFoundError:
         return None

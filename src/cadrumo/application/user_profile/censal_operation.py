@@ -485,7 +485,6 @@ def _load_exact_baseline(
     record = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
-        authority=authority,
     ).load(profile_id)
     if record.profile_id != baseline.profile_id:
         raise ProfileRecordConflictError("censal operation baseline does not identify the active profile")
@@ -771,7 +770,6 @@ def _require_current_operand_baseline(
     record = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
-        authority=authority,
     ).load(profile_id)
     if profile_id != baseline.profile_id or record.profile_id != baseline.profile_id:
         raise ProfileRecordConflictError("reviewed censal proposal baseline does not identify the active profile")

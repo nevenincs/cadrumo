@@ -373,7 +373,6 @@ def replace_profile_ascendants(
     current = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=decode,
-        authority=operation,
     ).load(profile_id)
     require_profile_edit_baseline(
         current,

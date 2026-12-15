@@ -113,7 +113,6 @@ def _load(
     return ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
-        authority=authority,
     ).load(profile_id)
 
 

@@ -274,7 +274,6 @@ def _publish_judged(
     repository = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
-        authority=authority,
     )
     current = judged.current
     next_facts = judged.facts
@@ -294,7 +293,6 @@ def _publish_judged(
         expected_content_digest=current.content_digest,
         event_type=BucketEventType.PROFILE_VALUES_UPDATED,
         event_payload={"changed_fact_count": str(len(judged.changes)), "door": door.value},
-        authority=authority,
     )
     if PROFILE_OUTPUT_LANGUAGE_PATH in {fact.path for fact in judged.changes}:
         from .language_resolver import refresh_active_profile_output_language
@@ -351,7 +349,6 @@ def apply_profile_fact_changes(
     repository = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
-        authority=authority,
     )
     current = expected_record if expected_record is not None else repository.load(profile_id)
     judged = judge_profile_fact_changes(
@@ -407,7 +404,6 @@ def judge_manager_profile_field_mutation(
     current = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
-        authority=authority,
     ).load(profile_id)
     schema = profile_decode_context.schema
     if expected_revision is not None and expected_content_digest is not None:
