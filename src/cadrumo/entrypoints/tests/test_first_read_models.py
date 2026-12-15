@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from ...core.deferred_models import named_models
-from ..first_read_models import FIRST_READ_MODELS, prepare_first_read_models
+from ..first_read_models import FIRST_READ_MODELS, imported_models, prepare_first_read_models
 
 pytestmark = [pytest.mark.hex_entrypoint]
 
@@ -16,7 +16,7 @@ def test_every_named_first_read_model_is_a_model_of_its_own_module_and_is_built(
 
     for declaration in FIRST_READ_MODELS:
         module_name, names = declaration.module, declaration.names
-        for name, model in zip(names, named_models((declaration,)), strict=True):
+        for name, model in zip(names, named_models(imported_models((declaration,))), strict=True):
             assert model.__module__ == module_name, f"{module_name}.{name} is defined in {model.__module__}"
             assert model.__name__ == name, f"{module_name}.{name} is named {model.__name__}"
             assert not name.startswith("_"), f"{module_name}.{name} is private to its module"

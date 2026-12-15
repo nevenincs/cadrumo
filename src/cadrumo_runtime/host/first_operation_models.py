@@ -7,6 +7,9 @@ profile for its sign-in builds them first, while nobody waits.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from importlib import import_module
+from types import ModuleType
 from typing import Final
 
 from cadrumo.core.deferred_models import DeferredModels, build_deferred_models
@@ -63,9 +66,14 @@ FIRST_OPERATION_MODELS: Final[tuple[DeferredModels, ...]] = (
 """Each defining module and the models in it the runtime builds relaying a first read."""
 
 
+def imported_models(declarations: tuple[DeferredModels, ...]) -> Iterator[tuple[ModuleType, tuple[str, ...]]]:
+    """Import each declared defining module, with the names it declares."""
+    return ((import_module(declaration.module), declaration.names) for declaration in declarations)
+
+
 def prepare_first_operation_models() -> int:
     """Build the first operation's deferred message models now; return how many were deferred."""
-    return build_deferred_models(FIRST_OPERATION_MODELS)
+    return build_deferred_models(imported_models(FIRST_OPERATION_MODELS))
 
 
-__all__ = ["FIRST_OPERATION_MODELS", "prepare_first_operation_models"]
+__all__ = ["FIRST_OPERATION_MODELS", "imported_models", "prepare_first_operation_models"]

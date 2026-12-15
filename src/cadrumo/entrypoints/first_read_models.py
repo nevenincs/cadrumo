@@ -10,6 +10,9 @@ fails :func:`prepare_first_read_models` and its test.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from importlib import import_module
+from types import ModuleType
 from typing import Final
 
 from ..application.operations.registry_schema_validation import strict_model_json_schema
@@ -336,12 +339,25 @@ FIRST_VIEW_SCHEMA_MODELS: Final[tuple[DeferredModels, ...]] = (
 """Each defining module and the schema models the groups of :data:`FIRST_VIEW_OPERATIONS` bind."""
 
 
+def imported_models(declarations: tuple[DeferredModels, ...]) -> Iterator[tuple[ModuleType, tuple[str, ...]]]:
+    """Import each declared defining module, with the names it declares."""
+    return ((import_module(declaration.module), declaration.names) for declaration in declarations)
+
+
 def prepare_first_read_models() -> int:
     """Build the first reads' deferred models and prove the first views' schemas now; return how many were deferred."""
-    built = build_deferred_models(FIRST_READ_MODELS) + build_deferred_models(FIRST_VIEW_SCHEMA_MODELS)
-    for model in named_models(FIRST_VIEW_SCHEMA_MODELS):
+    built = build_deferred_models(imported_models(FIRST_READ_MODELS)) + build_deferred_models(
+        imported_models(FIRST_VIEW_SCHEMA_MODELS)
+    )
+    for model in named_models(imported_models(FIRST_VIEW_SCHEMA_MODELS)):
         strict_model_json_schema(model)
     return built
 
 
-__all__ = ["FIRST_READ_MODELS", "FIRST_VIEW_OPERATIONS", "FIRST_VIEW_SCHEMA_MODELS", "prepare_first_read_models"]
+__all__ = [
+    "FIRST_READ_MODELS",
+    "FIRST_VIEW_OPERATIONS",
+    "FIRST_VIEW_SCHEMA_MODELS",
+    "imported_models",
+    "prepare_first_read_models",
+]

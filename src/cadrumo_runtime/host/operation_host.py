@@ -70,6 +70,7 @@ from cadrumo_client.contracts.projection_pages import (
     project_encoded_page,
 )
 
+from .first_operation_models import imported_models
 from .operation_input_admission import submit_financial_input, submit_payload
 from .operation_progress_reporter import OperationProgressReporter
 from .operation_projection_documents import PagedDelivery, projection_document, projection_target
@@ -418,7 +419,7 @@ class ProfileWorkerOperationHost:
         with startup_phase(_log, "worker_first_read_models"):
             try:
                 prepare_first_read_models()
-                build_deferred_models(_RUNTIME_FIRST_READ_MODELS)
+                build_deferred_models(imported_models(_RUNTIME_FIRST_READ_MODELS))
             except Exception as error:
                 # A model left deferred is built by the read that first needs it, as it always was.
                 diagnostic_event(_log, "worker_first_read_models_failed", fields=diagnostic_error_fields(error))
