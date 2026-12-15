@@ -34,8 +34,11 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_boundary import authority_context
 from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
-from ....domain.invoices.models import Invoice, InvoiceLine
+from ....domain.invoices.errors import InvoiceValidationError
+from ....domain.invoices.models import Invoice, InvoiceLine, validate_invoice
 from ....domain.iva.schema import InvoiceKind
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
@@ -76,13 +79,18 @@ def _canonical_payload(**overrides: object) -> dict[str, object]:
     return payload
 
 
-def test_the_baseline_payload_is_representable() -> None:
+def test_the_baseline_payload_is_representable(operation: PinnedAuthorityOperation) -> None:
     """Anti-tautology control for every refusal in this module.
 
     If the baseline itself did not validate, each test below would pass for the
     wrong reason and the module would assert nothing about the class it names.
+    It is offered as a write offers it: built under the authority, which
+    supplies the default invoice class, and admitted by the governed rules.
     """
-    assert Invoice.model_validate(_canonical_payload()).invoice_number == "F-2026-FOLD-001"
+    built = Invoice.model_validate(_canonical_payload(), context=authority_context(operation))
+    admitted = validate_invoice(built, authority=operation, write_admission=True)
+
+    assert admitted.invoice_number == "F-2026-FOLD-001"
 
 
 def test_an_empty_counterparty_name_refuses() -> None:
@@ -213,7 +221,9 @@ def test_a_simplificada_without_a_counterparty_tax_id_is_representable() -> None
     assert invoice.invoice_class == InvoiceClass.from_registry("SIMPLIFICADA")
 
 
-def test_a_received_invoice_without_a_tax_id_refuses_even_as_simplificada() -> None:
+def test_a_received_invoice_without_a_tax_id_refuses_even_as_simplificada(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Positive control bounding the acceptance above.
 
     Without this, the acceptance test could be read as "the canonical model
@@ -226,6 +236,8 @@ def test_a_received_invoice_without_a_tax_id_refuses_even_as_simplificada() -> N
         invoice_class=InvoiceClass.from_registry("SIMPLIFICADA"),
     )
     del payload["counterparty_tax_id"]
+    built = Invoice.model_validate(payload, context=authority_context(operation))
 
-    with pytest.raises(ValidationError):
-        Invoice.model_validate(payload)
+    # The invoice-class rule is governed, so it refuses where the record is admitted.
+    with pytest.raises(InvoiceValidationError):
+        validate_invoice(built, authority=operation, write_admission=True)

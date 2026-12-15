@@ -39,7 +39,7 @@ from cadrumo.application.user_profile.login_session import authenticate_profile_
 from cadrumo.core.period import Period
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
-from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from cadrumo.domain.calculations.registry.governed_fact_boundary import authority_context
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
 from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
@@ -82,33 +82,33 @@ class _Seeded:
 
 
 def _issued(profile_id: UUID, number: str, authority: PinnedAuthorityOperation) -> Invoice:
-    with validating_governed_facts(authority):
-        return Invoice.model_validate(
-            {
-                "kind": InvoiceKind.ISSUED,
-                "bucket_id": str(profile_id),
-                "invoice_number": number,
-                "issued_at": _ISSUED_ON.isoformat(),
-                "counterparty_name": "Cliente corregido SL",
-                "counterparty_tax_id": "B00015016",
-                "counterparty_country": "ES",
-                "base_total": Decimal("1000.00"),
-                "iva_total": Decimal("210.00"),
-                "grand_total": Decimal("1210.00"),
-                "currency": "EUR",
-                "payment_status": PaymentStatus.PENDING,
-                "lines": (
-                    InvoiceLine(
-                        description=number,
-                        quantity=Decimal("1"),
-                        unit_price=Decimal("1000.00"),
-                        subtotal=Decimal("1000.00"),
-                        iva_rate=IvaRate.from_registry("RATE_21"),
-                        iva_amount=Decimal("210.00"),
-                    ),
+    return Invoice.model_validate(
+        {
+            "kind": InvoiceKind.ISSUED,
+            "bucket_id": str(profile_id),
+            "invoice_number": number,
+            "issued_at": _ISSUED_ON.isoformat(),
+            "counterparty_name": "Cliente corregido SL",
+            "counterparty_tax_id": "B00015016",
+            "counterparty_country": "ES",
+            "base_total": Decimal("1000.00"),
+            "iva_total": Decimal("210.00"),
+            "grand_total": Decimal("1210.00"),
+            "currency": "EUR",
+            "payment_status": PaymentStatus.PENDING,
+            "lines": (
+                InvoiceLine(
+                    description=number,
+                    quantity=Decimal("1"),
+                    unit_price=Decimal("1000.00"),
+                    subtotal=Decimal("1000.00"),
+                    iva_rate=IvaRate.from_registry("RATE_21"),
+                    iva_amount=Decimal("210.00"),
                 ),
-            }
-        )
+            ),
+        },
+        context=authority_context(authority),
+    )
 
 
 def _seed(authority: PinnedAuthorityOperation):

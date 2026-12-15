@@ -12,12 +12,12 @@ from decimal import Decimal
 from typing import cast
 
 import pytest
-from pydantic import ValidationError
 
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_boundary import authority_context
 from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.invoices.business_premises import BusinessPremisesLease, SituacionInmueble
 from ....domain.invoices.errors import InvoiceValidationError
@@ -187,7 +187,10 @@ def test_unrelated_invoice_update_preserves_the_nested_lease_and_stable_identity
             rate_provider=exchange_rate_provider(),
             operation=operation,
         )
-    original = Invoice.model_validate({**built.model_dump(), "linked_transaction_ids": ("a" * 64,)})
+    original = Invoice.model_validate(
+        {**built.model_dump(), "linked_transaction_ids": ("a" * 64,)},
+        context=authority_context(_pinned_operation()),
+    )
     creation_ports = in_memory_catalogue_creation_ports()
     create_catalogue_invoice(invoice=original, ports=creation_ports)
     lifecycle_ports = CatalogueLifecyclePorts(
@@ -389,7 +392,7 @@ def test_an_invoice_keeps_the_cuota_and_total_it_prints_within_a_cent_of_base_ti
 
 
 def test_a_printed_cuota_beyond_a_cent_of_base_times_rate_is_refused_by_its_rule() -> None:
-    with pytest.raises(ValidationError, match=r"iva_amount must equal subtotal \* iva_rate within 1 cent"):
+    with pytest.raises(InvoiceValidationError, match=r"iva_amount must equal subtotal \* iva_rate within 1 cent"):
         _build_printed("F-0403", stated_iva_amount=Decimal("2.31"))
 
 

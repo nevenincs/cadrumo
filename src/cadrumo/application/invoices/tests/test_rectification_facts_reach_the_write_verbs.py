@@ -27,13 +27,13 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
-from pydantic import ValidationError
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
 )
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ....domain.invoices.errors import InvoiceValidationError
 from ....domain.invoices.rectification import missing_rectification_facts, required_rectification_facts
 from ....domain.iva.schema import InvoiceKind
 from ..catalogue_add_contracts import InvoiceAddRequest
@@ -139,7 +139,7 @@ def test_an_add_request_with_a_reception_date_on_an_issued_invoice_is_refused(
     operation: PinnedAuthorityOperation,
 ) -> None:
     """The write boundary's kind rule reaches the verb rather than the record alone."""
-    with pytest.raises(ValidationError) as refusal:
+    with pytest.raises(InvoiceValidationError) as refusal:
         _built(
             _add_request(kind=InvoiceKind.ISSUED.value, document_received_on=_RECEIVED_ON.isoformat()),
             operation,
