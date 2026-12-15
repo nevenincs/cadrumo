@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Never, override
@@ -290,6 +291,7 @@ class Subject(ActionSubject):
                 invoice_classification=None,
                 rectifies_invoice_number=None,
                 invoice_date="2026-01-01",
+                issued_on=date(2026, 1, 1),
                 currency="EUR",
                 taxable_base=Decimal("100"),
                 iva_amount=Decimal("21"),
@@ -297,7 +299,7 @@ class Subject(ActionSubject):
                 recargo_amount=None,
                 retencion_amount=None,
                 suplidos_amount=None,
-                iva_category="S",
+                iva_category_code="S",
                 regime_legend=None,
                 record_text="Synthetic structured invoice",
                 lines=(),

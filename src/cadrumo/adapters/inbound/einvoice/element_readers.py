@@ -8,13 +8,11 @@ nothing.
 
 from __future__ import annotations
 
-from datetime import date
 from decimal import Decimal
 from typing import Final
 from xml.etree.ElementTree import Element
 
 from ....core.decimal.coercion import coerce_decimal
-from ....domain.calculations.registry.iva_category_catalogue import resolve_iva_category_catalogue
 from .xml import local_tag_name
 
 #: Separator between adjacent text nodes in a record's extracted text.
@@ -263,13 +261,14 @@ def decimal(raw: str | None) -> Decimal | None:
     return coerce_decimal(raw)
 
 
-def category_for(code: str | None, *, issued_on: date | None) -> str | None:
-    """Map a stated UNTDID 5305 tax-category code onto an IvaCategory value.
+def stated_category_code(code: str | None) -> str | None:
+    """Return the UNTDID 5305 tax-category code a record states, stripped and upper-cased.
 
-    Returns ``None`` when the document states no code, states no issue date to
-    read the category vocabulary on, or states a code that maps to no special
-    category. Never guesses.
+    Returns ``None`` when the document states no code. The code stays the
+    document's own token: what IVA category it names is registry data the
+    application resolves on the record's issue date.
     """
-    if not (code is not None and code) or issued_on is None:
+    if code is None:
         return None
-    return resolve_iva_category_catalogue(effective_date=issued_on).category_for_untdid_code(code.strip().upper())
+    stated = code.strip().upper()
+    return stated or None

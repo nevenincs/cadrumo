@@ -10,6 +10,7 @@ variants. The structured readers must extract real content and fail *loudly*
 from __future__ import annotations
 
 import hashlib
+from datetime import date
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
@@ -267,7 +268,10 @@ def test_the_cii_specimen_reads_to_its_own_printed_values() -> None:
 
     # The UNTDID 5305 code, and only the code, distinguishes an export from an
     # exempt or a reverse-charge supply: all three print a base and no cuota.
-    assert parsed.iva_category == "export_third_country_zero_rated"
+    # The reader carries the code the record states; the category it names is
+    # the application's registry resolution, on the issue date read beside it.
+    assert parsed.iva_category_code == "G"
+    assert parsed.issued_on == date(2024, 12, 3)
     assert parsed.regime_legend == "Exportacion exenta - art. 21 LIVA"
 
 
@@ -281,6 +285,14 @@ def test_malformed_structured_document_refuses_rather_than_partially_reading() -
     """
     with pytest.raises(EInvoiceXmlParseError):
         parse_einvoice_document(b"<rsm:CrossIndustryInvoice><rsm:ExchangedDocument>")
+
+
+def test_the_ubl_reader_carries_the_stated_category_code_and_issue_date() -> None:
+    """The subtotal's ``cac:TaxCategory/cbc:ID`` is carried as the record's own code, not a category."""
+    parsed = parse_einvoice_document(_read("en16931_ubl_reverse_charge_invoice.xml"))
+
+    assert parsed.iva_category_code == "AE"
+    assert parsed.issued_on == date(2024, 11, 18)
 
 
 def test_the_ubl_fixture_parses_both_rates_and_selects_the_iva_identifier() -> None:
