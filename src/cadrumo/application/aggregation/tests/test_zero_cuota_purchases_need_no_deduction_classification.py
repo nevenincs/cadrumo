@@ -30,6 +30,7 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import filing_
 from ....core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
 from ....core.period import Period
 from ....domain.bienes_inversion.register import BienesInversionIvaRegister
+from ....domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ....domain.calculations.registry.ledger_iva_bindings import IvaLedgerObservation
 from ....domain.iva.deduction_facts import IvaDeductionClassificationProvenance
 from ....domain.iva.flow import received_flow_direction
@@ -161,7 +162,7 @@ def test_an_out_of_scope_reta_quota_reaches_an_observation(*, operation: PinnedA
     assert len(result.observations) == 1
     observation = result.observations[0]
     assert observation.category == IvaCategory("operacion_no_sujeta")
-    assert observation.flow_direction == received_flow_direction(effective_date=_ON_DATE)
+    assert observation.flow_direction == received_flow_direction(effective_date=_ON_DATE, authority=operation)
     assert observation.base_amount == _RETA_QUOTA
     assert observation.iva_amount == Decimal("0")
     assert observation.deduction_fact_kind is None
@@ -304,37 +305,37 @@ def test_the_observation_contract_admits_the_unclassified_cuota_less_row(
     observations by hand asserts the contract moved with the gate -- and the
     second half asserts it did not move too far.
     """
-    del operation
-    unclassified = IvaLedgerObservation(
-        ledger_id="insurance-premium",
-        transaction_date=_OPERATION_DATE,
-        category=IvaCategory("domestic_exempt"),
-        exemption_article=IvaExemptionArticle("art_20_other"),
-        rate_kind=IvaRateKind("zero"),
-        applied_rate=Decimal("0"),
-        flow_direction=received_flow_direction(effective_date=_ON_DATE),
-        base_amount=_PREMIUM,
-        iva_amount=Decimal("0"),
-        observation_role=IvaLedgerObservationRole.SETTLEMENT,
-    )
-
-    assert unclassified.deduction_fact_kind is None
-
-    with pytest.raises(ValidationError):
-        IvaLedgerObservation(
+    with validating_governed_facts(operation):
+        unclassified = IvaLedgerObservation(
             ledger_id="insurance-premium",
             transaction_date=_OPERATION_DATE,
             category=IvaCategory("domestic_exempt"),
             exemption_article=IvaExemptionArticle("art_20_other"),
             rate_kind=IvaRateKind("zero"),
             applied_rate=Decimal("0"),
-            flow_direction=received_flow_direction(effective_date=_ON_DATE),
+            flow_direction=received_flow_direction(effective_date=_ON_DATE, authority=operation),
             base_amount=_PREMIUM,
             iva_amount=Decimal("0"),
             observation_role=IvaLedgerObservationRole.SETTLEMENT,
-            deduction_fact_kind=IvaDeductionFactKind.from_registry("domestic_current"),
-            deduction_provenance=_invoice_provenance("insurance-premium"),
         )
+
+        assert unclassified.deduction_fact_kind is None
+
+        with pytest.raises(ValidationError):
+            IvaLedgerObservation(
+                ledger_id="insurance-premium",
+                transaction_date=_OPERATION_DATE,
+                category=IvaCategory("domestic_exempt"),
+                exemption_article=IvaExemptionArticle("art_20_other"),
+                rate_kind=IvaRateKind("zero"),
+                applied_rate=Decimal("0"),
+                flow_direction=received_flow_direction(effective_date=_ON_DATE, authority=operation),
+                base_amount=_PREMIUM,
+                iva_amount=Decimal("0"),
+                observation_role=IvaLedgerObservationRole.SETTLEMENT,
+                deduction_fact_kind=IvaDeductionFactKind.from_registry("domestic_current"),
+                deduction_provenance=_invoice_provenance("insurance-premium"),
+            )
 
 
 @pytest.mark.parametrize(("modelo", "period"), [("303", "1T"), ("390", "0A")])

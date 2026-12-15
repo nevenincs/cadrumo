@@ -31,7 +31,7 @@ from cadrumo.domain.iva.flow import IvaSettlementSide
 
 from ....core.resources.bundled_data import bundled_path
 from ....core.toml import load_toml
-from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...calculations.registry.binding_selector_utils import selector_as_dict
 from ...calculations.registry.governed_fact_scope import validating_governed_facts
 from ...calculations.registry.iva_flow_catalogue import resolve_iva_flow_direction_catalogue
@@ -51,12 +51,12 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
 @pytest.fixture(scope="module", autouse=True)
-def _flow_authority_scope() -> Iterator[None]:
+def flow_operation() -> Iterator[PinnedAuthorityOperation]:
     with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
-        yield
+        yield operation
 
 
-def test_iva_flow_direction_enum_has_four_closed_members() -> None:
+def test_iva_flow_direction_enum_has_four_closed_members(flow_operation: PinnedAuthorityOperation) -> None:
     """The axis carries both sides of a reverse-charge operation, not just one.
 
     The fourth member is the SUPPLIER's side. Before it existed the axis could
@@ -64,7 +64,7 @@ def test_iva_flow_direction_enum_has_four_closed_members() -> None:
     reverse-charge invoice was routed to the recipient's member and self-assessed
     as though the supplier owed the cuota it had deliberately not charged.
     """
-    catalogue = resolve_iva_flow_direction_catalogue(effective_date=_ON_DATE)
+    catalogue = resolve_iva_flow_direction_catalogue(effective_date=_ON_DATE, authority=flow_operation)
     assert set(catalogue.choices) == {
         IvaFlowDirection.from_registry("repercutido"),
         IvaFlowDirection.from_registry("soportado"),
@@ -173,23 +173,29 @@ def test_derive_flow_classifies_non_reverse_charge_categories(
     category: IvaCategory,
     direction: InvoiceKind,
     expected: IvaFlowDirection,
+    flow_operation: PinnedAuthorityOperation,
 ) -> None:
     assert (
-        derive_flow_for_classification(category=category, invoice_direction=direction, effective_date=_ON_DATE)
+        derive_flow_for_classification(
+            category=category, invoice_direction=direction, effective_date=_ON_DATE, authority=flow_operation
+        )
         == expected
     )
 
 
-def test_received_domestic_reverse_charge_self_assesses() -> None:
+def test_received_domestic_reverse_charge_self_assesses(flow_operation: PinnedAuthorityOperation) -> None:
     """The RECIPIENT of a domestic art. 84.Uno.2 operation is the sujeto pasivo."""
     assert derive_flow_for_classification(
         category=IvaCategory("domestic_reverse_charge"),
         invoice_direction=InvoiceKind.RECEIVED,
         effective_date=_ON_DATE,
+        authority=flow_operation,
     ) == IvaFlowDirection.from_registry("inversion_sujeto_pasivo")
 
 
-def test_issued_domestic_reverse_charge_is_the_suppliers_side_not_a_self_assessment() -> None:
+def test_issued_domestic_reverse_charge_is_the_suppliers_side_not_a_self_assessment(
+    flow_operation: PinnedAuthorityOperation,
+) -> None:
     """A domestic RC supply the taxpayer MADE settles on neither side.
 
     This assertion previously held the OPPOSITE — that both directions route to
@@ -204,10 +210,13 @@ def test_issued_domestic_reverse_charge_is_the_suppliers_side_not_a_self_assessm
         category=IvaCategory("domestic_reverse_charge"),
         invoice_direction=InvoiceKind.ISSUED,
         effective_date=_ON_DATE,
+        authority=flow_operation,
     ) == IvaFlowDirection.from_registry("operacion_con_inversion")
 
 
-def test_a_supplier_side_reverse_charge_operation_reaches_no_settlement_side() -> None:
+def test_a_supplier_side_reverse_charge_operation_reaches_no_settlement_side(
+    flow_operation: PinnedAuthorityOperation,
+) -> None:
     """The tripwire for the whole ruling: neither cuota total may claim it.
 
     Routing this flow to DEVENGADA invents an output cuota never charged; routing
@@ -216,11 +225,17 @@ def test_a_supplier_side_reverse_charge_operation_reaches_no_settlement_side() -
     side back on either side of the settlement.
     """
     assert (
-        settlement_sides_for_flow(IvaFlowDirection.from_registry("operacion_con_inversion"), effective_date=_ON_DATE)
+        settlement_sides_for_flow(
+            IvaFlowDirection.from_registry("operacion_con_inversion"), effective_date=_ON_DATE, authority=flow_operation
+        )
         == frozenset()
     )
-    assert not is_devengada_flow(IvaFlowDirection.from_registry("operacion_con_inversion"), effective_date=_ON_DATE)
-    assert not is_deducible_flow(IvaFlowDirection.from_registry("operacion_con_inversion"), effective_date=_ON_DATE)
+    assert not is_devengada_flow(
+        IvaFlowDirection.from_registry("operacion_con_inversion"), effective_date=_ON_DATE, authority=flow_operation
+    )
+    assert not is_deducible_flow(
+        IvaFlowDirection.from_registry("operacion_con_inversion"), effective_date=_ON_DATE, authority=flow_operation
+    )
 
 
 @pytest.mark.parametrize(
@@ -230,7 +245,9 @@ def test_a_supplier_side_reverse_charge_operation_reaches_no_settlement_side() -
         pytest.param(InvoiceKind.RECEIVED, id="received"),
     ),
 )
-def test_derive_flow_classifies_intracomm_acquisition_rc_as_autorepercutido(direction: InvoiceKind) -> None:
+def test_derive_flow_classifies_intracomm_acquisition_rc_as_autorepercutido(
+    direction: InvoiceKind, flow_operation: PinnedAuthorityOperation
+) -> None:
     """Intra-community acquisition reverse-charge (LIVA art 84.Uno.2.e)
     self-assesses both the repercutido and soportado entries on the
     same operation."""
@@ -238,6 +255,7 @@ def test_derive_flow_classifies_intracomm_acquisition_rc_as_autorepercutido(dire
         category=IvaCategory("intra_community_acquisition_reverse_charge"),
         invoice_direction=direction,
         effective_date=_ON_DATE,
+        authority=flow_operation,
     ) == IvaFlowDirection.from_registry("inversion_sujeto_pasivo")
 
 
@@ -250,6 +268,7 @@ def test_derive_flow_classifies_intracomm_acquisition_rc_as_autorepercutido(dire
 )
 def test_derive_flow_classifies_intracomm_service_acquisition_rc_as_autorepercutido(
     direction: InvoiceKind,
+    flow_operation: PinnedAuthorityOperation,
 ) -> None:
     """A B2B service received from an EU supplier self-assesses like the goods case.
 
@@ -262,10 +281,13 @@ def test_derive_flow_classifies_intracomm_service_acquisition_rc_as_autorepercut
         category=IvaCategory("intra_community_service_acquisition_reverse_charge"),
         invoice_direction=direction,
         effective_date=_ON_DATE,
+        authority=flow_operation,
     ) == IvaFlowDirection.from_registry("inversion_sujeto_pasivo")
 
 
-def test_received_eu_service_reaches_the_devengada_side_not_only_the_deducible() -> None:
+def test_received_eu_service_reaches_the_devengada_side_not_only_the_deducible(
+    flow_operation: PinnedAuthorityOperation,
+) -> None:
     """The under-declaration this guards is silent, so name it explicitly.
 
     Falling through to SOPORTADO would reach DEDUCIBLE alone, so the taxpayer
@@ -280,20 +302,23 @@ def test_received_eu_service_reaches_the_devengada_side_not_only_the_deducible()
         category=IvaCategory("intra_community_service_acquisition_reverse_charge"),
         invoice_direction=InvoiceKind.RECEIVED,
         effective_date=_ON_DATE,
+        authority=flow_operation,
     )
-    assert settlement_sides_for_flow(flow, effective_date=_ON_DATE) == frozenset(
+    assert settlement_sides_for_flow(flow, effective_date=_ON_DATE, authority=flow_operation) == frozenset(
         {
             IvaSettlementSide.from_registry("devengada"),
             IvaSettlementSide.from_registry("deducible"),
         },
     )
-    assert is_devengada_flow(flow, effective_date=_ON_DATE), (
+    assert is_devengada_flow(flow, effective_date=_ON_DATE, authority=flow_operation), (
         "the self-assessed cuota must be declared, not only deducted"
     )
-    assert is_deducible_flow(flow, effective_date=_ON_DATE)
+    assert is_deducible_flow(flow, effective_date=_ON_DATE, authority=flow_operation)
 
 
-def test_intracomm_service_supply_is_not_a_reverse_charge_for_the_spanish_supplier() -> None:
+def test_intracomm_service_supply_is_not_a_reverse_charge_for_the_spanish_supplier(
+    flow_operation: PinnedAuthorityOperation,
+) -> None:
     """The supply counterpart must NOT self-assess, and the asymmetry is the point.
 
     Sweeping both service categories into the reverse-charge set would be the
@@ -306,6 +331,7 @@ def test_intracomm_service_supply_is_not_a_reverse_charge_for_the_spanish_suppli
         category=IvaCategory("intra_community_service_supply"),
         invoice_direction=InvoiceKind.ISSUED,
         effective_date=_ON_DATE,
+        authority=flow_operation,
     ) == IvaFlowDirection.from_registry("repercutido")
 
 
@@ -357,13 +383,13 @@ def test_iva_flow_load_registry_recognises_three_articles() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_iva_settlement_side_enum_has_two_closed_members() -> None:
+def test_iva_settlement_side_enum_has_two_closed_members(flow_operation: PinnedAuthorityOperation) -> None:
     """IVA settlement rests on two cornerstones — devengada (output IVA
     owed to the Treasury) and deducible (input IVA reclaimable from the
     Treasury). The enum must be closed at exactly these two members."""
     from ..flow import IvaSettlementSide
 
-    catalogue = resolve_iva_flow_direction_catalogue(effective_date=_ON_DATE)
+    catalogue = resolve_iva_flow_direction_catalogue(effective_date=_ON_DATE, authority=flow_operation)
     assert set(catalogue.settlement_choices) == {
         IvaSettlementSide.from_registry("devengada"),
         IvaSettlementSide.from_registry("deducible"),
@@ -376,25 +402,29 @@ def test_iva_settlement_side_string_values_are_kebab_case() -> None:
     assert IvaSettlementSide.from_registry("deducible").value == "deducible"
 
 
-def test_repercutido_flow_contributes_to_devengada_only() -> None:
+def test_repercutido_flow_contributes_to_devengada_only(flow_operation: PinnedAuthorityOperation) -> None:
     """LIVA art 88 — repercusión charges output IVA to the customer;
     nothing on the deducible side."""
     from ..flow import settlement_sides_for_flow
 
-    sides = settlement_sides_for_flow(IvaFlowDirection.from_registry("repercutido"), effective_date=_ON_DATE)
+    sides = settlement_sides_for_flow(
+        IvaFlowDirection.from_registry("repercutido"), effective_date=_ON_DATE, authority=flow_operation
+    )
     assert sides == frozenset({IvaSettlementSide.from_registry("devengada")})
 
 
-def test_soportado_flow_contributes_to_deducible_only() -> None:
+def test_soportado_flow_contributes_to_deducible_only(flow_operation: PinnedAuthorityOperation) -> None:
     """LIVA art 92 — cuotas tributarias deducibles; the sujeto pasivo
     bears IVA via direct repercusión and may deduct it."""
     from ..flow import settlement_sides_for_flow
 
-    sides = settlement_sides_for_flow(IvaFlowDirection.from_registry("soportado"), effective_date=_ON_DATE)
+    sides = settlement_sides_for_flow(
+        IvaFlowDirection.from_registry("soportado"), effective_date=_ON_DATE, authority=flow_operation
+    )
     assert sides == frozenset({IvaSettlementSide.from_registry("deducible")})
 
 
-def test_autorepercutido_flow_contributes_to_both_sides() -> None:
+def test_autorepercutido_flow_contributes_to_both_sides(flow_operation: PinnedAuthorityOperation) -> None:
     """LIVA art 84.Uno.2 inversión del sujeto pasivo — the recipient
     self-assesses BOTH a devengada entry and a matching deducible entry
     on the same operation. The two cancel arithmetically inside Modelo
@@ -402,7 +432,7 @@ def test_autorepercutido_flow_contributes_to_both_sides() -> None:
     from ..flow import settlement_sides_for_flow
 
     sides = settlement_sides_for_flow(
-        IvaFlowDirection.from_registry("inversion_sujeto_pasivo"), effective_date=_ON_DATE
+        IvaFlowDirection.from_registry("inversion_sujeto_pasivo"), effective_date=_ON_DATE, authority=flow_operation
     )
     assert sides == frozenset(
         {
@@ -412,29 +442,29 @@ def test_autorepercutido_flow_contributes_to_both_sides() -> None:
     )
 
 
-def test_devengada_flow_predicate_matches_settlement_semantics() -> None:
+def test_devengada_flow_predicate_matches_settlement_semantics(flow_operation: PinnedAuthorityOperation) -> None:
     from ..flow import is_devengada_flow
 
     expected = {
         IvaFlowDirection.from_registry("repercutido"),
         IvaFlowDirection.from_registry("inversion_sujeto_pasivo"),
     }
-    for flow in resolve_iva_flow_direction_catalogue(effective_date=_ON_DATE).choices:
-        assert is_devengada_flow(flow, effective_date=_ON_DATE) == (flow in expected)
+    for flow in resolve_iva_flow_direction_catalogue(effective_date=_ON_DATE, authority=flow_operation).choices:
+        assert is_devengada_flow(flow, effective_date=_ON_DATE, authority=flow_operation) == (flow in expected)
 
 
-def test_deducible_flow_predicate_matches_settlement_semantics() -> None:
+def test_deducible_flow_predicate_matches_settlement_semantics(flow_operation: PinnedAuthorityOperation) -> None:
     from ..flow import is_deducible_flow
 
     expected = {
         IvaFlowDirection.from_registry("soportado"),
         IvaFlowDirection.from_registry("inversion_sujeto_pasivo"),
     }
-    for flow in resolve_iva_flow_direction_catalogue(effective_date=_ON_DATE).choices:
-        assert is_deducible_flow(flow, effective_date=_ON_DATE) == (flow in expected)
+    for flow in resolve_iva_flow_direction_catalogue(effective_date=_ON_DATE, authority=flow_operation).choices:
+        assert is_deducible_flow(flow, effective_date=_ON_DATE, authority=flow_operation) == (flow in expected)
 
 
-def test_settlement_sides_mapping_is_total_over_flow_directions() -> None:
+def test_settlement_sides_mapping_is_total_over_flow_directions(flow_operation: PinnedAuthorityOperation) -> None:
     """Every member is a KEY of the mapping — no flow falls through unclassified.
 
     Totality is asserted over the mapping's KEYS, not over the non-emptiness of
@@ -446,18 +476,24 @@ def test_settlement_sides_mapping_is_total_over_flow_directions() -> None:
     """
     from ..flow import settlement_sides_for_flow
 
-    catalogue = resolve_iva_flow_direction_catalogue(effective_date=_ON_DATE)
+    catalogue = resolve_iva_flow_direction_catalogue(effective_date=_ON_DATE, authority=flow_operation)
     assert len(catalogue.choices) > 0
     for flow in catalogue.choices:
-        settlement_sides_for_flow(flow, effective_date=_ON_DATE)  # raises KeyError if the member is unmapped
-    sideless = {flow for flow in catalogue.choices if not settlement_sides_for_flow(flow, effective_date=_ON_DATE)}
+        settlement_sides_for_flow(
+            flow, effective_date=_ON_DATE, authority=flow_operation
+        )  # raises KeyError if the member is unmapped
+    sideless = {
+        flow
+        for flow in catalogue.choices
+        if not settlement_sides_for_flow(flow, effective_date=_ON_DATE, authority=flow_operation)
+    }
     assert sideless == {catalogue.supplier_reverse_charge_token}, (
         "exactly one flow settles on neither side — the supplier's own reverse-charge "
         f"supply. A second one appearing here is unreviewed: {sorted(f.value for f in sideless)}"
     )
 
 
-def test_modelo_303_devengada_formula_matches_devengada_flow_set() -> None:
+def test_modelo_303_devengada_formula_matches_devengada_flow_set(flow_operation: PinnedAuthorityOperation) -> None:
     """Modelo 303 cuota-devengada-total formula sums repercutido (3 rate
     tiers) + INVERSION_SUJETO_PASIVO — the same flows as DEVENGADA_FLOW_DIRECTIONS.
     This test is a contract gate: if the substrate's devengada set ever
@@ -480,10 +516,12 @@ def test_modelo_303_devengada_formula_matches_devengada_flow_set() -> None:
         binding_id = casilla_to_binding[casilla_id]
         binding = next(b for b in revision.bindings if b.id == binding_id)
         flow_value = selector_as_dict(binding)["flow_direction"]
-        binding_flows.add(resolve_iva_flow_direction_catalogue(effective_date=_ON_DATE).require(flow_value))
+        binding_flows.add(
+            resolve_iva_flow_direction_catalogue(effective_date=_ON_DATE, authority=flow_operation).require(flow_value)
+        )
 
     assert binding_flows == {
         flow
-        for flow in resolve_iva_flow_direction_catalogue(effective_date=_ON_DATE).choices
-        if is_devengada_flow(flow, effective_date=_ON_DATE)
+        for flow in resolve_iva_flow_direction_catalogue(effective_date=_ON_DATE, authority=flow_operation).choices
+        if is_devengada_flow(flow, effective_date=_ON_DATE, authority=flow_operation)
     }

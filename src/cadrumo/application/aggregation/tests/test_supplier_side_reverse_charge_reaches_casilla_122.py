@@ -77,9 +77,11 @@ def test_every_declared_category_base_only_flow_stays_outside_deduction_authorit
         and row.base == IvaComponentPresence.from_registry("required")
         and row.cuota == IvaComponentPresence.from_registry("zero_by_law")
         for flow in (
-            derive_flow_for_classification(category=category, invoice_direction=kind, effective_date=_ON_DATE),
+            derive_flow_for_classification(
+                category=category, invoice_direction=kind, effective_date=_ON_DATE, authority=authority_operation
+            ),
         )
-        if is_deducible_flow(flow, effective_date=_ON_DATE)
+        if is_deducible_flow(flow, effective_date=_ON_DATE, authority=authority_operation)
     }
 
     assert not wrongly_deducible

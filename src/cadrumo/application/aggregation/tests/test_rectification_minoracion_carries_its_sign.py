@@ -158,7 +158,7 @@ def test_a_refunded_cuota_already_deducted_reduces_the_deduction(*, operation: P
     assert len(result.observations) == 1
     observation = result.observations[0]
     assert observation.deduction_fact_kind == IvaDeductionFactKind.from_registry(_RECTIFICATION)
-    assert observation.flow_direction == received_flow_direction(effective_date=_ON_DATE)
+    assert observation.flow_direction == received_flow_direction(effective_date=_ON_DATE, authority=operation)
     assert observation.rectifies_ledger_id == _CORRECTED_ROW_ID
     assert observation.base_amount == Decimal("-100.00"), f"base {observation.base_amount}"
     assert observation.iva_amount == Decimal("-21.00"), f"cuota {observation.iva_amount}"
@@ -175,7 +175,7 @@ def test_an_additional_cuota_borne_raises_the_deduction(*, operation: PinnedAuth
     assert len(result.observations) == 1
     observation = result.observations[0]
     assert observation.deduction_fact_kind == IvaDeductionFactKind.from_registry(_RECTIFICATION)
-    assert observation.flow_direction == received_flow_direction(effective_date=_ON_DATE)
+    assert observation.flow_direction == received_flow_direction(effective_date=_ON_DATE, authority=operation)
     assert observation.base_amount == Decimal("100.00")
     assert observation.iva_amount == Decimal("21.00")
 
@@ -206,9 +206,11 @@ def test_a_reverse_charge_rectification_settles_on_the_side_the_registry_declare
     assert refusals == [], f"the reverse-charge minoracion was refused: {refusals}"
     assert len(result.observations) == 1
     observation = result.observations[0]
-    declared = rectification_settlement_flow(category=IvaCategory("domestic_reverse_charge"), effective_date=_ON_DATE)
+    declared = rectification_settlement_flow(
+        category=IvaCategory("domestic_reverse_charge"), effective_date=_ON_DATE, authority=operation
+    )
     assert declared is not None
-    assert declared != received_flow_direction(effective_date=_ON_DATE)
+    assert declared != received_flow_direction(effective_date=_ON_DATE, authority=operation)
     assert observation.flow_direction == declared
     assert observation.base_amount == Decimal("-100.00")
     assert observation.iva_amount == Decimal("-21.00")

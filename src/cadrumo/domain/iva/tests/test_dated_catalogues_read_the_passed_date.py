@@ -15,6 +15,7 @@ from datetime import date, timedelta
 import pytest
 
 from ....core.iva_deduction_fact import IvaDeductionFactKind
+from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.errors import RegistryError
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ..components import (
@@ -34,28 +35,33 @@ _ENVELOPE = filing_year_envelope()
 _INSIDE = date(_ENVELOPE.horizon, 6, 15)
 _BELOW_FLOOR = date(_ENVELOPE.floor, 1, 1) - timedelta(days=1)
 
-_READERS: dict[str, Callable[[date], object]] = {
-    "deduction-authority": lambda on: required_deduction_evidence_authority(
-        IvaDeductionFactKind.from_registry("domestic_current"), effective_date=on
+_READERS: dict[str, Callable[[date, PinnedAuthorityOperation], object]] = {
+    "deduction-authority": lambda on, authority: required_deduction_evidence_authority(
+        IvaDeductionFactKind.from_registry("domestic_current"), effective_date=on, authority=authority
     ),
-    "deduction-admission": lambda on: admits_iva_deduction_classification(
+    "deduction-admission": lambda on, authority: admits_iva_deduction_classification(
         category=IvaCategory("domestic_general"),
         flow_direction=IvaFlowDirection.from_registry("soportado"),
         effective_date=on,
+        authority=authority,
     ),
-    "component-catalogue": lambda on: registry_component_catalogue(effective_date=on),
-    "category-projection": lambda on: registry_category_projection("evidence_exempt", effective_date=on),
-    "oss-ioss": lambda on: resolve_oss_ioss_regime_catalogue(effective_date=on),
-    "statutory-citations": lambda on: registry_citation_catalogue(effective_date=on),
+    "component-catalogue": lambda on, authority: registry_component_catalogue(effective_date=on, authority=authority),
+    "category-projection": lambda on, authority: registry_category_projection(
+        "evidence_exempt", effective_date=on, authority=authority
+    ),
+    "oss-ioss": lambda on, authority: resolve_oss_ioss_regime_catalogue(effective_date=on, authority=authority),
+    "statutory-citations": lambda on, authority: registry_citation_catalogue(effective_date=on, authority=authority),
 }
 
 
 @pytest.mark.parametrize("reader", sorted(_READERS))
-def test_a_date_inside_the_envelope_resolves(reader: str) -> None:
-    assert _READERS[reader](_INSIDE) is not None
+def test_a_date_inside_the_envelope_resolves(reader: str, operation: PinnedAuthorityOperation) -> None:
+    assert _READERS[reader](_INSIDE, operation) is not None
 
 
 @pytest.mark.parametrize("reader", sorted(_READERS))
-def test_a_date_below_the_floor_is_refused_on_the_year_it_names(reader: str) -> None:
+def test_a_date_below_the_floor_is_refused_on_the_year_it_names(
+    reader: str, operation: PinnedAuthorityOperation
+) -> None:
     with pytest.raises((IvaError, RegistryError), match=str(_BELOW_FLOOR.year)):
-        _READERS[reader](_BELOW_FLOOR)
+        _READERS[reader](_BELOW_FLOOR, operation)
