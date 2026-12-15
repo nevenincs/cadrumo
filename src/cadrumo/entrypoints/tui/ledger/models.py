@@ -7,7 +7,7 @@ from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 from pathlib import Path
-from typing import Final, Literal, Protocol, Self
+from typing import Final, Literal, Protocol
 
 from pydantic import BaseModel, model_validator
 
@@ -40,8 +40,6 @@ from ....core.identity.digest import ContentDigest
 from ....core.identity.hex_ids import InvoiceId
 from ....core.identity.transaction_ids import TransactionId
 from ....core.models import STRICT_FROZEN_CONFIG
-from ....domain.calculations.registry.governed_fact_boundary import require_explicit_authority
-from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.invoices.business_premises import SituacionInmueble
 from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ....domain.transactions.own_accounts import OwnAccountId
@@ -381,15 +379,6 @@ class LedgerInvoiceEntryV1(BaseModel):
     situacion_inmueble: SituacionInmueble | None = None
     referencia_catastral: str | None = None
     notes: str = ""
-
-    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
-        """Validate governed-fact enum fields against ``authority``."""
-        from ....domain.calculations.registry.form_codes import resolve_form_codes
-
-        selected = require_explicit_authority(authority, subject="LedgerInvoiceEntryV1")
-        if self.situacion_inmueble is not None:
-            resolve_form_codes("modelo-347-premises-form-codes", authority=selected)
-        return self
 
 
 class LedgerInvoiceAddResultV1(BaseModel):
