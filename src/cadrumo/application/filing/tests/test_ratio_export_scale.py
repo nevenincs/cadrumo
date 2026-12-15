@@ -147,11 +147,15 @@ def test_the_byte_check_reads_the_percentage_back_and_refuses_the_fraction(year:
     provider = _provider(year)
     layout = provider.get_subview(_MODELO).export_layouts[0]
 
-    mismatched, checked = mismatched_casilla_ids(layout, draft=draft, payload=payload, schema_provider=provider)
+    mismatched, checked = mismatched_casilla_ids(
+        layout, draft=draft, payload=payload, schema_provider=provider, authority=pinned_operation_for_tests()
+    )
     assert {_TIPO, _CONVENIO} <= set(checked), year
     assert not {_TIPO, _CONVENIO} & set(mismatched), year
 
     tipo = _field_slice_of(year, _TIPO)
     as_fraction = payload[: tipo.start] + b"00024" + payload[tipo.stop :]
-    mismatched, _checked = mismatched_casilla_ids(layout, draft=draft, payload=as_fraction, schema_provider=provider)
+    mismatched, _checked = mismatched_casilla_ids(
+        layout, draft=draft, payload=as_fraction, schema_provider=provider, authority=pinned_operation_for_tests()
+    )
     assert _TIPO in mismatched, year

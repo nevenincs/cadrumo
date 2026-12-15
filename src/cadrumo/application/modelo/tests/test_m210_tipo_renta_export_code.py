@@ -199,7 +199,9 @@ def test_the_export_writes_the_official_code_the_revision_retained(
     assert payload[_tipo_renta_slice(year)] == code.encode("ascii"), year
     provider = _provider(year)
     layout = provider.get_subview(_MODELO).export_layouts[0]
-    mismatched, checked = mismatched_casilla_ids(layout, draft=draft, payload=payload, schema_provider=provider)
+    mismatched, checked = mismatched_casilla_ids(
+        layout, draft=draft, payload=payload, schema_provider=provider, authority=operation
+    )
     assert _TIPO_RENTA in checked, year
     assert _TIPO_RENTA not in mismatched, year
 

@@ -723,7 +723,10 @@ def _five_percent_observation(period: Period, *, recargo: str) -> IvaLedgerObser
         category=category,
         rate_kind=IvaRateKind("reduced"),
         flow_direction=derive_flow_for_classification(
-            category=category, invoice_direction=InvoiceKind.ISSUED, effective_date=period.start_date
+            category=category,
+            invoice_direction=InvoiceKind.ISSUED,
+            effective_date=period.start_date,
+            authority=pinned_operation_for_tests(),
         ),
         base_amount=Decimal("1400.00"),
         iva_amount=Decimal("70.00"),
@@ -750,7 +753,7 @@ def test_no_recargo_row_draws_a_five_percent_supplys_recargo_which_is_reported_u
     ]
     assert recargo_bindings
     assert all(values[binding_id] == Decimal("0") for binding_id in recargo_bindings)
-    (unrouted,) = unrouted_ledger_iva_quantities(revision, (observation,))
+    (unrouted,) = unrouted_ledger_iva_quantities(revision, (observation,), authority=operation)
     assert (unrouted.fact, unrouted.total) == ("recargo_amount_sum", Decimal("8.68"))
     assert unrouted.observations == (observation,)
 
@@ -793,7 +796,10 @@ def test_a_reduced_observation_with_no_rate_reaches_no_binding_in_either_design(
             category=category,
             rate_kind=IvaRateKind("reduced"),
             flow_direction=derive_flow_for_classification(
-                category=category, invoice_direction=InvoiceKind.ISSUED, effective_date=period.start_date
+                category=category,
+                invoice_direction=InvoiceKind.ISSUED,
+                effective_date=period.start_date,
+                authority=operation,
             ),
             base_amount=Decimal("1000.00"),
             iva_amount=Decimal("100.00"),
@@ -802,4 +808,6 @@ def test_a_reduced_observation_with_no_rate_reaches_no_binding_in_either_design(
         )
         revision = _provider(period, operation).get_snapshot(_MODELO).revision
 
-        assert unsupported_ledger_iva_observations(revision, (observation,)) == (observation,), period
+        assert unsupported_ledger_iva_observations(revision, (observation,), authority=operation) == (observation,), (
+            period
+        )
