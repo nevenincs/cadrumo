@@ -11,19 +11,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from decimal import Decimal
-from typing import Final
 
 import typer
 from pydantic import ValidationError
 from pydantic_core import ErrorDetails
 
 from ...application.cli_exception_preconditions import CliExceptionPrecondition, cli_exception_no_recovery_verdict
-from ...application.ledger.source_jurisdiction import (
-    SourceJurisdictionOutcome,
-)
-from ...application.ledger.source_jurisdiction import (
-    resolve_source_jurisdiction as resolve_source_jurisdiction_requirement,
-)
 from ...core.decimal.formatting import format_decimal
 from ...core.errors.hierarchy import CadrumoError
 from ...core.i18n.render import tr
@@ -31,8 +24,6 @@ from ...core.unit_proportion import is_unit_proportion
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ...domain.categories.spending_category_catalogue import require_spending_category, spending_category_tokens
-from ...domain.contribuyente.renta_codes import FiscalResidency
-from ...domain.deadlines.models import IrpfSpecialRegime
 from ...domain.invoices.errors import InvoiceValidationError
 from ...domain.transactions.errors import TransactionValidationError
 from .common import attach_cli_policy_verdict, bad
@@ -158,51 +149,6 @@ def validate_category_id(
                 example=example,
             ),
         ) from exc
-
-
-#: How this command words each condition that obliges the operator to state a
-#: source jurisdiction. The rule lives in the application layer; only the
-#: sentence is CLI-owned.
-SOURCE_JURISDICTION_REFUSAL_LOCALE_KEYS: Final[dict[SourceJurisdictionOutcome, str]] = {
-    SourceJurisdictionOutcome.REQUIRED_NON_RESIDENT_IRNR: "cli.ledger.add.source_jurisdiction_required_irnr",
-    SourceJurisdictionOutcome.REQUIRED_IMPATRIADO: "cli.ledger.add.source_jurisdiction_required_beckham",
-}
-
-
-def resolve_source_jurisdiction(
-    operator_value: str | None,
-    *,
-    fiscal_residency: FiscalResidency | None,
-    irpf_special_regime: IrpfSpecialRegime | None,
-) -> str | None:
-    """Word the application's source-jurisdiction decision for this command.
-
-    Which conditions oblige a statement, and when Spain may be defaulted, is
-    tax law about the taxpayer and is decided by
-    :func:`~application.ledger.source_jurisdiction.resolve_source_jurisdiction`.
-    What is left here is the part that is genuinely a property of this surface:
-    the two refusals an operator can act on, and returning the value in the
-    shape ``--source-jurisdiction`` is stamped from.
-
-    ``None`` is returned unchanged and is not a refusal: it is the unresolved
-    state the impatriado aggregation segregates rather than admitting, on the
-    invariant that an unresolved jurisdiction is never coerced to ``ES``.
-    """
-    resolution = resolve_source_jurisdiction_requirement(
-        operator_value,
-        fiscal_residency=fiscal_residency,
-        irpf_special_regime=irpf_special_regime,
-    )
-    refusal_key = SOURCE_JURISDICTION_REFUSAL_LOCALE_KEYS.get(resolution.outcome)
-    if refusal_key is not None:
-        raise bad(tr(refusal_key))
-    # Anything still demanding a statement has no sentence here, and the
-    # default for an unworded obligation is to refuse rather than to stamp:
-    # falling through would persist a jurisdiction the taxpayer's conditions
-    # said had to be stated, and the stamp outlives the profile.
-    if resolution.requires_operator_statement:
-        raise bad(tr("cli.ledger.add.source_jurisdiction_required_irnr"))
-    return resolution.jurisdiction
 
 
 def ledger_validation_bad(error: ValidationError) -> typer.BadParameter:

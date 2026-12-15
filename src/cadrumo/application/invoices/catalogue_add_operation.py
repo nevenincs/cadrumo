@@ -75,6 +75,7 @@ from .catalogue_creation_ports import (
 )
 from .catalogue_read_projection import CatalogueInvoiceSnapshot, InvoiceDocumentIndex
 from .simplificada_advisory import SimplificadaTaxIdAdvisory, resolve_simplificada_tax_id_advisory
+from .source_observations import iva_category_for_operation_type
 
 _DUPLICATE_INVOICE_TRANSLATION = "application.invoices.creation.errors.duplicate_invoice"
 
@@ -252,6 +253,29 @@ def _resolve_invoice_add_category_catalogue(
     )
 
 
+def _stated_or_derived_category_input(
+    payload: InvoiceAddRequest,
+    *,
+    authority_operation: PinnedAuthorityOperation,
+) -> str | None:
+    """Return the category the operator stated, else the one a stated 349 clave declares.
+
+    A stated category wins: the derivation only keeps an intracomunitaria from
+    being left ungrounded when the operator states the clave alone.
+    """
+    if payload.iva_category is not None:
+        return payload.iva_category
+    if payload.operation_type is None:
+        return None
+    with validating_governed_facts(authority_operation):
+        derived = iva_category_for_operation_type(
+            payload.operation_type,
+            effective_date=payload.operation_date or payload.issued_at,
+            authority=authority_operation,
+        )
+    return None if derived is None else str(derived)
+
+
 def _invoice_add_category(
     category_input: str | None,
     category_catalogue: IvaCategoryCatalogue | None,
@@ -382,6 +406,7 @@ def build_invoice_from_add_request(
     This is the whole of acceptance short of the commit, and it touches no repository.
     """
     effective_date = payload.operation_date or payload.issued_at
+    category_input = _stated_or_derived_category_input(payload, authority_operation=authority_operation)
     with validating_governed_facts(authority_operation):
         # Resolve required vocabularies before validating request membership so
         # corrupt authority remains a registry failure, not input validation.
@@ -392,12 +417,12 @@ def build_invoice_from_add_request(
             authority_operation=authority_operation,
         )
         category_catalogue = _resolve_invoice_add_category_catalogue(
-            payload.iva_category,
+            category_input,
             effective_date=effective_date,
             authority_operation=authority_operation,
         )
         class_catalogue = _resolve_invoice_add_class_catalogue(payload.invoice_class)
-        iva_category = _invoice_add_category(payload.iva_category, category_catalogue)
+        iva_category = _invoice_add_category(category_input, category_catalogue)
         invoice_class = _invoice_add_class(payload.invoice_class, class_catalogue)
         lines = _invoice_add_lines(
             payload.lines,
@@ -459,7 +484,8 @@ def prepare_invoice_add(
     authority_operation: PinnedAuthorityOperation,
 ) -> tuple[CatalogueCreationPorts, Invoice, bool]:
     """Build the invoice, ports and advisory flag for an invoice add request."""
-    if payload.iva_category is None:
+    category_input = _stated_or_derived_category_input(payload, authority_operation=authority_operation)
+    if category_input is None:
         # No line fact places the operation in a territory or regime, and an
         # invoice without a category is counted under none, so the add asks for it.
         raise InvoiceValidationError(
@@ -477,7 +503,7 @@ def prepare_invoice_add(
             with validating_governed_facts(authority_operation):
                 require_stated_iva_rate(
                     iva_rate=None if payload.iva_rate is None else Decimal(payload.iva_rate.decimal),
-                    iva_category=payload.iva_category,
+                    iva_category=category_input,
                     on_date=payload.operation_date or payload.issued_at,
                     operation=authority_operation,
                 )
