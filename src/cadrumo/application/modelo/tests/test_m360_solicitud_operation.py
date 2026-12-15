@@ -19,6 +19,8 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction, Availabilit
 from ....core.filing_year import FOUR_DIGIT_YEAR_FIRST, FOUR_DIGIT_YEAR_LAST
 from ....core.operations import OperationFrontendProjection, profile_operation_subject
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.form_codes import resolve_form_codes
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.transactions.own_accounts import (
     OwnAccountHolding,
@@ -142,10 +144,14 @@ def test_the_public_request_parses_and_composes_without_an_authority_scope() -> 
     assert Context().run(unscoped).model_dump_json() == encoded
 
 
-def test_a_solicitante_solicitud_references_its_own_account_and_lists_masked() -> None:
+def test_a_solicitante_solicitud_references_its_own_account_and_lists_masked(
+    operation: PinnedAuthorityOperation,
+) -> None:
     solicitudes = _Solicitudes()
 
-    declared = apply_solicitud_request(_declare_own(), repository=solicitudes, own_accounts=_own_accounts())
+    declared = apply_solicitud_request(
+        _declare_own(), repository=solicitudes, own_accounts=_own_accounts(), authority=operation
+    )
 
     assert declared.changed is True
     entry = solicitudes.register.entry_for(solicitud_period(_YEAR))
@@ -162,14 +168,17 @@ def test_a_solicitante_solicitud_references_its_own_account_and_lists_masked() -
         Modelo360SolicitudRequest(profile_id=_PROFILE, action="list"),
         repository=solicitudes,
         own_accounts=_own_accounts(),
+        authority=operation,
     )
     assert listed.solicitudes == declared.solicitudes
     assert listed.changed is False
-    again = apply_solicitud_request(_declare_own(), repository=solicitudes, own_accounts=_own_accounts())
+    again = apply_solicitud_request(
+        _declare_own(), repository=solicitudes, own_accounts=_own_accounts(), authority=operation
+    )
     assert again.changed is False
 
 
-def test_a_representante_account_is_embedded_and_shown_only_by_its_mask() -> None:
+def test_a_representante_account_is_embedded_and_shown_only_by_its_mask(operation: PinnedAuthorityOperation) -> None:
     solicitudes = _Solicitudes()
     request = Modelo360SolicitudRequest(
         profile_id=_PROFILE,
@@ -179,7 +188,7 @@ def test_a_representante_account_is_embedded_and_shown_only_by_its_mask() -> Non
         representante_account=Modelo360RepresentanteAccountInput(iban=_DE_IBAN, swift_bic="COBADEFFXXX"),
     )
 
-    result = apply_solicitud_request(request, repository=solicitudes, own_accounts=_own_accounts())
+    result = apply_solicitud_request(request, repository=solicitudes, own_accounts=_own_accounts(), authority=operation)
 
     (row,) = result.solicitudes
     assert (row.account_kind, row.masked_iban, row.has_representante) == ("representante", "DE ···· 3000", True)
@@ -196,7 +205,9 @@ def test_a_representante_account_is_embedded_and_shown_only_by_its_mask() -> Non
         ("cuenta", "titular_en_calidad_de", "unknown-holder"),
     ],
 )
-def test_public_input_is_validated_as_governed_facts_before_writing(section: str, field: str, value: str) -> None:
+def test_public_input_is_validated_as_governed_facts_before_writing(
+    section: str, field: str, value: str, operation: PinnedAuthorityOperation
+) -> None:
     request = _declare_own()
     document = request.model_dump()
     document["facts"][section][field] = value
@@ -204,11 +215,36 @@ def test_public_input_is_validated_as_governed_facts_before_writing(section: str
     solicitudes = _Solicitudes()
 
     with pytest.raises(Modelo360SolicitudRefusedError) as refused:
-        apply_solicitud_request(entered, repository=solicitudes, own_accounts=_own_accounts())
+        apply_solicitud_request(entered, repository=solicitudes, own_accounts=_own_accounts(), authority=operation)
 
     assert refused.value.translated_message == "errors.refused.refused_modelo_360_solicitud"
     assert value not in str(refused.value)
     assert solicitudes.register == Modelo360SolicitudRegister()
+
+
+def test_facts_wider_than_the_pinned_form_declares_are_refused_before_writing(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """The plain request admits the email; the entry is refused only against the pinned form's width."""
+    limit = resolve_form_codes("form-row-codes", authority=operation).integer("m360.email_max")
+    domain = "@example.test"
+    document = _declare_own().model_dump()
+    document["facts"]["solicitante"]["email"] = "x" * (limit - len(domain) + 1) + domain
+    entered = Modelo360SolicitudRequest.model_validate(document)
+    solicitudes = _Solicitudes()
+
+    with pytest.raises(Modelo360SolicitudRefusedError) as refused:
+        apply_solicitud_request(entered, repository=solicitudes, own_accounts=_own_accounts(), authority=operation)
+
+    assert refused.value.translated_message == "errors.refused.refused_modelo_360_solicitud"
+    assert solicitudes.register == Modelo360SolicitudRegister()
+
+    document["facts"]["solicitante"]["email"] = "x" * (limit - len(domain)) + domain
+    fitting = Modelo360SolicitudRequest.model_validate(document)
+    declared = apply_solicitud_request(
+        fitting, repository=solicitudes, own_accounts=_own_accounts(), authority=operation
+    )
+    assert declared.changed is True
 
 
 @pytest.mark.parametrize(
@@ -220,18 +256,20 @@ def test_public_input_is_validated_as_governed_facts_before_writing(section: str
     ],
 )
 def test_a_solicitante_account_must_be_open_registered_and_carry_its_bic(
-    own_accounts: Callable[[], OwnAccountRegister], reason: str
+    own_accounts: Callable[[], OwnAccountRegister], reason: str, operation: PinnedAuthorityOperation
 ) -> None:
     solicitudes = _Solicitudes()
 
     with pytest.raises(Modelo360SolicitudRefusedError) as raised:
-        apply_solicitud_request(_declare_own(), repository=solicitudes, own_accounts=own_accounts)
+        apply_solicitud_request(_declare_own(), repository=solicitudes, own_accounts=own_accounts, authority=operation)
 
     assert raised.value.translated_message == f"errors.refused.refused_modelo_360_solicitud_{reason}"
     assert solicitudes.register == Modelo360SolicitudRegister()
 
 
-def test_facts_that_name_the_other_holder_and_an_invalid_account_are_refused() -> None:
+def test_facts_that_name_the_other_holder_and_an_invalid_account_are_refused(
+    operation: PinnedAuthorityOperation,
+) -> None:
     solicitudes = _Solicitudes()
     mismatched = Modelo360SolicitudRequest(
         profile_id=_PROFILE,
@@ -241,7 +279,7 @@ def test_facts_that_name_the_other_holder_and_an_invalid_account_are_refused() -
         own_account_id="acc-01",
     )
     with pytest.raises(Modelo360SolicitudRefusedError) as holder:
-        apply_solicitud_request(mismatched, repository=solicitudes, own_accounts=_own_accounts())
+        apply_solicitud_request(mismatched, repository=solicitudes, own_accounts=_own_accounts(), authority=operation)
     assert holder.value.translated_message == "errors.refused.refused_modelo_360_solicitud_holder_mismatch"
 
     broken = Modelo360SolicitudRequest(
@@ -252,20 +290,23 @@ def test_facts_that_name_the_other_holder_and_an_invalid_account_are_refused() -
         representante_account=Modelo360RepresentanteAccountInput(iban=_DE_IBAN[:-1] + "1", swift_bic="COBADEFFXXX"),
     )
     with pytest.raises(Modelo360SolicitudRefusedError) as invalid:
-        apply_solicitud_request(broken, repository=solicitudes, own_accounts=_own_accounts())
+        apply_solicitud_request(broken, repository=solicitudes, own_accounts=_own_accounts(), authority=operation)
     assert invalid.value.translated_message == "errors.refused.refused_modelo_360_solicitud_account_invalid"
     assert solicitudes.register == Modelo360SolicitudRegister()
 
 
-def test_removal_drops_only_its_year_and_refuses_an_undeclared_one() -> None:
+def test_removal_drops_only_its_year_and_refuses_an_undeclared_one(operation: PinnedAuthorityOperation) -> None:
     solicitudes = _Solicitudes()
     for year in (_YEAR - 1, _YEAR):
-        apply_solicitud_request(_declare_own(year), repository=solicitudes, own_accounts=_own_accounts())
+        apply_solicitud_request(
+            _declare_own(year), repository=solicitudes, own_accounts=_own_accounts(), authority=operation
+        )
 
     removed = apply_solicitud_request(
         Modelo360SolicitudRequest(profile_id=_PROFILE, action="remove", filing_year=_YEAR - 1),
         repository=solicitudes,
         own_accounts=_own_accounts(),
+        authority=operation,
     )
 
     assert removed.changed is True
@@ -275,6 +316,7 @@ def test_removal_drops_only_its_year_and_refuses_an_undeclared_one() -> None:
             Modelo360SolicitudRequest(profile_id=_PROFILE, action="remove", filing_year=_YEAR - 1),
             repository=solicitudes,
             own_accounts=_own_accounts(),
+            authority=operation,
         )
     assert raised.value.translated_message == "errors.refused.refused_modelo_360_solicitud_undeclared"
 

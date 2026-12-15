@@ -25,11 +25,13 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.async_cleanup import await_cancellation_complete
 from ...core.country_code import CountryCodeAlpha2
-from ...core.errors.hierarchy import InternalInvariantError
+from ...core.errors.hierarchy import CoreValidationError, InternalInvariantError
 from ...core.filing_year import FilingYear
 from ...core.iban import mask_iban
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.period import Period
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.deadlines.models import RefundAccount
 from ...domain.modelos.errors import ModeloError
 from ...domain.transactions.own_accounts import OwnAccountId, OwnAccountRegister
@@ -273,8 +275,13 @@ def apply_solicitud_request(
     *,
     repository: Modelo360SolicitudRepositoryProtocol,
     own_accounts: Callable[[], OwnAccountRegister],
+    authority: GovernedFactSource,
 ) -> Modelo360SolicitudResult:
-    """Read, declare or remove a solicitud and project the masked register."""
+    """Read, declare or remove a solicitud and project the masked register.
+
+    A declared entry is validated, with every nested fact, against ``authority``
+    before it is written, so a width or code the pinned form refuses never reaches the register.
+    """
     before = repository.load()
     if payload.action in _READ_ACTIONS:
         return _result(payload, before, changed=False)
@@ -303,6 +310,13 @@ def apply_solicitud_request(
             DeclarationRefusalCause.SOLICITUD_HOLDER,
             translated_message="errors.refused.refused_modelo_360_solicitud_holder_mismatch",
         ) from None
+    try:
+        entry = validate_governed_model(entry, authority=authority)
+    except (CoreValidationError, ValueError):
+        # The refusal names the door, never the refused value.
+        raise _refusal(
+            DeclarationRefusalCause.SOLICITUD_FACTS, translated_message="errors.refused.refused_modelo_360_solicitud"
+        ) from None
     after = repository.declare(entry)
     return _result(payload, after, changed=after != before)
 
@@ -323,6 +337,7 @@ async def _publish_solicitud_action(
             payload,
             repository=repository_factory(bucket_id=bucket_id),
             own_accounts=lambda: own_account_repository_factory(bucket_id=bucket_id).load(),
+            authority=context.authority_operation,
         )
 
     return await publish_fenced_result(

@@ -14,6 +14,7 @@ from uuid import uuid4
 import pytest
 
 from ....core.operator_action_enums import NoRecoveryOutcome
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import newest_authored_edition
 from ....domain.calculations.registry.tests.published_authority import PublishedGovernedFactSource
 from ....domain.modelos.dt12_reduccion import compute_dt12_reduccion_plan_pensiones
@@ -126,11 +127,16 @@ class _RemovalRepository:
         return pytest.fail("a refused removal removes nothing")
 
 
-def test_removing_an_undeclared_solicitud_is_the_operators_decision() -> None:
+def test_removing_an_undeclared_solicitud_is_the_operators_decision(operation: PinnedAuthorityOperation) -> None:
     request = Modelo360SolicitudRequest(profile_id=uuid4(), action="remove", filing_year=newest_authored_edition("360"))
 
     with pytest.raises(Modelo360SolicitudRefusedError) as raised:
-        apply_solicitud_request(request, repository=_RemovalRepository(), own_accounts=lambda: pytest.fail("unread"))
+        apply_solicitud_request(
+            request,
+            repository=_RemovalRepository(),
+            own_accounts=lambda: pytest.fail("unread"),
+            authority=operation,
+        )
 
     assert _outcome(_verdict(raised.value)) is NoRecoveryOutcome.OPERATOR_DECISION
 
