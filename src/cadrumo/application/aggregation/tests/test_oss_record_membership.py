@@ -14,7 +14,7 @@ from ....domain.calculations.registry.manual_input_selector import ManualInputPr
 from ....domain.calculations.registry.schema import ModeloRevision
 from ....domain.calculations.registry.tests.published_authority import published_revision
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus, operation_performed_role
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria, operation_performed_role
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.classification import TransactionKind
 from ....domain.iva.oss import OssIossRegime
@@ -98,6 +98,7 @@ def _invoice(
                 ),
             ),
             "payment_status": PaymentStatus.PAID,
+            "invoice_class": invoice_class_ordinaria(authority=authority),
             "oss_ioss_regime": OssIossRegime(regime),
             "oss_transaction_kind": TransactionKind(transaction_kind),
         }

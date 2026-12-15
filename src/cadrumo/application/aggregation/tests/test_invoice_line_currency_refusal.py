@@ -33,7 +33,7 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.currency.models import EurRateLookup, EurRateLookupStatus
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.classification import TransactionKind
 from ....domain.iva.oss import OssIossRegime
@@ -114,6 +114,7 @@ def _unconverted_gbp_invoice(*, line_count: int = 1) -> Invoice:
             "currency": "GBP",
             "lines": lines,
             "payment_status": PaymentStatus.PAID,
+            "invoice_class": invoice_class_ordinaria(authority=_pinned_operation()),
         },
     )
 
@@ -158,6 +159,7 @@ def test_modelo_bindings_does_not_refuse_a_converted_invoice() -> None:
             "currency": "EUR",
             "lines": (line,),
             "payment_status": PaymentStatus.PAID,
+            "invoice_class": invoice_class_ordinaria(authority=_pinned_operation()),
         },
     )
     observations = screened_invoice_line_observations(
@@ -193,6 +195,7 @@ def _unconverted_pln_oss_line() -> tuple[Invoice, InvoiceLine]:
             "currency": "PLN",
             "lines": (line,),
             "payment_status": PaymentStatus.PAID,
+            "invoice_class": invoice_class_ordinaria(authority=_pinned_operation()),
             "oss_ioss_regime": OssIossRegime("union_scheme"),
             "oss_transaction_kind": TransactionKind("oss_union_services"),
         },
@@ -243,6 +246,7 @@ def test_oss_ioss_does_not_refuse_a_converted_invoice() -> None:
             "currency": "PLN",
             "lines": (line,),
             "payment_status": PaymentStatus.PAID,
+            "invoice_class": invoice_class_ordinaria(authority=_pinned_operation()),
             "oss_ioss_regime": OssIossRegime("union_scheme"),
             "oss_transaction_kind": TransactionKind("oss_union_services"),
         },
@@ -289,6 +293,7 @@ def test_oss_ioss_refuses_on_an_unclassifiable_rate_kind() -> None:
             "currency": "EUR",
             "lines": (line,),
             "payment_status": PaymentStatus.PAID,
+            "invoice_class": invoice_class_ordinaria(authority=_pinned_operation()),
             "oss_ioss_regime": OssIossRegime("union_scheme"),
             "oss_transaction_kind": TransactionKind("oss_union_services"),
         },
@@ -331,6 +336,7 @@ def test_oss_ioss_does_not_refuse_an_invoice_never_tagged_as_oss() -> None:
             "currency": "EUR",
             "lines": (line,),
             "payment_status": PaymentStatus.PAID,
+            "invoice_class": invoice_class_ordinaria(authority=_pinned_operation()),
         },
     )
     candidate = candidate_for_invoice_line(

@@ -43,7 +43,13 @@ from ....domain.calculations.registry.manual_input_selector import ManualInputPr
 from ....domain.calculations.registry.schema import ModeloRevision
 from ....domain.invoices import enums as invoice_enums
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus, operation_performed_role, resolve_iva_rate_slot
+from ....domain.invoices.enums import (
+    IvaRate,
+    PaymentStatus,
+    invoice_class_ordinaria,
+    operation_performed_role,
+    resolve_iva_rate_slot,
+)
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.classification import TransactionKind
 from ....domain.iva.errors import IvaRateNotFoundError
@@ -174,6 +180,7 @@ def _historical_two_percent_oss_invoice(
             "currency": "EUR",
             "lines": (line,),
             "payment_status": PaymentStatus.PAID,
+            "invoice_class": invoice_class_ordinaria(authority=authority),
             "oss_ioss_regime": OssIossRegime("union_scheme"),
             "oss_transaction_kind": TransactionKind("oss_union_goods_distance_sale"),
         },

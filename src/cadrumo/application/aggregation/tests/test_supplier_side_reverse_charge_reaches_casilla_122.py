@@ -32,7 +32,7 @@ import pytest
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
-from cadrumo.domain.invoices.enums import resolve_iva_rate_token
+from cadrumo.domain.invoices.enums import invoice_class_ordinaria, resolve_iva_rate_token
 from cadrumo.domain.iva.components import IvaComponentPresence, IvaKindApplicability
 from cadrumo.domain.iva.schema import IvaCategory
 
@@ -111,6 +111,7 @@ def _invoice(*, category: IvaCategory, kind: InvoiceKind, authority: GovernedFac
             "grand_total": format(_BASE, "f"),
             "currency": "EUR",
             "payment_status": "PENDING",
+            "invoice_class": invoice_class_ordinaria(authority=authority),
             "iva_category": category.value,
             "lines": [
                 {

@@ -25,7 +25,7 @@ from cadrumo.domain.invoices.enums import resolve_iva_rate_token
 from ....core.aggregation import InvoiceDevengoRank
 from ....core.period import Period
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
-from ....domain.invoices.enums import PaymentStatus
+from ....domain.invoices.enums import PaymentStatus, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
 from ..invoice_devengo import (
@@ -70,6 +70,7 @@ def _invoice(authority: GovernedFactSource, **overrides: Any) -> Invoice:
         "currency": "EUR",
         "lines": (_line(authority=authority),),
         "payment_status": PaymentStatus.PAID,
+        "invoice_class": invoice_class_ordinaria(authority=authority),
     }
     payload.update(overrides)
     return Invoice(**payload)  # type: ignore[arg-type]
