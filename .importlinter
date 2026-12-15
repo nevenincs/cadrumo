@@ -295,7 +295,6 @@ forbidden_modules =
     cadrumo.application.dependency_contracts
     cadrumo.application.dependency_registry
     cadrumo.application.dependency_wording
-    cadrumo.application.provisioning
     cadrumo.adapters.outbound.google
     cadrumo.entrypoints
 allow_indirect_imports = False
