@@ -134,7 +134,7 @@ def _year_rows(year: int) -> tuple[Transaction, ...]:
 @pytest.mark.parametrize("year", _ENVELOPE_YEARS)
 def test_a_regularisation_lands_where_the_years_edition_places_it(year: int) -> None:
     year_end = date(year, 12, 31)
-    routes = renta_first_slice_regularization_routing(effective_date=year_end)
+    routes = renta_first_slice_regularization_routing(effective_date=year_end, authority=_pinned_operation())
     result = _annual(_year_rows(year), year)
 
     if not routes:
@@ -159,7 +159,7 @@ def test_the_envelope_holds_a_year_of_every_kind_of_route() -> None:
     kinds: set[str] = set()
     for year in _ENVELOPE_YEARS:
         year_end = date(year, 12, 31)
-        routes = renta_first_slice_regularization_routing(effective_date=year_end)
+        routes = renta_first_slice_regularization_routing(effective_date=year_end, authority=_pinned_operation())
         if not routes:
             kinds.add("refused")
         elif (
@@ -192,7 +192,7 @@ def test_a_refund_above_the_years_cuotas_is_a_further_yield_in_its_editions_box(
     year: int, refunds: tuple[Decimal, ...], lowered: Decimal, yielded: Decimal
 ) -> None:
     year_end = date(year, 12, 31)
-    routes = renta_first_slice_regularization_routing(effective_date=year_end)
+    routes = renta_first_slice_regularization_routing(effective_date=year_end, authority=_pinned_operation())
     rows = tuple(_refund(f"reta-reg-exceso-{year}-{n}", year, amount, 6 + n) for n, amount in enumerate(refunds))
 
     result = _annual((*_ordinary(year), *rows), year)

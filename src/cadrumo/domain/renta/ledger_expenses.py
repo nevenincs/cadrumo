@@ -429,7 +429,7 @@ def renta_first_slice_expense_routing(
 def renta_first_slice_regularization_routing(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Mapping[tuple[SpendingCategory, RegularizationFlow], CasillaId]:
     """Resolve where the edition selected at ``effective_date`` places a regularisation paid or refunded.
 
@@ -437,7 +437,6 @@ def renta_first_slice_regularization_routing(
         The governed mapping from (category, flow) to the Modelo 100 box; empty
         when the edition declares no regularisation route.
     """
-    selected = require_governed_fact_authority(authority, subject="first-slice routing")
     try:
         return resolve_first_slice_regularization_routing(
             category_type=SpendingCategory,
@@ -446,7 +445,7 @@ def renta_first_slice_regularization_routing(
             model_code=Modelo("100").value,
             fact_id="modelo-100-first-slice-expense-routing-mapping",
             effective_date=effective_date,
-            authority=selected,
+            authority=authority,
         )
     except (AuthorityComponentCodecError, TypeError, ValueError) as exc:
         raise RentaValidationError(
