@@ -182,27 +182,32 @@ def test_a_matching_simplified_scope_is_accepted() -> None:
 
 
 def _snapshot_error(
-    modelo: str, model_profile: GeneralFilingProfileFacts | Modelo111ProfileFacts
+    modelo: str,
+    model_profile: GeneralFilingProfileFacts | Modelo111ProfileFacts,
+    operation: PinnedAuthorityOperation,
 ) -> FilingProducerSnapshotError:
+    snapshot = build_filing_producer_snapshot(
+        modelo=Modelo(modelo),
+        taxpayer_tax_id=TAXPAYER_TAX_ID,
+        taxpayer_identity=taxpayer_identity(),
+        presenter=producer_snapshot_presenter(),
+        model_profile=model_profile,
+        elections=elections(ResultDisposition.INGRESO),
+        amendment_evidence=None,
+        refund_account=None,
+        charge_account=None,
+        m303_filing_facts=None,
+    )
     with pytest.raises(FilingProducerSnapshotError) as raised:
-        build_filing_producer_snapshot(
-            modelo=Modelo(modelo),
-            taxpayer_tax_id=TAXPAYER_TAX_ID,
-            taxpayer_identity=taxpayer_identity(),
-            presenter=producer_snapshot_presenter(),
-            model_profile=model_profile,
-            elections=elections(ResultDisposition.INGRESO),
-            amendment_evidence=None,
-            refund_account=None,
-            charge_account=None,
-            m303_filing_facts=None,
-        )
+        snapshot.validate_governed_facts(operation)
     return raised.value
 
 
 @pytest.mark.usefixtures("operation")
-def test_an_undeclared_colegio_concertado_reaches_the_operator_with_the_profile_door() -> None:
-    cause = _snapshot_error("111", Modelo111ProfileFacts(colegio_concertado=None))
+def test_an_undeclared_colegio_concertado_reaches_the_operator_with_the_profile_door(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    cause = _snapshot_error("111", Modelo111ProfileFacts(colegio_concertado=None), operation)
     refusal = _producer_facts_refusal(_command(), cause)
     assert isinstance(refusal, ModeloProfileReadinessError)
     assert refusal.context is not None
@@ -219,8 +224,10 @@ def test_an_undeclared_colegio_concertado_reaches_the_operator_with_the_profile_
 
 
 @pytest.mark.usefixtures("operation")
-def test_a_snapshot_design_fault_reaches_the_operator_as_the_terminal_integrity_refusal() -> None:
-    cause = _snapshot_error("222", GeneralFilingProfileFacts())
+def test_a_snapshot_design_fault_reaches_the_operator_as_the_terminal_integrity_refusal(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    cause = _snapshot_error("222", GeneralFilingProfileFacts(), operation)
     refusal = _producer_facts_refusal(_command(), cause)
     assert isinstance(refusal, ModeloExportDesignIntegrityError)
     assert refusal.context == {"cause": "snapshot_inconsistent", "calculation_revision_id": _REVISION_ID}
