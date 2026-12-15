@@ -265,7 +265,7 @@ _TABLE = (
         "recargo-on-exempt",
         {"recargo_amount": public_decimal("1"), **_lines(preview_line(iva_rate="EXEMPT"))},
         "would_refuse",
-        FigureFindingCode.NONNUMERIC_RECARGO_NOT_ZERO,
+        FigureFindingCode.RECARGO_ABOVE_IVA_TOTAL,
     ),
     # 100.00 x 0.15 = 15.00, outside the total.
     _Case(
@@ -606,6 +606,16 @@ def test_every_verdict_is_the_builders_own(case: _Case, operation: PinnedAuthori
         _accepted_by_the_builder(draft, answer, operation, _Answering(case.rates))
     if case.rule is not None:
         assert case.rule in _rule_codes(answer)
+
+
+def test_an_exempt_recargo_still_names_its_specific_cause_among_the_findings(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    case = next(case for case in _TABLE if case.name == "recargo-on-exempt")
+    answer = _preview(preview_draft(**case.draft), operation=operation, rate_provider=_Answering(case.rates))
+
+    assert answer.refusal_code == FigureFindingCode.RECARGO_ABOVE_IVA_TOTAL
+    assert FigureFindingCode.NONNUMERIC_RECARGO_NOT_ZERO in {finding.code for finding in answer.findings}
 
 
 @pytest.mark.parametrize("case", _RULE_TABLE, ids=lambda case: case.name)
