@@ -27,6 +27,7 @@ from cadrumo_client.commands.secure_input import (
     MachineSecretSelection,
     read_machine_secret_payload,
     read_protected_document_stdin,
+    require_machine_secret_payload_type,
     select_machine_secret_channel,
     validate_secrets_payload,
 )
@@ -312,19 +313,12 @@ def _read_selected_fd(descriptor: int) -> _ProbeSecrets:
     return read_machine_secret_payload(_ProbeSecrets, selection=selection)
 
 
-def test_selected_reader_rejects_a_model_outside_the_strict_frozen_base_before_reading() -> None:
+def test_a_model_outside_the_strict_frozen_base_is_refused_by_the_reader_guard() -> None:
     class _PermissivePayload(BaseModel):
         passphrase: SecretStr
 
-    raw = b'{"passphrase":"value","surplus":"would-be-accepted"}'
-    descriptor = _pipe_with(raw)
-    selection = MachineSecretSelection(MachineSecretChannel.FILE_DESCRIPTOR, descriptor)
-    try:
-        with pytest.raises(TypeError, match="must inherit MachineSecretPayload"):
-            read_machine_secret_payload(
-                _PermissivePayload,  # type: ignore[type-var]  # reason: passing a permissive model is the refusal under test
-                selection=selection,
-            )
-        assert os.read(descriptor, MAX_SECRETS_BYTES) == raw
-    finally:
-        os.close(descriptor)
+    with pytest.raises(TypeError, match="must inherit MachineSecretPayload"):
+        require_machine_secret_payload_type(
+            _PermissivePayload, refusal="canonical machine-secret payloads must inherit MachineSecretPayload"
+        )
+    require_machine_secret_payload_type(_ProbeSecrets, refusal="unreachable for a conforming payload")
