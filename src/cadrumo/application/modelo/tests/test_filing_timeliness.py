@@ -59,11 +59,11 @@ class _Target:
     effective_closes_on: date
 
 
-def _scan_profile() -> TaxpayerProfile:
+def _scan_profile(operation: PinnedAuthorityOperation) -> TaxpayerProfile:
     return TaxpayerProfile.model_validate(
         {
             "tax_id": "X0001500M",
-            "entity_type": require_entity_type("natural_person"),
+            "entity_type": require_entity_type("natural_person", authority=operation),
             "irpf_income_categories": frozenset({require_irpf_income_category("actividad_economica")}),
             "iva_regime": IVARegime("GENERAL"),
             "has_employees": True,
@@ -85,7 +85,7 @@ def _target(scanned: ScannedObligation) -> _Target:
 @pytest.fixture(name="shifted_target")
 def _shifted_target(operation: PinnedAuthorityOperation) -> _Target:
     """A window whose close moves to the next business day."""
-    return _target(obligation_with_a_shifted_close(_scan_profile(), operation=operation))
+    return _target(obligation_with_a_shifted_close(_scan_profile(operation), operation=operation))
 
 
 @pytest.fixture(name="unshifted_target")
@@ -95,7 +95,7 @@ def _unshifted_target(operation: PinnedAuthorityOperation) -> _Target:
     envelope = published_supported_filing_years()
     assert envelope is not None
     for filing_year in envelope.years:
-        schedule = engine.compute(_scan_profile(), filing_year, today=date(filing_year, 1, 1))
+        schedule = engine.compute(_scan_profile(operation), filing_year, today=date(filing_year, 1, 1))
         for row in schedule.obligations:
             if (
                 row.adjusted_closes_on == row.closes_on

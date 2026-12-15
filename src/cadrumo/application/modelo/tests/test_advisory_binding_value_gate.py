@@ -310,7 +310,7 @@ def test_a_declared_credit_is_calculated_shown_and_refused_at_check_export_and_r
     operation: PinnedAuthorityOperation,
 ) -> None:
     snapshot = _snapshot(operation)
-    resolution = _resolve(snapshot, *declared_pair())
+    resolution = _resolve(snapshot, *declared_pair(authority=operation))
 
     assert resolution.binding_values[_CAPPED_BINDING] == _DECLARED_CREDIT
     emitted, persisted = _calculated(operation, resolution)
@@ -460,7 +460,7 @@ def test_a_filed_revision_carrying_a_blocking_note_is_still_refused_at_export(
 ) -> None:
     """The filed state exempts the revision from the screen only: the note it was persisted with still refuses."""
     snapshot = _snapshot(operation)
-    _, persisted = _calculated(operation, _resolve(snapshot, *declared_pair()))
+    _, persisted = _calculated(operation, _resolve(snapshot, *declared_pair(authority=operation)))
     assert [issue.reason for issue in persisted if issue.reason == _REASON] == [_REASON]
     unit = _work_unit(snapshot)
 

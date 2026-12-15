@@ -18,6 +18,7 @@ import pytest
 from ....core.aggregation import BindingSourceKind
 from ....core.operator_action_enums import NoRecoveryOutcome
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope, revision_serving_period
 from ....domain.modelos.calculation_revision import (
@@ -149,7 +150,9 @@ def work_and_target(bucket_id: str, issues: tuple[CalculationSourceIssue, ...]) 
     return work, target
 
 
-def test_unrecordable_documents_are_separate_and_every_unclassified_issue_keeps_its_general_refusal() -> None:
+def test_unrecordable_documents_are_separate_and_every_unclassified_issue_keeps_its_general_refusal(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Repeated issue refs deduplicate; missing rows and unknown deductions remain blocked.
 
     An intra-EU acquisition's deduction is substantiated by the supplier's invoice
@@ -188,6 +191,7 @@ def test_unrecordable_documents_are_separate_and_every_unclassified_issue_keeps_
         rectification_evidence_recordable=False,
         findings=findings,
         failures_by_finding_id=failures,
+        operation=operation,
     )
     assert len(findings) == 3
     separate = {
@@ -219,7 +223,9 @@ def test_unrecordable_documents_are_separate_and_every_unclassified_issue_keeps_
     assert finding_action_locale_key(general) == "application.modelo.work_form.finding_action.correct_and_recalculate"
 
 
-def test_a_rectification_row_keeps_the_recoverable_finding_once_a_rectificativa_grounds_its_authority() -> None:
+def test_a_rectification_row_keeps_the_recoverable_finding_once_a_rectificativa_grounds_its_authority(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A recorded factura rectificativa is the writer of the authority fact 0085 asks for.
 
     The import stays terminal: no record this application writes establishes
@@ -245,6 +251,7 @@ def test_a_rectification_row_keeps_the_recoverable_finding_once_a_rectificativa_
         rectification_evidence_recordable=True,
         findings=findings,
         failures_by_finding_id=failures,
+        operation=operation,
     )
     terminal = {
         finding.message_facts["transaction_ids"]: finding

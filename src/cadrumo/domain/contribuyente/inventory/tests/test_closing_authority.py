@@ -8,10 +8,10 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from ....calculations.registry.governed_fact_scope import require_governed_fact_authority
+from ....calculations.registry.authority import PinnedAuthorityOperation
 from ....calculations.registry.tests.authored_editions import filing_year_envelope
 from ....filing_evidence import FilingEvidenceReference
-from ..anexo_d_records import resolve_inventory_authoritative_closing as _resolve_inventory_authoritative_closing
+from ..anexo_d_records import resolve_inventory_authoritative_closing
 from ..closing_authority_records import (
     InventoryClosingAuthorityDecision,
     InventoryClosingAuthorityRecord,
@@ -36,15 +36,6 @@ from ..records import InventoryLedger, InventoryLedgerDocument, ValuationMethod
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("operation")]
 
 EXERCISE = filing_year_envelope().horizon
-
-
-def resolve_inventory_authoritative_closing(*args: object, **kwargs: object) -> InventoryClosingResolution:
-    """Use the test's pinned operation when resolving a closing authority."""
-    return _resolve_inventory_authoritative_closing(
-        *args,
-        authority=require_governed_fact_authority(None, subject="inventory closing-authority test"),
-        **kwargs,
-    )
 
 
 def _ref(value: str) -> FilingEvidenceReference:
@@ -255,7 +246,7 @@ def test_prior_link_refuses_valid_source_or_value_substitution_with_stale_bindin
         )
 
 
-def test_physical_conflict_requires_decision_continuity_and_is_retained() -> None:
+def test_physical_conflict_requires_decision_continuity_and_is_retained(operation: PinnedAuthorityOperation) -> None:
     observation = _observation()
     decision = _decision(authority=InventoryClosingAuthority.PHYSICAL_OBSERVATION, observation=observation)
     resolution = resolve_inventory_authoritative_closing(
@@ -263,6 +254,7 @@ def test_physical_conflict_requires_decision_continuity_and_is_retained() -> Non
         decision=decision,
         physical_observation=observation,
         prior_closing_link=_continuity(),
+        authority=operation,
     )
 
     assert resolution.authoritative_value == Decimal("130.00")
@@ -280,10 +272,13 @@ def test_physical_conflict_requires_decision_continuity_and_is_retained() -> Non
             decision=decision,
             physical_observation=observation,
             prior_closing_link=None,
+            authority=operation,
         )
 
 
-def test_physical_resolution_refuses_same_id_substitution_coordinate_basis_and_opening_drift() -> None:
+def test_physical_resolution_refuses_same_id_substitution_coordinate_basis_and_opening_drift(
+    operation: PinnedAuthorityOperation,
+) -> None:
     observation = _observation()
     decision = _decision(authority=InventoryClosingAuthority.PHYSICAL_OBSERVATION, observation=observation)
     substituted = _observation(closing_value=Decimal("131.00"))
@@ -293,6 +288,7 @@ def test_physical_resolution_refuses_same_id_substitution_coordinate_basis_and_o
             decision=decision,
             physical_observation=substituted,
             prior_closing_link=_continuity(),
+            authority=operation,
         )
     with pytest.raises(InventoryValidationError, match="valuation basis"):
         resolve_inventory_authoritative_closing(
@@ -300,6 +296,7 @@ def test_physical_resolution_refuses_same_id_substitution_coordinate_basis_and_o
             decision=decision,
             physical_observation=observation,
             prior_closing_link=_continuity(),
+            authority=operation,
         )
     with pytest.raises(InventoryValidationError, match="coordinate and opening"):
         resolve_inventory_authoritative_closing(
@@ -310,6 +307,7 @@ def test_physical_resolution_refuses_same_id_substitution_coordinate_basis_and_o
                 prior_authoritative_closing_value=Decimal("90.00"),
                 current_opening_value=Decimal("90.00"),
             ),
+            authority=operation,
         )
 
 
@@ -319,6 +317,7 @@ def test_physical_resolution_refuses_same_id_substitution_coordinate_basis_and_o
 )
 def test_resolution_refuses_decision_that_predates_named_physical_observation(
     authority: InventoryClosingAuthority,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     observation = _observation()
     decision = _decision(
@@ -333,16 +332,20 @@ def test_resolution_refuses_decision_that_predates_named_physical_observation(
             decision=decision,
             physical_observation=observation,
             prior_closing_link=_continuity(),
+            authority=operation,
         )
 
 
-def test_movement_authority_retains_competing_physical_conflict_and_continuity() -> None:
+def test_movement_authority_retains_competing_physical_conflict_and_continuity(
+    operation: PinnedAuthorityOperation,
+) -> None:
     observation = _observation()
     resolution = resolve_inventory_authoritative_closing(
         _ledger(),
         decision=_decision(authority=InventoryClosingAuthority.MOVEMENT_DERIVED, observation=observation),
         physical_observation=observation,
         prior_closing_link=_continuity(),
+        authority=operation,
     )
 
     assert resolution.authoritative_value == Decimal("100.00")
@@ -355,6 +358,7 @@ def test_movement_authority_retains_competing_physical_conflict_and_continuity()
             decision=_decision(authority=InventoryClosingAuthority.MOVEMENT_DERIVED),
             physical_observation=None,
             prior_closing_link=None,
+            authority=operation,
         )
 
 
@@ -368,6 +372,7 @@ def test_movement_authority_retains_competing_physical_conflict_and_continuity()
 def test_supported_average_methods_keep_distinct_grounded_bases(
     method: ValuationMethod,
     basis: InventoryClosingValuationBasis,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     observation = _observation(valuation_basis=basis)
     resolution = resolve_inventory_authoritative_closing(
@@ -375,6 +380,7 @@ def test_supported_average_methods_keep_distinct_grounded_bases(
         decision=_decision(authority=InventoryClosingAuthority.PHYSICAL_OBSERVATION, observation=observation),
         physical_observation=observation,
         prior_closing_link=_continuity(),
+        authority=operation,
     )
     assert resolution.authority is InventoryClosingAuthority.PHYSICAL_OBSERVATION
 
@@ -400,7 +406,7 @@ def test_resolution_refuses_forged_missing_conflict_and_legacy_bare_closing_stoc
         )
 
 
-def test_ledger_owned_authority_record_serializes_rehydrates_and_resolves() -> None:
+def test_ledger_owned_authority_record_serializes_rehydrates_and_resolves(operation: PinnedAuthorityOperation) -> None:
     observation = _observation()
     decision = _decision(authority=InventoryClosingAuthority.PHYSICAL_OBSERVATION, observation=observation)
     record = InventoryClosingAuthorityRecord(
@@ -420,6 +426,7 @@ def test_ledger_owned_authority_record_serializes_rehydrates_and_resolves() -> N
         decision=rehydrated.closing_authority_record.decision,
         physical_observation=rehydrated.closing_authority_record.physical_observation,
         prior_closing_link=rehydrated.closing_authority_record.prior_closing_link,
+        authority=operation,
     ).authoritative_value == Decimal("130.00")
 
 

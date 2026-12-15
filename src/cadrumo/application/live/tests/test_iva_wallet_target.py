@@ -86,7 +86,7 @@ def test_the_target_is_the_whole_schedule_target_on_every_supported_year(
 def test_selecting_a_modelo_keeps_exactly_its_part_of_the_whole_schedule(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    modelo = form_for_role("iva.periodic")
+    modelo = form_for_role("iva.periodic", authority=authority_operation)
     engine = DeadlineEngine(authority=authority_operation)
     profile = _general_regime_filer()
     for year in sorted(authority_operation.supported_filing_years().years):

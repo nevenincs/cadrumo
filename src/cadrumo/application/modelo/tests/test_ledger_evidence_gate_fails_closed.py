@@ -23,6 +23,7 @@ from decimal import Decimal
 
 import pytest
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.modelos.ledger_filing_snapshot import LedgerEvidenceRow
 from ..ledger_evidence_gate import ledger_evidence_row_missing_deductible_iva_evidence
@@ -46,10 +47,12 @@ _DEDUCTIBLE_PURCHASE = {
 }
 
 
-def _gap(row: LedgerEvidenceRow, *, revision_claims_ledger_iva: bool = True) -> bool:
+def _gap(
+    row: LedgerEvidenceRow, *, revision_claims_ledger_iva: bool = True, operation: PinnedAuthorityOperation
+) -> bool:
     """Judge ``row`` as part of a revision that claims IVA unless told otherwise."""
     return ledger_evidence_row_missing_deductible_iva_evidence(
-        row, revision_claims_ledger_iva=revision_claims_ledger_iva
+        row, revision_claims_ledger_iva=revision_claims_ledger_iva, operation=operation
     )
 
 
@@ -58,9 +61,9 @@ def _row(**overrides: object) -> LedgerEvidenceRow:
     return LedgerEvidenceRow.model_validate({**_DEDUCTIBLE_PURCHASE, **overrides})
 
 
-def test_the_baseline_row_is_the_gap_the_gate_exists_to_catch() -> None:
+def test_the_baseline_row_is_the_gap_the_gate_exists_to_catch(operation: PinnedAuthorityOperation) -> None:
     """Positive control: without it, every case below could pass vacuously."""
-    assert _gap(_row()) is True
+    assert _gap(_row(), operation=operation) is True
 
 
 @pytest.mark.parametrize(
@@ -71,30 +74,34 @@ def test_the_baseline_row_is_the_gap_the_gate_exists_to_catch() -> None:
         ("direction", "SIDEWAYS"),
     ],
 )
-def test_a_required_field_this_build_cannot_parse_refuses_the_row(field: str, stored_value: str) -> None:
+def test_a_required_field_this_build_cannot_parse_refuses_the_row(
+    field: str, stored_value: str, operation: PinnedAuthorityOperation
+) -> None:
     """Schema drift on a non-optional field is unjudgeable, so it is a gap.
 
     These three are ``Field(min_length=1)`` on the evidence row, so the stored
     value is never absent. A value that will not parse is therefore drift, not
     a default, and the row's contribution to the filing cannot be vouched for.
     """
-    assert _gap(_row(**{field: stored_value})) is True
+    assert _gap(_row(**{field: stored_value}), operation=operation) is True
 
 
-def test_a_deduction_side_row_whose_cuota_was_never_captured_is_a_gap() -> None:
+def test_a_deduction_side_row_whose_cuota_was_never_captured_is_a_gap(operation: PinnedAuthorityOperation) -> None:
     """Absent is not zero: the claim was never recorded, not recorded as nil."""
-    assert _gap(_row(iva_amount=None)) is True
+    assert _gap(_row(iva_amount=None), operation=operation) is True
 
 
-def test_an_uncaptured_cuota_on_a_revision_without_an_iva_claim_is_not_a_gap() -> None:
+def test_an_uncaptured_cuota_on_a_revision_without_an_iva_claim_is_not_a_gap(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """An IRPF return claims no IVA, so an absent cuota there claims nothing to evidence."""
-    assert _gap(_row(iva_amount=None), revision_claims_ledger_iva=False) is False
+    assert _gap(_row(iva_amount=None), revision_claims_ledger_iva=False, operation=operation) is False
 
 
-def test_no_row_of_a_revision_without_an_iva_claim_is_a_deductible_iva_gap() -> None:
+def test_no_row_of_a_revision_without_an_iva_claim_is_a_deductible_iva_gap(operation: PinnedAuthorityOperation) -> None:
     """An IRPF return claims no IVA at any amount, so even an unreadable row raises no question."""
-    assert _gap(_row(), revision_claims_ledger_iva=False) is False
-    assert _gap(_row(lifecycle_state="HIBERNATING"), revision_claims_ledger_iva=False) is False
+    assert _gap(_row(), revision_claims_ledger_iva=False, operation=operation) is False
+    assert _gap(_row(lifecycle_state="HIBERNATING"), revision_claims_ledger_iva=False, operation=operation) is False
 
 
 @pytest.mark.parametrize(
@@ -113,9 +120,10 @@ def test_no_row_of_a_revision_without_an_iva_claim_is_a_deductible_iva_gap() -> 
 def test_rows_that_raise_no_question_are_still_cleared(
     description: str,
     overrides: dict[str, object],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Tightening must not turn the gate into a blanket refusal."""
-    assert _gap(_row(**overrides)) is False, description
+    assert _gap(_row(**overrides), operation=operation) is False, description
 
 
 @pytest.mark.parametrize(
@@ -142,6 +150,7 @@ def test_rows_that_raise_no_question_are_still_cleared(
 def test_an_unreadable_field_that_would_not_have_decided_anything_does_not_refuse(
     description: str,
     overrides: dict[str, object],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The check ORDER is the invariant, not merely which checks exist.
 
@@ -149,10 +158,10 @@ def test_an_unreadable_field_that_would_not_have_decided_anything_does_not_refus
     Reading all three up front would refuse rows that raise no question, and a
     gate that fires on those is one operators learn to work around.
     """
-    assert _gap(_row(**overrides)) is False, description
+    assert _gap(_row(**overrides), operation=operation) is False, description
 
 
-def test_an_unreadable_iva_category_cannot_buy_an_exemption() -> None:
+def test_an_unreadable_iva_category_cannot_buy_an_exemption(operation: PinnedAuthorityOperation) -> None:
     """Category is the one axis still read as optional; drift must not exempt.
 
     ``iva_category`` keeps its absent-or-unreadable conflation because absence
@@ -160,4 +169,4 @@ def test_an_unreadable_iva_category_cannot_buy_an_exemption() -> None:
     direction-derived flow rather than to the evidence-exempt set, so this
     pins that they do: a drifted category on a purchase still refuses.
     """
-    assert _gap(_row(iva_category="NOT_A_CATEGORY")) is True
+    assert _gap(_row(iva_category="NOT_A_CATEGORY"), operation=operation) is True

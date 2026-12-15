@@ -48,7 +48,7 @@ def test_every_publicly_declared_invoice_clave_round_trips_to_its_category() -> 
     so the assertion exercises that behavior through the public accessor and
     the registry's public operation-type projection.
     """
-    catalogue = resolve_iva_category_catalogue(effective_date=_ON_DATE)
+    catalogue = resolve_iva_category_catalogue(effective_date=_ON_DATE, authority=_pinned_operation())
     expected = {
         "issued.intra_community_supply": IvaCategory("intra_community_supply"),
         "issued.intra_community_service_supply": IvaCategory("intra_community_service_supply"),
@@ -69,7 +69,7 @@ def test_every_publicly_declared_invoice_clave_round_trips_to_its_category() -> 
 
 def test_no_clave_is_supplied_without_an_operator_facing_meaning() -> None:
     """Every clave the resolver can emit must be selectable and explicable."""
-    catalogue = resolve_iva_category_catalogue(effective_date=_ON_DATE)
+    catalogue = resolve_iva_category_catalogue(effective_date=_ON_DATE, authority=_pinned_operation())
     emitted = {
         IntracomOperationType(catalogue.operation_type(key))
         for key in (
@@ -141,7 +141,7 @@ def test_no_clave_selected_means_no_category_asserted() -> None:
 
 def test_the_forward_map_covers_both_invoice_directions() -> None:
     """Issued and received each need a reachable clave, or one side cannot file."""
-    catalogue = resolve_iva_category_catalogue(effective_date=_ON_DATE)
+    catalogue = resolve_iva_category_catalogue(effective_date=_ON_DATE, authority=_pinned_operation())
     issued = tuple(
         IntracomOperationType(catalogue.operation_type(key))
         for key in (

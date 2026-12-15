@@ -40,8 +40,8 @@ def _taxpayers(start_year: int) -> tuple[TaxpayerProfile, ...]:
     )
 
 
-def _reference_dates(start_year: int) -> tuple[date, ...]:
-    last_year = start_year + irpf_special_regime_impatriado_window_years()
+def _reference_dates(start_year: int, operation: PinnedAuthorityOperation) -> tuple[date, ...]:
+    last_year = start_year + irpf_special_regime_impatriado_window_years(authority=operation)
     return tuple(
         date(year, month, day)
         for year in range(start_year, last_year + 1)
@@ -56,7 +56,7 @@ def test_kept_verdicts_equal_fresh_ones_across_the_window_and_the_instalment(
     calls = 0
     for taxpayer in _taxpayers(start_year):
         kept: dict[tuple[str, bool], ModeloApplicability] = {}
-        for reference_date in _reference_dates(start_year):
+        for reference_date in _reference_dates(start_year, operation):
             for modelo in operation.modelo_ids():
                 calls += 1
                 shared = derive_modelo_applicability(

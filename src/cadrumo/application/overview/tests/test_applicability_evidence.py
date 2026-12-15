@@ -45,7 +45,7 @@ from ....domain.deadlines.models import (
     TaxpayerProfile,
 )
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from ....domain.iva.schema import InvoiceKind
 from ....domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
@@ -127,6 +127,7 @@ def _invoice(
                 iva_amount=iva_total,
             ),
         ),
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         payment_status=PaymentStatus.PAID,
     )
 
@@ -229,7 +230,9 @@ def _iva_outside_sii() -> ModeloIVAProfile:
     )
 
 
-def _autonomo(*, threshold: bool | None, collector: bool = False, sii: bool = False) -> TaxpayerProfile:
+def _autonomo(
+    operation: PinnedAuthorityOperation, *, threshold: bool | None, collector: bool = False, sii: bool = False
+) -> TaxpayerProfile:
     return TaxpayerProfile(
         tax_id="X0001500M",
         entity_type=EntityType.from_registry("natural_person"),
@@ -241,7 +244,9 @@ def _autonomo(*, threshold: bool | None, collector: bool = False, sii: bool = Fa
         enrollment=ModeloEnrollment(large_company=False),
         third_party_transactions_above_347_threshold=threshold,
         declaration_roles=(
-            frozenset({require_third_party_declaration_role("third_party_fee_collector")}) if collector else frozenset()
+            frozenset({require_third_party_declaration_role("third_party_fee_collector", authority=operation)})
+            if collector
+            else frozenset()
         ),
     )
 
@@ -266,7 +271,7 @@ def _verdict(
 def test_ledger_yes_with_an_unanswered_profile_is_applicable_as_a_local_derivation(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    unanswered = _autonomo(threshold=None)
+    unanswered = _autonomo(operation, threshold=None)
     assert _verdict(operation, unanswered, None).verdict is ApplicabilityVerdict.INCOMPLETE
 
     derived = _verdict(operation, unanswered, LedgerPayerFactDerivation.DERIVED_YES)
@@ -279,7 +284,7 @@ def test_ledger_yes_with_an_unanswered_profile_is_applicable_as_a_local_derivati
 def test_ledger_yes_against_a_profile_no_keeps_the_obligation_and_the_disagreement(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    declared_no = _autonomo(threshold=False)
+    declared_no = _autonomo(operation, threshold=False)
     assert _verdict(operation, declared_no, None).verdict is ApplicabilityVerdict.NOT_APPLICABLE
 
     contradicted = _verdict(operation, declared_no, LedgerPayerFactDerivation.DERIVED_YES)
@@ -295,7 +300,7 @@ def test_ledger_yes_against_a_profile_no_keeps_the_obligation_and_the_disagreeme
 def test_ledger_no_against_a_profile_yes_keeps_the_obligation_and_the_disagreement(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    verdict = _verdict(operation, _autonomo(threshold=True), LedgerPayerFactDerivation.DERIVED_NO)
+    verdict = _verdict(operation, _autonomo(operation, threshold=True), LedgerPayerFactDerivation.DERIVED_NO)
 
     assert verdict.verdict is ApplicabilityVerdict.APPLICABLE
     assert verdict.provenance is ApplicabilityProvenance.PROFILE_DECLARED
@@ -307,13 +312,13 @@ def test_a_ledger_that_does_not_show_the_fact_never_answers_an_unanswered_profil
     operation: PinnedAuthorityOperation,
     derivation: LedgerPayerFactDerivation,
 ) -> None:
-    verdict = _verdict(operation, _autonomo(threshold=None), derivation)
+    verdict = _verdict(operation, _autonomo(operation, threshold=None), derivation)
 
     assert verdict.verdict is ApplicabilityVerdict.INCOMPLETE
 
 
 def test_the_sii_exclusion_still_decides_against_a_ledger_yes(operation: PinnedAuthorityOperation) -> None:
-    verdict = _verdict(operation, _autonomo(threshold=None, sii=True), LedgerPayerFactDerivation.DERIVED_YES)
+    verdict = _verdict(operation, _autonomo(operation, threshold=None, sii=True), LedgerPayerFactDerivation.DERIVED_YES)
 
     assert verdict.verdict is ApplicabilityVerdict.NOT_APPLICABLE
 
@@ -326,7 +331,7 @@ def test_a_conclusive_ledger_settles_the_collector_floor_a_profile_no_cannot(
     A collector's "no" stays undetermined on its own; the ledger, whose
     buckets include clave C at its own floor, settles it either way.
     """
-    collector_no = _autonomo(threshold=False, collector=True)
+    collector_no = _autonomo(operation, threshold=False, collector=True)
 
     assert _verdict(operation, collector_no, None).verdict is ApplicabilityVerdict.INCOMPLETE
     assert (
@@ -359,7 +364,7 @@ def _m347_years(calendar_entries: Iterable[OverviewCalendarEntry]) -> set[int]:
 
 
 def test_calendar_keeps_a_contradicted_row_and_warns(operation: PinnedAuthorityOperation) -> None:
-    declared_no = _autonomo(threshold=False)
+    declared_no = _autonomo(operation, threshold=False)
 
     plain = build_overview_calendar(declared_no, _RANGE_2026, operation=operation, today=_AFTER_YEAR_END)
     calendar = build_overview_calendar(
@@ -379,7 +384,7 @@ def test_calendar_keeps_a_contradicted_row_and_warns(operation: PinnedAuthorityO
 
 
 def test_calendar_shows_a_ledger_derived_row_for_an_unanswered_profile(operation: PinnedAuthorityOperation) -> None:
-    unanswered = _autonomo(threshold=None)
+    unanswered = _autonomo(operation, threshold=None)
 
     calendar = build_overview_calendar(
         unanswered,
@@ -394,7 +399,7 @@ def test_calendar_shows_a_ledger_derived_row_for_an_unanswered_profile(operation
 
 
 def test_calendar_advises_rather_than_excludes_on_an_incomplete_ledger(operation: PinnedAuthorityOperation) -> None:
-    unanswered = _autonomo(threshold=None)
+    unanswered = _autonomo(operation, threshold=None)
 
     calendar = build_overview_calendar(
         unanswered,
@@ -410,7 +415,7 @@ def test_calendar_advises_rather_than_excludes_on_an_incomplete_ledger(operation
 
 
 def test_calendar_and_agenda_decide_the_same_ledger_derived_obligation(operation: PinnedAuthorityOperation) -> None:
-    unanswered = _autonomo(threshold=None)
+    unanswered = _autonomo(operation, threshold=None)
     evidence = _fixed_evidence(unanswered, LedgerPayerFactDerivation.DERIVED_YES)
     as_of = date(2026, 2, 20)
 
@@ -434,7 +439,7 @@ def test_explain_and_the_calendar_decide_a_ledger_yes_alike(
     threshold: bool | None,
 ) -> None:
     """Both surfaces read the same per-year evidence, so they reach the same verdict for that year."""
-    profile = _autonomo(threshold=threshold)
+    profile = _autonomo(operation, threshold=threshold)
     evidence = _fixed_evidence(profile, LedgerPayerFactDerivation.DERIVED_YES)
 
     calendar = build_overview_calendar(

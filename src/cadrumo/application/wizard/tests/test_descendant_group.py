@@ -24,7 +24,7 @@ from ....core.flows import (
     FlowWidgetKind,
 )
 from ....core.models import STRICT_FROZEN_CONFIG
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.descendant_relacion_catalogue import require_descendant_relacion
 from ....domain.calculations.registry.entity_type import (
     entity_type_legal_entity_token,
@@ -70,21 +70,27 @@ def _ref(key: str) -> CopyRef:
     return CopyRef(kind=CopyRefKind.LOCALE_KEY, ref=key)
 
 
-def _entity_type_page() -> FlowPage:
+def _entity_type_page(authority_operation: PinnedAuthorityOperation) -> FlowPage:
     return FlowPage(
         id="entity-type",
         widget=FlowWidgetKind.SELECT,
         prompt=_ref("wizard.setup.taxpayer-type.entity-type.prompt"),
         choices=(
-            FlowChoice(value=entity_type_natural_person_token().value, label=_ref("probe.natural.label")),
-            FlowChoice(value=entity_type_legal_entity_token().value, label=_ref("probe.legal.label")),
+            FlowChoice(
+                value=entity_type_natural_person_token(authority=authority_operation).value,
+                label=_ref("probe.natural.label"),
+            ),
+            FlowChoice(
+                value=entity_type_legal_entity_token(authority=authority_operation).value,
+                label=_ref("probe.legal.label"),
+            ),
         ),
         required=False,
         answer_type=str,
     )
 
 
-def _probe_definition() -> FlowDefinition:
+def _probe_definition(authority_operation: PinnedAuthorityOperation) -> FlowDefinition:
     """A familia-only definition carrying the production count page and group.
 
     Constructed through the :class:`FlowDefinition` constructor so every
@@ -101,7 +107,7 @@ def _probe_definition() -> FlowDefinition:
                     id="familia",
                     title=_ref("probe.familia.title"),
                     items=(
-                        _entity_type_page(),
+                        _entity_type_page(authority_operation=authority_operation),
                         build_descendant_count_page(operation),
                         build_descendant_group(operation),
                     ),
@@ -133,10 +139,12 @@ def _visible_keys(definition: FlowDefinition, state: FlowState) -> set[str]:
     return {entry.key for entry in visible_sequence(definition, state)}
 
 
-def test_count_two_projects_the_exact_documented_fact_shape() -> None:
-    definition = _probe_definition()
+def test_count_two_projects_the_exact_documented_fact_shape(authority_operation: PinnedAuthorityOperation) -> None:
+    definition = _probe_definition(authority_operation=authority_operation)
     state = start_flow(definition, mode=FlowMode.CREATE)
-    state = answer(definition, state, "entity-type", entity_type_natural_person_token().value)
+    state = answer(
+        definition, state, "entity-type", entity_type_natural_person_token(authority=authority_operation).value
+    )
     state = answer(definition, state, "descendientes-count", "3")
 
     # Instance 0: menor de tres years old in 2024, disabled, guardería spend.
@@ -209,7 +217,9 @@ def test_count_two_projects_the_exact_documented_fact_shape() -> None:
     assert projected == expected
 
 
-def test_the_monthly_guarderia_page_commits_a_range_and_refuses_a_bad_map() -> None:
+def test_the_monthly_guarderia_page_commits_a_range_and_refuses_a_bad_map(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The flattened month map is a real answer channel, not a rendered page.
 
     One page carries the WHOLE map because a per-month sub-question inside the
@@ -217,8 +227,8 @@ def test_the_monthly_guarderia_page_commits_a_range_and_refuses_a_bad_map() -> N
     for. The grammar validator is what carries the structure the widget cannot,
     so it is the thing that has to hold.
     """
-    definition = _probe_definition()
-    state = _one_descendant_state(definition)
+    definition = _probe_definition(authority_operation=authority_operation)
+    state = _one_descendant_state(definition, authority_operation=authority_operation)
 
     committed = answer(definition, state, "descendientes#0.gastos-guarderia-mensuales", "9-12:210;1:180")
     assert committed.answers["descendientes#0.gastos-guarderia-mensuales"] == "9-12:210;1:180"
@@ -231,7 +241,7 @@ def test_the_monthly_guarderia_page_commits_a_range_and_refuses_a_bad_map() -> N
     assert "descendientes#0.gastos-guarderia-mensuales" not in rejected.answers
 
 
-def test_the_wizard_grammar_is_the_domain_grammar() -> None:
+def test_the_wizard_grammar_is_the_domain_grammar(authority_operation: PinnedAuthorityOperation) -> None:
     """A shape one door accepts is a shape every door accepts.
 
     The page-local alternative would be a second reader, and this exact surface
@@ -243,8 +253,8 @@ def test_the_wizard_grammar_is_the_domain_grammar() -> None:
     from ....core.errors.hierarchy import ProfileAnswerTypeError
     from ....domain.contribuyente.guarderia_mensual import parse_guarderia_mensual
 
-    definition = _probe_definition()
-    state = _one_descendant_state(definition)
+    definition = _probe_definition(authority_operation=authority_operation)
+    state = _one_descendant_state(definition, authority_operation=authority_operation)
     key = "descendientes#0.gastos-guarderia-mensuales"
 
     for candidate in ("1:100", "9-12:210;1:180", "12:0", "13:100", "12-9:100", "1:100;1:200", "nonsense"):
@@ -258,7 +268,9 @@ def test_the_wizard_grammar_is_the_domain_grammar() -> None:
         assert wizard_accepts is domain_accepts, f"{candidate!r}: wizard and domain disagree"
 
 
-def test_declaring_both_spend_shapes_blocks_submit_and_names_the_annual_page() -> None:
+def test_declaring_both_spend_shapes_blocks_submit_and_names_the_annual_page(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The record's one-authority-per-child rule, held before the persist path.
 
     A per-answer validator cannot see this: the annual figure is only wrong in
@@ -269,8 +281,8 @@ def test_declaring_both_spend_shapes_blocks_submit_and_names_the_annual_page() -
     authority where it exists — it is the only shape that can express the period
     the child turns three, so the annual figure is the one to drop.
     """
-    definition = _probe_definition()
-    state = _one_descendant_state(definition)
+    definition = _probe_definition(authority_operation=authority_operation)
+    state = _one_descendant_state(definition, authority_operation=authority_operation)
     state = answer(definition, state, "descendientes#0.gastos-guarderia", "900")
     state = answer(definition, state, "descendientes#0.gastos-guarderia-mensuales", "1:100")
 
@@ -281,14 +293,16 @@ def test_declaring_both_spend_shapes_blocks_submit_and_names_the_annual_page() -
     assert all(v.context.get("page") == "gastos-guarderia" for v in verdicts)
 
 
-def test_a_zero_annual_answer_does_not_collide_with_a_monthly_map() -> None:
+def test_a_zero_annual_answer_does_not_collide_with_a_monthly_map(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Zero states no annual spend, so it contradicts nothing.
 
     Refusing it would block an operator who typed ``0`` on the annual page
     before reaching the monthly one — a walk order the flow permits.
     """
-    definition = _probe_definition()
-    state = _one_descendant_state(definition)
+    definition = _probe_definition(authority_operation=authority_operation)
+    state = _one_descendant_state(definition, authority_operation=authority_operation)
     state = answer(definition, state, "descendientes#0.gastos-guarderia", "0")
     state = answer(definition, state, "descendientes#0.gastos-guarderia-mensuales", "1:100")
 
@@ -297,13 +311,21 @@ def test_a_zero_annual_answer_does_not_collide_with_a_monthly_map() -> None:
     assert all(v.passed for v in validator(state.answers))
 
 
-def test_the_guarderia_spend_validator_is_named_on_the_attached_definition() -> None:
+def test_the_guarderia_spend_validator_is_named_on_the_attached_definition(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """A registered validator nothing names is a guard that never runs."""
     base = FlowDefinition(
         id="descendant-guarderia-splice",
         title=_ref("probe.title"),
         description=_ref("probe.description"),
-        sections=(FlowSection(id="familia", title=_ref("probe.familia.title"), items=(_entity_type_page(),)),),
+        sections=(
+            FlowSection(
+                id="familia",
+                title=_ref("probe.familia.title"),
+                items=(_entity_type_page(authority_operation=authority_operation),),
+            ),
+        ),
         answers_model=_ProbeAnswers,
         checkpoint={
             FlowMode.CREATE: CheckpointAvailability.AVAILABLE,
@@ -318,10 +340,12 @@ def test_the_guarderia_spend_validator_is_named_on_the_attached_definition() -> 
     assert _attach(attached).flow_validator_ids == attached.flow_validator_ids
 
 
-def test_invalid_descendant_nif_refuses_and_valid_commits() -> None:
-    definition = _probe_definition()
+def test_invalid_descendant_nif_refuses_and_valid_commits(authority_operation: PinnedAuthorityOperation) -> None:
+    definition = _probe_definition(authority_operation=authority_operation)
     state = start_flow(definition, mode=FlowMode.CREATE)
-    state = answer(definition, state, "entity-type", entity_type_natural_person_token().value)
+    state = answer(
+        definition, state, "entity-type", entity_type_natural_person_token(authority=authority_operation).value
+    )
     state = answer(definition, state, "descendientes-count", "1")
     state = answer(definition, state, "descendientes#0.birth-date", "2020-01-01")
 
@@ -335,10 +359,12 @@ def test_invalid_descendant_nif_refuses_and_valid_commits() -> None:
     assert committed.answers["descendientes#0.nif"] == _VALID_NIF
 
 
-def test_count_zero_hides_the_group_entirely() -> None:
-    definition = _probe_definition()
+def test_count_zero_hides_the_group_entirely(authority_operation: PinnedAuthorityOperation) -> None:
+    definition = _probe_definition(authority_operation=authority_operation)
     state = start_flow(definition, mode=FlowMode.CREATE)
-    state = answer(definition, state, "entity-type", entity_type_natural_person_token().value)
+    state = answer(
+        definition, state, "entity-type", entity_type_natural_person_token(authority=authority_operation).value
+    )
     state = answer(definition, state, "descendientes-count", "0")
 
     visible = _visible_keys(definition, state)
@@ -347,10 +373,12 @@ def test_count_zero_hides_the_group_entirely() -> None:
     assert dict(_descendant_facts(state.answers)) == {"renta_family.descendientes_count": "0"}
 
 
-def test_count_page_hidden_for_a_legal_entity() -> None:
-    definition = _probe_definition()
+def test_count_page_hidden_for_a_legal_entity(authority_operation: PinnedAuthorityOperation) -> None:
+    definition = _probe_definition(authority_operation=authority_operation)
     state = start_flow(definition, mode=FlowMode.CREATE)
-    state = answer(definition, state, "entity-type", entity_type_legal_entity_token().value)
+    state = answer(
+        definition, state, "entity-type", entity_type_legal_entity_token(authority=authority_operation).value
+    )
 
     visible = _visible_keys(definition, state)
     assert "descendientes-count" not in visible
@@ -363,12 +391,20 @@ def test_descendant_free_answer_map_writes_no_descendant_fact() -> None:
     assert _descendant_facts({"tax-id": _VALID_NIF}) == []
 
 
-def test_attach_descendant_group_splices_count_then_group_into_familia() -> None:
+def test_attach_descendant_group_splices_count_then_group_into_familia(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     base = FlowDefinition(
         id="descendant-splice",
         title=_ref("probe.title"),
         description=_ref("probe.description"),
-        sections=(FlowSection(id="familia", title=_ref("probe.familia.title"), items=(_entity_type_page(),)),),
+        sections=(
+            FlowSection(
+                id="familia",
+                title=_ref("probe.familia.title"),
+                items=(_entity_type_page(authority_operation=authority_operation),),
+            ),
+        ),
         answers_model=_ProbeAnswers,
         checkpoint={
             FlowMode.CREATE: CheckpointAvailability.AVAILABLE,
@@ -381,16 +417,20 @@ def test_attach_descendant_group_splices_count_then_group_into_familia() -> None
     assert familia.items[-1].id == DESCENDANTS_GROUP_ID
 
 
-def _one_descendant_state(definition: FlowDefinition):
+def _one_descendant_state(definition: FlowDefinition, authority_operation: PinnedAuthorityOperation):
     state = start_flow(definition, mode=FlowMode.CREATE)
-    state = answer(definition, state, "entity-type", entity_type_natural_person_token().value)
+    state = answer(
+        definition, state, "entity-type", entity_type_natural_person_token(authority=authority_operation).value
+    )
     state = answer(definition, state, "descendientes-count", "1")
     return answer(definition, state, "descendientes#0.birth-date", "2022-01-01")
 
 
-def test_the_name_page_stores_the_collapsed_name_and_refuses_one_past_the_design_length() -> None:
-    definition = _probe_definition()
-    state = _one_descendant_state(definition)
+def test_the_name_page_stores_the_collapsed_name_and_refuses_one_past_the_design_length(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    definition = _probe_definition(authority_operation=authority_operation)
+    state = _one_descendant_state(definition, authority_operation=authority_operation)
     with bundled_indexed_authority().operation() as operation:
         limit = household_person_name_limit(authority=operation)
 
@@ -406,9 +446,11 @@ def test_the_name_page_stores_the_collapsed_name_and_refuses_one_past_the_design
     assert projected["renta_family.descendiente.0.apellidos_nombre"] == "Ortega Navarro Pablo"
 
 
-def test_meses_out_of_range_refuses_as_a_verdict_and_valid_commits() -> None:
-    definition = _probe_definition()
-    state = _one_descendant_state(definition)
+def test_meses_out_of_range_refuses_as_a_verdict_and_valid_commits(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    definition = _probe_definition(authority_operation=authority_operation)
+    state = _one_descendant_state(definition, authority_operation=authority_operation)
 
     rejected = answer(definition, state, "descendientes#0.meses-madre-trabajo", "15")
     assert [v.message_key for v in rejected.verdicts["descendientes#0.meses-madre-trabajo"]] == [
@@ -420,9 +462,11 @@ def test_meses_out_of_range_refuses_as_a_verdict_and_valid_commits() -> None:
     assert committed.answers["descendientes#0.meses-madre-trabajo"] == "1-6"
 
 
-def test_alta_posterior_month_refuses_out_of_range_and_commits_valid_month() -> None:
-    definition = _probe_definition()
-    state = _one_descendant_state(definition)
+def test_alta_posterior_month_refuses_out_of_range_and_commits_valid_month(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    definition = _probe_definition(authority_operation=authority_operation)
+    state = _one_descendant_state(definition, authority_operation=authority_operation)
 
     rejected = answer(definition, state, "descendientes#0.alta-posterior-nacimiento-mes", "13")
     assert [v.message_key for v in rejected.verdicts["descendientes#0.alta-posterior-nacimiento-mes"]] == [
@@ -434,9 +478,9 @@ def test_alta_posterior_month_refuses_out_of_range_and_commits_valid_month() -> 
     assert committed.answers["descendientes#0.alta-posterior-nacimiento-mes"] == "1"
 
 
-def test_negative_gastos_refuses_as_a_verdict() -> None:
-    definition = _probe_definition()
-    state = _one_descendant_state(definition)
+def test_negative_gastos_refuses_as_a_verdict(authority_operation: PinnedAuthorityOperation) -> None:
+    definition = _probe_definition(authority_operation=authority_operation)
+    state = _one_descendant_state(definition, authority_operation=authority_operation)
 
     rejected = answer(definition, state, "descendientes#0.gastos-guarderia", "-5")
     assert [v.message_key for v in rejected.verdicts["descendientes#0.gastos-guarderia"]] == [
@@ -445,7 +489,7 @@ def test_negative_gastos_refuses_as_a_verdict() -> None:
     assert "descendientes#0.gastos-guarderia" not in rejected.answers
 
 
-def test_rentas_cents_figure_commits() -> None:
+def test_rentas_cents_figure_commits(authority_operation: PinnedAuthorityOperation) -> None:
     """The rentas page accepts a two-decimal figure -- unlike gastos-guarderia.
 
     ``rentas_anuales_euros`` is genuinely ``Decimal`` on the domain model and
@@ -453,14 +497,14 @@ def test_rentas_cents_figure_commits() -> None:
     able to enter a figure like ``8000.01`` precisely rather than round to a
     whole euro, which could silently flip mínimo eligibility either way.
     """
-    definition = _probe_definition()
-    state = _one_descendant_state(definition)
+    definition = _probe_definition(authority_operation=authority_operation)
+    state = _one_descendant_state(definition, authority_operation=authority_operation)
 
     committed = answer(definition, state, "descendientes#0.rentas-anuales", "8000.01")
     assert committed.answers["descendientes#0.rentas-anuales"] == "8000.01"
 
 
-def test_rentas_over_precise_figure_refuses_as_a_verdict() -> None:
+def test_rentas_over_precise_figure_refuses_as_a_verdict(authority_operation: PinnedAuthorityOperation) -> None:
     """A third fraction digit refuses: it is genuinely ambiguous, not merely precise.
 
     A Spanish thousands grouping is always exactly three digits, so a figure
@@ -468,8 +512,8 @@ def test_rentas_over_precise_figure_refuses_as_a_verdict() -> None:
     the money-specific cap this validator applies (beyond the DECIMAL
     widget's own, uncapped grammar check) refuses it rather than guessing.
     """
-    definition = _probe_definition()
-    state = _one_descendant_state(definition)
+    definition = _probe_definition(authority_operation=authority_operation)
+    state = _one_descendant_state(definition, authority_operation=authority_operation)
 
     rejected = answer(definition, state, "descendientes#0.rentas-anuales", "8000.123")
     assert [v.message_key for v in rejected.verdicts["descendientes#0.rentas-anuales"]] == [
@@ -478,9 +522,9 @@ def test_rentas_over_precise_figure_refuses_as_a_verdict() -> None:
     assert "descendientes#0.rentas-anuales" not in rejected.answers
 
 
-def test_negative_rentas_refuses_as_a_verdict() -> None:
-    definition = _probe_definition()
-    state = _one_descendant_state(definition)
+def test_negative_rentas_refuses_as_a_verdict(authority_operation: PinnedAuthorityOperation) -> None:
+    definition = _probe_definition(authority_operation=authority_operation)
+    state = _one_descendant_state(definition, authority_operation=authority_operation)
 
     rejected = answer(definition, state, "descendientes#0.rentas-anuales", "-1.50")
     assert [v.message_key for v in rejected.verdicts["descendientes#0.rentas-anuales"]] == [
@@ -522,12 +566,20 @@ def test_valid_adoption_pair_passes_flow_scope() -> None:
     assert all(v.ok for v in verdicts)
 
 
-def test_attach_descendant_group_names_the_adoption_flow_validator() -> None:
+def test_attach_descendant_group_names_the_adoption_flow_validator(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     base = FlowDefinition(
         id="descendant-flowval",
         title=_ref("probe.title"),
         description=_ref("probe.description"),
-        sections=(FlowSection(id="familia", title=_ref("probe.familia.title"), items=(_entity_type_page(),)),),
+        sections=(
+            FlowSection(
+                id="familia",
+                title=_ref("probe.familia.title"),
+                items=(_entity_type_page(authority_operation=authority_operation),),
+            ),
+        ),
         answers_model=_ProbeAnswers,
         checkpoint={
             FlowMode.CREATE: CheckpointAvailability.AVAILABLE,
@@ -543,12 +595,20 @@ def test_attach_descendant_group_names_the_adoption_flow_validator() -> None:
     assert _attach(pre_named).flow_validator_ids.count(DESCENDANT_ENTRY_EVENT_VALIDATOR_ID) == 1
 
 
-def test_attach_descendant_group_refuses_without_a_familia_section() -> None:
+def test_attach_descendant_group_refuses_without_a_familia_section(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     base = FlowDefinition(
         id="descendant-nofamilia",
         title=_ref("probe.title"),
         description=_ref("probe.description"),
-        sections=(FlowSection(id="identidad", title=_ref("probe.id.title"), items=(_entity_type_page(),)),),
+        sections=(
+            FlowSection(
+                id="identidad",
+                title=_ref("probe.id.title"),
+                items=(_entity_type_page(authority_operation=authority_operation),),
+            ),
+        ),
         answers_model=_ProbeAnswers,
         checkpoint={
             FlowMode.CREATE: CheckpointAvailability.AVAILABLE,

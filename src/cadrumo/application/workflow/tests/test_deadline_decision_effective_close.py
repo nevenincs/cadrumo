@@ -38,11 +38,11 @@ from ..run_models import WorkflowDeadlineContextDetails, WorkflowPurpose, Workfl
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
 
 
-def _scan_profile() -> TaxpayerProfile:
+def _scan_profile(operation: PinnedAuthorityOperation) -> TaxpayerProfile:
     return TaxpayerProfile.model_validate(
         {
             "tax_id": "X0001500M",
-            "entity_type": require_entity_type("natural_person"),
+            "entity_type": require_entity_type("natural_person", authority=operation),
             "irpf_income_categories": frozenset({require_irpf_income_category("actividad_economica")}),
             "iva_regime": IVARegime("GENERAL"),
             "has_employees": True,
@@ -54,7 +54,7 @@ def _scan_profile() -> TaxpayerProfile:
 @pytest.fixture(name="scanned")
 def _scanned(operation: PinnedAuthorityOperation) -> ScannedObligation:
     """A real obligation whose close moves to the next business day."""
-    scanned = obligation_with_a_shifted_close(_scan_profile(), operation=operation)
+    scanned = obligation_with_a_shifted_close(_scan_profile(operation), operation=operation)
     assert scanned.effective_closes_on > scanned.nominal_closes_on
     return scanned
 

@@ -45,11 +45,11 @@ _CSV = "ABCD1234EFGH5678"
 _IMPORT_LAG_DAYS = 900
 
 
-def _scan_profile() -> TaxpayerProfile:
+def _scan_profile(operation: PinnedAuthorityOperation) -> TaxpayerProfile:
     return TaxpayerProfile.model_validate(
         {
             "tax_id": "X0001500M",
-            "entity_type": require_entity_type("natural_person"),
+            "entity_type": require_entity_type("natural_person", authority=operation),
             "irpf_income_categories": frozenset({require_irpf_income_category("actividad_economica")}),
             "iva_regime": IVARegime("GENERAL"),
             "has_employees": True,
@@ -61,7 +61,7 @@ def _scan_profile() -> TaxpayerProfile:
 @pytest.fixture(name="scanned")
 def _scanned(operation: PinnedAuthorityOperation) -> ScannedObligation:
     """A real filing window whose close moves to the next business day."""
-    return obligation_with_a_shifted_close(_scan_profile(), operation=operation)
+    return obligation_with_a_shifted_close(_scan_profile(operation), operation=operation)
 
 
 def _work_unit(scanned: ScannedObligation) -> WorkUnit:

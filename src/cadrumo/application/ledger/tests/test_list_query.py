@@ -21,7 +21,7 @@ import pytest
 from pydantic import ValidationError
 
 from ....core.ledger_sort import LedgerSortField, LedgerSortOrder
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from ....domain.iva.schema import IvaCashAccountingPaymentEvidence, IvaCashAccountingTreatment, IvaCategory
 from ....domain.transactions.date_partition import (
@@ -473,9 +473,13 @@ def test_a_listing_without_a_period_reads_the_whole_catalogue() -> None:
     assert repository.windows == []
 
 
-def test_a_listed_row_names_the_own_account_it_is_bound_to_and_never_its_number() -> None:
-    bound = ledger_list_row(_transaction(provider_id="a", amount=Decimal("10.00"), own_account_id="acc-01"))
-    unbound = ledger_list_row(_transaction(provider_id="b", amount=Decimal("20.00")))
+def test_a_listed_row_names_the_own_account_it_is_bound_to_and_never_its_number(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    bound = ledger_list_row(
+        _transaction(provider_id="a", amount=Decimal("10.00"), own_account_id="acc-01"), operation=operation
+    )
+    unbound = ledger_list_row(_transaction(provider_id="b", amount=Decimal("20.00")), operation=operation)
 
     assert bound.own_account_id == "acc-01"
     assert unbound.own_account_id is None
