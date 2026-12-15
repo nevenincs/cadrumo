@@ -37,13 +37,14 @@ from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFac
 
 from .....core.classification.policies import SensitivityClass
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from .....domain.calculations.registry.governed_fact_boundary import authority_context
 from .....domain.calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
 )
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.invoices.catalogue import InvoiceCatalogue
 from .....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
-from .....domain.invoices.models import INVOICE_WRITE_ADMISSION, Invoice, InvoiceLine
+from .....domain.invoices.models import Invoice, InvoiceLine, validate_invoice
 from .....domain.invoices.rectification import missing_rectification_facts, required_rectification_facts
 from .....domain.iva.schema import InvoiceKind
 from ...storage.tests.secure_sql import isolated_runtime_profile
@@ -89,39 +90,39 @@ def _served_tokens() -> tuple[str, str, str]:
 def _received_rectificativa() -> Invoice:
     """A received rectificativa stating all four facts, each diverging from its default."""
     method, cause, direction = _served_tokens()
-    return Invoice.model_validate(
-        {
-            "kind": InvoiceKind.RECEIVED,
-            "invoice_class": InvoiceClass.from_registry("RECTIFICATIVA"),
-            "series": "R",
-            "rectifies_invoice_number": "2026/F-0001",
-            "invoice_number": "2026/R-0001",
-            "issued_at": _ISSUED_AT,
-            "counterparty_name": "Proveedor SL",
-            "counterparty_tax_id": "B00015016",
-            "counterparty_country": "ES",
-            "base_total": _BASE,
-            "iva_total": _CUOTA,
-            "grand_total": _BASE + _CUOTA,
-            "currency": "EUR",
-            "lines": (
-                InvoiceLine(
-                    description="Abono por concurso del destinatario",
-                    quantity=Decimal("1"),
-                    unit_price=_BASE,
-                    subtotal=_BASE,
-                    iva_rate=IvaRate.from_registry("RATE_21"),
-                    iva_amount=_CUOTA,
-                ),
+    payload: dict[str, object] = {
+        "kind": InvoiceKind.RECEIVED,
+        "invoice_class": InvoiceClass.from_registry("RECTIFICATIVA"),
+        "series": "R",
+        "rectifies_invoice_number": "2026/F-0001",
+        "invoice_number": "2026/R-0001",
+        "issued_at": _ISSUED_AT,
+        "counterparty_name": "Proveedor SL",
+        "counterparty_tax_id": "B00015016",
+        "counterparty_country": "ES",
+        "base_total": _BASE,
+        "iva_total": _CUOTA,
+        "grand_total": _BASE + _CUOTA,
+        "currency": "EUR",
+        "lines": (
+            InvoiceLine(
+                description="Abono por concurso del destinatario",
+                quantity=Decimal("1"),
+                unit_price=_BASE,
+                subtotal=_BASE,
+                iva_rate=IvaRate.from_registry("RATE_21"),
+                iva_amount=_CUOTA,
             ),
-            "payment_status": PaymentStatus.PENDING,
-            "rectification_method": method,
-            "rectification_cause": cause,
-            "rectification_direction": direction,
-            "document_received_on": _RECEIVED_ON,
-        },
-        context=INVOICE_WRITE_ADMISSION,
-    )
+        ),
+        "payment_status": PaymentStatus.PENDING,
+        "rectification_method": method,
+        "rectification_cause": cause,
+        "rectification_direction": direction,
+        "document_received_on": _RECEIVED_ON,
+    }
+    with bundled_indexed_authority().operation() as operation:
+        built = Invoice.model_validate(payload, context=authority_context(operation))
+        return validate_invoice(built, authority=operation, write_admission=True)
 
 
 def _catalogue() -> InvoiceCatalogue:

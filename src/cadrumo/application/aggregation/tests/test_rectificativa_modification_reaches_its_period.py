@@ -42,13 +42,14 @@ from cadrumo.domain.calculations.registry.tests.published_authority import publi
 
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_boundary import authority_context
 from ....domain.calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
 )
 from ....domain.calculations.registry.schema import ModeloRevision
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus, RectificationFact
-from ....domain.invoices.models import INVOICE_WRITE_ADMISSION, Invoice, InvoiceLine
+from ....domain.invoices.models import Invoice, InvoiceLine, validate_invoice
 from ....domain.iva.schema import InvoiceKind, IvaLedgerObservationRole
 from ....domain.transactions.models import TransactionCatalogue
 from ...ledger.preflight import HeldTransactionCatalogue
@@ -123,7 +124,9 @@ def _invoice(*, issued_at: date = _ISSUED_AT, **overrides: Any) -> Invoice:
         "payment_status": PaymentStatus.PENDING,
     }
     payload.update(overrides)
-    return Invoice.model_validate(payload, context=INVOICE_WRITE_ADMISSION)
+    with bundled_indexed_authority().operation() as operation:
+        built = Invoice.model_validate(payload, context=authority_context(operation))
+        return validate_invoice(built, authority=operation, write_admission=True)
 
 
 def _original() -> Invoice:

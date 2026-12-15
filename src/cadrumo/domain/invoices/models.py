@@ -206,26 +206,6 @@ def _reads_authenticated_record(info: ValidationInfo) -> bool:
     return False
 
 
-@final
-class _InvoiceWriteAdmission:
-    """Validation context naming an invoice a write path is about to persist.
-
-    Passed only where an operator's facts become a stored invoice: the
-    catalogue's construction authority and its edit. Under it the rules that
-    were tightened after records could already be stored are asked as well.
-    Every other validation -- a catalogue decoded from the store on any read
-    or write path, a link update that changes no invoice fact -- hydrates a
-    record written under the earlier rule, so the operator can still open it,
-    and the edit that corrects it, rather than finding the catalogue locked.
-    Downstream consumers refuse such a record where its facts would be used.
-    """
-
-    __slots__ = ()
-
-
-INVOICE_WRITE_ADMISSION: Final = _InvoiceWriteAdmission()
-
-
 def simplificada_mandatory_tax_id_categories(
     *,
     effective_date: date,

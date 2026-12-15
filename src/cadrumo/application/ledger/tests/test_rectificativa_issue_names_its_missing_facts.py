@@ -32,12 +32,13 @@ from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import normalise_supported_language, output_language, tr
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_boundary import authority_context
 from ....domain.calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
 )
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus, RectificationFact
-from ....domain.invoices.models import INVOICE_WRITE_ADMISSION, Invoice, InvoiceLine
+from ....domain.invoices.models import Invoice, InvoiceLine, validate_invoice
 from ....domain.invoices.rectification_modification import RectificationModificationRefusal
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.models import TransactionCatalogue
@@ -111,7 +112,9 @@ def _rectificativa(*, kind: InvoiceKind, **facts: object) -> Invoice:
         "payment_status": PaymentStatus.PENDING,
     }
     payload.update(facts)
-    return Invoice.model_validate(payload, context=INVOICE_WRITE_ADMISSION)
+    with bundled_indexed_authority().operation() as operation:
+        built = Invoice.model_validate(payload, context=authority_context(operation))
+        return validate_invoice(built, authority=operation, write_admission=True)
 
 
 def _issue(invoice: Invoice) -> LedgerPreflightIssue:

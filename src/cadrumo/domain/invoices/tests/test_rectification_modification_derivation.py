@@ -37,13 +37,14 @@ import pytest
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...calculations.registry.governed_fact_boundary import authority_context
 from ...calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
 )
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ...iva.schema import InvoiceKind
 from ..enums import InvoiceClass, IvaRate, PaymentStatus
-from ..models import INVOICE_WRITE_ADMISSION, Invoice, InvoiceLine
+from ..models import Invoice, InvoiceLine, validate_invoice
 from ..rectification_modification import (
     RectificationModificationRefusal,
     derive_rectification_modification,
@@ -104,7 +105,9 @@ def _invoice(
         "payment_status": PaymentStatus.PENDING,
     }
     payload.update(overrides)
-    return Invoice.model_validate(payload, context=INVOICE_WRITE_ADMISSION)
+    with bundled_indexed_authority().operation() as operation:
+        built = Invoice.model_validate(payload, context=authority_context(operation))
+        return validate_invoice(built, authority=operation, write_admission=True)
 
 
 def _rectificativa(*, method: str, direction: str, **overrides: Any) -> Invoice:
