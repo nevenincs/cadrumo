@@ -22,7 +22,6 @@ from ....domain.bienes_inversion.register import (
     BienesInversionIvaRegister,
 )
 from ....domain.calculations.registry.errors import RegistryValidationError
-from ....domain.calculations.registry.governed_fact_boundary import require_explicit_authority
 from ....domain.calculations.registry.governed_fact_scope import (
     GovernedFactSource,
     require_governed_fact_authority,
@@ -219,7 +218,6 @@ class TransactionCatalogueRepository:
         *,
         bucket_id: str,
         objects: SecureObjectRepository | None = None,
-        authority: GovernedFactSource | None = None,
     ) -> None:
         """Bind the repository to ``bucket_id``, resolving the bucket store when ``objects`` is omitted."""
         self._bucket_id = bucket_id.strip()
@@ -228,7 +226,6 @@ class TransactionCatalogueRepository:
                 "bucket_id must not be blank",
                 context={"repository": "transaction_catalogue", "operation": "object_key"},
             )
-        self._authority = authority
         self._objects = objects or _secure_objects_for_bucket(self._bucket_id)
         self._month_totals = LedgerMonthTotalsStore(self._objects, self._bucket_id)
         self._serialized_hash_cache: dict[int, str] = {}
@@ -237,11 +234,8 @@ class TransactionCatalogueRepository:
         self._row_layout_required = False
         self._seen_unindexed = False
 
-    def _resolve_authority(self, authority: GovernedFactSource | None = None) -> GovernedFactSource:
-        selected = authority if authority is not None else self._authority
-        if selected is not None:
-            return require_explicit_authority(selected, subject="TransactionCatalogueRepository")
-        return require_governed_fact_authority(None, subject="TransactionCatalogueRepository")
+    def _resolve_authority(self, authority: GovernedFactSource | None) -> GovernedFactSource:
+        return require_governed_fact_authority(authority, subject="TransactionCatalogueRepository")
 
     @property
     def bucket_id(self) -> str:
