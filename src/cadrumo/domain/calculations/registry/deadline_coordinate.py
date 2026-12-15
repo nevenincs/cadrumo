@@ -7,6 +7,7 @@ from typing import NamedTuple
 from ....core.period import Period, registry_period_kind
 from ....core.result_disposition import ResultDisposition
 from .form_codes import form_for_role
+from .governed_fact_scope import GovernedFactSource
 from .irnr_tipo_renta import m210_tipo_renta_code_projection
 from .schema_deadlines import DeadlineWindowDefinition
 
@@ -53,6 +54,8 @@ def deadline_semantic_coordinate(
 def deadline_window_semantic_coordinates(
     modelo: str,
     window: DeadlineWindowDefinition,
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[DeadlineSemanticCoordinate, ...]:
     """Expand one window into every atomic request identity it can match.
 
@@ -68,8 +71,8 @@ def deadline_window_semantic_coordinates(
     tipos: tuple[str | None, ...]
     if window.tipo_renta_scope is not None:
         tipos = tuple(sorted(window.tipo_renta_scope))
-    elif modelo == form_for_role("irnr.income"):
-        tipos = (None, *tuple(sorted(m210_tipo_renta_code_projection())))
+    elif modelo == form_for_role("irnr.income", authority=authority):
+        tipos = (None, *tuple(sorted(m210_tipo_renta_code_projection(authority=authority))))
     else:
         tipos = (None,)
 

@@ -10,7 +10,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from ....core.period import Period
 from ....core.result_disposition import ResultDisposition
-from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...calculations.registry.irnr_tipo_renta import m210_tipo_renta_code_projection
 from ...calculations.registry.schema_deadlines import DeadlineWindowDefinition
 from ...calculations.registry.temporal import RevisionSelectionMetadata
@@ -52,7 +52,7 @@ def _projection(
     return tuple(("210", _PROVENANCE, window) for window in windows)
 
 
-def test_qualified_resolution_reuses_atomic_coordinate_scope_expansion() -> None:
+def test_qualified_resolution_reuses_atomic_coordinate_scope_expansion(operation: PinnedAuthorityOperation) -> None:
     ingreso_rent = _window(
         "ingreso-rent",
         resultado_scope=ResultDisposition.INGRESO,
@@ -67,12 +67,15 @@ def test_qualified_resolution_reuses_atomic_coordinate_scope_expansion() -> None
         period=_PERIOD,
         resultado=ResultDisposition.INGRESO,
         tipo_renta_code="35",
+        authority=operation,
     )
 
     assert resolved is ingreso_rent
 
 
-def test_official_codes_with_a_shared_rate_concept_remain_distinct_coordinates() -> None:
+def test_official_codes_with_a_shared_rate_concept_remain_distinct_coordinates(
+    operation: PinnedAuthorityOperation,
+) -> None:
     projection = m210_tipo_renta_code_projection()
     assert projection["01"] == projection["35"]
 
@@ -96,6 +99,7 @@ def test_official_codes_with_a_shared_rate_concept_remain_distinct_coordinates()
             period=_PERIOD,
             resultado=ResultDisposition.INGRESO,
             tipo_renta_code="01",
+            authority=operation,
         )
         is arrendamiento
     )
@@ -107,12 +111,13 @@ def test_official_codes_with_a_shared_rate_concept_remain_distinct_coordinates()
             period=_PERIOD,
             resultado=ResultDisposition.INGRESO,
             tipo_renta_code="35",
+            authority=operation,
         )
         is arrendamiento_alternativo
     )
 
 
-def test_unqualified_window_is_the_canonical_wildcard_for_a_typed_request() -> None:
+def test_unqualified_window_is_the_canonical_wildcard_for_a_typed_request(operation: PinnedAuthorityOperation) -> None:
     wildcard = _window("wildcard")
 
     resolved = resolve_projected_filing_window(
@@ -122,12 +127,13 @@ def test_unqualified_window_is_the_canonical_wildcard_for_a_typed_request() -> N
         period=_PERIOD,
         resultado=ResultDisposition.NEGATIVA,
         tipo_renta_code="02",
+        authority=operation,
     )
 
     assert resolved is wildcard
 
 
-def test_ambiguous_atomic_resolution_refuses_instead_of_returning_first() -> None:
+def test_ambiguous_atomic_resolution_refuses_instead_of_returning_first(operation: PinnedAuthorityOperation) -> None:
     wildcard = _window("wildcard")
     exact = _window("exact", resultado_scope=ResultDisposition.INGRESO, tipo_renta_scope=("01",))
 
@@ -139,10 +145,13 @@ def test_ambiguous_atomic_resolution_refuses_instead_of_returning_first() -> Non
             period=_PERIOD,
             resultado=ResultDisposition.INGRESO,
             tipo_renta_code="01",
+            authority=operation,
         )
 
 
-def test_qualified_m210_event_work_resolves_the_annual_window_without_synthesizing_a_period() -> None:
+def test_qualified_m210_event_work_resolves_the_annual_window_without_synthesizing_a_period(
+    operation: PinnedAuthorityOperation,
+) -> None:
     event_period = Period.from_year_and_code(_YEAR, "EVENT-1")
     annual = _window("imputadas", tipo_renta_scope=("02",))
 
@@ -154,12 +163,13 @@ def test_qualified_m210_event_work_resolves_the_annual_window_without_synthesizi
             period=event_period,
             resultado=ResultDisposition.INGRESO,
             tipo_renta_code="02",
+            authority=operation,
         )
         is annual
     )
 
 
-def test_qualified_m210_event_to_annual_resolution_refuses_ambiguity() -> None:
+def test_qualified_m210_event_to_annual_resolution_refuses_ambiguity(operation: PinnedAuthorityOperation) -> None:
     event_period = Period.from_year_and_code(_YEAR, "EVENT-1")
     first = _window("first", tipo_renta_scope=("02",))
     second = _window("second", resultado_scope=ResultDisposition.INGRESO, tipo_renta_scope=("02",))
@@ -172,10 +182,13 @@ def test_qualified_m210_event_to_annual_resolution_refuses_ambiguity() -> None:
             period=event_period,
             resultado=ResultDisposition.INGRESO,
             tipo_renta_code="02",
+            authority=operation,
         )
 
 
-def test_unqualified_m210_event_resolution_does_not_borrow_an_annual_window() -> None:
+def test_unqualified_m210_event_resolution_does_not_borrow_an_annual_window(
+    operation: PinnedAuthorityOperation,
+) -> None:
     event_period = Period.from_year_and_code(_YEAR, "EVENT-1")
 
     assert (
@@ -186,12 +199,13 @@ def test_unqualified_m210_event_resolution_does_not_borrow_an_annual_window() ->
             period=event_period,
             resultado=None,
             tipo_renta_code=None,
+            authority=operation,
         )
         is None
     )
 
 
-def test_none_is_reserved_for_an_exact_absence_without_year_borrowing() -> None:
+def test_none_is_reserved_for_an_exact_absence_without_year_borrowing(operation: PinnedAuthorityOperation) -> None:
     exact = _window("exact", resultado_scope=ResultDisposition.INGRESO, tipo_renta_scope=("01",))
 
     assert (
@@ -202,6 +216,7 @@ def test_none_is_reserved_for_an_exact_absence_without_year_borrowing() -> None:
             period=_PERIOD,
             resultado=ResultDisposition.INGRESO,
             tipo_renta_code="01",
+            authority=operation,
         )
         is None
     )
@@ -213,12 +228,13 @@ def test_none_is_reserved_for_an_exact_absence_without_year_borrowing() -> None:
             period=_PERIOD,
             resultado=ResultDisposition.INGRESO,
             tipo_renta_code="03",
+            authority=operation,
         )
         is None
     )
 
 
-def test_resolution_never_borrows_a_following_or_future_filing_year_window() -> None:
+def test_resolution_never_borrows_a_following_or_future_filing_year_window(operation: PinnedAuthorityOperation) -> None:
     following_period = Period.from_year_and_code(_YEAR + 1, "0A")
     future_period = Period.from_year_and_code(_YEAR + 2, "0A")
     following = _window("following", period=following_period)
@@ -232,6 +248,7 @@ def test_resolution_never_borrows_a_following_or_future_filing_year_window() -> 
             period=_PERIOD,
             resultado=None,
             tipo_renta_code=None,
+            authority=operation,
         )
         is None
     )

@@ -58,7 +58,7 @@ def test_fleet_deadline_projection_is_canonically_owned_exact_and_filter_invaria
         atomic_coordinates = [
             coordinate
             for modelo_id, _revision, window in projected
-            for coordinate in deadline_window_semantic_coordinates(modelo_id, window)
+            for coordinate in deadline_window_semantic_coordinates(modelo_id, window, authority=authority)
         ]
         assert len(atomic_coordinates) == len(set(atomic_coordinates))
 
@@ -92,9 +92,12 @@ def test_fleet_projection_preserves_distinct_qualified_variants() -> None:
         {
             coordinate
             for _revision, window in qualified_variants
-            for coordinate in deadline_window_semantic_coordinates("210", window)
+            for coordinate in deadline_window_semantic_coordinates("210", window, authority=authority)
         },
-    ) == sum(len(deadline_window_semantic_coordinates("210", window)) for _revision, window in qualified_variants)
+    ) == sum(
+        len(deadline_window_semantic_coordinates("210", window, authority=authority))
+        for _revision, window in qualified_variants
+    )
 
 
 def _window_by_period(
