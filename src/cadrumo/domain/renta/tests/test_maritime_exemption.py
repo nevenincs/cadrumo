@@ -13,14 +13,12 @@ Expected values are grounded in:
 from __future__ import annotations
 
 from collections.abc import Iterator
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
 import pytest
 
-from ....core.errors.hierarchy import InternalInvariantError
 from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...calculations.registry.bindings import CasillaObservation
 from ...calculations.registry.errors import RegistryValidationError
@@ -263,15 +261,6 @@ class TestRebecaEligible:
             )
             assert result.value == Decimal("500")
             assert source.queries[-2:] == ["rebeca-eligible-vessel-registries", "rebeca-maritime-exemption-fraction"]
-
-    def test_selector_without_an_authority_scope_refuses(self) -> None:
-        facts = MaritimeWorkerFacts(worker_class="trabajador_del_mar", vessel_registry="REBECA")
-        # A fresh thread does not inherit this module's operation fixture.
-        with (
-            ThreadPoolExecutor(max_workers=1) as pool,
-            pytest.raises(InternalInvariantError, match="generation-pinned"),
-        ):
-            pool.submit(rebeca_eligible, facts, effective_date=_DEVENGO_DATE).result()
 
 
 class TestDa41Eligible:

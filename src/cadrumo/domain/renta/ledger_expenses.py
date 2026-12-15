@@ -401,7 +401,7 @@ def _routable_category_tokens(
 def renta_first_slice_expense_routing(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Mapping[SpendingCategory, CasillaId]:
     """Resolve the selected dated first-slice route for production consumers.
 
@@ -409,7 +409,6 @@ def renta_first_slice_expense_routing(
         The governed mapping from spending category to its Modelo 100 first-slice
         destination, for the revision selected at ``effective_date``.
     """
-    selected = require_governed_fact_authority(authority, subject="first-slice routing")
     try:
         routing = resolve_first_slice_expense_routing(
             category_type=SpendingCategory,
@@ -418,7 +417,7 @@ def renta_first_slice_expense_routing(
             model_code=Modelo("100").value,
             fact_id="modelo-100-first-slice-expense-routing-mapping",
             effective_date=effective_date,
-            authority=selected,
+            authority=authority,
         )
     except (AuthorityComponentCodecError, TypeError, ValueError) as exc:
         raise RentaValidationError(

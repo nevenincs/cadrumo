@@ -411,7 +411,7 @@ def test_no_labelled_category_reaches_an_amortization_casilla(year: int) -> None
     effective_date = date(year, 6, 30)
     with bundled_indexed_authority().operation() as operation:
         labelled = amortization_labelled_expense_categories(effective_date=effective_date, authority=operation)
-        routing = renta_first_slice_expense_routing(effective_date=effective_date)
+        routing = renta_first_slice_expense_routing(effective_date=effective_date, authority=operation)
         profiles = resolve_category_profiles(year, operation=operation)
         boxes = activity_asset_amortization_casillas(
             operation.revision_for_context("100", filing_year=year, period="0A")

@@ -568,7 +568,7 @@ def test_every_category_is_routed_or_left_to_the_activity_asset_register(
     effective_date = date(year, 12, 31)
     catalogue = resolve_spending_category_catalogue(effective_date=effective_date, authority=operation)
 
-    routing = renta_first_slice_expense_routing(effective_date=effective_date)
+    routing = renta_first_slice_expense_routing(effective_date=effective_date, authority=operation)
 
     assert catalogue.amortizable
     assert set(routing) == set(catalogue.categories) - set(catalogue.amortizable)

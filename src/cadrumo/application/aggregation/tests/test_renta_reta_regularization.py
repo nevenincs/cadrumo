@@ -144,7 +144,7 @@ def test_a_regularisation_lands_where_the_years_edition_places_it(year: int) -> 
         return
 
     assert result.issues == ()
-    ordinary_box = renta_first_slice_expense_routing(effective_date=year_end)[_RETA]
+    ordinary_box = renta_first_slice_expense_routing(effective_date=year_end, authority=_pinned_operation())[_RETA]
     payment_box = routes[(_RETA, RegularizationFlow.PAYMENT)]
     refund_box = routes[(_RETA, RegularizationFlow.REFUND)]
     boxes = _box_values(_revision(year), result)
@@ -164,7 +164,7 @@ def test_the_envelope_holds_a_year_of_every_kind_of_route() -> None:
             kinds.add("refused")
         elif (
             routes[(_RETA, RegularizationFlow.PAYMENT)]
-            == renta_first_slice_expense_routing(effective_date=year_end)[_RETA]
+            == renta_first_slice_expense_routing(effective_date=year_end, authority=_pinned_operation())[_RETA]
         ):
             kinds.add("shared")
         else:
@@ -201,7 +201,7 @@ def test_a_refund_above_the_years_cuotas_is_a_further_yield_in_its_editions_box(
         assert {issue.reason for issue in result.issues} == {RentaLedgerAggregationIssueReason.REGULARIZATION_UNROUTED}
         return
     assert result.issues == ()
-    ordinary_box = renta_first_slice_expense_routing(effective_date=year_end)[_RETA]
+    ordinary_box = renta_first_slice_expense_routing(effective_date=year_end, authority=_pinned_operation())[_RETA]
     refund_box = routes[(_RETA, RegularizationFlow.REFUND)]
     excess_box = routes[(_RETA, RegularizationFlow.REFUND_EXCESS)]
     assert excess_box not in {ordinary_box, refund_box}
