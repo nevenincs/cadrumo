@@ -41,6 +41,7 @@ from ...domain.calculations.registry.binding_targets import revision_bindings_by
 from ...domain.calculations.registry.casilla_membership import casillas_by_id
 from ...domain.calculations.registry.formula_initial_values import initial_value_casilla_ids
 from ...domain.calculations.registry.formula_runtime import calculate_registry_snapshot
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     BindingId,
     RelationId,
@@ -361,6 +362,7 @@ def _materialise_prorrata_regularizacion_source_values(
         staging_binding_defaults=_iva_wallet_staging_defaults(
             registry_snapshot=registry_snapshot,
             effective_binding_values=effective_binding_values,
+            authority=operation,
         ),
         filing_period_date=filing_period_date,
         operation=operation,
@@ -393,6 +395,7 @@ def _iva_wallet_staging_defaults(
     *,
     registry_snapshot: RegistrySnapshot,
     effective_binding_values: Mapping[BindingId, Decimal],
+    authority: GovernedFactSource,
 ) -> Mapping[BindingId, Decimal]:
     """Return zero defaults only for unresolved IVA-wallet-owned bindings."""
     revision = registry_snapshot.revision
@@ -401,6 +404,7 @@ def _iva_wallet_staging_defaults(
         for binding_id in iva_wallet_owned_binding_ids_for_revision(
             modelo_id=registry_snapshot.modelo.id,
             revision_id=revision.id,
+            authority=authority,
         )
         if binding_id not in effective_binding_values
     }

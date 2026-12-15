@@ -50,6 +50,7 @@ from ..relation_prefill import (
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
 if TYPE_CHECKING:
+    from ....domain.calculations.registry.authority import PinnedAuthorityOperation
     from ....domain.calculations.registry.schema import RegistrySnapshot
 
 
@@ -141,7 +142,7 @@ class TestCandidateSetIsRegistryGrounded:
             "attribute to the taxpayer from the declaration"
         )
 
-    def test_the_exclusion_is_not_vacuous_for_modelo_100(self) -> None:
+    def test_the_exclusion_is_not_vacuous_for_modelo_100(self, operation: PinnedAuthorityOperation) -> None:
         """Some supported Modelo 100 year declares a payer-filed source, and the exclusion bites on it.
 
         How many payer-filed sources a year declares follows the relations the
@@ -173,6 +174,7 @@ class TestCandidateSetIsRegistryGrounded:
                 snapshot,
                 _PROFILE_ID,
                 profile_path_values_reader=no_economic_activity,
+                authority=operation,
             )
 
             assert suppressed, (
@@ -198,7 +200,7 @@ class TestCandidateSetIsRegistryGrounded:
 class TestVerdictWithinTheCandidateSet:
     """The profile decides the verdict; every arm stays inside the registry candidate set."""
 
-    def test_no_economic_activity_suppresses_the_whole_conditional_set(self) -> None:
+    def test_no_economic_activity_suppresses_the_whole_conditional_set(self, operation: PinnedAuthorityOperation) -> None:
         """A salaried/rental-only filer owes no quarterly pago fraccionado at all."""
         bucket_id = _PROFILE_ID
         profile_reader = _profile_reader(
@@ -213,11 +215,12 @@ class TestVerdictWithinTheCandidateSet:
             snapshot,
             bucket_id,
             profile_path_values_reader=profile_reader,
+            authority=operation,
         ) == economic_activity_conditional_source_modelos(snapshot), (
             "a filer with no actividad económica owes neither pago-fraccionado modelo"
         )
 
-    def test_estimacion_directa_suppresses_only_the_objetiva_modelo(self) -> None:
+    def test_estimacion_directa_suppresses_only_the_objetiva_modelo(self, operation: PinnedAuthorityOperation) -> None:
         """An estimación-directa autónomo files Modelo 130; Modelo 131 does not apply."""
         bucket_id = _PROFILE_ID
         profile_reader = _profile_reader(
@@ -233,11 +236,12 @@ class TestVerdictWithinTheCandidateSet:
             snapshot,
             bucket_id,
             profile_path_values_reader=profile_reader,
+            authority=operation,
         ) == frozenset({Modelo("131").value}), (
             "estimación directa suppresses only the estimación-objetiva modelo (RIRPF art. 110)"
         )
 
-    def test_estimacion_objetiva_suppresses_only_the_directa_modelo(self) -> None:
+    def test_estimacion_objetiva_suppresses_only_the_directa_modelo(self, operation: PinnedAuthorityOperation) -> None:
         """An estimación-objetiva autónomo files Modelo 131; Modelo 130 does not apply."""
         bucket_id = _PROFILE_ID
         profile_reader = _profile_reader(
@@ -253,6 +257,7 @@ class TestVerdictWithinTheCandidateSet:
             snapshot,
             bucket_id,
             profile_path_values_reader=profile_reader,
+            authority=operation,
         ) == frozenset({Modelo("130").value}), (
             "estimación objetiva suppresses only the estimación-directa modelo (RIRPF art. 110)"
         )
@@ -261,7 +266,7 @@ class TestVerdictWithinTheCandidateSet:
 class TestFailClosed:
     """A missing or undeclared profile fact leaves every source ENFORCED."""
 
-    def test_absent_profile_suppresses_nothing(self) -> None:
+    def test_absent_profile_suppresses_nothing(self, operation: PinnedAuthorityOperation) -> None:
         """No profile for the bucket means no positive not-applicable verdict."""
         bucket_id = _PROFILE_ID
         snapshot = _m100_snapshot(2024)
@@ -271,6 +276,7 @@ class TestFailClosed:
                 snapshot,
                 bucket_id,
                 profile_path_values_reader=_ProfilePathValuesFake(None),
+                authority=operation,
             )
             == frozenset()
         ), (
@@ -278,7 +284,7 @@ class TestFailClosed:
             "relation in as a zero the operator never declared"
         )
 
-    def test_undeclared_income_categories_suppress_nothing(self) -> None:
+    def test_undeclared_income_categories_suppress_nothing(self, operation: PinnedAuthorityOperation) -> None:
         """Undeclared income categories are not a negative declaration."""
         bucket_id = _PROFILE_ID
         profile_reader = _profile_reader((UserProfileFact(path="taxpayer_type.entity_type", value="natural_person"),))
@@ -289,6 +295,7 @@ class TestFailClosed:
                 snapshot,
                 bucket_id,
                 profile_path_values_reader=profile_reader,
+                authority=operation,
             )
             == frozenset()
         ), (
@@ -296,7 +303,7 @@ class TestFailClosed:
             "economic activity, so both pago-fraccionado sources stay enforced"
         )
 
-    def test_economic_activity_with_undeclared_regime_suppresses_nothing(self) -> None:
+    def test_economic_activity_with_undeclared_regime_suppresses_nothing(self, operation: PinnedAuthorityOperation) -> None:
         """Economic activity whose estimation regime is undeclared cannot pick a modelo."""
         bucket_id = _PROFILE_ID
         profile_reader = _profile_reader(
@@ -312,6 +319,7 @@ class TestFailClosed:
                 snapshot,
                 bucket_id,
                 profile_path_values_reader=profile_reader,
+                authority=operation,
             )
             == frozenset()
         ), (
@@ -319,7 +327,7 @@ class TestFailClosed:
             "source is positively not applicable, so both stay enforced"
         )
 
-    def test_a_revision_declaring_no_conditional_source_suppresses_nothing(self) -> None:
+    def test_a_revision_declaring_no_conditional_source_suppresses_nothing(self, operation: PinnedAuthorityOperation) -> None:
         """A revision with no economic-activity-conditional dependency yields the empty set.
 
         Modelo 303 declares no ``conditional_on_economic_activity`` dependency, so
@@ -343,6 +351,7 @@ class TestFailClosed:
                 snapshot,
                 bucket_id,
                 profile_path_values_reader=profile_reader,
+                authority=operation,
             )
             == frozenset()
         ), "a revision declaring no conditional dependency must suppress nothing regardless of the profile"

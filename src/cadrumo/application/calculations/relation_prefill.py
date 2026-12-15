@@ -73,6 +73,7 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
 from ...domain.calculations.registry.bindings import RegistryModeloObservation
 from ...domain.calculations.registry.errors import RegistryValidationError
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     BindingId,
     LegalRefId,
@@ -297,6 +298,7 @@ def not_applicable_source_modelos_for_bucket(
     bucket_id: str,
     *,
     profile_path_values_reader: ProfilePathValuesReadPort,
+    authority: GovernedFactSource,
 ) -> frozenset[str]:
     """Return the revision's economic-activity-conditional sources not applicable to the bucket.
 
@@ -334,11 +336,11 @@ def not_applicable_source_modelos_for_bucket(
 
     estimation_regime = (values.get("irpf.estimation_regime") or "").strip()
     if estimation_regime in {
-        irpf_estimation_regime_directa_normal_token(),
-        irpf_estimation_regime_directa_simplificada_token(),
+        irpf_estimation_regime_directa_normal_token(authority=authority),
+        irpf_estimation_regime_directa_simplificada_token(authority=authority),
     }:
         return candidates & frozenset({str(Modelo("131"))})
-    if estimation_regime == irpf_estimation_regime_objetiva_token():
+    if estimation_regime == irpf_estimation_regime_objetiva_token(authority=authority):
         return candidates & frozenset({str(Modelo("130"))})
     return frozenset[str]()
 
@@ -1029,6 +1031,7 @@ def _relation_prefill_context_inputs(
             snapshot,
             bucket_id,
             profile_path_values_reader=profile_path_values_reader,
+            authority=operation,
         )
         | _registry_not_applicable_source_modelos(snapshot, context, operation=operation),
         modelo_202_no_base_instalments=_modelo_202_no_base_instalments(

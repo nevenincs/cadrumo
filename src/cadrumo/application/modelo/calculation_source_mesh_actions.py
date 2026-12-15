@@ -13,6 +13,7 @@ from ...core.irnr import M210GrossIncomeSourceMode
 from ...core.period import Period
 from ...domain.calculations.registry.binding_prior_value_rules import set_aside_binding_ids
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     BindingId,
     RelationId,
@@ -181,6 +182,7 @@ def resolve_bucket_source_mesh(
     source_resolution = _source_resolution_excluding_iva_compensation(
         snapshot,
         merge_source_resolutions((resolve_ledger_iva(None), *family_resolutions)),
+        authority=ports.operation,
     )
     settlement = _prorrata_settlement_apportionment(
         snapshot,
@@ -199,6 +201,7 @@ def resolve_bucket_source_mesh(
         source_resolution = _source_resolution_excluding_iva_compensation(
             snapshot,
             merge_source_resolutions((resolve_ledger_iva(settlement), *family_resolutions)),
+            authority=ports.operation,
         )
     source_resolution = resolve_prorrata_regularizacion_sources(
         registry_snapshot=snapshot,
@@ -443,15 +446,17 @@ def _settlement_with_sector_definitives(
 def _source_resolution_excluding_iva_compensation(
     snapshot: RegistrySnapshot,
     resolution: CalculationSourceResolution,
+    *,
+    authority: GovernedFactSource,
 ) -> CalculationSourceResolution:
     """Keep Modelo 303 prior-compensation owned exclusively by the IVA wallet."""
-    excluded_bindings = _iva_wallet_source_ids(snapshot)
+    excluded_bindings = _iva_wallet_source_ids(snapshot, authority=authority)
     if not _iva_wallet_sources_present(resolution, excluded_bindings=excluded_bindings):
         return resolution
     return _without_iva_wallet_sources(resolution, excluded_bindings=excluded_bindings)
 
 
-def _iva_wallet_source_ids(snapshot: RegistrySnapshot) -> frozenset[BindingId]:
+def _iva_wallet_source_ids(snapshot: RegistrySnapshot, *, authority: GovernedFactSource) -> frozenset[BindingId]:
     """Resolve the binding identities owned by the IVA wallet.
 
     One set now answers both channels: the fold-value channel is keyed by the
@@ -461,6 +466,7 @@ def _iva_wallet_source_ids(snapshot: RegistrySnapshot) -> frozenset[BindingId]:
     return iva_wallet_owned_binding_ids_for_revision(
         modelo_id=snapshot.modelo.id,
         revision_id=snapshot.revision.id,
+        authority=authority,
     )
 
 

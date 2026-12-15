@@ -310,6 +310,8 @@ def _append_cross_period_findings(
     findings: list[ModeloVerificationFinding],
     failures_by_finding_id: dict[int, ModeloPreconditionFailure],
     door_of: Callable[[CrossPeriodDependencyEvidence], CrossPeriodDoor],
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     def _observe_cross_period_finding(
         finding: ModeloVerificationFinding,
@@ -357,6 +359,7 @@ def _append_cross_period_findings(
             iva_compensation_decision=iva_compensation_decision,
             activity_start_date=workflow_profile.activity_start_date,
             blocking_finding_observer=_observe_cross_period_finding,
+            authority=authority,
         ),
     )
 
@@ -1023,6 +1026,7 @@ def collect_verification_gate_findings(
             operation=operation,
             target=work_unit,
         ),
+        authority=operation,
     )
     _append_ledger_evidence_findings(
         target, work_unit, transaction_repository, operation, findings, failures_by_finding_id
@@ -1088,7 +1092,7 @@ def iva_wallet_error_verification_finding(
     }
     # The earlier declaration the refusal opens first travels with the finding, so the check line opens it too.
     earlier = error.operation_next_step(OutputLanguage.ES)
-    source_period = prior_compensation_source_period(snapshot.revision, work_unit.period)
+    source_period = prior_compensation_source_period(snapshot.revision, work_unit.period, authority=operation)
     if isinstance(earlier, OperationOpenWorkStepV1) and source_period is not None:
         facts["source_work_unit_id"] = earlier.work_unit_id
         facts["source_modelo"] = str(work_unit.modelo)

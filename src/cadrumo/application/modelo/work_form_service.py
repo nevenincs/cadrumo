@@ -752,7 +752,9 @@ def load_modelo_work_form(
             "asks_imputation_election": revision_reads_imputation_criterion(snapshot.revision),
             "compares_taxation": revision_compares_taxation(snapshot),
             "compares_borrador": borrador_pdf_extraction_profile(snapshot) is not None,
-            "offers_iva_wallet": revision_offers_iva_wallet(modelo_id=snapshot.modelo.id, revision=snapshot.revision),
+            "offers_iva_wallet": revision_offers_iva_wallet(
+                modelo_id=snapshot.modelo.id, revision=snapshot.revision, authority=operation
+            ),
         }
     )
     return modelo_work_form_load(form, verified=reads.verified, filed=reads.filed)
