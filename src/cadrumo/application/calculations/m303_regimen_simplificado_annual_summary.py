@@ -22,6 +22,7 @@ from ...core.errors.hierarchy import CoreValidationError
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.ids import RevisionId
 from ...domain.calculations.registry.m303_regimen_simplificado_annual_summary_bindings import (
     M390_SUMMARY_ACTIVOS_FIJOS_DEVENGADA,
@@ -224,14 +225,17 @@ class M303RegimenSimplificadoAnnualSummarySourceResolver:
                 "M303 annual-summary target revision does not belong to its target work unit",
             )
         resolved = self.resolve(
-            CalculationSourceContext(
-                bucket_id=target_work_unit.bucket_id,
-                work_unit_id=target_work_unit.work_unit_id,
-                modelo=target_work_unit.modelo,
-                filing_year=target_work_unit.filing_year,
-                period=target_work_unit.period,
-                revision=self._registry_snapshot.revision,
-                operation=self._operation,
+            validate_governed_model(
+                CalculationSourceContext(
+                    bucket_id=target_work_unit.bucket_id,
+                    work_unit_id=target_work_unit.work_unit_id,
+                    modelo=target_work_unit.modelo,
+                    filing_year=target_work_unit.filing_year,
+                    period=target_work_unit.period,
+                    revision=self._registry_snapshot.revision,
+                    operation=self._operation,
+                ),
+                authority=self._operation,
             ),
         ).m303_regimen_simplificado_annual_summary_handoff
         if resolved is None:

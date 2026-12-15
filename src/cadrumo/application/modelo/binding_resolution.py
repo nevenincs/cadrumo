@@ -39,6 +39,7 @@ from ...core.period import Period
 from ...domain.calculations.registry.binding_targets import revision_bindings_by_id
 from ...domain.calculations.registry.binding_value_contract import BindingValueChannel
 from ...domain.calculations.registry.casilla_membership import casillas_by_id
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.runtime_graph import (
     enum_consumed_binding_ids,
@@ -138,14 +139,17 @@ def resolve_profile_source_tier(
     resolver = ProfileSourceResolver(registry_snapshot=snapshot, operation=operation)
     require_calculation_route_resolver("pre_mesh", resolver)
     return resolver.resolve(
-        CalculationSourceContext(
-            bucket_id=bucket_id,
-            modelo=snapshot.modelo.id,
-            filing_year=snapshot.filing_year,
-            period=Period.from_year_and_code(snapshot.filing_year, snapshot.period),
-            revision=snapshot.revision,
-            profile=profile,
-            operation=operation,
+        validate_governed_model(
+            CalculationSourceContext(
+                bucket_id=bucket_id,
+                modelo=snapshot.modelo.id,
+                filing_year=snapshot.filing_year,
+                period=Period.from_year_and_code(snapshot.filing_year, snapshot.period),
+                revision=snapshot.revision,
+                profile=profile,
+                operation=operation,
+            ),
+            authority=operation,
         ),
     )
 
@@ -355,13 +359,16 @@ def _resolve_borrador_bindings_for_calculation(
     )
     require_calculation_route_resolver("pre_mesh", resolver)
     return resolver.resolve(
-        CalculationSourceContext(
-            bucket_id=bucket_id,
-            modelo=modelo,
-            filing_year=filing_year,
-            period=period,
-            revision=registry_snapshot.revision,
-            operation=operation,
+        validate_governed_model(
+            CalculationSourceContext(
+                bucket_id=bucket_id,
+                modelo=modelo,
+                filing_year=filing_year,
+                period=period,
+                revision=registry_snapshot.revision,
+                operation=operation,
+            ),
+            authority=operation,
         ),
     )
 

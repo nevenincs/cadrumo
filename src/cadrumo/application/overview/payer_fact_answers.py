@@ -38,6 +38,7 @@ from ...domain.calculations.registry.applicability_payer_facts import (
     resolve_payer_fact_catalogue,
 )
 from ...domain.calculations.registry.errors import RegistryValidationError
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.deadlines.errors import ProfileError
@@ -185,14 +186,17 @@ def ledger_source_answer(
         )
     try:
         resolution = resolver.resolve(
-            CalculationSourceContext(
-                bucket_id=bucket_id,
-                modelo=source.modelo.value,
-                filing_year=filing_year,
-                period=Period.from_year_and_code(filing_year, source.period),
-                revision=revision,
-                profile=profile,
-                operation=operation,
+            validate_governed_model(
+                CalculationSourceContext(
+                    bucket_id=bucket_id,
+                    modelo=source.modelo.value,
+                    filing_year=filing_year,
+                    period=Period.from_year_and_code(filing_year, source.period),
+                    revision=revision,
+                    profile=profile,
+                    operation=operation,
+                ),
+                authority=operation,
             ),
         )
     except ProfileError:

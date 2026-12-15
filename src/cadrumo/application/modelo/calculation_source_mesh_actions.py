@@ -13,6 +13,7 @@ from ...core.irnr import M210GrossIncomeSourceMode
 from ...core.period import Period
 from ...domain.calculations.registry.binding_prior_value_rules import set_aside_binding_ids
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     BindingId,
@@ -120,22 +121,25 @@ def resolve_bucket_source_mesh(
         invoice_reader=ports.invoice_catalogue_read_ports.invoice_reader,
         transaction_reader=memoized_transaction_repository,
     )
-    context = CalculationSourceContext(
-        bucket_id=work_unit.bucket_id,
-        work_unit_id=work_unit.work_unit_id,
-        modelo=work_unit.modelo,
-        filing_year=work_unit.filing_year,
-        period=work_unit.period,
-        revision=snapshot.revision,
-        caller_binding_values=dict(binding_values or {}),
-        caller_enum_binding_values=dict(enum_binding_values or {}),
-        caller_casilla_ids=frozenset(casilla_inputs or {}),
-        income_family_entry_digests=dict(income_family_entry_digests or {}),
-        caller_row_attestations=row_attestations,
-        m210_official_tipo_renta_code=m210_official_tipo_renta_code,
-        m210_gross_income_source_mode=m210_gross_income_source_mode,
-        profile=profile,
-        operation=ports.operation,
+    context = validate_governed_model(
+        CalculationSourceContext(
+            bucket_id=work_unit.bucket_id,
+            work_unit_id=work_unit.work_unit_id,
+            modelo=work_unit.modelo,
+            filing_year=work_unit.filing_year,
+            period=work_unit.period,
+            revision=snapshot.revision,
+            caller_binding_values=dict(binding_values or {}),
+            caller_enum_binding_values=dict(enum_binding_values or {}),
+            caller_casilla_ids=frozenset(casilla_inputs or {}),
+            income_family_entry_digests=dict(income_family_entry_digests or {}),
+            caller_row_attestations=row_attestations,
+            m210_official_tipo_renta_code=m210_official_tipo_renta_code,
+            m210_gross_income_source_mode=m210_gross_income_source_mode,
+            profile=profile,
+            operation=ports.operation,
+        ),
+        authority=ports.operation,
     )
 
     def resolve_declared(

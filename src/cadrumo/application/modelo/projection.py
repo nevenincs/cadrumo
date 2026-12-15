@@ -52,6 +52,7 @@ from ...domain.calculations.registry.errors import (
 )
 from ...domain.calculations.registry.formula_runtime import RegistryCalculationResult, calculate_registry_snapshot
 from ...domain.calculations.registry.formula_runtime_ops import RegistryUnresolvedOutcomeReason
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.ids import (
     BindingId,
     FormulaId,
@@ -879,14 +880,17 @@ def _suffered_withholding_resolution(
     """
     resolver = RetencionSoportadaSourceResolver(ports=ports.retencion_soportada_ports)
     require_calculation_route_resolver("mesh", resolver)
-    context = CalculationSourceContext(
-        bucket_id=bucket_id,
-        modelo=str(m100_snapshot.modelo.id),
-        filing_year=year,
-        period=period,
-        revision=m100_snapshot.revision,
-        profile=profile,
-        operation=operation,
+    context = validate_governed_model(
+        CalculationSourceContext(
+            bucket_id=bucket_id,
+            modelo=str(m100_snapshot.modelo.id),
+            filing_year=year,
+            period=period,
+            revision=m100_snapshot.revision,
+            profile=profile,
+            operation=operation,
+        ),
+        authority=operation,
     )
     credits = add_expected_missing_binding_diagnostics(m100_snapshot.revision, resolver.resolve(context))
     rental = rental_total_resolution(context, ports=ports)

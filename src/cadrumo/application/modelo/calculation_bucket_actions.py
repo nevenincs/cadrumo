@@ -19,6 +19,7 @@ from ...core.irnr import M210GrossIncomeSourceMode
 from ...domain.calculations.registry.bindings import resolve_available_bound_inputs_by_casilla_id
 from ...domain.calculations.registry.casilla_membership import casillas_by_id
 from ...domain.calculations.registry.errors import RegistryValidationError
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     BindingId,
@@ -453,15 +454,18 @@ def refuse_empty_retenciones_window(
         invoice_catalogue=ports.invoice_catalogue_read_ports,
     )
     refusal = resolver.empty_window_refusal(
-        CalculationSourceContext(
-            bucket_id=work_unit.bucket_id,
-            work_unit_id=work_unit.work_unit_id,
-            modelo=work_unit.modelo,
-            filing_year=work_unit.filing_year,
-            period=work_unit.period,
-            revision=snapshot.revision,
-            profile=checked_profile,
-            operation=ports.operation,
+        validate_governed_model(
+            CalculationSourceContext(
+                bucket_id=work_unit.bucket_id,
+                work_unit_id=work_unit.work_unit_id,
+                modelo=work_unit.modelo,
+                filing_year=work_unit.filing_year,
+                period=work_unit.period,
+                revision=snapshot.revision,
+                profile=checked_profile,
+                operation=ports.operation,
+            ),
+            authority=ports.operation,
         )
     )
     if refusal is not None:

@@ -16,6 +16,7 @@ from decimal import Decimal
 import pytest
 
 from ....core.aggregation import BindingSourceKind
+from ....core.errors.hierarchy import CoreValidationError
 from ....core.operator_action_enums import ActionEvidenceProvenance
 from ....core.period import Period
 from ....core.retencion_soportada import RetencionSoportadaClase
@@ -341,3 +342,28 @@ def test_the_drift_refusal_opens_the_calculation_again_and_the_unavailable_one_h
     (binding,) = drift.verdict.argument_bindings
     assert (binding.argument_name, binding.value) == ("work_unit_id", work_unit.work_unit_id)
     assert unavailable.verdict.action is None
+
+
+def test_a_context_whose_tipo_de_renta_code_is_not_the_declared_width_is_refused_at_the_boundary() -> None:
+    work_unit = _work_unit()
+    draft = _draft(work_unit, frozenset())
+
+    for code in ("12", None):
+        assert (
+            _observe(
+                work_unit,
+                draft.model_copy(update={"m210_official_tipo_renta_code": code}),
+                facts=_facts(),
+                rows=_ledger(),
+                withholding=RetencionSoportadaPorts(repository=_Withholding()),
+            )
+            is not None
+        )
+    with pytest.raises(CoreValidationError):
+        _observe(
+            work_unit,
+            draft.model_copy(update={"m210_official_tipo_renta_code": "123"}),
+            facts=_facts(),
+            rows=_ledger(),
+            withholding=RetencionSoportadaPorts(repository=_Withholding()),
+        )

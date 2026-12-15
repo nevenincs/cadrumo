@@ -17,6 +17,7 @@ from ...core.identity.tax_id import same_tax_identifier
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.iva_compensation_annual_partition_bindings import (
@@ -226,13 +227,16 @@ def _apply_wallet_resolution(
     resolver = IvaWalletDecisionSourceResolver(decision)
     require_calculation_route_resolver("pre_mesh", resolver)
     resolution = resolver.resolve(
-        CalculationSourceContext(
-            bucket_id=target.bucket_id,
-            modelo=target.modelo,
-            filing_year=target.filing_year,
-            period=target.period,
-            revision=target.revision,
-            operation=operation,
+        validate_governed_model(
+            CalculationSourceContext(
+                bucket_id=target.bucket_id,
+                modelo=target.modelo,
+                filing_year=target.filing_year,
+                period=target.period,
+                revision=target.revision,
+                operation=operation,
+            ),
+            authority=operation,
         ),
     )
     backend_binding_values.update(resolution.binding_values)

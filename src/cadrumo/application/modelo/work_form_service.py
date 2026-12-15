@@ -53,6 +53,7 @@ from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
 from ...domain.calculations.registry.capture_scope import borrador_pdf_extraction_profile
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.form_context import resolve_form_context_field
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.iva_wallet_carry_targets import revision_offers_iva_wallet
 from ...domain.calculations.registry.relations import relation_prefill_bindings_for_period
@@ -910,14 +911,17 @@ def _calculation_sources_arrived(
         operation=operation,
         registry_snapshot=snapshot,
     ).resolve(
-        CalculationSourceContext(
-            bucket_id=bucket_id,
-            work_unit_id=review.work_unit_id,
-            modelo=str(review.modelo),
-            filing_year=review.filing_year,
-            period=review.period,
-            revision=snapshot.revision,
-            operation=operation,
+        validate_governed_model(
+            CalculationSourceContext(
+                bucket_id=bucket_id,
+                work_unit_id=review.work_unit_id,
+                modelo=str(review.modelo),
+                filing_year=review.filing_year,
+                period=review.period,
+                revision=snapshot.revision,
+                operation=operation,
+            ),
+            authority=operation,
         )
     )
     return not lacked.isdisjoint(resolution.relation_values)
