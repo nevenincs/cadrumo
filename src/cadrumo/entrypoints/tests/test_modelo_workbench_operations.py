@@ -278,6 +278,7 @@ def _run[ResultT: BaseModel](
                 profile_id=UUID(work.work_unit.bucket_id),
                 subject_ref=work.work_unit_id,
                 input_json=payload.model_dump_json() if input_json is None else input_json,
+                authority=work.operation,
             )
             try:
                 assert prepared.operand is not None
@@ -713,6 +714,7 @@ def test_an_apply_carrying_entries_as_typed_is_refused_before_it_is_admitted(tmp
                 profile_id=UUID(work.work_unit.bucket_id),
                 subject_ref=work.work_unit_id,
                 input_json=_typed_input(submission, ("100",)),
+                authority=work.operation,
             )
         with pytest.raises(ValidationError):
             ModeloEditApplyRequestV1(operation_id="a" * 64, submission=submission)

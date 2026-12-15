@@ -66,6 +66,7 @@ def settle_operation(
                 profile_id=world.profile_id,
                 subject_ref=subject_ref,
                 input_json=payload.model_dump_json(),
+                authority=world.operation,
             )
             try:
                 submitted = await services.submission.submit(

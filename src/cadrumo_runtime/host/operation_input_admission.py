@@ -86,6 +86,7 @@ async def submit_financial_input(
                 profile_id=host.custody.identity.binding.profile_id,
                 subject_ref=subject_ref,
                 input_json=input_json,
+                authority=host.pinned(),
             )
 
     prepared = await await_cancellation_complete(

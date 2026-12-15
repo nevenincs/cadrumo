@@ -12,11 +12,15 @@ from dataclasses import dataclass, field
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
+from pydantic_core import InitErrorDetails
 
+from ...core.errors.hierarchy import CadrumoError
 from ...core.external_constants import OutputLanguage
 from ...core.hashing import reject_duplicate_json_members, reject_json_constant
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..operations.financial_operand_contract import (
     OperationFinancialOperandRefusalCode,
     OperationFinancialOperandRefusedError,
@@ -54,9 +58,13 @@ class PreparedModeloEditOperand:
 
 
 def prepare_modelo_edit_operand(
-    *, definition_id: str, profile_id: UUID, subject_ref: str, input_json: str
+    *, definition_id: str, profile_id: UUID, subject_ref: str, input_json: str, authority: GovernedFactSource
 ) -> PreparedModeloEditOperand:
-    """Validate human input before creating any operation, provenance or content digest."""
+    """Validate human input before creating any operation, provenance or content digest.
+
+    The safe request is validated against ``authority`` before the transfer
+    holding the operand exists, so a refusal leaves no operand to release.
+    """
     encoded: ModeloEditOperatorInputV2 | None = None
     operand: ModeloEditSubmissionV1 | None = None
     try:
@@ -103,6 +111,14 @@ def prepare_modelo_edit_operand(
                 output_language=encoded.output_language,
             )
         )
+        try:
+            request = validate_governed_model(request, authority=authority)
+        except (ValidationError, CadrumoError):
+            raise
+        except ValueError as refused:
+            # A governed validator refuses as a model validator does, so its message reaches the caller.
+            detail: InitErrorDetails = {"type": "value_error", "loc": (), "input": None, "ctx": {"error": refused}}
+            raise ValidationError.from_exception_data(type(request).__name__, [detail]) from None
         return PreparedModeloEditOperand(request=request, operand=operand)
     finally:
         input_json = ""
