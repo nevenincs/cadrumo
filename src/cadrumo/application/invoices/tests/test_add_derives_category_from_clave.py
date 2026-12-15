@@ -1,4 +1,4 @@
-"""The add derives an unstated IVA category from a stated Modelo 349 clave; a stated one wins.
+"""The add derives an unstated IVA category from a stated Modelo 349 clave; a stated one is kept.
 
 The CLI submits the operator's raw ``--operation-type`` and ``--iva-category``;
 the application add resolves the treatment under its pinned authority, so a
@@ -20,6 +20,7 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.authority_lease_support import private_authority_lease
 from ....domain.invoices.errors import InvoiceValidationError
+from ....domain.invoices.rule_findings import InvoiceRuleFindingCode
 from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ..catalogue_add_contracts import InvoiceAddRequest
 from ..catalogue_add_operation import prepare_invoice_add
@@ -71,10 +72,26 @@ def test_an_unstated_category_follows_the_stated_clave(year: int, operation: Pin
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_a_stated_category_wins_over_the_clave(year: int, operation: PinnedAuthorityOperation) -> None:
+def test_a_stated_category_is_kept_so_a_contradicting_clave_is_refused(
+    year: int,
+    operation: PinnedAuthorityOperation,
+) -> None:
+    # Clave E declares an intra-community supply of goods; the stated service
+    # category is not replaced by it, so the two treatments contradict (RIVA art. 79).
     payload = _supply(year, iva_category="intra_community_service_supply")
 
-    assert _prepared_category(payload, operation) == IvaCategory("intra_community_service_supply")
+    with pytest.raises(InvoiceValidationError) as refused:
+        _prepared_category(payload, operation)
+
+    assert refused.value.context is not None
+    assert refused.value.context["rule_finding_code"] == InvoiceRuleFindingCode.M349_CLAVE_CATEGORY_MISMATCH.value
+
+
+@pytest.mark.parametrize("year", _YEARS)
+def test_a_stated_category_the_clave_agrees_with_is_kept(year: int, operation: PinnedAuthorityOperation) -> None:
+    payload = _supply(year, iva_category="intra_community_supply")
+
+    assert _prepared_category(payload, operation) == IvaCategory("intra_community_supply")
 
 
 @pytest.mark.parametrize("year", _YEARS)

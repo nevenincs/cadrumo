@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.confirmation_gate import FindingResolution, confirmation_blockers
@@ -14,6 +13,7 @@ from cadrumo.core.config import Settings
 from cadrumo.core.confirmation_gate import FindingResolutionAction
 from cadrumo.core.draft_discrepancy import DraftDiscrepancyKind
 from cadrumo.domain.invoices.enums import InvoiceClass
+from cadrumo.domain.invoices.errors import InvoiceValidationError
 
 from .....domain.iva.schema import InvoiceKind
 from .confirm_from_evidence_support import confirm_invoice_draft_from_evidence
@@ -191,7 +191,7 @@ def test_a_declared_ordinary_class_does_not_silently_take_the_corrective_inferen
     )
 
     assert DraftDiscrepancyKind.INVOICE_CLASS_CONTRADICTED in {finding.kind for finding in draft.discrepancies}
-    with pytest.raises(ValidationError, match="only applies to a factura rectificativa"):
+    with pytest.raises(InvoiceValidationError, match="only applies to a factura rectificativa"):
         confirm_invoice_draft_from_evidence(
             bucket_id=BUCKET_ID,
             kind=InvoiceKind.RECEIVED,

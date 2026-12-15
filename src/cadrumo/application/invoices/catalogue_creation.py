@@ -41,6 +41,7 @@ from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEv
 from ...domain.buckets.event_repository import build_bucket_event
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
+from ...domain.calculations.registry.governed_fact_boundary import authority_context
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.calculations.registry.iva_category_catalogue import (
     registry_category_projection,
@@ -66,7 +67,7 @@ from ...domain.invoices.figures import (
     computed_line_iva,
     rounded_line_totals,
 )
-from ...domain.invoices.models import INVOICE_WRITE_ADMISSION, Invoice, InvoiceLine
+from ...domain.invoices.models import Invoice, InvoiceLine, validate_invoice
 from ...domain.invoices.rule_findings import InvoiceRuleFindingCode
 from ...domain.iva.errors import IvaRateNotFoundError
 from ...domain.iva.schema import EUMemberState, InvoiceKind, IvaCategory
@@ -846,7 +847,12 @@ def _build_pinned_catalogue_invoice(
             rate_provider=rate_provider,
             declared_fx_rate=declared_fx_rate,
         )
-        return Invoice.model_validate(invoice_payload, context=INVOICE_WRITE_ADMISSION)
+        # The identity hash is derived from the canonical counterparty tax id only
+        # when the authority normalises it before derivation, as every stored read
+        # does; a structural build would hash the printed form and the record
+        # would refuse its own id when read back.
+        invoice = Invoice.model_validate(invoice_payload, context=authority_context(operation))
+        return validate_invoice(invoice, authority=operation, write_admission=True)
 
 
 def create_catalogue_invoice(
