@@ -205,7 +205,7 @@ export function FilingCalendarView({
   );
   const evaluatedOn = calendar ? evaluatedDay(calendar) : null;
   const here = localToday ?? localDay();
-  const splitAt = useMetric("--calendar-split", 896);
+  const splitAt = useMetric("--calendar-split", 576);
   const tallAt = useMetric("--calendar-tall", 352);
   // The list beside the months is as wide as the person draws it, from its
   // least to as much as leaves the months one column.

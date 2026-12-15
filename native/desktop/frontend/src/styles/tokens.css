@@ -144,8 +144,8 @@
   /* How close to its end the log still counts as following the newest record. */
   --log-follow-slack: 1.5rem;
   /* The calendar page at this width shows its months and its list side by
-     side; narrower, one of them at a time. */
-  --calendar-split: 56rem;
+     side, one month column beside the least list; narrower, one at a time. */
+  --calendar-split: 36rem;
   /* The calendar page at this height keeps its whole head in view while it
      scrolls; shorter, only its controls. */
   --calendar-tall: 22rem;
