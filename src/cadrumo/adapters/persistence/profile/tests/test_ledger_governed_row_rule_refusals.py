@@ -1,11 +1,12 @@
-"""A ledger row its governed row rules refuse is refused by the real encrypted repository.
+"""A ledger door refuses a row its governed row rules refuse, through the real encrypted repository.
 
-The governed cross-field rules (the gross reconstitution and the cash-accounting
-axis among them) run where the transaction repository writes a row, under the
-operation's pinned authority. These cases drive the registered single classify
-and the catalogue replacement helper against a real active-profile store, so
-each refusal below is the repository's own and the stored catalogue revision
-does not move.
+The governed cross-field rules (the gross reconstitution, the withholding gap,
+the art. 20.Uno exemption article and the cash-accounting axis) run where the
+transaction repository writes a row, under the operation's pinned authority.
+These cases drive the registered classify and update executors,
+and the catalogue replacement helper, against a real active-profile store, so
+each refusal below is the repository's own: what the person reads, what is
+logged, and that the stored catalogue revision does not move.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from uuid import UUID
 import pytest
 from pydantic import ValidationError
 
+from .....application.ledger import update_contracts, update_operation
 from .....application.ledger.action_ports import LedgerActionPorts
 from .....application.ledger.actions_common import replace_transaction
 from .....application.ledger.classify_operation import LedgerClassifyExecutor
@@ -32,10 +34,14 @@ from .....application.ledger.classify_requests import (
     LedgerClassifyRequest,
 )
 from .....application.ledger.classify_result_contracts import LedgerClassifyExecutionResult
+from .....application.ledger.own_account_ports import OwnAccountRepositoryProtocol
 from .....application.ledger.persistence_ports import LedgerWriteRefusedBeforeWriteError
 from .....application.ledger.tests.bulk_classify_operation_support import CommitFence, EffectEvents, PrivateOperands
 from .....application.operations.models import OperationRequest
 from .....application.operations.owner import OperationExecutorContext
+from .....application.operations.refusal_evidence import OperationRefusalEvidence
+from .....core.external_constants import OutputLanguage
+from .....core.i18n.render import tr
 from .....core.operations import OperationEffect, profile_operation_subject
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -55,12 +61,19 @@ _BUCKET_ID = "45454545-4545-4545-8545-454545454545"
 _PROFILE = UUID(_BUCKET_ID)
 _NOW = datetime(filing_year_envelope().horizon, 5, 4, 9, 30, tzinfo=UTC)
 _BOOKED = date(filing_year_envelope().horizon, 5, 2)
+_ACTIVITY_CATEGORY = "actividad_economica"
+_EDUCATION = "art_20_uno_9"
 
 
 def _row(
-    key: str, amount: Decimal, *, direction: TransactionDirection, classification: BusinessClassification
+    key: str,
+    amount: Decimal,
+    *,
+    direction: TransactionDirection,
+    classification: BusinessClassification,
+    split: tuple[Decimal, Decimal] | None = None,
 ) -> Transaction:
-    """One stored movement."""
+    """One stored movement; ``split`` is its declared base and IVA amount at 21 %."""
     raw = RawTransaction(
         provider_transaction_id=key,
         booked_date=_BOOKED,
@@ -79,17 +92,22 @@ def _row(
         ),
         raw_fields={},
     )
-    return Transaction.model_validate(
-        {
-            "raw": raw,
-            "direction": direction,
-            "business_classification": classification,
-            "source_jurisdiction": "ES",
-            "group_label": None,
-            "created_at": _NOW,
-            "modified_at": _NOW,
-        }
-    )
+    fields: dict[str, object] = {
+        "raw": raw,
+        "direction": direction,
+        "business_classification": classification,
+        "source_jurisdiction": "ES",
+        "group_label": None,
+        "created_at": _NOW,
+        "modified_at": _NOW,
+    }
+    if split is not None:
+        fields |= {"taxable_base": split[0], "iva_rate": Decimal("0.21"), "iva_amount": split[1]}
+    return Transaction.model_validate(fields)
+
+
+def _unused_own_accounts(*, bucket_id: str) -> OwnAccountRepositoryProtocol:
+    raise AssertionError(f"unexpected own-account lookup for {bucket_id}")
 
 
 class _StoredLedger:
@@ -146,6 +164,12 @@ def ledger(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[_Stored
         yield _StoredLedger(runtime.repository, ports)
 
 
+# ---- Single classify: the withholding gap and the exemption article ---------------------------
+
+# A received invoice of 4000.00 plus 840.00 IVA, settled net of a 600.00 withholding.
+_CLASSIFY_CASH = Decimal("4240.00")
+
+
 def _classify(ledger: _StoredLedger, transaction_id: str, patch: dict[str, str]) -> LedgerClassifyExecutionResult:
     """Run the registered single classify and return the private result it stored."""
     request = OperationRequest[LedgerClassifyRequest](
@@ -163,29 +187,166 @@ def _classify(ledger: _StoredLedger, transaction_id: str, patch: dict[str, str])
     return cast(LedgerClassifyExecutionResult, ledger.operands.values[-1])
 
 
-def test_a_gap_no_category_explains_stays_the_bare_input_refusal(ledger: _StoredLedger) -> None:
-    """A substrate below the cash is an unrecorded surcharge, which no IRPF category settles."""
-    # A received 4240.00 classified as 1000.00 plus 210.00 IVA: the substrate stands below the cash.
-    stored = ledger.store(
+def _unclassified_receipt(ledger: _StoredLedger, key: str, amount: Decimal) -> str:
+    return ledger.store(
         _row(
-            "withholding-row",
-            Decimal("4240.00"),
+            key,
+            amount,
             direction=TransactionDirection.INCOMING,
             classification=BusinessClassification.NOT_YET_PROCESSED,
         )
     )
+
+
+def _substrate(taxable_base: str, iva_amount: str) -> dict[str, str]:
+    return {
+        "business_classification": "BUSINESS",
+        "taxable_base": taxable_base,
+        "iva_rate": "0.21",
+        "iva_amount": iva_amount,
+    }
+
+
+def test_a_substrate_above_the_cash_is_refused_as_a_missing_withholding_category(ledger: _StoredLedger) -> None:
+    """The refusal carries the typed kind the window's blocker is built from, and writes nothing."""
+    stored = _unclassified_receipt(ledger, "withholding-row", _CLASSIFY_CASH)
+    before = ledger.revision()
+
+    result = _classify(ledger, stored, _substrate("4000", "840"))
+
+    assert result.outcome == "validation_error"
+    assert result.validation_kind == "needs_withholding_category"
+    assert ledger.revision() == before
+    assert ledger.events.effects[-1] is OperationEffect.NONE
+
+
+def test_a_gap_no_category_explains_stays_the_bare_input_refusal(ledger: _StoredLedger) -> None:
+    """A substrate below the cash is an unrecorded surcharge, which no IRPF category settles."""
+    stored = _unclassified_receipt(ledger, "withholding-row", _CLASSIFY_CASH)
+    before = ledger.revision()
+
+    result = _classify(ledger, stored, _substrate("1000", "210"))
+
+    assert result.outcome == "validation_error"
+    assert result.validation_kind == "input"
+    assert ledger.revision() == before
+
+
+def test_an_article_on_a_row_that_is_not_domestic_exempt_is_refused(ledger: _StoredLedger) -> None:
+    """The article qualifies only a domestic exempt row, so it is refused beside another IVA category."""
+    stored = _unclassified_receipt(ledger, "exempt-lesson", Decimal("300.00"))
     before = ledger.revision()
 
     result = _classify(
         ledger,
         stored,
-        {"business_classification": "BUSINESS", "taxable_base": "1000", "iva_rate": "0.21", "iva_amount": "210"},
+        {"business_classification": "BUSINESS", "iva_category": "domestic_general", "exemption_article": _EDUCATION},
     )
 
     assert result.outcome == "validation_error"
-    assert result.validation_kind == "input"
-    assert ledger.events.effects[-1] is OperationEffect.NONE
+    assert any("exemption_article" in message for message in result.validation_messages)
     assert ledger.revision() == before
+    assert ledger.row(stored).exemption_article is None
+
+
+# ---- Update: an amount the split no longer matches --------------------------------------------
+
+
+def _office_rent(ledger: _StoredLedger) -> Transaction:
+    """A stored business expense of 800.00 split into 661.16 base and 138.84 IVA at 21 %."""
+    row = _row(
+        "amount-correction-row",
+        Decimal("800.00"),
+        direction=TransactionDirection.OUTGOING,
+        classification=BusinessClassification.BUSINESS,
+        split=(Decimal("661.16"), Decimal("138.84")),
+    )
+    ledger.store(row)
+    return row
+
+
+def _correct(
+    ledger: _StoredLedger, stored: Transaction, *, language: OutputLanguage = OutputLanguage.EN, **patch: str
+) -> str | OperationRefusalEvidence:
+    executor = update_operation.LedgerUpdateExecutor(
+        ledger.compose, own_account_repository_factory=_unused_own_accounts
+    )
+    request = OperationRequest[update_contracts.LedgerUpdateRequest](
+        definition_id=update_contracts.LEDGER_UPDATE_OPERATION_DEFINITION_ID,
+        subject_ref=profile_operation_subject(_BUCKET_ID),
+        payload=update_contracts.LedgerUpdateRequest(
+            profile_id=_PROFILE,
+            transaction_id=stored.transaction_id[:12],
+            patch=update_contracts.LedgerUpdatePatch.model_validate(patch),
+            patch_fields=cast(tuple[update_contracts.LedgerUpdatePatchField, ...], tuple(sorted(patch))),
+            output_language=language,
+        ),
+    )
+    return asyncio.run(
+        executor.execute(request, ledger.context(update_contracts.LEDGER_UPDATE_OPERATION_DEFINITION_ID))
+    )
+
+
+@pytest.mark.parametrize("language", [OutputLanguage.EN, OutputLanguage.ES])
+def test_a_new_amount_the_split_no_longer_matches_is_refused_with_a_sentence_naming_the_figures(
+    language: OutputLanguage, ledger: _StoredLedger
+) -> None:
+    stored = _office_rent(ledger)
+    before = ledger.revision()
+    catalogue_before = ledger.repository().load().transactions
+    events_before = ledger.ports.bucket_event_repository.load().events
+
+    outcome = _correct(ledger, stored, language=language, amount="850")
+
+    assert isinstance(outcome, OperationRefusalEvidence)
+    assert outcome.refusal_code == update_contracts.LEDGER_UPDATE_VALIDATION_REFUSAL_CODE
+    assert ledger.events.effects == [OperationEffect.UNKNOWN, OperationEffect.NONE]
+    detail = ledger.operands.values[-1]
+    assert isinstance(detail, update_contracts.LedgerUpdateExecutionResult)
+    assert detail.outcome == "validation_error"
+    (sentence,) = detail.validation_messages
+    assert sentence == tr(
+        "errors.error.ledger_gross_does_not_reconstitute",
+        locale=language.value,
+        reconstituted=Decimal("800.00"),
+        expected=Decimal("850.00"),
+    )
+    assert "800.00" in sentence and "850.00" in sentence
+    for developer_text in ("taxable_base", "iva_amount", "recargo_amount", "--recargo", "to the cent"):
+        assert developer_text not in sentence
+    assert ledger.revision() == before
+    assert set(catalogue_before) == {stored.transaction_id}
+    assert ledger.repository().load().transactions == catalogue_before
+    assert ledger.ports.bucket_event_repository.load().events == events_before
+
+
+class _Lines:
+    """The log sink: the logger delivers on another thread, so the test reads what it was handed."""
+
+    def __init__(self) -> None:
+        self.lines: list[str] = []
+
+    def info(self, template: str, *arguments: object) -> None:
+        self.lines.append(template % arguments)
+
+
+def test_the_refusal_is_logged_with_the_rule_that_refused_and_no_figure(
+    ledger: _StoredLedger, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sink = _Lines()
+    monkeypatch.setattr(update_operation, "_log", sink)
+    stored = _office_rent(ledger)
+
+    _correct(ledger, stored, amount="850")
+
+    (line,) = sink.lines
+    assert line.startswith("ledger update refused ")
+    assert "ERROR_TRANSACTION_VALIDATION:errors.error.ledger_gross_does_not_reconstitute" in line
+    for figure in ("850", "800", "661", "138"):
+        assert figure not in line
+
+
+# ---- Catalogue replacement: the cash-accounting axis ------------------------------------------
 
 
 def test_a_replacement_breaking_the_cash_accounting_axis_is_refused(ledger: _StoredLedger) -> None:

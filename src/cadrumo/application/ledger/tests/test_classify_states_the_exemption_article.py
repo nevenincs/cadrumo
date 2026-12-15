@@ -4,9 +4,10 @@ Whether an exempt operation gives the right to deduct depends on its number in
 art. 20.Uno, so the article is the operator's statement, never inferred. These
 cases run the registered classify operation against a real stored movement and
 read back what it stored and returned: a member of the registry vocabulary is
-kept, an undeclared token and an article on a row that is not domestic exempt
-are refused without a write, and a later classify that does not select the
-article leaves it as stated.
+kept, an undeclared token is refused without a write, and a later classify
+that does not select the article leaves it as stated. An article on a row that
+is not domestic exempt is refused by the real encrypted repository, where that
+rule runs, and is proven there.
 """
 
 from __future__ import annotations
@@ -165,16 +166,6 @@ def test_an_undeclared_article_is_refused_without_a_write(subject: BulkClassifyS
     assert subject.repository.committed_writes == 0
     assert OperationEffect.UPDATED not in subject.events.effects
     assert _stored(subject).exemption_article is None
-
-
-def test_an_article_on_a_row_that_is_not_domestic_exempt_is_refused(subject: BulkClassifySubject) -> None:
-    """The article qualifies only a domestic exempt row, so it is refused beside another IVA category."""
-    patch = {**_exempt(_EDUCATION), "iva_category": "domestic_general"}
-    _patch, result = _classify(subject, patch)
-
-    assert result.outcome == "validation_error"
-    assert any("exemption_article" in message for message in result.validation_messages)
-    assert subject.repository.committed_writes == 0
 
 
 def test_a_later_classify_that_does_not_select_the_article_keeps_it(subject: BulkClassifySubject) -> None:
