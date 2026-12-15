@@ -44,7 +44,7 @@ def _inputs_309(snapshot: RegistrySnapshot, case: DemoCase) -> InputResult:
 
 
 def _inputs_349(snapshot: RegistrySnapshot, case: DemoCase) -> InputResult:
-    totals = intracommunity_summary(snapshot)
+    totals = intracommunity_summary(snapshot, authority=compiled_bundled_authority())
     return OperatorInputs(
         values=tuple(
             OperatorInput(casilla_id=str(c.id), value=totals[c.binding])
@@ -55,8 +55,8 @@ def _inputs_349(snapshot: RegistrySnapshot, case: DemoCase) -> InputResult:
 
 
 def _inputs_347(snapshot: RegistrySnapshot, case: DemoCase) -> InputResult:
-    with validating_governed_facts(compiled_bundled_authority()):
-        totals = third_party_summary(snapshot)
+    with validating_governed_facts(authority := compiled_bundled_authority()):
+        totals = third_party_summary(snapshot, authority=authority)
     return OperatorInputs(
         values=(
             OperatorInput(casilla_id="decl.ejercicio", value=Decimal(case.filing_year)),

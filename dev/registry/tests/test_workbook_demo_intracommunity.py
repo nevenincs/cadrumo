@@ -9,6 +9,7 @@ from cadrumo.application.storage.calc_sheets.records import TabName
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.authored_editions import open_ended_revision
 
+from ..compiler.authority import compiled_bundled_authority
 from ..workbook_demo import build_demonstration_plan
 from ..workbook_demo_cases import create_demo_case
 from ..workbook_demo_intracommunity import intracommunity_records, intracommunity_summary
@@ -20,7 +21,8 @@ def test_compiled_intracommunity_summary_and_correction_share_invoice_projection
     with bundled_indexed_authority().operation() as operation:
         case = create_demo_case("349", str(open_ended_revision("349").id), None, None, authority=operation)
     snapshot, plan = build_demonstration_plan(case)
-    summary = intracommunity_summary(snapshot)
+    authority = compiled_bundled_authority()
+    summary = intracommunity_summary(snapshot, authority=authority)
     expected = {
         "numero-operadores": Decimal("2"),
         "importe-operaciones": Decimal("16500"),
@@ -35,7 +37,7 @@ def test_compiled_intracommunity_summary_and_correction_share_invoice_projection
     for suffix, amount in expected.items():
         assert summary[f"iva-349-declarante-{suffix}"] == amount
         assert inputs[f"decl.{suffix}"] == amount
-    rows = intracommunity_records(snapshot).row_binding_values
+    rows = intracommunity_records(snapshot, authority=authority).row_binding_values
     assert rows["iva-349-operador-row-nif"] == {"1": "123456789", "2": "12345678901"}
     assert Decimal(rows["iva-349-operador-row-base"]["1"]) == Decimal("12000")
     assert rows["iva-349-rectificacion-row-codigo-pais"] == {"1": "IT"}

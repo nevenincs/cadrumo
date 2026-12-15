@@ -258,7 +258,7 @@ def test_received_invoice_routes_through_aggregate_cli_into_m111(
         ),
         prepare_profile=_m111_capture_profile_preparer(
             authority_operation,
-            lambda bucket_id: _professional_services_invoice(bucket_id=bucket_id),
+            lambda bucket_id: _professional_services_invoice(bucket_id=bucket_id, authority=authority_operation),
         ),
         invoke_cli=run_cadrumo_cli,
     ) as session:
@@ -327,6 +327,7 @@ def test_aggregate_readback_survives_omission_and_supplies_replace_baseline(
                 bucket_id=bucket_id,
                 number="F-PROV-READBACK",
                 issued_at=date(2025, 3, 15),
+                authority=authority_operation,
             ),
         ),
         invoke_cli=run_cadrumo_cli,
@@ -483,6 +484,7 @@ def test_issued_invoice_retencion_is_refused_and_not_routed(
                 bucket_id=bucket_id,
                 kind=InvoiceKind.ISSUED,
                 number="F-CLI-002",
+                authority=authority_operation,
             ),
         ),
         invoke_cli=run_cadrumo_cli,
@@ -547,6 +549,7 @@ def test_an_invoice_with_two_defects_is_refused_naming_both(
                 number="F-CLI-003",
                 counterparty_country="PT",
                 counterparty_tax_id="PT123456789",
+                authority=authority_operation,
             ),
         ),
         invoke_cli=run_cadrumo_cli,

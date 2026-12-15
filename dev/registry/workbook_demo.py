@@ -42,7 +42,7 @@ from cadrumo.core.payment_election import PaymentElection
 from cadrumo.core.prior_domiciliation_election import PriorDomiciliationElection
 from cadrumo.core.refund_election import RefundElection
 from cadrumo.core.result_disposition import ResultDisposition
-from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from cadrumo.domain.calculations.registry.schema import RegistrySnapshot
 from cadrumo.domain.modelos.calculation_revision import CalculationRevision
 from cadrumo.domain.period import calculation_filing_date
@@ -75,10 +75,10 @@ def demonstration_snapshot(case: DemoCase) -> RegistrySnapshot:
     )
 
 
-def demonstration_records(snapshot: RegistrySnapshot) -> CalculationRevision | None:
+def demonstration_records(snapshot: RegistrySnapshot, *, authority: GovernedFactSource) -> CalculationRevision | None:
     """Two fictional saved detail rows exercise the existing record replay path."""
     if snapshot.modelo.id == "347":
-        return third_party_records(snapshot)
+        return third_party_records(snapshot, authority=authority)
     if snapshot.modelo.id == "156":
         return contribution_member_records(snapshot)
     if snapshot.modelo.id == "194":
@@ -92,7 +92,7 @@ def demonstration_records(snapshot: RegistrySnapshot) -> CalculationRevision | N
     if snapshot.modelo.id == "184":
         return member_attribution_records(snapshot)
     if snapshot.modelo.id == "349":
-        return intracommunity_records(snapshot)
+        return intracommunity_records(snapshot, authority=authority)
     return None
 
 
@@ -211,7 +211,7 @@ def _build_form_plan(
         saved, producer = (
             m303_demonstration_facts(snapshot)
             if case.modelo == "303"
-            else (demonstration_records(snapshot), demonstration_producer(case))
+            else (demonstration_records(snapshot, authority=authority), demonstration_producer(case))
         )
         plan = add_form_workbook(
             plan,

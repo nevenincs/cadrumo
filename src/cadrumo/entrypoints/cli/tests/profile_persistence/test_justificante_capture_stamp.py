@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal
+from functools import partial
 
 import pytest
 
@@ -108,11 +109,11 @@ def _reconciliation_total_target(receipt: Justificante) -> str:
     return str(target)
 
 
-def _registration_ports() -> JustificanteRegistrationPorts:
+def _registration_ports(operation: PinnedAuthorityOperation) -> JustificanteRegistrationPorts:
     filing = ModeloRecordCatalogueRepository()
     justificantes = JustificanteRepository()
     return JustificanteRegistrationPorts(
-        parse_pdf=parse_justificante_bytes,
+        parse_pdf=partial(parse_justificante_bytes, authority=operation),
         metadata=justificantes,
         filing=filing,
         filing_reconciliation=FilingReconciliationAdapter(
@@ -169,7 +170,7 @@ def test_a_receipt_without_comparable_totals_does_not_confirm_a_pending_filing(
         ),
     ):
         register_capture_as_filing_evidence(
-            snapshot=snapshot, ports=_registration_ports(), authority_operation=operation
+            snapshot=snapshot, ports=_registration_ports(operation), authority_operation=operation
         )
 
     assert JustificanteRepository().load("ABCD1234EFGH5678") is not None
@@ -223,7 +224,7 @@ def test_stamp_keeps_existing_matching_aeat_evidence_without_rewriting_event(
         ) as exc_info,
     ):
         register_capture_as_filing_evidence(
-            snapshot=snapshot, ports=_registration_ports(), authority_operation=operation
+            snapshot=snapshot, ports=_registration_ports(operation), authority_operation=operation
         )
 
     assert exc_info.value.context is not None
@@ -276,7 +277,7 @@ def test_stamp_refuses_to_overwrite_existing_different_aeat_evidence(*, operatio
         ),
     ):
         register_capture_as_filing_evidence(
-            snapshot=snapshot, ports=_registration_ports(), authority_operation=operation
+            snapshot=snapshot, ports=_registration_ports(operation), authority_operation=operation
         )
 
     assert JustificanteRepository().load("ABCD1234EFGH5678") is None
@@ -317,7 +318,7 @@ def test_stamp_refuses_when_snapshot_csv_disagrees_with_parsed_receipt(*, operat
         ),
     ):
         register_capture_as_filing_evidence(
-            snapshot=snapshot, ports=_registration_ports(), authority_operation=operation
+            snapshot=snapshot, ports=_registration_ports(operation), authority_operation=operation
         )
 
     assert JustificanteRepository().load("ABCD1234EFGH5678") is None
@@ -370,7 +371,7 @@ def test_a_capture_whose_expediente_is_not_the_receipt_presentation_id_reaches_r
         ),
     ):
         register_capture_as_filing_evidence(
-            snapshot=snapshot, ports=_registration_ports(), authority_operation=operation
+            snapshot=snapshot, ports=_registration_ports(operation), authority_operation=operation
         )
 
     assert JustificanteRepository().load("ABCD1234EFGH5678") is not None
@@ -392,7 +393,7 @@ def test_the_capture_entry_carries_the_receipts_own_presentation_instant(
     not say whether it was presented inside the plazo. The receipt prints that
     timestamp without an offset, as peninsular official time.
     """
-    receipt = parse_justificante_bytes(MODELO_130_FIXTURE.read_bytes())
+    receipt = parse_justificante_bytes(MODELO_130_FIXTURE.read_bytes(), authority=operation)
     assert receipt.presented_at.tzinfo is None, "the receipt still prints an offset-free wall clock"
     work_unit_id = seed_work_unit(modelo="130", filing_year=_FIXTURE_YEAR, period="1T")
     seed_unverified_filing(
@@ -405,7 +406,7 @@ def test_the_capture_entry_carries_the_receipts_own_presentation_instant(
         period="1T",
     )
     observed: list[AeatRegisterEntry] = []
-    ports = _registration_ports()
+    ports = _registration_ports(operation)
     recording = replace(ports, filing_reconciliation=_RecordingReconciliation(ports.filing_reconciliation, observed))
 
     with (
@@ -445,7 +446,7 @@ def test_stamp_refuses_when_parsed_receipt_does_not_match_filing_modelo(*, opera
         ),
     ):
         register_capture_as_filing_evidence(
-            snapshot=snapshot, ports=_registration_ports(), authority_operation=operation
+            snapshot=snapshot, ports=_registration_ports(operation), authority_operation=operation
         )
 
     assert JustificanteRepository().load("ABCD1234EFGH5678") is None
@@ -491,7 +492,7 @@ def test_stamp_refuses_non_active_live_capture_snapshot(*, operation: PinnedAuth
         ),
     ):
         register_capture_as_filing_evidence(
-            snapshot=superseded_snapshot, ports=_registration_ports(), authority_operation=operation
+            snapshot=superseded_snapshot, ports=_registration_ports(operation), authority_operation=operation
         )
 
     assert JustificanteRepository().load("ABCD1234EFGH5678") is None
@@ -531,7 +532,7 @@ def test_stamp_refuses_when_parsed_receipt_does_not_match_filing_year(*, operati
         ),
     ):
         register_capture_as_filing_evidence(
-            snapshot=snapshot, ports=_registration_ports(), authority_operation=operation
+            snapshot=snapshot, ports=_registration_ports(operation), authority_operation=operation
         )
 
     assert JustificanteRepository().load("ABCD1234EFGH5678") is None
@@ -571,7 +572,7 @@ def test_stamp_refuses_when_parsed_receipt_does_not_match_filing_period(*, opera
         ),
     ):
         register_capture_as_filing_evidence(
-            snapshot=snapshot, ports=_registration_ports(), authority_operation=operation
+            snapshot=snapshot, ports=_registration_ports(operation), authority_operation=operation
         )
 
     assert JustificanteRepository().load("ABCD1234EFGH5678") is None
@@ -616,7 +617,7 @@ def test_stamp_refuses_when_parsed_receipt_does_not_match_profile_tax_id(
         ),
     ):
         register_capture_as_filing_evidence(
-            snapshot=snapshot, ports=_registration_ports(), authority_operation=operation
+            snapshot=snapshot, ports=_registration_ports(operation), authority_operation=operation
         )
 
     assert JustificanteRepository().load("ABCD1234EFGH5678") is None
@@ -653,7 +654,7 @@ def test_stamp_refuses_when_no_current_filing_exists() -> None:
         ),
     ):
         register_capture_as_filing_evidence(
-            snapshot=snapshot, ports=_registration_ports(), authority_operation=operation
+            snapshot=snapshot, ports=_registration_ports(operation), authority_operation=operation
         )
 
 
@@ -673,7 +674,7 @@ def test_a_reconciling_capture_confirms_the_chain_and_keeps_the_presentation_ins
     The confirmed entry carries the receipt's own presentation instant, read on
     the Spanish civil clock the receipt prints it in.
     """
-    receipt = parse_justificante_bytes(MODELO_111_RECEIPT_FIXTURE.read_bytes())
+    receipt = parse_justificante_bytes(MODELO_111_RECEIPT_FIXTURE.read_bytes(), authority=operation)
     printed_total = receipt.total_a_ingresar
     assert printed_total is not None, "the 111 receipt fixture prints a total a ingresar"
     assert printed_total == Decimal(MODELO_111_2026_Q1_TOTAL_A_INGRESAR)
@@ -699,7 +700,7 @@ def test_a_reconciling_capture_confirms_the_chain_and_keeps_the_presentation_ins
 
     with bundled_indexed_authority().operation() as operation:
         confirmed = register_capture_as_filing_evidence(
-            snapshot=snapshot, ports=_registration_ports(), authority_operation=operation
+            snapshot=snapshot, ports=_registration_ports(operation), authority_operation=operation
         )
 
     assert confirmed.filing_record_id == pending.filing_record_id

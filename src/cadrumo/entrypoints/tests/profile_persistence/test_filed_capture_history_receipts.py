@@ -66,7 +66,9 @@ from .filed_capture_history_ports_support import SESSION_BUCKET_ID, filed_ports
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 
-def test_history_selection_is_invariant_to_the_order_duplicated_periods_arrive_in() -> None:
+def test_history_selection_is_invariant_to_the_order_duplicated_periods_arrive_in(
+    *, operation: PinnedAuthorityOperation
+) -> None:
     """A period with two active filings collapses to one, and input order cannot change which.
 
     The register can return an original and a later-presented amendment for the
@@ -117,8 +119,10 @@ def test_history_selection_is_invariant_to_the_order_duplicated_periods_arrive_i
     )
     observations = (single_1t, original_3t, original_4t, amendment_3t, amendment_4t)
 
-    selected = select_latest_filed_observations_in_history_order(observations)
-    reversed_selection = select_latest_filed_observations_in_history_order(tuple(reversed(observations)))
+    selected = select_latest_filed_observations_in_history_order(observations, authority=operation)
+    reversed_selection = select_latest_filed_observations_in_history_order(
+        tuple(reversed(observations)), authority=operation
+    )
 
     periods_selected = [observation.period for observation in selected]
     assert len(periods_selected) == len(set(periods_selected)), (
@@ -288,7 +292,7 @@ def test_a_receipt_reaches_its_filing_even_though_its_identifier_is_not_the_regi
     # premise: it is what makes the stamp below evidence that the identifier is
     # no longer consulted, rather than evidence that two equal values agreed.
     register_expediente_id = "202613000000101A"
-    receipt = parse_justificante_bytes(modelo_130_justificante_pdf_bytes())
+    receipt = parse_justificante_bytes(modelo_130_justificante_pdf_bytes(), authority=operation)
     assert receipt.presentation_id is not None
     assert receipt.presentation_id.strip().casefold() != register_expediente_id.strip().casefold(), (
         "the receipt's presentation identifier and the register expediente id no longer diverge, "
@@ -426,7 +430,7 @@ def test_the_csv_check_tells_two_same_period_filings_apart_where_the_other_axes_
     printed on those bytes reaches its filing's reconciliation. The row whose URL
     names the other filing's csv is refused before any reconciliation.
     """
-    receipt = parse_justificante_bytes(modelo_303_justificante_pdf_bytes())
+    receipt = parse_justificante_bytes(modelo_303_justificante_pdf_bytes(), authority=operation)
     other_filing_csv = "QQQQ7777WWWW3333"
     assert receipt.csv.strip().upper() != other_filing_csv, (
         "the two filings' csvs no longer diverge, so nothing here can be discriminated"
@@ -634,7 +638,7 @@ def test_an_enrollment_that_saves_evidence_raises_no_unreached_notice(
     assert result.notices == ()
 
 
-def test_fixture_csv_constants_still_match_the_receipts() -> None:
+def test_fixture_csv_constants_still_match_the_receipts(*, operation: PinnedAuthorityOperation) -> None:
     """The csvs the support helpers state independently are the csvs AEAT printed.
 
     The helpers deliberately do not read these out of the PDFs, because a URL
@@ -643,8 +647,12 @@ def test_fixture_csv_constants_still_match_the_receipts() -> None:
     drift, and this is the anchor that catches the drift: replace a fixture and
     the constants stop describing it.
     """
-    assert parse_justificante_bytes(modelo_130_justificante_pdf_bytes()).csv == MODELO_130_FIXTURE_CSV
-    assert parse_justificante_bytes(modelo_303_justificante_pdf_bytes()).csv == MODELO_303_FIXTURE_CSV
+    assert (
+        parse_justificante_bytes(modelo_130_justificante_pdf_bytes(), authority=operation).csv == MODELO_130_FIXTURE_CSV
+    )
+    assert (
+        parse_justificante_bytes(modelo_303_justificante_pdf_bytes(), authority=operation).csv == MODELO_303_FIXTURE_CSV
+    )
 
 
 def test_an_incomplete_prior_filing_observation_never_reaches_the_store(tmp_path: Path) -> None:

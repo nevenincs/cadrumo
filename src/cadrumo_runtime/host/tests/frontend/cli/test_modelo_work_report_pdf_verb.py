@@ -315,10 +315,18 @@ def _capture_professional_withholding(*, bucket_id: str, operation: PinnedAuthor
         _, source_revision_id = repository.load_revisioned()
         cadence = load_bucket_withholding_filer_cadence(bucket_id=bucket_id, filing_year=2026, operation=operation)
         capture = build_invoice_withholding_capture(
-            invoice, catalogue_revision_id=source_revision_id, request=evidence, applicable_year=2026, cadence=cadence
+            invoice,
+            catalogue_revision_id=source_revision_id,
+            request=evidence,
+            applicable_year=2026,
+            cadence=cadence,
+            authority=operation,
         )
         WithholdingProducer(service=build_withholding_observation_service(bucket_id=bucket_id)).capture(
-            capture.command, cadence=cadence, source_catalogue_revision_id=capture.catalogue_read_revision_id
+            capture.command,
+            cadence=cadence,
+            source_catalogue_revision_id=capture.catalogue_read_revision_id,
+            authority=operation,
         )
 
 

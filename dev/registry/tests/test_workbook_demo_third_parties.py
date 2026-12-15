@@ -7,6 +7,7 @@ import pytest
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.modelos.calculation_revision import derive_calculation_revision_id
 
+from ..compiler.authority import compiled_bundled_authority
 from ..workbook_demo import demonstration_snapshot
 from ..workbook_demo_cases import DemoCase
 from ..workbook_demo_third_parties import third_party_observations, third_party_records, third_party_summary
@@ -28,8 +29,9 @@ def _eras() -> list[tuple[int, str]]:
 @pytest.mark.parametrize("year,era", _eras())
 def test_third_party_invoice_projection(year: int, era: str) -> None:
     snapshot = demonstration_snapshot(DemoCase("347", era, None, None, filing_year=year, period="0A"))
-    summary = third_party_summary(snapshot)
-    saved = third_party_records(snapshot)
+    authority = compiled_bundled_authority()
+    summary = third_party_summary(snapshot, authority=authority)
+    saved = third_party_records(snapshot, authority=authority)
     rows = saved.row_binding_values
     prefix = "modelo-347-contraparte-row-"
     assert set(rows[prefix + "nif"].values()) == {"12345678Z", "X0001502F", "00001500M"}
@@ -63,5 +65,5 @@ def test_third_party_invoice_projection(year: int, era: str) -> None:
         source_provenance=(),
         filing_instance_evidence=None,
     )
-    assert third_party_records(snapshot).calculation_revision_id == saved.calculation_revision_id
+    assert third_party_records(snapshot, authority=authority).calculation_revision_id == saved.calculation_revision_id
     assert all(row.transaction_date.year == year for row in third_party_observations(year))

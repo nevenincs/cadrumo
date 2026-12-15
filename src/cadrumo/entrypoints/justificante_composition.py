@@ -7,6 +7,7 @@ Core types:
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Sequence
+from functools import partial
 from pathlib import Path
 from typing import cast
 
@@ -245,7 +246,7 @@ def build_justificante_registration_ports(operation: PinnedAuthorityOperation) -
         operation=operation,
     )
     return JustificanteRegistrationPorts(
-        parse_pdf=parse_justificante_bytes,
+        parse_pdf=partial(parse_justificante_bytes, authority=operation),
         metadata=_JustificanteMetadata(justificante_repository),
         filing=filing_repository,
         filing_reconciliation=FilingReconciliationAdapter(

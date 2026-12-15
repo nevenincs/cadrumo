@@ -53,7 +53,7 @@ def test_saved_difference_review_exports_through_the_registered_cli(
         source_kind=ModeloReconciliationEvidenceKind.JUSTIFICANTE,
         source_ref=str(source),
         actor="synthetic-review-test",
-        justificante=parse_justificante(source),
+        justificante=parse_justificante(source, authority=operation),
         operation=operation,
     )
     prepared.persist()

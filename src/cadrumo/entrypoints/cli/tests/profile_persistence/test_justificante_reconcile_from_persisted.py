@@ -63,7 +63,7 @@ def _persist_reconcilable_capture(
 ) -> tuple[str, JustificanteCaptureSnapshot, bytes]:
     """Store a synthetic receipt and a saved calculation whose total is comparable."""
     pdf_bytes = MODELO_111_RECEIPT_FIXTURE.read_bytes()
-    receipt = parse_justificante_bytes(pdf_bytes)
+    receipt = parse_justificante_bytes(pdf_bytes, authority=operation)
     assert receipt.total_a_ingresar is not None
     year = receipt.period.filing_year
     period = receipt.period.registry_token

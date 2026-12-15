@@ -70,7 +70,7 @@ def test_156_calendar_keeps_status_and_money_as_independent_facts(operation: Pin
     inputs, bindings = demonstration_inputs(snapshot, case)
     values = {str(value.casilla_id): value.value for value in inputs.values}
     assert bindings == {} and snapshot.revision.formulas == ()
-    saved = workbook_demo.demonstration_records(snapshot)
+    saved = workbook_demo.demonstration_records(snapshot, authority=operation)
     assert saved is not None and len(saved.detail_rows) == 2
     assert values["numero-total-afiliados"] == Decimal(len(saved.detail_rows))
     assert not any(key.startswith("cotizacion-") for key in values)

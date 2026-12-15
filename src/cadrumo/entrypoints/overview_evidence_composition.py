@@ -398,6 +398,7 @@ def _calendar_verified_filed_declaration_observations(
                 store,
                 artefact,
                 observation,
+                operation=operation,
                 expected_tax_id=expected_tax_id,
             )
             if csv is not None:
@@ -415,6 +416,7 @@ def _stored_filed_artefact_matching_observation_csv(
     artefact: FiledDeclaracionArtefact,
     observation: FiledDeclaracionObservation,
     *,
+    operation: PinnedAuthorityOperation,
     expected_tax_id: str | None,
 ) -> str | None:
     storage_ref = artefact.storage_ref
@@ -435,6 +437,7 @@ def _stored_filed_artefact_matching_observation_csv(
         body,
         observation,
         storage_ref=storage_ref,
+        operation=operation,
         expected_tax_id=expected_tax_id,
     )
 
@@ -444,12 +447,13 @@ def _stored_filed_justificante_matching_observation_csv(
     observation: FiledDeclaracionObservation,
     *,
     storage_ref: str,
+    operation: PinnedAuthorityOperation,
     expected_tax_id: str | None,
 ) -> str | None:
     from ..adapters.inbound.justificante.parser import parse_justificante_bytes
 
     try:
-        justificante = parse_justificante_bytes(body)
+        justificante = parse_justificante_bytes(body, authority=operation)
     except Exception:
         logger.warning(
             "overview calendar: ignored unparsable filed-declaration justificante artefact %s",

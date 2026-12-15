@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from cadrumo.core.aggregation import BindingSourceKind
 from cadrumo.core.hashing import sha256_hex
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.ids import BindingId
 from cadrumo.domain.calculations.registry.invoice_bindings import (
     InvoiceObservation,
@@ -80,21 +81,19 @@ def third_party_observations(year: int) -> tuple[InvoiceObservation, ...]:
     return tuple(rows)
 
 
-def third_party_summary(snapshot: RegistrySnapshot) -> dict[BindingId, Decimal]:
-    """Use the dated declaration threshold and the same invoices as saved rows.
-
-    The caller supplies the canonical governed-fact authority scope.
-    """
+def third_party_summary(snapshot: RegistrySnapshot, *, authority: GovernedFactSource) -> dict[BindingId, Decimal]:
+    """Use the dated declaration threshold and the same invoices as saved rows."""
     if str(snapshot.modelo.id) != "347":
         raise ValueError("third-party example requires Modelo 347")
     return resolve_invoice_binding_values(
         snapshot.revision,
         third_party_observations(snapshot.filing_year),
         effective_date=date(snapshot.filing_year, 12, 31),
+        authority=authority,
     )
 
 
-def third_party_records(snapshot: RegistrySnapshot) -> CalculationRevision:
+def third_party_records(snapshot: RegistrySnapshot, *, authority: GovernedFactSource) -> CalculationRevision:
     """Save canonical row projections without introducing operator overrides."""
     if str(snapshot.modelo.id) != "347":
         raise ValueError("third-party example requires Modelo 347")
@@ -103,6 +102,7 @@ def third_party_records(snapshot: RegistrySnapshot) -> CalculationRevision:
         snapshot.revision,
         third_party_observations(snapshot.filing_year),
         effective_date=date(snapshot.filing_year, 12, 31),
+        authority=authority,
     ).items():
         bindings.setdefault(binding, {})[str(index)] = str(value)
     work_id = sha256_hex(f"fictional-347-{snapshot.revision.id}-{snapshot.filing_year}".encode())

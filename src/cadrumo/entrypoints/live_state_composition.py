@@ -609,7 +609,7 @@ class AppIvaRemoteStatePort:
                             {"stage": "walk_declarations_register", "modelo": Modelo("303").value, "ejercicio": year}
                         )
                     declarations = await register.walk(modelo=Modelo("303").value, ejercicio=year)
-                    for candidate in latest_declarations_by_period(declarations):
+                    for candidate in latest_declarations_by_period(declarations, authority=operation):
                         if not isinstance(candidate, ExpedientesDeclaration):
                             raise LiveApplicationError(
                                 translated_message="application.live.filed_observations.errors.registry_enrollment_failed",

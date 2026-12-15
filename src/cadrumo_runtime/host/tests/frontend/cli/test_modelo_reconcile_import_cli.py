@@ -18,6 +18,8 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
     isolated_cli_backend,
 )
 from cadrumo.core.config import load_settings
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.justificante.schema import Justificante
 from cadrumo.entrypoints.cli.tests.cli_fixture_worlds import invoke_filing_import
 from cadrumo.tests.cli_envelope import unwrap_envelope_notices, unwrap_schema_envelope
 from cadrumo.tests.handed_pipe import handed_pipe_descriptor
@@ -36,14 +38,20 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint, pytest.mark.u
 _RECEIPT = FIXTURES_DIR / "justificantes" / "modelo_130_2026Q1.pdf"
 
 
-def _receipt_year() -> str:
+@pytest.fixture
+def receipt(authority_operation: PinnedAuthorityOperation) -> Justificante:
+    """The synthetic receipt read under the test's pinned operation."""
+    return parse_justificante(_RECEIPT, authority=authority_operation)
+
+
+@pytest.fixture
+def receipt_year(receipt: Justificante) -> str:
     """The exercise the receipt states, so the work unit is addressed by the receipt's own coordinates."""
-    ejercicio = parse_justificante(_RECEIPT).ejercicio
-    assert ejercicio is not None
-    return ejercicio
+    assert receipt.ejercicio is not None
+    return receipt.ejercicio
 
 
-def _create_profile(tax_id: str) -> None:
+def _create_profile(tax_id: str, year: str) -> None:
     register_cli_profile(
         label="operator",
         facts={
@@ -52,7 +60,7 @@ def _create_profile(tax_id: str) -> None:
             "identity.name": "Daniel",
             "identity.surnames": "Persona",
             "activities.description": "consultoria",
-            "censo.activity_start_date": f"{_receipt_year()}-01-01",
+            "censo.activity_start_date": f"{year}-01-01",
             "taxpayer_type.irpf_income_categories": "actividad_economica",
             "irpf.estimation_regime": "directa_simplificada",
             "taxpayer_type.fiscal_residency": "resident_irpf",
@@ -62,12 +70,12 @@ def _create_profile(tax_id: str) -> None:
     )
 
 
-def _create_work(modelo: str) -> str:
+def _create_work(modelo: str, year: str) -> str:
     created = invoke_cached_cli(
         [
             "--format", "json",
             "app", "modelo", "work", "create",
-            "--modelo", modelo, "--year", _receipt_year(), "--period", "1T",
+            "--modelo", modelo, "--year", year, "--period", "1T",
         ],
     )  # fmt: skip
     assert created.exit_code == 0, created.output
@@ -85,10 +93,12 @@ def _import(work_unit_id: str, source: Path, *extra: str):
     )  # fmt: skip
 
 
-def test_a_matching_receipt_with_nothing_calculated_is_refused_and_opens_the_calculation() -> None:
+def test_a_matching_receipt_with_nothing_calculated_is_refused_and_opens_the_calculation(
+    receipt: Justificante, receipt_year: str
+) -> None:
     """A ``matches`` with nothing compared would be false reassurance, so the import is refused."""
-    _create_profile(parse_justificante(_RECEIPT).tax_id)
-    work_unit_id = _create_work("130")
+    _create_profile(receipt.tax_id, receipt_year)
+    work_unit_id = _create_work("130", receipt_year)
 
     imported = _import(work_unit_id, _RECEIPT)
 
@@ -108,10 +118,12 @@ def test_a_matching_receipt_with_nothing_calculated_is_refused_and_opens_the_cal
     assert unwrap_schema_envelope(history.output)["total"] == 0
 
 
-def test_a_receipt_for_another_modelo_still_reports_the_mismatch_and_says_totals_were_not_compared() -> None:
+def test_a_receipt_for_another_modelo_still_reports_the_mismatch_and_says_totals_were_not_compared(
+    receipt: Justificante, receipt_year: str
+) -> None:
     """An identity disagreement is a real result; the uncompared totals are told in catalogue words."""
-    _create_profile(parse_justificante(_RECEIPT).tax_id)
-    work_unit_id = _create_work("303")
+    _create_profile(receipt.tax_id, receipt_year)
+    work_unit_id = _create_work("303", receipt_year)
 
     imported = _import(work_unit_id, _RECEIPT)
 
@@ -124,10 +136,12 @@ def test_a_receipt_for_another_modelo_still_reports_the_mismatch_and_says_totals
     assert "303" in totals[0]["message"]
 
 
-def test_an_unreadable_receipt_names_the_kind_option_and_its_values(tmp_path: Path) -> None:
+def test_an_unreadable_receipt_names_the_kind_option_and_its_values(
+    tmp_path: Path, receipt: Justificante, receipt_year: str
+) -> None:
     """The refusal names ``--kind`` and both evidence kinds it accepts."""
-    _create_profile(parse_justificante(_RECEIPT).tax_id)
-    work_unit_id = _create_work("130")
+    _create_profile(receipt.tax_id, receipt_year)
+    work_unit_id = _create_work("130", receipt_year)
     not_a_receipt = tmp_path / "declaracion.pdf"
     not_a_receipt.write_bytes(text_pdf_bytes(("Modelo 303", "Autoliquidacion complementaria")))
 
@@ -143,7 +157,7 @@ def test_an_unreadable_receipt_names_the_kind_option_and_its_values(tmp_path: Pa
     assert "the secure verification code (CSV)" in error["message"], imported.output
 
 
-def _declaration_with_blank_compensation_boxes(tax_id: str) -> bytes:
+def _declaration_with_blank_compensation_boxes(tax_id: str, year: str) -> bytes:
     """A synthetic four-page 303 declaration whose compensation boxes print no value.
 
     A blank box leaves only its own printed number on the line, so the reading
@@ -153,7 +167,7 @@ def _declaration_with_blank_compensation_boxes(tax_id: str) -> bytes:
         (
             "Modelo 303 Autoliquidacion Impuesto sobre el Valor Anadido",
             f"Identificacion (1) NIF: {tax_id}",
-            f"Devengo (2) Ejercicio {_receipt_year()} Periodo 1T",
+            f"Devengo (2) Ejercicio {year} Periodo 1T",
             "Total cuota devengada (152 + 167 + 03) ........ 27 2.100,00",
             "Por cuotas soportadas en operaciones interiores corrientes ........ 28 5.000,00 29 1.050,00",
             "En adquisiciones intracomunitarias de bienes y servicios corrientes ........ 36 37",
@@ -174,13 +188,15 @@ def _declaration_with_blank_compensation_boxes(tax_id: str) -> bytes:
     )
 
 
-def test_a_declaration_with_unreadable_boxes_names_each_box_by_its_printed_number(tmp_path: Path) -> None:
+def test_a_declaration_with_unreadable_boxes_names_each_box_by_its_printed_number(
+    tmp_path: Path, receipt: Justificante, receipt_year: str
+) -> None:
     """The refusal tells which boxes could not be read, by the numbers the form prints, never internal ids."""
-    tax_id = parse_justificante(_RECEIPT).tax_id
-    _create_profile(tax_id)
-    work_unit_id = _create_work("303")
+    tax_id = receipt.tax_id
+    _create_profile(tax_id, receipt_year)
+    work_unit_id = _create_work("303", receipt_year)
     declaration = tmp_path / "declaracion.pdf"
-    declaration.write_bytes(_declaration_with_blank_compensation_boxes(tax_id))
+    declaration.write_bytes(_declaration_with_blank_compensation_boxes(tax_id, receipt_year))
 
     imported = _import(work_unit_id, declaration, "--kind", "declaration")
 
@@ -196,9 +212,11 @@ def test_a_declaration_with_unreadable_boxes_names_each_box_by_its_printed_numbe
     assert "Rectifying declarations are not supported yet" in message, imported.output
 
 
-def test_a_selected_rectification_refuses_without_a_circular_kind_hint(tmp_path: Path) -> None:
-    _create_profile(parse_justificante(_RECEIPT).tax_id)
-    work_unit_id = _create_work("303")
+def test_a_selected_rectification_refuses_without_a_circular_kind_hint(
+    tmp_path: Path, receipt: Justificante, receipt_year: str
+) -> None:
+    _create_profile(receipt.tax_id, receipt_year)
+    work_unit_id = _create_work("303", receipt_year)
     declaration = tmp_path / "rectificativa.pdf"
     declaration.write_bytes(text_pdf_bytes(("Modelo 303", "Autoliquidacion rectificativa X")))
 
@@ -214,11 +232,11 @@ def test_a_selected_rectification_refuses_without_a_circular_kind_hint(tmp_path:
 _HELD_CSV = "SYNTHETIC130ZERO1"
 
 
-def _held_receipt(tax_id: str, *, period: str = "1T", modelo: str = "130") -> bytes:
+def _held_receipt(tax_id: str, year: str, *, period: str = "1T", modelo: str = "130") -> bytes:
     return multi_page_text_pdf_bytes(
         (
             f"Modelo {modelo}",
-            f"Ejercicio: {_receipt_year()} Periodo: {period}",
+            f"Ejercicio: {year} Periodo: {period}",
             f"NIF: {tax_id}",
             "Fecha y hora de presentacion: 2026-04-20 10:30:00",
             f"Codigo Seguro de Verificacion: {_HELD_CSV}",
@@ -229,16 +247,17 @@ def _held_receipt(tax_id: str, *, period: str = "1T", modelo: str = "130") -> by
     )
 
 
-def _receipt_import_args(source: Path) -> tuple[str, ...]:
+def _receipt_import_args(source: Path, year: str) -> tuple[str, ...]:
     return (
         "app", "live", "justificante", "import",
-        "--modelo", "130", "--year", _receipt_year(), "--period", "1T",
+        "--modelo", "130", "--year", year, "--period", "1T",
         "--file", str(source),
     )  # fmt: skip
 
 
 def _store_receipt(
     source: Path,
+    year: str,
     *,
     csv: str = _HELD_CSV,
     label: str = "operator",
@@ -254,7 +273,7 @@ def _store_receipt(
     ):
         args = (
             "--format", output_format, "--language", "en", "--profile", label,
-            "--profile-secrets-fd", str(profile_fd), *_receipt_import_args(source),
+            "--profile-secrets-fd", str(profile_fd), *_receipt_import_args(source, year),
         )  # fmt: skip
         if csv_on_stdin:
             with os.fdopen(os.dup(csv_fd), "rb") as stream:
@@ -276,17 +295,21 @@ def _list_receipts() -> dict[str, Any]:
 
 
 def test_held_zero_receipt_is_stored_locally_and_can_back_a_filed_record(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    receipt: Justificante,
+    receipt_year: str,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    tax_id = parse_justificante(_RECEIPT).tax_id
-    _create_profile(tax_id)
-    work_unit_id = _create_work("130")
+    tax_id = receipt.tax_id
+    _create_profile(tax_id, receipt_year)
+    work_unit_id = _create_work("130", receipt_year)
     source = tmp_path / "held-zero.pdf"
-    content = _held_receipt(tax_id)
+    content = _held_receipt(tax_id, receipt_year)
     source.write_bytes(content)
-    assert parse_justificante(source).total_a_ingresar == 0
+    assert parse_justificante(source, authority=authority_operation).total_a_ingresar == 0
 
-    stored = _store_receipt(source)
+    stored = _store_receipt(source, receipt_year)
 
     assert stored.exit_code == 0, stored.output
     payload = unwrap_schema_envelope(stored.output)
@@ -296,7 +319,7 @@ def test_held_zero_receipt_is_stored_locally_and_can_back_a_filed_record(
     assert payload["pdf_sha256"] == sha256(content).hexdigest(), stored.output
     assert payload["justificante_metadata_registered"] is True, stored.output
     assert payload["filing_evidence_stamped"] is False, stored.output
-    repeated = _store_receipt(source)
+    repeated = _store_receipt(source, receipt_year)
     assert repeated.exit_code == 0, repeated.output
     assert unwrap_schema_envelope(repeated.output)["snapshot_id"] == payload["snapshot_id"]
     assert _list_receipts()["total"] == 1
@@ -352,15 +375,16 @@ def test_held_zero_receipt_is_stored_locally_and_can_back_a_filed_record(
 
 @pytest.mark.parametrize("mismatch", ["csv", "taxpayer", "period", "modelo"])
 def test_a_held_receipt_with_wrong_identity_leaves_no_capture(
-    tmp_path: Path, mismatch: str, caplog: pytest.LogCaptureFixture
+    tmp_path: Path, mismatch: str, caplog: pytest.LogCaptureFixture, receipt: Justificante, receipt_year: str
 ) -> None:
-    tax_id = parse_justificante(_RECEIPT).tax_id
-    _create_profile(tax_id)
+    tax_id = receipt.tax_id
+    _create_profile(tax_id, receipt_year)
     source = tmp_path / "wrong-receipt.pdf"
     other_tax_id = "00000000T" if tax_id != "00000000T" else "X0001500M"
     source.write_bytes(
         _held_receipt(
             other_tax_id if mismatch == "taxpayer" else tax_id,
+            receipt_year,
             period="2T" if mismatch == "period" else "1T",
             modelo="303" if mismatch == "modelo" else "130",
         )
@@ -368,7 +392,7 @@ def test_a_held_receipt_with_wrong_identity_leaves_no_capture(
 
     assert _list_receipts()["total"] == 0
     expected_csv = "WRONGCSV1234" if mismatch == "csv" else _HELD_CSV
-    refused = _store_receipt(source, csv=expected_csv)
+    refused = _store_receipt(source, receipt_year, csv=expected_csv)
 
     assert refused.exit_code != 0, refused.output
     error = json.loads(refused.output)["error"]
@@ -380,9 +404,11 @@ def test_a_held_receipt_with_wrong_identity_leaves_no_capture(
     assert _list_receipts()["total"] == 0
 
 
-def test_missing_receipt_record_names_both_live_and_local_capture_doors() -> None:
-    _create_profile(parse_justificante(_RECEIPT).tax_id)
-    work_unit_id = _create_work("130")
+def test_missing_receipt_record_names_both_live_and_local_capture_doors(
+    receipt: Justificante, receipt_year: str
+) -> None:
+    _create_profile(receipt.tax_id, receipt_year)
+    work_unit_id = _create_work("130", receipt_year)
     imported = invoke_filing_import(
         invoke_cached_cli,
         work_unit_id=work_unit_id,
@@ -400,13 +426,15 @@ def test_missing_receipt_record_names_both_live_and_local_capture_doors() -> Non
     assert _HELD_CSV not in imported.output
 
 
-def test_unreadable_held_receipt_is_refused_before_any_capture(tmp_path: Path) -> None:
-    _create_profile(parse_justificante(_RECEIPT).tax_id)
+def test_unreadable_held_receipt_is_refused_before_any_capture(
+    tmp_path: Path, receipt: Justificante, receipt_year: str
+) -> None:
+    _create_profile(receipt.tax_id, receipt_year)
     source = tmp_path / "not-a-receipt.pdf"
     source.write_bytes(text_pdf_bytes(("A declaration copy with no filing receipt",)))
 
     assert _list_receipts()["total"] == 0
-    imported = _store_receipt(source)
+    imported = _store_receipt(source, receipt_year)
 
     assert imported.exit_code != 0, imported.output
     error = json.loads(imported.output)["error"]
@@ -415,8 +443,8 @@ def test_unreadable_held_receipt_is_refused_before_any_capture(tmp_path: Path) -
     assert _list_receipts()["total"] == 0
 
 
-def test_held_receipt_import_help_and_legacy_option_do_not_echo_the_code(tmp_path: Path) -> None:
-    args = ("--language", "en", *_receipt_import_args(tmp_path / "held.pdf"))
+def test_held_receipt_import_help_and_legacy_option_do_not_echo_the_code(tmp_path: Path, receipt_year: str) -> None:
+    args = ("--language", "en", *_receipt_import_args(tmp_path / "held.pdf", receipt_year))
     help_result = invoke_cached_cli((*args, "--help"))
     assert help_result.exit_code == 0, help_result.output
     help_text = semantic_cli_output(help_result)
@@ -431,11 +459,11 @@ def test_held_receipt_import_help_and_legacy_option_do_not_echo_the_code(tmp_pat
         assert _HELD_CSV not in legacy.output
 
 
-def test_held_receipt_import_refuses_shared_stdin_before_reading_it(tmp_path: Path) -> None:
+def test_held_receipt_import_refuses_shared_stdin_before_reading_it(tmp_path: Path, receipt_year: str) -> None:
     result = invoke_cached_cli(
         (
             "--format", "json", "--language", "en", "--profile", "operator", "--profile-secrets-stdin",
-            *_receipt_import_args(tmp_path / "held.pdf"), "--secrets-stdin",
+            *_receipt_import_args(tmp_path / "held.pdf", receipt_year), "--secrets-stdin",
         ),
         input=json.dumps({"csv": _HELD_CSV}),
     )  # fmt: skip
@@ -445,33 +473,35 @@ def test_held_receipt_import_refuses_shared_stdin_before_reading_it(tmp_path: Pa
 
 
 def test_held_receipt_import_requires_the_protected_csv_payload(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, receipt: Justificante, receipt_year: str
 ) -> None:
-    _create_profile(parse_justificante(_RECEIPT).tax_id)
+    _create_profile(receipt.tax_id, receipt_year)
     assert _list_receipts()["total"] == 0
-    args = ("--language", "en", *_receipt_import_args(tmp_path / "held.pdf"))
+    args = ("--language", "en", *_receipt_import_args(tmp_path / "held.pdf", receipt_year))
 
     missing = invoke_cached_cli(("--format", "json", *args))
     assert missing.exit_code != 0
     assert "--secrets-stdin or --secrets-fd" in json.loads(missing.output)["error"]["message"]
 
-    refused = _store_receipt(tmp_path / "held.pdf", csv=f"{_HELD_CSV}!")
+    refused = _store_receipt(tmp_path / "held.pdf", receipt_year, csv=f"{_HELD_CSV}!")
     assert refused.exit_code != 0
     assert "Supply a valid verification code" in json.loads(refused.output)["error"]["message"]
     assert _HELD_CSV not in caplog.text
     assert _list_receipts()["total"] == 0
 
 
-def test_native_held_receipt_import_uses_distinct_profile_and_csv_channels(tmp_path: Path) -> None:
-    tax_id = parse_justificante(_RECEIPT).tax_id
-    content = _held_receipt(tax_id)
+def test_native_held_receipt_import_uses_distinct_profile_and_csv_channels(
+    tmp_path: Path, receipt: Justificante, receipt_year: str
+) -> None:
+    tax_id = receipt.tax_id
+    content = _held_receipt(tax_id, receipt_year)
     source = tmp_path / "native-held-receipt.pdf"
     source.write_bytes(content)
     with native_cli_profile_scope(tmp_path) as profile:
         label = "native-held-receipt"
         profile.register(label=label, facts={**native_general_iva_facts(), "identity.tax_id": tax_id})
         close_active_bucket_session()
-        stored = _store_receipt(source, label=label, passphrase=profile.passphrase, csv_on_stdin=True)
+        stored = _store_receipt(source, receipt_year, label=label, passphrase=profile.passphrase, csv_on_stdin=True)
         assert stored.exit_code == 0, stored.output
         payload = unwrap_schema_envelope(stored.output)
         assert payload["pdf_sha256"] == sha256(content).hexdigest()
@@ -479,11 +509,16 @@ def test_native_held_receipt_import_uses_distinct_profile_and_csv_channels(tmp_p
         assert "csv" not in payload
 
         repeated = _store_receipt(
-            source, label=label, passphrase=profile.passphrase, output_format="text", csv=f" {_HELD_CSV.lower()} "
+            source,
+            receipt_year,
+            label=label,
+            passphrase=profile.passphrase,
+            output_format="text",
+            csv=f" {_HELD_CSV.lower()} ",
         )
         assert repeated.exit_code == 0, repeated.output
         assert payload["snapshot_id"] in repeated.output
 
-        refused = _store_receipt(source, label=label, passphrase=profile.passphrase, csv="WRONGCSV1234")
+        refused = _store_receipt(source, receipt_year, label=label, passphrase=profile.passphrase, csv="WRONGCSV1234")
         assert refused.exit_code != 0, refused.output
         assert json.loads(refused.output)["error"]["code"] == "REFUSED_APPLICATION_LIVE_INPUT"
