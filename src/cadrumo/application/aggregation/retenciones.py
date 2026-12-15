@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
-from typing import Literal, Self
+from typing import ClassVar, Literal, Self
 
 from pydantic import BaseModel, Field, InstanceOf, NonNegativeInt, field_validator, model_validator
 
@@ -96,7 +96,7 @@ class Modelo180StructuredAddress(BaseModel):
             raise CoreValidationError("the municipality code must start with the province code")
         return self
 
-    _FORM_FIT_FIELDS = (
+    _FORM_FIT_FIELDS: ClassVar[tuple[str, ...]] = (
         "municipality",
         "locality",
         "street_type",
