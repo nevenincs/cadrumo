@@ -32,6 +32,7 @@ from decimal import Decimal
 
 import pytest
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.enums import TransactionDirection
 from ..actions_common import command_idempotency_fields, transaction_idempotency_fields
 from ..actions_manual import transaction_from_command
@@ -67,7 +68,7 @@ _RENAMED_FIELD = "classified_by_override"
 _RENAMED_KEY = "classified_by"
 
 
-def test_the_two_projections_share_one_ordered_key_sequence() -> None:
+def test_the_two_projections_share_one_ordered_key_sequence(operation: PinnedAuthorityOperation) -> None:
     """Both sides project the same keys in the same order.
 
     The guard compares POSITIONAL tuples folded from these mappings, so key
@@ -79,11 +80,13 @@ def test_the_two_projections_share_one_ordered_key_sequence() -> None:
 
     The transaction side is built by the production builder the guard's own
     caller uses, so it is the real record shape rather than a hand-assembled
-    stand-in -- while staying free of storage and of the registry, neither of
-    which this property depends on.
+    stand-in -- while staying free of storage, which this property does not
+    depend on, and handing the builder the session's pinned operation it requires.
     """
     command = _a_command()
-    transaction = transaction_from_command(command, occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC))
+    transaction = transaction_from_command(
+        command, occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC), operation=operation
+    )
 
     command_keys = tuple(command_idempotency_fields(command))
     transaction_keys = tuple(transaction_idempotency_fields(transaction))

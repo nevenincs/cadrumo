@@ -47,6 +47,7 @@ def _stored(
     direction: TransactionDirection = TransactionDirection.OUTGOING,
     classification: BusinessClassification = BusinessClassification.NOT_YET_PROCESSED,
     category_id: str | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> Transaction:
     return transaction_from_command(
         ManualLedgerTransactionCommand(
@@ -62,6 +63,7 @@ def _stored(
             source_command="test",
         ),
         occurred_at=_NOW,
+        operation=operation,
     )
 
 
@@ -91,14 +93,18 @@ def _check(language: OutputLanguage, authority: PinnedAuthorityOperation) -> Led
     """One request that reaches every kind of blocker, answered by the real check."""
     profile = uuid4()
     held = {
-        "a" * 64: _stored(),
-        "b" * 64: _stored(classification=BusinessClassification.BUSINESS),
-        "c" * 64: _stored(classification=BusinessClassification.BUSINESS, category_id="office_supplies"),
-        "d" * 64: _stored(classification=BusinessClassification.BUSINESS),
-        "e" * 64: _stored(direction=TransactionDirection.INCOMING, classification=BusinessClassification.BUSINESS),
-        "f" * 64: _stored(classification=BusinessClassification.BUSINESS),
-        "1" * 64: _stored(classification=BusinessClassification.BUSINESS),
-        "2" * 64: _stored(),
+        "a" * 64: _stored(operation=authority),
+        "b" * 64: _stored(classification=BusinessClassification.BUSINESS, operation=authority),
+        "c" * 64: _stored(
+            classification=BusinessClassification.BUSINESS, category_id="office_supplies", operation=authority
+        ),
+        "d" * 64: _stored(classification=BusinessClassification.BUSINESS, operation=authority),
+        "e" * 64: _stored(
+            direction=TransactionDirection.INCOMING, classification=BusinessClassification.BUSINESS, operation=authority
+        ),
+        "f" * 64: _stored(classification=BusinessClassification.BUSINESS, operation=authority),
+        "1" * 64: _stored(classification=BusinessClassification.BUSINESS, operation=authority),
+        "2" * 64: _stored(operation=authority),
     }
     rows = (
         # Clearing a booked date: no write takes a blank date.

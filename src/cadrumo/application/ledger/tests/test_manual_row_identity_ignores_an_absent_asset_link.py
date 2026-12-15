@@ -24,6 +24,7 @@ from decimal import Decimal
 import pytest
 
 from ....core.hashing import content_hash_hex
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.iva.schema import IvaCategory
 from ....domain.iva.vehicle_use import IvaVehicleUse
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -96,9 +97,9 @@ def _keyed_command(**overrides: object) -> ManualLedgerTransactionCommand:
     )
 
 
-def test_a_keyless_row_without_an_asset_link_keeps_its_earlier_identity() -> None:
+def test_a_keyless_row_without_an_asset_link_keeps_its_earlier_identity(operation: PinnedAuthorityOperation) -> None:
     """Hash, provider id and transaction id all equal what the earlier builder produced."""
-    transaction = transaction_from_command(_keyless_command(), occurred_at=_OCCURRED_AT)
+    transaction = transaction_from_command(_keyless_command(), occurred_at=_OCCURRED_AT, operation=operation)
 
     assert transaction.raw.provenance.source_sha256 == _PINNED_KEYLESS_SOURCE_SHA256
     assert transaction.raw.provider_transaction_id == (
@@ -107,9 +108,11 @@ def test_a_keyless_row_without_an_asset_link_keeps_its_earlier_identity() -> Non
     assert transaction.transaction_id == _PINNED_KEYLESS_TRANSACTION_ID
 
 
-def test_a_keyed_row_without_an_asset_link_keeps_its_earlier_provenance_hash() -> None:
+def test_a_keyed_row_without_an_asset_link_keeps_its_earlier_provenance_hash(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A keyed row's id is clock-free, but the hash on its provenance is still identity."""
-    transaction = transaction_from_command(_keyed_command(), occurred_at=_OCCURRED_AT)
+    transaction = transaction_from_command(_keyed_command(), occurred_at=_OCCURRED_AT, operation=operation)
 
     assert transaction.raw.provenance.source_sha256 == _PINNED_KEYED_SOURCE_SHA256
     assert transaction.raw.provider_transaction_id == f"manual:{_BUCKET_ID}:pin-key-0001"
@@ -131,10 +134,16 @@ def test_the_pins_would_catch_an_absent_field_folded_in_as_null() -> None:
     assert source_sha256(command, occurred_at=_OCCURRED_AT) == _PINNED_KEYLESS_SOURCE_SHA256
 
 
-def test_a_present_asset_link_distinguishes_the_hash_and_the_keyless_identity() -> None:
+def test_a_present_asset_link_distinguishes_the_hash_and_the_keyless_identity(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Omission applies only to absence: a linked asset is content, and so is which asset."""
-    first = transaction_from_command(_keyless_command(investment_asset_id="bi-0001"), occurred_at=_OCCURRED_AT)
-    second = transaction_from_command(_keyless_command(investment_asset_id="bi-0002"), occurred_at=_OCCURRED_AT)
+    first = transaction_from_command(
+        _keyless_command(investment_asset_id="bi-0001"), occurred_at=_OCCURRED_AT, operation=operation
+    )
+    second = transaction_from_command(
+        _keyless_command(investment_asset_id="bi-0002"), occurred_at=_OCCURRED_AT, operation=operation
+    )
 
     assert first.raw.provenance.source_sha256 != _PINNED_KEYLESS_SOURCE_SHA256
     assert first.transaction_id != _PINNED_KEYLESS_TRANSACTION_ID
@@ -143,17 +152,21 @@ def test_a_present_asset_link_distinguishes_the_hash_and_the_keyless_identity() 
     assert first.investment_asset_id == "bi-0001"
 
 
-def test_a_present_asset_link_changes_a_keyed_rows_provenance_hash_but_not_its_key_identity() -> None:
+def test_a_present_asset_link_changes_a_keyed_rows_provenance_hash_but_not_its_key_identity(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The key names the logical add; the hash still records what the add carried."""
-    linked = transaction_from_command(_keyed_command(investment_asset_id="bi-0001"), occurred_at=_OCCURRED_AT)
+    linked = transaction_from_command(
+        _keyed_command(investment_asset_id="bi-0001"), occurred_at=_OCCURRED_AT, operation=operation
+    )
 
     assert linked.raw.provenance.source_sha256 != _PINNED_KEYED_SOURCE_SHA256
     assert linked.transaction_id == _PINNED_KEYED_TRANSACTION_ID
 
 
-def test_a_keyed_retry_that_only_adds_an_asset_link_is_not_a_no_op() -> None:
+def test_a_keyed_retry_that_only_adds_an_asset_link_is_not_a_no_op(operation: PinnedAuthorityOperation) -> None:
     """The idempotency match still sees the asset link, so a same-key retry carrying it conflicts."""
-    stored = transaction_from_command(_keyed_command(), occurred_at=_OCCURRED_AT)
+    stored = transaction_from_command(_keyed_command(), occurred_at=_OCCURRED_AT, operation=operation)
 
     assert command_matches_current(_keyed_command(), stored)
     assert not command_matches_current(_keyed_command(investment_asset_id="bi-0001"), stored)
@@ -169,9 +182,9 @@ def test_every_omitted_field_is_an_optional_command_field_defaulting_to_absence(
         assert fields[name].default in (None, ()), name
 
 
-def test_a_stated_vehicle_use_reaches_the_row_and_its_identity() -> None:
+def test_a_stated_vehicle_use_reaches_the_row_and_its_identity(operation: PinnedAuthorityOperation) -> None:
     stated = transaction_from_command(
-        _keyless_command(iva_vehicle_use=IvaVehicleUse.SURVEILLANCE), occurred_at=_OCCURRED_AT
+        _keyless_command(iva_vehicle_use=IvaVehicleUse.SURVEILLANCE), occurred_at=_OCCURRED_AT, operation=operation
     )
     assert stated.iva_vehicle_use is IvaVehicleUse.SURVEILLANCE
     assert stated.raw.provenance.source_sha256 != _PINNED_KEYLESS_SOURCE_SHA256

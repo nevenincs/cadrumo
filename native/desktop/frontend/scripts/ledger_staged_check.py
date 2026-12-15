@@ -23,8 +23,8 @@ from cadrumo.domain.calculations.registry.authority import bundled_indexed_autho
 def main() -> None:
     """Write, check or redirect the staged-check recording."""
     arguments = producer_arguments(__doc__)
-    with bundled_indexed_authority().operation():
-        rendered = dump_json(recording(committed_questions()))
+    with bundled_indexed_authority().operation() as operation:
+        rendered = dump_json(recording(committed_questions(), operation=operation))
     emit(
         {family_directory("ledger-staged-check") / "ledgerStagedCheck.json": rendered},
         arguments,

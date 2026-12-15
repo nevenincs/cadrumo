@@ -166,7 +166,7 @@ def _invoice(year: int) -> PurchaseInvoiceEvidence:
     )
 
 
-def _subscription(year: int, *, rate_source: str | None) -> Transaction:
+def _subscription(year: int, *, rate_source: str | None, operation: PinnedAuthorityOperation) -> Transaction:
     """The stored USD reverse-charge purchase, converted at entry when a rate series is bound."""
     command = ManualLedgerTransactionCommand(
         bucket_id=BUCKET,
@@ -195,10 +195,11 @@ def _subscription(year: int, *, rate_source: str | None) -> Transaction:
         occurred_at=datetime(year, 5, 13, 9, 0, tzinfo=UTC),
         currency_normalizer=normalizer,
         evidence_records=(_invoice(year),),
+        operation=operation,
     )
 
 
-def _recargo_sale(year: int) -> Transaction:
+def _recargo_sale(year: int, *, operation: PinnedAuthorityOperation) -> Transaction:
     """The stored USD sale to a retailer in recargo de equivalencia, converted at entry at the ECB rate."""
     command = ManualLedgerTransactionCommand(
         bucket_id=BUCKET,
@@ -222,6 +223,7 @@ def _recargo_sale(year: int) -> Transaction:
         command,
         occurred_at=datetime(year, 5, 13, 9, 0, tzinfo=UTC),
         currency_normalizer=CurrencyNormalizationService(rate_provider=_FixedRate(ECB_RATE_SOURCE_ID)),
+        operation=operation,
     )
 
 
@@ -351,7 +353,7 @@ def _active_profile(monkeypatch: pytest.MonkeyPatch) -> None:
 async def test_the_period_is_refused_until_the_derived_euro_figures_reach_the_reverse_charge_boxes(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID)
+    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID, operation=operation)
     assert stored.value_in_eur == _EUR_BASE
     scenario = _scenario(stored, operation, year)
 
@@ -381,7 +383,7 @@ async def test_the_period_is_refused_until_the_derived_euro_figures_reach_the_re
 async def test_a_stated_pair_replaces_the_derived_one_and_the_history_keeps_both(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID)
+    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID, operation=operation)
     scenario = _scenario(stored, operation, year)
     await _update(scenario, operation, stored.transaction_id, derive=True)
 
@@ -421,7 +423,7 @@ async def test_a_row_without_an_article_79_rate_is_refused_with_the_reason(
     reason: EurTaxSubstrateDerivationRefusal,
     operation: PinnedAuthorityOperation,
 ) -> None:
-    stored = _subscription(year, rate_source=rate_source)
+    stored = _subscription(year, rate_source=rate_source, operation=operation)
     scenario = _scenario(stored, operation, year)
 
     detail = await _update(scenario, operation, stored.transaction_id, derive=True)
@@ -450,7 +452,7 @@ def _refused_reason(scenario: ClassificationScenario, operation: PinnedAuthority
 async def test_a_recargo_sale_is_refused_until_its_euro_recargo_is_held_then_declares_it(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    stored = _recargo_sale(year)
+    stored = _recargo_sale(year, operation=operation)
     scenario = _scenario(stored, operation, year)
     assert _refused_reason(scenario, operation, year) == "missing_eur_tax_substrate"
 
@@ -486,7 +488,7 @@ async def test_a_recargo_sale_is_refused_until_its_euro_recargo_is_held_then_dec
 async def test_a_stated_euro_recargo_replaces_the_derived_one_and_keeps_the_held_pair(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    stored = _recargo_sale(year)
+    stored = _recargo_sale(year, operation=operation)
     scenario = _scenario(stored, operation, year)
     await _update(scenario, operation, stored.transaction_id, derive=True)
 
@@ -524,6 +526,7 @@ def _non_subject(
     taxable_base: Decimal | None = None,
     iva_rate: Decimal | None = None,
     iva_amount: Decimal | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> Transaction:
     """A stored USD movement whose IVA category places it outside the Spanish IVA, converted at the ECB rate."""
     command = ManualLedgerTransactionCommand(
@@ -551,6 +554,7 @@ def _non_subject(
         command,
         occurred_at=datetime(year, 5, 13, 9, 0, tzinfo=UTC),
         currency_normalizer=CurrencyNormalizationService(rate_provider=_FixedRate(ECB_RATE_SOURCE_ID)),
+        operation=operation,
     )
 
 
@@ -596,7 +600,7 @@ def test_a_foreign_payment_outside_spanish_iva_needs_no_euro_figures(
     operation: PinnedAuthorityOperation,
 ) -> None:
     base, rate, cuota = native
-    stored = _non_subject(year, category, taxable_base=base, iva_rate=rate, iva_amount=cuota)
+    stored = _non_subject(year, category, taxable_base=base, iva_rate=rate, iva_amount=cuota, operation=operation)
     assert stored.value_in_eur == _NON_SUBJECT_EUR
     assert stored.eur_tax_substrate is None
     scenario = _scenario(stored, operation, year)
@@ -617,6 +621,7 @@ def test_a_foreign_non_subject_supply_the_taxpayer_makes_still_needs_its_euro_ba
         taxable_base=_NON_SUBJECT_USD,
         iva_rate=Decimal(0),
         iva_amount=Decimal(0),
+        operation=operation,
     )
     scenario = _scenario(stored, operation, year)
 
@@ -631,7 +636,7 @@ async def test_a_euro_base_without_its_cuota_is_refused_in_the_requested_languag
     language: OutputLanguage, operation: PinnedAuthorityOperation
 ) -> None:
     year = _YEARS[-1]
-    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID)
+    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID, operation=operation)
     scenario = _scenario(stored, operation, year)
 
     detail = await _update(scenario, operation, stored.transaction_id, language=language, taxable_base_eur="13.15")
@@ -655,7 +660,7 @@ async def test_a_euro_base_without_its_cuota_is_refused_in_the_requested_languag
 async def test_a_stated_pair_survives_an_iva_edit_it_agrees_with(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    stored = _non_subject(year, "domestic_not_subject", taxable_base=_NON_SUBJECT_USD)
+    stored = _non_subject(year, "domestic_not_subject", taxable_base=_NON_SUBJECT_USD, operation=operation)
     scenario = _scenario(stored, operation, year)
     await _update(scenario, operation, stored.transaction_id, taxable_base_eur="13.15", iva_amount_eur="0")
 
@@ -678,7 +683,7 @@ async def test_a_stated_pair_survives_an_iva_edit_it_agrees_with(
 async def test_an_edit_contradicting_a_stated_pair_is_refused_and_names_the_conflict(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID)
+    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID, operation=operation)
     scenario = _scenario(stored, operation, year)
     await _update(
         scenario,
@@ -706,7 +711,7 @@ async def test_an_edit_contradicting_a_stated_pair_is_refused_and_names_the_conf
 async def test_a_derived_pair_is_derived_again_when_its_base_moves_and_the_result_says_so(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID)
+    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID, operation=operation)
     scenario = _scenario(stored, operation, year)
     await _update(scenario, operation, stored.transaction_id, derive=True)
 
@@ -732,7 +737,7 @@ async def test_a_derived_pair_is_derived_again_when_its_base_moves_and_the_resul
 async def test_a_derived_pair_the_stored_rate_can_no_longer_give_is_withdrawn_and_the_result_says_so(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID)
+    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID, operation=operation)
     scenario = _scenario(stored, operation, year)
     await _update(scenario, operation, stored.transaction_id, derive=True)
 

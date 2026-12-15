@@ -42,6 +42,7 @@ def _stored(
     business_pct: Decimal | None = None,
     category_id: str | None = None,
     evidence: str | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> Transaction:
     built = transaction_from_command(
         ManualLedgerTransactionCommand(
@@ -58,6 +59,7 @@ def _stored(
             source_command="test",
         ),
         occurred_at=_NOW,
+        operation=operation,
     )
     return built if evidence is None else built.model_copy(update={"purchase_invoice_evidence_id": evidence})
 
@@ -120,7 +122,9 @@ def test_a_cell_goes_to_the_write_that_accepts_it(field: str, clear: bool, class
     assert _route_of(field, clear=clear, classified=classified) == expected
 
 
-def test_what_the_routes_say_a_write_cannot_clear_is_what_that_write_refuses() -> None:
+def test_what_the_routes_say_a_write_cannot_clear_is_what_that_write_refuses(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     profile = uuid4()
     with pytest.raises(ValidationError):
         LedgerUpdateRequest.model_validate(
@@ -143,7 +147,7 @@ def test_what_the_routes_say_a_write_cannot_clear_is_what_that_write_refuses() -
     with pytest.raises(TransactionValidationError):
         command_from_patch(
             bucket_id=str(profile),
-            current=_stored(),
+            current=_stored(operation=authority_operation),
             patch=ManualLedgerTransactionPatch.model_validate({"notes": None}),
             actor="operator",
             source_command="test",
@@ -163,9 +167,14 @@ def test_what_a_classification_clears_on_a_bearing_row(
     assert fields_cleared_by_classification(classification) == expected
 
 
-def test_the_writer_drops_what_the_owner_says_a_personal_classification_clears() -> None:
+def test_the_writer_drops_what_the_owner_says_a_personal_classification_clears(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     stored = _stored(
-        classification=BusinessClassification.MIXED, business_pct=Decimal("0.5"), category_id="office_supplies"
+        classification=BusinessClassification.MIXED,
+        business_pct=Decimal("0.5"),
+        category_id="office_supplies",
+        operation=authority_operation,
     )
     command = command_from_patch(
         bucket_id=str(uuid4()),
@@ -180,9 +189,14 @@ def test_the_writer_drops_what_the_owner_says_a_personal_classification_clears()
     assert command.category_id is None
 
 
-def test_a_clear_the_classification_performs_travels_with_its_write() -> None:
+def test_a_clear_the_classification_performs_travels_with_its_write(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     stored = _stored(
-        classification=BusinessClassification.MIXED, business_pct=Decimal("0.5"), category_id="office_supplies"
+        classification=BusinessClassification.MIXED,
+        business_pct=Decimal("0.5"),
+        category_id="office_supplies",
+        operation=authority_operation,
     )
     answer = check_stored_row(
         _row(("business_classification", "PERSONAL"), ("business_pct", None), ("usage_ratio_id", None)), stored
@@ -206,9 +220,16 @@ def test_a_clear_the_classification_performs_travels_with_its_write() -> None:
     ],
 )
 def test_who_takes_a_spending_category(
-    direction: TransactionDirection, evidence: str | None, evidence_staged: bool, expected: bool
+    direction: TransactionDirection,
+    evidence: str | None,
+    evidence_staged: bool,
+    expected: bool,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    answer = check_stored_row(_row(evidence_staged=evidence_staged), _stored(direction=direction, evidence=evidence))
+    answer = check_stored_row(
+        _row(evidence_staged=evidence_staged),
+        _stored(direction=direction, evidence=evidence, operation=authority_operation),
+    )
     assert answer.takes_expense_category is expected
     assert (
         takes_expense_category(
@@ -218,8 +239,8 @@ def test_who_takes_a_spending_category(
     )
 
 
-def test_a_staged_direction_decides_who_takes_a_category() -> None:
-    income = _stored(direction=TransactionDirection.INCOMING)
+def test_a_staged_direction_decides_who_takes_a_category(authority_operation: PinnedAuthorityOperation) -> None:
+    income = _stored(direction=TransactionDirection.INCOMING, operation=authority_operation)
     assert check_stored_row(_row(("direction", "OUTGOING")), income).takes_expense_category is True
 
 
@@ -272,13 +293,15 @@ def test_a_description_of_only_whitespace_is_missing_as_the_add_would_refuse_it(
     assert [(blocker.kind, blocker.fields) for blocker in answer.blockers] == [("draft_incomplete", ("description",))]
 
 
-def test_mixed_needs_its_share_and_only_mixed_takes_one() -> None:
-    plain = _stored(classification=BusinessClassification.BUSINESS)
+def test_mixed_needs_its_share_and_only_mixed_takes_one(authority_operation: PinnedAuthorityOperation) -> None:
+    plain = _stored(classification=BusinessClassification.BUSINESS, operation=authority_operation)
     needs = check_stored_row(_row(("business_classification", "MIXED")), plain)
     assert [blocker.kind for blocker in needs.blockers] == ["mixed_needs_share"]
     stray = check_stored_row(_row(("business_pct", "0.5")), plain)
     assert "share_needs_mixed" in [blocker.kind for blocker in stray.blockers]
-    mixed = _stored(classification=BusinessClassification.MIXED, business_pct=Decimal("0.5"))
+    mixed = _stored(
+        classification=BusinessClassification.MIXED, business_pct=Decimal("0.5"), operation=authority_operation
+    )
     sends = check_stored_row(_row(("category_id", "office_supplies")), mixed)
     assert sends.blockers == ()
     assert [(note.kind, note.value) for note in sends.notes] == [
@@ -287,39 +310,45 @@ def test_mixed_needs_its_share_and_only_mixed_takes_one() -> None:
     ]
 
 
-def test_a_transfer_is_held_back_for_each_tax_field_it_carries() -> None:
+def test_a_transfer_is_held_back_for_each_tax_field_it_carries(authority_operation: PinnedAuthorityOperation) -> None:
     answer = check_stored_row(
         _row(("direction", "INTERNAL_TRANSFER")),
-        _stored(classification=BusinessClassification.BUSINESS, category_id="office_supplies"),
+        _stored(
+            classification=BusinessClassification.BUSINESS, category_id="office_supplies", operation=authority_operation
+        ),
     )
     held = next(blocker for blocker in answer.blockers if blocker.kind == "transfer_with_tax")
     assert held.fields == ("business_classification", "category_id")
-    plain = check_stored_row(_row(("direction", "INTERNAL_TRANSFER")), _stored())
+    plain = check_stored_row(_row(("direction", "INTERNAL_TRANSFER")), _stored(operation=authority_operation))
     assert [blocker.kind for blocker in plain.blockers] == []
     assert "category_id" in plain.transfer_locked_fields
     assert "business_pct" in plain.transfer_locked_fields
     assert plain.tax_set_skip == "transfer"
 
 
-def test_an_accrual_date_is_read_back_held_back_on_a_transfer_and_needs_no_classification() -> None:
-    staged = check_stored_row(_row(("accrual_date", "2026-03-30")), _stored())
+def test_an_accrual_date_is_read_back_held_back_on_a_transfer_and_needs_no_classification(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    staged = check_stored_row(_row(("accrual_date", "2026-03-30")), _stored(operation=authority_operation))
     assert staged.blockers == ()
     assert staged.classifying_fields == ()
     held = check_stored_row(
         _row(("direction", "INTERNAL_TRANSFER"), ("accrual_date", "2026-03-30")),
-        _stored(),
+        _stored(operation=authority_operation),
     )
     assert next(blocker for blocker in held.blockers if blocker.kind == "transfer_with_tax").fields == ("accrual_date",)
     assert "accrual_date" in held.transfer_locked_fields
 
 
-def test_an_operation_date_is_read_back_held_back_on_a_transfer_and_needs_no_classification() -> None:
-    staged = check_stored_row(_row(("operation_date", "2026-03-30")), _stored())
+def test_an_operation_date_is_read_back_held_back_on_a_transfer_and_needs_no_classification(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    staged = check_stored_row(_row(("operation_date", "2026-03-30")), _stored(operation=authority_operation))
     assert staged.blockers == ()
     assert staged.classifying_fields == ()
     held = check_stored_row(
         _row(("direction", "INTERNAL_TRANSFER"), ("operation_date", "2026-03-30")),
-        _stored(),
+        _stored(operation=authority_operation),
     )
     assert next(blocker for blocker in held.blockers if blocker.kind == "transfer_with_tax").fields == (
         "operation_date",
@@ -361,12 +390,14 @@ def test_the_writer_refuses_the_core_of_what_a_transfer_is_held_back_for() -> No
         ((("notes", "x"),), ()),
     ],
 )
-def test_what_gives_a_movement_a_new_id(cells: tuple[tuple[str, str], ...], expected: tuple[str, ...]) -> None:
-    assert check_stored_row(_row(*cells), _stored()).identity_fields == expected
+def test_what_gives_a_movement_a_new_id(
+    cells: tuple[tuple[str, str], ...], expected: tuple[str, ...], authority_operation: PinnedAuthorityOperation
+) -> None:
+    assert check_stored_row(_row(*cells), _stored(operation=authority_operation)).identity_fields == expected
 
 
-def test_each_identity_verdict_matches_the_id_the_owner_derives() -> None:
-    raw = _stored().raw
+def test_each_identity_verdict_matches_the_id_the_owner_derives(authority_operation: PinnedAuthorityOperation) -> None:
+    raw = _stored(operation=authority_operation).raw
     before = derive_transaction_id(raw)
     changed = raw.model_copy(update={"amount": Decimal("40")})
     assert derive_transaction_id(changed) != before
@@ -410,23 +441,36 @@ def test_an_unknown_movement_is_answered_as_not_found_and_categories_fit_by_the_
     assert len(result.input_digest) == 64
 
 
-def test_a_stored_row_says_what_it_takes_from_its_own_codes() -> None:
+def test_a_stored_row_says_what_it_takes_from_its_own_codes(authority_operation: PinnedAuthorityOperation) -> None:
     profile_row = _row()
-    plain = check_stored_row(profile_row, _stored(classification=BusinessClassification.BUSINESS, category_id="x"))
+    plain = check_stored_row(
+        profile_row,
+        _stored(classification=BusinessClassification.BUSINESS, category_id="x", operation=authority_operation),
+    )
     assert (plain.takes_changes, plain.takes_invoice, plain.evidence_advised) == (True, True, True)
     assert plain.lifecycle_actions == ("archive", "stash", "exclude")
 
     held = check_stored_row(
-        profile_row, _stored(classification=BusinessClassification.BUSINESS, category_id="x", evidence="e" * 64)
+        profile_row,
+        _stored(
+            classification=BusinessClassification.BUSINESS,
+            category_id="x",
+            evidence="e" * 64,
+            operation=authority_operation,
+        ),
     )
     assert held.evidence_advised is False
 
-    archived = _stored().model_copy(update={"lifecycle_state": TransactionLifecycleState.ARCHIVED})
+    archived = _stored(operation=authority_operation).model_copy(
+        update={"lifecycle_state": TransactionLifecycleState.ARCHIVED}
+    )
     answer = check_stored_row(profile_row, archived)
     assert (answer.takes_changes, answer.evidence_advised) == (False, False)
     assert answer.lifecycle_actions == ("restore",)
 
-    transfer = check_stored_row(profile_row, _stored(direction=TransactionDirection.INTERNAL_TRANSFER))
+    transfer = check_stored_row(
+        profile_row, _stored(direction=TransactionDirection.INTERNAL_TRANSFER, operation=authority_operation)
+    )
     assert transfer.takes_invoice is False
 
 
@@ -441,19 +485,28 @@ def _derive_blocker_kinds(row: LedgerStagedRow, transaction: Transaction) -> lis
     return [(blocker.kind, blocker.fields) for blocker in answer.blockers]
 
 
-def test_a_classification_and_a_derivation_staged_together_compose_without_a_blocker() -> None:
+def test_a_classification_and_a_derivation_staged_together_compose_without_a_blocker(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     row = _row(("business_classification", "BUSINESS"), ("iva_category", "domestic_general"), derive="domestic_general")
 
-    assert _derive_blocker_kinds(row, _stored()) == []
+    assert _derive_blocker_kinds(row, _stored(operation=authority_operation)) == []
 
 
-def test_a_derivation_alone_on_a_business_row_has_no_blocker() -> None:
+def test_a_derivation_alone_on_a_business_row_has_no_blocker(authority_operation: PinnedAuthorityOperation) -> None:
     row = _row(derive="domestic_general")
 
-    assert _derive_blocker_kinds(row, _stored(classification=BusinessClassification.BUSINESS)) == []
+    assert (
+        _derive_blocker_kinds(
+            row, _stored(classification=BusinessClassification.BUSINESS, operation=authority_operation)
+        )
+        == []
+    )
 
 
-def test_figures_typed_by_hand_and_a_derivation_refuse_naming_the_figures() -> None:
+def test_figures_typed_by_hand_and_a_derivation_refuse_naming_the_figures(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     row = _row(
         ("business_classification", "BUSINESS"),
         ("taxable_base", "30.00"),
@@ -461,21 +514,27 @@ def test_figures_typed_by_hand_and_a_derivation_refuse_naming_the_figures() -> N
         derive="domestic_general",
     )
 
-    answer = check_stored_row(row, _stored())
+    answer = check_stored_row(row, _stored(operation=authority_operation))
 
     (blocker,) = answer.blockers
     assert (blocker.kind, blocker.fields) == ("derive_and_figures", ("taxable_base", "iva_rate"))
     assert blocker.words and blocker.fix_words
 
 
-def test_a_derivation_with_another_category_than_the_rows_refuses() -> None:
+def test_a_derivation_with_another_category_than_the_rows_refuses(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     row = _row(("business_classification", "BUSINESS"), ("iva_category", "domestic_reduced"), derive="domestic_general")
 
-    assert _derive_blocker_kinds(row, _stored()) == [("derive_category_differs", ("iva_category",))]
+    assert _derive_blocker_kinds(row, _stored(operation=authority_operation)) == [
+        ("derive_category_differs", ("iva_category",))
+    ]
 
 
-def test_a_derivation_on_a_row_with_the_same_stored_category_has_no_blocker_and_a_cleared_one_defers_to_it() -> None:
-    stored = _stored(classification=BusinessClassification.BUSINESS).model_copy(
+def test_a_derivation_on_a_row_with_the_same_stored_category_has_no_blocker_and_a_cleared_one_defers_to_it(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    stored = _stored(classification=BusinessClassification.BUSINESS, operation=authority_operation).model_copy(
         update={"iva_category": "domestic_general"}
     )
 
@@ -487,8 +546,14 @@ def test_a_derivation_on_a_row_with_the_same_stored_category_has_no_blocker_and_
 
 
 @pytest.mark.parametrize("cells", [(), (("business_classification", "PERSONAL"),)])
-def test_a_derivation_on_a_row_that_is_not_business_refuses(cells: tuple[tuple[str, str | None], ...]) -> None:
-    stored = _stored(classification=BusinessClassification.BUSINESS) if cells else _stored()
+def test_a_derivation_on_a_row_that_is_not_business_refuses(
+    cells: tuple[tuple[str, str | None], ...], authority_operation: PinnedAuthorityOperation
+) -> None:
+    stored = (
+        _stored(classification=BusinessClassification.BUSINESS, operation=authority_operation)
+        if cells
+        else _stored(operation=authority_operation)
+    )
 
     assert _derive_blocker_kinds(_row(*cells, derive="domestic_general"), stored) == [
         ("derive_needs_business", ("business_classification",))

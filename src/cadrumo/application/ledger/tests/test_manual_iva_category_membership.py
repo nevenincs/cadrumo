@@ -199,7 +199,7 @@ class _EmptyRepository:
     def __init__(self, catalogue: object) -> None:
         self.catalogue = catalogue
 
-    def load(self) -> object:
+    def load(self, **_kwargs: object) -> object:
         return self.catalogue
 
 
@@ -249,9 +249,11 @@ def _repositories(catalogue: TransactionCatalogue) -> tuple[_TransactionReposito
     return _TransactionRepository(catalogue, events), events
 
 
-def _stored_catalogue(*descriptions: str) -> TransactionCatalogue:
+def _stored_catalogue(*descriptions: str, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
     return TransactionCatalogue.from_transactions(
-        actions_manual.transaction_from_command(_command(description=description), occurred_at=_NOW)
+        actions_manual.transaction_from_command(
+            _command(description=description), occurred_at=_NOW, operation=operation
+        )
         for description in descriptions
     )
 
@@ -304,7 +306,7 @@ def test_create_refuses_a_real_undeclared_category_before_catalogue_or_event_wri
 def test_field_patch_refuses_a_real_undeclared_category_without_a_catalogue_or_event_write(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    catalogue = _stored_catalogue("field-patch membership fixture")
+    catalogue = _stored_catalogue("field-patch membership fixture", operation=operation)
     transaction_id = next(iter(catalogue.transactions))
     transactions, events = _repositories(catalogue)
 
@@ -326,7 +328,7 @@ def test_field_patch_refuses_a_real_undeclared_category_without_a_catalogue_or_e
 def test_bulk_classification_persists_valid_rows_and_collects_undeclared_categories(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    catalogue = _stored_catalogue("valid batch row", "undeclared batch row")
+    catalogue = _stored_catalogue("valid batch row", "undeclared batch row", operation=operation)
     valid_id, invalid_id = tuple(catalogue.transactions)
     transactions, events = _repositories(catalogue)
 
@@ -354,7 +356,7 @@ def test_bulk_classification_persists_valid_rows_and_collects_undeclared_categor
 def test_bulk_classification_refuses_a_catalogue_changed_after_its_snapshot(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    catalogue = _stored_catalogue("concurrent batch row")
+    catalogue = _stored_catalogue("concurrent batch row", operation=operation)
     transaction_id = next(iter(catalogue.transactions))
     transactions, events = _repositories(catalogue)
     concurrent_transaction = catalogue.get(transaction_id)
@@ -413,7 +415,7 @@ def test_stale_baseline_refuses_both_manual_edit_doors_before_a_write(
     operation: PinnedAuthorityOperation,
 ) -> None:
     """A detail snapshot must be current for direct and patch-shaped edits."""
-    baseline_catalogue = _stored_catalogue("opened transaction")
+    baseline_catalogue = _stored_catalogue("opened transaction", operation=operation)
     baseline = next(iter(baseline_catalogue.values()))
     concurrently_changed = baseline.model_copy(update={"notes": "edited elsewhere"})
     assert concurrently_changed.transaction_id == baseline.transaction_id
@@ -461,7 +463,7 @@ def test_current_baseline_uses_the_guarded_manual_update_co_commit(
     operation: PinnedAuthorityOperation,
 ) -> None:
     """A detail edit carries its opened row through the persistence boundary."""
-    catalogue = _stored_catalogue("opened transaction")
+    catalogue = _stored_catalogue("opened transaction", operation=operation)
     baseline = next(iter(catalogue.values()))
     transactions, events = _repositories(catalogue)
 
@@ -517,6 +519,7 @@ def test_description_edit_does_not_reconcile_an_unchanged_attachment_after_commi
     baseline = actions_manual.transaction_from_command(
         _command(description="attached transaction", attachment_ids=(_ATTACHMENT_ID,)),
         occurred_at=_NOW,
+        operation=operation,
     )
     transactions, events = _repositories(TransactionCatalogue.from_transactions((baseline,)))
     attachment_store = _FailsOnSecondManifestRead(transaction_id=baseline.transaction_id)
