@@ -111,7 +111,7 @@ def resolve_maritime_exemption(
     annual_salary: Decimal | None = None,
     qualifying_days: int | None = None,
     gross_navigation_income: Decimal | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
     filing_period: date | None = None,
     devengo_date: date | None = None,
 ) -> MaritimeExemptionResult:
