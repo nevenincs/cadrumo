@@ -658,6 +658,7 @@ def _confirm(context: _Context, *, pending: ModeloRecord, comparison: _Compariso
         source_kind=_OFFICIAL_SOURCE_KIND_BY_EVIDENCE[entry.evidence_kind],
         source_metadata=_official_source_metadata(context, filing_record_id=confirmed.filing_record_id),
         captured_at=context.now,
+        operation=context.operation,
     )
     result = _result(
         entry,

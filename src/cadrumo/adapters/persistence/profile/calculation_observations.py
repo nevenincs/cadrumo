@@ -52,6 +52,7 @@ from cadrumo.core.time.clock import now
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.bindings import RegistryModeloObservation
 from cadrumo.domain.calculations.registry.errors import RegistrySnapshotError
+from cadrumo.domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from cadrumo.domain.calculations.registry.ids import RevisionId
 from cadrumo.domain.iva_compensation.reconciliation import IvaCompensationReconciliationDecision
 from cadrumo.domain.modelos.filing_kind_evidence import ObservedFilingKind
@@ -340,7 +341,9 @@ class CalculationObservationRepository:
         # Keep the serialisable envelope model independent from the application
         # policy that normalizes it, while making this sole write door canonical.
         payload = normalize_m303_carry_observation_envelope(payload, operation=operation)
-        return ObservationEnvelopePayload.model_validate(payload.model_dump())
+        return validate_governed_model(
+            ObservationEnvelopePayload.model_validate(payload.model_dump()), authority=operation
+        )
 
     def iter_modelo(self, modelo: str) -> Iterator[ObservationEnvelopePayload]:
         """Yield the effective observation of every stored coordinate of ``modelo``.
@@ -423,23 +426,30 @@ class CalculationObservationRepository:
         source_kind: ObservationSourceKind,
         source_metadata: Mapping[str, str],
         captured_at: datetime,
+        operation: PinnedAuthorityOperation,
     ) -> tuple[SecureObjectWrite, ...]:
         """Prepare the write that makes the pending-local layer the official one.
 
         An operator override is not AEAT's answer, so a pending layer carrying
-        one is left in place and nothing is written.
+        one is left in place and nothing is written. The promoted envelope is
+        validated against ``operation``, so a pending Modelo 303 envelope that
+        lacks its canonical disposition and compensation basis is refused
+        rather than promoted to official evidence.
         """
         layers = self.load_observation_layers(modelo, period, member_nif=member_nif)
         pending = layers.pending_local
         if pending is None or pending.override is not None:
             return ()
-        promoted = ObservationEnvelopePayload.model_validate(
-            {
-                **dict(pending),
-                "source_kind": source_kind,
-                "source_metadata": dict(source_metadata),
-                "captured_at": captured_at,
-            },
+        promoted = validate_governed_model(
+            ObservationEnvelopePayload.model_validate(
+                {
+                    **dict(pending),
+                    "source_kind": source_kind,
+                    "source_metadata": dict(source_metadata),
+                    "captured_at": captured_at,
+                },
+            ),
+            authority=operation,
         )
         return (
             self._layers_write(

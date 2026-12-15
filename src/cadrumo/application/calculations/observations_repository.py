@@ -777,6 +777,7 @@ class CalculationObservationRepositoryProtocol(Protocol):
         source_kind: ObservationSourceKind,
         source_metadata: Mapping[str, str],
         captured_at: datetime,
+        operation: PinnedAuthorityOperation,
     ) -> tuple[SecureObjectWrite, ...]:
         """Prepare the writes that make the pending-local layer the official one.
 
