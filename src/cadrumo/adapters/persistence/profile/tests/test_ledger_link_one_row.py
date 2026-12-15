@@ -47,8 +47,6 @@ def objects(tmp_path: Path) -> Generator[SecureObjectRepository]:
 
 def _seed(objects: SecureObjectRepository) -> tuple[list[str], Invoice]:
     invoices = InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=objects)
-    invoice = synthetic_invoice("SYNTHETIC-ONE-ROW")
-    invoices.save(build_invoice_catalogue([invoice]))
     transactions = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=objects)
     ids: list[str] = []
     with ledger_ports_for_test(
@@ -57,6 +55,8 @@ def _seed(objects: SecureObjectRepository) -> tuple[list[str], Invoice]:
         transaction_repository=transactions,
         bucket_event_repository=BucketEventHistoryRepository(objects=objects),
     ) as ports:
+        invoice = synthetic_invoice("SYNTHETIC-ONE-ROW", operation=ports.operation)
+        invoices.save(build_invoice_catalogue([invoice]))
         for index in range(_ROWS):
             created = create_manual_transaction(
                 ManualLedgerTransactionCommand(

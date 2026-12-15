@@ -117,7 +117,8 @@ def profile(tmp_path: Path) -> Generator[_Profile]:
 
 def _seed_invoice(profile: _Profile, number: str) -> Invoice:
     repository = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=profile.objects)
-    invoice = synthetic_invoice(number)
+    with profile.ports() as ports:
+        invoice = synthetic_invoice(number, operation=ports.operation)
     repository.save(build_invoice_catalogue([*repository.load().invoices.values(), invoice]))
     return invoice
 

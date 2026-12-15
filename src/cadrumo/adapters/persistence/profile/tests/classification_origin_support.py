@@ -24,7 +24,8 @@ from cadrumo.application.ledger.manual_update import (
 from cadrumo.application.ledger.models import ManualLedgerTransactionCommand, ManualLedgerTransactionPatch
 from cadrumo.domain.attachments.enums import AttachmentKind, AttachmentSource
 from cadrumo.domain.attachments.service import AttachmentBytesContent, AttachmentIngestionRequest, add_attachment
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
 from cadrumo.domain.transactions.models import Transaction
@@ -161,12 +162,13 @@ def attach_attachment(ledger: Ledger, transaction_id: str, attachment_id: str, *
     )
 
 
-def synthetic_invoice(number: str) -> Invoice:
+def synthetic_invoice(number: str, *, operation: PinnedAuthorityOperation) -> Invoice:
     return Invoice.model_validate(
         {
             "kind": InvoiceKind.RECEIVED,
             "bucket_id": BUCKET_ID,
             "invoice_number": number,
+            "invoice_class": invoice_class_ordinaria(authority=operation),
             "issued_at": NOW_DATE,
             "counterparty_name": "Synthetic Supplier",
             "counterparty_tax_id": "B00010157",

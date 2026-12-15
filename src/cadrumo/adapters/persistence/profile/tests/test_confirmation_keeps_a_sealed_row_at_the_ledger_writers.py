@@ -283,7 +283,7 @@ def test_an_automation_label_links_purchase_evidence_to_a_row_the_person_classif
     ledger: Ledger, direction: TransactionDirection
 ) -> None:
     """A calculation then takes the row's figures from the invoice, so the row names who linked it."""
-    invoice = synthetic_invoice("SYNTHETIC-1")
+    invoice = synthetic_invoice("SYNTHETIC-1", operation=ledger.ports.operation)
     ledger.invoices.save(build_invoice_catalogue([invoice]))
     created = create_manual_transaction(
         ManualLedgerTransactionCommand(
@@ -311,9 +311,9 @@ def test_an_automation_label_links_purchase_evidence_to_a_row_the_person_classif
 def test_linking_purchase_evidence_decides_the_rows_figures_for_whoever_links_it(ledger: Ledger) -> None:
     """The person's link to an automation's row makes it theirs; an automation's link to a rule's row makes it the automation's."""
     first, second, third = (
-        synthetic_invoice("SYNTHETIC-1"),
-        synthetic_invoice("SYNTHETIC-2"),
-        synthetic_invoice("SYNTHETIC-3"),
+        synthetic_invoice("SYNTHETIC-1", operation=ledger.ports.operation),
+        synthetic_invoice("SYNTHETIC-2", operation=ledger.ports.operation),
+        synthetic_invoice("SYNTHETIC-3", operation=ledger.ports.operation),
     )
     ledger.invoices.save(build_invoice_catalogue([first, second, third]))
     by_automation = add_row(

@@ -323,7 +323,10 @@ def test_a_detachment_removes_the_named_attachment_whoever_linked_it(ledger: Led
 def test_a_link_replaces_the_invoice_a_row_already_links_under_either_label(
     ledger: Ledger, actor: str, first_linked_by: str
 ) -> None:
-    first, second = synthetic_invoice("SYNTHETIC-1"), synthetic_invoice("SYNTHETIC-2")
+    first, second = (
+        synthetic_invoice("SYNTHETIC-1", operation=ledger.ports.operation),
+        synthetic_invoice("SYNTHETIC-2", operation=ledger.ports.operation),
+    )
     ledger.invoices.save(build_invoice_catalogue([first, second]))
     row = add_row(ledger, description="unprocessed row to link")
 

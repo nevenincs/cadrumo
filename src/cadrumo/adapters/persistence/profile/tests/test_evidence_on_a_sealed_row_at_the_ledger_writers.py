@@ -136,7 +136,7 @@ def test_a_person_linking_purchase_evidence_to_a_sealed_row_takes_it_and_reports
     ledger: Ledger, make_row: Callable[[Ledger], str], origin_after_a_document: ClassificationOrigin, stamp: str
 ) -> None:
     del origin_after_a_document, stamp
-    invoice = synthetic_invoice("SYNTHETIC-1")
+    invoice = synthetic_invoice("SYNTHETIC-1", operation=ledger.ports.operation)
     ledger.invoices.save(build_invoice_catalogue([invoice]))
     row = make_row(ledger)
     snapshot = _seal(ledger, row)
