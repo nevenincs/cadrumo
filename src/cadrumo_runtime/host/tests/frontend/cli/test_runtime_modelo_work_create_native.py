@@ -12,6 +12,7 @@ from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCata
 from cadrumo.adapters.persistence.storage.master_key.active_session import close_active_bucket_session
 from cadrumo.application.modelo.work_create_operation import (
     MODELO_WORK_CREATE_APPLICABILITY_REFUSAL_CODE,
+    MODELO_WORK_CREATE_CEDED_REFUSAL_CODE,
     MODELO_WORK_CREATE_OPERATION_DEFINITION_ID,
 )
 from cadrumo.application.operations.frontend_requests import OPERATION_OBSERVATION_PROJECTION_ID
@@ -139,6 +140,46 @@ def test_native_applicability_refusal_has_bounded_detail_and_no_work(
         try:
             assert not any(
                 str(unit.modelo) == "202"
+                for unit in WorkUnitCatalogueRepository(bucket_id=bucket_id).load().work_units.values()
+            )
+        finally:
+            close_active_bucket_session()
+
+
+#: Each tax another administration manages, with the law its redirect cites.
+_CEDED_LEGAL_BASIS = {"600": "28/1990", "620": "28/1990", "650": "29/1987", "660": "29/1987"}
+
+
+def test_native_ceded_modelo_is_redirected_by_the_operation_and_no_bypass_reaches_it(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
+    with native_cli_profile_scope(tmp_path) as fixture:
+        fixture.register(label=_LABEL, facts=_facts())
+        bucket_id = resolve_login_target(_LABEL).bucket_id
+        close_active_bucket_session()
+        for modelo, legal_basis in _CEDED_LEGAL_BASIS.items():
+            for bypass in ((), ("--allow-not-applicable",)):
+                refused = _invoke(fixture, "--modelo", modelo, "--year", "2025", "--period", "0A", *bypass)
+                assert refused.exit_code == 2, refused.output
+                error = require_error_document(refused.output)["error"]
+                context = error["context"]
+                assert context["refusal_code"] == MODELO_WORK_CREATE_CEDED_REFUSAL_CODE
+                assert context["terminal_condition"] == "refused"
+                assert context["effect"] == "none"
+                assert context["modelo"] == modelo
+                assert len(context["operation_id"]) == 64
+                assert legal_basis in error["message"], error["message"]
+
+        close_active_bucket_session()
+        login = authenticate_profile_for_invocation(
+            name=_LABEL,
+            passphrase_callback=lambda: fixture.passphrase,
+            profile_decode_context=authority_operation.profile_decode_context(),
+        )
+        assert login.bucket_id == bucket_id
+        try:
+            assert not any(
+                str(unit.modelo) in _CEDED_LEGAL_BASIS
                 for unit in WorkUnitCatalogueRepository(bucket_id=bucket_id).load().work_units.values()
             )
         finally:

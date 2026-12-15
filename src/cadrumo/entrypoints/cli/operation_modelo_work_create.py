@@ -17,6 +17,7 @@ from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedEr
 
 from ...application.modelo.work_create_operation import (
     MODELO_WORK_CREATE_APPLICABILITY_REFUSAL_CODE,
+    MODELO_WORK_CREATE_CEDED_REFUSAL_CODE,
     MODELO_WORK_CREATE_OPERATION_DEFINITION_ID,
     ModeloWorkCreateProjection,
     ModeloWorkCreateRefusal,
@@ -104,15 +105,27 @@ def _present_work_create_refusal(
     allow_not_applicable: bool,
     invalid: bool,
 ) -> None:
-    """Present an applicability refusal only after exact receipt correlation."""
+    """Present a ceded or applicability refusal only after exact receipt correlation."""
     invalid = invalid or (
         outcome.modelo != modelo.strip()
         or completed.terminal_condition is not OperationTerminalCondition.REFUSED
-        or completed.refusal_code != MODELO_WORK_CREATE_APPLICABILITY_REFUSAL_CODE
         or completed.effect is not OperationEffect.NONE
-        or allow_not_applicable
     )
-    if not invalid:
+    if invalid:
+        return
+    # A tax another administration manages is a jurisdiction redirect, which no applicability bypass reaches.
+    if completed.refusal_code == MODELO_WORK_CREATE_CEDED_REFUSAL_CODE:
+        raise CliRefusedBoundaryError(
+            translated_message=outcome.reason,
+            context={
+                "modelo": outcome.modelo,
+                "operation_id": str(completed.operation_id),
+                "refusal_code": completed.refusal_code,
+                "terminal_condition": completed.terminal_condition.value,
+                "effect": completed.effect.value,
+            },
+        )
+    if completed.refusal_code == MODELO_WORK_CREATE_APPLICABILITY_REFUSAL_CODE and not allow_not_applicable:
         raise CliRefusedBoundaryError(
             translated_message="cli.app.modelo.work.create_not_applicable_refused",
             context={

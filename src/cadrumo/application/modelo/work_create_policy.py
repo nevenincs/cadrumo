@@ -102,6 +102,10 @@ class ModeloWorkCreateApplicabilityRefusedError(ModeloError):
     """Registered refusal identity for blocked work creation in profile custody."""
 
 
+class ModeloWorkCreateCededRefusedError(ModeloError):
+    """Registered refusal identity for work on a tax another administration manages."""
+
+
 BLOCKING_APPLICABILITY_VERDICTS = frozenset(
     {ApplicabilityVerdict.NOT_APPLICABLE, ApplicabilityVerdict.ATTRIBUTION_PASS_THROUGH}
 )
@@ -156,8 +160,8 @@ def modelo_work_create_refusal_locale_key(modelo: str, *, authority: GovernedFac
     See Also:
         :func:`ceded_autonomic_modelo_locale_key`:
             The domain-owned jurisdiction classifier delegated to here.
-        :mod:`cadrumo.entrypoints.cli.modelo_work_lifecycle_cli`:
-            Converts the locale key into a typed CLI refusal.
+        :mod:`cadrumo.application.modelo.work_create_operation`:
+            Refuses work creation with this key as its ceded refusal detail.
     """
     return ceded_autonomic_modelo_locale_key(modelo, authority=authority)
 
@@ -260,6 +264,7 @@ __all__ = [
     "BLOCKING_APPLICABILITY_VERDICTS",
     "ModeloWorkCreateApplicabilityRefusal",
     "ModeloWorkCreateApplicabilityRefusedError",
+    "ModeloWorkCreateCededRefusedError",
     "ceded_autonomic_modelo_locale_key",
     "derive_work_applicability",
     "guard_active_profile_foral_ccaa",

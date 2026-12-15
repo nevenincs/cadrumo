@@ -1,106 +1,32 @@
-"""Unsupported modelo work-create refusal coverage.
+"""Work-create refusals the CLI settles before, or leaves to, the work-create operation.
 
-The CLI must refuse unsupported local ``work create`` surfaces with legally
-grounded operator copy instead of producing an unknown-modelo error, a crash, or
-an active-profile error. These tests use the real CLI, registry, locale system,
-and Settings override context; no mocks, patches, or monkeypatches are involved.
+A modelo another administration manages is redirected by the work-create
+operation itself; that refusal is asserted through the native runtime in
+``test_runtime_modelo_work_create_native``. What stays here: the registry
+grounding of AEAT modelos the CLI does not refuse, and the foral causante the
+arguments alone settle. These tests use the real CLI, registry and locale
+system; no mocks, patches, or monkeypatches are involved.
 """
 
 from __future__ import annotations
-
-from dataclasses import dataclass
 
 import pytest
 
 from ....adapters.persistence.storage.tests.secure_sql import (
     isolated_cli_backend,
 )
+from ....application.modelo.work_create_policy import modelo_work_create_refusal_locale_key
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.published_authority import (
     published_legal_reference,
     published_modelo_ids,
     published_source_reference,
 )
-from ..modelo_work_lifecycle_cli import guard_unsupported_work_modelo
 from .cli_runner import invoke_cached_cli
 
 __all__ = ["isolated_cli_backend"]
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
-
-
-@dataclass(frozen=True)
-class UnsupportedWorkCase:
-    modelo: str
-    year: int
-    period: str
-    revision: str
-    required_groups: tuple[tuple[str, ...], ...]
-
-
-_UNSUPPORTED_WORK_CASES = (
-    UnsupportedWorkCase(
-        modelo="600",
-        year=2024,
-        period="0A",
-        revision="actual",
-        required_groups=(("28/1990", "ITPyAJD"), ("Hacienda", "CCAA")),
-    ),
-    UnsupportedWorkCase(
-        modelo="620",
-        year=2024,
-        period="0A",
-        revision="actual",
-        required_groups=(("28/1990", "ITPyAJD"), ("Hacienda", "CCAA")),
-    ),
-    UnsupportedWorkCase(
-        modelo="650",
-        year=2024,
-        period="0A",
-        revision="actual",
-        required_groups=(("29/1987", "LISyD"), ("Art. 67 RISD", "67 RISD", "6 mes"), ("Hacienda",)),
-    ),
-    UnsupportedWorkCase(
-        modelo="660",
-        year=2024,
-        period="0A",
-        revision="actual",
-        required_groups=(("29/1987", "LISyD"), ("Hacienda",)),
-    ),
-)
-
-
-def _work_create_args(case: UnsupportedWorkCase) -> list[str]:
-    return [
-        "app",
-        "modelo",
-        "work",
-        "create",
-        "--modelo",
-        case.modelo,
-        "--year",
-        str(case.year),
-        "--period",
-        case.period,
-        "--revision",
-        case.revision,
-    ]
-
-
-@pytest.mark.parametrize("case", _UNSUPPORTED_WORK_CASES, ids=[case.modelo for case in _UNSUPPORTED_WORK_CASES])
-def test_work_create_unsupported_modelo_refuses_with_legal_authority(case: UnsupportedWorkCase) -> None:
-    """Each unsupported modelo refuses before active-profile resolution and names its legal route."""
-
-    result = invoke_cached_cli(["--language", "en", *_work_create_args(case)])
-    output = result.output or ""
-
-    assert result.exit_code != 0, output
-    assert "Traceback" not in output
-    for required_group in case.required_groups:
-        assert any(token in output for token in required_group), (
-            f"modelo {case.modelo} output did not contain any of {required_group!r}: {output!r}"
-        )
-    assert "could not evaluate" not in output
 
 
 def test_registry_entries_for_unsupported_local_work_are_legally_grounded() -> None:
@@ -123,7 +49,7 @@ def test_aeat_modelos_are_not_classified_by_a_rollout_census(operation: PinnedAu
     """Every AEAT modelo proceeds to its real capability-owning boundary."""
 
     for modelo in ("151", "210", "714", "721"):
-        guard_unsupported_work_modelo(modelo, operation=operation)
+        assert modelo_work_create_refusal_locale_key(modelo, authority=operation) is None
 
 
 @pytest.mark.parametrize(
@@ -141,11 +67,11 @@ def test_aeat_modelos_are_not_classified_by_a_rollout_census(operation: PinnedAu
         ),
     ),
 )
-def test_m650_foral_causante_ccaa_refuses_before_unsupported_modelo_guard(
+def test_m650_foral_causante_ccaa_refuses_from_the_arguments_alone(
     causante_ccaa: str,
     expected_tokens: tuple[str, ...],
 ) -> None:
-    """Foral causante CCAA errors are more specific than the generic M650 refusal."""
+    """A foral causante CCAA names its own concierto or convenio before any profile gate."""
 
     result = invoke_cached_cli(
         [

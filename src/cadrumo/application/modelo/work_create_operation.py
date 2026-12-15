@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import dataclass
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
@@ -48,7 +49,6 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..overview.status_report import build_filing_obligation_advisories
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from ..user_profile.projections import record_to_values
-from .action_errors import WorkUnitMutationRefusedError
 from .metadata_projection import ModeloWorkMetadataSnapshot
 from .profile_readiness_gate import (
     load_modelo_work_profile,
@@ -68,11 +68,14 @@ from .work_create_policy import (
     modelo_work_create_refusal_locale_key,
 )
 from .work_lifecycle_ports import ActiveWorkLifecyclePortsFactory, WorkLifecyclePorts
-from .work_lifecycle_refusal_failures import ceded_modelo_failure
 from .work_profile import ModeloWorkProfile
 
 MODELO_WORK_CREATE_OPERATION_DEFINITION_ID = "modelo.work.create"
 MODELO_WORK_CREATE_APPLICABILITY_REFUSAL_CODE = "REFUSED_MODELO_WORK_CREATE_APPLICABILITY"
+MODELO_WORK_CREATE_CEDED_REFUSAL_CODE = "REFUSED_MODELO_WORK_CREATE_CEDED"
+_MODELO_WORK_CREATE_REFUSAL_CODES = frozenset(
+    {MODELO_WORK_CREATE_APPLICABILITY_REFUSAL_CODE, MODELO_WORK_CREATE_CEDED_REFUSAL_CODE}
+)
 _NOT_APPLICABLE_WORDS_LOCALE_KEY = "application.modelo.errors.work_create_not_applicable"
 
 
@@ -118,9 +121,11 @@ class ModeloWorkCreateSuccess(BaseModel):
 
 
 class ModeloWorkCreateRefusal(BaseModel):
-    """Only the canonical applicability reason, and the words that say it, cross the refusal detail door.
+    """Only the canonical refusal reason, and the words that say it, cross the refusal detail door.
 
-    ``refusal_words`` tell the filer why no declaration was created, in
+    Under the applicability code ``reason`` is the profile's applicability
+    reason; under the ceded code it is the locale key of the regional redirect
+    for a tax another administration manages. ``refusal_words`` tell the filer why no declaration was created, in
     ``refusal_words_language``, the language the worker's catalogue renders,
     so a frontend shows them and words none of its own. The refusal names no
     next step: whether a modelo applies is the AEAT's rule, read from the
@@ -145,6 +150,25 @@ def _work_create_refusal(modelo: str, reason: str) -> ModeloWorkCreateRefusal:
         refusal_words=tr(_NOT_APPLICABLE_WORDS_LOCALE_KEY, locale=language.value, modelo=modelo, reason=reason),
         refusal_words_language=language,
     )
+
+
+def _ceded_work_create_refusal(modelo: str, locale_key: str) -> ModeloWorkCreateRefusal:
+    """The redirect of a modelo whose tax another administration manages, worded in the worker's language."""
+    language = served_words_language()
+    return ModeloWorkCreateRefusal(
+        modelo=modelo,
+        reason=locale_key,
+        refusal_words=tr(locale_key, locale=language.value, modelo=modelo),
+        refusal_words_language=language,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _PreparedRefusal:
+    """A refusal settled before any write, with the code its detail is published under."""
+
+    refusal_code: str
+    refusal: ModeloWorkCreateRefusal
 
 
 def modelo_work_create_effect(*, reused: bool, name_applied: str | None) -> OperationEffect:
@@ -229,7 +253,7 @@ def project_modelo_work_create_result(result: BaseModel, receipt: OperationTermi
                 condition=OperationTerminalCondition.REFUSED,
                 effect=OperationEffect.NONE,
             )
-            or receipt.refusal_ref != MODELO_WORK_CREATE_APPLICABILITY_REFUSAL_CODE
+            or receipt.refusal_ref not in _MODELO_WORK_CREATE_REFUSAL_CODES
             or receipt.refusal_detail_ref is None
         ):
             raise ValueError("work create refusal has an incompatible terminal receipt")
@@ -279,15 +303,12 @@ class ModeloWorkCreateExecutor:
         operation = context.authority_operation
         period = payload.period.to_period()
 
-        def prepare() -> tuple[
-            WorkLifecyclePorts, ModeloWorkProfile, ModeloWorkCreateRefusal | None, CCAA | None, tuple[str, ...]
-        ]:
+        def prepare() -> _PreparedRefusal | tuple[WorkLifecyclePorts, ModeloWorkProfile, CCAA | None, tuple[str, ...]]:
+            # Another administration's tax is redirected before any gate that depends on the profile.
             locale_key = modelo_work_create_refusal_locale_key(payload.modelo, authority=operation)
             if locale_key is not None:
-                raise WorkUnitMutationRefusedError(
-                    translated_message=locale_key,
-                    context={"modelo": payload.modelo},
-                    precondition_failure=ceded_modelo_failure(payload.modelo),
+                return _PreparedRefusal(
+                    MODELO_WORK_CREATE_CEDED_REFUSAL_CODE, _ceded_work_create_refusal(payload.modelo, locale_key)
                 )
             ports = _bound_ports(self._factory, profile_id)
             profile = load_modelo_work_profile(
@@ -330,12 +351,9 @@ class ModeloWorkCreateExecutor:
                 operation=operation,
             )
             if applicability is not None:
-                return (
-                    ports,
-                    profile,
+                return _PreparedRefusal(
+                    MODELO_WORK_CREATE_APPLICABILITY_REFUSAL_CODE,
                     _work_create_refusal(applicability.modelo, applicability.reason),
-                    None,
-                    (),
                 )
             require_existing_profile_baseline_ready_for_modelo_work(
                 bucket_id=profile_id,
@@ -368,20 +386,19 @@ class ModeloWorkCreateExecutor:
                 if payload.modelo == form_for_role("renta.annual", authority=operation)
                 else ()
             )
-            return ports, profile, None, causante, advisory_keys
+            return ports, profile, causante, advisory_keys
 
         async def publish() -> str | OperationRefusalEvidence:
             async with context.cancellation.irreversible_section():
-                ports, profile, refusal, causante, advisory_keys = await asyncio.to_thread(prepare)
-                if refusal is not None:
+                prepared = await asyncio.to_thread(prepare)
+                if isinstance(prepared, _PreparedRefusal):
                     detail = ModeloWorkCreateResult(
-                        profile_id=payload.profile_id, period=payload.period, outcome=refusal
+                        profile_id=payload.profile_id, period=payload.period, outcome=prepared.refusal
                     )
                     reference = await context.operands.put(detail, written_at=now())
                     await context.events.effect(OperationEffect.NONE)
-                    return OperationRefusalEvidence(
-                        refusal_code=MODELO_WORK_CREATE_APPLICABILITY_REFUSAL_CODE, detail_ref=reference
-                    )
+                    return OperationRefusalEvidence(refusal_code=prepared.refusal_code, detail_ref=reference)
+                ports, profile, causante, advisory_keys = prepared
                 await context.events.effect(OperationEffect.UNKNOWN)
 
                 def ensure() -> ModeloWorkEnsureResult:
@@ -428,7 +445,7 @@ def build_modelo_work_create_definition(
     *,
     execution_caller_reader: OperationExecutionCallerReader | None = None,
 ) -> OperationDefinition:
-    """Declare secure-reference create intent and one bounded refusal detail code."""
+    """Declare secure-reference create intent and its two bounded refusal detail codes."""
     return build_single_phase_definition(
         person_act=OperationPersonAct.NONE,
         definition_id=MODELO_WORK_CREATE_OPERATION_DEFINITION_ID,
@@ -438,7 +455,7 @@ def build_modelo_work_create_definition(
         executor_type=ModeloWorkCreateExecutor,
         build=lambda: ModeloWorkCreateExecutor(factory, execution_caller_reader=execution_caller_reader),
         capabilities=RECORDED_COOPERATIVE_IDEMPOTENT_REQUEST_BOUND_SECURE_INPUT_UPDATE_CAPABILITIES,
-        refusal_detail_codes=frozenset({MODELO_WORK_CREATE_APPLICABILITY_REFUSAL_CODE}),
+        refusal_detail_codes=_MODELO_WORK_CREATE_REFUSAL_CODES,
         public_error_detail=True,
     )
 

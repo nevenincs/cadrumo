@@ -192,6 +192,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.modelo.work_create_policy.ModeloWorkCreateCededRefusedError",
+        ErrorCode(
+            code="REFUSED_MODELO_WORK_CREATE_CEDED",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.refused_cli_boundary",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.modelo.declarations_calendar.DeclarationsCalendarProjectionError",
         ErrorCode(
             code="INTEGRITY_DECLARATIONS_CALENDAR_PROJECTION",

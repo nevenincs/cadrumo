@@ -21,6 +21,7 @@ from cadrumo.application.modelo.declarations_workspace_contracts import (
 from cadrumo.application.modelo.metadata_projection import ModeloWorkMetadataSnapshot
 from cadrumo.application.modelo.work_create_operation import (
     MODELO_WORK_CREATE_APPLICABILITY_REFUSAL_CODE,
+    MODELO_WORK_CREATE_CEDED_REFUSAL_CODE,
     MODELO_WORK_CREATE_OPERATION_DEFINITION_ID,
     ModeloWorkCreateProjection,
     ModeloWorkCreateRefusal,
@@ -362,9 +363,25 @@ def test_runtime_create_registered_applicability_refusal_preserves_terminal_rece
     }
 
 
-def test_runtime_create_rejects_ceded_model_before_runtime_submission(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_runtime_create_shows_the_ceded_redirect_the_operation_refused_with(monkeypatch: pytest.MonkeyPatch) -> None:
     client = _Client()
-    controller = _Controller(_observation(), _success_result(reused=False))
+    observation = _observation(
+        condition=OperationTerminalCondition.REFUSED,
+        effect=OperationEffect.NONE,
+        refusal_code=MODELO_WORK_CREATE_CEDED_REFUSAL_CODE,
+    )
+    redirect = "cli.app.modelo.work.create_stub_modelo_600_refused"
+    result = ModeloWorkCreateProjection(
+        profile_id=_PROFILE,
+        period=PublicPeriod.from_period(_PERIOD),
+        outcome=ModeloWorkCreateRefusal(
+            modelo="600",
+            reason=redirect,
+            refusal_words="Modelo 600 is filed with the regional Hacienda",
+            refusal_words_language=OutputLanguage.EN,
+        ),
+    )
+    controller = _Controller(observation, result)
     submissions = _bind_submit(monkeypatch, client, controller)
     handoff = runtime_work_create.compose_runtime_work_create_handoff(
         cast(FrontendClient, client), refresh_after_success=lambda: pytest.fail("ceded model cannot refresh")
@@ -373,8 +390,16 @@ def test_runtime_create_rejects_ceded_model_before_runtime_submission(monkeypatc
     with pytest.raises(ModeloLifecycleActionUnavailableError) as raised:
         handoff("600", 2026, _PERIOD)
 
-    assert raised.value.translated_message == "cli.app.modelo.work.create_stub_modelo_600_refused"
-    assert submissions == []
+    assert len(submissions) == 1
+    assert controller.result_reads == [(ModeloWorkCreateProjection, 1, True)]
+    assert raised.value.translated_message == redirect
+    assert raised.value.context == {
+        "modelo": "600",
+        "operation_id": _OPERATION_ID,
+        "terminal_condition": OperationTerminalCondition.REFUSED.value,
+        "effect": OperationEffect.NONE.value,
+        "refusal_code": MODELO_WORK_CREATE_CEDED_REFUSAL_CODE,
+    }
 
 
 @pytest.mark.parametrize("mismatch", ("operation", "subject"))

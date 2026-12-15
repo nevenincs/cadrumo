@@ -780,7 +780,7 @@ def preflight_parsed_leaf(
 
     # A refusal the arguments alone settle precedes every route that depends
     # on profile state: the profile-connection gate below, as much as the
-    # profile-bound write gate, would otherwise answer an unsupported modelo
+    # profile-bound write gate, would otherwise answer a foral causante
     # with "no active profile". Dispatch has already opened the invocation's
     # governed-fact scope, so an argument-only parse reads the generation the
     # command itself will.

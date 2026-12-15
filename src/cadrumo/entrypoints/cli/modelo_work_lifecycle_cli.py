@@ -10,9 +10,6 @@ from cadrumo_client.contracts.contracts import RefusalCode
 
 from ...application.modelo.work_address_errors import ModeloWorkRegistryYearMismatchError
 from ...application.modelo.work_addressing import law_selected_revision_for_work_target
-from ...application.modelo.work_create_policy import (
-    modelo_work_create_refusal_locale_key,
-)
 from ...application.modelo.work_lifecycle import (
     lifecycle_continuation_for_work_list,
     lifecycle_continuation_for_work_status,
@@ -52,17 +49,6 @@ def _validate_filing_year(year: int) -> None:
                 maximum=FOUR_DIGIT_YEAR_LAST,
             )
         )
-
-
-def guard_unsupported_work_modelo(modelo: str, *, operation: PinnedAuthorityOperation) -> None:
-    """Refuse creating work for a modelo that has a registered work-creation refusal."""
-    from cadrumo_client.commands.errors import CliRefusedBoundaryError
-
-    modelo_code = modelo.strip()
-    locale_key = modelo_work_create_refusal_locale_key(modelo_code, authority=operation)
-    if locale_key is None:
-        return
-    raise CliRefusedBoundaryError(translated_message=locale_key, context={"modelo": modelo_code})
 
 
 def _validate_registry_target_before_profile_if_needed(
@@ -146,7 +132,7 @@ def _work_create_advisory_output(advisory_keys: tuple[str, ...]) -> tuple[list[N
     return notices, messages
 
 
-__all__ = ["guard_unsupported_work_modelo", "work_create", "work_discard", "work_list", "work_rename", "work_status"]
+__all__ = ["work_create", "work_discard", "work_list", "work_rename", "work_status"]
 
 
 def work_create(
@@ -169,7 +155,6 @@ def work_create(
     requested_revision = revision.strip() if revision is not None else None
     causante_ccaa = parse_tax_region(causante_ccaa_raw) if causante_ccaa_raw is not None else None
     operation = authority_operation(ctx)
-    guard_unsupported_work_modelo(modelo, operation=operation)
     resolved_period = resolve_year_period(year, period, modelo=modelo, operation=authority_operation(ctx))
     resolved_year = resolved_period.filing_year
     _validate_registry_target_before_profile_if_needed(
