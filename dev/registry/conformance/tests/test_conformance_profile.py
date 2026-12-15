@@ -106,6 +106,7 @@ def tree_modelos(registry_authority: ValidatedRegistryAuthority) -> tuple[Modelo
 def _compose(
     modelos: tuple[ModeloDefinition, ...],
     *,
+    authority: ValidatedRegistryAuthority,
     scope_diagnostics: tuple[str, ...] = (),
     external_grounding: RegistryExternalGroundingAudit | None = None,
 ) -> RegistryConformanceProfile:
@@ -121,7 +122,9 @@ def _compose(
     )
     classification = build_classification_coherence_audit(
         modelos,
-        non_registry_modelo_codes=frozenset(item.value for item in resolve_modelo_obligation_scope()[1]),
+        non_registry_modelo_codes=frozenset(
+            item.value for item in resolve_modelo_obligation_scope(authority=authority)[1]
+        ),
         known_modelo_codes=frozenset(item.id for item in modelos),
         registry_validated=False,
     )
@@ -185,6 +188,7 @@ def test_review_status_census_names_every_status_including_unused_ones(
 
 def test_governance_stamp_is_read_from_the_revision_not_defaulted(
     tree_modelos: tuple[ModeloDefinition, ...],
+    governed_fact_scope: ValidatedRegistryAuthority,
 ) -> None:
     """Mutation proof: stamping a revision must flip its row's provenance.
 
@@ -217,7 +221,7 @@ def test_governance_stamp_is_read_from_the_revision_not_defaulted(
         },
     )
 
-    baseline = _compose((modelo,))
+    baseline = _compose((modelo,), authority=governed_fact_scope)
     baseline_row = next(row for row in baseline.rows if row.revision == revision_id)
     assert baseline_row.governance.review_status is RevisionReviewStatus.PENDING_REVIEW
     assert baseline_row.governance.is_reviewed is False
@@ -237,7 +241,7 @@ def test_governance_stamp_is_read_from_the_revision_not_defaulted(
         update={"revisions": {**modelo.revisions, revision_id: stamped_revision}},
     )
 
-    mutated = _compose((stamped_modelo,))
+    mutated = _compose((stamped_modelo,), authority=governed_fact_scope)
     mutated_row = next(row for row in mutated.rows if row.revision == revision_id)
     assert mutated_row.governance.review_status is RevisionReviewStatus.OPERATOR_REVIEWED
     assert mutated_row.governance.is_reviewed is True
@@ -255,6 +259,7 @@ def test_governance_stamp_is_read_from_the_revision_not_defaulted(
 
 def test_independent_check_coverage_distinguishes_absent_from_zero(
     tree_modelos: tuple[ModeloDefinition, ...],
+    governed_fact_scope: ValidatedRegistryAuthority,
 ) -> None:
     """Mutation proof: a revision that reconciles nothing scores ``None``, not ``0.0``.
 
@@ -281,7 +286,9 @@ def test_independent_check_coverage_distinguishes_absent_from_zero(
     assert subject.reconciled_casilla_ids, "modelo 303 no longer reconciles any casilla"
 
     baseline_row = next(
-        row for row in _compose((modelo,), external_grounding=grounding).rows if row.revision == subject.revision
+        row
+        for row in _compose((modelo,), external_grounding=grounding, authority=governed_fact_scope).rows
+        if row.revision == subject.revision
     )
     baseline_coverage = baseline_row.independent_check_coverage
     assert baseline_coverage is not None
@@ -299,7 +306,9 @@ def test_independent_check_coverage_distinguishes_absent_from_zero(
         },
     )
     ungrounded_row = next(
-        row for row in _compose((modelo,), external_grounding=ungrounded).rows if row.revision == subject.revision
+        row
+        for row in _compose((modelo,), external_grounding=ungrounded, authority=governed_fact_scope).rows
+        if row.revision == subject.revision
     )
     assert ungrounded_row.independent_check_coverage == 0.0
     assert ungrounded_row.reconciles_nothing is False
@@ -315,7 +324,9 @@ def test_independent_check_coverage_distinguishes_absent_from_zero(
         },
     )
     unreconciled_row = next(
-        row for row in _compose((modelo,), external_grounding=unreconciled).rows if row.revision == subject.revision
+        row
+        for row in _compose((modelo,), external_grounding=unreconciled, authority=governed_fact_scope).rows
+        if row.revision == subject.revision
     )
     assert unreconciled_row.reconciles_nothing is True
     assert unreconciled_row.independent_check_coverage is None
@@ -323,6 +334,7 @@ def test_independent_check_coverage_distinguishes_absent_from_zero(
 
 def test_registry_wide_coverage_is_absent_when_nothing_reconciles(
     tree_modelos: tuple[ModeloDefinition, ...],
+    governed_fact_scope: ValidatedRegistryAuthority,
 ) -> None:
     """The envelope ratio has no denominator to report, so it reports none."""
     modelo = _modelo(tree_modelos, _GROUNDED_MODELO)
@@ -331,7 +343,10 @@ def test_registry_wide_coverage_is_absent_when_nothing_reconciles(
         inventory=load_bundled_external_oracle_inventory(),
         registry_validated=False,
     )
-    assert _compose((modelo,), external_grounding=grounding).independent_check_coverage is not None
+    assert (
+        _compose((modelo,), external_grounding=grounding, authority=governed_fact_scope).independent_check_coverage
+        is not None
+    )
 
     emptied = grounding.model_copy(
         update={
@@ -341,7 +356,10 @@ def test_registry_wide_coverage_is_absent_when_nothing_reconciles(
             ),
         },
     )
-    assert _compose((modelo,), external_grounding=emptied).independent_check_coverage is None
+    assert (
+        _compose((modelo,), external_grounding=emptied, authority=governed_fact_scope).independent_check_coverage
+        is None
+    )
 
 
 def test_degraded_mode_stamps_every_row_and_withholds_the_authority_axes(
@@ -435,6 +453,7 @@ def test_per_revision_capabilities_are_read_from_their_own_revision(
 
 def test_scope_diagnostics_attribute_to_their_row_and_the_rest_are_preserved(
     tree_modelos: tuple[ModeloDefinition, ...],
+    governed_fact_scope: ValidatedRegistryAuthority,
 ) -> None:
     """A diagnostic naming a row lands on it; one naming no row is kept, not dropped."""
     modelo = _modelo(tree_modelos, _MULTI_REVISION_MODELO)
@@ -443,7 +462,7 @@ def test_scope_diagnostics_attribute_to_their_row_and_the_rest_are_preserved(
     owned = f"modelo {modelo.id} revision {target_revision}: injected per-revision diagnostic"
     registry_wide = "registry: injected corpus-wide diagnostic"
 
-    profile = _compose((modelo,), scope_diagnostics=(owned, registry_wide))
+    profile = _compose((modelo,), scope_diagnostics=(owned, registry_wide), authority=governed_fact_scope)
 
     target_row = next(row for row in profile.rows if row.revision == target_revision)
     other_row = next(row for row in profile.rows if row.revision == other_revision)
@@ -455,6 +474,7 @@ def test_scope_diagnostics_attribute_to_their_row_and_the_rest_are_preserved(
 
 def test_missing_grounding_row_refuses_rather_than_dropping_the_revision(
     tree_modelos: tuple[ModeloDefinition, ...],
+    governed_fact_scope: ValidatedRegistryAuthority,
 ) -> None:
     """A revision the composer cannot fully describe must not vanish from the census."""
     modelo = _modelo(tree_modelos, _MULTI_REVISION_MODELO)
@@ -467,7 +487,7 @@ def test_missing_grounding_row_refuses_rather_than_dropping_the_revision(
     truncated = grounding.model_copy(update={"rows": grounding.rows[1:]})
 
     with pytest.raises(RegistryApplicationInputError) as excinfo:
-        _compose((modelo,), external_grounding=truncated)
+        _compose((modelo,), external_grounding=truncated, authority=governed_fact_scope)
 
     assert excinfo.value.context == {"modelo": modelo.id, "revision_id": dropped_revision}
 
@@ -656,6 +676,7 @@ def test_annual_casilla_comparison_accepts_typed_inspection_without_snapshot(
 
 def test_a_modelo_absent_from_the_classification_audit_is_refused(
     tree_modelos: tuple[ModeloDefinition, ...],
+    governed_fact_scope: ValidatedRegistryAuthority,
 ) -> None:
     """A modelo the classification audit omits must refuse before any row is built."""
     modelos = (_modelo(tree_modelos, _GROUNDED_MODELO),)
@@ -666,7 +687,9 @@ def test_a_modelo_absent_from_the_classification_audit_is_refused(
     )
     classification = build_classification_coherence_audit(
         modelos,
-        non_registry_modelo_codes=frozenset(item.value for item in resolve_modelo_obligation_scope()[1]),
+        non_registry_modelo_codes=frozenset(
+            item.value for item in resolve_modelo_obligation_scope(authority=governed_fact_scope)[1]
+        ),
         known_modelo_codes=frozenset(item.id for item in modelos),
         registry_validated=False,
     )
