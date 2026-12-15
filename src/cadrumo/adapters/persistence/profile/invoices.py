@@ -42,7 +42,7 @@ from ....core.secure_object_write import (
 )
 from ....core.time.clock import now
 from ....core.type_guards import is_object_mapping
-from ....domain.calculations.registry.governed_fact_boundary import GovernedValidationMemo, require_explicit_authority
+from ....domain.calculations.registry.governed_fact_boundary import GovernedValidationMemo
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ....domain.invoices.catalogue import (
     InvoiceCatalogue,
@@ -199,7 +199,6 @@ class InvoiceCatalogueRepository:
         *,
         bucket_id: str | None = None,
         objects: SecureObjectRepository | None = None,
-        authority: GovernedFactSource | None = None,
     ) -> None:
         """Bind to a profile bucket's secure-object store, or an injected one.
 
@@ -207,10 +206,8 @@ class InvoiceCatalogueRepository:
             bucket_id: Profile bucket whose encrypted store backs this repository;
                 resolved from the active session when ``None``.
             objects: Optional injected secure-object repository (testing seam).
-            authority: Optional explicit governed-fact source bound to this repository.
         """
         self._bucket_id = bucket_id.strip() if bucket_id is not None else None
-        self._authority = authority
         if bucket_id is not None and not (self._bucket_id is not None and self._bucket_id):
             raise InvoicePersistenceError(
                 translated_message="application.workflow.errors.no_active_profile_bucket",
@@ -225,11 +222,8 @@ class InvoiceCatalogueRepository:
         # the base a whole-catalogue write derived from that read is diffed against.
         self._read: tuple[str, InvoiceCatalogue] | None = None
 
-    def _resolve_authority(self, authority: GovernedFactSource | None = None) -> GovernedFactSource:
-        selected = authority if authority is not None else self._authority
-        if selected is not None:
-            return require_explicit_authority(selected, subject="InvoiceCatalogueRepository")
-        return require_governed_fact_authority(None, subject="InvoiceCatalogueRepository")
+    def _resolve_authority(self, authority: GovernedFactSource | None) -> GovernedFactSource:
+        return require_governed_fact_authority(authority, subject="InvoiceCatalogueRepository")
 
     @property
     def bucket_id(self) -> str | None:
