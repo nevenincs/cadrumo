@@ -211,10 +211,16 @@ def test_capital_paid_the_next_year_feeds_both_modelo_193_phases(tmp_path: Path)
     assert capture.scope.period == Period.from_year_and_code(CAPITAL_YEAR, "4T")
     assert len(stored) == 1
     pending = materialize_modelo_193_disclosure_phases(
-        stored, filing_year=CAPITAL_YEAR, pending_disclosure_years=published_pending_disclosure_years()
+        stored,
+        filing_year=CAPITAL_YEAR,
+        pending_disclosure_years=published_pending_disclosure_years(),
+        authority=_pinned_operation(),
     )
     settled = materialize_modelo_193_disclosure_phases(
-        stored, filing_year=CAPITAL_YEAR + 1, pending_disclosure_years=published_pending_disclosure_years()
+        stored,
+        filing_year=CAPITAL_YEAR + 1,
+        pending_disclosure_years=published_pending_disclosure_years(),
+        authority=_pinned_operation(),
     )
     assert [row.phase for row in pending] == [Modelo193DisclosurePhase.PENDING]
     assert [row.phase for row in settled] == [Modelo193DisclosurePhase.SETTLED_PRIOR_ACCRUAL]

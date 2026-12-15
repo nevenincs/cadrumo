@@ -368,7 +368,10 @@ def _capture_unpaid_capital_and_reopen(
     assert persisted[0].modelo_193_capital is not None
     assert persisted[0].modelo_193_capital.settlement_event is None
     pending_at_accrual = materialize_modelo_193_disclosure_phases(
-        persisted, filing_year=2025, pending_disclosure_years=published_pending_disclosure_years()
+        persisted,
+        filing_year=2025,
+        pending_disclosure_years=published_pending_disclosure_years(),
+        authority=_pinned_operation(),
     )
     assert len(pending_at_accrual) == 1
     pending = pending_at_accrual[0]
@@ -446,11 +449,13 @@ def _assert_settlement_adds_no_second_123_liability(
         persisted_after_settlement,
         filing_year=2025,
         pending_disclosure_years=published_pending_disclosure_years(),
+        authority=_pinned_operation(),
     )
     settlement_phase = materialize_modelo_193_disclosure_phases(
         persisted_after_settlement,
         filing_year=2026,
         pending_disclosure_years=published_pending_disclosure_years(),
+        authority=_pinned_operation(),
     )
     assert [row.phase for row in pending_after_settlement] == [Modelo193DisclosurePhase.PENDING]
     assert [row.phase for row in settlement_phase] == [Modelo193DisclosurePhase.SETTLED_PRIOR_ACCRUAL]
@@ -466,6 +471,7 @@ def _assert_settlement_adds_no_second_123_liability(
             persisted_after_settlement,
             filing_year=2027,
             pending_disclosure_years=published_pending_disclosure_years(),
+            authority=_pinned_operation(),
         )
         == ()
     )

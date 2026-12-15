@@ -13,6 +13,7 @@ from ...core.modelo import Modelo
 from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.calculations.registry.tax_id_format import SubjectTaxId
 from ...domain.deadlines.models import TaxpayerProfile
@@ -99,10 +100,13 @@ def resolve_persisted_amendment_export_evidence(
         receipt=receipt,
         operation=operation,
     )
-    persisted = AmendmentEvidence(
-        kind=identity.kind,
-        m303_rectificativa_motive=motive,
-        original_aeat_receipt=receipt_number,
+    persisted = validate_governed_model(
+        AmendmentEvidence(
+            kind=identity.kind,
+            m303_rectificativa_motive=motive,
+            original_aeat_receipt=receipt_number,
+        ),
+        authority=operation,
     )
     if command.amendment_evidence is not None and command.amendment_evidence != persisted:
         raise _fault(command, "supplied amendment evidence diverges from persisted authority")

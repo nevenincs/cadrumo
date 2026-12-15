@@ -10,6 +10,7 @@ from cadrumo.application.filing.export_envelope import envelope_closer_bytes, re
 from cadrumo.core.modelo import Modelo
 from cadrumo.core.period import Period
 from cadrumo.core.resources.bundled_data import bundled_path
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.schema_exports import (
     FilingEnvelopeDefinition,
@@ -57,8 +58,7 @@ def _declaration(*, roles: tuple[tuple[R, int], ...] = _ROLES) -> FilingEnvelope
     )
 
 
-@pytest.mark.usefixtures("operation")
-def test_declarant_prefix_and_closer_use_only_source_stated_slots() -> None:
+def test_declarant_prefix_and_closer_use_only_source_stated_slots(operation: PinnedAuthorityOperation) -> None:
     declaration = _declaration()
     year = filing_year_envelope().horizon
     period = Period.from_year_and_code(year, "1T")
@@ -76,7 +76,9 @@ def test_declarant_prefix_and_closer_use_only_source_stated_slots() -> None:
     assert rendered[17:109] == b" " * 92
     assert rendered[109:118] == b"Y0001006P"
     assert rendered[118:] == b" " * 210
-    assert declaration.closer_for(rendered[:17]) == envelope_closer_bytes(modelo=Modelo("369"), period=period)
+    assert declaration.closer_for(rendered[:17]) == envelope_closer_bytes(
+        modelo=Modelo("369"), period=period, authority=operation
+    )
     serialised = declaration.model_dump(mode="json", exclude_none=True)
     assert "product_identity_requirement" not in serialised
     assert FilingEnvelopeDefinition.model_validate_json(json.dumps(serialised)) == declaration
@@ -98,12 +100,12 @@ def test_declarant_prefix_and_closer_use_only_source_stated_slots() -> None:
 
 @pytest.mark.usefixtures("governed_fact_scope")
 @pytest.mark.parametrize("quarter", ("1T", "4T"))
-def test_exterior_quarter_uses_source_pinned_369_envelope(quarter: str) -> None:
+def test_exterior_quarter_uses_source_pinned_369_envelope(quarter: str, operation: PinnedAuthorityOperation) -> None:
     declaration = _declaration()
     year = filing_year_envelope().horizon
     period = Period.from_year_and_code(year, f"EXT-{quarter}")
     with pytest.raises(FilingExportValidationError, match="declares its bare quarter"):
-        envelope_closer_bytes(modelo=Modelo("369"), period=period)
+        envelope_closer_bytes(modelo=Modelo("369"), period=period, authority=operation)
     rendered = render_declared_prefix(
         declaration.prefix_fields,
         prefix_extent=declaration.prefix_extent,
@@ -114,12 +116,12 @@ def test_exterior_quarter_uses_source_pinned_369_envelope(quarter: str) -> None:
         envelope=declaration,
     )
     assert rendered[:17] == f"<T3690{year}{quarter}0000>".encode("ascii")
-    assert envelope_closer_bytes(modelo=Modelo("369"), period=period, envelope=declaration) == (
+    assert envelope_closer_bytes(modelo=Modelo("369"), period=period, envelope=declaration, authority=operation) == (
         f"</T3690{year}{quarter}0000>".encode("ascii")
     )
     undeclared = declaration.model_copy(update={"scheme_period_form": None})
     with pytest.raises(FilingExportValidationError, match="declares its bare quarter"):
-        envelope_closer_bytes(modelo=Modelo("369"), period=period, envelope=undeclared)
+        envelope_closer_bytes(modelo=Modelo("369"), period=period, envelope=undeclared, authority=operation)
 
 
 def test_declarant_prefix_cannot_claim_auxiliary_or_partial_roles() -> None:

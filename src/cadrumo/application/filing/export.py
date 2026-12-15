@@ -61,6 +61,7 @@ from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.export_shared_owner import canonical_export_layout
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.calculations.registry.ids import (
     BindingId,
@@ -980,24 +981,29 @@ def render_filing_envelope(
         envelope=envelope,
         casilla_values={item.casilla_id: item.value for item in request.draft.values},
     )
-    closer = envelope_closer_bytes(modelo=request.modelo, period=request.draft.period, envelope=envelope)
+    closer = envelope_closer_bytes(
+        modelo=request.modelo, period=request.draft.period, envelope=envelope, authority=authority
+    )
     terminator, payload = assemble_filing_envelope_payload(
         envelope, prefix=prefix, occurrences=occurrences, closer=closer
     )
-    return FilingEnvelopeRenderResult(
-        draft_id=request.draft.draft_id,
-        revision_id=request.registry_snapshot.revision.id,
-        layout_id=request.layout.id,
-        modelo=request.modelo,
-        period=request.draft.period,
-        envelope=envelope,
-        occurrences=occurrences,
-        prefix=prefix,
-        closer=closer,
-        terminator=terminator,
-        payload=payload,
-        payload_sha256=sha256_hex(payload),
-        total_length=len(payload),
+    return validate_governed_model(
+        FilingEnvelopeRenderResult(
+            draft_id=request.draft.draft_id,
+            revision_id=request.registry_snapshot.revision.id,
+            layout_id=request.layout.id,
+            modelo=request.modelo,
+            period=request.draft.period,
+            envelope=envelope,
+            occurrences=occurrences,
+            prefix=prefix,
+            closer=closer,
+            terminator=terminator,
+            payload=payload,
+            payload_sha256=sha256_hex(payload),
+            total_length=len(payload),
+        ),
+        authority=authority,
     )
 
 

@@ -397,6 +397,7 @@ class WithholdingSourceResolver:
             allocations,
             filing_year=filing_year,
             pending_disclosure_years=pending_disclosure_years,
+            authority=operation,
         )
 
     def load_calculation_detail(

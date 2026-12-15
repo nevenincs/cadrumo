@@ -17,7 +17,7 @@ from ....core.modelo import Modelo
 from ....core.period import Period
 from ....core.result_disposition import ResultDisposition
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from ....domain.calculations.registry.governed_fact_boundary import load_governed_model_json
+from ....domain.calculations.registry.governed_fact_boundary import load_governed_model_json, validate_governed_model
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope, revision_serving_period
 from ....domain.deadlines.models import (
@@ -518,6 +518,19 @@ def test_amendment_evidence_refuses_a_receipt_that_is_not_digits() -> None:
             m303_rectificativa_motive=None,
             original_aeat_receipt="123456789012A",
         )
+
+
+def test_amendment_evidence_refuses_a_receipt_that_misses_the_declared_digit_width(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    short = AmendmentEvidence(
+        kind=FilingDeclarationKind.COMPLEMENTARIA,
+        m303_rectificativa_motive=None,
+        original_aeat_receipt="123456789012",
+    )
+
+    with pytest.raises(CoreValidationError, match=r"aeat\.receipt_digits"):
+        validate_governed_model(short, authority=operation)
 
 
 def test_amendment_flags_are_derived_from_one_typed_kind() -> None:

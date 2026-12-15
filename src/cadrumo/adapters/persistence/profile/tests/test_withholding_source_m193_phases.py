@@ -417,10 +417,16 @@ def test_the_settled_row_advisory_is_structured_on_the_phase_row(tmp_path: Path)
         ).load_source_observations_through_year("123", _COLLECTION_EXERCISE)
 
     (pending,) = materialize_modelo_193_disclosure_phases(
-        stored, filing_year=_GROUNDED_ACCRUAL_EXERCISE, pending_disclosure_years=published_pending_disclosure_years()
+        stored,
+        filing_year=_GROUNDED_ACCRUAL_EXERCISE,
+        pending_disclosure_years=published_pending_disclosure_years(),
+        authority=_pinned_operation(),
     )
     (settled,) = materialize_modelo_193_disclosure_phases(
-        stored, filing_year=_COLLECTION_EXERCISE, pending_disclosure_years=published_pending_disclosure_years()
+        stored,
+        filing_year=_COLLECTION_EXERCISE,
+        pending_disclosure_years=published_pending_disclosure_years(),
+        authority=_pinned_operation(),
     )
     assert pending.amount_authority_advisory is None
     advisory = settled.amount_authority_advisory

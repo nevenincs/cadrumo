@@ -12,6 +12,7 @@ import pytest
 
 from ....core.modelo import Modelo
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.schema_exports import FilingEnvelopePrefixRole
 from ....domain.filing.errors import FilingExportValidationError
 from ....domain.filing.software_identity import AeatProductSoftwareEvidence, AeatProductSoftwareIdentity
@@ -56,15 +57,15 @@ def test_the_declared_period_prefix_field_renders_the_period_to_its_declared_ext
     assert rendered == b"0A"
 
 
-def test_the_relative_closer_spends_two_characters_on_the_period() -> None:
+def test_the_relative_closer_spends_two_characters_on_the_period(operation: PinnedAuthorityOperation) -> None:
     """``aeat-dr-308-2019`` M30800 row 15 declares ``</T3080AAAAPP0000>`` at eighteen bytes."""
-    assert envelope_closer_bytes(modelo=Modelo("308"), period=_ANNUAL_308) == b"</T308020220A0000>"
+    assert envelope_closer_bytes(modelo=Modelo("308"), period=_ANNUAL_308, authority=operation) == b"</T308020220A0000>"
     quarterly = Period.from_year_and_code(2022, "3T")
-    assert envelope_closer_bytes(modelo=Modelo("308"), period=quarterly) == b"</T308020223T0000>"
+    assert envelope_closer_bytes(modelo=Modelo("308"), period=quarterly, authority=operation) == b"</T308020223T0000>"
 
 
-def test_the_closer_refuses_a_period_the_envelope_cannot_print() -> None:
+def test_the_closer_refuses_a_period_the_envelope_cannot_print(operation: PinnedAuthorityOperation) -> None:
     period = Period.from_year_and_code(2025, "EXT-1T")
 
     with pytest.raises(FilingExportValidationError, match="declares its bare quarter"):
-        envelope_closer_bytes(modelo=Modelo("369"), period=period)
+        envelope_closer_bytes(modelo=Modelo("369"), period=period, authority=operation)

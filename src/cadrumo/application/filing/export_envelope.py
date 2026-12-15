@@ -225,16 +225,15 @@ def envelope_closer_bytes(
     modelo: Modelo,
     period: Period,
     envelope: FilingEnvelopeDefinition | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bytes:
     """Derive the declared relative closing identifier."""
     discriminant = _ENVELOPE_GRAMMAR_LITERALS[FilingEnvelopePrefixRole.DISCRIMINANT]
     record_type = _ENVELOPE_GRAMMAR_LITERALS[FilingEnvelopePrefixRole.RECORD_TYPE]
     period_token = _declared_envelope_period_token(period, envelope=envelope, authority=authority)
     closer = f"</T{modelo.value}{discriminant}{period.filing_year:04d}{period_token}{record_type}".encode("ascii")
-    selected = require_governed_fact_authority(authority, subject="envelope_closer_bytes")
     if len(closer) != (
-        extent := resolve_form_codes(_FORM_ROW_CODES_FACT, authority=selected).integer("aeat.envelope.closer_extent")
+        extent := resolve_form_codes(_FORM_ROW_CODES_FACT, authority=authority).integer("aeat.envelope.closer_extent")
     ):
         raise FilingExportDesignIntegrityError(
             f"filing-envelope closer must render to the declared {extent}-byte extent",
