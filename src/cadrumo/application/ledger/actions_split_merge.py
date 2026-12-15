@@ -502,6 +502,7 @@ def split_transaction_with_classified_children(
             actor=trimmed_actor,
             source_command=trimmed_source_command,
             classified_by_override=classified_by,
+            operation=ports.operation,
         )
         prepared = prepare_manual_transaction_update(
             current=bare_child,

@@ -27,6 +27,7 @@ from typing import Literal
 
 from ...core.errors.hierarchy import CadrumoError
 from ...domain.attachments.errors import AttachmentNotFoundError
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.classification_effects import takes_changes
 from ...domain.transactions.models import Transaction
 from .action_ports import LedgerActionPorts
@@ -188,6 +189,7 @@ def release_manual_transaction_purchase_evidence(
         disposition=disposition,
         actor=trimmed_actor,
         source_command=trimmed_source_command,
+        operation=ports.operation,
     )
     return update_manual_transaction(
         transaction_id=current.transaction_id,
@@ -276,6 +278,7 @@ def _release_command(
     disposition: PurchaseEvidenceDisposition,
     actor: str,
     source_command: str,
+    operation: PinnedAuthorityOperation,
 ) -> ManualLedgerTransactionCommand:
     """Return the stored row's command with the slot cleared, and its document kept when asked.
 
@@ -293,4 +296,5 @@ def _release_command(
         ),
         actor=actor,
         source_command=source_command,
+        operation=operation,
     )

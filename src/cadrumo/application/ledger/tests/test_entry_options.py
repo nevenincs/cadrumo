@@ -808,6 +808,7 @@ def test_the_figure_flags_are_what_a_classification_write_keeps(
         patch=ManualLedgerTransactionPatch(business_classification=classification),
         actor="operator",
         source_command="aeat app ledger classify",
+        operation=operation,
     )
 
     assert (rebuilt.business_pct is not None) is served.takes_business_share

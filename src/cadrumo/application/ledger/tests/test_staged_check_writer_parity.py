@@ -82,7 +82,7 @@ def _row(*cells: tuple[str, str | None], evidence_staged: bool = False, m210_sta
     )
 
 
-def _writer_takes(current: Transaction, **patch: object) -> bool:
+def _writer_takes(operation: PinnedAuthorityOperation, current: Transaction, /, **patch: object) -> bool:
     try:
         command_from_patch(
             bucket_id=_BUCKET,
@@ -90,6 +90,7 @@ def _writer_takes(current: Transaction, **patch: object) -> bool:
             patch=ManualLedgerTransactionPatch.model_validate(patch),
             actor="operator",
             source_command="test",
+            operation=operation,
         )
     except ValidationError:
         return False
@@ -116,9 +117,18 @@ _TRANSFER = TransactionDirection.INTERNAL_TRANSFER
 def test_the_writer_refuses_a_tax_claim_on_a_transfer(
     field: str, value: object, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    assert _writer_takes(_stored(direction=_TRANSFER, operation=authority_operation), **{field: value}) is False
     assert (
-        _writer_takes(_stored(direction=TransactionDirection.OUTGOING, operation=authority_operation), **{field: value})
+        _writer_takes(
+            authority_operation, _stored(direction=_TRANSFER, operation=authority_operation), **{field: value}
+        )
+        is False
+    )
+    assert (
+        _writer_takes(
+            authority_operation,
+            _stored(direction=TransactionDirection.OUTGOING, operation=authority_operation),
+            **{field: value},
+        )
         is True
     )
 
@@ -127,7 +137,7 @@ def test_the_writer_keeps_the_counterparty_state_a_transfer_may_carry_and_the_wi
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     stored = _stored(direction=_TRANSFER, operation=authority_operation)
-    assert _writer_takes(stored, counterparty_identification_state="DE") is True
+    assert _writer_takes(authority_operation, stored, counterparty_identification_state="DE") is True
     assert _transfer_held(_row(("counterparty_identification_state", "DE")), stored) is None
     assert "counterparty_identification_state" not in TRANSFER_LOCKED_FIELDS
 
@@ -137,9 +147,9 @@ def test_a_stored_transfer_claim_stays_readable_and_the_next_edit_is_refused_unt
 ) -> None:
     stored = _stored(direction=_TRANSFER, investment_asset_id="asset-1", operation=authority_operation)
     assert Transaction.model_validate(stored.model_dump()).investment_asset_id == "asset-1"
-    assert _writer_takes(stored, notes="x") is False
+    assert _writer_takes(authority_operation, stored, notes="x") is False
     assert _transfer_held(_row(("notes", "x")), stored) == ("investment_asset_id",)
-    assert _writer_takes(stored, notes="x", investment_asset_id=None) is True
+    assert _writer_takes(authority_operation, stored, notes="x", investment_asset_id=None) is True
     assert _transfer_held(_row(("notes", "x"), ("investment_asset_id", None)), stored) is None
 
 
@@ -159,7 +169,7 @@ def test_what_only_a_stored_transfer_carries_holds_back_what_the_writer_would_re
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     stored = _stored(direction=_TRANSFER, operation=authority_operation).model_copy(update=facts)
-    assert _writer_takes(stored, notes="x") is False
+    assert _writer_takes(authority_operation, stored, notes="x") is False
     assert _transfer_held(_row(("notes", "x")), stored) == tuple(facts)
     assert _transfer_held(_row(), stored) is None
 
@@ -181,7 +191,7 @@ def test_each_classification_is_held_back_on_a_transfer_exactly_when_the_writer_
     if classification is BusinessClassification.MIXED:
         patch["business_pct"] = Decimal("0.5")
         cells.append(("business_pct", "0.5"))
-    takes = _writer_takes(_stored(direction=_TRANSFER, operation=authority_operation), **patch)
+    takes = _writer_takes(authority_operation, _stored(direction=_TRANSFER, operation=authority_operation), **patch)
     held = _transfer_held(_row(*cells), _stored(direction=_TRANSFER, operation=authority_operation))
     assert (held is None) is takes
 
@@ -192,7 +202,10 @@ def test_the_share_and_its_ratio_are_locked_on_a_transfer_because_the_writer_ref
 ) -> None:
     stored = _stored(direction=_TRANSFER, operation=authority_operation)
     assert field in check_stored_row(_row(), stored).transfer_locked_fields
-    assert _writer_takes(stored, **{field: Decimal(value) if field == "business_pct" else value}) is False
+    assert (
+        _writer_takes(authority_operation, stored, **{field: Decimal(value) if field == "business_pct" else value})
+        is False
+    )
 
 
 def test_stored_investment_facts_reach_the_window(authority_operation: PinnedAuthorityOperation) -> None:
@@ -221,6 +234,7 @@ def test_restating_the_account_or_padding_the_description_gives_no_new_identity(
         patch=ManualLedgerTransactionPatch.model_validate({"description": "  SUMINISTRO "}),
         actor="operator",
         source_command="test",
+        operation=authority_operation,
     )
     assert padded.description == "SUMINISTRO"
 
@@ -285,6 +299,7 @@ def test_a_set_for_all_skips_personal_for_what_its_write_drops_and_no_longer_ski
     assert check_stored_row(_row(), personal).tax_set_skip == "personal"
     assert check_stored_row(_row(), _stored(operation=authority_operation)).tax_set_skip is None
     assert _writer_takes(
+        authority_operation,
         _stored(operation=authority_operation),
         category_id="office_supplies",
         iva_category=IvaCategory("domestic_general"),
@@ -301,6 +316,7 @@ def test_a_set_for_all_skips_personal_for_what_its_write_drops_and_no_longer_ski
         ),
         actor="operator",
         source_command="test",
+        operation=authority_operation,
     )
     assert dropped.category_id is None
     assert dropped.iva_category == IvaCategory("domestic_general")

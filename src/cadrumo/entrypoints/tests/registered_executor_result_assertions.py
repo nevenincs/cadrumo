@@ -179,6 +179,7 @@ def assert_canonical_bulk_classification_update(
         patch=patch,
         actor=actor,
         source_command="aeat app ledger classify --file",
+        operation=operation,
     )
     prepared = prepare_manual_transaction_update(
         current=before,

@@ -443,6 +443,7 @@ def test_stale_baseline_refuses_both_manual_edit_doors_before_a_write(
         patch=ManualLedgerTransactionPatch(notes="operator correction"),
         actor="operator",
         source_command="tui.ledger.transaction.update",
+        operation=operation,
     )
     with pytest.raises(
         TransactionValidationError, match="transaction changed since it was opened; reopen it before editing"

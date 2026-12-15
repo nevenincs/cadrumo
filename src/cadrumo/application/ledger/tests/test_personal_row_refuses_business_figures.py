@@ -111,7 +111,9 @@ def test_allocating_a_share_keeps_the_category_and_allocating_nothing_writes_a_p
     assert "category_id" not in personal.model_fields_set
 
 
-def test_reclassifying_a_business_row_as_personal_drops_every_business_figure() -> None:
+def test_reclassifying_a_business_row_as_personal_drops_every_business_figure(
+    operation: PinnedAuthorityOperation,
+) -> None:
     business = _row(
         BusinessClassification.BUSINESS,
         category_id="material_oficina",
@@ -128,6 +130,7 @@ def test_reclassifying_a_business_row_as_personal_drops_every_business_figure() 
         patch=ManualLedgerTransactionPatch.model_validate({"business_classification": BusinessClassification.PERSONAL}),
         actor="operator",
         source_command="aeat app ledger classify",
+        operation=operation,
     )
 
     assert command.business_classification is BusinessClassification.PERSONAL
@@ -139,7 +142,9 @@ def test_reclassifying_a_business_row_as_personal_drops_every_business_figure() 
     assert command.irpf_category is None
 
 
-def test_naming_a_category_for_a_personal_row_without_reclassifying_it_is_refused() -> None:
+def test_naming_a_category_for_a_personal_row_without_reclassifying_it_is_refused(
+    operation: PinnedAuthorityOperation,
+) -> None:
     personal = _row(BusinessClassification.PERSONAL)
 
     with pytest.raises(ValidationError) as caught:
@@ -149,6 +154,7 @@ def test_naming_a_category_for_a_personal_row_without_reclassifying_it_is_refuse
             patch=ManualLedgerTransactionPatch.model_validate({"category_id": "material_oficina"}),
             actor="operator",
             source_command="aeat app ledger update",
+            operation=operation,
         )
 
     translated = caught.value.errors()[0].get("ctx", {}).get("error")

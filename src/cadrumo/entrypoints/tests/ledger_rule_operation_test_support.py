@@ -279,6 +279,7 @@ def assert_canonical_ledger_rule_update(
         actor=actor,
         source_command="aeat app ledger rule apply",
         classified_by_override=f"rule:{rule.rule_id}",
+        operation=ports.operation,
     )
     prepared = prepare_manual_transaction_update(
         current=before,

@@ -289,6 +289,7 @@ def _apply_one_bulk_classify_row(
             patch=patch,
             actor=actor,
             source_command=source_command,
+            operation=ports.operation,
         )
         prepared = prepare_manual_transaction_update(
             current=current,

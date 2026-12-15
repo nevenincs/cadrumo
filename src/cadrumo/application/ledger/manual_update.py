@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
 from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.currency.service import CurrencyNormalizationService
 from ...domain.transactions.classification_effects import fields_cleared_by_classification, takes_changes
 from ...domain.transactions.classification_origin import (
@@ -768,13 +769,13 @@ def command_from_patch(
     actor: str,
     source_command: str,
     classified_by_override: str | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ManualLedgerTransactionCommand:
     """Merge explicit patch fields with the stored transaction.
 
-    ``operation`` is the pinned authority a derivation of the euro figures
-    reads the published recargo rate from; only a patch asking for that
-    derivation on a recargo row needs it.
+    ``operation`` is the pinned authority the merged command's governed facts
+    are validated against, and the one a derivation of the euro figures reads
+    the published recargo rate from.
     """
     raw = current.raw
     patch_fields = patch.model_fields_set
@@ -870,7 +871,7 @@ def command_from_patch(
         ),
         operation=operation,
     )
-    return ManualLedgerTransactionCommand(
+    command = ManualLedgerTransactionCommand(
         bucket_id=bucket_id,
         booked_date=booked_date,
         value_date=value_date,
@@ -926,6 +927,7 @@ def command_from_patch(
         source_command=source_command,
         classified_by_override=classified_by_override,
     )
+    return validate_governed_model(command, authority=operation)
 
 
 def _update_event_specs(

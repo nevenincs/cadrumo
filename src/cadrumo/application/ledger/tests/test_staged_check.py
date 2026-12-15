@@ -151,6 +151,7 @@ def test_what_the_routes_say_a_write_cannot_clear_is_what_that_write_refuses(
             patch=ManualLedgerTransactionPatch.model_validate({"notes": None}),
             actor="operator",
             source_command="test",
+            operation=authority_operation,
         )
 
 
@@ -182,6 +183,7 @@ def test_the_writer_drops_what_the_owner_says_a_personal_classification_clears(
         patch=ManualLedgerTransactionPatch.model_validate({"business_classification": BusinessClassification.PERSONAL}),
         actor="operator",
         source_command="test",
+        operation=authority_operation,
     )
     cleared = fields_cleared_by_classification(BusinessClassification.PERSONAL)
     assert {"business_pct", "category_id", "taxable_base", "iva_amount", "recargo_amount"} <= cleared

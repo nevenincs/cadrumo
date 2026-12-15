@@ -189,7 +189,12 @@ def _plan_row(
     try:
         patch = _row_patch(row.properties, current=current, operation=ports.operation)
         command = command_from_patch(
-            bucket_id=bucket_id, current=current, patch=patch, actor=actor, source_command=source_command
+            bucket_id=bucket_id,
+            current=current,
+            patch=patch,
+            actor=actor,
+            source_command=source_command,
+            operation=ports.operation,
         )
         blockers = tuple(b for txid in transaction_modelo_source_ids(current) for b in blockers_by_txid.get(txid, ()))
         prepared = prepare_manual_transaction_update(
