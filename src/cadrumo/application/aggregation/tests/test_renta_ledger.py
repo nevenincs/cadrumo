@@ -27,7 +27,7 @@ from ....domain.categories.proportionality import (
     ProportionalityRule,
     parse_http_url,
 )
-from ....domain.contribuyente.ccaa import CCAA
+from ....domain.contribuyente.ccaa import ccaa_member
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import PaymentStatus, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice, InvoiceLine
@@ -588,7 +588,7 @@ def test_non_regional_category_profile_preserves_result_across_region() -> None:
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
             profile_year=2025,
-            residence_ccaa=CCAA.MADRID,
+            residence_ccaa=ccaa_member("MADRID", authority=operation),
             operation=operation,
         )
 
@@ -597,7 +597,7 @@ def test_non_regional_category_profile_preserves_result_across_region() -> None:
     assert with_region.issues == without_region.issues == ()
 
 
-def test_region_override_selected_when_residence_matches() -> None:
+def test_region_override_selected_when_residence_matches(authority_operation: PinnedAuthorityOperation) -> None:
     """A declared residence with a territorial override selects the override.
 
     The synthetic 50% override for the residence comunidad halves the deductible
@@ -607,7 +607,7 @@ def test_region_override_selected_when_residence_matches() -> None:
         "row-region-hit", amount=Decimal("100.00"), category=SpendingCategory.from_registry("gastos_bancarios")
     )
     overrides = {
-        CCAA.CANARIAS: {
+        ccaa_member("CANARIAS", authority=authority_operation): {
             SpendingCategory.from_registry("gastos_bancarios"): _region_override_profile(
                 SpendingCategory.from_registry("gastos_bancarios")
             )
@@ -621,7 +621,7 @@ def test_region_override_selected_when_residence_matches() -> None:
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
             profile_year=2025,
-            residence_ccaa=CCAA.CANARIAS,
+            residence_ccaa=ccaa_member("CANARIAS", authority=operation),
             region_category_overrides=overrides,
             operation=operation,
         )
@@ -631,13 +631,13 @@ def test_region_override_selected_when_residence_matches() -> None:
     assert result.observations[0].deductible_amount == Decimal("50.0000")
 
 
-def test_region_override_undeclared_residence_fails_closed() -> None:
+def test_region_override_undeclared_residence_fails_closed(authority_operation: PinnedAuthorityOperation) -> None:
     """A category carrying an override with no declared residence fails closed."""
     row = ledger_expense_transaction(
         "row-region-undeclared", amount=Decimal("100.00"), category=SpendingCategory.from_registry("gastos_bancarios")
     )
     overrides = {
-        CCAA.CANARIAS: {
+        ccaa_member("CANARIAS", authority=authority_operation): {
             SpendingCategory.from_registry("gastos_bancarios"): _region_override_profile(
                 SpendingCategory.from_registry("gastos_bancarios")
             )

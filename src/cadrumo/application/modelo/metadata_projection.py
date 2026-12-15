@@ -13,7 +13,6 @@ from ...core.identity.bucket import BucketId
 from ...core.identity.hex_ids import WorkUnitId
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...domain.calculations.registry.ids import RevisionId
-from ...domain.contribuyente.ccaa import CCAA
 from ...domain.modelos.filing_text import ModeloActorLabel, OperatorReason
 from ...domain.modelos.work_unit import WorkUnit, WorkUnitState
 from ..operations.public_period import PublicPeriod
@@ -56,13 +55,7 @@ class ModeloWorkMetadataSnapshot(BaseModel):
 
     def to_work_unit(self) -> WorkUnit:
         """Restore the domain value for existing rendering without reading storage."""
-        return WorkUnit.model_validate(
-            self.model_dump(mode="python")
-            | {
-                "period": self.period.to_period(),
-                "causante_ccaa": CCAA(self.causante_ccaa) if self.causante_ccaa is not None else None,
-            }
-        )
+        return WorkUnit.model_validate(self.model_dump(mode="python") | {"period": self.period.to_period()})
 
     @model_validator(mode="after")
     def _canonical_unit(self) -> Self:

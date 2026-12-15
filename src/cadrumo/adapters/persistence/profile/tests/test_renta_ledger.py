@@ -56,7 +56,7 @@ from cadrumo.domain.categories.proportionality import (
     parse_http_url,
 )
 from cadrumo.domain.categories.spending_category import SpendingCategory
-from cadrumo.domain.contribuyente.ccaa import CCAA
+from cadrumo.domain.contribuyente.ccaa import ccaa_member
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
 from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
@@ -74,7 +74,7 @@ from cadrumo.domain.user_profile.values import (
 )
 from cadrumo.tests.aeat_literal_fixtures import RENTA_REGIMEN_CITATION_URL_FIXTURE
 
-from .....domain.calculations.registry.authority import bundled_indexed_authority
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .....domain.iva.schema import InvoiceKind
 
 SECURE_OBJECTS_BUCKET_ID = "78804f92-b6f7-4daf-9ddf-a8ce3829dbb1"
@@ -797,6 +797,7 @@ def test_repository_wrapper_residence_ccaa_is_byte_identical_while_override_empt
 
 def test_repository_wrapper_threads_profile_residence_into_region_override_selection(
     secure_objects: SecureObjectRepository,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
     """The residence CCAA derived from the profile reaches override selection.
 
@@ -815,7 +816,7 @@ def test_repository_wrapper_threads_profile_residence_into_region_override_selec
         TransactionCatalogue.from_transactions((row,)),
     )
     overrides = {
-        CCAA.CANARIAS: {
+        ccaa_member("CANARIAS", authority=authority_operation): {
             SpendingCategory.from_registry("gastos_bancarios"): _region_override_profile(
                 SpendingCategory.from_registry("gastos_bancarios")
             )

@@ -9,7 +9,8 @@ from textual.binding import Binding
 from cadrumo.application.ledger.models import BULK_CLASSIFY_ALLOWED_COLUMNS
 from cadrumo.application.modelo.local_observation_spreadsheet import parse_casilla_value_spreadsheet
 from cadrumo.core.click_context import argv_requests_json
-from cadrumo.domain.contribuyente.ccaa import CCAA
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.contribuyente.ccaa import ccaa_from_label, ccaa_member
 from cadrumo.domain.iva.prorrata import InputClassification
 from cadrumo.domain.modelos.calculation_revision_amendment import M303RectificativaMotive
 from cadrumo.entrypoints.cli.command_operation_table import COMMAND_OPERATION_ROWS
@@ -48,16 +49,17 @@ def test_csv_header_is_the_actual_spreadsheet_input(tmp_path: Path) -> None:
     assert parse_casilla_value_spreadsheet(path) == {"01": Decimal("42.50")}
 
 
-@pytest.mark.usefixtures("operation")
-def test_residence_examples_are_accepted_profile_values() -> None:
+def test_residence_examples_are_accepted_profile_values(operation: PinnedAuthorityOperation) -> None:
     create = next(node for node in COMMAND_GRAPH.nodes() if node.path == ("aeat", "config", "profile", "create"))
     assert any(
         isinstance(parameter, OptionSpec) and "--tax-residence-ccaa" in parameter.declarations
         for parameter in create.spec.parameters
     )
-    assert CCAA.from_label("madrid") == CCAA.MADRID
-    assert CCAA.from_label("cataluna") == CCAA.CATALUNA
-    assert CCAA.from_label("comunidad-valenciana") == CCAA.COMUNIDAD_VALENCIANA
+    assert ccaa_from_label("madrid", authority=operation) == ccaa_member("MADRID", authority=operation)
+    assert ccaa_from_label("cataluna", authority=operation) == ccaa_member("CATALUNA", authority=operation)
+    assert ccaa_from_label("comunidad-valenciana", authority=operation) == ccaa_member(
+        "COMUNIDAD_VALENCIANA", authority=operation
+    )
 
 
 def test_json_example_is_the_real_option_and_not_a_misspelling() -> None:

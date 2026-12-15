@@ -19,7 +19,8 @@ from defusedxml import ElementTree as DefusedElementTree
 
 from ....core.directory_scan import scan_directory
 from ....core.resources.bundled_data import bundled_path
-from ..ccaa import CCAA
+from ...calculations.registry.authority import PinnedAuthorityOperation
+from ..ccaa import CCAA, ccaa_choices, ccaa_member
 from ..renta_codes import modelo100_ccaa_codigo, renta_modelo100_ccaa_codigos
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -146,13 +147,13 @@ def test_production_codigos_match_the_xsd_documented_table() -> None:
     assert _mismatches_against_xsd(renta_modelo100_ccaa_codigos(), _authoritative_table()) == []
 
 
-def test_the_accessor_and_the_table_agree() -> None:
+def test_the_accessor_and_the_table_agree(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """The exported accessor returns exactly what the grounded table holds."""
-    for community in CCAA:
+    for community in ccaa_choices(authority=governed_fact_scope):
         assert modelo100_ccaa_codigo(community) == renta_modelo100_ccaa_codigos()[community]
 
 
-def test_the_grounding_detects_a_swapped_codigo() -> None:
+def test_the_grounding_detects_a_swapped_codigo(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """Proof the grounding above has teeth rather than passing vacuously.
 
     Madrid and Murcia are the pair the competing numberings actually confuse --
@@ -162,10 +163,12 @@ def test_the_grounding_detects_a_swapped_codigo() -> None:
     the wrong comunidad.
     """
     documented = _authoritative_table()
+    madrid = ccaa_member("MADRID", authority=governed_fact_scope)
+    murcia = ccaa_member("MURCIA", authority=governed_fact_scope)
     swapped = dict(renta_modelo100_ccaa_codigos())
-    swapped[CCAA.MADRID], swapped[CCAA.MURCIA] = (
-        renta_modelo100_ccaa_codigos()[CCAA.MURCIA],
-        renta_modelo100_ccaa_codigos()[CCAA.MADRID],
+    swapped[madrid], swapped[murcia] = (
+        renta_modelo100_ccaa_codigos()[murcia],
+        renta_modelo100_ccaa_codigos()[madrid],
     )
 
     reported = _mismatches_against_xsd(swapped, documented)
@@ -175,10 +178,11 @@ def test_the_grounding_detects_a_swapped_codigo() -> None:
     assert any(message.startswith("murcia:") for message in reported)
 
 
-def test_every_ccaa_member_carries_a_codigo() -> None:
+def test_every_ccaa_member_carries_a_codigo(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """No community may fall out of the table and export as a default."""
-    assert set(renta_modelo100_ccaa_codigos()) == set(CCAA)
-    assert set(_AEAT_NOMBRE) == set(CCAA)
+    choices = set(ccaa_choices(authority=governed_fact_scope))
+    assert set(renta_modelo100_ccaa_codigos()) == choices
+    assert set(_AEAT_NOMBRE) == choices
 
 
 def test_production_codigos_are_accepted_by_the_xsd_enumeration() -> None:
@@ -237,7 +241,7 @@ def test_modelo100_ccaa_codigo_refuses_tokens_outside_the_catalogue(token: str) 
         modelo100_ccaa_codigo(token)
 
 
-def test_canonical_tokens_resolve_the_same_as_their_enum_member() -> None:
+def test_canonical_tokens_resolve_the_same_as_their_enum_member(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """The join may hold either the member or its canonical token."""
-    for community in CCAA:
+    for community in ccaa_choices(authority=governed_fact_scope):
         assert modelo100_ccaa_codigo(community.value) == modelo100_ccaa_codigo(community)
