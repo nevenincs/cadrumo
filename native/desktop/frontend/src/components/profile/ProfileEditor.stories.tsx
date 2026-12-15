@@ -98,18 +98,31 @@ type Args = Omit<ComponentProps<typeof ProfileEditor>, "draft"> & {
   startDateOnly?: boolean;
   /** Only the detail the profile serves at this path, as a lone detail. */
   onlyPath?: string;
+  /** The lone detail's stored value, where the story is about it. */
+  onlyValue?: string;
 };
+
+/** A description long enough to be edited over several lines. */
+const LONG_DESCRIPTION =
+  "Carpentry and joinery workshop: made-to-measure furniture, kitchen and " +
+  "wardrobe fitting, repairs and restoration of wooden doors and windows " +
+  "for private homes and small businesses in the district.";
 
 const draftOf = (
   {
     kind,
     startDateOnly,
     onlyPath,
-  }: Pick<Args, "kind" | "startDateOnly" | "onlyPath">,
+    onlyValue,
+  }: Pick<Args, "kind" | "startDateOnly" | "onlyPath" | "onlyValue">,
   locale: string,
 ): ProfileDraft => {
   const fields = onlyPath
-    ? [detail(locale, onlyPath, "choice", null, { row: false })]
+    ? [
+        detail(locale, onlyPath, "choice", onlyValue ?? null, {
+          row: false,
+        }),
+      ]
     : startDateOnly
       ? [
           detail(
@@ -129,11 +142,14 @@ const draftOf = (
 
 const meta = {
   title: "Shell/Profile/Profile editor",
-  render: ({ kind, startDateOnly, onlyPath, ...args }, { globals }) => (
+  render: (
+    { kind, startDateOnly, onlyPath, onlyValue, ...args },
+    { globals },
+  ) => (
     <ProfileEditor
       {...args}
       draft={draftOf(
-        { kind, startDateOnly, onlyPath },
+        { kind, startDateOnly, onlyPath, onlyValue },
         String(globals.locale ?? "en"),
       )}
     />
@@ -211,6 +227,63 @@ export const ServedChoices: Story = {
   },
 };
 
-export const Busy: Story = { args: { busy: true } };
+export const ShortText: Story = {
+  name: "Short text: a narrow editor",
+  args: {
+    kind: "field",
+    onlyPath: "identity.email",
+    onlyValue: "taller@example.com",
+  },
+};
+
+export const LongText: Story = {
+  name: "Long text: a wide editor over several lines",
+  args: {
+    kind: "field",
+    onlyPath: "activities.description",
+    onlyValue: LONG_DESCRIPTION,
+  },
+};
+
+export const Amount: Story = {
+  name: "A number: the narrowest editor",
+  args: { kind: "field", onlyPath: "irpf.pagadores_count", onlyValue: "4" },
+};
+
+export const Country: Story = {
+  name: "A country, picked from those the profile offers",
+  args: {
+    kind: "field",
+    onlyPath: "taxpayer_type.country_of_fiscal_residence",
+    onlyValue: "ES",
+  },
+};
+
+export const SeveralChoices: Story = {
+  name: "Several choices, each ticked or not",
+  args: {
+    kind: "field",
+    onlyPath: "taxpayer_type.irpf_income_categories",
+  },
+};
+
+export const Removal: Story = {
+  name: "Removing an entry",
+  args: { kind: "remove_row" },
+};
+
+export const Busy: Story = {
+  name: "Saving: the editor stays open, its actions held",
+  args: { busy: true },
+};
+
+export const SaveFailed: Story = {
+  name: "A save that failed, told in the footer",
+  args: {
+    error:
+      "The profile could not be saved: the stored copy is locked by another " +
+      "window. Close the other window and save again.",
+  },
+};
 
 export const Conflict: Story = { args: { changed: true } };

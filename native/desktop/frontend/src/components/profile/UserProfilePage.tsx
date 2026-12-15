@@ -360,17 +360,35 @@ export const UserProfilePage = memo(function UserProfilePage({
     });
   };
 
+  // One editor at a time, floating over the page. One holding unsaved work,
+  // or a save in flight, keeps its place and takes focus; an untouched one
+  // gives way to the editor asked for.
+  const editorHolds = useRef(false);
+  const holdEditor = useCallback((holds: boolean) => {
+    editorHolds.current = holds;
+  }, []);
   const openEditor = (
     section: ProfileSection,
     fields: ProfileField[],
     kind: ProfileDraft["kind"],
   ) => {
     if (!data || !fields.length) return;
+    if ((draft || aeat) && (editorHolds.current || profile.saving)) {
+      document
+        .querySelector<HTMLElement>(
+          "[data-profile-editor] :is(input, select, textarea):not(:disabled)",
+        )
+        ?.focus();
+      return;
+    }
+    editorHolds.current = false;
     // The method is one edit of its own, with its route and certificate.
     if (kind === "field" && aeatMethod(fields[0]!)) {
+      setDraft(null);
       setAeat(data);
       return;
     }
+    setAeat(null);
     setDraft({ base: data, section, fields, kind });
   };
   // A detail of a section holding no entry is filled in as its first entry.
@@ -1189,6 +1207,7 @@ export const UserProfilePage = memo(function UserProfilePage({
       )}
       {draft && (
         <ProfileEditor
+          key={`${draft.kind}:${draft.fields.map((field) => field.path).join(" ")}`}
           draft={draft}
           busy={profile.saving}
           blocked={profile.error === "unknown"}
@@ -1201,6 +1220,7 @@ export const UserProfilePage = memo(function UserProfilePage({
           error={errorOf(draft)}
           onSave={(edit) => saveFrom(draft)(draft.base, edit)}
           onClose={() => setDraft(null)}
+          onDraftedChange={holdEditor}
         />
       )}
       {aeat && host.userProfile && (
@@ -1221,6 +1241,7 @@ export const UserProfilePage = memo(function UserProfilePage({
             onNotice(t("desktop.profile.aeat.saved_notice"));
           }}
           onClose={() => setAeat(null)}
+          onDraftedChange={holdEditor}
         />
       )}
       <ProfileShortcuts open={shortcuts} onClose={() => setShortcuts(false)} />
