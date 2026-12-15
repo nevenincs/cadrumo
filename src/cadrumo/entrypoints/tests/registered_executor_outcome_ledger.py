@@ -116,6 +116,7 @@ from ...core.operations import (
 from ...core.storage_taxonomy import StorageCategory
 from ...core.storage_taxonomy_locations import storage_location
 from ...domain.buckets.event import BucketEventType
+from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.service import LinkInconsistency
 from ...domain.iva.schema import IvaCategory
@@ -151,9 +152,10 @@ def assert_ledger_counterparty_outcome(ctx: ExecutorOutcome) -> None:
     assert result.facts is not None
     assert result.facts.territorial_scope == "es_canarias"
     assert result.facts.asserted_by == ctx.payload.asserted_by
-    persisted = build_counterparty_establishment_repository(bucket_id=str(ctx.profile_id)).load(
-        result.facts.counterparty_key
-    )
+    with bundled_indexed_authority().operation() as operation:
+        persisted = build_counterparty_establishment_repository(bucket_id=str(ctx.profile_id)).load(
+            result.facts.counterparty_key, operation=operation
+        )
     assert persisted is not None
     assert persisted.counterparty_key == result.facts.counterparty_key
     assert persisted.canonical_tax_identifier == result.facts.canonical_tax_identifier

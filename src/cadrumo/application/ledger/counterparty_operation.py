@@ -394,9 +394,9 @@ class _TrackedCounterpartyRepository:
         self._repository = repository
         self.changed = False
 
-    def load(self, identifier: str) -> ConfirmedCounterpartyFacts | None:
+    def load(self, identifier: str, *, operation: PinnedAuthorityOperation) -> ConfirmedCounterpartyFacts | None:
         """Read the existing fact without changing the write marker."""
-        return self._repository.load(identifier)
+        return self._repository.load(identifier, operation=operation)
 
     def save(self, payload: ConfirmedCounterpartyFacts) -> None:
         """Delegate persistence and mark a completed write."""

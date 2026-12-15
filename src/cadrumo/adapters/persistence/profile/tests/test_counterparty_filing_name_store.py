@@ -75,7 +75,7 @@ def test_a_stated_name_is_stored_with_its_own_attribution(
         operation=operation,
     )
 
-    loaded = repository.load(_key(operation))
+    loaded = repository.load(_key(operation), operation=operation)
     assert loaded == stated
     assert loaded is not None
     assert loaded.declared_filing_name == _entity("Suministros Ficticios del Norte, S.L.")
@@ -118,7 +118,7 @@ def test_a_name_keeps_the_establishment_answers_and_their_attribution(
             operation=operation,
         )
 
-        assert repository.load(_key(operation)) == named
+        assert repository.load(_key(operation), operation=operation) == named
         assert named.territorial_scope == canarias
         assert named.provincia_code == "35"
         assert (named.asserted_by, named.asserted_at) == ("first operator", _FIRST_STATED)
@@ -173,7 +173,7 @@ def test_restating_replaces_the_name_and_the_same_name_writes_nothing(
         repository=repository,
         operation=operation,
     )
-    assert repository.load(_key(operation)) == restated
+    assert repository.load(_key(operation), operation=operation) == restated
     assert restated.declared_filing_name == renamed
     assert (restated.filing_name_asserted_by, restated.filing_name_asserted_at) == ("someone else", _RESTATED)
 
@@ -214,7 +214,7 @@ def test_a_record_written_before_the_name_existed_loads_with_no_name(
         payload=json.dumps(envelope).encode("utf-8"),
     )
 
-    loaded = repository.load(_key(operation))
+    loaded = repository.load(_key(operation), operation=operation)
     assert loaded == confirmed
     assert loaded is not None
     assert loaded.declared_filing_name is None
@@ -227,7 +227,7 @@ def test_a_record_written_before_the_name_existed_loads_with_no_name(
         repository=repository,
         operation=operation,
     )
-    assert repository.load(_key(operation)) == named
+    assert repository.load(_key(operation), operation=operation) == named
     assert named.territorial_scope == confirmed.territorial_scope
 
 

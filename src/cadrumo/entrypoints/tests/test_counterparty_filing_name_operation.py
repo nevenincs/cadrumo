@@ -97,7 +97,10 @@ def test_a_statement_stores_the_name_a_view_shows_it_and_a_retry_changes_nothing
         assert stated.filing_name.renderings == statement.renderings
         assert stated.filing_name.asserted_by == "operator"
         key = _counterparty_key()
-        persisted = build_counterparty_establishment_repository(bucket_id=str(profile_id)).load(key)
+        with bundled_indexed_authority().operation() as operation:
+            persisted = build_counterparty_establishment_repository(bucket_id=str(profile_id)).load(
+                key, operation=operation
+            )
         assert persisted is not None
         assert persisted.declared_filing_name is not None
         assert persisted.declared_filing_name.razon_social == "Suministros Ficticios del Norte Sociedad Limitada"
@@ -189,7 +192,11 @@ def test_parts_that_form_no_filing_name_are_refused_and_nothing_is_written(tmp_p
         assert observed.projection.effect is OperationEffect.NONE
         assert observed.projection.refusal_ref == get_registered_error_code(CounterpartyFilingNameInputError).code
         key = _counterparty_key()
-        assert build_counterparty_establishment_repository(bucket_id=str(profile_id)).load(key) is None
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                build_counterparty_establishment_repository(bucket_id=str(profile_id)).load(key, operation=operation)
+                is None
+            )
 
 
 def test_a_filing_name_statement_carries_only_its_own_answer() -> None:

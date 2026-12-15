@@ -93,7 +93,9 @@ def test_establishment_fact_roundtrips_through_encrypted_storage(
 
     # A fresh repository handle: the record is genuinely re-read from storage
     # rather than returned from state the writing handle still held.
-    loaded = CounterpartyEstablishmentRepository(objects=secure_objects).load(original.counterparty_key)
+    loaded = CounterpartyEstablishmentRepository(objects=secure_objects).load(
+        original.counterparty_key, operation=operation
+    )
 
     assert loaded == original
     assert loaded is not None
@@ -157,12 +159,17 @@ def test_persisted_fact_answering_neither_question_is_refused_at_load(
     # surgery must still load, or a refusal below could come from the surgery
     # rather than from the missing field.
     _rewrite(envelope)
-    assert CounterpartyEstablishmentRepository(objects=secure_objects).load(original.counterparty_key) is not None
+    assert (
+        CounterpartyEstablishmentRepository(objects=secure_objects).load(original.counterparty_key, operation=operation)
+        is not None
+    )
 
     # A record narrowed to its identification is legitimate and must survive.
     del stored["territorial_scope"]
     _rewrite(envelope)
-    narrowed = CounterpartyEstablishmentRepository(objects=secure_objects).load(original.counterparty_key)
+    narrowed = CounterpartyEstablishmentRepository(objects=secure_objects).load(
+        original.counterparty_key, operation=operation
+    )
     assert narrowed is not None, "a record answering only the identification is legitimate"
     assert narrowed.territorial_scope is None
     assert narrowed.identification_state is not None
@@ -172,7 +179,7 @@ def test_persisted_fact_answering_neither_question_is_refused_at_load(
     _rewrite(envelope)
 
     with pytest.raises(CounterpartyEstablishmentPersistenceError) as refusal:
-        CounterpartyEstablishmentRepository(objects=secure_objects).load(original.counterparty_key)
+        CounterpartyEstablishmentRepository(objects=secure_objects).load(original.counterparty_key, operation=operation)
     assert isinstance(refusal.value.__cause__, ValidationError)
 
 
@@ -211,7 +218,7 @@ def test_persisted_fact_relabelled_as_document_evidence_is_refused_at_load(
     )
 
     with pytest.raises(CounterpartyEstablishmentPersistenceError) as refusal:
-        CounterpartyEstablishmentRepository(objects=secure_objects).load(original.counterparty_key)
+        CounterpartyEstablishmentRepository(objects=secure_objects).load(original.counterparty_key, operation=operation)
     assert isinstance(refusal.value.__cause__, ValidationError)
 
 

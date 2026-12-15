@@ -48,7 +48,7 @@ def _stored(
 ) -> ConfirmedCounterpartyFacts | None:
     key = confirmed_counterparty_facts_key(_SUPPLIER_CIF, operation=operation)
     assert key is not None
-    return repository.load(key)
+    return repository.load(key, operation=operation)
 
 
 def test_the_catalogue_names_every_province_and_autonomous_city_by_its_ine_code(

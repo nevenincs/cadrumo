@@ -247,6 +247,7 @@ def test_counterparty_confirmation_records_the_session_label_for_an_automation(
     tmp_path: Path,
     frontend: OperationFrontendProjection,
     recorded: str,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The stored assertion names the label the executor derived, not the typed one."""
     definition_id = "ledger.counterparty"
@@ -284,7 +285,7 @@ def test_counterparty_confirmation_records_the_session_label_for_an_automation(
         assert result.facts is not None
         assert result.facts.asserted_by == recorded
         persisted = build_counterparty_establishment_repository(bucket_id=str(profile_id)).load(
-            result.facts.counterparty_key
+            result.facts.counterparty_key, operation=operation
         )
         assert persisted is not None
         assert persisted.asserted_by == recorded

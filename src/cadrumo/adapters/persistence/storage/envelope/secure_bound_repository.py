@@ -243,17 +243,29 @@ class SecureBoundRepository[T: BaseModel]:
                 ``None``, because the row exists -- reporting it absent would
                 hide a real inconsistency behind an ordinary miss.
         """
+        record = self.stored_record(identifier)
+        if record is None:
+            return None
+        envelope = self._validate_envelope(record.payload, subject=f"{self.namespace}/{identifier}")
+        return self.payload_filed_under(envelope.payload, identifier)
+
+    def stored_record(self, identifier: str) -> SecureObjectRecord | None:
+        """Return the stored row for ``identifier`` or ``None`` when absent."""
         safe_repository_id(identifier, context="identifier")
-        record = self._objects.load(
+        return self._objects.load(
             self.namespace,
             identifier,
             expected_class=self.sensitivity,
             max_supported_version=self.schema_version,
         )
-        if record is None:
-            return None
-        envelope = self._validate_envelope(record.payload, subject=f"{self.namespace}/{identifier}")
-        payload = envelope.payload
+
+    def payload_filed_under(self, payload: T, identifier: str) -> T:
+        """Return ``payload`` once its natural identity matches the key it was looked up under.
+
+        Raises:
+            SecureObjectRowIdentityError: The payload's natural identity differs
+                from ``identifier`` (translated by :meth:`_translate_row_identity_error`).
+        """
         payload_identifier = self.extract_identifier(payload)
         if payload_identifier != identifier:
             identity_error = SecureObjectRowIdentityError(

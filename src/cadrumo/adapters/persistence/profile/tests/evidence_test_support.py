@@ -25,7 +25,7 @@ from cadrumo.application.ledger.evidence import PurchaseInvoiceEvidence, Purchas
 from cadrumo.application.ledger.evidence_ports import LedgerEvidencePorts
 from cadrumo.application.ledger.filer_establishment import FILER_POSTCODE_FACT_PATH
 from cadrumo.core.config import Settings
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.user_profile.tests.profile_creation_authority import (
     profile_creation_context_for_test,
 )
@@ -44,7 +44,8 @@ class _InMemoryCounterpartyEstablishmentRepository(CounterpartyEstablishmentRepo
         self._records: dict[str, ConfirmedCounterpartyFacts] = {}
 
     @override
-    def load(self, identifier: str) -> ConfirmedCounterpartyFacts | None:
+    def load(self, identifier: str, *, operation: PinnedAuthorityOperation) -> ConfirmedCounterpartyFacts | None:
+        del operation
         return self._records.get(identifier)
 
     @override
