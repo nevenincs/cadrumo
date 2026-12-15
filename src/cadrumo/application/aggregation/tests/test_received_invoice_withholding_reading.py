@@ -42,6 +42,10 @@ BUCKET = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 _YEAR = filing_year_envelope().horizon
 _Q1 = Period.from_year_and_code(_YEAR, "1T")
 _KIND = ReceivedInvoiceWithholdingFindingKind
+_FRENCH_IVA_NUMBER = "FR12345678901"
+"""A synthetic French NIF-IVA: a supplier identified for IVA outside Spain."""
+_UNPLACED_CIF = "G12345674"
+"""A synthetic CIF with a valid control digit whose entity letter the registry does not place as a recipient."""
 
 
 def _invoice(
@@ -91,7 +95,7 @@ def _kinds(read: ReceivedInvoiceWithholding) -> list[_KIND]:
 
 
 def test_a_non_resident_supplier_is_a_finding_for_the_modelo_its_payment_kind_reaches() -> None:
-    read = _read(_invoice(country="FR"), _payment("P1", 10, cash="318.00"))
+    read = _read(_invoice(country="FR", tax_id=_FRENCH_IVA_NUMBER), _payment("P1", 10, cash="318.00"))
 
     assert read.observations == ()
     assert _kinds(read) == [_KIND.NON_RESIDENT]
@@ -99,13 +103,13 @@ def test_a_non_resident_supplier_is_a_finding_for_the_modelo_its_payment_kind_re
 
 
 def test_a_non_resident_supplier_paid_for_another_modelo_raises_nothing_here() -> None:
-    read = _read(_invoice(country="FR"), _payment("P1", 10, cash="318.00"), modelo="115")
+    read = _read(_invoice(country="FR", tax_id=_FRENCH_IVA_NUMBER), _payment("P1", 10, cash="318.00"), modelo="115")
 
     assert read == ReceivedInvoiceWithholding(observations=(), findings=())
 
 
 def test_a_non_resident_supplier_with_no_payment_is_a_finding_of_unknown_modelo() -> None:
-    read = _read(_invoice(country="FR"))
+    read = _read(_invoice(country="FR", tax_id=_FRENCH_IVA_NUMBER))
 
     assert _kinds(read) == [_KIND.NON_RESIDENT]
     assert read.findings[0].modelo is None
@@ -140,7 +144,7 @@ def test_an_unclassified_payment_is_undeclared_for_whichever_modelo_is_asked() -
 
 
 def test_a_nif_the_registry_does_not_place_leaves_the_recipient_unknown() -> None:
-    read = _read(_invoice(tax_id="G12345678"), _payment("P1", 10, cash="318.00"))
+    read = _read(_invoice(tax_id=_UNPLACED_CIF), _payment("P1", 10, cash="318.00"))
 
     assert _kinds(read) == [_KIND.RECIPIENT_UNKNOWN]
     assert read.findings[0].modelo == "111"
