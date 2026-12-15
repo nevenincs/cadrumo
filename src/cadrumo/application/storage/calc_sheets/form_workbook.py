@@ -149,7 +149,9 @@ def add_template_preview_form(
     bindings = form_binding_addresses(plan, source.revision)
     # This entry validates the full preview coordinate and digest before rendering.
     plan = human_template_preview(plan, source)
-    illustrative_values = filing_producer_values(illustrative_producer) if illustrative_producer is not None else {}
+    illustrative_values = (
+        filing_producer_values(illustrative_producer, authority=authority) if illustrative_producer is not None else {}
+    )
     context = partial(preview_context, source, illustrative_values)
 
     return _project_form(

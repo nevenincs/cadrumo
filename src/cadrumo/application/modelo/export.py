@@ -223,7 +223,7 @@ def _persist_exported_draft(
         _emit_export_event,
         command=command,
         work_unit=work_unit,
-        export_cited_values_digest=export_cited_values_digest(inputs, approved),
+        export_cited_values_digest=export_cited_values_digest(inputs, approved, authority=operation),
         iva_wallet_provenance=iva_wallet_provenance,
         resolved_result_disposition=resolved_result_disposition,
         prior_domiciliation_election=prior_domiciliation_election,

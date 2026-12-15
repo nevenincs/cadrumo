@@ -374,7 +374,7 @@ def _m303_filing_lexicals(
     if revision is None or revision.filing_instance_evidence is None:
         return M303FilingLexicals()
     evidence = revision.filing_instance_evidence
-    filing = m303_evidence_lexicals(evidence.m303)
+    filing = m303_evidence_lexicals(evidence.m303, authority=operation)
     period = snapshot.filing_period
     if arrivals is None or period is None or work_unit is None:
         return filing
@@ -388,7 +388,8 @@ def _m303_filing_lexicals(
                 revision=revision,
                 work_unit=work_unit,
                 operation=operation,
-            )
+            ),
+            authority=operation,
         )
     return filing
 
@@ -420,7 +421,7 @@ def _m303_context_values(
         snapshot, revision, bucket_id=bucket_id, operation=operation, arrivals=arrivals, work_unit=work_unit
     )
     values: dict[FilingProducerKey, ModeloFormScalar] = {}
-    for key, value in m303_context_producer_values(profile, filing).items():
+    for key, value in m303_context_producer_values(profile, filing, authority=operation).items():
         if value is not None and not isinstance(value, str):
             raise RegistryValidationError(
                 "form context producer value is not a supported scalar",

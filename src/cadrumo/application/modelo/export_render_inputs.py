@@ -24,6 +24,7 @@ from ...core.period import Period
 from ...core.result_disposition import ResultDisposition
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.export_semantics import ExportDraftAttribute
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.payment_instalment_split import first_instalment_share
 from ...domain.calculations.registry.schema_exports import ExportLayoutDefinition
 from ...domain.deadlines.models import ChargeAccount, RefundAccount, TaxpayerProfile
@@ -183,7 +184,7 @@ def resolve_export_render_inputs(
     )
 
 
-def export_cited_values_digest(inputs: ExportRenderInputs, draft: ModeloDraft) -> str:
+def export_cited_values_digest(inputs: ExportRenderInputs, draft: ModeloDraft, *, authority: GovernedFactSource) -> str:
     """Digest every value a file of ``draft`` and ``inputs`` cites, identity included, and nothing it does not.
 
     The draft's figures and bound values, the modelo, period and taxpayer the
@@ -192,7 +193,7 @@ def export_cited_values_digest(inputs: ExportRenderInputs, draft: ModeloDraft) -
     figures' provenance and kind and the approval stamp are not cited, so a
     recalculation that states every cited value again gives the same digest.
     """
-    producer_values = filing_producer_values(inputs.producer_snapshot)
+    producer_values = filing_producer_values(inputs.producer_snapshot, authority=authority)
     cited = sorted(cited_producer_keys(inputs.export_subview), key=lambda key: key.value)
     payload: dict[str, object] = {
         "modelo": draft.modelo,

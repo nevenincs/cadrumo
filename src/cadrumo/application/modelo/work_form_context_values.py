@@ -60,7 +60,7 @@ def form_context_value(
         )
     if field.draft_attribute in FORM_CONTEXT_DRAFT_ATTRIBUTES:
         return _draft_context_value(snapshot, field.draft_attribute)
-    return _producer_context_value(producer_snapshot, field.producer_key, producer_values)
+    return _producer_context_value(producer_snapshot, field.producer_key, producer_values, authority=authority)
 
 
 def _draft_context_value(snapshot: RegistrySnapshot, attribute: ExportDraftAttribute | None) -> ModeloFormScalar:
@@ -85,10 +85,16 @@ def _producer_context_value(
     producer_snapshot: FilingProducerSnapshot | None,
     producer_key: FilingProducerKey | None,
     producer_values: Mapping[FilingProducerKey, ModeloFormScalar] | None,
+    *,
+    authority: GovernedFactSource,
 ) -> ModeloFormScalar:
     if producer_key is None:
         return None
-    values = filing_producer_values(producer_snapshot) if producer_snapshot is not None else producer_values
+    values = (
+        filing_producer_values(producer_snapshot, authority=authority)
+        if producer_snapshot is not None
+        else producer_values
+    )
     value = None if values is None else values.get(producer_key)
     if value is None or isinstance(value, (str, bool, int, Decimal, date)):
         return value

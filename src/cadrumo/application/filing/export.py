@@ -308,7 +308,7 @@ def _prepare_export_draft(
             "filing producer snapshot modelo does not match draft",
             translated_message="errors.integrity.filing_export_producer_snapshot_modelo_mismatch",
         )
-    producer_values = filing_producer_values(producer_snapshot)
+    producer_values = filing_producer_values(producer_snapshot, authority=operation)
     require_supplied_producers(layout, producer_values, modelo=draft.modelo)
     return _PreparedExportDraft(
         provider=provider,
@@ -347,7 +347,7 @@ def _render_prepared_export(
                 prior_domiciliation_election=prior_domiciliation_election,
                 product_software_identity=product_software_identity,
             )
-        return render_filing_envelope(request).payload
+        return render_filing_envelope(request, authority=authority).payload
     return render_export_layout(
         prepared.layout,
         draft=draft,
@@ -940,7 +940,9 @@ def _render_layout_occurrences(
     )
 
 
-def render_filing_envelope(request: FilingEnvelopeRenderRequest) -> FilingEnvelopeRenderResult:
+def render_filing_envelope(
+    request: FilingEnvelopeRenderRequest, *, authority: GovernedFactSource
+) -> FilingEnvelopeRenderResult:
     """Render one modelo's variable envelope from the closed, validated request."""
     envelope = request.layout.filing_envelope
     if envelope is None:  # The request validator makes this unreachable; retain type narrowing at the public boundary.
@@ -948,7 +950,7 @@ def render_filing_envelope(request: FilingEnvelopeRenderRequest) -> FilingEnvelo
             "filing-envelope layout declaration is absent",
             translated_message="errors.integrity.filing_export_envelope_layout_absent",
         )
-    headers = filing_producer_values(request.producer_snapshot)
+    headers = filing_producer_values(request.producer_snapshot, authority=authority)
     rendered_occurrences = _render_layout_occurrences(
         request.layout,
         registry_snapshot=request.registry_snapshot,
@@ -956,6 +958,7 @@ def render_filing_envelope(request: FilingEnvelopeRenderRequest) -> FilingEnvelo
         headers=headers,
         producer_snapshot=request.producer_snapshot,
         prior_domiciliation_election=request.prior_domiciliation_election,
+        authority=authority,
     )
     occurrences = tuple(
         FilingEnvelopeOccurrence(

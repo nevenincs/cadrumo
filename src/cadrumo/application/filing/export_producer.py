@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from ...core.filing_producer_key import FilingProducerKey
 from ...core.prior_domiciliation_election import PriorDomiciliationElection
 from ...domain.calculations.registry.form_codes import resolve_form_codes
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.deadlines.models import ModeloIVAProfile
 from ...domain.filing.errors import FilingExportDesignIntegrityError
 from ...domain.modelos.calculation_revision_amendment import M303RectificativaMotive
@@ -889,10 +890,10 @@ def m200_producer_values(snapshot: FilingProducerSnapshot) -> dict[FilingProduce
     return values
 
 
-def _amendment_marker(amendment: AmendmentEvidence | None) -> str | None:
+def _amendment_marker(amendment: AmendmentEvidence | None, *, authority: GovernedFactSource) -> str | None:
     if amendment is None:
         return None
-    codes = resolve_form_codes(_FORM_ROW_CODES_FACT)
+    codes = resolve_form_codes(_FORM_ROW_CODES_FACT, authority=authority)
     if amendment.is_sustitutiva:
         return codes.code("aeat.amendment.sustitutiva_marker")
     if amendment.is_complementaria:
@@ -903,6 +904,8 @@ def _amendment_marker(amendment: AmendmentEvidence | None) -> str | None:
 def _amendment_producer_values(
     amendment: AmendmentEvidence | None,
     m303_motive: dict[FilingProducerKey, bool | None],
+    *,
+    authority: GovernedFactSource,
 ) -> dict[FilingProducerKey, object]:
     return {
         FilingProducerKey.AMENDMENT_IS_RECTIFICATIVA: amendment.is_rectificativa if amendment else None,
@@ -911,7 +914,9 @@ def _amendment_producer_values(
         # ONE official slot holding "S", "C" or blank. Derived from the amendment KIND,
         # never from the boolean pair: rendering "S" because is_complementaria is false
         # would assert a substitution nobody declared, which is why this is its own key.
-        FilingProducerKey.AMENDMENT_SUSTITUTIVA_OR_COMPLEMENTARIA_MARKER: _amendment_marker(amendment),
+        FilingProducerKey.AMENDMENT_SUSTITUTIVA_OR_COMPLEMENTARIA_MARKER: _amendment_marker(
+            amendment, authority=authority
+        ),
         FilingProducerKey.AMENDMENT_M303_MOTIVE_RECTIFICACIONES: m303_motive[
             FilingProducerKey.AMENDMENT_M303_MOTIVE_RECTIFICACIONES
         ],
@@ -929,6 +934,8 @@ def _shared_filing_producer_values(
     snapshot: FilingProducerSnapshot,
     account: SelectedAccountLexicals,
     m303_motive: dict[FilingProducerKey, bool | None],
+    *,
+    authority: GovernedFactSource,
 ) -> dict[FilingProducerKey, object]:
     values: dict[FilingProducerKey, object] = {
         **identity_contact_producer_values(
@@ -940,7 +947,7 @@ def _shared_filing_producer_values(
         FilingProducerKey.FILING_RESULT_DISPOSITION: (
             None if snapshot.elections.result_disposition is None else snapshot.elections.result_disposition.value
         ),
-        **_amendment_producer_values(snapshot.amendment_evidence, m303_motive),
+        **_amendment_producer_values(snapshot.amendment_evidence, m303_motive, authority=authority),
         FilingProducerKey.SELECTED_ACCOUNT_IBAN: account.iban,
         FilingProducerKey.SELECTED_ACCOUNT_SWIFT_BIC: account.swift_bic,
         FilingProducerKey.SELECTED_ACCOUNT_BANK_NAME: account.bank_name,
@@ -984,17 +991,21 @@ def _validate_shared_producer_values(values: dict[FilingProducerKey, object]) ->
         )
 
 
-def filing_producer_values(snapshot: FilingProducerSnapshot) -> dict[FilingProducerKey, object]:
+def filing_producer_values(
+    snapshot: FilingProducerSnapshot, *, authority: GovernedFactSource
+) -> dict[FilingProducerKey, object]:
     """Resolve every canonical producer identity from one immutable snapshot."""
     account = selected_account_lexicals(snapshot)
     iva_profile = snapshot.model_profile if isinstance(snapshot.model_profile, ModeloIVAProfile) else None
     m303_profile = m303_profile_lexicals(
-        iva_profile, None if snapshot.m303_filing_facts is None else snapshot.m303_filing_facts.period
+        iva_profile,
+        None if snapshot.m303_filing_facts is None else snapshot.m303_filing_facts.period,
+        authority=authority,
     )
-    m303_filing = m303_filing_lexicals(snapshot.m303_filing_facts)
+    m303_filing = m303_filing_lexicals(snapshot.m303_filing_facts, authority=authority)
     m303_motive = m303_rectificativa_motive_producer_values(snapshot.amendment_evidence)
-    values = _shared_filing_producer_values(snapshot, account, m303_motive)
-    values.update(m303_context_producer_values(m303_profile, m303_filing))
+    values = _shared_filing_producer_values(snapshot, account, m303_motive, authority=authority)
+    values.update(m303_context_producer_values(m303_profile, m303_filing, authority=authority))
     values.update(_model_specific_producer_values(snapshot))
     _validate_shared_producer_values(values)
     return values

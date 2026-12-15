@@ -614,7 +614,7 @@ def resolve_m303_profile_lexicals(
         profile = projection_for_taxpayer(record, schema=resolved_schema)
     except (ProfileError, UserProfileError):
         return M303ProfileLexicals()
-    return m303_profile_lexicals(profile.iva, period)
+    return m303_profile_lexicals(profile.iva, period, authority=operation)
 
 
 def _declaration_contact_from_profile_facts(
