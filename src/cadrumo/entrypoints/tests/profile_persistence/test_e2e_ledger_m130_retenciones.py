@@ -72,7 +72,7 @@ from cadrumo.domain.calculations.registry.ids import BindingId
 from cadrumo.domain.categories.spending_category import SpendingCategory
 from cadrumo.domain.contribuyente.entity_type import EntityType
 from cadrumo.domain.deadlines.models import IrpfEstimationRegime, IrpfIncomeCategory, IVARegime, TaxpayerProfile
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus, iva_rate_percentage
+from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria, iva_rate_percentage
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.schema import InvoiceKind, IvaCategory
@@ -265,6 +265,7 @@ def _issued_invoice(
             "currency": "EUR",
             "lines": (line,),
             "payment_status": PaymentStatus.PAID,
+            "invoice_class": invoice_class_ordinaria(authority=authority),
             "iva_category": IvaCategory("domestic_general"),
             "retention_rate": Decimal("0.15"),
             "retention_amount": retencion,
@@ -569,7 +570,14 @@ _BOOK_ORACLE: Final[dict[str, Decimal]] = {
 
 
 def _book_invoice(
-    number: str, day: date, *, base: Decimal, cuota: Decimal, spanish: bool, linked: str | None
+    number: str,
+    day: date,
+    *,
+    base: Decimal,
+    cuota: Decimal,
+    spanish: bool,
+    linked: str | None,
+    authority: GovernedFactSource,
 ) -> Invoice:
     line = InvoiceLine(
         description="Servicios profesionales",
@@ -594,6 +602,7 @@ def _book_invoice(
             "currency": "EUR",
             "lines": (line,),
             "payment_status": PaymentStatus.PAID,
+            "invoice_class": invoice_class_ordinaria(authority=authority),
             "iva_category": None,
             "retention_rate": Decimal("0.15") if spanish else None,
             "retention_amount": _BOOK_RETENCION if spanish else None,
@@ -602,7 +611,7 @@ def _book_invoice(
     )
 
 
-def _persist_invoice_book_quarter(secure_objects: SecureObjectRepository) -> None:
+def _persist_invoice_book_quarter(secure_objects: SecureObjectRepository, *, authority: GovernedFactSource) -> None:
     spanish = (
         ("2026-001", date(_WITHHELD_YEAR, 1, 15)),
         ("2026-003", date(_WITHHELD_YEAR, 2, 14)),
@@ -626,6 +635,7 @@ def _persist_invoice_book_quarter(secure_objects: SecureObjectRepository) -> Non
             cuota=_BOOK_CUOTA,
             spanish=True,
             linked=None if number == "2026-004" else cobro.transaction_id,
+            authority=authority,
         )
         for (number, day), cobro in zip(spanish, cobros, strict=True)
     ]
@@ -637,6 +647,7 @@ def _persist_invoice_book_quarter(secure_objects: SecureObjectRepository) -> Non
             cuota=Decimal("0"),
             spanish=False,
             linked=kunde.transaction_id,
+            authority=authority,
         )
     )
     catalogue = TransactionCatalogue.from_transactions(
@@ -661,9 +672,9 @@ def test_an_invoice_book_quarter_credits_its_retenciones_and_pays_the_remainder(
     secure_objects: SecureObjectRepository,
 ) -> None:
     _seed_taxpayer_profile(estimation_regime="directa_normal")
-    _persist_invoice_book_quarter(secure_objects)
 
     with bundled_indexed_authority().operation() as operation:
+        _persist_invoice_book_quarter(secure_objects, authority=operation)
         revision = _calculate(_work_unit(secure_objects, _WITHHELD_YEAR, operation), operation)
 
         assert {
