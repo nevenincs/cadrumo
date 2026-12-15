@@ -402,6 +402,7 @@ def test_renta_gasto_ledger_reads_converted_eur_substrate(operation: PinnedAutho
             region_overrides={},
             context=RentaDeductibilityContext(profile_year=_YEAR),
         ),
+        operation=operation,
     )
     assert not isinstance(result, RentaGastoLedgerAggregationIssue), result
     assert result is not None

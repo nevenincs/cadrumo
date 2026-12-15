@@ -35,6 +35,7 @@ from .....application.ledger.business_money import MonthTotals, business_money_c
 from .....application.ledger.manual_read import summarize_manual_transactions
 from .....application.ledger.manual_update import update_manual_transaction
 from .....application.ledger.models import ManualLedgerTransactionCommand
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.transactions.dates import transaction_filing_date
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -83,9 +84,10 @@ def _command(
     )
 
 
-def _seed(repository: TransactionCatalogueRepository) -> list[str]:
+def _seed(repository: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation) -> list[str]:
     rows = tuple(
-        actions_manual.transaction_from_command(_command(index), occurred_at=_occurred()) for index in range(_SEEDED)
+        actions_manual.transaction_from_command(_command(index), occurred_at=_occurred(), operation=operation)
+        for index in range(_SEEDED)
     )
     repository.insert_with_secure_object_writes(rows, ())
     return [row.transaction_id for row in rows]
@@ -119,10 +121,10 @@ def _assert_objects_are_the_recomputation(repository: TransactionCatalogueReposi
 
 
 def test_the_month_objects_hold_the_recomputation_through_every_kind_of_write(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     transactions, events = repositories(secure_objects)
-    seeded = _seed(transactions)
+    seeded = _seed(transactions, operation=authority_operation)
     _assert_objects_are_the_recomputation(transactions)
 
     with ledger_ports_for_test(
@@ -173,9 +175,11 @@ def test_the_month_objects_hold_the_recomputation_through_every_kind_of_write(
     assert whole.row_count == _SEEDED - 3
 
 
-def test_the_month_objects_store_no_amount_in_plain(secure_objects: SecureObjectRepository) -> None:
+def test_the_month_objects_store_no_amount_in_plain(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
     transactions, _ = repositories(secure_objects)
-    _seed(transactions)
+    _seed(transactions, operation=authority_operation)
     with secure_objects.engine.begin() as connection:
         stored = connection.execute(
             text("SELECT payload FROM secure_objects WHERE namespace = :namespace"),
@@ -188,10 +192,10 @@ def test_the_month_objects_store_no_amount_in_plain(secure_objects: SecureObject
 
 
 def test_a_store_without_month_objects_answers_nothing_until_its_upgrade(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     transactions, _ = repositories(secure_objects)
-    _seed(transactions)
+    _seed(transactions, operation=authority_operation)
     with secure_objects.engine.begin() as connection:
         connection.execute(
             text("DELETE FROM secure_objects WHERE namespace = :namespace"),
@@ -201,7 +205,12 @@ def test_a_store_without_month_objects_answers_nothing_until_its_upgrade(
     assert reopened.month_totals() is None
     # A write to a store whose objects do not hold every row starts none.
     reopened.insert_with_secure_object_writes(
-        (actions_manual.transaction_from_command(_command(_SEEDED), occurred_at=_occurred()),), ()
+        (
+            actions_manual.transaction_from_command(
+                _command(_SEEDED), occurred_at=_occurred(), operation=authority_operation
+            ),
+        ),
+        (),
     )
     assert reopened.month_totals() is None
     reopened.adopt_stored_layout()
@@ -210,9 +219,11 @@ def test_a_store_without_month_objects_answers_nothing_until_its_upgrade(
     _assert_objects_are_the_recomputation(reopened)
 
 
-def test_a_month_the_objects_do_not_hold_whole_answers_nothing(secure_objects: SecureObjectRepository) -> None:
+def test_a_month_the_objects_do_not_hold_whole_answers_nothing(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
     transactions, _ = repositories(secure_objects)
-    _seed(transactions)
+    _seed(transactions, operation=authority_operation)
     start, end = _month_bounds(1)
     january = transactions.month_totals(start, end)
     assert january is not None
@@ -231,10 +242,10 @@ def test_a_month_the_objects_do_not_hold_whole_answers_nothing(secure_objects: S
 
 
 def test_a_summary_and_staleness_from_the_stored_totals_equal_those_of_the_decoded_rows(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     transactions, events = repositories(secure_objects)
-    seeded = _seed(transactions)
+    seeded = _seed(transactions, operation=authority_operation)
     snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=seeded, catalogue=transactions.load(), captured_at=_occurred()
     )
@@ -266,16 +277,18 @@ def test_a_summary_and_staleness_from_the_stored_totals_equal_those_of_the_decod
 
 
 def test_writers_of_different_rows_in_one_month_all_commit_and_the_month_holds_them_all(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     transactions, _ = repositories(secure_objects)
-    seeded = _seed(transactions)
+    seeded = _seed(transactions, operation=authority_operation)
     writers = 4
     together = Barrier(writers)
     january = date(_year(), 1, 2)
 
     rows = [
-        actions_manual.transaction_from_command(_command(_SEEDED + index, booked=january), occurred_at=_occurred())
+        actions_manual.transaction_from_command(
+            _command(_SEEDED + index, booked=january), occurred_at=_occurred(), operation=authority_operation
+        )
         for index in range(writers)
     ]
 
@@ -295,10 +308,13 @@ def test_writers_of_different_rows_in_one_month_all_commit_and_the_month_holds_t
 
 
 def test_first_rows_saved_as_a_catalogue_are_counted_and_totalled_without_an_upgrade(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     transactions, _ = repositories(secure_objects)
-    rows = [actions_manual.transaction_from_command(_command(index), occurred_at=_occurred()) for index in range(6)]
+    rows = [
+        actions_manual.transaction_from_command(_command(index), occurred_at=_occurred(), operation=authority_operation)
+        for index in range(6)
+    ]
     transactions.save(TransactionCatalogue.from_transactions(rows))
     assert transactions.state_tally() is not None
     _assert_objects_are_the_recomputation(transactions)

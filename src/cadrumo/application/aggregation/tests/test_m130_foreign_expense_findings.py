@@ -83,6 +83,7 @@ def _expense(
     iva_amount: Decimal | None = None,
     accrual_date: date | None = None,
     iva_category: IvaCategory | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> Transaction:
     paid = date(year, 2, 12)
     command = ManualLedgerTransactionCommand(
@@ -109,6 +110,7 @@ def _expense(
         command,
         occurred_at=datetime(year, 2, 13, 9, tzinfo=UTC),
         currency_normalizer=CurrencyNormalizationService(rate_provider=_FixedRate()),
+        operation=operation,
     )
 
 
@@ -134,16 +136,20 @@ def _accrual_profile(year: int) -> ModeloWorkProfile:
     )
 
 
-def _outside_iva_scope(year: int) -> IvaCategory:
-    outside = registry_category_projection("received_outside_iva_scope", effective_date=date(year, 2, 12))
+def _outside_iva_scope(year: int, *, operation: PinnedAuthorityOperation) -> IvaCategory:
+    outside = registry_category_projection(
+        "received_outside_iva_scope", effective_date=date(year, 2, 12), authority=operation
+    )
     assert outside, "the registry names no category outside the IVA taxable event"
     return IvaCategory(sorted(outside)[0])
 
 
 @pytest.mark.parametrize("year", tuple(filing_year_envelope().years))
-def test_an_expense_box_held_by_unplaced_movements_names_each_movement_and_why(year: int) -> None:
+def test_an_expense_box_held_by_unplaced_movements_names_each_movement_and_why(
+    year: int, authority_operation: PinnedAuthorityOperation
+) -> None:
     rows = (
-        _expense(year, "licencia", Decimal("50.00"), "USD"),
+        _expense(year, "licencia", Decimal("50.00"), "USD", operation=authority_operation),
         _expense(
             year,
             "hosting",
@@ -152,6 +158,7 @@ def test_an_expense_box_held_by_unplaced_movements_names_each_movement_and_why(y
             taxable_base=Decimal("100.00"),
             iva_rate=Decimal("0.21"),
             iva_amount=Decimal("21.00"),
+            operation=authority_operation,
         ),
     )
 
@@ -195,7 +202,9 @@ def test_an_expense_box_held_by_unplaced_movements_names_each_movement_and_why(y
 
 
 @pytest.mark.parametrize("year", tuple(filing_year_envelope().years))
-def test_a_stated_accrual_date_places_the_movement_and_the_box_resolves(year: int) -> None:
+def test_a_stated_accrual_date_places_the_movement_and_the_box_resolves(
+    year: int, authority_operation: PinnedAuthorityOperation
+) -> None:
     row = _expense(
         year,
         "hosting",
@@ -205,6 +214,7 @@ def test_a_stated_accrual_date_places_the_movement_and_the_box_resolves(year: in
         iva_rate=Decimal("0.21"),
         iva_amount=Decimal("21.00"),
         accrual_date=date(year, 2, 1),
+        operation=authority_operation,
     )
 
     resolution = resolve_m130(ActivityAssetHistory(), "1T", rows=(row,), year=year, profile=_accrual_profile(year))
@@ -218,8 +228,8 @@ def test_a_foreign_payment_outside_iva_counts_at_its_euro_value_and_preflight_as
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
     amount = Decimal("80.00")
-    row = _expense(year, "cuota extranjera", amount, "USD")
-    row = Transaction.model_validate(row.model_dump() | {"iva_category": _outside_iva_scope(year)})
+    row = _expense(year, "cuota extranjera", amount, "USD", operation=operation)
+    row = Transaction.model_validate(row.model_dump() | {"iva_category": _outside_iva_scope(year, operation=operation)})
     expected = (amount * _RATE).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     resolution = resolve_m130(
@@ -242,9 +252,11 @@ def test_a_foreign_payment_outside_iva_counts_at_its_euro_value_and_preflight_as
 
 
 @pytest.mark.parametrize("year", tuple(filing_year_envelope().years))
-def test_the_annual_expense_boxes_name_the_unplaced_movements_too(year: int) -> None:
+def test_the_annual_expense_boxes_name_the_unplaced_movements_too(
+    year: int, authority_operation: PinnedAuthorityOperation
+) -> None:
     rows = (
-        _expense(year, "licencia", Decimal("50.00"), "USD"),
+        _expense(year, "licencia", Decimal("50.00"), "USD", operation=authority_operation),
         _expense(
             year,
             "hosting",
@@ -253,6 +265,7 @@ def test_the_annual_expense_boxes_name_the_unplaced_movements_too(year: int) -> 
             taxable_base=Decimal("100.00"),
             iva_rate=Decimal("0.21"),
             iva_amount=Decimal("21.00"),
+            operation=authority_operation,
         ),
     )
 
@@ -282,7 +295,7 @@ def test_the_annual_expense_boxes_name_the_unplaced_movements_too(year: int) -> 
     assert movement_notes == {f"transaction:{row.transaction_id}": cause for row in rows}
 
 
-def _reporter_ledger(year: int) -> tuple[Transaction, ...]:
+def _reporter_ledger(year: int, *, operation: PinnedAuthorityOperation) -> tuple[Transaction, ...]:
     """Every movement dated for accrual: euro purchases, USD reverse-charge services and USD payments outside IVA."""
     accrued = date(year, 2, 12)
     reverse_charge = IvaCategory("intra_community_service_acquisition_reverse_charge")
@@ -297,6 +310,7 @@ def _reporter_ledger(year: int) -> tuple[Transaction, ...]:
                 iva_rate=Decimal("0.21"),
                 iva_amount=Decimal("21.00"),
                 accrual_date=accrued,
+                operation=operation,
             )
             for index in range(3)
         ),
@@ -311,13 +325,16 @@ def _reporter_ledger(year: int) -> tuple[Transaction, ...]:
                 iva_amount=Decimal("10.50"),
                 accrual_date=accrued,
                 iva_category=reverse_charge,
+                operation=operation,
             )
             for index in range(4)
         ),
         *(
             Transaction.model_validate(
-                _expense(year, f"cuota {index}", Decimal("30.00"), "USD", accrual_date=accrued).model_dump()
-                | {"iva_category": _outside_iva_scope(year)}
+                _expense(
+                    year, f"cuota {index}", Decimal("30.00"), "USD", accrual_date=accrued, operation=operation
+                ).model_dump()
+                | {"iva_category": _outside_iva_scope(year, operation=operation)}
             )
             for index in range(3)
         ),
@@ -338,11 +355,13 @@ def _resolve_in_spanish(
 
 
 @pytest.mark.parametrize("year", tuple(filing_year_envelope().years))
-def test_a_received_invoice_no_movement_names_is_what_holds_a_fully_dated_expense_box(year: int) -> None:
+def test_a_received_invoice_no_movement_names_is_what_holds_a_fully_dated_expense_box(
+    year: int, authority_operation: PinnedAuthorityOperation
+) -> None:
     unpaid = received(date(year, 2, 1), linked=())
     invoices = InMemoryInvoiceCatalogueRepository()
     invoices.save(build_invoice_catalogue((unpaid,)))
-    rows = _reporter_ledger(year)
+    rows = _reporter_ledger(year, operation=authority_operation)
 
     resolution = _resolve_in_spanish(rows, year, invoices)
 
@@ -371,13 +390,15 @@ def test_a_received_invoice_no_movement_names_is_what_holds_a_fully_dated_expens
 
 
 @pytest.mark.parametrize("year", tuple(filing_year_envelope().years))
-def test_a_box_held_by_an_invoice_and_a_movement_counts_both(year: int) -> None:
+def test_a_box_held_by_an_invoice_and_a_movement_counts_both(
+    year: int, authority_operation: PinnedAuthorityOperation
+) -> None:
     unpaid = received(date(year, 2, 1), linked=())
     invoices = InMemoryInvoiceCatalogueRepository()
     invoices.save(build_invoice_catalogue((unpaid,)))
-    undated = _expense(year, "licencia", Decimal("40.00"), "EUR")
+    undated = _expense(year, "licencia", Decimal("40.00"), "EUR", operation=authority_operation)
 
-    resolution = _resolve_in_spanish((*_reporter_ledger(year), undated), year, invoices)
+    resolution = _resolve_in_spanish((*_reporter_ledger(year, operation=authority_operation), undated), year, invoices)
 
     (box_note,) = [
         d for d in resolution.diagnostics if d.reason == "unresolved_binding" and d.binding_id == _EXPENSES_BINDING

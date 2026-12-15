@@ -19,6 +19,7 @@ from .....application.ledger.action_ports import LedgerActionPorts
 from .....application.ledger.id_resolution import resolve_lineage_transaction
 from .....application.ledger.manual_update import update_manual_transaction
 from .....application.ledger.models import ManualLedgerTransactionCommand
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.transactions.enums import TransactionDirection
 from .....domain.transactions.errors import TransactionIdPrefixError
@@ -54,9 +55,10 @@ def _command(index: int, *, amount: Decimal | None = None) -> ManualLedgerTransa
     )
 
 
-def _seed(repository: TransactionCatalogueRepository) -> list[str]:
+def _seed(repository: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation) -> list[str]:
     rows = tuple(
-        actions_manual.transaction_from_command(_command(index), occurred_at=_occurred()) for index in range(_SEEDED)
+        actions_manual.transaction_from_command(_command(index), occurred_at=_occurred(), operation=operation)
+        for index in range(_SEEDED)
     )
     repository.insert_with_secure_object_writes(rows, ())
     return [row.transaction_id for row in rows]
@@ -83,10 +85,12 @@ def _refuse_whole_ledger_reads(repository: TransactionCatalogueRepository, monke
 
 
 def test_a_superseded_id_resolves_to_the_row_that_replaced_it_without_reading_the_ledger(
-    secure_objects: SecureObjectRepository, monkeypatch: pytest.MonkeyPatch
+    secure_objects: SecureObjectRepository,
+    monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
     transactions, events = repositories(secure_objects)
-    seeded = _seed(transactions)
+    seeded = _seed(transactions, operation=authority_operation)
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID, objects=secure_objects, transaction_repository=transactions, bucket_event_repository=events
     ) as ports:
@@ -102,10 +106,12 @@ def test_a_superseded_id_resolves_to_the_row_that_replaced_it_without_reading_th
 
 
 def test_a_superseded_id_of_a_removed_row_and_an_unknown_id_name_nothing(
-    secure_objects: SecureObjectRepository, monkeypatch: pytest.MonkeyPatch
+    secure_objects: SecureObjectRepository,
+    monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
     transactions, events = repositories(secure_objects)
-    seeded = _seed(transactions)
+    seeded = _seed(transactions, operation=authority_operation)
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID, objects=secure_objects, transaction_repository=transactions, bucket_event_repository=events
     ) as ports:
@@ -121,10 +127,12 @@ def test_a_superseded_id_of_a_removed_row_and_an_unknown_id_name_nothing(
 
 
 def test_a_bucket_without_lineage_rows_has_them_read_from_its_rows_once(
-    secure_objects: SecureObjectRepository, monkeypatch: pytest.MonkeyPatch
+    secure_objects: SecureObjectRepository,
+    monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
     transactions, events = repositories(secure_objects)
-    seeded = _seed(transactions)
+    seeded = _seed(transactions, operation=authority_operation)
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID, objects=secure_objects, transaction_repository=transactions, bucket_event_repository=events
     ) as ports:

@@ -86,9 +86,10 @@ def _command(index: int, *, group: str | None = None) -> ManualLedgerTransaction
     )
 
 
-def _seed(repository: TransactionCatalogueRepository) -> list[str]:
+def _seed(repository: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation) -> list[str]:
     rows = tuple(
-        actions_manual.transaction_from_command(_command(index), occurred_at=_occurred()) for index in range(_SEEDED)
+        actions_manual.transaction_from_command(_command(index), occurred_at=_occurred(), operation=operation)
+        for index in range(_SEEDED)
     )
     repository.insert_with_secure_object_writes(rows, ())
     return [row.transaction_id for row in rows]
@@ -178,7 +179,7 @@ def test_a_listing_kept_by_facets_is_paged_from_keyed_rows_without_reading_the_l
     keep: Callable[[int], bool],
 ) -> None:
     transactions, _ = repositories(secure_objects)
-    seeded = _seed(transactions)
+    seeded = _seed(transactions, operation=authority_operation)
     ports = _read_ports(secure_objects, transactions, authority_operation)
     _refuse_whole_ledger_reads(transactions, monkeypatch)
 
@@ -192,9 +193,11 @@ def test_a_listing_kept_by_facets_is_paged_from_keyed_rows_without_reading_the_l
     assert total == total_descending == len(expected)
 
 
-def test_the_keyed_rows_name_neither_a_fact_nor_its_value(secure_objects: SecureObjectRepository) -> None:
+def test_the_keyed_rows_name_neither_a_fact_nor_its_value(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
     transactions, _ = repositories(secure_objects)
-    _seed(transactions)
+    _seed(transactions, operation=authority_operation)
 
     with secure_objects.engine.begin() as connection:
         keys = [str(key) for (key,) in connection.execute(text("SELECT facet_key FROM ledger_transaction_facet"))]
@@ -211,7 +214,7 @@ def test_a_row_edited_or_removed_changes_the_listings_in_its_own_write(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     transactions, events = repositories(secure_objects)
-    seeded = _seed(transactions)
+    seeded = _seed(transactions, operation=authority_operation)
     # Row 1 is in no group and row 8 is in the group.
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID, objects=secure_objects, transaction_repository=transactions, bucket_event_repository=events
@@ -244,7 +247,7 @@ def test_a_bucket_without_facet_rows_is_refused_until_they_are_read_from_its_row
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     transactions, _ = repositories(secure_objects)
-    seeded = _seed(transactions)
+    seeded = _seed(transactions, operation=authority_operation)
     ports = _read_ports(secure_objects, transactions, authority_operation)
     # A bucket indexed before the facet table existed holds no facet rows at all.
     with secure_objects.engine.begin() as connection:

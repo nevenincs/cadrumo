@@ -22,6 +22,7 @@ from .....application.ledger.actions_lifecycle import archive_manual_transaction
 from .....application.ledger.manual_update import update_manual_transaction
 from .....application.ledger.models import ManualLedgerTransactionCommand
 from .....application.ledger.state_counts import read_ledger_entry_counts
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.transactions.dates import transaction_filing_date
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
@@ -63,9 +64,10 @@ def _command(index: int, classification: BusinessClassification | None = None) -
     )
 
 
-def _seed(repository: TransactionCatalogueRepository) -> list[str]:
+def _seed(repository: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation) -> list[str]:
     rows = tuple(
-        actions_manual.transaction_from_command(_command(index), occurred_at=_occurred()) for index in range(_SEEDED)
+        actions_manual.transaction_from_command(_command(index), occurred_at=_occurred(), operation=operation)
+        for index in range(_SEEDED)
     )
     repository.insert_with_secure_object_writes(rows, ())
     return [row.transaction_id for row in rows]
@@ -82,10 +84,10 @@ def _assert_tally_is_the_decoded_count(repository: TransactionCatalogueRepositor
 
 
 def test_the_tally_counts_what_the_decoded_rows_count_through_every_kind_of_change(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     transactions, events = repositories(secure_objects)
-    seeded = _seed(transactions)
+    seeded = _seed(transactions, operation=authority_operation)
     _assert_tally_is_the_decoded_count(transactions)
 
     with ledger_ports_for_test(
@@ -115,9 +117,11 @@ def test_the_tally_counts_what_the_decoded_rows_count_through_every_kind_of_chan
     assert tallied_count(whole, lifecycle_state=TransactionLifecycleState.STASHED) == 1
 
 
-def test_the_tally_rows_hold_only_state_tokens_and_dates(secure_objects: SecureObjectRepository) -> None:
+def test_the_tally_rows_hold_only_state_tokens_and_dates(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
     transactions, _ = repositories(secure_objects)
-    _seed(transactions)
+    _seed(transactions, operation=authority_operation)
     with secure_objects.engine.begin() as connection:
         columns = [row[1] for row in connection.execute(text("PRAGMA table_info(ledger_transaction_tally)"))]
         values = {
@@ -153,10 +157,10 @@ def test_the_tally_rows_hold_only_state_tokens_and_dates(secure_objects: SecureO
 
 
 def test_a_store_without_the_tally_answers_nothing_until_its_upgrade_reads_every_row_in(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     transactions, _ = repositories(secure_objects)
-    _seed(transactions)
+    _seed(transactions, operation=authority_operation)
     # A store built before the tally table existed holds no tally rows at all.
     with secure_objects.engine.begin() as connection:
         connection.execute(text("DELETE FROM ledger_transaction_tally"))
@@ -172,18 +176,22 @@ def test_a_store_without_the_tally_answers_nothing_until_its_upgrade_reads_every
     _assert_tally_is_the_decoded_count(transactions)
 
 
-def test_a_tally_missing_a_row_is_not_served_as_a_count(secure_objects: SecureObjectRepository) -> None:
+def test_a_tally_missing_a_row_is_not_served_as_a_count(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
     transactions, _ = repositories(secure_objects)
-    seeded = _seed(transactions)
+    seeded = _seed(transactions, operation=authority_operation)
     with secure_objects.engine.begin() as connection:
         connection.execute(text("DELETE FROM ledger_transaction_tally WHERE transaction_id = :row"), {"row": seeded[0]})
 
     assert transactions.state_tally() is None
 
 
-def test_home_entry_counts_come_from_the_tally(secure_objects: SecureObjectRepository) -> None:
+def test_home_entry_counts_come_from_the_tally(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
     transactions, _ = repositories(secure_objects)
-    _seed(transactions)
+    _seed(transactions, operation=authority_operation)
     decoded = tally_transaction_states(transactions.load())
 
     counts = read_ledger_entry_counts(transactions)
@@ -196,7 +204,7 @@ def test_home_entry_counts_come_from_the_tally(secure_objects: SecureObjectRepos
     assert counts.to_classify > 0
 
 
-def _seed_three_years(repository: TransactionCatalogueRepository) -> None:
+def _seed_three_years(repository: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation) -> None:
     """Seed active rows in the horizon year and the one before, and only archived rows in the year before that."""
     rows = []
     for back, count in ((0, 12), (1, 9), (2, 5)):
@@ -204,7 +212,7 @@ def _seed_three_years(repository: TransactionCatalogueRepository) -> None:
             command = _command(100 * (back + 1) + index).model_copy(
                 update={"booked_date": date(_year() - back, 1 + index % 12, 1 + index)}
             )
-            row = actions_manual.transaction_from_command(command, occurred_at=_occurred())
+            row = actions_manual.transaction_from_command(command, occurred_at=_occurred(), operation=operation)
             if back == 2:
                 row = row.model_copy(update={"lifecycle_state": TransactionLifecycleState.ARCHIVED})
             rows.append(row)
@@ -212,10 +220,10 @@ def _seed_three_years(repository: TransactionCatalogueRepository) -> None:
 
 
 def test_the_whole_ledger_tally_and_its_active_years_equal_the_decoded_rows(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     transactions, _ = repositories(secure_objects)
-    _seed_three_years(transactions)
+    _seed_three_years(transactions, operation=authority_operation)
     decoded = transactions.load()
 
     assert transactions.state_tally() == tally_transaction_states(decoded)
@@ -233,9 +241,11 @@ def test_the_whole_ledger_tally_and_its_active_years_equal_the_decoded_rows(
     assert transactions.tallied_filing_years(TransactionLifecycleState.ARCHIVED) == (_year() - 2,)
 
 
-def test_the_active_years_are_not_served_from_a_tally_missing_a_row(secure_objects: SecureObjectRepository) -> None:
+def test_the_active_years_are_not_served_from_a_tally_missing_a_row(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
     transactions, _ = repositories(secure_objects)
-    seeded = _seed(transactions)
+    seeded = _seed(transactions, operation=authority_operation)
     with secure_objects.engine.begin() as connection:
         connection.execute(text("DELETE FROM ledger_transaction_tally WHERE transaction_id = :row"), {"row": seeded[0]})
 
@@ -243,11 +253,11 @@ def test_the_active_years_are_not_served_from_a_tally_missing_a_row(secure_objec
 
 
 def test_whole_ledger_tally_reads_scan_the_table_and_a_month_reads_by_date(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     """Whole-ledger reads must not go row by row through the date index; a month's read still narrows by date."""
     transactions, _ = repositories(secure_objects)
-    _seed_three_years(transactions)
+    _seed_three_years(transactions, operation=authority_operation)
     executed: list[tuple[str, tuple[object, ...]]] = []
 
     def record(_conn: object, _cursor: object, statement: str, parameters: Sequence[object], *_rest: object) -> None:

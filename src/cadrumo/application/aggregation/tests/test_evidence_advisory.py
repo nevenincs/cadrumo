@@ -30,6 +30,7 @@ from pathlib import Path
 
 import pytest
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.iva.schema import IvaCategory
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
@@ -49,12 +50,12 @@ _DEFAULT_IVA_CATEGORY = IvaCategory("domestic_general")
 
 
 def _observations(
-    rows: list[Transaction],
-    *,
-    revision_claims_ledger_iva: bool = True,
+    rows: list[Transaction], *, revision_claims_ledger_iva: bool = True, operation: PinnedAuthorityOperation
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Inspect ``rows`` as the sources of a revision that claims IVA unless told otherwise."""
-    return missing_evidence_advisory_observations(rows, revision_claims_ledger_iva=revision_claims_ledger_iva)
+    return missing_evidence_advisory_observations(
+        rows, revision_claims_ledger_iva=revision_claims_ledger_iva, operation=operation
+    )
 
 
 def _raw(provider_id: str, *, amount: Decimal) -> RawTransaction:
@@ -117,9 +118,9 @@ def _tx(
 
 
 # --- Fires on positive significant rows with no evidence ----------------------------
-def test_advisory_fires_on_outgoing_business_expense_without_evidence() -> None:
+def test_advisory_fires_on_outgoing_business_expense_without_evidence(operation: PinnedAuthorityOperation) -> None:
     tx = _tx("expense-no-evidence", direction=TransactionDirection.OUTGOING)
-    diagnostics = _observations([tx])
+    diagnostics = _observations([tx], operation=operation)
     assert len(diagnostics) == 1
     diagnostic = diagnostics[0]
     assert diagnostic.reason == "missing_transaction_evidence"
@@ -127,19 +128,21 @@ def test_advisory_fires_on_outgoing_business_expense_without_evidence() -> None:
     assert diagnostic.binding_id == tx.transaction_id
 
 
-def test_advisory_fires_on_incoming_cuota_bearing_income_without_evidence() -> None:
+def test_advisory_fires_on_incoming_cuota_bearing_income_without_evidence(operation: PinnedAuthorityOperation) -> None:
     tx = _tx(
         "income-no-evidence",
         direction=TransactionDirection.INCOMING,
         iva_category=IvaCategory("domestic_general"),
     )
-    diagnostics = _observations([tx])
+    diagnostics = _observations([tx], operation=operation)
     assert len(diagnostics) == 1
     assert diagnostics[0].binding_id == tx.transaction_id
     assert diagnostics[0].source_kind == MISSING_OUTPUT_IVA_EVIDENCE_SOURCE_KIND
 
 
-def test_deductible_row_still_fires_when_only_a_generic_attachment_is_present() -> None:
+def test_deductible_row_still_fires_when_only_a_generic_attachment_is_present(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A bare attachment does not establish the right to deduct, so the gap stands.
 
     This assertion is inverted from what it was. The predicate previously treated
@@ -149,13 +152,13 @@ def test_deductible_row_still_fires_when_only_a_generic_attachment_is_present() 
     statement, a delivery note, a photograph -- is not among them.
     """
     tx = _tx("expense-with-attachment", attachment_ids=("a" * 64,))
-    diagnostics = _observations([tx])
+    diagnostics = _observations([tx], operation=operation)
     assert len(diagnostics) == 1
     assert diagnostics[0].source_kind == MISSING_DEDUCTIBLE_IVA_EVIDENCE_SOURCE_KIND
     assert diagnostics[0].binding_id == tx.transaction_id
 
 
-def test_output_row_stays_silent_when_only_a_generic_attachment_is_present() -> None:
+def test_output_row_stays_silent_when_only_a_generic_attachment_is_present(operation: PinnedAuthorityOperation) -> None:
     """The output side keeps the looser test, and that asymmetry is deliberate.
 
     Art. 97 governs the right to deduct and says nothing about evidencing output
@@ -167,15 +170,15 @@ def test_output_row_stays_silent_when_only_a_generic_attachment_is_present() -> 
         direction=TransactionDirection.INCOMING,
         attachment_ids=("a" * 64,),
     )
-    assert _observations([tx]) == ()
+    assert _observations([tx], operation=operation) == ()
 
 
-def test_advisory_silent_when_purchase_invoice_present() -> None:
+def test_advisory_silent_when_purchase_invoice_present(operation: PinnedAuthorityOperation) -> None:
     tx = _tx("expense-with-invoice", purchase_invoice_evidence_id="pinv-001")
-    assert _observations([tx]) == ()
+    assert _observations([tx], operation=operation) == ()
 
 
-def test_advisory_silent_when_a_validated_invoice_is_linked() -> None:
+def test_advisory_silent_when_a_validated_invoice_is_linked(operation: PinnedAuthorityOperation) -> None:
     """A row linked to a reconciliation-catalogue ``Invoice`` also silences the gap.
 
     ``ledger link`` refuses to stamp ``invoice_id`` unless it resolves to a
@@ -188,10 +191,12 @@ def test_advisory_silent_when_a_validated_invoice_is_linked() -> None:
     ``invoice_id`` being unset.
     """
     tx = _tx("expense-with-linked-invoice", invoice_id="inv-001")
-    assert _observations([tx]) == ()
+    assert _observations([tx], operation=operation) == ()
 
 
-def test_advisory_still_fires_when_neither_invoice_id_nor_evidence_id_is_set() -> None:
+def test_advisory_still_fires_when_neither_invoice_id_nor_evidence_id_is_set(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The widening above must not have narrowed the base case.
 
     Explicit companion to
@@ -202,20 +207,20 @@ def test_advisory_still_fires_when_neither_invoice_id_nor_evidence_id_is_set() -
     row) would pass every OTHER test in this module but fail this one.
     """
     tx = _tx("expense-with-nothing", purchase_invoice_evidence_id=None, invoice_id=None)
-    diagnostics = _observations([tx])
+    diagnostics = _observations([tx], operation=operation)
     assert len(diagnostics) == 1
     assert diagnostics[0].source_kind == MISSING_DEDUCTIBLE_IVA_EVIDENCE_SOURCE_KIND
     assert diagnostics[0].binding_id == tx.transaction_id
 
 
 # --- False-positive guards ----------------------------------------------------------
-def test_advisory_silent_on_exempt_iva_category() -> None:
+def test_advisory_silent_on_exempt_iva_category(operation: PinnedAuthorityOperation) -> None:
     """A cuota-less (exempt) OUTGOING row with no evidence does not fire."""
     tx = _tx("exempt-expense", iva_category=IvaCategory("domestic_exempt"))
-    assert _observations([tx]) == ()
+    assert _observations([tx], operation=operation) == ()
 
 
-def test_advisory_silent_on_personal_non_business_row() -> None:
+def test_advisory_silent_on_personal_non_business_row(operation: PinnedAuthorityOperation) -> None:
     """A PERSONAL OUTGOING row with no evidence does not fire."""
     tx = _tx(
         "personal-expense",
@@ -224,10 +229,10 @@ def test_advisory_silent_on_personal_non_business_row() -> None:
         iva_rate=None,
         iva_amount=None,
     )
-    assert _observations([tx]) == ()
+    assert _observations([tx], operation=operation) == ()
 
 
-def test_advisory_silent_on_zero_amount_row() -> None:
+def test_advisory_silent_on_zero_amount_row(operation: PinnedAuthorityOperation) -> None:
     """A zero-amount row with no evidence does not fire."""
     tx = _tx(
         "zero-amount",
@@ -235,24 +240,26 @@ def test_advisory_silent_on_zero_amount_row() -> None:
         taxable_base=Decimal("0.00"),
         iva_amount=Decimal("0.00"),
     )
-    assert _observations([tx]) == ()
+    assert _observations([tx], operation=operation) == ()
 
 
-def test_advisory_silent_on_non_active_row() -> None:
+def test_advisory_silent_on_non_active_row(operation: PinnedAuthorityOperation) -> None:
     """An ARCHIVED row with no evidence does not fire."""
     tx = _tx("archived-expense", lifecycle_state=TransactionLifecycleState.ARCHIVED)
-    assert _observations([tx]) == ()
+    assert _observations([tx], operation=operation) == ()
 
 
-def test_advisory_fires_on_outgoing_with_positive_iva_and_no_explicit_category() -> None:
+def test_advisory_fires_on_outgoing_with_positive_iva_and_no_explicit_category(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A domestic-rate row with no explicit IVA category still feeds M303."""
     tx = _tx("unclassified-expense", iva_category=None)
-    diagnostics = _observations([tx])
+    diagnostics = _observations([tx], operation=operation)
     assert len(diagnostics) == 1
     assert diagnostics[0].source_kind == MISSING_DEDUCTIBLE_IVA_EVIDENCE_SOURCE_KIND
 
 
-def test_deductible_row_whose_cuota_was_never_captured_fires() -> None:
+def test_deductible_row_whose_cuota_was_never_captured_fires(operation: PinnedAuthorityOperation) -> None:
     """On a revision that claims IVA, an uncaptured deductible cuota is a gap, not a pass.
 
     This assertion is inverted from what it was. Verify used to stay silent on
@@ -268,14 +275,14 @@ def test_deductible_row_whose_cuota_was_never_captured_fires() -> None:
         iva_rate=None,
         iva_amount=None,
     )
-    diagnostics = _observations([tx])
+    diagnostics = _observations([tx], operation=operation)
     assert len(diagnostics) == 1
     assert diagnostics[0].source_kind == MISSING_DEDUCTIBLE_IVA_EVIDENCE_SOURCE_KIND
     assert diagnostics[0].binding_id == tx.transaction_id
     assert "records no IVA quota" in diagnostics[0].message
 
 
-def test_uncaptured_cuota_on_a_revision_without_an_iva_claim_stays_silent() -> None:
+def test_uncaptured_cuota_on_a_revision_without_an_iva_claim_stays_silent(operation: PinnedAuthorityOperation) -> None:
     """An IRPF return claims no IVA, so a base-only expense there is no IVA gap."""
     tx = _tx(
         "irpf-base-only-expense",
@@ -284,17 +291,19 @@ def test_uncaptured_cuota_on_a_revision_without_an_iva_claim_stays_silent() -> N
         iva_rate=None,
         iva_amount=None,
     )
-    assert _observations([tx], revision_claims_ledger_iva=False) == ()
+    assert _observations([tx], revision_claims_ledger_iva=False, operation=operation) == ()
 
 
-def test_positive_cuota_without_evidence_stays_silent_without_an_iva_claim() -> None:
+def test_positive_cuota_without_evidence_stays_silent_without_an_iva_claim(operation: PinnedAuthorityOperation) -> None:
     """An IRPF return claims no IVA at any amount, so a stated cuota is no IVA gap there."""
     tx = _tx("irpf-positive-cuota")
-    assert _observations([tx], revision_claims_ledger_iva=False) == ()
-    assert [d.source_kind for d in _observations([tx])] == [MISSING_DEDUCTIBLE_IVA_EVIDENCE_SOURCE_KIND]
+    assert _observations([tx], revision_claims_ledger_iva=False, operation=operation) == ()
+    assert [d.source_kind for d in _observations([tx], operation=operation)] == [
+        MISSING_DEDUCTIBLE_IVA_EVIDENCE_SOURCE_KIND
+    ]
 
 
-def test_deductible_row_with_an_explicit_zero_cuota_stays_silent() -> None:
+def test_deductible_row_with_an_explicit_zero_cuota_stays_silent(operation: PinnedAuthorityOperation) -> None:
     """A proven zero deducts nothing, so it needs no documento justificativo."""
     tx = _tx(
         "zero-iva-quota",
@@ -302,10 +311,10 @@ def test_deductible_row_with_an_explicit_zero_cuota_stays_silent() -> None:
         iva_rate=Decimal("0.00"),
         iva_amount=Decimal("0.00"),
     )
-    assert _observations([tx]) == ()
+    assert _observations([tx], operation=operation) == ()
 
 
-def test_output_row_without_a_captured_cuota_stays_silent() -> None:
+def test_output_row_without_a_captured_cuota_stays_silent(operation: PinnedAuthorityOperation) -> None:
     """The absent-cuota rule is the deductible side's; a sale without one is a sale."""
     tx = _tx(
         "income-no-iva-quota",
@@ -314,26 +323,26 @@ def test_output_row_without_a_captured_cuota_stays_silent() -> None:
         iva_rate=None,
         iva_amount=None,
     )
-    assert _observations([tx]) == ()
+    assert _observations([tx], operation=operation) == ()
 
 
-def test_advisory_silent_on_incoming_exempt_category() -> None:
+def test_advisory_silent_on_incoming_exempt_category(operation: PinnedAuthorityOperation) -> None:
     """An exempt INCOMING row (e.g. intra-community supply) does not fire."""
     tx = _tx(
         "exempt-income",
         direction=TransactionDirection.INCOMING,
         iva_category=IvaCategory("intra_community_supply"),
     )
-    assert _observations([tx]) == ()
+    assert _observations([tx], operation=operation) == ()
 
 
-def test_advisory_silent_on_internal_transfer() -> None:
+def test_advisory_silent_on_internal_transfer(operation: PinnedAuthorityOperation) -> None:
     """An internal transfer is never tax-relevant and never fires."""
     tx = _tx("internal", direction=TransactionDirection.INTERNAL_TRANSFER)
-    assert _observations([tx]) == ()
+    assert _observations([tx], operation=operation) == ()
 
 
-def test_advisory_fires_once_per_significant_row_in_a_mixed_batch() -> None:
+def test_advisory_fires_once_per_significant_row_in_a_mixed_batch(operation: PinnedAuthorityOperation) -> None:
     """Only the significant evidence-short rows in a mixed batch fire.
 
     The deductible row carrying only a generic attachment is among them: an
@@ -355,7 +364,7 @@ def test_advisory_fires_once_per_significant_row_in_a_mixed_batch() -> None:
         ),
         _tx("exempt", iva_category=IvaCategory("domestic_exempt")),
     ]
-    diagnostics = _observations(rows)
+    diagnostics = _observations(rows, operation=operation)
     fired_ids = {diagnostic.binding_id for diagnostic in diagnostics}
     assert fired_ids == {
         rows[0].transaction_id,

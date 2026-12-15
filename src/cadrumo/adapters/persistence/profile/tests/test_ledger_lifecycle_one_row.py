@@ -51,7 +51,7 @@ def _occurred() -> datetime:
     return datetime(_anchor_year(), 5, 1, 8, 0, tzinfo=UTC)
 
 
-def _seed(repository: TransactionCatalogueRepository) -> list[str]:
+def _seed(repository: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation) -> list[str]:
     rows = tuple(
         actions_manual.transaction_from_command(
             ManualLedgerTransactionCommand(
@@ -63,6 +63,7 @@ def _seed(repository: TransactionCatalogueRepository) -> list[str]:
                 idempotency_key=f"seed-{index}",
             ),
             occurred_at=_occurred(),
+            operation=operation,
         )
         for index in range(_SEEDED)
     )
@@ -82,7 +83,7 @@ def test_each_transition_writes_its_own_row_and_reads_no_other(
     secure_objects: SecureObjectRepository, monkeypatch: pytest.MonkeyPatch, *, operation: PinnedAuthorityOperation
 ) -> None:
     transactions, events = repositories(secure_objects)
-    seeded = _seed(transactions)
+    seeded = _seed(transactions, operation=operation)
     others = transactions.load_by_ids(seeded[4:]).transactions
     work_units = WorkUnitCatalogueRepository(objects=secure_objects)
     calculations = CalculationRevisionCatalogueRepository(objects=secure_objects)

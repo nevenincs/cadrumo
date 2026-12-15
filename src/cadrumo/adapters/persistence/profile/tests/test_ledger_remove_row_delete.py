@@ -48,7 +48,9 @@ def _occurred() -> datetime:
     return datetime(_anchor_year(), 5, 1, 8, 0, tzinfo=UTC)
 
 
-def _seed(repository: TransactionCatalogueRepository) -> tuple[Transaction, ...]:
+def _seed(
+    repository: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation
+) -> tuple[Transaction, ...]:
     rows = tuple(
         actions_manual.transaction_from_command(
             ManualLedgerTransactionCommand(
@@ -60,6 +62,7 @@ def _seed(repository: TransactionCatalogueRepository) -> tuple[Transaction, ...]
                 idempotency_key=f"seed-{index}",
             ),
             occurred_at=_occurred(),
+            operation=operation,
         )
         for index in range(_SEEDED)
     )
@@ -105,7 +108,7 @@ def test_a_removal_deletes_its_row_index_entry_and_records_its_event_without_rea
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     transactions, events = repositories(secure_objects)
-    rows = _seed(transactions)
+    rows = _seed(transactions, operation=authority_operation)
     target = rows[17]
     _refuse_whole_ledger_reads(transactions, monkeypatch)
 
@@ -133,7 +136,7 @@ def test_a_removed_or_unknown_transaction_is_not_found_and_nothing_is_written(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     transactions, events = repositories(secure_objects)
-    rows = _seed(transactions)
+    rows = _seed(transactions, operation=authority_operation)
     _remove(secure_objects, transactions, events, rows[3].transaction_id, operation=authority_operation)
     revision = transactions.load_revision()
     events_before = set(events.load().events)
@@ -150,10 +153,12 @@ def test_a_removed_or_unknown_transaction_is_not_found_and_nothing_is_written(
 
 
 def test_a_prefix_shared_by_two_stored_transactions_is_refused_naming_both(
-    secure_objects: SecureObjectRepository, monkeypatch: pytest.MonkeyPatch
+    secure_objects: SecureObjectRepository,
+    monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
     transactions, _events = repositories(secure_objects)
-    rows = _seed(transactions)
+    rows = _seed(transactions, operation=authority_operation)
     by_first_character: dict[str, list[str]] = {}
     for row in rows:
         by_first_character.setdefault(row.transaction_id[0], []).append(row.transaction_id)
@@ -170,10 +175,10 @@ def test_a_prefix_shared_by_two_stored_transactions_is_refused_naming_both(
 
 
 def test_a_row_changed_since_it_was_opened_refuses_the_removal_and_keeps_the_row(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     transactions, events = repositories(secure_objects)
-    rows = _seed(transactions)
+    rows = _seed(transactions, operation=authority_operation)
     opened = rows[5]
     changed = opened.model_copy(update={"notes": "changed by another writer"})
     transactions.replace_if_current_with_secure_object_writes(opened, changed, ())
