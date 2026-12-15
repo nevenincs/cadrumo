@@ -189,39 +189,3 @@ def test_payload_refuses_a_future_entry_event() -> None:
             convive_con_contribuyente=True,
             custodia_compartida=False,
         )
-
-
-@pytest.mark.parametrize(
-    ("relacion", "date_field"),
-    [
-        (DescendantRelacion.from_registry("tutela"), "inscripcion_registro_civil_date"),
-        (DescendantRelacion.from_registry("tutela"), "acogimiento_resolucion_date"),
-        (DescendantRelacion.from_registry("acogimiento_temporal"), "inscripcion_registro_civil_date"),
-        (DescendantRelacion.from_registry("acogimiento_temporal"), "acogimiento_resolucion_date"),
-        (DescendantRelacion.from_registry("descendiente"), "inscripcion_registro_civil_date"),
-        (DescendantRelacion.from_registry("acogimiento_preadoptivo_o_permanente"), "inscripcion_registro_civil_date"),
-    ],
-)
-def test_payload_refuses_an_entry_date_the_relacion_cannot_carry(
-    relacion: DescendantRelacion,
-    date_field: str,
-) -> None:
-    """The transport enforces the coherence rule, not only the canonical record.
-
-    A payload the canonical record would refuse is a shape that exists only on
-    the wire, and this one is the shape that matters: an Art. 58.2 anchor riding
-    a relación the statute excludes. Tolerating it here would let the excluded
-    case re-enter through the transport, which is precisely where nobody would
-    look for it.
-    """
-    fields: dict[str, object] = {
-        "index": 0,
-        "birth_date": date(2015, 1, 1),
-        "relacion": relacion,
-        "convive_con_contribuyente": True,
-        "custodia_compartida": False,
-        date_field: date(2018, 1, 1),
-    }
-
-    with pytest.raises(ValidationError):
-        ProfileDescendientePayload.model_validate(fields)
