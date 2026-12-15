@@ -182,20 +182,6 @@ export function railItems({
           } satisfies RailItem,
         ]
       : []),
-    ...(host.aeatSync
-      ? [
-          {
-            id: "aeat-sync",
-            icon: "sync",
-            label: t("desktop.aeat_sync.title"),
-            pressed: aeatSyncOn && firstPaneShown,
-            onClick: () => {
-              setPage("aeat-sync");
-              setLayout((current) => ({ ...current, maximized: null }));
-            },
-          } satisfies RailItem,
-        ]
-      : []),
     ...(host.ledger
       ? [
           {
@@ -251,8 +237,8 @@ export function railItems({
         ]
       : []),
     // Shortcuts, between the window's own toggles and the bottom panel's:
-    // the profile's views where the host offers them, then the ways out of
-    // the window.
+    // the profile's views where the host offers them (the calendar and the
+    // AEAT sync open Home on their tab), then the ways out of the window.
     ...(views
       ? [
           {
@@ -264,6 +250,21 @@ export function railItems({
             divided: true,
             onClick: () => runAction("view.calendar"),
           } satisfies RailItem,
+          // The AEAT sync is a tab of Home: its button opens Home there.
+          ...(host.aeatSync
+            ? [
+                {
+                  id: "aeat-sync",
+                  icon: "sync",
+                  label: t("desktop.aeat_sync.title"),
+                  pressed: aeatSyncOn && firstPaneShown,
+                  onClick: () => {
+                    setPage("aeat-sync");
+                    setLayout((current) => ({ ...current, maximized: null }));
+                  },
+                } satisfies RailItem,
+              ]
+            : []),
           {
             id: "messages",
             icon: "mail",

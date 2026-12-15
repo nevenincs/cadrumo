@@ -617,7 +617,6 @@ export function App({ host }: { host: Host }) {
       ledgerPage={navigation.ledgerPage}
       browserPage={navigation.browserPage}
       profilePage={navigation.profilePage}
-      aeatSyncPage={navigation.aeatSyncPage}
       homePage={navigation.homePage}
       withholdingPage={navigation.withholdingPage}
       referencePage={navigation.referencePage}

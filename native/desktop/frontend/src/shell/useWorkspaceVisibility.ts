@@ -1,9 +1,25 @@
 import { useMemo } from "react";
 import { dockGeometry, type DockLayout, type DockPane } from "./docking";
 import type { Host } from "./host";
-import type { Layout, Maximized } from "./layout";
+import {
+  homeTabShown,
+  type HomeTab,
+  type Layout,
+  type Maximized,
+} from "./layout";
 
 type Area = Exclude<Maximized, null>;
+
+/** Home's tabs the host can draw, in their order. */
+export function homeTabsOffered(
+  host: Pick<Host, "views" | "modelo" | "aeatSync">,
+): HomeTab[] {
+  return [
+    ...(host.views !== undefined ? (["calendar"] as const) : []),
+    ...(host.modelo !== undefined ? (["past-filings"] as const) : []),
+    ...(host.aeatSync !== undefined ? (["aeat-sync"] as const) : []),
+  ];
+}
 
 /** Which areas of the workspace are offered, expanded and on screen, and the
  * room the dock gives each, from the layout and the window's width. */
@@ -42,27 +58,28 @@ export function useWorkspaceVisibility({
   // shown. The first pane holds the documentation or a view of the profile,
   // and is on screen while either is asked for.
   const profileOn = host.userProfile !== undefined && page === "profile";
-  const homeOn = views !== undefined && page === "home";
-  const calendarOn = views !== undefined && page === "calendar";
+  // Home holds the calendar, the past filings and the AEAT sync as tabs; a
+  // tab is on while Home shows it.
+  const homeTab = homeTabShown(layout, homeTabsOffered(host));
+  const homeOn = views !== undefined && homeTab !== null;
+  const calendarOn = homeOn && homeTab === "calendar";
   const ledgerOn = host.ledger !== undefined && page === "ledger";
   const withholdingOn = host.ledger !== undefined && page === "withholding";
   const referenceOn = views !== undefined && page === "reference";
   const operationsOn = views !== undefined && page === "operations";
   const declarationsOn = host.modelo !== undefined && page === "declarations";
   const browserOn = host.sedeView !== undefined && page === "browser";
-  const aeatSyncOn = host.aeatSync !== undefined && page === "aeat-sync";
+  const aeatSyncOn = homeOn && homeTab === "aeat-sync";
   // A page of the window holds the first pane, in place of the documentation.
   const pageOn =
     homeOn ||
-    calendarOn ||
     profileOn ||
     ledgerOn ||
     withholdingOn ||
     referenceOn ||
     operationsOn ||
     declarationsOn ||
-    browserOn ||
-    aeatSyncOn;
+    browserOn;
   const besideRail = Math.max(0, viewportWidth - railWidth);
   const mainMin = Math.max(splitMinA, ledgerOn ? (ledgerFloor ?? 0) : 0);
   const agentFits = besideRail >= agentMin + mainMin;
@@ -171,6 +188,7 @@ export function useWorkspaceVisibility({
   return {
     profileOn,
     homeOn,
+    homeTab,
     calendarOn,
     ledgerOn,
     withholdingOn,

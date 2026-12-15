@@ -32,6 +32,10 @@ export type SidePaneSpec = {
   /** Until the person chooses, the pane starts shown: always (true), never
    * (false), or from this page width in rem. */
   opens: boolean | number;
+  /** False where what the page shows now has nothing for the pane: it is
+   * not drawn and its toggle stays in place, unavailable, so the header
+   * does not move. */
+  offered?: boolean;
 };
 
 type OpenPane = {
@@ -68,7 +72,8 @@ function usePane(
     typeof spec.opens === "boolean"
       ? spec.opens
       : room === null || room >= spec.opens * rem;
-  return { spec, control, open: control.preference.open ?? opens, id };
+  const open = (control.preference.open ?? opens) && spec.offered !== false;
+  return { spec, control, open, id };
 }
 
 /**
@@ -144,6 +149,7 @@ export function SidePaneToggles({
           label={start.spec.label}
           size="sm"
           aria-pressed={start.open}
+          disabled={start.spec.offered === false}
           aria-controls={start.open ? start.id : undefined}
           data-pane-toggle="side"
           onClick={() => start.control.setOpen(!start.open)}
