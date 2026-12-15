@@ -55,6 +55,7 @@ from ...domain.buckets.event_repository import bucket_event_history_write
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.bindings import CasillaObservation
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.schema import RegistrySnapshot
 from ...domain.calculations.registry.schema_references import RegistrySnapshotRef
@@ -421,9 +422,7 @@ def _prepare_amendment_identity(
         m303_rectificativa_motive=m303_rectificativa_motive,
     )
     amendment_detail_rows = require_amendment_detail_rows(
-        modelo=str(work_unit.modelo),
-        filing_year=work_unit.filing_year,
-        supplied=detail_rows,
+        modelo=str(work_unit.modelo), filing_year=work_unit.filing_year, supplied=detail_rows, authority=operation
     )
     if (
         all(source_revision.casilla_values.get(key) == value for key, value in overrides.items())
@@ -785,10 +784,7 @@ def _amendment_result_disposition(
 
 
 def require_amendment_detail_rows(
-    *,
-    modelo: str,
-    filing_year: int,
-    supplied: Sequence[ModeloDetailRow] | None,
+    *, modelo: str, filing_year: int, supplied: Sequence[ModeloDetailRow] | None, authority: GovernedFactSource
 ) -> tuple[ModeloDetailRow, ...]:
     """Return the rows an amendment declares, refusing to guess them.
 
@@ -801,7 +797,7 @@ def require_amendment_detail_rows(
     Every other modelo has no detail rows to declare, so ``None`` there is
     simply their normal shape and yields the empty tuple.
     """
-    if modelo not in detail_row_declaration_modelos(effective_date=date(filing_year, 12, 31)):
+    if modelo not in detail_row_declaration_modelos(effective_date=date(filing_year, 12, 31), authority=authority):
         return tuple(supplied or ())
     if supplied is None:
         raise AmendmentDetailRowsRequiredError(

@@ -415,7 +415,7 @@ def is_iva_cash_accounting_supplier_regime(
     treatment: IvaCashAccountingTreatment,
     on_date: date,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether a treatment is the registry-declared supplier token.
 

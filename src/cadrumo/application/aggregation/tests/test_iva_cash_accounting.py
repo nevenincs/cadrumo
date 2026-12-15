@@ -11,6 +11,7 @@ import pytest
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.ledger_iva_bindings import resolve_ledger_iva_aggregation_binding_values
 from ....domain.iva.schema import (
     IvaCashAccountingPaymentEvidence,
@@ -136,7 +137,9 @@ def test_cash_accounting_purchase_reports_acquisition_information_without_admitt
     assert q2_values["modelo-303-iva-soportado-interiores-cuota"] == Decimal("63.00")
 
 
-def test_supplier_regime_arrival_spans_operation_and_partial_settlements_without_duplicate_evidence() -> None:
+def test_supplier_regime_arrival_spans_operation_and_partial_settlements_without_duplicate_evidence(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The SI fact is period evidence, whereas cash boxes and money use separate roles.
 
     One received cash-accounting operation deliberately has two same-quarter
@@ -203,7 +206,7 @@ def test_supplier_regime_arrival_spans_operation_and_partial_settlements_without
         == q1.observations
     )
 
-    q1_arrival = resolve_m303_supplier_regime_arrival(period=_Q1_2026, iva_aggregation=q1)
+    q1_arrival = resolve_m303_supplier_regime_arrival(period=_Q1_2026, iva_aggregation=q1, authority=operation)
     assert q1_arrival.recipient_of_cash_accounting_operations is True
     assert q1_arrival.source_ledger_ids == (cash_purchase.transaction_id,)
 
@@ -213,12 +216,14 @@ def test_supplier_regime_arrival_spans_operation_and_partial_settlements_without
     assert q2.observations[0].observation_role is IvaLedgerObservationRole.SETTLEMENT
     assert q2.observations[0].cash_accounting_treatment == IvaCashAccountingTreatment("supplier_regime")
     assert q2.observations[0].base_amount == Decimal("150.00")
-    assert resolve_m303_supplier_regime_arrival(period=_Q2_2026, iva_aggregation=q2).source_ledger_ids == (
-        cash_purchase.transaction_id,
-    )
+    assert resolve_m303_supplier_regime_arrival(
+        period=_Q2_2026, iva_aggregation=q2, authority=operation
+    ).source_ledger_ids == (cash_purchase.transaction_id,)
 
 
-def test_supplier_regime_arrival_covers_the_statutory_fallback_and_leaves_empty_periods_blank() -> None:
+def test_supplier_regime_arrival_covers_the_statutory_fallback_and_leaves_empty_periods_blank(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A partial payment leaves a lawful fallback settlement; unrelated periods create no SI artifact."""
     partially_unpaid_purchase = cash_accounting_transaction(
         "supplier-regime-fallback",
@@ -239,14 +244,14 @@ def test_supplier_regime_arrival_covers_the_statutory_fallback_and_leaves_empty_
 
     q1 = _aggregation(partially_unpaid_purchase, period=_Q1_2026)
     assert q1.issues == ()
-    assert resolve_m303_supplier_regime_arrival(period=_Q1_2026, iva_aggregation=q1).source_ledger_ids == (
-        partially_unpaid_purchase.transaction_id,
-    )
+    assert resolve_m303_supplier_regime_arrival(
+        period=_Q1_2026, iva_aggregation=q1, authority=operation
+    ).source_ledger_ids == (partially_unpaid_purchase.transaction_id,)
 
     empty_q3 = _aggregation(partially_unpaid_purchase, period=_Q3_2026)
     assert empty_q3.observations == ()
     assert tuple(issue.reason.value for issue in empty_q3.issues) == ("outside_period",)
-    empty_arrival = resolve_m303_supplier_regime_arrival(period=_Q3_2026, iva_aggregation=empty_q3)
+    empty_arrival = resolve_m303_supplier_regime_arrival(period=_Q3_2026, iva_aggregation=empty_q3, authority=operation)
     assert empty_arrival.recipient_of_cash_accounting_operations is False
     assert empty_arrival.source_ledger_ids == ()
 
@@ -256,12 +261,14 @@ def test_supplier_regime_arrival_covers_the_statutory_fallback_and_leaves_empty_
     assert fallback.observations[0].transaction_date == date(2027, 12, 31)
     assert fallback.observations[0].observation_role is IvaLedgerObservationRole.SETTLEMENT
     assert fallback.observations[0].base_amount == Decimal("200.00")
-    assert resolve_m303_supplier_regime_arrival(period=_Q4_2027, iva_aggregation=fallback).source_ledger_ids == (
-        partially_unpaid_purchase.transaction_id,
-    )
+    assert resolve_m303_supplier_regime_arrival(
+        period=_Q4_2027, iva_aggregation=fallback, authority=operation
+    ).source_ledger_ids == (partially_unpaid_purchase.transaction_id,)
 
 
-def test_supplier_regime_arrival_excludes_taxpayer_regime_and_keeps_only_supplier_evidence_in_a_mixed_period() -> None:
+def test_supplier_regime_arrival_excludes_taxpayer_regime_and_keeps_only_supplier_evidence_in_a_mixed_period(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Taxpayer-regime cash timing is never evidence that the taxpayer received a supplier-regime operation."""
     taxpayer_cash_sale = cash_accounting_transaction(
         "taxpayer-regime-sale",
@@ -299,14 +306,13 @@ def test_supplier_regime_arrival_excludes_taxpayer_regime_and_keeps_only_supplie
     taxpayer_only = _aggregation(taxpayer_cash_sale, period=_Q1_2026)
     assert (
         resolve_m303_supplier_regime_arrival(
-            period=_Q1_2026,
-            iva_aggregation=taxpayer_only,
+            period=_Q1_2026, iva_aggregation=taxpayer_only, authority=operation
         ).recipient_of_cash_accounting_operations
         is False
     )
 
     mixed = _aggregation(taxpayer_cash_sale, supplier_cash_purchase, period=_Q1_2026)
-    mixed_arrival = resolve_m303_supplier_regime_arrival(period=_Q1_2026, iva_aggregation=mixed)
+    mixed_arrival = resolve_m303_supplier_regime_arrival(period=_Q1_2026, iva_aggregation=mixed, authority=operation)
     assert mixed_arrival.recipient_of_cash_accounting_operations is True
     assert mixed_arrival.source_ledger_ids == (supplier_cash_purchase.transaction_id,)
 

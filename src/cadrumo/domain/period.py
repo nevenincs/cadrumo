@@ -93,7 +93,7 @@ def period_end_date(
     filing_year: int,
     registry_period: str,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> date:
     """Return the inclusive end-of-period date for a registry token.
 

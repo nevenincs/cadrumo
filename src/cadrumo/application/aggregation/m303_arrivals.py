@@ -13,6 +13,7 @@ from ...core.period import Period
 from ...core.prorrata_register import ProrrataEspecialTransitionKind
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.bindings_previous_filing import periodic_carry_bindings_for_period
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ledger_iva_bindings import IvaLedgerObservation
 from ...domain.calculations.registry.prorrata_register_catalogue import (
     especial_prorrata_register_regime,
@@ -216,9 +217,7 @@ def _validate_transition_entry(
 
 
 def resolve_m303_supplier_regime_arrival(
-    *,
-    period: Period,
-    iva_aggregation: IvaLedgerAggregation,
+    *, period: Period, iva_aggregation: IvaLedgerAggregation, authority: GovernedFactSource
 ) -> M303SupplierRegimeArrival:
     """Derive the recipient fact solely from the canonical IVA observation set.
 
@@ -254,7 +253,7 @@ def resolve_m303_supplier_regime_arrival(
             observation.ledger_id
             for observation in observations
             if is_iva_cash_accounting_supplier_regime(
-                observation.cash_accounting_treatment, observation.transaction_date
+                observation.cash_accounting_treatment, observation.transaction_date, authority=authority
             )
         )
     )

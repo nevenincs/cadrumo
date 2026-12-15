@@ -172,7 +172,7 @@ def resolve_detail_row_owning_modelos(
 def resolve_detail_bearing_modelos(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> frozenset[str]:
     """Project the registry's repeated-detail modelo membership declaration."""
     declarations, _ = _registry_detail_catalogue(effective_date=effective_date, operation=authority)

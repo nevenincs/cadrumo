@@ -44,6 +44,7 @@ def resolve_m303_regimen_simplificado_snapshot(
         revision_source_refs=registry_snapshot.revision.source_refs,
         filing_year=registry_snapshot.filing_year,
         period=registry_snapshot.period,
+        authority=authority,
     )
     projection = _select_m303_annual_orden_projection(registry_snapshot, authority=authority)
     return M303RegimenSimplificadoSnapshot(
@@ -112,8 +113,9 @@ def _unique_active_record_design(
     revision_source_refs: Sequence[SourceRefId],
     filing_year: int,
     period: str,
+    authority: GovernedFactSource,
 ) -> SourceReference:
-    filing_date = period_end_date(filing_year, period)
+    filing_date = period_end_date(filing_year, period, authority=authority)
     candidates = tuple(
         source
         for source in sources.values()

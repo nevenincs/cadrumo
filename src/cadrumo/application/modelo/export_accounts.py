@@ -1090,8 +1090,7 @@ def resolve_m303_filing_facts_from_arrivals(
     return resolve_m303_filing_facts(
         evidence=evidence,
         supplier_regime=resolve_m303_supplier_regime_arrival(
-            period=period,
-            iva_aggregation=iva_aggregation,
+            period=period, iva_aggregation=iva_aggregation, authority=operation
         ),
         prorrata_transition=resolve_m303_prorrata_transition_arrival(
             period=period,
