@@ -44,7 +44,7 @@ from cadrumo.domain.calculations.export_field_kind import CasillaFieldKind
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.fixed_width_codec import ExportEncoding
-from cadrumo.domain.calculations.registry.governed_fact_scope import CandidateFactAuthority
+from cadrumo.domain.calculations.registry.governed_fact_scope import CandidateFactAuthority, validating_governed_facts
 from cadrumo.domain.calculations.registry.iva_deduction_catalogue import iva_deduction_fact_kinds
 from cadrumo.domain.calculations.registry.m303_orden_resolution import resolve_m303_regimen_simplificado_snapshot
 from cadrumo.domain.calculations.registry.m303_schema_vocabulary import (
@@ -394,15 +394,16 @@ def _m303_real_envelope(_m303_authority_operation: PinnedAuthorityOperation):
             operation=_m303_authority_operation,
         )
         (layout,) = snapshot.revision.export_layouts
-        request = FilingEnvelopeRenderRequest(
-            registry_snapshot=snapshot,
-            layout=layout,
-            draft=m303_did.draft(),
-            producer_snapshot=producer,
-            prior_domiciliation_election=PriorDomiciliationElection.KEEP,
-            product_software_identity=m303_did.product_software_identity(),
-        )
-        yield request, render_filing_envelope(request)
+        with validating_governed_facts(_m303_authority_operation):
+            request = FilingEnvelopeRenderRequest(
+                registry_snapshot=snapshot,
+                layout=layout,
+                draft=m303_did.draft(),
+                producer_snapshot=producer,
+                prior_domiciliation_election=PriorDomiciliationElection.KEEP,
+                product_software_identity=m303_did.product_software_identity(),
+            )
+        yield request, render_filing_envelope(request, authority=_m303_authority_operation)
 
 
 def _request_model_payload(request: FilingEnvelopeRenderRequest) -> dict[str, object]:
