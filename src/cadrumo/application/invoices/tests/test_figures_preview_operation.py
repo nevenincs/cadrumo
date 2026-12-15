@@ -19,6 +19,7 @@ from ....core.aggregation import IntracomOperationType
 from ....core.errors.hierarchy import CoreValidationError
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.errors import RegistryValidationError
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.authority_lease_support import private_authority_lease
 from ....domain.currency.models import EurRateLookup, EurRateLookupStatus
@@ -1063,7 +1064,8 @@ def test_a_registry_failure_inside_its_support_stays_a_failure(
     operation: PinnedAuthorityOperation,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def corrupt(_on_date: date) -> tuple[()]:
+    def corrupt(_on_date: date, *, authority: GovernedFactSource) -> tuple[()]:
+        del authority
         raise RegistryValidationError("corrupt authority")
 
     monkeypatch.setattr(preview_operation, "dated_rate_slots", corrupt)
