@@ -79,10 +79,6 @@ class _CalculationRevisionChangedBeforeCommit(CalculationRevisionCatalogueReposi
     #: save it injects must build an ordinary unit rather than race again.
     _concurrent_save_running = False
 
-    def __init__(self, *, objects: SecureObjectRepository, operation: PinnedAuthorityOperation) -> None:
-        super().__init__(objects=objects)
-        self._operation = operation
-
     @override
     def to_secure_object_write_unit(
         self,
@@ -90,15 +86,16 @@ class _CalculationRevisionChangedBeforeCommit(CalculationRevisionCatalogueReposi
         *,
         expected_revision_id: str | None = None,
         work_unit_update: tuple[WorkUnitCatalogue, str] | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> SecureObjectWriteUnit:
         """Keep the old row but change its persistence revision after the read."""
         unit = super().to_secure_object_write_unit(
-            catalogue, expected_revision_id=expected_revision_id, work_unit_update=work_unit_update
+            catalogue, expected_revision_id=expected_revision_id, work_unit_update=work_unit_update, operation=operation
         )
         if not self._concurrent_save_running:
             self._concurrent_save_running = True
             try:
-                self.save(self.load(operation=self._operation))
+                self.save(self.load(operation=operation), operation=operation)
             finally:
                 self._concurrent_save_running = False
         return unit
@@ -211,7 +208,7 @@ def _file(repos: Repos, work_unit, draft, report_id: str, *, race: str | None = 
         elif race == "calculation":
             ports = replace(
                 ports,
-                calculation_repository=_CalculationRevisionChangedBeforeCommit(objects=objects, operation=operation),
+                calculation_repository=_CalculationRevisionChangedBeforeCommit(objects=objects),
             )
         elif race == "work_unit":
             ports = replace(ports, work_unit_repository=_WorkUnitRevisionChangedBeforeCommit(objects=objects))

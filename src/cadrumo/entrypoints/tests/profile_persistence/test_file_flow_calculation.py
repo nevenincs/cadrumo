@@ -448,7 +448,7 @@ def test_split_draft_write_shape_commits_between_catalogues(
     recorder = WriteUnitRecorder(file_flow_runtime.engine)
 
     with recorder.recording():
-        cr_repo.save(revisions)
+        cr_repo.save(revisions, operation=operation)
         wu_repo.save(work_units)
         bv_repo.save(events)
 
@@ -594,7 +594,7 @@ def test_local_filing_commits_state_pointer_and_filed_event_together(
     )
     with split_recorder.recording():
         fr_repo.save(filings)
-        cr_repo.save(revisions)
+        cr_repo.save(revisions, operation=operation)
         wu_repo.save(work_units)
         bv_repo.save(events)
 

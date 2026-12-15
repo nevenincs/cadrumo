@@ -286,7 +286,7 @@ def test_a_withdrawal_from_a_declaration_recorded_as_filed_is_refused_with_the_a
                 "filed_by": "operator:test",
             }
         )
-        renta.ports.calculation_repository.save(upsert_calculation_revision(catalogue, filed))
+        renta.ports.calculation_repository.save(upsert_calculation_revision(catalogue, filed), operation=operation)
 
         refused = renta.apply(binding=(_withdraw(_PENDING_CARRIES[0]),))
 
@@ -458,7 +458,8 @@ def _verified_then_withdrawn(renta: SeededOperatorWork, operation: PinnedAuthori
         }
     )
     renta.ports.calculation_repository.save(
-        upsert_calculation_revision(renta.ports.calculation_repository.load(operation=operation), verified)
+        upsert_calculation_revision(renta.ports.calculation_repository.load(operation=operation), verified),
+        operation=operation,
     )
     assert renta.apply(binding=(_withdraw(_PENDING_CARRIES[0]),)).refusal is None
     # Nothing is deleted: the withdrawn calculation keeps its verified state.

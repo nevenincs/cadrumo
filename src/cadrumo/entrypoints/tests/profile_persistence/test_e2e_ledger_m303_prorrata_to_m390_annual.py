@@ -340,7 +340,8 @@ def test_a_revision_saved_with_the_unresolved_44_as_zero_still_loads_unchanged(
     cr_repo = CalculationRevisionCatalogueRepository(objects=secure_objects)
     catalogue = cr_repo.load(operation=operation)
     cr_repo.save(
-        catalogue.model_copy(update={"revisions": {**catalogue.revisions, legacy.calculation_revision_id: legacy}})
+        catalogue.model_copy(update={"revisions": {**catalogue.revisions, legacy.calculation_revision_id: legacy}}),
+        operation=operation,
     )
     wu_repo = WorkUnitCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
     current_unit = wu_repo.load().get(work_unit.work_unit_id)

@@ -704,7 +704,7 @@ def test_verify_refuses_non_draft_revision_with_no_granting_report(
             "updated_at": T2,
         }
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), verified))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), verified), operation=operation)
     assert verified.state is CalculationRevisionState.VERIFICADO_COMPLETO
 
     with (
@@ -930,7 +930,7 @@ def _grant_without_lock(repos: Repos) -> _GrantWithoutLock:
 
     first = verify(T2, "operator-A")
     assert first.granted_verificado_completo is True
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision), operation=operation)
     assert (
         cr_repo.load(operation=operation).revisions[revision.calculation_revision_id].state
         is CalculationRevisionState.BORRADOR

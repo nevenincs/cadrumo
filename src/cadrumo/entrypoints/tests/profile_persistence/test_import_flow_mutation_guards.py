@@ -210,7 +210,7 @@ def test_amend_locally_filed_still_refused_after_import_path_exists(
             "updated_at": T2,
         }
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), verified_revision))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), verified_revision), operation=operation)
     locally_filed = seed_local_filing_record(
         work_unit=work_unit,
         revision_id=verified_revision.calculation_revision_id,
@@ -384,7 +384,7 @@ def test_calculation_revision_actions_refuse_a_foreign_work_unit(
             filing_instance_evidence=None,
             source_provenance=(),
         )
-        cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision))
+        cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision), operation=operation)
 
         with pytest.raises(CalculationRevisionNotFoundError), bundled_indexed_authority().operation() as operation:
             get_calculation_revision(

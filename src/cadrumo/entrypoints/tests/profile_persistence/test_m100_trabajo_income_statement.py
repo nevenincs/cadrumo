@@ -419,7 +419,7 @@ def test_restating_the_values_of_a_checked_calculation_names_it_and_leaves_the_c
             }
         )
         catalogue = work.ports.calculation_repository.load(operation=work.operation)
-        work.ports.calculation_repository.save(upsert_calculation_revision(catalogue, sealed))
+        work.ports.calculation_repository.save(upsert_calculation_revision(catalogue, sealed), operation=work.operation)
 
         typed = _STATEMENT_BINDINGS["0008"]
         retyped = work.apply(

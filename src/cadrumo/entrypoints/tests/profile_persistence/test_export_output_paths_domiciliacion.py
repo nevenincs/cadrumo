@@ -208,7 +208,8 @@ def testprior_domiciliation_export_and_filing_events_keep_the_safe_baseline_u_pr
                     },
                     expected_taxpayer_tax_id=taxpayer_nif,
                 ),
-            )
+            ),
+            operation=_authority_operation_for_test,
         )
 
     output_path = tmp_path / "modelo-303-prior-domiciliation.txt"
