@@ -55,7 +55,7 @@ from cadrumo.core.aggregation import RetencionClave, RetencionScheme
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.withholding_bindings import WithholdingObservation
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus, iva_rate_percentage
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus, iva_rate_percentage
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.iva.schema import IvaCategory
 from cadrumo.domain.user_profile.values import UserProfileFact
@@ -105,6 +105,7 @@ def received_professional_invoice(authority: GovernedFactSource) -> Invoice:
     )
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "kind": InvoiceKind.RECEIVED,
             "invoice_number": "MONTHLY-PRO-001",
             "issued_at": date(YEAR, 3, 31),

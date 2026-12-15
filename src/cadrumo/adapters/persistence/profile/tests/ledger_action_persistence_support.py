@@ -35,7 +35,7 @@ from .....core.period import Period
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.registry_observations import registry_grounded_observations
 from .....domain.currency.service import CurrencyNormalizationService
-from .....domain.invoices.enums import IvaRate, PaymentStatus
+from .....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from .....domain.invoices.models import Invoice, InvoiceLine
 from .....domain.iva.schema import InvoiceKind
 from .....domain.modelos.calculation_revision import (
@@ -140,6 +140,7 @@ def _purchase_invoice() -> Invoice:
     )
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "kind": InvoiceKind.RECEIVED,
             "bucket_id": BUCKET_ID,
             "invoice_number": "P-2026-001",

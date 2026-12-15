@@ -85,15 +85,19 @@ def _load_transactions(transaction_repository: Any) -> Any:
 
 def _mark_reviewed_excluded(secure_objects: SecureObjectRepository, **kwargs: Any) -> Any:
     """Exclude through the real action, with the finalized-modelo guard's ports wired."""
-    with ledger_ports_for_test(
-        bucket_id=kwargs["bucket_id"],
-        objects=secure_objects,
-        transaction_repository=kwargs["transaction_repository"],
-        bucket_event_repository=kwargs["bucket_event_repository"],
-    ) as ports:
+    with (
+        ledger_ports_for_test(
+            bucket_id=kwargs["bucket_id"],
+            objects=secure_objects,
+            transaction_repository=kwargs["transaction_repository"],
+            bucket_event_repository=kwargs["bucket_event_repository"],
+        ) as ports,
+        bundled_indexed_authority().operation() as operation,
+    ):
         return mark_transaction_reviewed_excluded(
             work_unit_repository=ports.work_unit_repository,
             calculation_repository=ports.calculation_repository,
+            operation=operation,
             **kwargs,
         )
 

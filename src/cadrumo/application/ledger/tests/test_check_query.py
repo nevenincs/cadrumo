@@ -23,7 +23,7 @@ import pytest
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.date_partition import LedgerDatePartition
@@ -119,6 +119,7 @@ def _invoice_citing_a_missing_row() -> InvoiceCatalogue:
     """An invoice linked to a transaction the ledger does not hold."""
     invoice = Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "kind": InvoiceKind.ISSUED,
             "invoice_number": "INV-ONE-SIDED",
             "issued_at": date(2024, 4, 1),

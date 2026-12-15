@@ -12,7 +12,7 @@ import pytest
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.invoices.service import (
     INVOICE_MATCH_TOLERANCE,
@@ -62,6 +62,7 @@ def _invoice(kind: InvoiceKind, gross: Decimal) -> Invoice:
     iva = gross - base
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "kind": kind,
             "invoice_number": "F-1",
             "issued_at": date(2026, 4, 1),

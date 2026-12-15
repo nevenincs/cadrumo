@@ -22,7 +22,7 @@ from cadrumo.application.ledger.models import LedgerExportCommand, ManualLedgerT
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.iva.schema import InvoiceKind, IvaCategory
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -61,6 +61,7 @@ def _invoice(
     cuota = sum((line.iva_amount for line in lines), Decimal("0"))
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "kind": kind,
             "bucket_id": BUCKET_ID,
             "invoice_number": number,

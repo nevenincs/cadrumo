@@ -19,7 +19,7 @@ from .....domain.bienes_inversion.register import BienesInversionIvaRegister
 from .....domain.calculations.registry.schema import ModeloRevision
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.invoices.catalogue import InvoiceCatalogue
-from .....domain.invoices.enums import IvaRate, PaymentStatus
+from .....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from .....domain.invoices.models import Invoice, InvoiceLine
 from .....domain.iva.schema import InvoiceKind as CatalogueInvoiceKind
 from .....domain.transactions.date_partition import LedgerDatePartition
@@ -97,6 +97,7 @@ def _recargo_invoice(invoice_number: str, *, issued_at: date, taxable_base: Deci
     )
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": _BUCKET_ID,
             "kind": CatalogueInvoiceKind.ISSUED,
             "invoice_number": invoice_number,
@@ -184,6 +185,7 @@ def test_an_issued_invoice_with_two_rates_is_one_record_the_resolution_rests_on(
     iva_total = sum((line.iva_amount for line in lines), Decimal("0"))
     invoice = Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": _BUCKET_ID,
             "kind": CatalogueInvoiceKind.ISSUED,
             "invoice_number": "MULTIRATE-1T",
