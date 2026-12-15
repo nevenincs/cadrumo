@@ -57,7 +57,13 @@ def _settlement(name: str, on: date, amount: str, *, till: bool = True) -> Trans
         business_classification=BusinessClassification.BUSINESS,
     )
     return (
-        row.model_copy(update={"iva_category": require_iva_category("recargo_equivalencia", effective_date=_ON_DATE)})
+        row.model_copy(
+            update={
+                "iva_category": require_iva_category(
+                    "recargo_equivalencia", effective_date=_ON_DATE, authority=_pinned_operation()
+                )
+            }
+        )
         if till
         else row
     )

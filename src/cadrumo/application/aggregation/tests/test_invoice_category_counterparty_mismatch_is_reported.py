@@ -14,7 +14,8 @@ from decimal import Decimal
 import pytest
 
 from ....core.aggregation import IntracomOperationType
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.ledger_iva_bindings import structurally_unroutable_iva_base_categories
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
@@ -26,6 +27,14 @@ from ...invoices.catalogue_creation import build_catalogue_invoice
 _YEAR = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The session lease this module scopes every test to."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 _BUCKET_ID = "e5cd70fc-3d46-4768-a775-f9443282596d"
 _YEAR = _YEAR
@@ -90,6 +99,6 @@ def test_the_predicate_narrows_to_categories_that_had_a_casilla_to_reach() -> No
         )
 
     revision = published_snapshot("303", filing_year=_YEAR, period=_PERIOD).revision
-    unroutable = frozenset(structurally_unroutable_iva_base_categories(revision))
+    unroutable = frozenset(structurally_unroutable_iva_base_categories(revision, authority=_pinned_operation()))
     assert contradicted.iva_category not in unroutable
     assert domestic.iva_category in unroutable

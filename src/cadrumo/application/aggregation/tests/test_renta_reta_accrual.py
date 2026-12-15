@@ -22,7 +22,8 @@ from cadrumo.domain.calculations.registry.tests.registry_tree import bundled_reg
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....core.casilla_id import validated_casilla_id
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.iva_category_catalogue import registry_category_projection
 from ....domain.calculations.registry.ledger_renta_gastos_pago_fraccionado_bindings import (
     resolve_ledger_renta_gastos_pago_fraccionado_aggregation_binding_values,
@@ -44,6 +45,14 @@ from .renta_ledger_support import ledger_expense_transaction
 from .test_renta_gasto_linked_invoice import BUCKET, YEAR, criteria
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 _CUOTA = Decimal("250.00")
 _RETA = SpendingCategory.from_registry("cuotas_autonomos_ss")
@@ -148,7 +157,9 @@ def test_a_cuota_outside_the_iva_taxable_event_feeds_the_m130_expenses_box_at_it
     revision = _m130_first_quarter_revision(year)
     prior_expenses = next(c for c in revision.casillas if c.id == validated_casilla_id("gastos-deducibles-previos"))
     assert prior_expenses.binding is not None
-    outside = registry_category_projection("received_outside_iva_scope", effective_date=date(year, 2, 28))
+    outside = registry_category_projection(
+        "received_outside_iva_scope", effective_date=date(year, 2, 28), authority=_pinned_operation()
+    )
     assert outside, "the registry names no category outside the IVA taxable event"
 
     for iva_category in sorted(outside):

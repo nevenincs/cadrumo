@@ -24,6 +24,7 @@ from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ...invoices.catalogue_reads_ports import InvoiceCatalogueReadPorts
 from ..retenciones import RetencionObservation
+from .ledger_source_mesh_support import scoped_ordinary_invoice_class
 
 NATURAL_PERSON_PROFESSIONAL_NIF = "00001001N"
 """A DNI-form NIF with a valid control letter: an IRPF taxpayer."""
@@ -161,6 +162,7 @@ def received_invoice(
             "lines": (line,),
             "payment_status": PaymentStatus.PAID,
             "iva_category": None,
+            "invoice_class": scoped_ordinary_invoice_class(),
             "retention_rate": rate,
             "retention_amount": retencion,
             "linked_transaction_ids": linked,

@@ -41,6 +41,7 @@ import pytest
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
 from ....core.modelo import Modelo
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.ledger_iva_screen_bindings import invoice_ledger_screen_binding_ids
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
@@ -62,7 +63,7 @@ def _revision(modelo_id: str, period: str):
     return published_snapshot(modelo_id, filing_year=_STRUCTURAL_EJERCICIO, period=period).revision
 
 
-def test_the_invoice_versus_ledger_screen_now_covers_m390() -> None:
+def test_the_invoice_versus_ledger_screen_now_covers_m390(operation: PinnedAuthorityOperation) -> None:
     """Fact 1, as closed by generalising the screen: M390 is screened, not skipped.
 
     This assertion is the inverse of the one this module first carried. It
@@ -76,10 +77,10 @@ def test_the_invoice_versus_ledger_screen_now_covers_m390() -> None:
     but compared an empty binding set would pass this call and guard nothing.
     """
     revision = _revision(Modelo("390").value, "0A")
-    assert invoice_ledger_screen_binding_ids(revision, modelo=Modelo("390").value)
+    assert invoice_ledger_screen_binding_ids(revision, modelo=Modelo("390").value, authority=operation)
 
 
-def test_the_two_screened_modelos_cover_the_same_concepts() -> None:
+def test_the_two_screened_modelos_cover_the_same_concepts(operation: PinnedAuthorityOperation) -> None:
     """One screen, one comparison: the two entries must not drift apart.
 
     M390 declares the same seven cuota concepts M303 does under its own id
@@ -95,7 +96,7 @@ def test_the_two_screened_modelos_cover_the_same_concepts() -> None:
     stripped = {
         modelo: sorted(
             str(binding).removeprefix(f"modelo-{modelo}-").removeprefix("iva-")
-            for binding in invoice_ledger_screen_binding_ids(revision, modelo=modelo)
+            for binding in invoice_ledger_screen_binding_ids(revision, modelo=modelo, authority=operation)
         )
         for modelo, revision in revisions.items()
     }

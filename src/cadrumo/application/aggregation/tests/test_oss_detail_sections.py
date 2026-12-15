@@ -560,7 +560,7 @@ def _distinct_rows(operation: PinnedAuthorityOperation, regime: Regime, count: i
 
 @pytest.mark.parametrize("regime", _REGIMES, ids=_regime_ids)
 def test_twenty_eight_rows_fill_the_page(operation: PinnedAuthorityOperation, regime: Regime) -> None:
-    resolution = resolve(operation, regime, _distinct_rows(operation, regime, 28, authority=operation))
+    resolution = resolve(operation, regime, _distinct_rows(operation, regime, 28))
 
     closed = {row_set.record_id: row_set for row_set in resolution.closed_record_row_sets}
     assert all(row.occupied for row in closed[regime.record].rows)
@@ -572,7 +572,7 @@ def test_a_twenty_ninth_row_is_refused_rather_than_exported_short(
     operation: PinnedAuthorityOperation, regime: Regime
 ) -> None:
     with pytest.raises(AggregationValidationError) as refused:
-        resolve(operation, regime, _distinct_rows(operation, regime, 29, authority=operation))
+        resolve(operation, regime, _distinct_rows(operation, regime, 29))
     assert refused.value.translated_message == "aggregation.oss_ioss.errors.detail_rows_exceed_page"
     assert refused.value.context is not None
     assert refused.value.context["rows"] == "29"

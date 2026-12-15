@@ -33,7 +33,7 @@ from ....domain.calculations.registry.governed_fact_scope import governed_facts_
 from ....domain.calculations.registry.retenciones_bindings import resolve_retenciones_aggregation_binding_values
 from ....domain.calculations.registry.schema import ModeloRevision
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
-from ....domain.invoices.enums import IvaRate, PaymentStatus, iva_rate_percentage
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria, iva_rate_percentage
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.components import IvaRetencionRole, category_components
 from ....domain.iva.schema import InvoiceKind, IvaCategory
@@ -99,6 +99,7 @@ def _invoice(
             "lines": (line,),
             "payment_status": PaymentStatus.PAID,
             "iva_category": category,
+            "invoice_class": invoice_class_ordinaria(authority=authority),
             "retention_rate": None if retention_rate is None else Decimal(retention_rate),
             "retention_amount": None if retention_amount is None else Decimal(retention_amount),
             "fx_rate": None if fx_rate is None else Decimal(fx_rate),
@@ -262,6 +263,7 @@ def test_the_role_is_read_from_the_axis_a_table_not_from_the_invoice_kind(operat
         IvaCategory("intra_community_acquisition_reverse_charge"),
         InvoiceKind.RECEIVED,
         effective_date=_ON_DATE,
+        authority=operation,
     ).retencion_role
 
     defects = invoice_retencion_liability_defects(received_no_liability, authority=operation)

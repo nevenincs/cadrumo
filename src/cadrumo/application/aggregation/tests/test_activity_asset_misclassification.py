@@ -286,7 +286,7 @@ def test_the_finding_does_not_vary_with_the_interface_language(language: str) ->
 
 
 def test_every_amortizable_category_has_keywords_in_every_catalogue() -> None:
-    for category in amortizable_spending_categories(effective_date=date(2025, 12, 31)):
+    for category in amortizable_spending_categories(effective_date=date(2025, 12, 31), authority=_pinned_operation()):
         for language in SUPPORTED_OUTPUT_LANGUAGES:
             keywords = lookup_translation(f"desktop.ledger.category_keywords.{category.value}", locale=language)
             assert keywords is not None

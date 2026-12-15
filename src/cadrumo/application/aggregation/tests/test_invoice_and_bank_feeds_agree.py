@@ -37,7 +37,7 @@ from pathlib import Path
 import pytest
 
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
-from cadrumo.domain.invoices.enums import IvaRate
+from cadrumo.domain.invoices.enums import IvaRate, invoice_class_ordinaria
 from cadrumo.domain.iva.schema import EUMemberState, IvaCategory
 
 from ....core.period import Period
@@ -160,6 +160,7 @@ def _as_invoice(*, category: IvaCategory, country: str, tax_id: str) -> Invoice:
             "currency": "EUR",
             "payment_status": "PENDING",
             "iva_category": category.value,
+            "invoice_class": invoice_class_ordinaria(authority=_pinned_operation()),
             "lines": [
                 {
                     "description": "Entrega de bienes",
@@ -218,7 +219,10 @@ def test_both_feeds_declare_an_intra_community_supply_into_casilla_59(
     operation actually carries, so the two agreeing on a wrong number fails too.
     """
     bank = _resolved(
-        _bank_side(category=IvaCategory("intra_community_supply"), member_state=require_eu_member_state("DE")),
+        _bank_side(
+            category=IvaCategory("intra_community_supply"),
+            member_state=require_eu_member_state("DE", authority=authority_operation),
+        ),
         operation=authority_operation,
     )
     invoice = _resolved(
@@ -265,7 +269,10 @@ def test_the_two_feeds_classify_the_operation_identically() -> None:
     the casilla would miss a category that drifted while still resolving;
     asserting only the category would miss a selector that stopped matching.
     """
-    (bank,) = _bank_side(category=IvaCategory("intra_community_supply"), member_state=require_eu_member_state("DE"))
+    (bank,) = _bank_side(
+        category=IvaCategory("intra_community_supply"),
+        member_state=require_eu_member_state("DE", authority=_pinned_operation()),
+    )
     (invoice,) = _invoice_side(category=IvaCategory("intra_community_supply"), country="DE", tax_id="DE811907980")
 
     assert invoice.category == bank.category

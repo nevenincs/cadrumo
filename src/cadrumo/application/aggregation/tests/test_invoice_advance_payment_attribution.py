@@ -24,7 +24,7 @@ import pytest
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ....core.period import Period
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.invoice_legal_classification import require_invoice_operation_date_role
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import PaymentStatus, invoice_class_ordinaria, resolve_iva_rate_token
@@ -145,7 +145,7 @@ def test_the_screen_refuses_a_stored_advance_on_a_partly_collected_price(operati
     assert refusal.value.context["invoice_id"] == record["invoice_id"]
 
 
-def test_a_period_after_the_advance_is_refused_too(operation: GovernedFactSource) -> None:
+def test_a_period_after_the_advance_is_refused_too(operation: PinnedAuthorityOperation) -> None:
     """The remainder devengues at a delivery the record does not date, so a later period cannot be answered."""
     advance_collected = _rate_until() - timedelta(days=20)
     record = _stored_record(advance_collected, PaymentStatus.PARTIALLY_PAID, authority=operation)
@@ -155,10 +155,10 @@ def test_a_period_after_the_advance_is_refused_too(operation: GovernedFactSource
     after = _quarter_of(_rate_until() + timedelta(days=1))
 
     with pytest.raises(AggregationValidationError):
-        invoice_devengo_in_period(invoice, period=after)
+        invoice_devengo_in_period(invoice, period=after, operation=operation)
 
 
-def test_a_period_ending_before_the_advance_is_unaffected(operation: GovernedFactSource) -> None:
+def test_a_period_ending_before_the_advance_is_unaffected(operation: PinnedAuthorityOperation) -> None:
     """Neither the advance nor the remainder can devengar before the advance was collected."""
     advance_collected = _rate_until() - timedelta(days=20)
     record = _stored_record(advance_collected, PaymentStatus.PARTIALLY_PAID, authority=operation)
@@ -167,7 +167,7 @@ def test_a_period_ending_before_the_advance_is_unaffected(operation: GovernedFac
     ]
     before = _quarter_of(_quarter_of(advance_collected).start_date - timedelta(days=1))
 
-    assert invoice_devengo_in_period(invoice, period=before) is False
+    assert invoice_devengo_in_period(invoice, period=before, operation=operation) is False
 
 
 def test_a_fully_collected_advance_is_compared_at_its_collection_date(operation: GovernedFactSource) -> None:

@@ -427,9 +427,11 @@ def test_the_manual_states_the_activity_is_iva_exempt() -> None:
     operation has no cuota" from "nobody recorded one", and the whole exempt
     case rests on that distinction.
     """
-    assert category_cuota_is_zero_by_law(IvaCategory("domestic_exempt"), InvoiceKind.ISSUED, effective_date=_ON_DATE)
+    assert category_cuota_is_zero_by_law(
+        IvaCategory("domestic_exempt"), InvoiceKind.ISSUED, effective_date=_ON_DATE, authority=_pinned_operation()
+    )
     assert not category_cuota_is_zero_by_law(
-        IvaCategory("domestic_general"), InvoiceKind.ISSUED, effective_date=_ON_DATE
+        IvaCategory("domestic_general"), InvoiceKind.ISSUED, effective_date=_ON_DATE, authority=_pinned_operation()
     )
 
 

@@ -10,17 +10,19 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....core.errors.hierarchy import CoreValidationError
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.form_codes import resolve_form_codes
+from ....domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ..retenciones import Modelo180StructuredAddress
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def pinned_operation() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 _MODELO_180 = Path(__file__).resolve().parents[3] / "_data" / "registry" / "aeat" / "modelos" / "180" / "revisions"
@@ -66,8 +68,8 @@ def _valid_address() -> dict[str, str]:
     }
 
 
-def _declared(field: str) -> int:
-    return int(resolve_form_codes("form-row-codes").code(f"m180.address.{field}"))
+def _declared(field: str, operation: PinnedAuthorityOperation) -> int:
+    return int(resolve_form_codes("form-row-codes", authority=operation).code(f"m180.address.{field}"))
 
 
 @pytest.mark.parametrize("code", ["079", "28", "2807", "280790", "99079"])
@@ -91,18 +93,24 @@ def test_the_municipality_code_fills_the_positions_the_design_declares() -> None
 
 
 @pytest.mark.parametrize("field", sorted(_DESIGN_FIELD))
-def test_each_address_field_is_bounded_by_its_declared_width(field: str) -> None:
-    limit = _declared(field)
-    assert getattr(Modelo180StructuredAddress(**{**_valid_address(), field: "A" * limit}), field) == "A" * limit
-    with pytest.raises(ValidationError):
-        Modelo180StructuredAddress(**{**_valid_address(), field: "A" * (limit + 1)})
+def test_each_address_field_is_bounded_by_its_declared_width(
+    field: str, pinned_operation: PinnedAuthorityOperation
+) -> None:
+    limit = _declared(field, pinned_operation)
+    at_limit = validate_governed_model(
+        Modelo180StructuredAddress(**{**_valid_address(), field: "A" * limit}), authority=pinned_operation
+    )
+    assert getattr(at_limit, field) == "A" * limit
+    over = Modelo180StructuredAddress(**{**_valid_address(), field: "A" * (limit + 1)})
+    with pytest.raises(CoreValidationError):
+        validate_governed_model(over, authority=pinned_operation)
 
 
 @pytest.mark.parametrize("field", sorted(_DESIGN_FIELD))
-def test_each_declared_width_is_the_export_design_width(field: str) -> None:
+def test_each_declared_width_is_the_export_design_width(field: str, pinned_operation: PinnedAuthorityOperation) -> None:
     designs = tuple(_MODELO_180.glob("*/export/0002-record-modelo-180-perceptor.toml"))
     assert designs
     for design in designs:
         fields = _design_fields(tomllib.loads(design.read_text(encoding="utf-8")))
         name = f"modelo-180-perc-inmueble-{_DESIGN_FIELD[field]}"
-        assert [item["length"] for item in fields if item.get("id") == name] == [_declared(field)]
+        assert [item["length"] for item in fields if item.get("id") == name] == [_declared(field, pinned_operation)]

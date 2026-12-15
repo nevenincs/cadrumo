@@ -217,7 +217,7 @@ def test_an_underivable_self_assessment_is_reported_not_silent() -> None:
     is a legitimate refusal to invent a figure -- and it stops being acceptable
     the moment nobody is told.
     """
-    assert reverse_charge_cuota_not_derivable(_received_reverse_charge()) is True
+    assert reverse_charge_cuota_not_derivable(_received_reverse_charge(), operation=_pinned_operation()) is True
 
 
 def test_a_rated_reverse_charge_line_is_not_reported() -> None:
@@ -229,7 +229,7 @@ def test_a_rated_reverse_charge_line_is_not_reported() -> None:
     """
     rated = _received_reverse_charge(slot=IvaRate.from_registry("RATE_21"), cuota="420.00")
 
-    assert reverse_charge_cuota_not_derivable(rated) is False
+    assert reverse_charge_cuota_not_derivable(rated, operation=_pinned_operation()) is False
 
 
 def _movement_carrying(authority: IvaLedgerObservation) -> Transaction:
@@ -285,7 +285,9 @@ def _assert_only_the_self_assessment_is_declared(observations: tuple[IvaLedgerOb
     """The devengo is declared and nothing on it carries a deduction."""
     assert observations
     for observation in observations:
-        assert is_devengada_flow(observation.flow_direction, effective_date=observation.transaction_date)
+        assert is_devengada_flow(
+            observation.flow_direction, effective_date=observation.transaction_date, authority=_pinned_operation()
+        )
         assert observation.deduction_fact_kind is None
         assert observation.deduction_provenance is None
 

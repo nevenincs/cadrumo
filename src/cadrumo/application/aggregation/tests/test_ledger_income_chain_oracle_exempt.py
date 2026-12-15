@@ -193,9 +193,11 @@ def test_the_declared_category_is_what_makes_the_cuota_zero() -> None:
     table rather than testing for nullness is what separates them, so the
     premise is asserted rather than assumed.
     """
-    assert category_cuota_is_zero_by_law(IvaCategory("domestic_exempt"), InvoiceKind.ISSUED, effective_date=_ON_DATE)
+    assert category_cuota_is_zero_by_law(
+        IvaCategory("domestic_exempt"), InvoiceKind.ISSUED, effective_date=_ON_DATE, authority=_pinned_operation()
+    )
     assert not category_cuota_is_zero_by_law(
-        IvaCategory("domestic_general"), InvoiceKind.ISSUED, effective_date=_ON_DATE
+        IvaCategory("domestic_general"), InvoiceKind.ISSUED, effective_date=_ON_DATE, authority=_pinned_operation()
     )
 
 

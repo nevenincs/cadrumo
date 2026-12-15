@@ -36,7 +36,7 @@ from cadrumo.domain.calculations.registry.tests.published_authority import publi
 
 from ....core.directory_scan import scan_directory
 from ....core.period import Period
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.errors import RegistryValidationError
 from ....domain.calculations.registry.ledger_oss_bindings import OssIossLedgerObservation
 from ....domain.calculations.registry.manual_input_selector import ManualInputProvider
@@ -190,7 +190,7 @@ def _historical_two_percent_oss_invoice(
 
 @pytest.mark.parametrize("observation_date", [date(2024, 9, 30), date(2025, 1, 1)])
 def test_repository_projection_passes_invoice_devengo_to_rate_tier_classifier(
-    monkeypatch: pytest.MonkeyPatch, observation_date: date, operation: GovernedFactSource
+    monkeypatch: pytest.MonkeyPatch, observation_date: date, operation: PinnedAuthorityOperation
 ) -> None:
     """Pass the invoice devengo to the real tier classifier as the observation clock changes."""
     devengo_date = date(2024, 10, 1)
@@ -206,9 +206,9 @@ def test_repository_projection_passes_invoice_devengo_to_rate_tier_classifier(
     classified_dates: list[date] = []
     real_iva_rate_kind = invoice_enums.iva_rate_kind
 
-    def classify_at_date(rate: IvaRate, on_date: date) -> IvaRateKind | None:
+    def classify_at_date(rate: IvaRate, on_date: date, *, authority: GovernedFactSource) -> IvaRateKind | None:
         classified_dates.append(on_date)
-        return real_iva_rate_kind(rate, on_date)
+        return real_iva_rate_kind(rate, on_date, authority=authority)
 
     # Observe the boundary while preserving the actual published resolver.
     # Dropping the devengo argument makes this assertion fail, even though the
@@ -221,6 +221,7 @@ def test_repository_projection_passes_invoice_devengo_to_rate_tier_classifier(
             invoice_reader=_OneInvoiceReader(invoice),
             transaction_reader=_EmptyTransactionReader(),
         ),
+        operation=operation,
     )
 
     (candidate,) = projection.candidates

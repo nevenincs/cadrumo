@@ -124,12 +124,14 @@ class _Register:
         return self.repository.history
 
 
-def _purchase(name: str, price: str, *, activity: str | None = None) -> Transaction:
+def _purchase(
+    name: str, price: str, *, operation: PinnedAuthorityOperation, activity: str | None = None
+) -> Transaction:
     """The bank row of a purchase in a register-owned amortization category: price plus 21 % IVA."""
     base = Decimal(price)
     iva = (base * Decimal("0.21")).quantize(Decimal("0.01"))
     row = machine_acquisition_transaction(
-        str(amortizable_spending_categories()[0]),
+        str(amortizable_spending_categories(authority=operation)[0]),
         provider_id=name,
         amount=base + iva,
         taxable_base=base,
@@ -284,7 +286,7 @@ def _accelerated_machine(
     linear_coefficient: Decimal | None = None,
 ) -> _Register:
     """The manual's 36.000 machine in service on 1 December 2025, with a prior-year turnover of 2.800.000."""
-    purchase = _purchase("accelerated-machine", "36000")
+    purchase = _purchase("accelerated-machine", "36000", operation=operation)
     register = _register(operation, purchase)
     register.operations.create(
         _element(
@@ -380,7 +382,7 @@ def test_the_reduced_size_limit_applies_to_the_prior_period_turnover_it_is_given
     turnover: str,
     reduced_size: bool,
 ) -> None:
-    purchase = _purchase("reduced-size-machine", "10000")
+    purchase = _purchase("reduced-size-machine", "10000", operation=operation)
     register = _register(operation, purchase)
     register.operations.create(
         _element(
@@ -404,8 +406,10 @@ def test_the_reduced_size_limit_applies_to_the_prior_period_turnover_it_is_given
 # --- Manual example: leasing, and the regimes the register does not take -----------------------
 
 
-def test_an_unexercised_financial_lease_is_refused_so_the_leasing_limit_is_not_a_figure() -> None:
-    purchase = _purchase("leased-van", "16000")
+def test_an_unexercised_financial_lease_is_refused_so_the_leasing_limit_is_not_a_figure(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    purchase = _purchase("leased-van", "16000", operation=operation)
 
     with pytest.raises(ValidationError, match="financial_lease_unexercised"):
         _element(
@@ -437,7 +441,11 @@ def test_estimacion_objetiva_is_not_a_regime_an_election_can_name() -> None:
 def test_a_charge_stops_at_the_value_still_pending_and_a_spent_element_charges_nothing(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    rows = (_purchase("coffee-machine", "9400"), _purchase("spreader", "7500"), _purchase("trailer", "3155"))
+    rows = (
+        _purchase("coffee-machine", "9400", operation=operation),
+        _purchase("spreader", "7500", operation=operation),
+        _purchase("trailer", "3155", operation=operation),
+    )
     register = _register(operation, *rows)
     for asset_id, row, price, pending_before in (
         ("coffee-machine", rows[0], "9400", "8400"),
@@ -492,7 +500,7 @@ def test_a_charge_stops_at_the_value_still_pending_and_a_spent_element_charges_n
 
 
 def _used_machine(operation: PinnedAuthorityOperation) -> _Register:
-    purchase = _purchase("used-machine", "10000")
+    purchase = _purchase("used-machine", "10000", operation=operation)
     register = _register(operation, purchase)
     register.operations.create(
         _element(
@@ -530,7 +538,7 @@ def test_a_used_machine_is_charged_at_twice_the_maximum_on_its_price(operation: 
 def test_a_used_machine_cannot_elect_more_than_twice_the_maximum_and_a_new_one_gets_half(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    used_over = _purchase("used-over", "10000")
+    used_over = _purchase("used-over", "10000", operation=operation)
     over = _register(operation, used_over)
     over.operations.create(
         _element(
@@ -543,7 +551,7 @@ def test_a_used_machine_cannot_elect_more_than_twice_the_maximum_and_a_new_one_g
         ),
         _DESCRIPTOR,
     )
-    new_purchase = _purchase("new-twin", "10000")
+    new_purchase = _purchase("new-twin", "10000", operation=operation)
     twin = _register(operation, new_purchase)
     twin.operations.create(
         _element("twin", new_purchase, _linear("maquinaria"), "10000", in_service=date(2025, 4, 1)),
@@ -571,7 +579,7 @@ def test_a_used_machine_cannot_elect_more_than_twice_the_maximum_and_a_new_one_g
 
 
 def test_the_manuals_sold_building_reduces_cost_by_the_day_count_charge(operation: PinnedAuthorityOperation) -> None:
-    purchase = _purchase("sold-building", "54000")
+    purchase = _purchase("sold-building", "54000", operation=operation)
     register = _register(operation, purchase, modality=_SIMPLIFIED)
     building = ActivityAssetBasis(
         stage=AssetBasisStage.WHOLE_PROPERTY,
@@ -643,9 +651,9 @@ _CUMULATIVE_BY_QUARTER = (Decimal("50.30"), Decimal("891.49"), Decimal("1741.93"
 
 def _mixed_register(operation: PinnedAuthorityOperation) -> _Register:
     rows = (
-        _purchase("mixed-machine", "7700"),
-        _purchase("mixed-used", "10000"),
-        _purchase("mixed-goodwill", "1000"),
+        _purchase("mixed-machine", "7700", operation=operation),
+        _purchase("mixed-used", "10000", operation=operation),
+        _purchase("mixed-goodwill", "1000", operation=operation),
     )
     register = _register(operation, *rows)
     register.operations.create(
@@ -734,7 +742,10 @@ def test_modelo_130_accrues_the_hand_worked_total_each_quarter_and_the_fourth_eq
 def test_a_claim_gap_is_a_non_blocking_finding_and_no_deduction_is_invented(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    rows = (_purchase("gap-machine", "10000"), _purchase("gap-goodwill", "1000"))
+    rows = (
+        _purchase("gap-machine", "10000", operation=operation),
+        _purchase("gap-goodwill", "1000", operation=operation),
+    )
     register = _register(operation, *rows)
     register.operations.create(
         _element("machine", rows[0], _linear("maquinaria"), "10000"),
@@ -766,8 +777,8 @@ def test_a_claim_gap_is_a_non_blocking_finding_and_no_deduction_is_invented(
 def test_an_agrarian_element_adds_nothing_to_casilla_02_but_still_reaches_modelo_100(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    farm_row = _purchase("farm-machine", "10000", activity="B01")
-    office_row = _purchase("office-computer", "2000", activity="A05")
+    farm_row = _purchase("farm-machine", "10000", activity="B01", operation=operation)
+    office_row = _purchase("office-computer", "2000", activity="A05", operation=operation)
     register = _register(operation, farm_row, office_row)
     register.operations.create(_element("farm", farm_row, _linear("maquinaria"), "10000"), _DESCRIPTOR)
     register.operations.create(
@@ -794,7 +805,7 @@ def test_a_charge_never_pushes_total_amortization_past_the_amortizable_base(
     # A used element of 1.000 from 1 July 2022 at twice the 25 % maximum, 50 %:
     #   2022: 1.000 x 50 % x 184 / 365 = 252,05;  2023: 500,00;
     #   2024: 500,00 would reach 1.252,05, so it stops at the 247,95 still pending;  2025: nothing left.
-    purchase = _purchase("capped-computer", "1000")
+    purchase = _purchase("capped-computer", "1000", operation=operation)
     register = _register(operation, purchase)
     register.operations.create(
         _element(

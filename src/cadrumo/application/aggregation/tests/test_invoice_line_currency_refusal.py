@@ -212,7 +212,14 @@ def test_oss_ioss_refuses_on_an_unconverted_line() -> None:
         bind_exchange_rate_provider_factory(lambda: _PeriodCloseQuote(None)),
         pytest.raises(AggregationValidationError) as exc_info,
     ):
-        candidate_for_invoice_line(invoice, line, line_index=1, devengo_date=_DEVENGO, period_last_day=_PERIOD_LAST_DAY)
+        candidate_for_invoice_line(
+            invoice,
+            line,
+            line_index=1,
+            devengo_date=_DEVENGO,
+            period_last_day=_PERIOD_LAST_DAY,
+            operation=_pinned_operation(),
+        )
     assert exc_info.value.translated_message == "aggregation.oss_ioss.errors.invoice_line_currency_unconverted"
     context = exc_info.value.context
     assert context is not None, "the refusal must carry its context, not just a message"
@@ -253,7 +260,12 @@ def test_oss_ioss_does_not_refuse_a_converted_invoice() -> None:
     )
     with bind_exchange_rate_provider_factory(lambda: _PeriodCloseQuote(Decimal("0.23"))):
         candidate = candidate_for_invoice_line(
-            resolved, line, line_index=1, devengo_date=_DEVENGO, period_last_day=_PERIOD_LAST_DAY
+            resolved,
+            line,
+            line_index=1,
+            devengo_date=_DEVENGO,
+            period_last_day=_PERIOD_LAST_DAY,
+            operation=_pinned_operation(),
         )
     assert candidate is not None
     assert candidate.base_amount == Decimal("1000.00") * Decimal("0.23")
@@ -299,7 +311,14 @@ def test_oss_ioss_refuses_on_an_unclassifiable_rate_kind() -> None:
         },
     )
     with pytest.raises(AggregationValidationError) as exc_info:
-        candidate_for_invoice_line(invoice, line, line_index=1, devengo_date=_DEVENGO, period_last_day=_PERIOD_LAST_DAY)
+        candidate_for_invoice_line(
+            invoice,
+            line,
+            line_index=1,
+            devengo_date=_DEVENGO,
+            period_last_day=_PERIOD_LAST_DAY,
+            operation=_pinned_operation(),
+        )
     assert exc_info.value.translated_message == "aggregation.oss_ioss.errors.invoice_line_rate_kind_unclassifiable"
     context = exc_info.value.context
     assert context is not None
@@ -340,6 +359,11 @@ def test_oss_ioss_does_not_refuse_an_invoice_never_tagged_as_oss() -> None:
         },
     )
     candidate = candidate_for_invoice_line(
-        invoice, line, line_index=1, devengo_date=_DEVENGO, period_last_day=_PERIOD_LAST_DAY
+        invoice,
+        line,
+        line_index=1,
+        devengo_date=_DEVENGO,
+        period_last_day=_PERIOD_LAST_DAY,
+        operation=_pinned_operation(),
     )
     assert candidate is None

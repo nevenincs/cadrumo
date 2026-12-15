@@ -27,10 +27,15 @@ from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFac
 
 from ....core.period import Period
 from ....domain.calculations.registry.authority import bundled_indexed_authority
-from ....domain.calculations.registry.invoice_legal_classification import invoice_class_rectificativa
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
-from ....domain.invoices.enums import PaymentStatus, RectificationFact, resolve_iva_rate_token
+from ....domain.invoices.enums import (
+    PaymentStatus,
+    RectificationFact,
+    invoice_class_ordinaria,
+    invoice_class_rectificativa,
+    resolve_iva_rate_token,
+)
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.models import TransactionCatalogue
@@ -68,7 +73,7 @@ def _invoice(year: int, *, kind: InvoiceKind, rectificativa: bool, authority: Go
             "rectifies_invoice_number": "F-0001",
         }
         if rectificativa
-        else {}
+        else {"invoice_class": invoice_class_ordinaria(authority=authority)}
     )
     return Invoice.model_validate(
         {
