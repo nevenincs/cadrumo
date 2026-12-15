@@ -134,13 +134,15 @@ def test_promoting_the_pending_layer_makes_it_official(tmp_path: Path) -> None:
         repo = CalculationObservationRepository()
         _save(repo, "300.00", source_kind="app_filing")
 
-        writes = repo.promote_pending_local(
-            "130",
-            _PERIOD,
-            source_kind=ObservationSourceKind.AEAT_CSV_REGISTER,
-            source_metadata={"aeat_expediente_id": "EXP-1"},
-            captured_at=_CAPTURED_AT + timedelta(days=1),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            writes = repo.promote_pending_local(
+                "130",
+                _PERIOD,
+                source_kind=ObservationSourceKind.AEAT_CSV_REGISTER,
+                source_metadata={"aeat_expediente_id": "EXP-1"},
+                captured_at=_CAPTURED_AT + timedelta(days=1),
+                operation=operation,
+            )
         profile.repository.apply_batch(writes)
 
         layers = repo.load_observation_layers("130", _PERIOD)
