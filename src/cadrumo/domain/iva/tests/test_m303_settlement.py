@@ -78,14 +78,10 @@ def test_m303_annual_settlement_order_key_orders_settlement_captures_by_time(
     assert monthly_earlier is not None
     assert quarterly_later > quarterly_earlier
     assert (
-        m303_annual_settlement_order_key(
-            Period.from_year_and_code(2025, "2T"), later, authority=authority_operation
-        )
+        m303_annual_settlement_order_key(Period.from_year_and_code(2025, "2T"), later, authority=authority_operation)
         is None
     )
     assert (
-        m303_annual_settlement_order_key(
-            Period.from_year_and_code(2025, "06"), later, authority=authority_operation
-        )
+        m303_annual_settlement_order_key(Period.from_year_and_code(2025, "06"), later, authority=authority_operation)
         is None
     )

@@ -173,9 +173,7 @@ def _resolve_anexo_d_closing(
     return record, resolution
 
 
-def derive_inventory_authoritative_closing_value(
-    ledger: InventoryLedger, *, authority: GovernedFactSource
-) -> Decimal:
+def derive_inventory_authoritative_closing_value(ledger: InventoryLedger, *, authority: GovernedFactSource) -> Decimal:
     """Resolve a closed book's own closing value, whichever year it belongs to."""
     _record, resolution = _resolve_anexo_d_closing(ledger, authority=authority)
     return resolution.authoritative_value

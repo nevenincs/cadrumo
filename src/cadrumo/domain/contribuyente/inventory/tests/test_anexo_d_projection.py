@@ -9,8 +9,8 @@ from typing import Any, cast
 import pytest
 from pydantic import ValidationError
 
-from ....calculations.registry.tests.authored_editions import filing_year_envelope
 from ....calculations.registry.governed_fact_scope import require_governed_fact_authority
+from ....calculations.registry.tests.authored_editions import filing_year_envelope
 from ....filing_evidence import FilingEvidenceReference
 from ..anexo_d_records import InventoryAnexoDResult
 from ..closing_authority_records import (
