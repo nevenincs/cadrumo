@@ -38,7 +38,7 @@ _REVISION_ID = str(open_ended_revision("360").id)
 def _profile(entity: str, regime: str) -> TaxpayerProfile:
     return TaxpayerProfile(
         tax_id="B00015016",
-        entity_type=require_entity_type(entity),
+        entity_type=require_entity_type(entity, authority=compiled_bundled_authority()),
         iva_regime=require_iva_regime(regime),
     )
 

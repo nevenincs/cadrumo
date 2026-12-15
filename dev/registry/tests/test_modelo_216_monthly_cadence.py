@@ -47,11 +47,12 @@ _QUARTERLY_SCHEDULE = "modelo-216-trimestral"
 
 def _retenedor(*, answer: bool | None) -> TaxpayerProfile:
     """A legal entity that has answered the large-company condition, or has not."""
+    authority = compiled_bundled_authority()
     return TaxpayerProfile.model_validate(
         {
             "tax_id": "B00015016",
-            "entity_type": require_entity_type("legal_entity"),
-            "legal_entity_form": require_legal_entity_form("sl"),
+            "entity_type": require_entity_type("legal_entity", authority=authority),
+            "legal_entity_form": require_legal_entity_form("sl", authority=authority),
             "iva_regime": require_iva_regime("GENERAL"),
             "enrollment": ModeloEnrollment(large_company=answer),
         },

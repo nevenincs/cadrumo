@@ -87,7 +87,7 @@ _UNDECLARED_TOKEN_SELECTOR_CASES = (
 def test_validate_rejects_malformed_selector(selector_updates: dict[str, object]) -> None:
     binding = with_selector(ledger_iva_aggregation_binding(), **selector_updates)
     with validating_governed_facts(compiled_bundled_authority()):
-        failures = validate_ledger_iva_aggregation_binding(binding)
+        failures = validate_ledger_iva_aggregation_binding(binding, authority=compiled_bundled_authority())
     assert failures, "the registry build gate must reject a malformed typed provider member"
 
 
@@ -586,7 +586,9 @@ def test_unsupported_ledger_iva_observations_identifies_unbound_regimes() -> Non
         iva=Decimal("5.20"),
     )
 
-    assert unsupported_ledger_iva_observations(revision, (supported, unsupported)) == (unsupported,)
+    assert unsupported_ledger_iva_observations(
+        revision, (supported, unsupported), authority=compiled_bundled_authority()
+    ) == (unsupported,)
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
@@ -617,7 +619,9 @@ def test_unsupported_excludes_cuota_less_by_law_categories() -> None:
         deduction_authority=deduction_authority("invoice_evidence"),
     )
 
-    assert unsupported_ledger_iva_observations(revision, (exempt_supply, reverse_charge)) == (reverse_charge,)
+    assert unsupported_ledger_iva_observations(
+        revision, (exempt_supply, reverse_charge), authority=compiled_bundled_authority()
+    ) == (reverse_charge,)
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
@@ -648,7 +652,9 @@ def test_unsupported_flags_zero_amount_observation_unlike_every_other_ledger_fam
         deduction_authority=deduction_authority("invoice_evidence"),
     )
 
-    assert unsupported_ledger_iva_observations(revision, (zero_amount_reverse_charge,)) == (zero_amount_reverse_charge,)
+    assert unsupported_ledger_iva_observations(
+        revision, (zero_amount_reverse_charge,), authority=compiled_bundled_authority()
+    ) == (zero_amount_reverse_charge,)
 
 
 @pytest.mark.usefixtures("governed_fact_scope")

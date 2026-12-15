@@ -41,6 +41,10 @@ from cadrumo.domain.calculations.registry.facts.resolution import (
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.irpf_income_categories import require_irpf_income_category
 from cadrumo.domain.calculations.registry.iva_regime_vocabulary import require_iva_regime
+from cadrumo.domain.calculations.registry.m303_schema_vocabulary import (
+    require_m303_regime_composition,
+    require_m303_tax_territory,
+)
 from cadrumo.domain.calculations.registry.schema_references import TemporalSupportEnvelope
 from cadrumo.domain.calculations.registry.schema_revision_members import (
     ApplicabilityExclusionDefinition,
@@ -97,7 +101,7 @@ def _natural_person(**facts: object) -> TaxpayerProfile:
     return TaxpayerProfile.model_validate(
         {
             "tax_id": "X0001500M",
-            "entity_type": require_entity_type("natural_person"),
+            "entity_type": require_entity_type("natural_person", authority=compiled_bundled_authority()),
             "irpf_income_categories": frozenset({require_irpf_income_category("actividad_economica")}),
             "iva_regime": require_iva_regime("GENERAL"),
             **facts,
@@ -113,8 +117,8 @@ def _iva_block(**facts: bool) -> ModeloIVAProfile:
     """
     return ModeloIVAProfile.model_validate(
         {
-            "tax_territory": "common_regime",
-            "regime_composition": "general",
+            "tax_territory": require_m303_tax_territory("common_regime", authority=compiled_bundled_authority()),
+            "regime_composition": require_m303_regime_composition("general", authority=compiled_bundled_authority()),
             "roi_enrolled": False,
             "oss_enrolled": False,
             "group_member_enrolled": False,
@@ -204,7 +208,7 @@ def test_modelo_136_is_not_applicable_to_a_legal_entity_whatever_the_fact_says()
     profile = TaxpayerProfile.model_validate(
         {
             "tax_id": "B00015016",
-            "entity_type": require_entity_type("legal_entity"),
+            "entity_type": require_entity_type("legal_entity", authority=compiled_bundled_authority()),
             "iva_regime": require_iva_regime("GENERAL"),
             "premio_loteria_gravamen_especial_sin_retencion": True,
             "premio_loteria_gravamen_especial_trimestres": frozenset({f"{_YEAR}-1T"}),

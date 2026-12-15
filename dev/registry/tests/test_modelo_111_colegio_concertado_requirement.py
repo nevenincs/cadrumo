@@ -36,7 +36,7 @@ from cadrumo.domain.calculations.registry.iva_regime_vocabulary import require_i
 from cadrumo.domain.contribuyente.entity_type import require_entity_type
 from cadrumo.domain.deadlines.models import TaxpayerProfile
 from cadrumo.domain.user_profile.schema import ProfileSchemaDefinition
-from dev.registry.compiler.authority import admitted_revision_id
+from dev.registry.compiler.authority import admitted_revision_id, compiled_bundled_authority
 from dev.registry.compiler.loader import load_shared_catalogues
 from dev.registry.compiler.validate_evidence import EvidenceValidator
 
@@ -81,7 +81,7 @@ def _profile(
     """A natural person with economic-activity income, as the defect's consultant is."""
     return TaxpayerProfile(
         tax_id="00000000T",
-        entity_type=require_entity_type("natural_person"),
+        entity_type=require_entity_type("natural_person", authority=compiled_bundled_authority()),
         iva_regime=require_iva_regime("GENERAL"),
         has_employees=has_employees,
         activity_iae_epigraphs=epigraphs,

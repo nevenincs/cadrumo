@@ -182,12 +182,12 @@ def _export(
             schema_provider=provider,
         ).model_copy(update={"status": ModeloDraftStatus.APROBADO})
         identity = scenario.product_software_identity_factory
-        software = None if identity is None else identity()
+        software = None if identity is None else identity(operation)
         if output_path is not None:
             export_draft(
                 draft,
                 output_path=output_path,
-                producer_snapshot=scenario.producer_snapshot(),
+                producer_snapshot=scenario.producer_snapshot(operation),
                 prior_domiciliation_election=scenario.prior_domiciliation_election,
                 product_software_identity=software,
                 schema_provider=provider,
@@ -198,7 +198,7 @@ def _export(
         export_draft(
             draft,
             payload_consumer=delivered,
-            producer_snapshot=scenario.producer_snapshot(),
+            producer_snapshot=scenario.producer_snapshot(operation),
             prior_domiciliation_election=scenario.prior_domiciliation_election,
             product_software_identity=software,
             schema_provider=provider,
@@ -332,13 +332,14 @@ def test_a_dictionary_layout_holding_a_shared_box_is_refused_like_a_fixed_width_
                 planted.model_copy(update={"format": ExportLayoutFormat.XML_DICTIONARY}),
                 draft=draft,
                 headers={},
-                producer_snapshot=scenario.producer_snapshot(),
+                producer_snapshot=scenario.producer_snapshot(operation),
                 dictionary_values=None,
                 prior_domiciliation_election=PriorDomiciliationElection.KEEP,
                 product_software_identity=None,
                 xml_aux_version="planted",
                 schema_provider=provider,
                 registry_snapshot=snapshot,
+                authority=operation,
             )
 
     assert caught.value.translated_message == _REFUSAL

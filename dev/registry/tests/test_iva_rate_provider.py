@@ -93,6 +93,7 @@ def test_iva_rate_fact_is_directly_authored_without_legacy_provider_registration
 
 
 def test_iva_rate_schedule_is_a_complete_authored_fact() -> None:
+    authority = compiled_bundled_authority()
     fact = _authored_fact()
     projected: set[tuple[EUMemberState, IvaRateKind, str, Decimal, bool]] = set()
     for variant in fact.variants:
@@ -109,7 +110,7 @@ def test_iva_rate_schedule_is_a_complete_authored_fact() -> None:
                 # Projected, never constructed: an EU member-state token comes
                 # from the facts registry, and the type refuses a bare string so
                 # a schedule cannot name a state the registry does not carry.
-                require_eu_member_state(str(selectors["member_state"])),
+                require_eu_member_state(str(selectors["member_state"]), authority=authority),
                 IvaRateKind(str(selectors["kind"])),
                 # Compared as written: the opening day is the output under test, read as text.
                 variant.valid_from.isoformat(),
@@ -120,21 +121,21 @@ def test_iva_rate_schedule_is_a_complete_authored_fact() -> None:
 
     assert projected
     assert (
-        require_eu_member_state("ES"),
+        require_eu_member_state("ES", authority=authority),
         IvaRateKind("general"),
         "2012-09-01",
         Decimal("21"),
         False,
     ) in projected
     assert (
-        require_eu_member_state("ES"),
+        require_eu_member_state("ES", authority=authority),
         IvaRateKind("reduced"),
         "2024-07-01",
         Decimal("5"),
         True,
     ) in projected
     assert (
-        require_eu_member_state("DE"),
+        require_eu_member_state("DE", authority=authority),
         IvaRateKind("general"),
         "2025-07-01",
         Decimal("19"),
@@ -178,7 +179,9 @@ def test_iva_query_resolves_exact_date_selectors_and_provenance() -> None:
     resolved = resolve_governed_fact(
         _catalogue(),
         iva_rate_fact_query(
-            require_eu_member_state("ES"), IvaRateKind("general"), date(filing_year_envelope().horizon, 6, 1)
+            require_eu_member_state("ES", authority=authority),
+            IvaRateKind("general"),
+            date(filing_year_envelope().horizon, 6, 1),
         ),
         authority_digest="a" * 64,
         support=committed_supported_filing_years(),
@@ -197,7 +200,9 @@ def test_iva_query_resolves_exact_date_selectors_and_provenance() -> None:
         resolve_governed_fact(
             _catalogue(),
             iva_rate_fact_query(
-                require_eu_member_state("DE"), IvaRateKind("super_reduced"), date(filing_year_envelope().horizon, 6, 1)
+                require_eu_member_state("DE", authority=authority),
+                IvaRateKind("super_reduced"),
+                date(filing_year_envelope().horizon, 6, 1),
             ),
             authority_digest="a" * 64,
             support=committed_supported_filing_years(),
@@ -210,7 +215,9 @@ def test_iva_query_keeps_coexisting_rate_separate_from_ordinary_tier() -> None:
     ordinary = resolve_governed_fact(
         catalogue,
         iva_rate_fact_query(
-            require_eu_member_state("ES"), IvaRateKind("super_reduced"), _coexisting_super_reduced_opening()
+            require_eu_member_state("ES", authority=authority),
+            IvaRateKind("super_reduced"),
+            _coexisting_super_reduced_opening(),
         ),
         authority_digest="b" * 64,
         support=committed_supported_filing_years(),
@@ -218,7 +225,7 @@ def test_iva_query_keeps_coexisting_rate_separate_from_ordinary_tier() -> None:
     coexisting = resolve_governed_fact(
         catalogue,
         iva_rate_fact_query(
-            require_eu_member_state("ES"),
+            require_eu_member_state("ES", authority=authority),
             IvaRateKind("super_reduced"),
             _coexisting_super_reduced_opening(),
             superseding_percentage=Decimal("2"),

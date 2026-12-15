@@ -87,7 +87,9 @@ def ledger_iva_aggregation_deduction_provenance(
 ) -> IvaDeductionClassificationProvenance:
     """Build fixture provenance from the production kind-to-authority contract."""
     return IvaDeductionClassificationProvenance(
-        authority=required_deduction_evidence_authority(kind, effective_date=effective_date),
+        authority=required_deduction_evidence_authority(
+            kind, effective_date=effective_date, authority=compiled_bundled_authority()
+        ),
         source_locator=source_locator,
         evidence_digest="a" * 64,
     )
@@ -214,12 +216,12 @@ def ledger_iva_aggregation_rate_kind(value: str, *, effective_date: date = date(
 
 def ledger_iva_aggregation_category(value: str, *, effective_date: date = date(_FIXTURE_YEAR, 6, 15)) -> IvaCategory:
     """Resolve a fixture category through the dated governed catalogue."""
-    return require_iva_category(value, effective_date=effective_date)
+    return require_iva_category(value, effective_date=effective_date, authority=compiled_bundled_authority())
 
 
 def ledger_iva_aggregation_flow(value: str, *, effective_date: date = date(_FIXTURE_YEAR, 6, 15)) -> IvaFlowDirection:
     """Resolve a fixture flow through the dated governed catalogue."""
-    return require_iva_flow_direction(value, effective_date=effective_date)
+    return require_iva_flow_direction(value, effective_date=effective_date, authority=compiled_bundled_authority())
 
 
 def exemption(value: str, *, effective_date: date = date(_FIXTURE_YEAR, 6, 15)) -> IvaExemptionArticle:
@@ -234,7 +236,7 @@ def cash_treatment(value: str, *, effective_date: date = date(_FIXTURE_YEAR, 6, 
 
 def deduction_kind(value: str, *, effective_date: date = date(_FIXTURE_YEAR, 6, 15)) -> IvaDeductionFactKind:
     """Resolve a fixture deduction kind through the dated governed catalogue."""
-    return require_iva_deduction_fact_kind(value, effective_date=effective_date)
+    return require_iva_deduction_fact_kind(value, effective_date=effective_date, authority=compiled_bundled_authority())
 
 
 def deduction_authority(
@@ -243,7 +245,9 @@ def deduction_authority(
     effective_date: date = date(_FIXTURE_YEAR, 6, 15),
 ) -> IvaDeductionEvidenceAuthority:
     """Resolve fixture evidence authority through the dated governed catalogue."""
-    return require_iva_deduction_evidence_authority(value, effective_date=effective_date)
+    return require_iva_deduction_evidence_authority(
+        value, effective_date=effective_date, authority=compiled_bundled_authority()
+    )
 
 
 def ledger_iva_aggregation_observation(
@@ -296,7 +300,9 @@ def ledger_iva_aggregation_observation(
         raise AssertionError("deduction evidence authority cannot be stated without its fact kind")
     if deduction_fact_kind is not None and deduction_authority not in {
         None,
-        required_deduction_evidence_authority(deduction_fact_kind, effective_date=txn_date),
+        required_deduction_evidence_authority(
+            deduction_fact_kind, effective_date=txn_date, authority=compiled_bundled_authority()
+        ),
     }:
         raise AssertionError("fixture deduction authority disagrees with the production kind-to-authority contract")
     deduction_provenance = (

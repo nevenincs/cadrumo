@@ -27,7 +27,12 @@ from cadrumo.domain.calculations.registry.applicability_payer_facts import Payer
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.irpf_income_categories import require_irpf_income_category
+from cadrumo.domain.calculations.registry.irpf_regimes import irpf_estimation_regime_directa_simplificada_token
 from cadrumo.domain.calculations.registry.iva_regime_vocabulary import require_iva_regime
+from cadrumo.domain.calculations.registry.m303_schema_vocabulary import (
+    require_m303_regime_composition,
+    require_m303_tax_territory,
+)
 from cadrumo.domain.calculations.registry.queries import RegistryQueryService
 from cadrumo.domain.calculations.registry.renta_codes_catalogue import require_fiscal_residency
 from cadrumo.domain.calculations.registry.schema_revision_members import (
@@ -79,8 +84,8 @@ def _iva(**facts: bool) -> ModeloIVAProfile:
     """
     return ModeloIVAProfile.model_validate(
         {
-            "tax_territory": "common_regime",
-            "regime_composition": "general",
+            "tax_territory": require_m303_tax_territory("common_regime", authority=compiled_bundled_authority()),
+            "regime_composition": require_m303_regime_composition("general", authority=compiled_bundled_authority()),
             "roi_enrolled": False,
             "oss_enrolled": False,
             "group_member_enrolled": False,
@@ -108,8 +113,8 @@ def _sociedad(**facts: object) -> TaxpayerProfile:
     return TaxpayerProfile.model_validate(
         {
             "tax_id": "B00015016",
-            "entity_type": require_entity_type("legal_entity"),
-            "legal_entity_form": require_legal_entity_form("sl"),
+            "entity_type": require_entity_type("legal_entity", authority=compiled_bundled_authority()),
+            "legal_entity_form": require_legal_entity_form("sl", authority=compiled_bundled_authority()),
             "iva_regime": require_iva_regime("GENERAL"),
             "enrollment": _NOT_A_LARGE_COMPANY,
             **facts,
@@ -121,7 +126,7 @@ def _persona(categories: tuple[str, ...], iva_regime: str, **facts: object) -> T
     return TaxpayerProfile.model_validate(
         {
             "tax_id": "X0001500M",
-            "entity_type": require_entity_type("natural_person"),
+            "entity_type": require_entity_type("natural_person", authority=compiled_bundled_authority()),
             "irpf_income_categories": frozenset(require_irpf_income_category(token) for token in categories),
             "iva_regime": require_iva_regime(iva_regime),
             "enrollment": _NOT_A_LARGE_COMPANY,
@@ -346,7 +351,9 @@ def test_a_landlord_with_an_iva_subject_lease_stays_in_scope() -> None:
 
 def _collector(*, above_threshold: bool) -> TaxpayerProfile:
     return _sociedad(
-        declaration_roles=frozenset({require_third_party_declaration_role("third_party_fee_collector")}),
+        declaration_roles=frozenset(
+            {require_third_party_declaration_role("third_party_fee_collector", authority=compiled_bundled_authority())}
+        ),
         third_party_transactions_above_347_threshold=above_threshold,
         iva=_iva(),
     )
@@ -409,7 +416,9 @@ def _autonomo(**facts: object) -> TaxpayerProfile:
     return _persona(
         ("actividad_economica",),
         "GENERAL",
-        irpf_estimation_regime="directa_simplificada",
+        irpf_estimation_regime=irpf_estimation_regime_directa_simplificada_token(
+            authority=compiled_bundled_authority()
+        ),
         fiscal_residency=require_fiscal_residency("resident_irpf"),
         **facts,
     )

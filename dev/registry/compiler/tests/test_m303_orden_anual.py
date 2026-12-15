@@ -31,6 +31,7 @@ from cadrumo.domain.iva.schema import validate_orden_module_identities
 
 from ...analysis.m303_orden_anual import main
 from ..annual_orden_auxiliary_indicator import resolve_annual_orden_auxiliary_activity_indicators
+from ..authority import compiled_bundled_authority
 from ..fact_loader import load_governed_fact_file
 from ..loader import load_registry_tree
 from ..m303_orden_projection_compiler import require_declared_orden_shape
@@ -159,7 +160,7 @@ def _extracted_census() -> M303AnnualOrdenSourceCensus:
 @pytest.mark.usefixtures("governed_fact_scope")
 def test_the_extracted_orden_has_the_shape_the_registry_declares() -> None:
     """CONTROL: the refusals below are the mutated value, not the census."""
-    require_declared_orden_shape(_extracted_census())
+    require_declared_orden_shape(_extracted_census(), authority=compiled_bundled_authority())
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
@@ -170,7 +171,7 @@ def test_a_module_order_past_the_declared_rows_is_refused() -> None:
     mutated = census.model_copy(update={"activities": (activity.model_copy(update={"modules": (module,)}),)})
 
     with pytest.raises(RegistryValidationError, match="module order is past"):
-        require_declared_orden_shape(mutated)
+        require_declared_orden_shape(mutated, authority=compiled_bundled_authority())
 
 
 def test_module_capacity_follows_the_candidate_fact_not_a_domain_literal() -> None:
@@ -181,7 +182,9 @@ def test_module_capacity_follows_the_candidate_fact_not_a_domain_literal() -> No
     assert isinstance(variant.payload, MappingFactPayload)
     base = CandidateFactAuthority(catalogue, support)
     with validating_governed_facts(base):
-        codes = resolve_form_codes("form-row-codes", effective_date=date(filing_year_envelope().horizon, 1, 1))
+        codes = resolve_form_codes(
+            "form-row-codes", effective_date=date(filing_year_envelope().horizon, 1, 1), authority=base
+        )
         limit = int(codes.code("m303.orden.modules_per_activity"))
         bands = int(codes.code("m303.orden.seasonal_bands"))
     expanded_limit = limit + 1
@@ -240,9 +243,9 @@ def test_module_capacity_follows_the_candidate_fact_not_a_domain_literal() -> No
         )
     )
     with validating_governed_facts(base), pytest.raises(RegistryValidationError, match="module order is past"):
-        require_declared_orden_shape(altered)
+        require_declared_orden_shape(altered, authority=base)
     with validating_governed_facts(wider):
-        require_declared_orden_shape(altered)
+        require_declared_orden_shape(altered, authority=wider)
 
 
 def test_module_identity_structure_remains_closed() -> None:
@@ -264,7 +267,7 @@ def test_a_seasonal_band_past_the_declared_days_is_refused() -> None:
     mutated = census.model_copy(update={"seasonal_indexes": (*census.seasonal_indexes[:-1], last)})
 
     with pytest.raises(RegistryValidationError, match="seasonal band is past"):
-        require_declared_orden_shape(mutated)
+        require_declared_orden_shape(mutated, authority=compiled_bundled_authority())
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
@@ -273,7 +276,7 @@ def test_a_missing_seasonal_band_is_refused() -> None:
     mutated = census.model_copy(update={"seasonal_indexes": census.seasonal_indexes[:-1]})
 
     with pytest.raises(RegistryValidationError, match="exactly 3 seasonal index bands"):
-        require_declared_orden_shape(mutated)
+        require_declared_orden_shape(mutated, authority=compiled_bundled_authority())
 
 
 def test_the_auxiliary_indicator_lookup_refuses_when_neither_authority_nor_scope_is_supplied() -> None:

@@ -35,6 +35,10 @@ from cadrumo.domain.calculations.registry.irpf_regimes import (
     require_irpf_special_regime,
 )
 from cadrumo.domain.calculations.registry.iva_regime_vocabulary import require_iva_regime
+from cadrumo.domain.calculations.registry.m303_schema_vocabulary import (
+    require_m303_regime_composition,
+    require_m303_tax_territory,
+)
 from cadrumo.domain.calculations.registry.renta_codes_catalogue import require_fiscal_residency
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.contribuyente.entity_type import require_entity_type, require_legal_entity_form
@@ -65,20 +69,21 @@ class _FactUpdateParams(TypedDict, total=False):
 
 
 _PERIODIC_IVA_MODELOS = ("303", "390")
-with validating_governed_facts(compiled_bundled_authority()):
-    _NATURAL_PERSON = require_entity_type("natural_person")
-    _LEGAL_ENTITY = require_entity_type("legal_entity")
-    _ATTRIBUTION_ENTITY = require_entity_type("attribution_entity")
-    _LEGAL_FORM_SL = require_legal_entity_form("sl")
+_BUNDLED_AUTHORITY = compiled_bundled_authority()
+with validating_governed_facts(_BUNDLED_AUTHORITY):
+    _NATURAL_PERSON = require_entity_type("natural_person", authority=_BUNDLED_AUTHORITY)
+    _LEGAL_ENTITY = require_entity_type("legal_entity", authority=_BUNDLED_AUTHORITY)
+    _ATTRIBUTION_ENTITY = require_entity_type("attribution_entity", authority=_BUNDLED_AUTHORITY)
+    _LEGAL_FORM_SL = require_legal_entity_form("sl", authority=_BUNDLED_AUTHORITY)
     _ACTIVIDAD_ECONOMICA = require_irpf_income_category("actividad_economica")
     _CAPITAL_INMOBILIARIO = require_irpf_income_category("capital_inmobiliario")
     _TRABAJO = require_irpf_income_category("trabajo")
     _IVA_GENERAL = require_iva_regime("GENERAL")
-    _DIRECTA_NORMAL = irpf_estimation_regime_directa_normal_token()
-    _DIRECTA_SIMPLIFICADA = irpf_estimation_regime_directa_simplificada_token()
-    _OBJETIVA = irpf_estimation_regime_objetiva_token()
-    _SPECIAL_GENERAL = require_irpf_special_regime("general")
-    _IMPATRIADO = irpf_special_regime_impatriado_token()
+    _DIRECTA_NORMAL = irpf_estimation_regime_directa_normal_token(authority=_BUNDLED_AUTHORITY)
+    _DIRECTA_SIMPLIFICADA = irpf_estimation_regime_directa_simplificada_token(authority=_BUNDLED_AUTHORITY)
+    _OBJETIVA = irpf_estimation_regime_objetiva_token(authority=_BUNDLED_AUTHORITY)
+    _SPECIAL_GENERAL = require_irpf_special_regime("general", authority=_BUNDLED_AUTHORITY)
+    _IMPATRIADO = irpf_special_regime_impatriado_token(authority=_BUNDLED_AUTHORITY)
     _RESIDENT_IRPF = require_fiscal_residency("resident_irpf")
     _NON_RESIDENT_IRNR = require_fiscal_residency("non_resident_irnr")
     _NON_PERIODIC_IVA_REGIMES = (require_iva_regime("EXENTO"), require_iva_regime("RECARGO_EQUIVALENCIA"))
@@ -293,8 +298,8 @@ def _iva_block_without_sii() -> ModeloIVAProfile:
     """
     return ModeloIVAProfile.model_validate(
         {
-            "tax_territory": "common_regime",
-            "regime_composition": "general",
+            "tax_territory": require_m303_tax_territory("common_regime", authority=_BUNDLED_AUTHORITY),
+            "regime_composition": require_m303_regime_composition("general", authority=_BUNDLED_AUTHORITY),
             "redeme_enrolled": False,
             "cash_accounting_regime_enrolled": False,
             "sii_enrolled": False,
@@ -432,9 +437,9 @@ def test_a_declared_regime_still_splits_130_from_131_in_every_supported_year(fil
 
     reference_date = date(filing_year, 12, 31)
     for regime, applicable, excluded in (
-        (irpf_estimation_regime_directa_normal_token(), "130", "131"),
-        (irpf_estimation_regime_directa_simplificada_token(), "130", "131"),
-        (irpf_estimation_regime_objetiva_token(), "131", "130"),
+        (irpf_estimation_regime_directa_normal_token(authority=_BUNDLED_AUTHORITY), "130", "131"),
+        (irpf_estimation_regime_directa_simplificada_token(authority=_BUNDLED_AUTHORITY), "130", "131"),
+        (irpf_estimation_regime_objetiva_token(authority=_BUNDLED_AUTHORITY), "131", "130"),
     ):
         profile = TaxpayerProfile(
             tax_id="A00015024",
