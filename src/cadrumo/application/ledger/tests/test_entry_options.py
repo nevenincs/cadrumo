@@ -25,6 +25,7 @@ from ....core.retencion_soportada import RetencionSoportadaCantidad, RetencionSo
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.bienes_inversion_catalogue import resolve_bienes_inversion_catalogue
 from ....domain.calculations.registry.gasto_capital_inmobiliario import resolve_gasto_capital_inmobiliario_catalogue
+from ....domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ....domain.calculations.registry.invoice_legal_classification import resolve_invoice_legal_classification_catalogue
 from ....domain.calculations.registry.iva_category_catalogue import resolve_iva_category_catalogue
 from ....domain.calculations.registry.iva_deduction_catalogue import resolve_iva_deduction_catalogue
@@ -504,7 +505,7 @@ def _classified(code: str, mode: str) -> M210IncomeClassification:
 
 
 def test_every_tipo_renta_offered_is_one_the_writer_accepts(
-    served: dict[str, tuple[tuple[str, str | None], ...]],
+    served: dict[str, tuple[tuple[str, str | None], ...]], operation: PinnedAuthorityOperation
 ) -> None:
     codes = [code for code, _ in served["m210_tipo_renta"]]
 
@@ -512,8 +513,8 @@ def test_every_tipo_renta_offered_is_one_the_writer_accepts(
     for code in codes:
         mode = "multiple_payers_code_35" if code == "35" else "single_payer"
         assert _classified(code, mode).official_tipo_renta_code == code
-    with pytest.raises(ValidationError):
-        _classified("99", "single_payer")
+    with pytest.raises(TransactionValidationError):
+        validate_governed_model(_classified("99", "single_payer"), authority=operation)
 
 
 @pytest.mark.parametrize("code", ["13", "19", "20", "27", "31"])

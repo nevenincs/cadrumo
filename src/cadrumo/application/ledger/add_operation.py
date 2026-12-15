@@ -13,6 +13,7 @@ from ...core.async_cleanup import await_cancellation_complete
 from ...core.operations import OperationEffect
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.transactions.errors import TransactionValidationError
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_ROW_GUARDED_UPDATE_CAPABILITIES
@@ -116,7 +117,9 @@ class LedgerAddExecutor:
                 try:
                     ports = await asyncio.to_thread(self._ports_factory, bucket_id=bucket_id, operation=operation)
                     require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
-                    command = await asyncio.to_thread(prepare_ledger_add_command, payload, operation, actor=actor)
+                    command = await asyncio.to_thread(
+                        prepare_ledger_add_command, payload, operation=operation, actor=actor
+                    )
                     if command.own_account_id is not None:
                         own_accounts = await asyncio.to_thread(
                             self._own_account_repository_factory(bucket_id=bucket_id).load
@@ -140,7 +143,7 @@ class LedgerAddExecutor:
                     )
                 except SourceJurisdictionRequiredError as refusal:
                     return await refuse(refusal, code=refusal.jurisdiction_code)
-                except (TransactionValidationError, ValidationError, ValueError) as error:
+                except (TransactionValidationError, RegistryValidationError, ValidationError, ValueError) as error:
                     return await refuse(error)
 
                 if isinstance(prepared, PreparedManualTransaction):

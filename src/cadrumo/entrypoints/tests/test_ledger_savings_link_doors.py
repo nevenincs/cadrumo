@@ -380,7 +380,7 @@ def _add_request(world: _World, *, irpf_category: str) -> LedgerAddRequest:
 
 def test_the_add_request_resolves_the_concept_into_the_command(world: _World) -> None:
     command = prepare_ledger_add_command(
-        _add_request(world, irpf_category=SAVINGS_LINK_IRPF_CATEGORY), world.operation, actor="tester"
+        _add_request(world, irpf_category=SAVINGS_LINK_IRPF_CATEGORY), operation=world.operation, actor="tester"
     )
 
     assert command.posicion_ref == _POSITION
@@ -389,7 +389,9 @@ def test_the_add_request_resolves_the_concept_into_the_command(world: _World) ->
 
 def test_the_add_request_refuses_a_business_row_under_another_category(world: _World) -> None:
     with pytest.raises(_REFUSED):
-        prepare_ledger_add_command(_add_request(world, irpf_category="trabajo"), world.operation, actor="tester")
+        prepare_ledger_add_command(
+            _add_request(world, irpf_category="trabajo"), operation=world.operation, actor="tester"
+        )
 
 
 def test_a_settled_classification_is_correlated_with_the_savings_link(world: _World, ports: LedgerActionPorts) -> None:

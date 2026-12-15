@@ -20,6 +20,7 @@ from ...core.unit_proportion import is_unit_proportion
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.capital_mobiliario_facts import require_concepto_capital_mobiliario
 from ...domain.calculations.registry.gasto_capital_inmobiliario import require_gasto_capital_inmobiliario
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.iva_category_catalogue import require_iva_category
 from ...domain.calculations.registry.iva_deduction_catalogue import require_iva_deduction_fact_kind
 from ...domain.calculations.registry.prorrata_exclusions import require_art104_tres_exclusion
@@ -68,8 +69,8 @@ class _ResolvedLedgerAddRegistryFacts(NamedTuple):
 
 def prepare_ledger_add_command(
     payload: LedgerAddRequest,
-    operation: PinnedAuthorityOperation,
     *,
+    operation: PinnedAuthorityOperation,
     actor: str,
 ) -> ManualLedgerTransactionCommand:
     """Resolve ordered profile facts, then construct the canonical command.
@@ -95,7 +96,7 @@ def prepare_ledger_add_command(
         operation=operation,
     )
     eur_tax_substrate = _stated_eur_figures(payload)
-    return ManualLedgerTransactionCommand(
+    command = ManualLedgerTransactionCommand(
         bucket_id=str(payload.profile_id),
         booked_date=booked_date,
         value_date=value_date,
@@ -158,6 +159,7 @@ def prepare_ledger_add_command(
         source_jurisdiction=source_jurisdiction,
         own_account_id=payload.own_account_id,
     )
+    return validate_governed_model(command, authority=operation)
 
 
 def _stated_eur_figures(payload: LedgerAddRequest) -> EurTaxSubstrate | None:

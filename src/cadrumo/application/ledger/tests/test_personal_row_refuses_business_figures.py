@@ -80,7 +80,7 @@ def test_adding_a_personal_row_with_a_business_figure_is_refused_with_the_served
     field: str, value: str, operation: PinnedAuthorityOperation
 ) -> None:
     with pytest.raises(TransactionFiguresWithoutBusinessError) as refusal:
-        prepare_ledger_add_command(_add_request(**{field: value}), operation, actor="operator")
+        prepare_ledger_add_command(_add_request(**{field: value}), operation=operation, actor="operator")
 
     assert refusal.value.context is not None
     assert refusal.value.context["fields"] == field
