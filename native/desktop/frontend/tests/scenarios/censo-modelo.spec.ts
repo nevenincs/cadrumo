@@ -34,7 +34,7 @@ test("the Modelo page's button opens the one AEAT sync panel with the census cho
 }) => {
   await openDeclarations(page);
   await expect(page.locator(".declarations-aeat-sync")).toHaveText(
-    label("desktop.aeat_sync.get"),
+    label("desktop.aeat_sync.get_from"),
   );
   await page.locator(".declarations-aeat-sync").click();
   await expectCensusAsked(page);

@@ -21,7 +21,7 @@ const starts = (page: Page) =>
 
 const panel = (page: Page) =>
   page.getByRole("dialog", {
-    name: label("desktop.aeat_sync.get"),
+    name: label("desktop.aeat_sync.get_from"),
     exact: true,
   });
 
@@ -46,7 +46,7 @@ test("the declarations' sync updates what the AEAT has as filed from the AEAT da
 }) => {
   await openDeclarations(page, "aeat-sync");
   await expect(page.locator(".declarations-aeat-sync")).toHaveText(
-    label("desktop.aeat_sync.get"),
+    label("desktop.aeat_sync.get_from"),
   );
   await page.locator(".declarations-aeat-sync").click();
   await expect(page.locator(".aeat-sync-page")).toBeVisible();

@@ -35,15 +35,15 @@ export const band = (page: Page) =>
  * no pull. */
 export async function expectCensusAsked(page: Page) {
   const panel = page.getByRole("dialog", {
-    name: label("desktop.aeat_sync.get"),
+    name: label("desktop.aeat_sync.get_from"),
     exact: true,
   });
   await expect(
-    panel.getByRole("checkbox", {
+    panel.getByRole("button", {
       name: label("desktop.aeat_sync.area.census.name"),
       exact: true,
     }),
-  ).toBeChecked();
+  ).toHaveAttribute("aria-pressed", "true");
   expect(await page.evaluate(() => window.__scenarioCenso!.starts())).toBe(0);
   return panel;
 }
@@ -54,15 +54,15 @@ export async function expectCensusAsked(page: Page) {
  * census pull begins. */
 export async function expectCensusRefused(page: Page) {
   const panel = page.getByRole("dialog", {
-    name: label("desktop.aeat_sync.get"),
+    name: label("desktop.aeat_sync.get_from"),
     exact: true,
   });
-  const census = panel.getByRole("checkbox", {
+  const census = panel.getByRole("button", {
     name: label("desktop.aeat_sync.area.census.name"),
     exact: true,
   });
   await expect(census).toBeDisabled();
-  await expect(census).not.toBeChecked();
+  await expect(census).toHaveAttribute("aria-pressed", "false");
   await expect(panel.getByRole("status")).toContainText(
     label("auth.sync.requirement.nie_support_required"),
   );
@@ -77,15 +77,15 @@ export async function expectCensusRefused(page: Page) {
  * for its review from the run's results, which takes over the run's pull. */
 export async function reviewCensus(page: Page) {
   const panel = page.getByRole("dialog", {
-    name: label("desktop.aeat_sync.get"),
+    name: label("desktop.aeat_sync.get_from"),
     exact: true,
   });
   await expect(
-    panel.getByRole("checkbox", {
+    panel.getByRole("button", {
       name: label("desktop.aeat_sync.area.census.name"),
       exact: true,
     }),
-  ).toBeChecked();
+  ).toHaveAttribute("aria-pressed", "true");
   await panel.locator(".aeat-sync-confirm").click();
   await expect(panel).toHaveCount(0);
   await page
