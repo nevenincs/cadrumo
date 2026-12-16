@@ -10,7 +10,11 @@ import { translator } from "@/shell/strings";
 // src/dev/main.tsx builds it. All values are synthetic fixture data; nothing
 // reaches a backend.
 
-const LANGUAGE = "en";
+// The language toolbar's choice.
+function localeOf(globals: { locale?: unknown }) {
+  return typeof globals.locale === "string" ? globals.locale : "en";
+}
+
 // main.tsx's DEFAULT_LATENCY_MS, which that entry module does not export.
 const DEFAULT_LATENCY_MS = 600;
 
@@ -24,17 +28,22 @@ type Args = {
   nativeWindow?: boolean;
 };
 
-function Window({ scenario, recovery = null, nativeWindow = false }: Args) {
+function Window({
+  scenario,
+  recovery = null,
+  nativeWindow = false,
+  language,
+}: Args & { language: string }) {
   const host = useMemo(
     () =>
       scenarioHost(findScenario(scenario), {
         docs: null,
-        language: LANGUAGE,
+        language,
         latencyMs: DEFAULT_LATENCY_MS,
         webviewRecovery: recovery,
         window: nativeWindow,
       }),
-    [scenario, recovery, nativeWindow],
+    [scenario, recovery, nativeWindow, language],
   );
   return <App host={host} />;
 }
@@ -50,23 +59,35 @@ function clearSavedShellState() {
 const meta = {
   title: "App/Window",
   parameters: { fill: true, layout: "fullscreen" },
-  loaders: [clearSavedShellState],
+  loaders: [
+    clearSavedShellState,
+    ({ globals }) => {
+      t = translator(localeOf(globals));
+      return {};
+    },
+  ],
   args: { scenario: "censo-ready" },
-  render: (args) => <Window {...args} />,
+  render: (args, { globals }) => {
+    const language = localeOf(globals);
+    return <Window key={language} {...args} language={language} />;
+  },
 } satisfies Meta<Args>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const t = translator(LANGUAGE);
+// The plays find the window's controls by name, in the toolbar's language.
+let t = translator("en");
 
 /** Opens a page by its button in the left rail. */
-function openPage(label: string): NonNullable<Story["play"]> {
+function openPage(labelKey: string): NonNullable<Story["play"]> {
   return async ({ canvasElement }) => {
     const rail = await within(canvasElement).findByRole("navigation", {
       name: t("desktop.rail.label"),
     });
-    const button = await within(rail).findByRole("button", { name: label });
+    const button = await within(rail).findByRole("button", {
+      name: t(labelKey),
+    });
     await waitFor(() =>
       expect(button).not.toHaveAttribute("aria-disabled", "true"),
     );
@@ -78,15 +99,15 @@ function openPage(label: string): NonNullable<Story["play"]> {
 export const Home: Story = {};
 
 export const Profile: Story = {
-  play: openPage(t("desktop.profile.title")),
+  play: openPage("desktop.profile.title"),
 };
 
 export const Declarations: Story = {
-  play: openPage(t("workspace.declarations.destination.overview")),
+  play: openPage("workspace.declarations.destination.overview"),
 };
 
 export const Ledger: Story = {
-  play: openPage(t("desktop.ledger.title")),
+  play: openPage("desktop.ledger.title"),
 };
 
 /** The rail's Messages button: Home's AEAT sync tab, with the captured
