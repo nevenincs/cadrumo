@@ -259,6 +259,7 @@ class CensalCertificateOperationExecutor:
                     profile_id=str(payload.profile_id),
                     facts=facts,
                     profile_decode_context=profile_decode_context,
+                    authority=context.authority_operation,
                 )
                 await context.events.effect(OperationEffect.UPDATED)
                 await context.events.phase(CENSAL_CERTIFICATE_PHASE_RESULT)
