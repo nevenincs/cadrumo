@@ -154,6 +154,7 @@ def _seed(authority: PinnedAuthorityOperation):
                         )
                     }
                 ),
+                authority=authority,
             ),
             operation=authority,
         )

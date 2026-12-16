@@ -180,7 +180,8 @@ def _seed_verified_m303_revision(
     )
     work_unit_repository.save(upsert_work_unit(work_unit_repository.load(), work_unit))
     calculation_repository.save(
-        upsert_calculation_revision(calculation_repository.load(operation=operation), revision), operation=operation
+        upsert_calculation_revision(calculation_repository.load(operation=operation), revision, authority=operation),
+        operation=operation,
     )
     return revision, work_unit
 

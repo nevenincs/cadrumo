@@ -304,7 +304,10 @@ def test_m130_c15_cap_predicate_fires_blocking_rule_when_carry_forward_exceeds_c
         source_provenance=(),
         screen_stamp=revision.screen_stamp,
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), invalid_revision), operation=operation)
+    cr_repo.save(
+        upsert_calculation_revision(cr_repo.load(operation=operation), invalid_revision, authority=operation),
+        operation=operation,
+    )
 
     report = _verify_modelo_revision(
         invalid_revision.calculation_revision_id,

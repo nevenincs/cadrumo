@@ -16,6 +16,7 @@ from ...core.external_constants import OutputLanguage
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...core.parsing.codes import IsoCurrencyCodeText
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.iva_rate_kind_catalogue import IvaRateKindCatalogue
 from ...domain.invoices.business_premises import (
     BusinessPremisesLease,
@@ -148,7 +149,7 @@ class InvoiceAddBusinessPremisesLease(BaseModel):
             referencia_catastral=lease.referencia_catastral,
         )
 
-    def to_domain(self) -> BusinessPremisesLease:
+    def to_domain(self, *, authority: GovernedFactSource) -> BusinessPremisesLease:
         """Revalidate Python wire types, then delegate facts to the domain owner."""
         validated = InvoiceAddBusinessPremisesLease.model_validate(
             {
@@ -157,14 +158,15 @@ class InvoiceAddBusinessPremisesLease(BaseModel):
             },
             strict=True,
         )
-        return validated._construct_domain()
+        return validated._construct_domain(authority=authority)
 
-    def _construct_domain(self) -> BusinessPremisesLease:
+    def _construct_domain(self, *, authority: GovernedFactSource) -> BusinessPremisesLease:
         """Use the canonical domain factory for lease normalization and validity."""
         lease = business_premises_lease_from_inputs(
             lease_selected=True,
             situacion_inmueble=self.situacion_inmueble,
             referencia_catastral=self.referencia_catastral,
+            authority=authority,
         )
         if lease is None:
             raise InvoiceValidationError("selected premises facts did not produce a lease")

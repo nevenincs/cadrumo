@@ -508,7 +508,10 @@ def test_same_year_locally_filed_upstream_admitted_with_advisory(
             "updated_at": _T4,
         },
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), verificado_2t), operation=operation)
+    cr_repo.save(
+        upsert_calculation_revision(cr_repo.load(operation=operation), verificado_2t, authority=operation),
+        operation=operation,
+    )
     revision_2t = verificado_2t
 
     # Same-year scope: the same-year 1T (M130/2026) previous_filing

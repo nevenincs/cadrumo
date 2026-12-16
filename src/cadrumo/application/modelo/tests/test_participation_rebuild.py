@@ -457,7 +457,7 @@ def test_rebuild_includes_finalized_excludes_borrador_and_carries_filing_record(
 
     revisions = cr_repo.load(operation=operation)
     for rev in (filed_rev, verified_rev, borrador_rev):
-        revisions = upsert_calculation_revision(revisions, rev)
+        revisions = upsert_calculation_revision(revisions, rev, authority=operation)
     cr_repo.save(revisions, operation=operation)
 
     # A filing record bound to the filed revision so rebuild can attach filing_record_id.
@@ -603,7 +603,10 @@ def test_rebuild_prunes_only_transactions_the_catalogue_dropped(*, operation: Pi
         txids=(_TX_VERIFIED,),
     )
     wu_repo.save(upsert_work_unit(wu_repo.load(), kept_wu))
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), kept_rev), operation=operation)
+    cr_repo.save(
+        upsert_calculation_revision(cr_repo.load(operation=operation), kept_rev, authority=operation),
+        operation=operation,
+    )
 
     # A stale object for a transaction no revision references any more.
     participation_repo.save(TransactionRevisionParticipationIndex(transaction_id=_TX_BORRADOR))

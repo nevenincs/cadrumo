@@ -400,7 +400,10 @@ def _seed_current_revision(work_unit_id: str, operation: PinnedAuthorityOperatio
         filing_instance_evidence=None,
         source_provenance=(),
     )
-    repository.save(upsert_calculation_revision(repository.load(operation=operation), revision), operation=operation)
+    repository.save(
+        upsert_calculation_revision(repository.load(operation=operation), revision, authority=operation),
+        operation=operation,
+    )
     work_repository = WorkUnitCatalogueRepository(bucket_id=_BUCKET_ID)
     work_unit = work_repository.load().get(work_unit_id)
     assert work_unit is not None

@@ -89,6 +89,7 @@ def test_stale_rebuild_conflicts_after_canonical_filing_co_commit_and_fresh_rebu
             participation_index_repository=participation,
             actor="aeat.cli.modelo.verify",
             now=T0.replace(hour=12),
+            authority=operation,
         )
         stale_source_revisions = _source_revisions(
             calculations=calculations,

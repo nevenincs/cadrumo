@@ -151,7 +151,8 @@ def _seed_confirmed_baseline(objects: SecureObjectRepository, *, operation: Pinn
     )
     calculation_repository = CalculationRevisionCatalogueRepository(objects=objects)
     calculation_repository.save(
-        upsert_calculation_revision(calculation_repository.load(operation=operation), revision), operation=operation
+        upsert_calculation_revision(calculation_repository.load(operation=operation), revision, authority=operation),
+        operation=operation,
     )
     record = ModeloRecord(
         filing_record_id=derive_filing_record_id(

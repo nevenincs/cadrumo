@@ -177,6 +177,7 @@ def _validate_m303_simplified_filing_evidence(
         agricultural_authority=regimen.regimen_snapshot.orden.agricultural_authority,
         applicable=not regimen.scope_decision.is_not_claimed,
         censo_iae_epigraphs=censo_iae_epigraphs,
+        authority=operation,
     )
     expected_result = calculate_m303_regimen_simplificado_result(
         period=evidence.period,

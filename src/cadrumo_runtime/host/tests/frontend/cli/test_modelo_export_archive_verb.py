@@ -261,7 +261,10 @@ def test_export_archive_build_refuses_draft_revision(tmp_path: Path, *, operatio
         source_provenance=(),
     )
     cr_repo = CalculationRevisionCatalogueRepository()
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision), operation=operation)
+    cr_repo.save(
+        upsert_calculation_revision(cr_repo.load(operation=operation), revision, authority=operation),
+        operation=operation,
+    )
 
     archive_path = tmp_path / "should-not-exist.zip"
     result = _invoke(

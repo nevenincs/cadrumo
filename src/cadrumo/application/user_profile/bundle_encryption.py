@@ -106,14 +106,10 @@ def encrypt_profile_bundle_for_passphrase(
     bundle: UserProfilePortableExport,
     *,
     passphrase: str,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> EncryptedProfileBundleExport:
     """Encrypt ``bundle`` under ``passphrase`` and return a transport envelope."""
-    payload = (
-        dump_governed_model_json(bundle, authority=authority).encode(UTF_8_ENCODING)
-        if authority is not None
-        else bundle.model_dump_json().encode(UTF_8_ENCODING)
-    )
+    payload = dump_governed_model_json(bundle, authority=authority).encode(UTF_8_ENCODING)
     encrypted = default_profile_record_crypto_port().seal_with_passphrase(
         payload,
         passphrase=passphrase.encode(UTF_8_ENCODING),

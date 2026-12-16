@@ -197,6 +197,7 @@ def test_a_draft_revision_is_refused_and_writes_nothing(
                     "verified_by": None,
                 },
             ),
+            authority=operation,
         ),
         operation=operation,
     )

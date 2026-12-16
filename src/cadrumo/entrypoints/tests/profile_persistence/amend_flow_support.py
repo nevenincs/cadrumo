@@ -278,7 +278,10 @@ def seed_external_baseline(
         filing_instance_evidence=filing_instance_evidence,
         source_provenance=(),
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision), operation=operation)
+    cr_repo.save(
+        upsert_calculation_revision(cr_repo.load(operation=operation), revision, authority=operation),
+        operation=operation,
+    )
 
     baseline_filing = ModeloRecord(
         filing_record_id=filing_id,
@@ -326,7 +329,9 @@ def seed_local_filing_record(
         },
     )
     calculation_repository.save(
-        upsert_calculation_revision(calculation_repository.load(operation=operation), filed_revision),
+        upsert_calculation_revision(
+            calculation_repository.load(operation=operation), filed_revision, authority=operation
+        ),
         operation=operation,
     )
     filing_id = derive_filing_record_id(

@@ -438,7 +438,9 @@ def _anchor_under_field_set(
     )
     repository.save(
         upsert_calculation_revision(
-            repository.load(operation=operation), current.model_copy(update={"ledger_filing_snapshot": older})
+            repository.load(operation=operation),
+            current.model_copy(update={"ledger_filing_snapshot": older}),
+            authority=operation,
         ),
         operation=operation,
     )

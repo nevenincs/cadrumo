@@ -13,6 +13,7 @@ from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.facts.resolution import ResolvedScalarFact, ScalarFactQuery
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.m303_orden_projection_models import M303RegimenSimplificadoSnapshot
 from ...domain.calculations.registry.schema_base import DateAxis
 from ...domain.calculations.registry.schema_references import TemporalProjectionDirection
@@ -59,7 +60,9 @@ def calculate_m303_regimen_simplificado_result(
         dana_eligibility=dana_eligibility,
         operation=operation,
     )
-    _validate_rows_against_annual_orden(rows=rows, regimen_snapshot=regimen_snapshot, scope_decision=scope_decision)
+    _validate_rows_against_annual_orden(
+        rows=rows, regimen_snapshot=regimen_snapshot, scope_decision=scope_decision, authority=operation
+    )
     dana_authority = None
     if dana_eligibility is not None:
         dana_authority = _resolve_dana_authority(
@@ -155,6 +158,7 @@ def _validate_rows_against_annual_orden(
     rows: RegimenSimplificadoFilingRows,
     regimen_snapshot: M303RegimenSimplificadoSnapshot,
     scope_decision: M303RegimenSimplificadoScopeDecision,
+    authority: GovernedFactSource,
 ) -> None:
     try:
         validate_regimen_simplificado_rows(
@@ -166,6 +170,7 @@ def _validate_rows_against_annual_orden(
             censo_iae_epigraphs=frozenset(
                 row.iae_epigrafe for row in rows.activities if isinstance(row, ActividadNoAgricolaSimplificado)
             ),
+            authority=authority,
         )
     except (ValueError, IvaValidationError) as exc:
         raise M303RegimenSimplificadoCalculationError(str(exc)) from exc

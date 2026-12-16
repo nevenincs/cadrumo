@@ -232,7 +232,9 @@ def persist_rectificativa_with_nota_three(
         expected_taxpayer_tax_id=taxpayer_nif,
     )
     calc_repo.save(
-        upsert_calculation_revision(calc_repo.load(operation=operation), rectificativa, aggregate_context=context)
+        upsert_calculation_revision(
+            calc_repo.load(operation=operation), rectificativa, aggregate_context=context, authority=operation
+        )
     )
     return rectificativa
 

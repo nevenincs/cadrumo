@@ -664,7 +664,7 @@ def _verified_revision_writes(
             "ledger_filing_evidence": filing_evidence,
         },
     )
-    updated_catalogue = upsert_calculation_revision(revisions, verified)
+    updated_catalogue = upsert_calculation_revision(revisions, verified, authority=operation)
     participation_writes = build_participation_writes(
         revision=verified,
         work_unit=work_unit,

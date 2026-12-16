@@ -297,6 +297,7 @@ def supersede_prior_current_filing(
     revisions: CalculationRevisionCatalogue,
     new_filing_id: str,
     now: datetime,
+    authority: GovernedFactSource,
 ) -> tuple[ModeloRecordCatalogue, CalculationRevisionCatalogue]:
     """Supersede the prior current filing record and its PRESENTADO revision.
 
@@ -317,14 +318,11 @@ def supersede_prior_current_filing(
         update["confirmation"] = AeatConfirmationState.DESCARTADA
     superseded_prior = prior_current.model_copy(update=update)
     updated_filing_catalogue = upsert_filing_record(filing_catalogue, superseded_prior)
-    return updated_filing_catalogue, supersede_filed_revision(revisions, prior_current, now=now)
+    return updated_filing_catalogue, supersede_filed_revision(revisions, prior_current, now=now, authority=authority)
 
 
 def supersede_filed_revision(
-    revisions: CalculationRevisionCatalogue,
-    superseded: ModeloRecord,
-    *,
-    now: datetime,
+    revisions: CalculationRevisionCatalogue, superseded: ModeloRecord, *, now: datetime, authority: GovernedFactSource
 ) -> CalculationRevisionCatalogue:
     """Advance the still-``PRESENTADO`` revision of a superseded filing record.
 
@@ -344,6 +342,7 @@ def supersede_filed_revision(
                 "updated_at": now,
             },
         ),
+        authority=authority,
     )
 
 
@@ -648,6 +647,7 @@ def _prepare_filing_catalogues_and_writes(
             revisions=revisions,
             new_filing_id=new_filing_id,
             now=now,
+            authority=operation,
         )
 
     updated_filing_catalogue = upsert_filing_record(updated_filing_catalogue, new_filing)
@@ -664,6 +664,7 @@ def _prepare_filing_catalogues_and_writes(
             taxpayer_nif=taxpayer_nif,
             operation=operation,
         ),
+        authority=operation,
     )
 
     participation_writes = build_participation_writes(

@@ -336,7 +336,7 @@ def _persist_duplicate_calculation_revision(
         )
         _check_before_commit(before_commit, publication)
         calculation_repository.save_with_secure_object_writes(
-            upsert_calculation_revision(revisions, refreshed),
+            upsert_calculation_revision(revisions, refreshed, authority=operation),
             (
                 work_unit_repository.to_secure_object_write(
                     duplicate_work_units,
@@ -476,7 +476,7 @@ def _persist_new_calculation_revision(
 ) -> None:
     """Atomically persist the draft, current pointer, event, and side effects."""
     calculation_repository.save_with_secure_object_writes(
-        upsert_calculation_revision(revisions, revision),
+        upsert_calculation_revision(revisions, revision, authority=operation),
         (
             work_unit_repository.to_secure_object_write(
                 advanced_work_units,

@@ -69,7 +69,11 @@ from ..iva.oss import OssIossRegime, resolve_oss_ioss_regime_catalogue
 from ..iva.schema import EUMemberState, InvoiceKind, IvaCategory, IvaRateKind, spanish_eu_member_state
 from ..transactions.raw_transaction import RawProvenance, SourceFormat
 from . import normalization
-from .business_premises import BusinessPremisesLease, normalise_legacy_business_premises_lease
+from .business_premises import (
+    BusinessPremisesLease,
+    normalise_legacy_business_premises_lease,
+    normalise_legacy_business_premises_lease_structural,
+)
 from .enums import (
     INVOICE_LEGAL_CLASSIFICATION_FACTS,
     IVA_RATE_SLOT_FACTS,
@@ -842,7 +846,7 @@ class Invoice(BaseModel):
         lease_normaliser: Callable[[dict[str, object]], dict[str, object]] = (
             (lambda item: normalise_legacy_business_premises_lease(item, authority=authority))
             if authority is not None
-            else normalise_legacy_business_premises_lease
+            else normalise_legacy_business_premises_lease_structural
         )
         normalisers: tuple[Callable[[dict[str, object]], dict[str, object]], ...] = (
             normalization.normalise_invoice_dates,

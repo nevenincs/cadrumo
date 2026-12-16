@@ -180,6 +180,7 @@ def persist_filed_revision(
                 filing_instance_evidence=None,
                 source_provenance=(),
             ),
+            authority=operation,
         ),
         operation=operation,
     )

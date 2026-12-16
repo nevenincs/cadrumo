@@ -596,7 +596,7 @@ def _prepare_external_import_revision(
         m303_regimen_simplificado_annual_summary_handoff=None,
         source_provenance=(),
     )
-    return upsert_calculation_revision(revisions, revision), revisions_revision_id, revision
+    return upsert_calculation_revision(revisions, revision, authority=operation), revisions_revision_id, revision
 
 
 def advance_external_filing_work_unit(

@@ -288,7 +288,10 @@ def _persist_revision(
     operation: PinnedAuthorityOperation,
 ) -> CalculationRevision:
     revision = _build_revision(work_unit, casilla_values, operation=operation)
-    repository.save(upsert_calculation_revision(repository.load(operation=operation), revision), operation=operation)
+    repository.save(
+        upsert_calculation_revision(repository.load(operation=operation), revision, authority=operation),
+        operation=operation,
+    )
     return revision
 
 
@@ -523,7 +526,10 @@ def test_stale_sibling_registry_coordinate_refuses_comparison(repositories, oper
             "registry_snapshot_ref": sibling.registry_snapshot_ref.model_copy(update={"revision_id": "stale-revision"})
         }
     )
-    revisions.save(upsert_calculation_revision(revisions.load(operation=operation), stale), operation=operation)
+    revisions.save(
+        upsert_calculation_revision(revisions.load(operation=operation), stale, authority=operation),
+        operation=operation,
+    )
     target = _build_revision(m303, _m303_values(adquisiciones=Decimal("0"), entregas=Decimal("0")), operation=operation)
     with pytest.raises(ModeloValidationError, match="does not belong"):
         _reconcile(m303, target, work_unit_repository=units, calculation_repository=revisions, operation=operation)

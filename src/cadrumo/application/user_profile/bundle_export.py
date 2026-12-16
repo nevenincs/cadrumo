@@ -709,7 +709,7 @@ def _render_export_payload(
     bundle: UserProfilePortableExport,
     *,
     request: ProfileBundleExportRequest,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> str:
     if request.transport is ProfileBundleExportTransport.CLEARTEXT_LOCAL:
         if request.passphrase is not None:

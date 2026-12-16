@@ -508,7 +508,10 @@ def _store_as_filed_before_stamps(
             "calculation_revision_id": derive_calculation_revision_id_from_revision(old_shape),
         }
     )
-    revisions.save(upsert_calculation_revision(revisions.load(operation=operation), filed), operation=operation)
+    revisions.save(
+        upsert_calculation_revision(revisions.load(operation=operation), filed, authority=operation),
+        operation=operation,
+    )
     unit = units.load().work_units[work_unit.work_unit_id]
     units.save(
         upsert_work_unit(

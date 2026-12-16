@@ -47,6 +47,7 @@ from ...core.time.clock import MADRID_TZ
 from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType
 from ...domain.buckets.event_repository import bucket_event_history_write
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.justificante.protocols import JustificanteRepositoryProtocol
 from ...domain.justificante.schema import Justificante
 from ...domain.modelos.calculation_revision import CalculationRevision, CalculationRevisionCatalogue
@@ -842,6 +843,7 @@ def _record_aeat_content(
         superseded=superseded,
         baseline=baseline,
         revisions=draft.revisions,
+        authority=context.operation,
     )
     new_record = build_external_filing_record(
         filing_record_id=new_id,
@@ -980,6 +982,7 @@ def _retire_for_aeat_entry(
     superseded: ModeloRecord | None,
     baseline: ModeloRecord | None,
     revisions: CalculationRevisionCatalogue,
+    authority: GovernedFactSource,
 ) -> tuple[ModeloRecordCatalogue, CalculationRevisionCatalogue, tuple[str, ...]]:
     """Take ``superseded`` out of force and point ``baseline`` at the new entry.
 
@@ -997,6 +1000,7 @@ def _retire_for_aeat_entry(
             new_filing_id=new_id,
             # AEAT's register can predate a local entry recorded afterwards.
             now=max(context.now, superseded.filed_at),
+            authority=authority,
         )
         if superseded.confirmation is AeatConfirmationState.PENDIENTE:
             retired = catalogue.records[superseded.filing_record_id].model_copy(

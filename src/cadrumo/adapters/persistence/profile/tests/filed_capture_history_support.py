@@ -411,7 +411,8 @@ def _seed_current_filing(
     )
     calculations = CalculationRevisionCatalogueRepository()
     calculations.save(
-        upsert_calculation_revision(calculations.load(operation=operation), revision), operation=operation
+        upsert_calculation_revision(calculations.load(operation=operation), revision, authority=operation),
+        operation=operation,
     )
     filing_id = derive_filing_record_id(
         work_unit_id=work_unit_id,

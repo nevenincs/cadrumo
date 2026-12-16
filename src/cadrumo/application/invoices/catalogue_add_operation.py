@@ -372,7 +372,11 @@ def invoice_add_lease(
 ) -> BusinessPremisesLease | None:
     """Re-enter the domain owner for the lease the transport carries as plain text."""
     with validating_governed_facts(authority_operation):
-        return None if payload.business_premises_lease is None else payload.business_premises_lease.to_domain()
+        return (
+            None
+            if payload.business_premises_lease is None
+            else payload.business_premises_lease.to_domain(authority=authority_operation)
+        )
 
 
 def _elected_period(value: str | None) -> Period | None:

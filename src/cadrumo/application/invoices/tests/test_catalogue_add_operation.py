@@ -267,7 +267,9 @@ def test_executor_refuses_foreign_active_profile_before_phase_or_factory(monkeyp
 
 
 @pytest.mark.usefixtures("operation")
-def test_registration_requires_profile_scoped_commit_and_secure_request_storage() -> None:
+def test_registration_requires_profile_scoped_commit_and_secure_request_storage(
+    operation: PinnedAuthorityOperation,
+) -> None:
     def unused_factory(*, bucket_id: str) -> CatalogueCreationPorts:
         raise AssertionError(f"registration composed profile ports for {bucket_id}")
 
@@ -288,7 +290,7 @@ def test_registration_requires_profile_scoped_commit_and_secure_request_storage(
     )
     assert isinstance(decoded, InvoiceAddRequest)
     assert decoded.business_premises_lease is not None
-    assert decoded.business_premises_lease.to_domain() == expected_lease
+    assert decoded.business_premises_lease.to_domain(authority=operation) == expected_lease
     invalid_wire = wire_request.model_dump(mode="json")
     invalid_wire["business_premises_lease"] = {
         "situacion_inmueble": SituacionInmueble.ABROAD.value,
@@ -301,7 +303,7 @@ def test_registration_requires_profile_scoped_commit_and_secure_request_storage(
     assert isinstance(invalid_decoded, InvoiceAddRequest)
     assert invalid_decoded.business_premises_lease is not None
     with pytest.raises(ValidationError):
-        invalid_decoded.business_premises_lease.to_domain()
+        invalid_decoded.business_premises_lease.to_domain(authority=operation)
     request = OperationRequest[InvoiceAddRequest](
         definition_id=INVOICE_ADD_OPERATION_DEFINITION_ID,
         subject_ref=profile_operation_subject(str(_PROFILE)),
@@ -744,14 +746,14 @@ def test_executor_rechecks_poisoned_lease_before_creating_ports(
 
 
 @pytest.mark.usefixtures("operation")
-def test_the_worker_refuses_a_situacion_outside_the_record_design() -> None:
+def test_the_worker_refuses_a_situacion_outside_the_record_design(operation: PinnedAuthorityOperation) -> None:
     request = _request(
         kind=InvoiceKind.ISSUED,
         business_premises_lease={"situacion_inmueble": "5"},
     )
     assert request.business_premises_lease is not None
     with pytest.raises(ValidationError):
-        request.business_premises_lease.to_domain()
+        request.business_premises_lease.to_domain(authority=operation)
 
 
 def _foreign_request(*, currency: str, declared_fx_rate: str | None) -> InvoiceAddRequest:

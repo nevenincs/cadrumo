@@ -221,7 +221,10 @@ def _persist_sealed_303(
     wu_repo = WorkUnitCatalogueRepository()
     wu_repo.save(upsert_work_unit(wu_repo.load(), work_unit))
     rev_repo = CalculationRevisionCatalogueRepository()
-    rev_repo.save(upsert_calculation_revision(rev_repo.load(operation=operation), revision), operation=operation)
+    rev_repo.save(
+        upsert_calculation_revision(rev_repo.load(operation=operation), revision, authority=operation),
+        operation=operation,
+    )
 
 
 def test_correction_overwrites_balance_and_emits_audit_event(*, operation: PinnedAuthorityOperation) -> None:

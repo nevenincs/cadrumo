@@ -926,7 +926,8 @@ def test_old_revision_reports_no_fingerprint_and_keeps_its_identity_and_digests(
     assert with_key_dropped == dumped
 
     m347.calculations.save(
-        upsert_calculation_revision(m347.calculations.load(operation=operation), old), operation=operation
+        upsert_calculation_revision(m347.calculations.load(operation=operation), old, authority=operation),
+        operation=operation,
     )
     stored = _stored(m347, old.calculation_revision_id, operation=operation)
     assert stored.invoice_fingerprint is None

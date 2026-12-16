@@ -526,11 +526,10 @@ def validate_regimen_simplificado_rows(
     applicable: bool,
     censo_iae_epigraphs: frozenset[str],
     orden_ejercicio: int | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> None:
     """Fail closed on applicability, annual taxonomy, order, and censo conflicts."""
-    if authority is not None:
-        validate_regimen_simplificado_filing_rows(rows, authority=authority)
+    validate_regimen_simplificado_filing_rows(rows, authority=authority)
     if not applicable:
         if rows.activities:
             raise IvaValidationError("non-applicable regimen simplificado cannot carry activity rows")

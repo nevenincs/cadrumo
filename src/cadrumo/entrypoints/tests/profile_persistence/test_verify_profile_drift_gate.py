@@ -21,6 +21,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 
@@ -270,7 +271,9 @@ def test_a_revision_without_recorded_reads_is_disclosed_not_refused(tmp_path: Pa
 
         repository = work.ports.calculation_repository
         repository.save(
-            upsert_calculation_revision(repository.load(operation=work.operation), old),
+            upsert_calculation_revision(
+                repository.load(operation=work.operation), old, authority=pinned_operation_for_tests()
+            ),
             operation=work.operation,
         )
         _edit(work, _ELDER, date(_year() - 30, 3, 4))

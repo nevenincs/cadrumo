@@ -294,7 +294,8 @@ def test_override_refused_when_sealed_303_consumed_the_basis(tmp_path: Path) -> 
         wu_repo.save(upsert_work_unit(wu_repo.load(), work_unit))
         rev_repo = CalculationRevisionCatalogueRepository()
         rev_repo.save(
-            upsert_calculation_revision(rev_repo.load(operation=operation), sealed_revision), operation=operation
+            upsert_calculation_revision(rev_repo.load(operation=operation), sealed_revision, authority=operation),
+            operation=operation,
         )
 
         with pytest.raises(ModeloIvaWalletOverrideSealedError):

@@ -221,7 +221,8 @@ def _persist_390_draft(
     work_unit = work_unit.model_copy(update={"current_calculation_revision_id": revision_id})
     work_unit_repository.save(upsert_work_unit(work_unit_repository.load(), work_unit))
     calculation_repository.save(
-        upsert_calculation_revision(calculation_repository.load(operation=operation), revision), operation=operation
+        upsert_calculation_revision(calculation_repository.load(operation=operation), revision, authority=operation),
+        operation=operation,
     )
     return revision_id
 
@@ -477,6 +478,7 @@ def _seed_source_filing_record_without_import_flow(
                 filing_instance_evidence=None,
                 source_provenance=(),
             ),
+            authority=operation,
         ),
         operation=operation,
     )
@@ -745,6 +747,7 @@ def _seed_303_first_quarter(
                 filing_instance_evidence=None,
                 source_provenance=(),
             ),
+            authority=operation,
         ),
         operation=operation,
     )

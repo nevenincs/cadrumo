@@ -445,7 +445,9 @@ def _persist_legacy_verified_revision(
             "updated_at": _VERIFIED_AT,
         },
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), legacy), operation=operation)
+    cr_repo.save(
+        upsert_calculation_revision(cr_repo.load(operation=operation), legacy, authority=operation), operation=operation
+    )
     return legacy
 
 

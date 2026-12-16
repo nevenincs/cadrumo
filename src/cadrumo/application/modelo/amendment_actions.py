@@ -601,7 +601,9 @@ def amend_modelo_revision[CasillaKey](
         filing_instance_evidence=filing_instance_evidence,
         aggregate_context=aggregate_context,
     )
-    revisions = upsert_calculation_revision(revisions, amendment_draft, aggregate_context=aggregate_context)
+    revisions = upsert_calculation_revision(
+        revisions, amendment_draft, aggregate_context=aggregate_context, authority=operation
+    )
 
     return _finalize_amendment(
         revisions=revisions,
@@ -693,7 +695,9 @@ def _finalize_amendment(
         ledger_filing_snapshot=ledger_snapshot,
         ledger_filing_evidence=ledger_evidence,
     )
-    revisions = upsert_calculation_revision(revisions, verified_amendment, aggregate_context=aggregate_context)
+    revisions = upsert_calculation_revision(
+        revisions, verified_amendment, aggregate_context=aggregate_context, authority=operation
+    )
 
     new_filing_id, new_filing, updated_filing_catalogue = _build_amendment_filing_updates(
         baseline=baseline,
@@ -707,11 +711,13 @@ def _finalize_amendment(
     )
 
     filed_amendment = filed_calculation_revision(target=verified_amendment, actor=actor, now=now)
-    revisions = upsert_calculation_revision(revisions, filed_amendment, aggregate_context=aggregate_context)
+    revisions = upsert_calculation_revision(
+        revisions, filed_amendment, aggregate_context=aggregate_context, authority=operation
+    )
     # Each record the correction takes out of force keeps its calculation paired with it.
     for superseded in {baseline.filing_record_id: baseline, in_force.filing_record_id: in_force}.values():
         if updated_filing_catalogue.records[superseded.filing_record_id].status is ModeloRecordStatus.SUPERSEDIDO:
-            revisions = supersede_filed_revision(revisions, superseded, now=now)
+            revisions = supersede_filed_revision(revisions, superseded, now=now, authority=operation)
     prepared_observation = prepare_filed_revision_observation(
         revision=filed_amendment,
         work_unit=work_unit,

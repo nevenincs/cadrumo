@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ....adapters.persistence.profile.tests.retencion_soportada_seed import seed_payer_certificate
@@ -419,7 +420,10 @@ def test_restating_the_values_of_a_checked_calculation_names_it_and_leaves_the_c
             }
         )
         catalogue = work.ports.calculation_repository.load(operation=work.operation)
-        work.ports.calculation_repository.save(upsert_calculation_revision(catalogue, sealed), operation=work.operation)
+        work.ports.calculation_repository.save(
+            upsert_calculation_revision(catalogue, sealed, authority=pinned_operation_for_tests()),
+            operation=work.operation,
+        )
 
         typed = _STATEMENT_BINDINGS["0008"]
         retyped = work.apply(

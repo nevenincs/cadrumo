@@ -188,7 +188,10 @@ def _seed_revision(
         filing_instance_evidence=None,
         source_provenance=(),
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision), operation=operation)
+    cr_repo.save(
+        upsert_calculation_revision(cr_repo.load(operation=operation), revision, authority=operation),
+        operation=operation,
+    )
     return revision
 
 
@@ -216,7 +219,8 @@ def test_revision_selector_refuses_a_persisted_divergent_registry_coordinate(
     )
     with pytest.raises(CalculationRevisionPersistenceError, match="disagrees with its parent WorkUnit"):
         calculation_repo.save(
-            upsert_calculation_revision(calculation_repo.load(operation=operation), stale), operation=operation
+            upsert_calculation_revision(calculation_repo.load(operation=operation), stale, authority=operation),
+            operation=operation,
         )
 
     # The divergent coordinate never reaches storage, so the selector still resolves the original stamp.

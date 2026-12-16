@@ -191,6 +191,7 @@ def project_m303_regimen_simplificado_rows(
         agricultural_authority=agricultural_authority,
         applicable=applicable,
         censo_iae_epigraphs=censo_iae_epigraphs,
+        authority=authority,
     )
     _validate_refs(projection_refs)
     if not applicable:

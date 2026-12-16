@@ -354,7 +354,9 @@ def seed_modelo_303_1t_clean_state(
         source_provenance=(),
     )
     calculation_repository.save(
-        upsert_calculation_revision(calculation_repository.load(operation=operation), prior_revision),
+        upsert_calculation_revision(
+            calculation_repository.load(operation=operation), prior_revision, authority=operation
+        ),
         operation=operation,
     )
     prior_filing_record_id = derive_filing_record_id(

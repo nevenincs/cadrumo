@@ -160,7 +160,10 @@ def test_export_refuses_an_amendment_carrying_contributors(
     with_contributors = contributed.model_copy(
         update={"calculation_revision_id": derive_calculation_revision_id_from_revision(contributed)}
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), with_contributors), operation=operation)
+    cr_repo.save(
+        upsert_calculation_revision(cr_repo.load(operation=operation), with_contributors, authority=operation),
+        operation=operation,
+    )
 
     # Exercise the public export boundary: the persisted revision has no ledger
     # snapshot/evidence for its contributor, so export must refuse before bytes

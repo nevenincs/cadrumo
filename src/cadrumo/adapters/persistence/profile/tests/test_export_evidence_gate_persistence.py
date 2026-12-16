@@ -139,7 +139,10 @@ def test_export_service_refuses_ledger_revision_without_evidence_reference(
         revision = _revision(work_unit=work_unit, source_transaction_ids=(_TX_ID,), operation=operation)
         repository = CalculationRevisionCatalogueRepository()
         repository.save(
-            upsert_calculation_revision(repository.load(operation=operation), revision), operation=operation
+            upsert_calculation_revision(
+                repository.load(operation=operation), revision, authority=_authority_operation_for_test
+            ),
+            operation=operation,
         )
         # A calculation makes its revision the work unit's current one; a work unit with no
         # current calculation exports nothing.
