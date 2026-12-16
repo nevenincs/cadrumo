@@ -118,7 +118,7 @@ def resolve_iva_exemption_article_catalogue(
 def resolve_iva_art69_dos_service_catalogue(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaArt69DosServiceCatalogue:
     """Resolve the dated Art. 69.Dos service vocabulary from governed facts."""
     entries = resolve_scoped_schema_entries(effective_date=effective_date, authority=authority)
