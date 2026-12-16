@@ -329,7 +329,7 @@ def differentiated_sector_seed_finding(
     *,
     ejercicio: int,
     sector_ids: tuple[str, ...],
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataSeedFinding:
     """Withhold a whole-entity carry from a register partitioned into differentiated sectors.
 

@@ -132,7 +132,7 @@ from .third_party_declaration_roles import resolve_third_party_declaration_role_
 def _hydrate_applicability_exclusion(
     fragment: ApplicabilityExclusionDefinition,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ModeloApplicabilityExclusion:
     """Hydrate one exclusion, refusing a declared-no reading of a fact that cannot tell no from unanswered."""
     selected = require_governed_fact_authority(authority, subject="applicability rule exclusion hydration")

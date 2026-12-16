@@ -225,6 +225,7 @@ class ProrrataRegisterService:
                         differentiated_sector_seed_finding(
                             ejercicio=ejercicio,
                             sector_ids=tuple(item.sector_id for item in current.sector_definitions),
+                            authority=self._operation,
                         ),
                     ),
                 )
