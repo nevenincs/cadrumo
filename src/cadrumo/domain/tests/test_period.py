@@ -50,7 +50,7 @@ def test_period_refusals_stay_at_their_boundaries(operation: PinnedAuthorityOper
             Period.from_year_and_code(2026, combined)
 
     with pytest.raises(RegistryPeriodError, match=r"invalid registry period") as start_info:
-        period_start_date(2026, "ZZ")
+        period_start_date(2026, "ZZ", authority=operation)
     assert type(start_info.value) is PeriodValidationError
     with pytest.raises(RegistryPeriodError, match=r"invalid registry period") as end_info:
         period_end_date(2026, "ZZ", authority=operation)
@@ -74,7 +74,7 @@ def test_registry_period_boundaries(operation: PinnedAuthorityOperation) -> None
         ("2P", date(2026, 10, 1), date(2026, 10, 31)),
         ("3P", date(2026, 12, 1), date(2026, 12, 31)),
     ):
-        assert period_start_date(2026, registry_period) == start, registry_period
+        assert period_start_date(2026, registry_period, authority=operation) == start, registry_period
         assert period_end_date(2026, registry_period, authority=operation) == end, registry_period
 
 
@@ -85,7 +85,7 @@ def test_contiguous_helper_boundaries_match_canonical_period(
     """All contiguous calculation-date paths must end on the typed period end."""
     period = Period.from_year_and_code(2026, registry_period)
 
-    assert period_start_date(2026, registry_period) == period.start_date
+    assert period_start_date(2026, registry_period, authority=operation) == period.start_date
     assert period_end_date(2026, registry_period, authority=operation) == period.end_date
     assert calculation_filing_date(period, authority=operation) == period.end_date
 
@@ -108,6 +108,6 @@ def test_calculation_filing_date_keeps_explicit_non_span_fallback_and_strict_ref
 
     assert calculation_filing_date(period, authority=operation) == expected
     with pytest.raises(PeriodValidationError, match=r"invalid registry period"):
-        period_start_date(2026, registry_period)
+        period_start_date(2026, registry_period, authority=operation)
     with pytest.raises(PeriodValidationError, match=r"invalid registry period"):
         period_end_date(2026, registry_period, authority=operation)

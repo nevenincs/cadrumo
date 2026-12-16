@@ -96,9 +96,7 @@ def detail_row_declaration_modelos(*, effective_date: date, authority: GovernedF
 
 
 def require_detail_rows_declared_for_their_owning_modelo(
-    *,
-    work_unit: WorkUnit,
-    detail_rows: tuple[ModeloDetailRow, ...],
+    *, work_unit: WorkUnit, detail_rows: tuple[ModeloDetailRow, ...], authority: GovernedFactSource
 ) -> None:
     """Refuse any detail row whose typed kind belongs to a different modelo.
 
@@ -118,7 +116,7 @@ def require_detail_rows_declared_for_their_owning_modelo(
     if not detail_rows:
         return
     ownership = resolve_detail_row_owning_modelos(
-        effective_date=date(work_unit.filing_year, 12, 31),
+        effective_date=date(work_unit.filing_year, 12, 31), authority=authority
     )
     work_unit_modelo = str(work_unit.modelo)
     for row in detail_rows:

@@ -38,6 +38,8 @@ from cadrumo.entrypoints.adapter_composition_work_ports import (
     build_work_lifecycle_ports,
 )
 
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 _T0 = datetime(2026, 1, 10, 10, 0, tzinfo=UTC)
@@ -138,7 +140,9 @@ def _raw_transaction(
     )
 
 
-def _intracom_ledger_transaction(provider_id: str, *, booked_date: date = date(2026, 2, 10)) -> Transaction:
+def _intracom_ledger_transaction(
+    provider_id: str, *, booked_date: date = date(2026, 2, 10), authority: GovernedFactSource
+) -> Transaction:
     return Transaction.model_validate(
         {
             "raw": _raw_transaction(provider_id, booked_date=booked_date, amount=Decimal("1000.00")),
@@ -152,7 +156,9 @@ def _intracom_ledger_transaction(provider_id: str, *, booked_date: date = date(2
             "iva_amount": Decimal("0"),
             "iva_category": IvaCategory("intra_community_supply"),
             "counterparty_country": "DE",
-            "counterparty_identification_state": require_eu_member_state("de", effective_date=booked_date),
+            "counterparty_identification_state": require_eu_member_state(
+                "de", effective_date=booked_date, authority=authority
+            ),
             "lifecycle_state": TransactionLifecycleState.ACTIVE,
             "classified_at": datetime(2026, 2, 11, 13, 0, tzinfo=UTC),
             "classified_by": "manual",
@@ -215,7 +221,7 @@ def test_modelo_349_refuses_intracom_ledger_rows_without_operator_rows(
         revision_id="2020-y-siguientes",
         operation=operation,
     )
-    intracom_sale = _intracom_ledger_transaction("intracom-sale-de")
+    intracom_sale = _intracom_ledger_transaction("intracom-sale-de", authority=operation)
     tx_repo.save(TransactionCatalogue.from_transactions((intracom_sale,)))
 
     with pytest.raises(ModeloAggregationBindingError) as exc_info, bundled_indexed_authority().operation() as operation:
@@ -253,7 +259,9 @@ def test_modelo_349_monthly_refuses_midmonth_intracom_ledger_rows_without_operat
         revision_id="2020-y-siguientes",
         operation=operation,
     )
-    intracom_sale = _intracom_ledger_transaction("intracom-sale-march-20", booked_date=date(2026, 3, 20))
+    intracom_sale = _intracom_ledger_transaction(
+        "intracom-sale-march-20", booked_date=date(2026, 3, 20), authority=operation
+    )
     tx_repo.save(TransactionCatalogue.from_transactions((intracom_sale,)))
 
     with pytest.raises(ModeloAggregationBindingError) as exc_info, bundled_indexed_authority().operation() as operation:

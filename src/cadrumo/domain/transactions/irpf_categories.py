@@ -25,7 +25,7 @@ class LedgerIrpfCategoryDescriptor:
     related_ids: tuple[str, ...]
 
 
-def _registry_taxonomy_declarations(*, authority: GovernedFactSource | None = None) -> Mapping[str, str]:
+def _registry_taxonomy_declarations(*, authority: GovernedFactSource) -> Mapping[str, str]:
     """Resolve the dated IRPF ledger category taxonomy."""
     authority = require_governed_fact_authority(authority, subject="IRPF ledger category taxonomy")
     resolved = authority.resolve_governed_fact(
@@ -72,9 +72,7 @@ def _descriptor_from_registry(category_id: str, declarations: Mapping[str, str])
     )
 
 
-def ledger_irpf_category_catalogue(
-    *, authority: GovernedFactSource | None = None
-) -> tuple[LedgerIrpfCategoryDescriptor, ...]:
+def ledger_irpf_category_catalogue(*, authority: GovernedFactSource) -> tuple[LedgerIrpfCategoryDescriptor, ...]:
     """Return the dated registry-projected IRPF category descriptors."""
     declarations = _registry_taxonomy_declarations(authority=authority)
     return tuple(
@@ -94,7 +92,7 @@ def ledger_irpf_category(
     value: str | None,
     *,
     direction: TransactionDirection | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> LedgerIrpfCategoryDescriptor | None:
     """Resolve a normalized token through the registry-owned taxonomy."""
     normalized = normalize_irpf_category(value)
@@ -114,7 +112,7 @@ def ledger_irpf_category(
     return descriptor
 
 
-def require_ledger_irpf_category(value: str, *, authority: GovernedFactSource | None = None) -> str:
+def require_ledger_irpf_category(value: str, *, authority: GovernedFactSource) -> str:
     """Return the normalized token of a category the published taxonomy declares.
 
     Every ledger write that accepts an operator-typed ``irpf_category`` resolves
@@ -132,7 +130,7 @@ def require_ledger_irpf_category(value: str, *, authority: GovernedFactSource | 
 
 
 def has_non_work_irpf_category(
-    value: str | None, *, direction: TransactionDirection, authority: GovernedFactSource | None = None
+    value: str | None, *, direction: TransactionDirection, authority: GovernedFactSource
 ) -> bool:
     """Resolve the registry-owned non-employment predicate."""
     descriptor = ledger_irpf_category(value, direction=direction, authority=authority)
@@ -156,7 +154,7 @@ def has_rent_irpf_category(
 
 
 def has_prize_irpf_category(
-    value: str | None, *, direction: TransactionDirection, authority: GovernedFactSource | None = None
+    value: str | None, *, direction: TransactionDirection, authority: GovernedFactSource
 ) -> bool:
     """Resolve the registry-owned paid-prize predicate."""
     descriptor = ledger_irpf_category(value, direction=direction, authority=authority)
@@ -171,7 +169,7 @@ def has_employment_irpf_category(
     return descriptor is not None and descriptor.purpose.endswith("_income")
 
 
-def is_net_paid_related_category(value: str | None, *, authority: GovernedFactSource | None = None) -> bool:
+def is_net_paid_related_category(value: str | None, *, authority: GovernedFactSource) -> bool:
     """Return whether a spending token is a registry-declared net-paid relation."""
     if value is None:
         return False

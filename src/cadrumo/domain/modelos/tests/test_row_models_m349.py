@@ -6,6 +6,7 @@ from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.aggregation import IntracomOperationType
 from ....core.errors.error_codes import get_registered_error_code, resolve_error_message
@@ -184,6 +185,7 @@ _M349_CONTEXT_ALLOWED_CASES = (
             clave_operacion="E",
             filing_year=2025,
             period="4T",
+            authority=pinned_operation_for_tests(),
         ),
     ),
     CountryContextCase(
@@ -196,6 +198,7 @@ _M349_CONTEXT_ALLOWED_CASES = (
             is_rectification=True,
             rectified_year=2020,
             rectified_period="4T",
+            authority=pinned_operation_for_tests(),
         ),
     ),
 )
@@ -208,6 +211,7 @@ _M349_CONTEXT_REJECTED_CASES = (
             clave_operacion="S",
             filing_year=2025,
             period="4T",
+            authority=pinned_operation_for_tests(),
         ),
         "service keys",
     ),
@@ -218,6 +222,7 @@ _M349_CONTEXT_REJECTED_CASES = (
             clave_operacion="E",
             filing_year=2025,
             period="4T",
+            authority=pinned_operation_for_tests(),
         ),
         "post-transition",
         "AEAT Brexit IVA NIF-IVA",
@@ -388,28 +393,26 @@ class TestValidateM349CountryPrefixContext:
         for case in _M349_CONTEXT_ALLOWED_CASES:
             case.call()
 
-    def test_gb_transition_goods_below_the_supported_floor_is_refused(self) -> None:
+    def test_gb_transition_goods_below_the_supported_floor_is_refused(
+        self, operation: PinnedAuthorityOperation
+    ) -> None:
         """The 2021 GB goods transition sits below the supported floor and cannot be selected."""
         support = published_supported_filing_years()
         assert support is not None
         with pytest.raises(FilingYearOutsideSupportEnvelopeError):
             validate_m349_country_prefix_context(
-                country_code="GB",
-                clave_operacion="E",
-                filing_year=support.floor - 1,
-                period="1T",
+                country_code="GB", clave_operacion="E", filing_year=support.floor - 1, period="1T", authority=operation
             )
 
-    def test_undeclared_operation_key_is_refused_against_the_selected_registry(self) -> None:
+    def test_undeclared_operation_key_is_refused_against_the_selected_registry(
+        self, operation: PinnedAuthorityOperation
+    ) -> None:
         """The row shell accepts any one-character clave; the registry context refuses unknown ones."""
         support = published_supported_filing_years()
         assert support is not None
         with pytest.raises(ValueError, match="operation key is not declared"):
             validate_m349_country_prefix_context(
-                country_code="DE",
-                clave_operacion="Z",
-                filing_year=support.horizon,
-                period="4T",
+                country_code="DE", clave_operacion="Z", filing_year=support.horizon, period="4T", authority=operation
             )
 
     def test_rejected_country_prefix_contexts(self) -> None:

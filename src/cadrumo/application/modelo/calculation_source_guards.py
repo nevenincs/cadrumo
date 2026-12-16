@@ -305,10 +305,13 @@ def validate_m210_agrupacion_renta_detail_rows(
     work_unit: WorkUnit,
     detail_rows: tuple[ModeloDetailRow, ...],
     m210_official_tipo_renta_code: str | None,
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     """Run M210 annual legal-evidence validation before formula evaluation."""
     validate_m210_agrupacion_renta_rows_for_calculation(
         work_unit=work_unit,
         detail_rows=detail_rows,
         m210_official_tipo_renta_code=m210_official_tipo_renta_code,
+        authority=authority,
     )

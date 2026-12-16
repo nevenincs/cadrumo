@@ -127,6 +127,7 @@ def validate_m349_detail_rows(
                     clave_operacion=row.clave_operacion,
                     filing_year=work_unit.filing_year,
                     period=work_unit.period.registry_token,
+                    authority=operation,
                 )
             elif isinstance(row, Modelo349RectificacionRow):
                 validate_m349_country_prefix_context(
@@ -137,6 +138,7 @@ def validate_m349_detail_rows(
                     is_rectification=True,
                     rectified_year=int(row.ejercicio),
                     rectified_period=row.periodo,
+                    authority=operation,
                 )
 
 

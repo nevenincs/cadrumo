@@ -266,10 +266,10 @@ def test_the_stated_dispatch_state_is_compared_with_spain_on_the_sale_date(
     on = date(year, 5, 12)
 
     from_germany = filer_distance_sale_place(
-        None, on=on, dispatch_member_state=require_eu_member_state("DE"), operation=operation
+        None, on=on, dispatch_member_state=require_eu_member_state("DE", authority=operation), operation=operation
     )
     from_spain = filer_distance_sale_place(
-        None, on=on, dispatch_member_state=require_eu_member_state("ES"), operation=operation
+        None, on=on, dispatch_member_state=require_eu_member_state("ES", authority=operation), operation=operation
     )
 
     # No profile: the limit and the option are unstated. Dispatch from Germany

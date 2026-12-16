@@ -12,6 +12,7 @@ from decimal import Decimal
 from uuid import uuid4
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.operator_action_enums import NoRecoveryOutcome
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -147,7 +148,7 @@ def test_removing_an_undeclared_solicitud_is_the_operators_decision(operation: P
 
 def test_a_grouped_renta_set_the_rules_refuse_is_the_operators_decision() -> None:
     with pytest.raises(Modelo210AgrupacionRentaRowsError) as raised:
-        validate_m210_agrupacion_renta_rows((), effective_date=date.today())
+        validate_m210_agrupacion_renta_rows((), effective_date=date.today(), authority=pinned_operation_for_tests())
 
     assert _outcome(_verdict(raised.value)) is NoRecoveryOutcome.OPERATOR_DECISION
 

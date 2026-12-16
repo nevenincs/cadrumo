@@ -103,8 +103,8 @@ def _threshold(operation: PinnedAuthorityOperation, year: int) -> Decimal:
     )
 
 
-def _periodo(year: int) -> PeriodoImpositivo:
-    on = instalment_period_in_progress_date(Period.from_year_and_code(year, _PERIOD))
+def _periodo(year: int, *, authority: GovernedFactSource) -> PeriodoImpositivo:
+    on = instalment_period_in_progress_date(Period.from_year_and_code(year, _PERIOD), authority=authority)
     assert on is not None
     return periodo_impositivo_from_facts(
         modelo="202",
@@ -157,11 +157,11 @@ def _resolve(
         },
         cited_producer_keys=_cited(records),
         effective_date=_filing_date(year, authority=operation),
-        periodo=_periodo(year),
+        periodo=_periodo(year, authority=operation),
         filing_year=year,
         art_40_3_elected=elected,
         operation=operation,
-        incn_periodo_anterior=nothing_held(operation, _periodo(year).start.year),
+        incn_periodo_anterior=nothing_held(operation, _periodo(year, authority=operation).start.year),
     )
     snapshot = build_filing_producer_snapshot(
         modelo=Modelo("202"),

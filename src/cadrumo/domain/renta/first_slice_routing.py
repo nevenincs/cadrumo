@@ -61,7 +61,7 @@ def resolve_first_slice_expense_routing[CategoryT](
     model_code: str,
     fact_id: str,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
     category_tokens: Callable[[GovernedFactSource, date], Collection[CategoryT]] | None = None,
 ) -> dict[CategoryT, CasillaId]:
     """Resolve one dated routing map from the selected registry authority.
@@ -259,7 +259,7 @@ def resolve_first_slice_regularization_routing[CategoryT](
     model_code: str,
     fact_id: str,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
     category_tokens: Callable[[GovernedFactSource, date], Collection[CategoryT]] | None = None,
 ) -> dict[tuple[CategoryT, RegularizationFlow], CasillaId]:
     """Resolve where a later-year regularisation of a category's charge lands in the selected edition.

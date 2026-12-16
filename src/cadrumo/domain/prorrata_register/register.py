@@ -230,7 +230,7 @@ class SectorDefinition(BaseModel):
         return self
 
 
-def _activity_slots(*, authority: GovernedFactSource | None = None) -> int:
+def _activity_slots(*, authority: GovernedFactSource) -> int:
     selected = require_governed_fact_authority(authority, subject="m303.prorrata.activity_slots")
     return int(resolve_form_codes("form-row-codes", authority=selected).code("m303.prorrata.activity_slots"))
 

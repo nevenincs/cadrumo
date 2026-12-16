@@ -81,7 +81,7 @@ def _calculated_m390(
     secure_objects: SecureObjectRepository, *, year: int, operation: PinnedAuthorityOperation
 ) -> CalculationRevision:
     """Four calculated and recorded 303 quarters of ``year`` folded into its annual 390."""
-    persist_year_of_invoices(secure_objects, filing_year=year)
+    persist_year_of_invoices(secure_objects, filing_year=year, authority=operation)
     filed_at = datetime(year + 1, 1, 20, 12, 0, tzinfo=UTC)
     for period in QUARTER_ORDER:
         work_unit, revision = calculate_m303_quarter_revision(

@@ -281,6 +281,7 @@ def invoice_observation(
             clave_operacion=clave,
             filing_year=context.filing_year,
             period=context.period.registry_token,
+            authority=context.operation,
         )
     return InvoiceObservation(
         invoice_id=invoice.invoice_id,

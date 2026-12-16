@@ -28,6 +28,7 @@ from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
 from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 BUCKET_ID = "30330303-3030-4303-8303-303303303303"
 YEAR = 2025
@@ -229,6 +230,7 @@ def persist_year_of_invoices(
     filing_year: int = YEAR,
     facts_by_period: dict[str, dict[str, Decimal]] = _LAURA_QUARTER_FACTS,
     received_rate_percent: Decimal = Decimal("21"),
+    authority: GovernedFactSource,
 ) -> StoredIvaByPeriod:
     """Persist all four quarters' issued + received IVA operations once upfront.
 
@@ -320,7 +322,7 @@ def persist_year_of_invoices(
                     # and a real filer supplies the second via
                     # `aeat app ledger classify --counterparty-identification-state`.
                     counterparty_country="DE",
-                    counterparty_identification_state=require_eu_member_state("DE"),
+                    counterparty_identification_state=require_eu_member_state("DE", authority=authority),
                 ),
             )
         if facts["reverse_charge_base"] > Decimal("0"):

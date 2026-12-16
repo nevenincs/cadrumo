@@ -174,6 +174,7 @@ def _place_m349_rectifications(
         declarations=() if not earlier or filed_declarations is None else filed_declarations.load(),
         context=context,
         resolver_id=resolver_id,
+        authority=context.operation,
     )
     return (*netted, *rectifications), (*diagnostics, *netted_refusals, *rectification_refusals)
 
@@ -254,6 +255,7 @@ def _m349_rectification_observations(
     declarations: tuple[M349FiledDeclaration, ...],
     context: CalculationSourceContext,
     resolver_id: str,
+    authority: GovernedFactSource,
 ) -> tuple[list[ObservedInvoice], list[CalculationSourceDiagnostic]]:
     """Fill one rectification record per operator, clave and corrected period.
 
@@ -287,7 +289,9 @@ def _m349_rectification_observations(
             )
             continue
         placed.extend(
-            _rectification_items(members, previous=previous, corrected=corrected, filed=filed, context=context)
+            _rectification_items(
+                members, previous=previous, corrected=corrected, filed=filed, context=context, authority=authority
+            )
         )
     return placed, refusals
 
@@ -299,6 +303,7 @@ def _rectification_items(
     corrected: Decimal,
     filed: M349FiledDeclaration,
     context: CalculationSourceContext,
+    authority: GovernedFactSource,
 ) -> Iterable[ObservedInvoice]:
     ordered = sorted(members, key=lambda member: (member.invoice.issued_at, member.invoice.invoice_number))
     for index, member in enumerate(ordered):
@@ -311,6 +316,7 @@ def _rectification_items(
             is_rectification=True,
             rectified_year=filed.period.filing_year,
             rectified_period=filed.period.registry_token,
+            authority=authority,
         )
         yield (
             member.invoice,

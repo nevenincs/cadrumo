@@ -322,7 +322,7 @@ def require_eu_member_state(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> EUMemberState:
     """Project one EU member-state token through fact 0131."""
     from ..calculations.registry.eu_member_state_catalogue import (
@@ -348,7 +348,7 @@ def require_registry_declared_eu_member_state(value: object, *, effective_date: 
 def spanish_eu_member_state(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> EUMemberState:
     """Return the registry-declared Spain token for domestic IVA projections."""
     return require_eu_member_state("ES", effective_date=effective_date, authority=authority)

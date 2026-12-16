@@ -249,9 +249,13 @@ def test_member_shares_that_do_not_total_one_hundred_are_the_operators_decision(
     _assert_outcome(refused.value, NoRecoveryOutcome.OPERATOR_DECISION)
 
 
-def test_a_prefix_the_operation_key_does_not_admit_is_the_operators_decision() -> None:
+def test_a_prefix_the_operation_key_does_not_admit_is_the_operators_decision(
+    _pinned_authority: PinnedAuthorityOperation,
+) -> None:
     with pytest.raises(Modelo349CountryPrefixContextError) as refused:
-        validate_m349_country_prefix_context(country_code="XI", clave_operacion="S", filing_year=_YEAR, period="4T")
+        validate_m349_country_prefix_context(
+            country_code="XI", clave_operacion="S", filing_year=_YEAR, period="4T", authority=_pinned_authority
+        )
 
     verdict = _assert_outcome(refused.value, NoRecoveryOutcome.OPERATOR_DECISION)
     assert verdict.evidence[0].values["record"] == "m349_country_prefix"

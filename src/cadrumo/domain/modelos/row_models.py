@@ -85,7 +85,7 @@ def _registry_detail_catalogue(
     effective_date: date,
     filing_year: int | None = None,
     period: str | None = None,
-    operation: GovernedFactSource | None = None,
+    operation: GovernedFactSource,
 ) -> tuple[Mapping[str, str], frozenset[str]]:
     """Resolve detail-row declarations and an explicitly selected M349 revision.
 
@@ -150,7 +150,7 @@ def _detail_values(declarations: Mapping[str, str], key: str) -> frozenset[str]:
 def resolve_detail_row_owning_modelos(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Mapping[str, str]:
     """Project registry-declared ownership for every typed detail-row token."""
     declarations, _ = _registry_detail_catalogue(effective_date=effective_date, operation=authority)
@@ -621,7 +621,7 @@ def validate_m349_country_prefix_context(
     is_rectification: bool = False,
     rectified_year: int | None = None,
     rectified_period: str | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> None:
     """Validate the post-Brexit ``GB`` / ``XI`` prefix rules for one Modelo 349 row.
 
@@ -961,7 +961,7 @@ def _require_annual_agrupacion_code(
     code: str,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> None:
     declarations, _ = _registry_detail_catalogue(effective_date=effective_date, operation=authority)
     if code not in _detail_values(declarations, "m210.annual_grouping_codes"):
@@ -999,7 +999,7 @@ def _validate_agrupacion_payer_grouping(
     code: str,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> None:
     declarations, _ = _registry_detail_catalogue(effective_date=effective_date, operation=authority)
     _required_detail_declaration(declarations, "m210.grouping_period")
@@ -1055,7 +1055,7 @@ def validate_m210_agrupacion_renta_rows(
     rows: Sequence[Modelo210AgrupacionRentaRow],
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> None:
     """Validate a grouped-renta row set against one dated registry catalogue."""
     _require_nonempty_agrupacion(rows)

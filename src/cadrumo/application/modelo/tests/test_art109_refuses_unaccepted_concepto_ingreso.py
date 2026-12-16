@@ -19,6 +19,7 @@ from ....core.concepto_ingreso import ConceptoIngreso
 from ....core.period import Period
 from ....core.tipos_actividad import TipoActividad
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.irpf_categories import ledger_irpf_category_catalogue
@@ -48,15 +49,17 @@ def pinned() -> Iterator[PinnedAuthorityOperation]:
         yield operation
 
 
-def _activity_irpf_category() -> str:
+def _activity_irpf_category(*, authority: GovernedFactSource) -> str:
     return next(
         descriptor.id
-        for descriptor in ledger_irpf_category_catalogue()
+        for descriptor in ledger_irpf_category_catalogue(authority=authority)
         if descriptor.purpose == "activity_income_withholding"
     )
 
 
-def _withheld_receipt(provider_id: str, *, tipo_actividad: TipoActividad, concepto_ingreso: str) -> Transaction:
+def _withheld_receipt(
+    provider_id: str, *, tipo_actividad: TipoActividad, concepto_ingreso: str, authority: GovernedFactSource
+) -> Transaction:
     """One activity receipt whose invoice gross exceeds the cash, so its retención is proved."""
     amount = Decimal("1000.00")
     return Transaction.model_validate(
@@ -72,7 +75,7 @@ def _withheld_receipt(provider_id: str, *, tipo_actividad: TipoActividad, concep
             "group_label": None,
             "source_jurisdiction": "ES",
             "business_classification": BusinessClassification.BUSINESS,
-            "irpf_category": _activity_irpf_category(),
+            "irpf_category": _activity_irpf_category(authority=authority),
             "taxable_base": amount,
             "iva_amount": Decimal("0.00"),
             "lifecycle_state": TransactionLifecycleState.ACTIVE,
@@ -96,7 +99,9 @@ def _coverage(row: Transaction, operation: PinnedAuthorityOperation) -> Art109Ac
 
 
 def test_an_undeclared_concept_in_the_net_of_subvenciones_base_is_refused(pinned: PinnedAuthorityOperation) -> None:
-    admitted = _withheld_receipt("agricola", tipo_actividad=TipoActividad.B01_AGRICOLA, concepto_ingreso="ordinario")
+    admitted = _withheld_receipt(
+        "agricola", tipo_actividad=TipoActividad.B01_AGRICOLA, concepto_ingreso="ordinario", authority=pinned
+    )
     accepted = _coverage(admitted, pinned)
     assert accepted.status is Art109ActivityIncomeCoverageStatus.PROVEN
     assert accepted.denominator == Decimal("1000.00")
@@ -119,6 +124,7 @@ def test_an_admitted_subvencion_still_leaves_the_base(pinned: PinnedAuthorityOpe
         "agricola-corriente",
         tipo_actividad=TipoActividad.B01_AGRICOLA,
         concepto_ingreso="subvencion_corriente",
+        authority=pinned,
     )
 
     coverage = _coverage(corriente, pinned)
@@ -132,6 +138,8 @@ def test_an_activity_whose_base_ignores_the_concept_is_not_refused(pinned: Pinne
     exempt = tipo_actividad_code_set(_ART_109_EXEMPT, effective_date=_PERIOD.end_date, authority=pinned)
     net_base = tipo_actividad_code_set(_ART_109_NET_BASE, effective_date=_PERIOD.end_date, authority=pinned)
     gross_base_activity = TipoActividad(sorted(exempt - net_base)[0])
-    admitted = _withheld_receipt("gross-base", tipo_actividad=gross_base_activity, concepto_ingreso="ordinario")
+    admitted = _withheld_receipt(
+        "gross-base", tipo_actividad=gross_base_activity, concepto_ingreso="ordinario", authority=pinned
+    )
 
     assert _coverage(_stale(admitted), pinned) == _coverage(admitted, pinned)

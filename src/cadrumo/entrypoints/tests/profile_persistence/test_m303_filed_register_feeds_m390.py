@@ -191,7 +191,7 @@ def test_filed_ficheros_imported_over_changed_quarters_feed_the_annual_summary(
 ) -> None:
     store_profile(secure_objects)
     # Plain domestic quarters, so each verifies on the invoices it books alone.
-    persist_year_of_invoices(secure_objects, facts_by_period=IRENE_QUARTER_FACTS)
+    persist_year_of_invoices(secure_objects, facts_by_period=IRENE_QUARTER_FACTS, authority=operation)
     filed_devengada = Decimal("0")
     local_devengada = Decimal("0")
     for period in QUARTER_ORDER:

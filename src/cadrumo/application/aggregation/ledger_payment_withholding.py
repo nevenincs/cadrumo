@@ -377,7 +377,7 @@ def _validate_prize_payment(
     transaction: Transaction, request: LedgerPaymentWithholdingEvidenceRequest, *, authority: GovernedFactSource
 ) -> None:
     """Admit a prize only where the ledger names it and the registry says it bears this retención."""
-    if not has_prize_irpf_category(transaction.irpf_category, direction=transaction.direction):
+    if not has_prize_irpf_category(transaction.irpf_category, direction=transaction.direction, authority=authority):
         raise LedgerPaymentWithholdingEvidenceError("transaction_not_classified_as_prize")
     terms = load_premios_retencion_terms(effective_date=transaction.raw.booked_date, authority=authority)
     if request.gross_base <= terms.exclusion_threshold_eur:
@@ -584,7 +584,7 @@ def _is_withheld_prize_payment(transaction: Transaction, *, period: Period, auth
         return False
     if transaction.raw.currency != DEFAULT_CURRENCY:
         return False
-    if not has_prize_irpf_category(transaction.irpf_category, direction=transaction.direction):
+    if not has_prize_irpf_category(transaction.irpf_category, direction=transaction.direction, authority=authority):
         return False
     terms = load_premios_retencion_terms(effective_date=paid_on, authority=authority)
     # The net is at most the base less the retención, so this bounds the base from below.

@@ -133,7 +133,9 @@ def test_each_detail_row_kind_refuses_against_the_wrong_modelo(
     work_unit = _work_unit(modelo="100")
 
     with pytest.raises(ModeloError) as exc_info:
-        require_detail_rows_declared_for_their_owning_modelo(work_unit=work_unit, detail_rows=(row,))
+        require_detail_rows_declared_for_their_owning_modelo(
+            work_unit=work_unit, detail_rows=(row,), authority=operation
+        )
 
     assert exc_info.value.context is not None
     assert exc_info.value.context["row_type"] == type(row).__name__
@@ -160,4 +162,4 @@ def test_each_detail_row_kind_is_admitted_for_its_own_modelo(
     row = row_factory(operation)
     work_unit = _work_unit(modelo=owning_modelo)
 
-    require_detail_rows_declared_for_their_owning_modelo(work_unit=work_unit, detail_rows=(row,))
+    require_detail_rows_declared_for_their_owning_modelo(work_unit=work_unit, detail_rows=(row,), authority=operation)

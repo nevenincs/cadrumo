@@ -255,7 +255,10 @@ def _lease_row(source_id: str, *, authority: GovernedFactSource) -> Modelo210Agr
 def test_an_empty_grouped_renta_set_is_worded(operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(ModeloError) as raised:
         validate_m210_agrupacion_renta_rows_for_calculation(
-            work_unit=_annual_m210_unit(operation), detail_rows=(), m210_official_tipo_renta_code="01"
+            work_unit=_annual_m210_unit(operation),
+            detail_rows=(),
+            m210_official_tipo_renta_code="01",
+            authority=operation,
         )
     _assert_words(raised.value, "application.modelo.errors.m210_agrupacion_empty_group")
 
@@ -266,6 +269,7 @@ def test_two_grouped_rows_with_one_source_id_are_worded(operation: PinnedAuthori
             work_unit=_annual_m210_unit(operation),
             detail_rows=(_lease_row("same", authority=operation), _lease_row("same", authority=operation)),
             m210_official_tipo_renta_code="01",
+            authority=operation,
         )
     _assert_words(raised.value, "application.modelo.errors.m210_agrupacion_duplicate_source_id")
 
