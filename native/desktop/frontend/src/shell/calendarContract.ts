@@ -196,8 +196,8 @@ export type NotificacionEstadoServicio =
  * Modelos the taxpayer model positively answers "no" for — answered, so no
  * advisory is raised. advised: Modelos the operator must investigate (window-
  * missing or applicability-undetermined), each with its
- * `CoverageAdviceReason`. out_of_scope: Modelos declared out of scope in
- * `OUT_OF_SCOPE_OBLIGATIONS`.
+ * `CoverageAdviceReason`. out_of_scope: Modelos the registry's obligation-
+ * scope declaration lists as out of scope.
  */
 export type ObligationCoverageReport = {
   surfaced: string[];
