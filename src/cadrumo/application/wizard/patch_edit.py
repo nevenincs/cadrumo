@@ -276,7 +276,11 @@ def judge_profile_patch(
         operation=operation,
     )
     return judge_profile_fact_changes(
-        profile_id=profile_id, current=current, changes=changes, schema=profile_decode_context.schema
+        profile_id=profile_id,
+        current=current,
+        changes=changes,
+        schema=profile_decode_context.schema,
+        authority=operation,
     )
 
 
@@ -289,6 +293,7 @@ def publish_profile_patch(
         judged=judged,
         door=ProfileFactWriteDoor.PATCH,
         profile_decode_context=operation.profile_decode_context(),
+        authority=operation,
     )
 
 

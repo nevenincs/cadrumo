@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.profile_registration import register_minimal_profile
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
@@ -387,6 +388,7 @@ def test_a_set_replaces_only_the_ascendants_and_leaves_the_descendants(world: _W
         door=ProfileFactWriteDoor.MANAGER_DESCENDANTS,
         expected_record=world.record(),
         profile_decode_context=world.operation.profile_decode_context(),
+        authority=pinned_operation_for_tests(),
     )
 
     world.replace(_row(birth_date="1948-03-04"))

@@ -820,7 +820,7 @@ def _require_profile_filing_ready(
             missing.append(requirement)
     if not missing:
         return
-    refuse_overlong_profile_text(record, schema=profile_decode_context.schema)
+    refuse_overlong_profile_text(record, schema=profile_decode_context.schema, authority=authority)
     # These are public schema labels/citations, not the private wizard question
     # ids stored under "missing" and stripped from recorded runtime errors.
     raise ModeloProfileReadinessError(
@@ -950,7 +950,7 @@ def require_every_profile_fact_stated(
         record=record, bucket_id=bucket_id, modelo=modelo, period=period, operation=operation
     ):
         return
-    refuse_overlong_profile_text(record, schema=profile_decode_context.schema)
+    refuse_overlong_profile_text(record, schema=profile_decode_context.schema, authority=operation)
     asked = tuple(f"{item.section_key}.{item.field_key}" for item in missing)
     with _governed_facts_scope(operation):
         followup_paths = conditional_profile_followup_paths(record_to_path_values(record), asked, authority=operation)

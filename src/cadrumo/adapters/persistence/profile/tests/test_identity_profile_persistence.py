@@ -9,6 +9,7 @@ from it, so no divergent identity can be persisted.
 from __future__ import annotations
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import (
     bound_test_profile_record,
@@ -22,6 +23,8 @@ from cadrumo.domain.user_profile.tests.profile_creation_authority import (
     profile_creation_context_for_test,
 )
 from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
+
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_persistence_adapter]
 
@@ -51,7 +54,7 @@ def _register_with_tax_id() -> None:
     )
 
 
-def _write_dni_nie(value: str) -> None:
+def _write_dni_nie(value: str, *, authority: GovernedFactSource) -> None:
     """Try to set the retired ``auth.dni_nie`` through the validated edit door."""
     with bound_test_profile_record(_BUCKET_ID) as repository:
         apply_profile_fact_changes(
@@ -59,6 +62,7 @@ def _write_dni_nie(value: str) -> None:
             changes=(UserProfileFact(path=_DNI_NIE_PATH, value=value),),
             door=ProfileFactWriteDoor.MANAGER_FIELD,
             profile_decode_context=repository.session.profile_decode_context,
+            authority=authority,
         )
 
 
@@ -72,6 +76,6 @@ def test_the_validated_edit_door_refuses_a_second_clave_identity() -> None:
     """A copy of the identity apart from the tax identifier is not a profile fact."""
     _register_with_tax_id()
     with pytest.raises(ProfileSchemaValidationError, match=r"auth\.dni_nie"):
-        _write_dni_nie(_OTHER_TAX_ID)
+        _write_dni_nie(_OTHER_TAX_ID, authority=pinned_operation_for_tests())
 
     assert _stored() == {_TAX_ID_PATH: _TAX_ID, _DNI_NIE_PATH: None}

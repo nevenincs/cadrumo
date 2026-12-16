@@ -141,7 +141,7 @@ def is_travel_agency_air_passenger_transport(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return the registry-derived air-passenger mediation predicate."""
     return resolve_travel_agency_mediation_catalogue(

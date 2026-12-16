@@ -97,7 +97,7 @@ def test_a_stored_text_past_the_entry_bound_is_held_and_refuses_no_filing(
     )
     report = ProfileValidationService(schema=published_profile_schema()).validate_record(record)
     assert TEXT_LENGTH_ISSUE_CODE in {issue.code for issue in report.issues}
-    refuse_overlong_profile_text(record, schema=published_profile_schema())
+    refuse_overlong_profile_text(record, schema=published_profile_schema(), authority=authority_operation)
     _write("a" * (PROFILE_TEXT_MAX_LENGTH + 1), changed=_OTHER)
 
 

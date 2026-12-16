@@ -177,7 +177,7 @@ class ResidenceTerritory(StrEnum):
     """A residence is recorded, but no recorded fact is in force on the date asked about."""
 
 
-def classify_tax_region(raw: str | None, *, authority: GovernedFactSource | None = None) -> ResidenceTerritory:
+def classify_tax_region(raw: str | None, *, authority: GovernedFactSource) -> ResidenceTerritory:
     """Classify a recorded tax-region token as common, foral or unresolved.
 
     An absent reading is common: nothing was recorded that could place the

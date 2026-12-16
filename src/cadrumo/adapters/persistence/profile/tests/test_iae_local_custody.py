@@ -14,6 +14,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.profile_registration import register_minimal_profile
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
@@ -37,6 +38,8 @@ from cadrumo.domain.contribuyente.iae_local_record import SuperficieRegla14Clase
 from cadrumo.domain.contribuyente.tests.profile_row_facts import facts_for_row
 from cadrumo.domain.user_profile.values import UserProfileFact, UserProfileRecord
 
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
+
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
 
 
@@ -55,7 +58,7 @@ class _World:
     def facts(self) -> dict[str, str]:
         return {fact.path: str(fact.value) for fact in self.record().facts if fact.value is not None}
 
-    def write(self, values: dict[str, str | None]) -> UserProfileRecord:
+    def write(self, values: dict[str, str | None], *, authority: GovernedFactSource) -> UserProfileRecord:
         current = self.record()
         return apply_profile_fact_changes(
             profile_id=self.profile_id,
@@ -63,6 +66,7 @@ class _World:
             door=ProfileFactWriteDoor.MANAGER_ROW,
             expected_record=current,
             profile_decode_context=self.operation.profile_decode_context(),
+            authority=authority,
         )
 
 
@@ -127,7 +131,8 @@ def test_premises_and_tax_elements_round_trip_through_encrypted_custody(world: _
             **facts_for_row(IAE_LOCAL_SUPERFICIE_SECTION, 0, _CLASS_SIN_REDUCCION),
             **facts_for_row(IAE_LOCAL_SUPERFICIE_SECTION, 1, _CLASS_ALMACEN),
             **facts_for_row(IAE_ELEMENTO_TRIBUTARIO_SECTION, 0, _ELEMENT),
-        }
+        },
+        authority=pinned_operation_for_tests(),
     )
 
     assert published.record_revision == before.record_revision + 1
@@ -147,9 +152,15 @@ def test_premises_and_tax_elements_round_trip_through_encrypted_custody(world: _
 
 
 def test_an_unstated_fact_stays_absent_and_a_correction_clears_what_it_no_longer_states(world: _World) -> None:
-    world.write({"activities.0.description": "Actividad sintetica", **facts_for_row(IAE_LOCAL_SECTION, 0, _LOCAL)})
+    world.write(
+        {"activities.0.description": "Actividad sintetica", **facts_for_row(IAE_LOCAL_SECTION, 0, _LOCAL)},
+        authority=pinned_operation_for_tests(),
+    )
 
-    world.write({f"{IAE_LOCAL_SECTION}.0.superficie_total": None, f"{IAE_LOCAL_SECTION}.0.superficie_computable": "0"})
+    world.write(
+        {f"{IAE_LOCAL_SECTION}.0.superficie_total": None, f"{IAE_LOCAL_SECTION}.0.superficie_computable": "0"},
+        authority=pinned_operation_for_tests(),
+    )
 
     stored = world.facts()
     assert f"{IAE_LOCAL_SECTION}.0.superficie_total" not in stored

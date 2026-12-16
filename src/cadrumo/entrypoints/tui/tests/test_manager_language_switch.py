@@ -131,6 +131,7 @@ def _manager() -> ProfileManagerScreen:
                     expected_revision=expected_revision,
                     expected_content_digest=expected_content_digest,
                     profile_decode_context=_profile_decode_context_for_test,
+                    authority=operation,
                 )
                 return build_profile_overview(
                     applied, label=_LABEL, schema=profile_authority_contexts()[1].schema, authority=operation

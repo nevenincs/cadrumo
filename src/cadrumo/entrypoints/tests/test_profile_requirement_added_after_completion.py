@@ -13,6 +13,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ...adapters.persistence.storage.tests.profile_capsule_runtime import bound_test_profile_record
 from ...application.user_profile.fact_write import ProfileFactWriteDoor, apply_profile_fact_changes
@@ -77,6 +78,7 @@ def test_a_completed_profile_missing_a_later_requirement_loads_lists_and_names_i
             door=ProfileFactWriteDoor.MANAGER_FIELD,
             expected_record=stored,
             profile_decode_context=decode,
+            authority=pinned_operation_for_tests(),
         )
         assert renamed.record_revision > stored.record_revision
 
@@ -88,6 +90,7 @@ def test_a_completed_profile_missing_a_later_requirement_loads_lists_and_names_i
                 door=ProfileFactWriteDoor.MANAGER_FIELD,
                 expected_record=renamed,
                 profile_decode_context=decode,
+                authority=pinned_operation_for_tests(),
             )
 
         # Stating the method closes the gap.
@@ -97,6 +100,7 @@ def test_a_completed_profile_missing_a_later_requirement_loads_lists_and_names_i
             door=ProfileFactWriteDoor.MANAGER_FIELD,
             expected_record=renamed,
             profile_decode_context=decode,
+            authority=pinned_operation_for_tests(),
         )
         missing = [
             item.path for item in overview_items(profile_id, operation) if isinstance(item, ProfileViewMissingItem)

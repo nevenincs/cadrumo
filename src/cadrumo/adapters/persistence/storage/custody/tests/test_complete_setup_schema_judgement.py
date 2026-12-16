@@ -255,6 +255,7 @@ def test_complete_setup_and_the_calendar_name_the_same_unstated_taxpayer_model_a
             ),
             door=ProfileFactWriteDoor.MANAGER_FIELD,
             profile_decode_context=profile_decode_context,
+            authority=operation,
         )
 
         promoted = _promote(profile_id, storage_root)

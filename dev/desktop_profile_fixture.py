@@ -53,6 +53,7 @@ def render_fixture(root: Path) -> str:
             door=ProfileFactWriteDoor.MANAGER_FIELD,
             expected_record=load_profile_record(persona.world),
             profile_decode_context=operation.profile_decode_context(),
+            authority=operation,
         )
         schema = operation.profile_decode_context().schema
         flow = build_setup_flow(operation)

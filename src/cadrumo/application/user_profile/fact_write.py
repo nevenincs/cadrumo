@@ -171,7 +171,7 @@ def judge_profile_fact_changes(
     current: UserProfileRecord,
     changes: tuple[UserProfileFact, ...],
     schema: ProfileSchemaDefinition,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> JudgedProfileFactChanges:
     """Judge ``changes`` against ``current`` exactly as the write door does, opening no storage.
 
@@ -245,7 +245,7 @@ def publish_profile_fact_changes(
     judged: JudgedProfileFactChanges,
     door: ProfileFactWriteDoor,
     profile_decode_context: ProfileDecodeContext,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> UserProfileRecord:
     """CAS-publish a judged change set onto the record it was judged against.
 
@@ -309,7 +309,7 @@ def apply_profile_fact_changes(
     door: ProfileFactWriteDoor,
     expected_record: UserProfileRecord | None = None,
     profile_decode_context: ProfileDecodeContext,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> UserProfileRecord:
     """Publish an exact fact replacement through the active session.
 
@@ -395,7 +395,7 @@ def judge_manager_profile_field_mutation(
     expected_content_digest: str | None = None,
     effective_window: ProfileFactEffectiveWindow | None = None,
     profile_decode_context: ProfileDecodeContext,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> JudgedProfileFactChanges:
     """Judge the manager's one-field trim-or-clear change against the current record, writing nothing."""
     from ...domain.user_profile.schema import normalize_nie_support_number
@@ -471,7 +471,7 @@ def publish_manager_profile_field_mutation(
     *,
     profile_id: str,
     profile_decode_context: ProfileDecodeContext,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> UserProfileRecord:
     """CAS-publish a judged manager field change through the manager's door."""
     return publish_profile_fact_changes(
@@ -491,7 +491,7 @@ def apply_manager_profile_field_mutation(
     expected_revision: int | None = None,
     expected_content_digest: str | None = None,
     profile_decode_context: ProfileDecodeContext,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> UserProfileRecord:
     """Apply the manager's one-field trim-or-clear policy through the sole write door."""
     judged = judge_manager_profile_field_mutation(

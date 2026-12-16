@@ -41,6 +41,7 @@ from ..applicability_modelo202 import (
     derive_modelo_202_modality,
     resolve_modelo_202_art_40_3_incn_threshold,
 )
+from ..authority import PinnedAuthorityOperation
 from ..formula_runtime import RegistryCalculationResult, calculate_registry_snapshot
 from ..formula_runtime_ops import RegistryUnresolvedOutcomeReason
 from .modelo_200_casilla_ids import (
@@ -444,9 +445,9 @@ def test_modelo_202_modality_is_art_40_3_mandatory_above_threshold() -> None:
     assert verdict.threshold_fact.authority_digest
 
 
-def test_modelo_202_threshold_resolver_retains_statutory_provenance() -> None:
+def test_modelo_202_threshold_resolver_retains_statutory_provenance(operation: PinnedAuthorityOperation) -> None:
     """The applicability comparison uses the temporal scalar fact, not a static default."""
-    threshold = resolve_modelo_202_art_40_3_incn_threshold(effective_date=_PERIOD_END_FIRST_DT44)
+    threshold = resolve_modelo_202_art_40_3_incn_threshold(effective_date=_PERIOD_END_FIRST_DT44, authority=operation)
 
     assert threshold.fact_id == "lis-art-40-3-incn-threshold"
     assert threshold.effective_date == _PERIOD_END_FIRST_DT44

@@ -225,6 +225,7 @@ def _seguro_enfermedad_person_counts(
             "renta_taxpayer.marital_status",
         ),
         filing_year=filing_year,
+        authority=operation,
     )
     return {
         general_variant: getattr(counts, general_field),
@@ -300,7 +301,7 @@ def resident_territory(
     reading = record_to_path_values(record, as_of=as_of).get(_TAX_REGION_PATH)
     if reading is None and as_of is not None and fact_value(record, _TAX_REGION_PATH) is not None:
         return ResidenceTerritory.PERIOD_UNKNOWN
-    return classify_tax_region(reading)
+    return classify_tax_region(reading, authority=operation)
 
 
 def _recorded_tax_region(

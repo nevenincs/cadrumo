@@ -210,7 +210,7 @@ def seguro_enfermedad_insured_counts_from_facts(
     fact_index: Mapping[str, object],
     *,
     filing_year: int,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> SeguroEnfermedadInsuredCounts:
     """Count the Art. 30.2.5.a insured persons straight from stored profile facts.
 

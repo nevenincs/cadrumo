@@ -969,7 +969,7 @@ def refuse_overlong_profile_text(
     record: UserProfileRecord,
     *,
     schema: ProfileSchemaDefinition,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse a stored :class:`UserProfileRecord` holding a text past the record carrying its field, naming that field.
 

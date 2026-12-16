@@ -11,6 +11,7 @@ and must say whether the composition is simplified only or mixed.
 
 import pytest
 
+from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.m303_schema_vocabulary import m303_regime_composition_export_code
 from ..errors import ProfileError
 from ..profiles import modelo_iva_profile_required_paths, taxpayer_profile_from_mapping
@@ -38,14 +39,16 @@ def _facts(regime: str, *, composition: str | None = None) -> dict[str, str]:
 
 
 @pytest.mark.parametrize("regime", ["GENERAL", "general"])
-def test_a_general_regime_filer_resolves_the_general_only_composition(regime: str) -> None:
+def test_a_general_regime_filer_resolves_the_general_only_composition(
+    regime: str, operation: PinnedAuthorityOperation
+) -> None:
     profile = taxpayer_profile_from_mapping(_facts(regime), tax_id_default="12345678Z")
 
     assert profile.iva is not None
     assert profile.iva.regime_composition is not None
     assert str(profile.iva.regime_composition) == "general"
     # The design's "Tributa exclusivamente en régimen simplificado" field: "3" NO (sólo RG).
-    assert m303_regime_composition_export_code(profile.iva.regime_composition) == "3"
+    assert m303_regime_composition_export_code(profile.iva.regime_composition, authority=operation) == "3"
 
 
 def test_completeness_does_not_ask_a_general_regime_filer_for_a_composition() -> None:

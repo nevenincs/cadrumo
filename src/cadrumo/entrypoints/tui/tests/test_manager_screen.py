@@ -81,6 +81,7 @@ def persist(path: str, value: str, _expected_revision: int, _expected_content_di
             path=path,
             value=value,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=operation,
         )
         return build_profile_overview(
             record,

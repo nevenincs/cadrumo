@@ -13,6 +13,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ...adapters.persistence.profile.tests.profile_registration import register_minimal_profile
 from ...adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
@@ -28,6 +29,7 @@ from ...application.user_profile.section_rows import (
 )
 from ...core.config import override_settings
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.contribuyente.iae_local_facts import (
     IAE_ELEMENTO_TRIBUTARIO_SECTION,
     IAE_LOCAL_SECTION,
@@ -83,7 +85,7 @@ class _World:
             authority=self.operation,
         ).changed
 
-    def remove(self, section: str, row: int | str) -> None:
+    def remove(self, section: str, row: int | str, *, authority: GovernedFactSource) -> None:
         decode = self.operation.profile_decode_context()
         remove_profile_repeatable_section_row(
             profile_id=self.profile_id,
@@ -92,6 +94,7 @@ class _World:
             schema=decode.schema,
             profile_decode_context=decode,
             rental_ledger_references=_ledger_without_links,
+            authority=authority,
         )
 
     def stored(self, section: str, row: int) -> dict[str, str]:
@@ -218,7 +221,7 @@ def test_a_local_its_surface_rows_name_cannot_be_removed(world: _World) -> None:
     _, local = _activity_and_local(world)
     surface = world.add(IAE_LOCAL_SUPERFICIE_SECTION, {"local": str(local), "clase": "4.0"})
 
-    refused = _refusal(world, lambda: world.remove(IAE_LOCAL_SECTION, local))
+    refused = _refusal(world, lambda: world.remove(IAE_LOCAL_SECTION, local, authority=pinned_operation_for_tests()))
 
     assert refused.translated_message == "application.user_profile.errors.iae_row_referenced"
     assert refused.context == {
@@ -228,15 +231,15 @@ def test_a_local_its_surface_rows_name_cannot_be_removed(world: _World) -> None:
         "door": "aeat config profile remove-row iae_local_superficie",
     }
 
-    world.remove(IAE_LOCAL_SUPERFICIE_SECTION, surface)
-    world.remove(IAE_LOCAL_SECTION, local)
+    world.remove(IAE_LOCAL_SUPERFICIE_SECTION, surface, authority=pinned_operation_for_tests())
+    world.remove(IAE_LOCAL_SECTION, local, authority=pinned_operation_for_tests())
     assert iae_locales_from_facts(world.facts()) == ()
 
 
 def test_an_activity_a_local_names_cannot_be_removed(world: _World) -> None:
     activity, local = _activity_and_local(world)
 
-    refused = _refusal(world, lambda: world.remove(_ACTIVITIES, activity))
+    refused = _refusal(world, lambda: world.remove(_ACTIVITIES, activity, authority=pinned_operation_for_tests()))
 
     assert refused.context == {
         "row": activity,
@@ -252,10 +255,11 @@ def test_a_local_may_name_the_unindexed_activity_the_setup_wizard_writes_as_row_
         changes=(UserProfileFact(path=f"{_ACTIVITIES}.description", value="Actividad del asistente"),),
         door=ProfileFactWriteDoor.MANAGER_FIELD,
         profile_decode_context=world.operation.profile_decode_context(),
+        authority=pinned_operation_for_tests(),
     )
 
     local = world.add(IAE_LOCAL_SECTION, {"actividad": "0", "afectacion": "indirecta"})
 
     assert world.stored(IAE_LOCAL_SECTION, local)["actividad"] == "0"
-    refused = _refusal(world, lambda: world.remove(_ACTIVITIES, ""))
+    refused = _refusal(world, lambda: world.remove(_ACTIVITIES, "", authority=pinned_operation_for_tests()))
     assert (refused.context or {})["rows"] == str(local)

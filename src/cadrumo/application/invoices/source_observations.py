@@ -650,17 +650,14 @@ def _m347_role_operation_clave(
     return None
 
 
-def _m347_mediation_operation_clave(invoice: Invoice) -> str | None:
+def _m347_mediation_operation_clave(invoice: Invoice, *, authority: GovernedFactSource) -> str | None:
     mediation = invoice.travel_agency_mediation
     if mediation is not None and invoice.kind is InvoiceKind.ISSUED:
         return "F"
     if (
         mediation is not None
         and invoice.kind is InvoiceKind.RECEIVED
-        and is_travel_agency_air_passenger_transport(
-            mediation,
-            effective_date=invoice.issued_at,
-        )
+        and is_travel_agency_air_passenger_transport(mediation, effective_date=invoice.issued_at, authority=authority)
     ):
         return "G"
     return None
@@ -697,7 +694,7 @@ def _m347_operation_clave(
     role_clave = _m347_role_operation_clave(invoice, declaration_roles=declaration_roles, authority=authority)
     if role_clave is not None:
         return role_clave
-    mediation_clave = _m347_mediation_operation_clave(invoice)
+    mediation_clave = _m347_mediation_operation_clave(invoice, authority=authority)
     if mediation_clave is not None:
         return mediation_clave
     return m347_operation_clave(source_kind)

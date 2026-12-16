@@ -14,6 +14,7 @@ from typing import NamedTuple
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ...adapters.persistence.profile.tests.profile_registration import register_minimal_profile
 from ...adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
@@ -41,6 +42,7 @@ from ...application.user_profile.section_rows import (
 from ...core.config import override_settings
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...domain.calculations.registry.errors import RegistryValidationError
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...domain.contribuyente.inmueble_facts import ARRENDAMIENTO_SECTION, INMUEBLE_SECTION
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -151,7 +153,7 @@ def ports(world: _World) -> LedgerActionPorts:
     return compose_ledger_action_ports(bucket_id=world.profile_id, operation=world.operation)
 
 
-def _remove(world: _World, section: str, row: int) -> None:
+def _remove(world: _World, section: str, row: int, *, authority: GovernedFactSource) -> None:
     decode = world.operation.profile_decode_context()
     remove_profile_repeatable_section_row(
         profile_id=world.profile_id,
@@ -160,6 +162,7 @@ def _remove(world: _World, section: str, row: int) -> None:
         schema=decode.schema,
         profile_decode_context=decode,
         rental_ledger_references=rental_ledger_references(load_ledger_rows_for_rental_references),
+        authority=authority,
     )
 
 
@@ -372,18 +375,18 @@ def test_a_lease_a_ledger_row_names_is_kept_until_the_link_is_cleared(world: _Wo
     )
 
     with pytest.raises(UserProfileValidationError) as refused:
-        _remove(world, ARRENDAMIENTO_SECTION, world.arrendamiento)
+        _remove(world, ARRENDAMIENTO_SECTION, world.arrendamiento, authority=pinned_operation_for_tests())
     assert refused.value.context == {"row": world.arrendamiento, "rows": 1}
     assert _offered_action(refused.value) == "operator.ledger.classify"
 
     _update(world, ports, created, arrendamiento_ref=None)
-    _remove(world, ARRENDAMIENTO_SECTION, world.arrendamiento)
+    _remove(world, ARRENDAMIENTO_SECTION, world.arrendamiento, authority=pinned_operation_for_tests())
 
 
 def test_a_property_a_ledger_row_names_is_kept_until_the_link_is_cleared(
     world: _World, ports: LedgerActionPorts
 ) -> None:
-    _remove(world, ARRENDAMIENTO_SECTION, world.arrendamiento)
+    _remove(world, ARRENDAMIENTO_SECTION, world.arrendamiento, authority=pinned_operation_for_tests())
     created = _row(
         world,
         ports,
@@ -394,9 +397,9 @@ def test_a_property_a_ledger_row_names_is_kept_until_the_link_is_cleared(
     )
 
     with pytest.raises(UserProfileValidationError) as refused:
-        _remove(world, INMUEBLE_SECTION, world.inmueble)
+        _remove(world, INMUEBLE_SECTION, world.inmueble, authority=pinned_operation_for_tests())
     assert refused.value.context == {"row": world.inmueble, "rows": 1}
     assert _offered_action(refused.value) == "operator.ledger.classify"
 
     _update(world, ports, created, inmueble_ref=None)
-    _remove(world, INMUEBLE_SECTION, world.inmueble)
+    _remove(world, INMUEBLE_SECTION, world.inmueble, authority=pinned_operation_for_tests())

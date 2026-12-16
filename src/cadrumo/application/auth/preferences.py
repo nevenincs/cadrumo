@@ -9,6 +9,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 from ...core.auth_provider import DEFAULT_CLAVE_MOVIL_ROUTE, AuthProviderKind, ClaveMovilRoute
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
@@ -29,6 +30,7 @@ def set_profile_auth_preference(
     profile_decode_context: ProfileDecodeContext,
     expected_revision: int | None = None,
     expected_content_digest: str | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[UserProfileRecord, bool]:
     """Validate and publish method and route in one revision-bound fact command.
 
@@ -71,6 +73,7 @@ def set_profile_auth_preference(
         door=ProfileFactWriteDoor.AUTH_CONFIGURE,
         expected_record=current,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     )
     return applied, applied.record_revision != current.record_revision
 
@@ -80,6 +83,7 @@ def clear_profile_auth_preference(
     profile_id: str,
     providers: tuple[str, ...],
     profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource,
 ) -> bool:
     """Clear only intent owned by the providers the auth reset actually targets."""
     from ...domain.user_profile.values import UserProfileFact
@@ -97,5 +101,6 @@ def clear_profile_auth_preference(
         door=ProfileFactWriteDoor.AUTH_CONFIGURE,
         expected_record=current,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     )
     return applied.record_revision != current.record_revision

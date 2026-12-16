@@ -301,7 +301,7 @@ def require_m303_tax_territory(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> M303TaxTerritory:
     """Project one Modelo 303 territory token only when the registry governs it."""
     return resolve_m303_tax_territory_catalogue(
@@ -313,7 +313,7 @@ def require_m303_tax_territory(
 def m303_tax_territory_choices(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[M303TaxTerritory, ...]:
     """Return the registry-declared territory choice order."""
     return resolve_m303_tax_territory_catalogue(
@@ -326,7 +326,7 @@ def m303_tax_territory_is_foral(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return the registry-declared foral classification for one token."""
     catalogue = resolve_m303_tax_territory_catalogue(
@@ -354,7 +354,7 @@ def m303_tax_territory_exclusively_foral_mark(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> str:
     """Return the registry-declared Modelo 303 territory output mark."""
     catalogue = resolve_m303_tax_territory_catalogue(
@@ -368,7 +368,7 @@ def require_m303_regime_composition(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> M303RegimeComposition:
     """Project one Modelo 303 regime-composition token from the facts registry."""
     return resolve_m303_regime_composition_catalogue(
@@ -392,7 +392,7 @@ def m303_general_only_regime_composition(
 def m303_regime_composition_choices(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[M303RegimeComposition, ...]:
     """Return the registry-declared Modelo 303 composition choice order."""
     return resolve_m303_regime_composition_catalogue(
@@ -405,7 +405,7 @@ def m303_regime_composition_export_code(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> str:
     """Return the registry-declared Modelo 303 composition export code."""
     return (

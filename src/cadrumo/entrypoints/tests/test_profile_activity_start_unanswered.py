@@ -11,6 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ...adapters.persistence.storage.tests.profile_capsule_runtime import bound_test_profile_record
 from ...application.user_profile.fact_write import ProfileFactWriteDoor, apply_profile_fact_changes
@@ -72,6 +73,7 @@ def test_a_profile_without_its_alta_loads_lists_says_why_and_names_the_date(tmp_
             door=ProfileFactWriteDoor.MANAGER_FIELD,
             expected_record=stored,
             profile_decode_context=operation.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
         assert listed() is False
         assert _START not in missing()

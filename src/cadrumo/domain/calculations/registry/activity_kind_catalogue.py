@@ -138,7 +138,7 @@ def is_irpf_activity_kind_profesional(
     value: IrpfActivityKind | str | None,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether a value is the registry-declared professional token."""
     if value is None or value == "":
@@ -152,7 +152,7 @@ def is_irpf_activity_kind_sectorial(
     value: IrpfActivityKind | str | None,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether a value is the registry-declared sectorial token."""
     if value is None or value == "":

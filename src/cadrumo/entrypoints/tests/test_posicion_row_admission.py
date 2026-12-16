@@ -15,6 +15,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ...adapters.persistence.profile.tests.profile_registration import register_minimal_profile
 from ...adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
@@ -29,6 +30,7 @@ from ...application.user_profile.section_rows import (
 )
 from ...core.config import override_settings
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...domain.contribuyente.inmueble_facts import rows_from_facts
 from ...domain.contribuyente.posicion_facts import POSICION_SECTION, posiciones_from_facts
@@ -82,7 +84,7 @@ class _World:
             authority=self.operation,
         ).changed
 
-    def remove(self, row: int) -> None:
+    def remove(self, row: int, *, authority: GovernedFactSource) -> None:
         decode = self.operation.profile_decode_context()
         remove_profile_repeatable_section_row(
             profile_id=self.profile_id,
@@ -91,6 +93,7 @@ class _World:
             schema=decode.schema,
             profile_decode_context=decode,
             rental_ledger_references=_ledger_without_links,
+            authority=authority,
         )
 
     def stored(self, row: int) -> dict[str, str]:
@@ -240,7 +243,7 @@ def test_an_undeclared_leaf_is_refused(world: _World) -> None:
 
 def test_a_removed_position_is_never_given_to_the_next_one(world: _World) -> None:
     first = world.add(_position())
-    world.remove(first)
+    world.remove(first, authority=pinned_operation_for_tests())
 
     second = world.add(_position() | {"tipo": "valores_negociables"})
 

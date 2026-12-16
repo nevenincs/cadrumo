@@ -524,6 +524,7 @@ def persist_full_flow_answers(
         ),
         door=ProfileFactWriteDoor.ANSWERS,
         profile_decode_context=profile_decode_context,
+        authority=operation,
     )
     return values
 

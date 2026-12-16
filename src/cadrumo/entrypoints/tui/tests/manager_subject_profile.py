@@ -118,6 +118,7 @@ def write_manager_subject_field(
             expected_revision=expected_revision,
             expected_content_digest=expected_content_digest,
             profile_decode_context=profile_authority_contexts()[1],
+            authority=operation,
         )
         return build_profile_overview(
             record, label=label, schema=profile_authority_contexts()[1].schema, authority=operation

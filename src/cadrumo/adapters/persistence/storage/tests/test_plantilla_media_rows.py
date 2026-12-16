@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TypedDict
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.profile_registration import register_minimal_profile
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
@@ -83,9 +84,19 @@ def test_years_are_set_replaced_and_listed_in_year_order(profile: tuple[str, Pro
     profile_id, context = profile
     common: _CommonArgs = {"profile_id": profile_id, "surface": _CLI, "profile_decode_context": context}
 
-    set_plantilla_media_year(year=2025, average_workforce=Decimal("12.50"), state=_COMMITTED, **common)
-    set_plantilla_media_year(year=2024, average_workforce=Decimal("10.00"), state=_OBSERVED, **common)
-    replaced = set_plantilla_media_year(year=2025, average_workforce=Decimal("11.75"), state=_OBSERVED, **common)
+    set_plantilla_media_year(
+        year=2025,
+        average_workforce=Decimal("12.50"),
+        state=_COMMITTED,
+        authority=pinned_operation_for_tests(),
+        **common,
+    )
+    set_plantilla_media_year(
+        year=2024, average_workforce=Decimal("10.00"), state=_OBSERVED, authority=pinned_operation_for_tests(), **common
+    )
+    replaced = set_plantilla_media_year(
+        year=2025, average_workforce=Decimal("11.75"), state=_OBSERVED, authority=pinned_operation_for_tests(), **common
+    )
 
     assert isinstance(replaced, PlantillaMediaMutation)
     assert replaced.changed
@@ -103,11 +114,21 @@ def test_removing_a_year_renumbers_nothing_and_a_new_year_takes_a_fresh_index(
 ) -> None:
     profile_id, context = profile
     common: _CommonArgs = {"profile_id": profile_id, "surface": _CLI, "profile_decode_context": context}
-    set_plantilla_media_year(year=2024, average_workforce=Decimal("10.00"), state=_OBSERVED, **common)
-    set_plantilla_media_year(year=2025, average_workforce=Decimal("12.00"), state=_OBSERVED, **common)
+    set_plantilla_media_year(
+        year=2024, average_workforce=Decimal("10.00"), state=_OBSERVED, authority=pinned_operation_for_tests(), **common
+    )
+    set_plantilla_media_year(
+        year=2025, average_workforce=Decimal("12.00"), state=_OBSERVED, authority=pinned_operation_for_tests(), **common
+    )
 
-    remaining = remove_plantilla_media_year(year=2024, **common)
-    added = set_plantilla_media_year(year=2026, average_workforce=Decimal("12.00"), state=_COMMITTED, **common)
+    remaining = remove_plantilla_media_year(year=2024, authority=pinned_operation_for_tests(), **common)
+    added = set_plantilla_media_year(
+        year=2026,
+        average_workforce=Decimal("12.00"),
+        state=_COMMITTED,
+        authority=pinned_operation_for_tests(),
+        **common,
+    )
 
     assert [item.year for item in remaining.years] == [2025]
     assert [item.year for item in added.years] == [2025, 2026]
@@ -127,16 +148,28 @@ def test_an_undeclared_year_and_an_invalid_value_refuse(profile: tuple[str, Prof
     common: _CommonArgs = {"profile_id": profile_id, "surface": _CLI, "profile_decode_context": context}
 
     with pytest.raises(UserProfileValidationError, match="2030 is not declared"):
-        remove_plantilla_media_year(year=2030, **common)
+        remove_plantilla_media_year(year=2030, authority=pinned_operation_for_tests(), **common)
     with pytest.raises(ProfileSchemaValidationError):
-        set_plantilla_media_year(year=2025, average_workforce=Decimal("12.505"), state=_OBSERVED, **common)
+        set_plantilla_media_year(
+            year=2025,
+            average_workforce=Decimal("12.505"),
+            state=_OBSERVED,
+            authority=pinned_operation_for_tests(),
+            **common,
+        )
     assert plantilla_media_years_of(_record(profile_id, context)) == ()
 
 
 def test_same_value_is_a_noop_with_the_original_commit_witness(profile: tuple[str, ProfileDecodeContext]) -> None:
     profile_id, context = profile
     common: _CommonArgs = {"profile_id": profile_id, "surface": _CLI, "profile_decode_context": context}
-    first = set_plantilla_media_year(year=2025, average_workforce=Decimal("12.50"), state=_COMMITTED, **common)
+    first = set_plantilla_media_year(
+        year=2025,
+        average_workforce=Decimal("12.50"),
+        state=_COMMITTED,
+        authority=pinned_operation_for_tests(),
+        **common,
+    )
 
     repeated = set_plantilla_media_year(
         year=2025,
@@ -144,6 +177,7 @@ def test_same_value_is_a_noop_with_the_original_commit_witness(profile: tuple[st
         state=_COMMITTED,
         expected_revision=first.record.record_revision,
         expected_content_digest=first.record.content_digest,
+        authority=pinned_operation_for_tests(),
         **common,
     )
 
@@ -157,7 +191,13 @@ def test_stale_or_partial_baseline_refuses_before_noop(profile: tuple[str, Profi
     profile_id, context = profile
     common: _CommonArgs = {"profile_id": profile_id, "surface": _CLI, "profile_decode_context": context}
     before = ProfileRecordRepository.for_current_session(profile_id, profile_decode_context=context).load(profile_id)
-    first = set_plantilla_media_year(year=2025, average_workforce=Decimal("12.50"), state=_COMMITTED, **common)
+    first = set_plantilla_media_year(
+        year=2025,
+        average_workforce=Decimal("12.50"),
+        state=_COMMITTED,
+        authority=pinned_operation_for_tests(),
+        **common,
+    )
 
     with pytest.raises(ProfileRecordConflictError, match="baseline is stale"):
         set_plantilla_media_year(
@@ -166,6 +206,7 @@ def test_stale_or_partial_baseline_refuses_before_noop(profile: tuple[str, Profi
             state=_COMMITTED,
             expected_revision=before.record_revision,
             expected_content_digest=before.content_digest,
+            authority=pinned_operation_for_tests(),
             **common,
         )
     with pytest.raises(ProfileRecordConflictError, match="baseline is stale"):
@@ -173,6 +214,7 @@ def test_stale_or_partial_baseline_refuses_before_noop(profile: tuple[str, Profi
             year=2025,
             expected_revision=before.record_revision,
             expected_content_digest=before.content_digest,
+            authority=pinned_operation_for_tests(),
             **common,
         )
     with pytest.raises(ValueError, match="paired record baseline"):
@@ -181,12 +223,14 @@ def test_stale_or_partial_baseline_refuses_before_noop(profile: tuple[str, Profi
             average_workforce=Decimal("12.50"),
             state=_COMMITTED,
             expected_revision=first.record.record_revision,
+            authority=pinned_operation_for_tests(),
             **common,
         )
     with pytest.raises(ValueError, match="paired record baseline"):
         remove_plantilla_media_year(
             year=2025,
             expected_content_digest=first.record.content_digest,
+            authority=pinned_operation_for_tests(),
             **common,
         )
     current = ProfileRecordRepository.for_current_session(profile_id, profile_decode_context=context).load(profile_id)

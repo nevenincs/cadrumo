@@ -138,6 +138,7 @@ def test_profile_intent_cannot_fall_through_to_another_operational_method(profil
         path="auth.provider",
         value="clave_permanente",
         profile_decode_context=profile_operation.profile_decode_context(),
+        authority=profile_operation,
     )
     assert workflow_state_repository().load().auth.provider == "certificate"
     assert (
@@ -194,6 +195,7 @@ def test_a_deliberately_cleared_route_is_not_repopulated(profile_operation) -> N
         path="auth.clave_movil_route",
         value="",
         profile_decode_context=profile_operation.profile_decode_context(),
+        authority=profile_operation,
     )
     configure_operator_auth(
         "clave_movil", operator_scope_ports=build_operator_scope_ports(), operation=profile_operation

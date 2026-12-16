@@ -159,6 +159,7 @@ def _manager() -> App[Any]:
                 expected_revision=expected_revision,
                 expected_content_digest=expected_content_digest,
                 profile_decode_context=operation.profile_decode_context(),
+                authority=operation,
             )
             return build_profile_overview(
                 record,

@@ -178,18 +178,18 @@ def m303_profile_lexicals(
         )
     territory_date = date(period.filing_year, 1, 1)
     is_foral = m303_tax_territory_is_foral(
-        iva_profile.tax_territory,
-        effective_date=territory_date,
+        iva_profile.tax_territory, effective_date=territory_date, authority=authority
     )
     exclusively_foral = m303_tax_territory_exclusively_foral_mark(
-        iva_profile.tax_territory,
-        effective_date=territory_date,
+        iva_profile.tax_territory, effective_date=territory_date, authority=authority
     )
     return M303ProfileLexicals(
         redeme_enrolled=_answered_yes_no(iva_profile.redeme_enrolled, authority=authority),
         exclusively_foral=exclusively_foral,
         regime_composition_code=(
-            m303_regime_composition_export_code(iva_profile.regime_composition, effective_date=territory_date)
+            m303_regime_composition_export_code(
+                iva_profile.regime_composition, effective_date=territory_date, authority=authority
+            )
             if iva_profile.regime_composition is not None
             else None
         ),

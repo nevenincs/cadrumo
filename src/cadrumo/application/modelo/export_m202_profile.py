@@ -454,7 +454,7 @@ def _turnover_marks(
 def _above_art_40_3_threshold(incn: Decimal, effective_date: date, *, authority: PinnedAuthorityOperation) -> bool:
     """Whether the turnover is "superior a 6.000.000 euros", against the governed LIS art. 40.3 threshold."""
     with pinned_registry_scope(authority):
-        threshold = resolve_modelo_202_art_40_3_incn_threshold(effective_date=effective_date)
+        threshold = resolve_modelo_202_art_40_3_incn_threshold(effective_date=effective_date, authority=authority)
     return incn > modelo_202_incn_threshold_decimal(threshold)
 
 

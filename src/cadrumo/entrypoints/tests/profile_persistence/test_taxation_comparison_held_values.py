@@ -24,6 +24,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import BaseModel
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
 from cadrumo.domain.user_profile.tests.profile_creation_authority import (
@@ -74,6 +75,7 @@ from ....core.retencion_soportada import RetencionSoportadaClase
 from ....domain.attachments.protocols import AttachmentStoreProtocol
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.binding_targets import casillas_by_binding
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.ids import BindingId
 from ....domain.calculations.registry.relations import relation_prefill_bindings_for_period
 from ....domain.calculations.registry.runtime_graph import enum_consumed_binding_ids
@@ -571,7 +573,7 @@ def test_uncalculated_return_refuses(profile_factory) -> None:
     assert _refused(profile, work_unit_id).refusal is TaxationComparisonRefusal.NOT_CALCULATED
 
 
-def _state_cohabitation(profile: _Profile, answer: str, *, through: str) -> None:
+def _state_cohabitation(profile: _Profile, answer: str, *, through: str, authority: GovernedFactSource) -> None:
     """State whether the single parent lives with the child's other parent, as a person does.
 
     ``through`` names the door: the wizard's revision-bound patch or the desktop's
@@ -602,6 +604,7 @@ def _state_cohabitation(profile: _Profile, answer: str, *, through: str) -> None
             expected_revision=read.record_revision,
             expected_content_digest=read.content_digest,
             profile_decode_context=context,
+            authority=authority,
         )
 
 
@@ -621,18 +624,18 @@ def test_stating_the_cohabitation_lets_a_single_parent_compare(profile_factory, 
     profile.calculate(work_unit_id)
     assert "0461" in _refused(profile, work_unit_id).casilla_ids
 
-    _state_cohabitation(profile, "false", through=door)
+    _state_cohabitation(profile, "false", through=door, authority=pinned_operation_for_tests())
     profile.calculate(work_unit_id)
     apart = profile.compare(work_unit_id)
 
-    _state_cohabitation(profile, "true", through=door)
+    _state_cohabitation(profile, "true", through=door, authority=pinned_operation_for_tests())
     profile.calculate(work_unit_id)
     together = profile.compare(work_unit_id)
 
     assert Decimal(together.conjunta_resultado) > Decimal(apart.conjunta_resultado)
     assert together.individual_resultado == apart.individual_resultado
 
-    _state_cohabitation(profile, "", through="desktop")
+    _state_cohabitation(profile, "", through="desktop", authority=pinned_operation_for_tests())
     profile.calculate(work_unit_id)
     refusal = _refused(profile, work_unit_id)
     assert refusal.refusal is TaxationComparisonRefusal.UNRESOLVED_BOXES

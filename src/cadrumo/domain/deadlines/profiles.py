@@ -307,9 +307,7 @@ def _build_taxpayer_profile(
         **_objective_estimation_fields(canonical),
         **_resolve_profile_obligation_fields(typed),
         **_resolve_profile_relationship_fields(
-            canonical,
-            typed,
-            withhold_unanswered_iva_block=withhold_unanswered_iva_block,
+            canonical, typed, withhold_unanswered_iva_block=withhold_unanswered_iva_block, authority=authority
         ),
         **_resolve_profile_activity_fields(canonical),
         **_resolve_profile_establishment_fields(canonical),
@@ -408,11 +406,12 @@ def _resolve_profile_relationship_fields(
     typed: SetupAnswers,
     *,
     withhold_unanswered_iva_block: bool,
+    authority: GovernedFactSource,
 ) -> _ProfileRelationshipFields:
     """Resolve IVA detail, grouped rosters, and enrollment facts."""
     unanswered = modelo_iva_unanswered_paths(canonical) if withhold_unanswered_iva_block else ()
     return {
-        "iva": _resolve_modelo_iva_profile(canonical, typed, unanswered=unanswered),
+        "iva": _resolve_modelo_iva_profile(canonical, typed, unanswered=unanswered, authority=authority),
         "iva_block_unanswered_paths": unanswered,
         "cross_period_group_member_rosters": _parse_cross_period_group_member_rosters(canonical),
         "enrollment": ModeloEnrollment(
@@ -501,9 +500,9 @@ def _resolve_profile_representative_fields(canonical: Mapping[str, str]) -> _Pro
     }
 
 
-def _resolve_m303_tax_territory(raw: str) -> M303TaxTerritory:
+def _resolve_m303_tax_territory(raw: str, *, authority: GovernedFactSource) -> M303TaxTerritory:
     try:
-        accepted = ", ".join(sorted(token.value for token in m303_tax_territory_choices()))
+        accepted = ", ".join(sorted(token.value for token in m303_tax_territory_choices(authority=authority)))
     except RegistryValidationError as exc:
         raise ProfileError("Modelo IVA tax-territory vocabulary is unavailable from the facts registry") from exc
     if not raw.strip():
@@ -511,16 +510,16 @@ def _resolve_m303_tax_territory(raw: str) -> M303TaxTerritory:
             f"tax_residence.jurisdiction_scope must be explicitly declared for Modelo IVA; accepted values: {accepted}",
         )
     try:
-        return require_m303_tax_territory(raw)
+        return require_m303_tax_territory(raw, authority=authority)
     except RegistryValidationError as exc:
         raise ProfileError(
             f"unsupported tax_residence.jurisdiction_scope {raw!r}; accepted values: {accepted}",
         ) from exc
 
 
-def _accepted_m303_regime_composition() -> str:
+def _accepted_m303_regime_composition(*, authority: GovernedFactSource) -> str:
     try:
-        return ", ".join(sorted(token.value for token in m303_regime_composition_choices()))
+        return ", ".join(sorted(token.value for token in m303_regime_composition_choices(authority=authority)))
     except RegistryValidationError as exc:
         raise ProfileError("Modelo IVA regime-composition vocabulary is unavailable from the facts registry") from exc
 
@@ -745,8 +744,7 @@ def _undeclared_composition_regime_token(values: Mapping[str, object]) -> str | 
 
 
 def _resolve_m303_regime_composition(
-    canonical: Mapping[str, str],
-    typed: SetupAnswers,
+    canonical: Mapping[str, str], typed: SetupAnswers, *, authority: GovernedFactSource
 ) -> M303RegimeComposition | None:
     """Resolve the Modelo 303 composition: declared, settled by the regime, or none for a recargo retailer."""
     if not typed.iva_m303_regime_composition:
@@ -757,14 +755,14 @@ def _resolve_m303_regime_composition(
             return None
         raise ProfileError(
             f"iva.m303_regime_composition must be explicitly declared for Modelo IVA; "
-            f"accepted values: {_accepted_m303_regime_composition()}",
+            f"accepted values: {_accepted_m303_regime_composition(authority=authority)}",
         )
     try:
-        return require_m303_regime_composition(typed.iva_m303_regime_composition)
+        return require_m303_regime_composition(typed.iva_m303_regime_composition, authority=authority)
     except RegistryValidationError as exc:
         raise ProfileError(
             f"unsupported iva.m303_regime_composition {typed.iva_m303_regime_composition!r}; "
-            f"accepted values: {_accepted_m303_regime_composition()}",
+            f"accepted values: {_accepted_m303_regime_composition(authority=authority)}",
         ) from exc
 
 
@@ -773,6 +771,7 @@ def _resolve_modelo_iva_profile(
     typed: SetupAnswers,
     *,
     unanswered: tuple[str, ...] = (),
+    authority: GovernedFactSource,
 ) -> ModeloIVAProfile | None:
     """Build an IVA block only when a block-owned fact is explicitly present.
 
@@ -788,9 +787,9 @@ def _resolve_modelo_iva_profile(
     def required_yes_no(value: object, *, path: str) -> bool | None:
         return None if path in unanswered else _required_iva_bool(value, path=path)
 
-    composition = _resolve_m303_regime_composition(canonical, typed)
+    composition = _resolve_m303_regime_composition(canonical, typed, authority=authority)
     return ModeloIVAProfile(
-        tax_territory=_resolve_m303_tax_territory(typed.tax_residence_jurisdiction_scope),
+        tax_territory=_resolve_m303_tax_territory(typed.tax_residence_jurisdiction_scope, authority=authority),
         regime_composition=composition,
         roi_enrolled=_declared_bool(typed.iva_roi_enrolled),
         oss_enrolled=_declared_bool(typed.iva_oss_enrolled),

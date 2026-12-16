@@ -15,6 +15,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.profile_registration import register_minimal_profile
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
@@ -431,6 +432,7 @@ def test_a_stored_dependence_survives_adding_another_person_after_the_answer_it_
         path=f"{DESCENDANT_OBJECT_PATH}.0.convivencia",
         value="true",
         profile_decode_context=world.operation.profile_decode_context(),
+        authority=pinned_operation_for_tests(),
     )
     after_change = world.facts()
     assert after_change[f"{DESCENDANT_OBJECT_PATH}.0.convivencia"] == "true"

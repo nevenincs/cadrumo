@@ -16,6 +16,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ...adapters.persistence.profile.tests.profile_registration import register_minimal_profile
 from ...adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
@@ -50,6 +51,7 @@ from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...domain.calculations.registry.capital_mobiliario_facts import resolve_capital_mobiliario_concept_vocabulary
 from ...domain.calculations.registry.errors import RegistryValidationError
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...domain.contribuyente.posicion_facts import POSICION_SECTION
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -95,7 +97,7 @@ def _add_position(world: _World, *, tipo: str) -> str:
     return str(outcome.row_index)
 
 
-def _remove_position(world: _World, row: str) -> None:
+def _remove_position(world: _World, row: str, *, authority: GovernedFactSource) -> None:
     decode = world.operation.profile_decode_context()
     remove_profile_repeatable_section_row(
         profile_id=world.profile_id,
@@ -104,6 +106,7 @@ def _remove_position(world: _World, row: str) -> None:
         schema=decode.schema,
         profile_decode_context=decode,
         rental_ledger_references=rental_ledger_references(load_ledger_rows_for_rental_references),
+        authority=authority,
     )
 
 
@@ -496,12 +499,12 @@ def test_a_position_a_ledger_row_names_is_kept_until_the_link_is_cleared(
     linked = _link(world, ports, _DEPOSIT, "intereses")
 
     with pytest.raises(UserProfileValidationError) as refused:
-        _remove_position(world, _DEPOSIT)
+        _remove_position(world, _DEPOSIT, authority=pinned_operation_for_tests())
     context = refused.value.context or {}
     assert context["door"] == CONCEPT_DOOR
     assert context["rows"] == 1
 
-    _remove_position(world, _SECURITIES)
+    _remove_position(world, _SECURITIES, authority=pinned_operation_for_tests())
 
     cleared = resolve_classification_patch_values(
         LedgerClassifyPatch(posicion_ref="", concepto_capital_mobiliario=""),
@@ -510,4 +513,4 @@ def test_a_position_a_ledger_row_names_is_kept_until_the_link_is_cleared(
         operation=world.operation,
     )
     _update(world, ports, linked, **cleared)
-    _remove_position(world, _DEPOSIT)
+    _remove_position(world, _DEPOSIT, authority=pinned_operation_for_tests())

@@ -304,16 +304,16 @@ def load_profile_for_bucket(
     return projection_for_taxpayer(record, schema=profile_decode_context.schema)
 
 
-def _declared_activity_hint(profile: TaxpayerProfile) -> bool | None:
+def _declared_activity_hint(profile: TaxpayerProfile, *, authority: GovernedFactSource) -> bool | None:
     """Resolve the explicit activity axis before considering weaker surrogates."""
     from ...domain.calculations.registry.activity_kind_catalogue import (
         is_irpf_activity_kind_profesional,
         is_irpf_activity_kind_sectorial,
     )
 
-    if is_irpf_activity_kind_sectorial(profile.irpf_activity_kind):
+    if is_irpf_activity_kind_sectorial(profile.irpf_activity_kind, authority=authority):
         return True
-    if is_irpf_activity_kind_profesional(profile.irpf_activity_kind):
+    if is_irpf_activity_kind_profesional(profile.irpf_activity_kind, authority=authority):
         return False
     return None
 
@@ -352,6 +352,7 @@ def profile_suggests_sectoral_activity(
     *,
     profile_decode_context: ProfileDecodeContext | None = None,
     profile: ModeloWorkProfile | None = None,
+    authority: GovernedFactSource,
 ) -> bool | None:
     """Return whether the active profile hints at a sectoral activity.
 
@@ -385,7 +386,7 @@ def profile_suggests_sectoral_activity(
         taxpayer = load_profile_for_bucket(bucket_id, profile_decode_context=profile_decode_context)
     if taxpayer is None:
         return None
-    declared_hint = _declared_activity_hint(taxpayer)
+    declared_hint = _declared_activity_hint(taxpayer, authority=authority)
     if declared_hint is not None:
         return declared_hint
     return _profile_regime_hint(taxpayer)
@@ -587,9 +588,7 @@ def inferred_actividad_retencion_rate_advisory_observations(
             # would justify suppression (see _profile_suggests_sectoral_activity).
             if sectoral_hint is _UNRESOLVED_HINT:
                 sectoral_hint = profile_suggests_sectoral_activity(
-                    bucket_id,
-                    profile_decode_context=profile_decode_context,
-                    profile=profile,
+                    bucket_id, profile_decode_context=profile_decode_context, profile=profile, authority=authority
                 )
             diagnostics.append(
                 _sectoral_rate_diagnostic(

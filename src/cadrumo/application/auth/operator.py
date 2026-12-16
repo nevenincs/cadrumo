@@ -185,6 +185,7 @@ def configure_operator_auth(
                     profile_decode_context=operation.profile_decode_context(),
                     expected_revision=expected_profile_revision,
                     expected_content_digest=expected_profile_digest,
+                    authority=operation,
                 )
                 from .certificate_sources import active_certificate_source, register_certificate_source
 

@@ -478,7 +478,7 @@ def remove_profile_repeatable_section_row(
     schema: ProfileSchemaDefinition,
     profile_decode_context: ProfileDecodeContext,
     rental_ledger_references: RentalLedgerReferenceReader,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProfileRepeatableRowChangeOutcome:
     """Remove one stable row by publishing explicit clear tombstones for its values.
 

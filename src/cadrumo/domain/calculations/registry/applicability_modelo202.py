@@ -214,7 +214,7 @@ def _modelo_202_legal_refs(
 def resolve_modelo_202_art_40_3_incn_threshold(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ResolvedScalarFact:
     """Resolve the LIS art. 40.3 INCN threshold with complete authority provenance."""
     authority = require_governed_fact_authority(authority, subject="Modelo 202 applicability")

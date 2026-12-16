@@ -266,6 +266,7 @@ def live_clave_movil_profile_scope(base: Path) -> Generator[LiveAeatProfile]:
                         provider=AuthProviderKind.CLAVE_MOVIL,
                         route=None,
                         profile_decode_context=operation.profile_decode_context(),
+                        authority=operation,
                     )
                 yield LiveAeatProfile(storage_root=storage_root, label=_LIVE_PROFILE_LABEL, profile_id=profile_id)
             finally:
