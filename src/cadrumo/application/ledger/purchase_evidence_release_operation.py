@@ -19,6 +19,7 @@ from ...core.operations import OperationEffect, OperationTerminalCondition, prof
 from ...core.time.clock import now
 from ...domain.buckets.event import BucketEventType
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.transactions.errors import TransactionIdPrefixError, TransactionNotFoundError
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES
@@ -216,7 +217,7 @@ class LedgerPurchaseEvidenceReleaseExecutor:
         require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
         try:
             transaction_id = await asyncio.to_thread(
-                resolve_stored_transaction_id, payload.transaction_id, ports.transaction_repository
+                resolve_stored_transaction_id, payload.transaction_id, ports.transaction_repository, operation=operation
             )
         except (TransactionIdPrefixError, TransactionNotFoundError):
             await context.events.effect(OperationEffect.NONE)
@@ -257,7 +258,7 @@ class LedgerPurchaseEvidenceReleaseExecutor:
                     await context.events.effect(OperationEffect.NONE)
                     raise
                 await context.events.effect(OperationEffect.UPDATED)
-                released = _released_result(payload, result)
+                released = _released_result(payload, result, authority=operation)
                 _check_result_size(LedgerPurchaseEvidenceReleaseExecutionResult(result=released))
                 return released
 
@@ -274,9 +275,11 @@ class LedgerPurchaseEvidenceReleaseExecutor:
 def _released_result(
     payload: LedgerPurchaseEvidenceReleaseRequest,
     result: ManualLedgerTransactionResult,
+    *,
+    authority: GovernedFactSource,
 ) -> LedgerPurchaseEvidenceReleaseResult:
     """Copy the canonical released row through the bounded public projection."""
-    canonical = ledger_transaction_result_payload(result)
+    canonical = ledger_transaction_result_payload(result, authority=authority)
     if canonical.bucket_id != str(payload.profile_id) or result.transaction.transaction_id != canonical.transaction_id:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
     return LedgerPurchaseEvidenceReleaseResult(

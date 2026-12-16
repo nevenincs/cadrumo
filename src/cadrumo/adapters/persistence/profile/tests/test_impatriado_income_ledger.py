@@ -68,7 +68,9 @@ def test_repository_backed_aggregation_reports_out_of_period_catalogue_transacti
             value_date=date(2025, 1, 15),
         )
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        repository.save(TransactionCatalogue.from_transactions((in_period, out_of_period)))
+        repository.save(
+            TransactionCatalogue.from_transactions((in_period, out_of_period), authority=operation), operation=operation
+        )
 
         result = aggregate_impatriado_income_ledger_from_repositories(
             bucket_id=_BUCKET_ID,
@@ -116,7 +118,10 @@ def test_repository_backed_aggregation_summarizes_previously_silent_out_of_windo
             direction=TransactionDirection.OUTGOING,
         )
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        repository.save(TransactionCatalogue.from_transactions((in_year, wrong_direction_out_of_year)))
+        repository.save(
+            TransactionCatalogue.from_transactions((in_year, wrong_direction_out_of_year), authority=operation),
+            operation=operation,
+        )
 
         result = aggregate_impatriado_income_ledger_from_repositories(
             bucket_id=_BUCKET_ID,
@@ -168,9 +173,11 @@ def test_repository_backed_aggregation_partition_matches_full_scan(
             source_jurisdiction="FR",
             value_date=date(2023, 6, 1),
         )
-        catalogue = TransactionCatalogue.from_transactions((in_year, out_of_year, foreign_out_of_year))
+        catalogue = TransactionCatalogue.from_transactions(
+            (in_year, out_of_year, foreign_out_of_year), authority=operation
+        )
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        repository.save(catalogue)
+        repository.save(catalogue, operation=operation)
 
         partitioned = aggregate_impatriado_income_ledger_from_repositories(
             bucket_id=_BUCKET_ID,

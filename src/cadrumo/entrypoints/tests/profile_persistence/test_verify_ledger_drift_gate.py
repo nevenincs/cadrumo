@@ -26,6 +26,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
@@ -134,7 +135,7 @@ def _verification_ports(repos: _Repos, *, operation: PinnedAuthorityOperation) -
 def _transaction(tx_repo: TransactionCatalogueRepositoryProtocol, transaction_id: str) -> Transaction | None:
     """Read one stored ledger row under the published authority its registry vocabulary validates against."""
     with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
-        return tx_repo.load().get(transaction_id)
+        return tx_repo.load(operation=operation).get(transaction_id)
 
 
 def _row(tx_repo: TransactionCatalogueRepository, transaction_id: str) -> Transaction:
@@ -177,6 +178,7 @@ def test_attaching_evidence_moves_only_the_field_set_that_watches_evidence(tmp_p
                 actor="operator",
                 ports=ports,
                 occurred_at=_AT,
+                operation=pinned_operation_for_tests(),
             )
 
         attached = _transaction(tx_repo, purchase.transaction_id)
@@ -352,6 +354,7 @@ def test_an_untouched_draft_still_verifies_cleanly(tmp_path: Path) -> None:
                 actor="operator",
                 ports=ports,
                 occurred_at=_AT,
+                operation=pinned_operation_for_tests(),
             )
         work_unit = wu_repo.load().get(revision.work_unit_id)
         assert work_unit is not None
@@ -435,6 +438,7 @@ def _add_transaction(
     business: BusinessClassification = BusinessClassification.BUSINESS,
     direction: TransactionDirection = TransactionDirection.INCOMING,
     currency: str = "EUR",
+    operation: PinnedAuthorityOperation,
 ) -> Transaction:
     """Add through the real ledger action after the persisted calculation.
 
@@ -463,6 +467,7 @@ def _add_transaction(
             ),
             ports=ports,
             occurred_at=_AT,
+            operation=operation,
         ).transaction
 
 
@@ -486,6 +491,7 @@ def test_added_declarable_sale_or_held_back_purchase_refuses_saved_calculation(
             profile.repository,
             repos,
             direction=TransactionDirection.OUTGOING if held_back else TransactionDirection.INCOMING,
+            operation=operation,
         )
         report = _verify(revision.calculation_revision_id, repos)
         drift = next(
@@ -526,7 +532,14 @@ def test_added_rows_outside_selected_admission_do_not_stale_the_calculation(
             )
         revision = result[0]
         repos: _Repos = result[3:]
-        _add_transaction(profile.repository, repos, booked_date=booked_date, business=business, currency=currency)
+        _add_transaction(
+            profile.repository,
+            repos,
+            booked_date=booked_date,
+            business=business,
+            currency=currency,
+            operation=pinned_operation_for_tests(),
+        )
         report = _verify(revision.calculation_revision_id, repos)
         assert not any(finding.kind is ModeloVerificationFindingKind.STALE_CALCULATION for finding in report.findings)
 
@@ -599,7 +612,7 @@ def test_non_ledger_binding_revision_does_not_borrow_bucket_transactions(tmp_pat
             revision = result[0]
             repos: _Repos = result[3:]
             (unit,) = repos[0].load().values()
-            _add_transaction(runtime.repository, repos)
+            _add_transaction(runtime.repository, repos, operation=operation)
             profile = load_modelo_work_profile(
                 bucket_id=BUCKET_ID,
                 profile_decode_context=operation.profile_decode_context(),
@@ -644,6 +657,7 @@ def test_an_added_sale_in_a_different_encrypted_bucket_does_not_stale_the_draft(
                 ),
                 ports=ports,
                 occurred_at=_AT,
+                operation=pinned_operation_for_tests(),
             ).transaction
             assert _transaction(ports.transaction_repository, added.transaction_id) is not None
         assert _transaction(repos[-1], added.transaction_id) is None

@@ -11,6 +11,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from ...core.errors.hierarchy import CadrumoError
 from ...core.external_constants import OutputLanguage
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.transactions.enums import TransactionLifecycleState
 from ...domain.transactions.models import Transaction
 from ..operations.models import (
@@ -63,6 +64,7 @@ def project_lifecycle_mutation_from_action(
     replaced: Transaction | None,
     *,
     language: OutputLanguage,
+    authority: GovernedFactSource,
 ) -> LedgerLifecycleMutationProjection:
     """Project the canonical action result after checking profile and row identity.
 
@@ -70,7 +72,7 @@ def project_lifecycle_mutation_from_action(
     states what that row carried, so a caller can tell the person what the
     mutation set aside and how to put it back.
     """
-    canonical: LedgerTransactionResultPayload = ledger_transaction_result_payload(result)
+    canonical: LedgerTransactionResultPayload = ledger_transaction_result_payload(result, authority=authority)
     if (
         canonical.bucket_id != str(profile_id)
         or result.ref.bucket_id != canonical.bucket_id

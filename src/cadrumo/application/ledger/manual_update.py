@@ -104,6 +104,7 @@ def attach_manual_transaction_evidence(
     ports: LedgerActionPorts,
     occurred_at: datetime | None = None,
     expected_current: Transaction | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ManualLedgerTransactionResult:
     """Attach purchase evidence or supplementary attachments to one ledger transaction.
 
@@ -115,7 +116,7 @@ def attach_manual_transaction_evidence(
     trimmed_actor = require_actor(actor, operation="ledger evidence attachment")
     trimmed_source_command = require_source_command(source_command, operation="ledger evidence attachment")
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-    catalogue = repository.load_by_ids((transaction_id,))
+    catalogue = repository.load_by_ids((transaction_id,), operation=operation)
     current = require_transaction(catalogue, transaction_id)
     normalized_purchase_evidence_id = (purchase_invoice_evidence_id or "").strip() or None
     normalized_attachment_ids = normalise_attachment_patch_ids(attachment_ids)
@@ -162,6 +163,7 @@ def detach_manual_transaction_attachments(
     source_command: str = "aeat app ledger detach",
     ports: LedgerActionPorts,
     occurred_at: datetime | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ManualLedgerTransactionResult:
     """Detach named supplementary attachments from one ledger transaction.
 
@@ -193,7 +195,7 @@ def detach_manual_transaction_attachments(
     trimmed_actor = require_actor(actor, operation="ledger evidence detachment")
     trimmed_source_command = require_source_command(source_command, operation="ledger evidence detachment")
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-    catalogue = repository.load_by_ids((transaction_id,))
+    catalogue = repository.load_by_ids((transaction_id,), operation=operation)
     current = require_transaction(catalogue, transaction_id)
     requested = normalise_attachment_patch_ids(attachment_ids)
     if not requested:
@@ -272,7 +274,7 @@ def update_manual_transaction(
         bucket_id=command.bucket_id, repository=ports.bucket_event_repository
     )
     if catalogue is None:
-        catalogue = repository.load_by_ids((transaction_id,))
+        catalogue = repository.load_by_ids((transaction_id,), operation=ports.operation)
     current = require_transaction(catalogue, transaction_id)
     _require_expected_current_transaction(current=current, expected_current=expected_current)
     blockers, evidence_only = _manual_update_preconditions(
@@ -307,6 +309,7 @@ def update_manual_transaction(
         current=current,
         replacement=replacement,
         events=events,
+        operation=ports.operation,
     )
     new_attachment_ids = tuple(
         attachment_id for attachment_id in replacement.attachment_ids if attachment_id not in current.attachment_ids
@@ -675,7 +678,7 @@ def update_manual_transaction_fields(
         )
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
     if catalogue is None:
-        catalogue = repository.load_by_ids((transaction_id,))
+        catalogue = repository.load_by_ids((transaction_id,), operation=ports.operation)
     current = require_transaction(catalogue, transaction_id)
     _require_expected_current_transaction(current=current, expected_current=expected_current)
     command = command_from_patch(

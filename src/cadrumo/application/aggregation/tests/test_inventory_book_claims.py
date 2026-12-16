@@ -17,6 +17,7 @@ from cadrumo.application.aggregation.tests.test_inventory_source import inventor
 
 from ....core.external_constants import SUPPORTED_OUTPUT_LANGUAGES
 from ....core.tipos_actividad import TipoActividad
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.contribuyente.inventory.ledger_claims import InventoryPurchaseClaim
 from ....domain.contribuyente.inventory.records import (
     InventoryLedger,
@@ -105,8 +106,10 @@ def _states(resolution: CalculationSourceResolution) -> list[str]:
     return [diagnostic.message.split(":")[0] for diagnostic in resolution.diagnostics]
 
 
-def test_an_unstated_purchase_holds_the_rows_back_while_the_year_has_ledger_expense_rows() -> None:
-    resolution = resolve_book(inventory_ledger("comercio"), expense_row(base="100.00"))
+def test_an_unstated_purchase_holds_the_rows_back_while_the_year_has_ledger_expense_rows(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    resolution = resolve_book(inventory_ledger("comercio"), expense_row(base="100.00"), authority=operation)
 
     assert resolution.row_binding_values == {}
     assert set(resolution.unresolved_binding_ids) == {"inventory-0177", "inventory-0181", "inventory-0182"}
@@ -114,25 +117,31 @@ def test_an_unstated_purchase_holds_the_rows_back_while_the_year_has_ledger_expe
     assert all(diagnostic.remedy for diagnostic in resolution.diagnostics)
 
 
-def test_an_unstated_purchase_stands_when_the_year_has_no_ledger_expense_rows() -> None:
-    resolution = resolve_book(inventory_ledger("comercio"))
+def test_an_unstated_purchase_stands_when_the_year_has_no_ledger_expense_rows(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    resolution = resolve_book(inventory_ledger("comercio"), authority=operation)
 
     assert resolution.row_binding_values[("inventory-0181", 1)] == Decimal("100.00")
 
 
-def test_a_standing_claim_lets_the_book_carry_the_purchase_into_0181() -> None:
+def test_a_standing_claim_lets_the_book_carry_the_purchase_into_0181(operation: PinnedAuthorityOperation) -> None:
     row = expense_row(base="100.00")
 
-    resolution = resolve_book(claim_ledger_row(inventory_ledger("comercio"), row.transaction_id), row)
+    resolution = resolve_book(
+        claim_ledger_row(inventory_ledger("comercio"), row.transaction_id), row, authority=operation
+    )
 
     assert resolution.row_binding_values[("inventory-0181", 1)] == Decimal("100.00")
     assert resolution.unresolved_binding_ids == ()
 
 
-def test_a_claim_that_does_not_match_its_row_holds_the_rows_back() -> None:
+def test_a_claim_that_does_not_match_its_row_holds_the_rows_back(operation: PinnedAuthorityOperation) -> None:
     row = expense_row(base="100.01")
 
-    resolution = resolve_book(claim_ledger_row(inventory_ledger("comercio"), row.transaction_id), row)
+    resolution = resolve_book(
+        claim_ledger_row(inventory_ledger("comercio"), row.transaction_id), row, authority=operation
+    )
 
     assert resolution.row_binding_values == {}
     assert _states(resolution) == ["inventory source purchase_ledger_claim_refused"]
@@ -142,12 +151,12 @@ _RETAIL = TipoActividad.A03_RESTO_EMPRESARIALES
 _CRAFT = TipoActividad.A05_PROFESIONALES
 
 
-def test_a_book_is_held_back_by_the_ledger_rows_of_another_activity() -> None:
+def test_a_book_is_held_back_by_the_ledger_rows_of_another_activity(operation: PinnedAuthorityOperation) -> None:
     """No typed link ties a book to an activity, so a row of any activity holds an unstated purchase back."""
     retail = inventory_ledger(_RETAIL.value)
     craft = _stating_no_ledger_row(inventory_ledger(_CRAFT.value))
 
-    resolution = resolve_books((retail, craft), expense_row(base="100.00", activity=_CRAFT))
+    resolution = resolve_books((retail, craft), expense_row(base="100.00", activity=_CRAFT), authority=operation)
 
     assert resolution.row_binding_values == {}
     assert _states(resolution) == ["inventory source purchase_ledger_row_unstated"]

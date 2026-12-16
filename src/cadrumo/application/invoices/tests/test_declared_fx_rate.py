@@ -150,16 +150,25 @@ class _NoSealedRevisions:
 
 
 class _UnusedTransactionReader:
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         raise AssertionError("an exchange-rate correction must not read transactions")
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         named = set(transaction_ids)
         return TransactionCatalogue.from_transactions(
-            transaction for transaction in self.load().values() if transaction.transaction_id in named
+            (
+                transaction
+                for transaction in self.load(operation=operation).values()
+                if transaction.transaction_id in named
+            ),
+            authority=operation,
         )
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         raise AssertionError(f"an exchange-rate correction must not partition {start}..{end}")
 
 

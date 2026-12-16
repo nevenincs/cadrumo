@@ -22,6 +22,7 @@ from pydantic import BaseModel
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
     from ...domain.contribuyente.descendant import DescendantInfo
     from ...domain.contribuyente.family_types import GuarderiaMonthSpend
 
@@ -117,7 +118,9 @@ def serialise_answers(
     return result
 
 
-def profile_values_from_patch(flow: WizardFlow, supplied: Mapping[str, str]) -> dict[str, str]:
+def profile_values_from_patch(
+    flow: WizardFlow, supplied: Mapping[str, str], *, authority: GovernedFactSource
+) -> dict[str, str]:
     """Project a non-interactive edit patch to schema-path keyed values."""
     from .widgets import validate_widget_answer
 
@@ -132,7 +135,7 @@ def profile_values_from_patch(flow: WizardFlow, supplied: Mapping[str, str]) -> 
             )
         if question.profile_key is None or question.id in ELECTION_QUESTION_IDS:
             continue
-        validated = validate_widget_answer(question, raw)
+        validated = validate_widget_answer(question, raw, authority=authority)
         if not validated:
             continue
         values[question.profile_key] = validated

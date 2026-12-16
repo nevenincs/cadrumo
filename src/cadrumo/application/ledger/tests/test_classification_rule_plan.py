@@ -130,7 +130,9 @@ def transaction(*, provider_id: str, description: str) -> Transaction:
 def _stored(*transactions: Transaction) -> Generator[ClassificationScenario]:
     """Compose application ports around an in-memory transaction catalogue."""
     with bundled_indexed_authority().operation() as operation:
-        yield ClassificationScenario(TransactionCatalogue.from_transactions(transactions), operation=operation)
+        yield ClassificationScenario(
+            TransactionCatalogue.from_transactions(transactions, authority=operation), operation=operation
+        )
 
 
 def _apply_plan(scenario: ClassificationScenario, plan: ClassificationRulePlan) -> None:
@@ -146,7 +148,7 @@ def _apply_plan(scenario: ClassificationScenario, plan: ClassificationRulePlan) 
         )
 
 
-def test_the_plan_matches_exactly_what_the_apply_writes() -> None:
+def test_the_plan_matches_exactly_what_the_apply_writes(operation: PinnedAuthorityOperation) -> None:
     """The load-bearing parity claim: a preview cannot promise a different run."""
     with _stored(
         transaction(provider_id="a", description="OFFICE SUPPLIES LTD"),
@@ -161,15 +163,13 @@ def test_the_plan_matches_exactly_what_the_apply_writes() -> None:
         )
 
         plan = plan_classification_rules(
-            bucket_id=BUCKET,
-            ports=scenario.ports,
-            rule_repository=scenario.rule_repository,
+            bucket_id=BUCKET, ports=scenario.ports, rule_repository=scenario.rule_repository, operation=operation
         )
         _apply_plan(scenario, plan)
 
         written = {
             transaction.transaction_id: transaction
-            for transaction in scenario.ports.transaction_repository.load().values()
+            for transaction in scenario.ports.transaction_repository.load(operation=operation).values()
             if transaction.business_classification is not BusinessClassification.NOT_YET_PROCESSED
         }
         assert set(written) == {row.transaction_id for row in plan.matches}
@@ -178,7 +178,7 @@ def test_the_plan_matches_exactly_what_the_apply_writes() -> None:
             assert written[row.transaction_id].classified_by == f"rule:{row.matched_rule_id}"
 
 
-def test_the_plan_counters_describe_the_scan() -> None:
+def test_the_plan_counters_describe_the_scan(operation: PinnedAuthorityOperation) -> None:
     """A preview that under-reports the scan is how an operator misjudges scope."""
     with _stored(
         transaction(provider_id="a", description="OFFICE SUPPLIES LTD"),
@@ -193,9 +193,7 @@ def test_the_plan_counters_describe_the_scan() -> None:
         )
 
         plan = plan_classification_rules(
-            bucket_id=BUCKET,
-            ports=scenario.ports,
-            rule_repository=scenario.rule_repository,
+            bucket_id=BUCKET, ports=scenario.ports, rule_repository=scenario.rule_repository, operation=operation
         )
 
         assert plan.rules_evaluated == 1
@@ -205,7 +203,7 @@ def test_the_plan_counters_describe_the_scan() -> None:
         assert len(plan.matches) == 1
 
 
-def test_the_winning_rule_carries_its_category_through_to_the_patch() -> None:
+def test_the_winning_rule_carries_its_category_through_to_the_patch(operation: PinnedAuthorityOperation) -> None:
     """A rule's category must survive the plan, or apply silently drops it."""
     with _stored(transaction(provider_id="a", description="OFFICE SUPPLIES LTD")) as scenario:
         add_classification_rule(
@@ -218,15 +216,13 @@ def test_the_winning_rule_carries_its_category_through_to_the_patch() -> None:
         )
 
         plan = plan_classification_rules(
-            bucket_id=BUCKET,
-            ports=scenario.ports,
-            rule_repository=scenario.rule_repository,
+            bucket_id=BUCKET, ports=scenario.ports, rule_repository=scenario.rule_repository, operation=operation
         )
 
         assert [row.category_id for row in plan.matches] == ["office-costs"]
 
 
-def test_the_first_rule_in_priority_order_wins() -> None:
+def test_the_first_rule_in_priority_order_wins(operation: PinnedAuthorityOperation) -> None:
     """Two rules can match one row; the engine must pick deterministically."""
     with _stored(transaction(provider_id="a", description="OFFICE SUPPLIES LTD")) as scenario:
         add_classification_rule(
@@ -247,16 +243,14 @@ def test_the_first_rule_in_priority_order_wins() -> None:
         )
 
         plan = plan_classification_rules(
-            bucket_id=BUCKET,
-            ports=scenario.ports,
-            rule_repository=scenario.rule_repository,
+            bucket_id=BUCKET, ports=scenario.ports, rule_repository=scenario.rule_repository, operation=operation
         )
 
         assert [row.matched_rule_id for row in plan.matches] == [winner.rule_id]
         assert [row.classification for row in plan.matches] == [BusinessClassification.BUSINESS]
 
 
-def test_an_already_classified_row_is_out_of_scope_until_reaffirmed() -> None:
+def test_an_already_classified_row_is_out_of_scope_until_reaffirmed(operation: PinnedAuthorityOperation) -> None:
     """Scope is the other half the two engines had to agree on."""
     with _stored(transaction(provider_id="a", description="OFFICE SUPPLIES LTD")) as scenario:
         add_classification_rule(
@@ -269,29 +263,23 @@ def test_an_already_classified_row_is_out_of_scope_until_reaffirmed() -> None:
         _apply_plan(
             scenario,
             plan_classification_rules(
-                bucket_id=BUCKET,
-                ports=scenario.ports,
-                rule_repository=scenario.rule_repository,
+                bucket_id=BUCKET, ports=scenario.ports, rule_repository=scenario.rule_repository, operation=operation
             ),
         )
 
         second = plan_classification_rules(
-            bucket_id=BUCKET,
-            ports=scenario.ports,
-            rule_repository=scenario.rule_repository,
+            bucket_id=BUCKET, ports=scenario.ports, rule_repository=scenario.rule_repository, operation=operation
         )
 
         assert second.matches == ()
         assert second.transactions_scanned == 0
 
 
-def test_a_plan_over_no_rules_matches_nothing_but_still_reports_the_scan() -> None:
+def test_a_plan_over_no_rules_matches_nothing_but_still_reports_the_scan(operation: PinnedAuthorityOperation) -> None:
     """Zero matches and an unscanned ledger are different states."""
     with _stored(transaction(provider_id="a", description="OFFICE SUPPLIES LTD")) as scenario:
         plan = plan_classification_rules(
-            bucket_id=BUCKET,
-            ports=scenario.ports,
-            rule_repository=scenario.rule_repository,
+            bucket_id=BUCKET, ports=scenario.ports, rule_repository=scenario.rule_repository, operation=operation
         )
 
         assert plan.matches == ()
@@ -310,7 +298,7 @@ def test_a_plan_over_no_rules_matches_nothing_but_still_reports_the_scan() -> No
     ],
 )
 def test_the_rule_writer_stores_nothing_a_classification_write_could_not_carry_out(
-    classification: BusinessClassification, category_id: str | None
+    classification: BusinessClassification, category_id: str | None, operation: PinnedAuthorityOperation
 ) -> None:
     with _stored(transaction(provider_id="a", description="OFFICE")) as scenario:
         with pytest.raises(ClassificationRuleError):
@@ -323,8 +311,6 @@ def test_the_rule_writer_stores_nothing_a_classification_write_could_not_carry_o
                 rule_repository=scenario.rule_repository,
             )
         plan = plan_classification_rules(
-            bucket_id=BUCKET,
-            ports=scenario.ports,
-            rule_repository=scenario.rule_repository,
+            bucket_id=BUCKET, ports=scenario.ports, rule_repository=scenario.rule_repository, operation=operation
         )
         assert plan.rules_evaluated == 0

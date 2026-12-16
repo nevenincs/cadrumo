@@ -116,6 +116,7 @@ def _payment(operation: PinnedAuthorityOperation, description: str) -> str:
             actor=_ACTOR,
         ),
         ports=compose_ledger_action_ports(bucket_id=_BUCKET, operation=operation),
+        operation=operation,
     )
     return created.ref.transaction_id
 
@@ -128,13 +129,14 @@ def _attach(operation: PinnedAuthorityOperation, transaction_id: str, evidence_i
         actor=_ACTOR,
         purchase_invoice_evidence_id=evidence_id,
         ports=compose_ledger_action_ports(bucket_id=_BUCKET, operation=operation),
+        operation=operation,
     )
 
 
 def _detach(operation: PinnedAuthorityOperation, transaction_id: str, evidence_id: str) -> None:
     """Release the payment's purchase invoice, as the ledger's evidence release does before another is attached."""
     ports = compose_ledger_action_ports(bucket_id=_BUCKET, operation=operation)
-    current = ports.transaction_repository.load().get(transaction_id)
+    current = ports.transaction_repository.load(operation=operation).get(transaction_id)
     assert current is not None
     release_manual_transaction_purchase_evidence(
         bucket_id=_BUCKET,

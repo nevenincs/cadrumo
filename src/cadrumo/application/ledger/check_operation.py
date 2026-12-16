@@ -159,7 +159,7 @@ class LedgerCheckExecutor:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             check = read_ledger_check(
                 bucket_id=bucket_id,
-                transactions=reader.load_fully_validated(),
+                transactions=reader.load_fully_validated(operation=operation),
                 ports=InvoiceCatalogueReadPorts(
                     invoice_reader=ports.invoice_repository,
                     transaction_reader=ports.transaction_repository,

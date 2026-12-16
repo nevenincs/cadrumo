@@ -96,7 +96,7 @@ def test_catalogue_admits_a_validated_instance_without_a_decode_authority(operat
     """A transaction that passed its own validation joins a catalogue with no authority."""
     transaction = _sample_transaction(authority=operation)
 
-    catalogue = TransactionCatalogue.from_transactions([transaction])
+    catalogue = TransactionCatalogue.from_transactions([transaction], authority=operation)
 
     assert catalogue.transactions == {transaction.transaction_id: transaction}
 

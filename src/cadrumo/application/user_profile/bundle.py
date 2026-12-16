@@ -88,7 +88,7 @@ def serialize_profile_bundle(
     work_unit_catalogue = work_unit_catalogue_repository(bucket_id=bucket_id).load()
     work_units = tuple(work_unit_catalogue.values())
 
-    transaction_catalogue = transaction_catalogue_repository(bucket_id=bucket_id).load()
+    transaction_catalogue = transaction_catalogue_repository(bucket_id=bucket_id).load(operation=authority_operation)
     ledger_transactions = tuple(transaction_catalogue.values())
 
     revision_catalogue = calculation_revision_catalogue_repository(

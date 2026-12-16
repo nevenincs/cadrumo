@@ -22,7 +22,7 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 
 from ....core.casilla_id import validated_casilla_id
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.calculations.registry.iva_category_catalogue import require_iva_category
 from ....domain.transactions.enums import BusinessClassification
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -69,9 +69,9 @@ def _settlement(name: str, on: date, amount: str, *, till: bool = True) -> Trans
     )
 
 
-def _first_quarter_income(*rows: Transaction) -> tuple[Decimal, list[str]]:
+def _first_quarter_income(*rows: Transaction, authority: GovernedFactSource) -> tuple[Decimal, list[str]]:
     result = aggregate_renta_income_ledger(
-        TransactionCatalogue.from_transactions(rows),
+        TransactionCatalogue.from_transactions(rows, authority=authority),
         build_invoice_catalogue(()),
         bucket_id=BUCKET,
         period=renta_income_aggregation_period(YEAR, "1T"),
@@ -88,7 +88,7 @@ def _first_quarter_income(*rows: Transaction) -> tuple[Decimal, list[str]]:
     )
 
 
-def test_monthly_till_settlements_are_income_of_their_months() -> None:
+def test_monthly_till_settlements_are_income_of_their_months(operation: PinnedAuthorityOperation) -> None:
     rows = (
         _settlement("tpv-1", date(YEAR, 1, 28), "4850.00"),
         _settlement("tpv-2", date(YEAR, 2, 27), "4120.00"),
@@ -96,11 +96,15 @@ def test_monthly_till_settlements_are_income_of_their_months() -> None:
         _settlement("tpv-4", date(YEAR, 4, 28), "4680.00"),
     )
 
-    assert _first_quarter_income(*rows) == (Decimal("14300.00"), [])
+    assert _first_quarter_income(*rows, authority=operation) == (Decimal("14300.00"), [])
 
 
-def test_an_activity_receipt_with_no_invoice_and_no_till_category_stays_unplaced() -> None:
-    amount, issues = _first_quarter_income(_settlement("cobro", date(YEAR, 2, 10), "1000.00", till=False))
+def test_an_activity_receipt_with_no_invoice_and_no_till_category_stays_unplaced(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    amount, issues = _first_quarter_income(
+        _settlement("cobro", date(YEAR, 2, 10), "1000.00", till=False), authority=operation
+    )
 
     assert amount == Decimal("0.00")
     assert issues == ["imputation_unresolved"]

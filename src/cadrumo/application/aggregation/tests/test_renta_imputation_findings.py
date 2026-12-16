@@ -97,9 +97,9 @@ def resolve(
     year: int,
     filings: ImputationFilingHistory | None = None,
 ) -> CalculationSourceResolution:
-    transactions = TransactionCatalogue.from_transactions(rows)
+    transactions = TransactionCatalogue.from_transactions(rows, authority=operation)
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(transactions)
+    repository.save(transactions, operation=operation)
     resolver = LedgerRentaIncomeAggregationSourceResolver(
         activity_asset_history_repository=MemoryRepository(),
         transaction_repository=repository,
@@ -412,7 +412,9 @@ def test_a_part_paid_received_invoice_under_accrual_names_the_uncovered_rest(
     invoices = InMemoryInvoiceCatalogueRepository()
     invoices.save(build_invoice_catalogue((invoice,)))
     profile = renta_imputation_criterion_profile(operation, declared((LATER, DEVENGO)))
-    resolution = resolve_m100(ActivityAssetHistory(), rows=(row,), profile=profile, year=LATER, invoices=invoices)
+    resolution = resolve_m100(
+        ActivityAssetHistory(), rows=(row,), profile=profile, year=LATER, invoices=invoices, operation=operation
+    )
     assert any(
         item.reason == "unresolved_binding" and "accrues 100.00" in item.message for item in resolution.diagnostics
     )

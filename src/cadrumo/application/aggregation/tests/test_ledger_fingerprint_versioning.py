@@ -30,6 +30,8 @@ import pytest
 
 from ....core.hashing import sha256_hex
 from ....core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.iva.deduction_facts import IvaDeductionClassificationProvenance
 from ....domain.iva.prorrata import InputClassification
 from ....domain.iva.schema import EUMemberState, IvaExemptionArticle
@@ -117,21 +119,21 @@ def _purchase() -> Transaction:
     return _iva_transaction("versioning-probe", direction=TransactionDirection.OUTGOING, taxable_base=Decimal("200.00"))
 
 
-def _catalogue(*transactions: Transaction) -> TransactionCatalogue:
-    return TransactionCatalogue.from_transactions(transactions)
+def _catalogue(*transactions: Transaction, authority: GovernedFactSource) -> TransactionCatalogue:
+    return TransactionCatalogue.from_transactions(transactions, authority=authority)
 
 
-def _snapshot_of(transaction: Transaction) -> LedgerFilingSnapshot:
+def _snapshot_of(transaction: Transaction, *, authority: GovernedFactSource) -> LedgerFilingSnapshot:
     return compute_ledger_filing_snapshot(
         source_transaction_ids=[transaction.transaction_id],
-        catalogue=_catalogue(transaction),
+        catalogue=_catalogue(transaction, authority=authority),
         captured_at=_CAPTURED_AT,
     )
 
 
-def _sealed_under_v1(transaction: Transaction) -> LedgerFilingSnapshot:
+def _sealed_under_v1(transaction: Transaction, *, authority: GovernedFactSource) -> LedgerFilingSnapshot:
     """A snapshot as an older build wrote them: V1 hashes under a V1 stamp."""
-    live = _snapshot_of(transaction)
+    live = _snapshot_of(transaction, authority=authority)
     return live.model_copy(
         update={
             "fingerprint_field_set_version": 1,
@@ -257,11 +259,11 @@ def test_a_stated_exemption_article_is_drift_under_v8_and_quiet_under_every_olde
     assert row_fingerprint(stated, field_set_version=8) != row_fingerprint(purchase, field_set_version=8)
 
 
-def _evidence_row_of(transaction: Transaction) -> LedgerEvidenceRow:
+def _evidence_row_of(transaction: Transaction, *, authority: GovernedFactSource) -> LedgerEvidenceRow:
     evidence = compute_ledger_filing_evidence(
         source_transaction_ids=[transaction.transaction_id],
-        catalogue=_catalogue(transaction),
-        snapshot_fingerprint=_snapshot_of(transaction).snapshot_fingerprint,
+        catalogue=_catalogue(transaction, authority=authority),
+        snapshot_fingerprint=_snapshot_of(transaction, authority=authority).snapshot_fingerprint,
         captured_at=_CAPTURED_AT,
         legal_refs=_LEGAL_REFS,
         source_refs=_SOURCE_REFS,
@@ -269,7 +271,7 @@ def _evidence_row_of(transaction: Transaction) -> LedgerEvidenceRow:
     return evidence.rows[0]
 
 
-def test_an_iva_operation_date_change_alone_leaves_the_accrual_date_alone() -> None:
+def test_an_iva_operation_date_change_alone_leaves_the_accrual_date_alone(operation: PinnedAuthorityOperation) -> None:
     """The two dates are separate facts: moving the IVA devengo never rewrites the Renta one."""
     stated = _purchase().model_copy(update={"accrual_date": date(2026, 3, 30)})
     moved = stated.model_copy(update={"operation_date": date(2026, 4, 2)})
@@ -277,37 +279,47 @@ def test_an_iva_operation_date_change_alone_leaves_the_accrual_date_alone() -> N
     assert row_fingerprint(moved, field_set_version=6) != row_fingerprint(stated, field_set_version=6)
     assert row_fingerprint(moved) != row_fingerprint(stated)
 
-    before_row = _evidence_row_of(stated)
-    after_row = _evidence_row_of(moved)
+    before_row = _evidence_row_of(stated, authority=operation)
+    after_row = _evidence_row_of(moved, authority=operation)
     assert before_row.accrual_date == after_row.accrual_date == "2026-03-30"
     assert before_row.operation_date is None
     assert after_row.operation_date == "2026-04-02"
 
 
-def test_the_evidence_row_carries_the_stated_accrual_date_and_an_older_row_loads_without_it() -> None:
+def test_the_evidence_row_carries_the_stated_accrual_date_and_an_older_row_loads_without_it(
+    operation: PinnedAuthorityOperation,
+) -> None:
     purchase = _purchase()
     stated = purchase.model_copy(update={"accrual_date": date(2026, 3, 30)})
-    assert _evidence_row_of(purchase).accrual_date is None
-    assert _evidence_row_of(stated).accrual_date == "2026-03-30"
-    older = {key: value for key, value in _evidence_row_of(purchase).model_dump().items() if key != "accrual_date"}
+    assert _evidence_row_of(purchase, authority=operation).accrual_date is None
+    assert _evidence_row_of(stated, authority=operation).accrual_date == "2026-03-30"
+    older = {
+        key: value
+        for key, value in _evidence_row_of(purchase, authority=operation).model_dump().items()
+        if key != "accrual_date"
+    }
     assert LedgerEvidenceRow.model_validate(older).accrual_date is None
 
 
-def test_a_v6_snapshot_stays_quiet_on_an_accrual_date_and_a_current_one_drifts() -> None:
+def test_a_v6_snapshot_stays_quiet_on_an_accrual_date_and_a_current_one_drifts(
+    operation: PinnedAuthorityOperation,
+) -> None:
     before = _purchase()
     stated = before.model_copy(update={"accrual_date": date(2026, 3, 30)})
-    v6 = _sealed_under_v6(before)
+    v6 = _sealed_under_v6(before, authority=operation)
     assert v6.fingerprint_field_set_version == 6
-    narrower = evaluate_ledger_filing_staleness(v6, _catalogue(stated))
+    narrower = evaluate_ledger_filing_staleness(v6, _catalogue(stated, authority=operation))
     assert narrower.is_stale is False
     assert narrower.covers_current_fact_set is False
-    current = evaluate_ledger_filing_staleness(_snapshot_of(before), _catalogue(stated))
+    current = evaluate_ledger_filing_staleness(
+        _snapshot_of(before, authority=operation), _catalogue(stated, authority=operation)
+    )
     assert current.is_stale is True
     assert current.changed == (before.transaction_id,)
 
 
-def _sealed_under_v6(transaction: Transaction) -> LedgerFilingSnapshot:
-    live = _snapshot_of(transaction)
+def _sealed_under_v6(transaction: Transaction, *, authority: GovernedFactSource) -> LedgerFilingSnapshot:
+    live = _snapshot_of(transaction, authority=authority)
     return live.model_copy(
         update={
             "fingerprint_field_set_version": 6,
@@ -327,9 +339,9 @@ def test_a_stated_vehicle_use_is_drift_under_v6_and_quiet_under_every_older_fiel
     assert row_fingerprint(stated, field_set_version=6) != row_fingerprint(purchase, field_set_version=6)
 
 
-def _sealed_under_v5(transaction: Transaction) -> LedgerFilingSnapshot:
+def _sealed_under_v5(transaction: Transaction, *, authority: GovernedFactSource) -> LedgerFilingSnapshot:
     """A snapshot as the V5 build wrote it: V5 hashes under a V5 stamp."""
-    live = _snapshot_of(transaction)
+    live = _snapshot_of(transaction, authority=authority)
     return live.model_copy(
         update={
             "fingerprint_field_set_version": 5,
@@ -341,32 +353,42 @@ def _sealed_under_v5(transaction: Transaction) -> LedgerFilingSnapshot:
     )
 
 
-def test_a_v5_snapshot_stays_quiet_on_a_vehicle_use_and_on_an_untouched_row() -> None:
+def test_a_v5_snapshot_stays_quiet_on_a_vehicle_use_and_on_an_untouched_row(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Stored V5 anchors are compared under V5 forever: no false drift, no rehash."""
     before = _purchase()
     stated = before.model_copy(update={"iva_vehicle_use": IvaVehicleUse.SURVEILLANCE})
 
-    untouched = evaluate_ledger_filing_staleness(_sealed_under_v5(before), _catalogue(before))
+    untouched = evaluate_ledger_filing_staleness(
+        _sealed_under_v5(before, authority=operation), _catalogue(before, authority=operation)
+    )
     assert untouched.is_stale is False
     assert untouched.unchanged == (before.transaction_id,)
 
-    narrower = evaluate_ledger_filing_staleness(_sealed_under_v5(before), _catalogue(stated))
+    narrower = evaluate_ledger_filing_staleness(
+        _sealed_under_v5(before, authority=operation), _catalogue(stated, authority=operation)
+    )
     assert narrower.is_stale is False
     assert narrower.covers_current_fact_set is False
 
 
-def test_a_v5_snapshot_still_detects_drift_in_a_v5_fact() -> None:
+def test_a_v5_snapshot_still_detects_drift_in_a_v5_fact(operation: PinnedAuthorityOperation) -> None:
     before = _purchase()
     after = before.model_copy(update={"operation_date": date(2026, 3, 30)})
-    verdict = evaluate_ledger_filing_staleness(_sealed_under_v5(before), _catalogue(after))
+    verdict = evaluate_ledger_filing_staleness(
+        _sealed_under_v5(before, authority=operation), _catalogue(after, authority=operation)
+    )
     assert verdict.is_stale is True
     assert verdict.changed == (before.transaction_id,)
 
 
-def test_a_current_snapshot_drifts_when_the_stated_vehicle_use_changes() -> None:
+def test_a_current_snapshot_drifts_when_the_stated_vehicle_use_changes(operation: PinnedAuthorityOperation) -> None:
     before = _purchase()
     stated = before.model_copy(update={"iva_vehicle_use": IvaVehicleUse.SURVEILLANCE})
-    verdict = evaluate_ledger_filing_staleness(_snapshot_of(before), _catalogue(stated))
+    verdict = evaluate_ledger_filing_staleness(
+        _snapshot_of(before, authority=operation), _catalogue(stated, authority=operation)
+    )
     assert verdict.is_stale is True
     assert verdict.changed == (before.transaction_id,)
     assert verdict.covers_current_fact_set is True
@@ -376,7 +398,7 @@ def _with_admission_facts(transaction: Transaction) -> Transaction:
     return transaction.model_copy(
         update={
             "investment_asset_id": "bien-inversion-0001",
-            "counterparty_identification_state": EUMemberState.from_registry("FR"),
+            "counterparty_identification_state": EUMemberState.from_registry("fr"),
         },
     )
 
@@ -410,14 +432,14 @@ def test_the_v3_canonical_string_renders_each_admission_fact_by_its_value() -> N
     transaction = _with_admission_facts(_purchase())
     v2_canonical = "|".join(f"{label}={_rendered(transaction, path)}" for label, path in FINGERPRINT_FIELDS_V2)
     expected = sha256_hex(
-        f"{v2_canonical}|investment_asset_id=bien-inversion-0001|counterparty_identification_state=FR".encode(),
+        f"{v2_canonical}|investment_asset_id=bien-inversion-0001|counterparty_identification_state=fr".encode(),
     )
     assert row_fingerprint(transaction, field_set_version=3) == expected
 
 
-def _sealed_under_v2(transaction: Transaction) -> LedgerFilingSnapshot:
+def _sealed_under_v2(transaction: Transaction, *, authority: GovernedFactSource) -> LedgerFilingSnapshot:
     """A snapshot as the previous build wrote them: V2 hashes under a V2 stamp."""
-    live = _snapshot_of(transaction)
+    live = _snapshot_of(transaction, authority=authority)
     return live.model_copy(
         update={
             "fingerprint_field_set_version": 2,
@@ -433,32 +455,40 @@ def _sealed_under_v2(transaction: Transaction) -> LedgerFilingSnapshot:
     "update",
     [
         {"investment_asset_id": "bien-inversion-0001"},
-        {"counterparty_identification_state": EUMemberState.from_registry("FR")},
+        {"counterparty_identification_state": EUMemberState.from_registry("fr")},
     ],
     ids=["investment_asset_id", "counterparty_identification_state"],
 )
-def test_a_v2_snapshot_stays_quiet_on_a_v3_fact_and_says_it_is_narrower(update: dict[str, object]) -> None:
+def test_a_v2_snapshot_stays_quiet_on_a_v3_fact_and_says_it_is_narrower(
+    update: dict[str, object], operation: PinnedAuthorityOperation
+) -> None:
     """Stored V2 anchors are compared under V2 forever: no false drift, no rehash."""
     before = _purchase()
     after = before.model_copy(update=update)
 
-    historical = evaluate_ledger_filing_staleness(_sealed_under_v2(before), _catalogue(after))
+    historical = evaluate_ledger_filing_staleness(
+        _sealed_under_v2(before, authority=operation), _catalogue(after, authority=operation)
+    )
     assert historical.is_stale is False
     assert historical.unchanged == (before.transaction_id,)
     assert historical.covers_current_fact_set is False
 
-    current = evaluate_ledger_filing_staleness(_snapshot_of(before), _catalogue(after))
+    current = evaluate_ledger_filing_staleness(
+        _snapshot_of(before, authority=operation), _catalogue(after, authority=operation)
+    )
     assert current.is_stale is True
     assert current.changed == (before.transaction_id,)
     assert current.covers_current_fact_set is True
 
 
-def test_a_v2_snapshot_still_detects_drift_in_a_v2_fact() -> None:
+def test_a_v2_snapshot_still_detects_drift_in_a_v2_fact(operation: PinnedAuthorityOperation) -> None:
     before = _purchase()
     after = before.model_copy(
         update={"input_classification": InputClassification.from_registry("exclusively_non_deductible")},
     )
-    verdict = evaluate_ledger_filing_staleness(_sealed_under_v2(before), _catalogue(after))
+    verdict = evaluate_ledger_filing_staleness(
+        _sealed_under_v2(before, authority=operation), _catalogue(after, authority=operation)
+    )
     assert verdict.is_stale is True
     assert verdict.changed == (before.transaction_id,)
     assert verdict.covers_current_fact_set is False
@@ -472,14 +502,16 @@ def test_a_version_this_build_does_not_know_is_refused_not_approximated() -> Non
         row_fingerprint(_purchase(), field_set_version=13)
 
 
-def test_a_stored_snapshot_stamped_with_an_unknown_version_is_refused_at_comparison() -> None:
+def test_a_stored_snapshot_stamped_with_an_unknown_version_is_refused_at_comparison(
+    operation: PinnedAuthorityOperation,
+) -> None:
     purchase = _purchase()
-    unknown = _snapshot_of(purchase).model_copy(update={"fingerprint_field_set_version": 13})
+    unknown = _snapshot_of(purchase, authority=operation).model_copy(update={"fingerprint_field_set_version": 13})
     with pytest.raises(ModeloValidationError, match=r"known versions are \[1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12\]"):
-        evaluate_ledger_filing_staleness(unknown, _catalogue(purchase))
+        evaluate_ledger_filing_staleness(unknown, _catalogue(purchase, authority=operation))
 
 
-def test_a_reclassified_deduction_is_drift_under_v2_and_invisible_under_v1() -> None:
+def test_a_reclassified_deduction_is_drift_under_v2_and_invisible_under_v1(operation: PinnedAuthorityOperation) -> None:
     """The closed gap, and the deliberate preservation of the old answer.
 
     ``input_classification`` decides what a row deducts and carries no
@@ -493,22 +525,24 @@ def test_a_reclassified_deduction_is_drift_under_v2_and_invisible_under_v1() -> 
     after = before.model_copy(
         update={"input_classification": InputClassification.from_registry("exclusively_non_deductible")}
     )
-    live = _catalogue(after)
+    live = _catalogue(after, authority=operation)
 
-    current = evaluate_ledger_filing_staleness(_snapshot_of(before), live)
+    current = evaluate_ledger_filing_staleness(_snapshot_of(before, authority=operation), live)
     assert current.is_stale is True
     assert current.changed == (before.transaction_id,)
     assert current.covers_current_fact_set is True
 
-    historical = evaluate_ledger_filing_staleness(_sealed_under_v1(before), live)
+    historical = evaluate_ledger_filing_staleness(_sealed_under_v1(before, authority=operation), live)
     assert historical.is_stale is False
     assert historical.covers_current_fact_set is False
 
 
-def test_an_untouched_ledger_does_not_restate_a_v1_snapshot() -> None:
+def test_an_untouched_ledger_does_not_restate_a_v1_snapshot(operation: PinnedAuthorityOperation) -> None:
     """The mass-false-alarm case: versioning exists to make this stay quiet."""
     purchase = _purchase()
-    verdict = evaluate_ledger_filing_staleness(_sealed_under_v1(purchase), _catalogue(purchase))
+    verdict = evaluate_ledger_filing_staleness(
+        _sealed_under_v1(purchase, authority=operation), _catalogue(purchase, authority=operation)
+    )
     assert verdict.is_stale is False
     assert verdict.changed == ()
     assert verdict.removed == ()
@@ -516,7 +550,9 @@ def test_an_untouched_ledger_does_not_restate_a_v1_snapshot() -> None:
     assert verdict.covers_current_fact_set is False
 
 
-def test_a_surcharge_cannot_drift_alone_so_v1_blindness_to_it_was_unreachable() -> None:
+def test_a_surcharge_cannot_drift_alone_so_v1_blindness_to_it_was_unreachable(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Precision about which half of the gap was real.
 
     A recargo-only difference does hash identically under V1, but the catalogue
@@ -529,16 +565,16 @@ def test_a_surcharge_cannot_drift_alone_so_v1_blindness_to_it_was_unreachable() 
     assert row_fingerprint(before, field_set_version=1) != row_fingerprint(carved, field_set_version=1)
 
     with pytest.raises(ValueError, match=re.escape(GROSS_DOES_NOT_RECONSTITUTE_LOCALE_KEY)):
-        _catalogue(before.model_copy(update={"recargo_amount": Decimal("10.40")}))
+        _catalogue(before.model_copy(update={"recargo_amount": Decimal("10.40")}), authority=operation)
 
 
-def test_a_new_capture_stamps_the_current_version_on_snapshot_and_evidence() -> None:
+def test_a_new_capture_stamps_the_current_version_on_snapshot_and_evidence(operation: PinnedAuthorityOperation) -> None:
     """Evidence and snapshot must agree, or the bundle explains the wrong facts."""
     purchase = _purchase()
-    snapshot = _snapshot_of(purchase)
+    snapshot = _snapshot_of(purchase, authority=operation)
     evidence = compute_ledger_filing_evidence(
         source_transaction_ids=[purchase.transaction_id],
-        catalogue=_catalogue(purchase),
+        catalogue=_catalogue(purchase, authority=operation),
         snapshot_fingerprint=snapshot.snapshot_fingerprint,
         captured_at=_CAPTURED_AT,
         legal_refs=_LEGAL_REFS,
@@ -548,14 +584,14 @@ def test_a_new_capture_stamps_the_current_version_on_snapshot_and_evidence() -> 
     assert evidence.fingerprint_field_set_version == CURRENT_FINGERPRINT_FIELD_SET_VERSION
 
 
-def test_the_widened_facts_reach_the_exported_evidence_row() -> None:
+def test_the_widened_facts_reach_the_exported_evidence_row(operation: PinnedAuthorityOperation) -> None:
     """The record mirrors the fingerprint, so widening one widens both."""
     declared = _purchase().model_copy(
         update={"input_classification": InputClassification.from_registry("exclusively_non_deductible")},
     )
     evidence = compute_ledger_filing_evidence(
         source_transaction_ids=[declared.transaction_id],
-        catalogue=_catalogue(declared),
+        catalogue=_catalogue(declared, authority=operation),
         snapshot_fingerprint="f" * 64,
         captured_at=_CAPTURED_AT,
         legal_refs=_LEGAL_REFS,
@@ -566,11 +602,11 @@ def test_the_widened_facts_reach_the_exported_evidence_row() -> None:
     )
 
 
-def test_the_v3_admission_facts_reach_the_exported_evidence_row() -> None:
+def test_the_v3_admission_facts_reach_the_exported_evidence_row(operation: PinnedAuthorityOperation) -> None:
     declared = _with_admission_facts(_purchase())
     evidence = compute_ledger_filing_evidence(
         source_transaction_ids=[declared.transaction_id],
-        catalogue=_catalogue(declared),
+        catalogue=_catalogue(declared, authority=operation),
         snapshot_fingerprint="f" * 64,
         captured_at=_CAPTURED_AT,
         legal_refs=_LEGAL_REFS,
@@ -578,12 +614,14 @@ def test_the_v3_admission_facts_reach_the_exported_evidence_row() -> None:
     )
     (row,) = evidence.rows
     assert row.investment_asset_id == "bien-inversion-0001"
-    assert row.counterparty_identification_state == "FR"
+    assert row.counterparty_identification_state == "fr"
     assert row.fingerprint == row_fingerprint(declared, field_set_version=CURRENT_FINGERPRINT_FIELD_SET_VERSION)
 
 
 @pytest.mark.parametrize("version", [1, 2])
-def test_a_bundle_stored_before_v3_hydrates_unchanged_and_compares_under_its_own_version(version: int) -> None:
+def test_a_bundle_stored_before_v3_hydrates_unchanged_and_compares_under_its_own_version(
+    version: int, operation: PinnedAuthorityOperation
+) -> None:
     """A persisted pre-V3 bundle carries no V3 keys; it must load and keep its answer."""
     purchase = _purchase()
     fingerprint = row_fingerprint(purchase, field_set_version=version)
@@ -628,7 +666,9 @@ def test_a_bundle_stored_before_v3_hydrates_unchanged_and_compares_under_its_own
             },
         ),
     )
-    verdict = evaluate_ledger_filing_staleness(stored_snapshot, _catalogue(_with_admission_facts(purchase)))
+    verdict = evaluate_ledger_filing_staleness(
+        stored_snapshot, _catalogue(_with_admission_facts(purchase), authority=operation)
+    )
     assert verdict.is_stale is False
     assert verdict.unchanged == (purchase.transaction_id,)
     assert verdict.covers_current_fact_set is False

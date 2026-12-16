@@ -18,7 +18,7 @@ from .....application.ledger.own_account_operation import (
     apply_own_account_request,
 )
 from .....core.errors.hierarchy import RecordedRegisteredError
-from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.transactions.own_accounts import OwnAccountRegister
 from ...account import AccountSessionExpiredError
 
@@ -44,7 +44,7 @@ class _MemoryRegister:
 class MemoryOwnAccountDoor:
     """Apply requests through the application's own action logic; refuse removal as the worker does."""
 
-    def __init__(self, *, authority: GovernedFactSource) -> None:
+    def __init__(self, *, authority: PinnedAuthorityOperation) -> None:
         """Start with an empty register and no recorded requests, applied under ``authority``."""
         self._authority = authority
         self.repository = _MemoryRegister()

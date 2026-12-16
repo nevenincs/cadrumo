@@ -14,6 +14,7 @@ from cadrumo.core.iva_deduction_fact import IvaDeductionFactKind
 from cadrumo.domain.transactions.enums import TransactionDirection
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 
 BUCKET_ID = "24242424-2424-4424-8424-242424242424"
 
@@ -33,6 +34,7 @@ def create_parent(
     amount: Decimal = Decimal("100.00"),
     direction: TransactionDirection = TransactionDirection.OUTGOING,
     deduction_fact_kind: IvaDeductionFactKind | None = None,
+    operation: PinnedAuthorityOperation,
 ):
     command = ManualLedgerTransactionCommand(
         bucket_id=BUCKET_ID,
@@ -51,7 +53,5 @@ def create_parent(
         bucket_event_repository=event_repository,
     ) as ports:
         return create_manual_transaction(
-            command,
-            ports=ports,
-            occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            command, ports=ports, occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC), operation=operation
         )

@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Final
 
 from ...core.identity.transaction_ids import PERIOD_ISSUE_ANCHOR
 from ...core.period import Period
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.dates import transaction_filing_date
 from ...domain.transactions.enums import TransactionLifecycleState
 from .preflight import LedgerPreflightIssueReason, preflight_ledger_tax_readiness
@@ -39,7 +40,9 @@ class _HeldInvoices:
         return self.catalogue
 
 
-def tallied_readiness_periods(ports: LedgerActionPorts) -> tuple[Period, ...] | None:
+def tallied_readiness_periods(
+    ports: LedgerActionPorts, *, operation: PinnedAuthorityOperation
+) -> tuple[Period, ...] | None:
     """Return the annual periods whose kept outcomes answer the whole ledger, from the plain tally alone.
 
     They are the years the store's tally files active movements in. ``None``
@@ -48,7 +51,7 @@ def tallied_readiness_periods(ports: LedgerActionPorts) -> tuple[Period, ...] | 
     tally = ports.state_tally_reader
     if tally is None:
         return None
-    years = tally.tallied_filing_years(TransactionLifecycleState.ACTIVE)
+    years = tally.tallied_filing_years(TransactionLifecycleState.ACTIVE, operation=operation)
     if years is None:
         return None
     return tuple(Period.from_year_and_code(year, _ANNUAL_CODE) for year in years)
@@ -64,7 +67,7 @@ def kept_movements_to_fix(*, bucket_id: str, ports: LedgerActionPorts) -> int | 
     counts through :func:`ledger_movements_to_fix`.
     """
     store = ports.readiness_store
-    periods = tallied_readiness_periods(ports)
+    periods = tallied_readiness_periods(ports, operation=ports.operation)
     if store is None or periods is None:
         return None
     state = readiness_state(store, bucket_id=bucket_id, operation=ports.operation)

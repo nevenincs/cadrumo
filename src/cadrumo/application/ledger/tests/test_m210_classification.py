@@ -25,6 +25,7 @@ import pytest
 
 from ....core.irnr import M210PayerMode
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.errors import TransactionValidationError
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -74,11 +75,13 @@ def _transaction(*, provider_id: str, direction: TransactionDirection) -> Transa
 
 
 @contextmanager
-def _stored(*transactions: Transaction) -> Generator[TransactionCatalogueRepositoryProtocol]:
+def _stored(
+    *transactions: Transaction, authority: GovernedFactSource
+) -> Generator[TransactionCatalogueRepositoryProtocol]:
     """Build a deterministic catalogue through the application read protocol."""
     yield CatalogueTransactionRepository(
         bucket_id=_BUCKET,
-        catalogue=TransactionCatalogue.from_transactions(transactions),
+        catalogue=TransactionCatalogue.from_transactions(transactions, authority=authority),
     )
 
 
@@ -124,8 +127,10 @@ def _complete(**overrides: object) -> _Answers:
 
 def test_supplying_no_answer_at_all_asks_for_nothing(operation: PinnedAuthorityOperation) -> None:
     """An operator not classifying under M210 must not be made to."""
-    with _stored(_transaction(provider_id="a", direction=TransactionDirection.INCOMING)) as repository:
-        transaction_id = next(iter(repository.load().transactions))
+    with _stored(
+        _transaction(provider_id="a", direction=TransactionDirection.INCOMING), authority=operation
+    ) as repository:
+        transaction_id = next(iter(repository.load(operation=operation).transactions))
         result = resolve_m210_income_classification(
             bucket_id=_BUCKET, transaction_id=transaction_id, transaction_repository=repository, authority=operation
         )
@@ -135,8 +140,10 @@ def test_supplying_no_answer_at_all_asks_for_nothing(operation: PinnedAuthorityO
 
 def test_a_complete_declaration_on_an_incoming_row_is_built(operation: PinnedAuthorityOperation) -> None:
     """The supported path, so every refusal below is not vacuous."""
-    with _stored(_transaction(provider_id="a", direction=TransactionDirection.INCOMING)) as repository:
-        transaction_id = next(iter(repository.load().transactions))
+    with _stored(
+        _transaction(provider_id="a", direction=TransactionDirection.INCOMING), authority=operation
+    ) as repository:
+        transaction_id = next(iter(repository.load(operation=operation).transactions))
         result = resolve_m210_income_classification(
             bucket_id=_BUCKET,
             transaction_id=transaction_id,
@@ -163,8 +170,10 @@ def test_omitting_any_single_answer_refuses(omitted: str, operation: PinnedAutho
     # takes overrides, so this states the same case without reaching past the
     # declared shape.
     answers = _complete(**{omitted: None})
-    with _stored(_transaction(provider_id="a", direction=TransactionDirection.INCOMING)) as repository:
-        transaction_id = next(iter(repository.load().transactions))
+    with _stored(
+        _transaction(provider_id="a", direction=TransactionDirection.INCOMING), authority=operation
+    ) as repository:
+        transaction_id = next(iter(repository.load(operation=operation).transactions))
         with pytest.raises(TransactionValidationError) as excinfo:
             resolve_m210_income_classification(
                 bucket_id=_BUCKET,
@@ -183,8 +192,10 @@ def test_an_outgoing_row_cannot_carry_the_declaration(operation: PinnedAuthority
     Refused even though every answer is present, because completeness is not
     what makes a row eligible.
     """
-    with _stored(_transaction(provider_id="a", direction=TransactionDirection.OUTGOING)) as repository:
-        transaction_id = next(iter(repository.load().transactions))
+    with _stored(
+        _transaction(provider_id="a", direction=TransactionDirection.OUTGOING), authority=operation
+    ) as repository:
+        transaction_id = next(iter(repository.load(operation=operation).transactions))
         with pytest.raises(TransactionValidationError) as excinfo:
             resolve_m210_income_classification(
                 bucket_id=_BUCKET,
@@ -202,7 +213,9 @@ def test_an_outgoing_row_cannot_carry_the_declaration(operation: PinnedAuthority
 def test_an_absent_transaction_is_refused_and_named_as_absent(operation: PinnedAuthorityOperation) -> None:
     """A missing row is distinguishable from a wrongly-directed one."""
     with (
-        _stored(_transaction(provider_id="a", direction=TransactionDirection.INCOMING)) as repository,
+        _stored(
+            _transaction(provider_id="a", direction=TransactionDirection.INCOMING), authority=operation
+        ) as repository,
         pytest.raises(TransactionValidationError) as excinfo,
     ):
         resolve_m210_income_classification(
@@ -225,8 +238,10 @@ def test_the_direction_rule_is_checked_only_after_completeness(operation: Pinned
     """
     answers = _complete()
     answers["applicable_rate"] = None
-    with _stored(_transaction(provider_id="a", direction=TransactionDirection.OUTGOING)) as repository:
-        transaction_id = next(iter(repository.load().transactions))
+    with _stored(
+        _transaction(provider_id="a", direction=TransactionDirection.OUTGOING), authority=operation
+    ) as repository:
+        transaction_id = next(iter(repository.load(operation=operation).transactions))
         with pytest.raises(TransactionValidationError) as excinfo:
             resolve_m210_income_classification(
                 bucket_id=_BUCKET,

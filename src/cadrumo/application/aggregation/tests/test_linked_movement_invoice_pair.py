@@ -18,7 +18,7 @@ from ....core.errors.record_fault import internal_record_fault_context
 from ....core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.calculations.registry.ledger_iva_bindings import IvaLedgerObservation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices.models import Invoice
@@ -89,8 +89,10 @@ def _received(number: str, year: int, *, base: str, cuota: str, paid_by: tuple[T
     )
 
 
-def _side(year: int, invoices: tuple[Invoice, ...], movements: tuple[Transaction, ...]) -> PeriodInvoiceIvaSide:
-    window = TransactionCatalogue.from_transactions(movements)
+def _side(
+    year: int, invoices: tuple[Invoice, ...], movements: tuple[Transaction, ...], *, authority: GovernedFactSource
+) -> PeriodInvoiceIvaSide:
+    window = TransactionCatalogue.from_transactions(movements, authority=authority)
     return period_invoice_iva_side(
         invoices,
         bucket_id=BUCKET_ID,
@@ -102,11 +104,13 @@ def _side(year: int, invoices: tuple[Invoice, ...], movements: tuple[Transaction
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_a_linked_pair_with_equal_figures_is_one_purchase_observed_once(year: int) -> None:
+def test_a_linked_pair_with_equal_figures_is_one_purchase_observed_once(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
     movement = _purchase("pair-equal", year, base="82.64", cuota="17.35")
     invoice = _received("R-EQ", year, base="82.64", cuota="17.35", paid_by=(movement,))
 
-    side = _side(year, (invoice,), (movement,))
+    side = _side(year, (invoice,), (movement,), authority=operation)
 
     assert tuple(side.unpaid_window.values()) == ()
     (observation,) = side.source.observations
@@ -118,11 +122,11 @@ def test_a_linked_pair_with_equal_figures_is_one_purchase_observed_once(year: in
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_a_linked_pair_one_cent_apart_is_refused_by_name(year: int) -> None:
+def test_a_linked_pair_one_cent_apart_is_refused_by_name(year: int, operation: PinnedAuthorityOperation) -> None:
     movement = _purchase("pair-cent", year, base="11.12", cuota="2.33")
     invoice = _received("R-CENT", year, base="11.12", cuota="2.34", paid_by=(movement,))
 
-    side = _side(year, (invoice,), (movement,))
+    side = _side(year, (invoice,), (movement,), authority=operation)
 
     assert side.contradicted == (invoice,)
     with pytest.raises(AggregationValidationError) as refusal:
@@ -131,11 +135,11 @@ def test_a_linked_pair_one_cent_apart_is_refused_by_name(year: int) -> None:
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_an_unlinked_movement_and_invoice_are_a_double_count(year: int) -> None:
+def test_an_unlinked_movement_and_invoice_are_a_double_count(year: int, operation: PinnedAuthorityOperation) -> None:
     movement = _purchase("pair-unlinked", year, base="82.64", cuota="17.35")
     invoice = _received("R-UN", year, base="82.64", cuota="17.35")
 
-    findings = _side(year, (invoice,), (movement,)).source.findings
+    findings = _side(year, (invoice,), (movement,), authority=operation).source.findings
 
     assert (
         InvoiceIvaFinding(
@@ -148,7 +152,9 @@ def test_an_unlinked_movement_and_invoice_are_a_double_count(year: int) -> None:
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_a_linked_classification_the_invoice_refutes_leaves_its_deduction_unresolved(year: int) -> None:
+def test_a_linked_classification_the_invoice_refutes_leaves_its_deduction_unresolved(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
     """An intra-community classification cannot ground a domestic purchase (fact 0085), so the invoice is reported."""
     movement = _purchase(
         "pair-intra",
@@ -159,7 +165,7 @@ def test_a_linked_classification_the_invoice_refutes_leaves_its_deduction_unreso
     )
     invoice = _received("R-IN", year, base="82.64", cuota="17.35", paid_by=(movement,))
 
-    side = _side(year, (invoice,), (movement,))
+    side = _side(year, (invoice,), (movement,), authority=operation)
 
     assert side.source.observations == ()
     assert side.source.findings == (
@@ -167,11 +173,11 @@ def test_a_linked_classification_the_invoice_refutes_leaves_its_deduction_unreso
     )
 
 
-def test_a_refused_observation_names_its_fields_and_rule_without_values() -> None:
+def test_a_refused_observation_names_its_fields_and_rule_without_values(operation: PinnedAuthorityOperation) -> None:
     year = filing_year_envelope().horizon
     movement = _purchase("pair-fault", year, base="82.64", cuota="17.35")
     invoice = _received("R-FAULT", year, base="82.64", cuota="17.35", paid_by=(movement,))
-    (built,) = _side(year, (invoice,), (movement,)).source.observations
+    (built,) = _side(year, (invoice,), (movement,), authority=operation).source.observations
     with pytest.raises(ValidationError) as failure:
         IvaLedgerObservation.model_validate(
             {**dict(built), **_classified("intra_eu_current", "intra_eu_self_assessment")}

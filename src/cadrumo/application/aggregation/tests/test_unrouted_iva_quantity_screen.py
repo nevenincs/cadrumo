@@ -31,7 +31,7 @@ from cadrumo.domain.iva.schema import IvaCashAccountingTreatment, IvaCategory, I
 
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ....domain.calculations.registry.ledger_iva_bindings import (
     IvaLedgerObservation,
     unrouted_ledger_iva_quantities,
@@ -173,10 +173,10 @@ def _sale(
     )
 
 
-def _observations(*transactions: Transaction) -> tuple[IvaLedgerObservation, ...]:
+def _observations(*transactions: Transaction, authority: GovernedFactSource) -> tuple[IvaLedgerObservation, ...]:
     """Project real transactions through the production IVA aggregation."""
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions(transactions),
+        TransactionCatalogue.from_transactions(transactions, authority=authority),
         period=_Q1_2025,
     )
     assert result.observations, "the projection emitted no declarable observation to screen"
@@ -229,7 +229,7 @@ def _revision_without_import_base(revision: ModeloRevision) -> ModeloRevision:
 
 def test_the_committed_revision_draws_every_quantity_its_rows_carry(operation: PinnedAuthorityOperation) -> None:
     """The real Modelo 303 revision routes base, cuota and recargo -- no advisory."""
-    rows = _observations(_sale("s-1", base="1000.00", iva="210.00", recargo="52.00"))
+    rows = _observations(_sale("s-1", base="1000.00", iva="210.00", recargo="52.00"), authority=operation)
 
     assert unrouted_ledger_iva_quantities(_revision("303"), rows, authority=operation) == ()
 
@@ -243,8 +243,7 @@ def test_a_revision_drawing_no_base_surfaces_the_whole_base(operation: PinnedAut
     """
     revision = _revision_without_fact(_revision("303"), "base_amount_sum")
     rows = _observations(
-        _sale("s-1", base="1000.00", iva="210.00"),
-        _sale("s-2", base="2000.00", iva="420.00"),
+        _sale("s-1", base="1000.00", iva="210.00"), _sale("s-2", base="2000.00", iva="420.00"), authority=operation
     )
 
     unrouted = unrouted_ledger_iva_quantities(revision, rows, authority=operation)
@@ -263,7 +262,7 @@ def test_the_row_screen_stays_silent_on_the_same_defect(operation: PinnedAuthori
     quantity screen the undrawn base imponible has a clean screen on both sides.
     """
     revision = _revision_without_fact(_revision("303"), "base_amount_sum")
-    rows = _observations(_sale("s-1", base="1000.00", iva="210.00"))
+    rows = _observations(_sale("s-1", base="1000.00", iva="210.00"), authority=operation)
 
     assert unsupported_ledger_iva_observations(revision, rows, authority=operation) == ()
     assert unrouted_ledger_iva_quantities(revision, rows, authority=operation) != ()
@@ -277,7 +276,7 @@ def test_a_quantity_the_rows_do_not_carry_raises_nothing(operation: PinnedAuthor
     sells to no recargo-regime retailer.
     """
     revision = _revision_without_fact(_revision("303"), "recargo_amount_sum")
-    rows = _observations(_sale("s-1", base="1000.00", iva="210.00"))
+    rows = _observations(_sale("s-1", base="1000.00", iva="210.00"), authority=operation)
 
     assert unrouted_ledger_iva_quantities(revision, rows, authority=operation) == ()
 
@@ -302,7 +301,7 @@ def test_no_iva_fact_is_excluded_as_an_alternative_measure(
     every one of them must report.
     """
     revision = _revision_without_fact(_revision("303"), fact)
-    rows = _observations(_sale("s-1", base="1000.00", iva="210.00", recargo="52.00"))
+    rows = _observations(_sale("s-1", base="1000.00", iva="210.00", recargo="52.00"), authority=operation)
 
     unrouted = unrouted_ledger_iva_quantities(revision, rows, authority=operation)
 
@@ -319,7 +318,7 @@ def test_the_screen_reads_the_revision_it_is_given(operation: PinnedAuthorityOpe
     """
     committed = _revision("303")
     stripped = _revision_without_fact(committed, "base_amount_sum")
-    rows = _observations(_sale("s-1", base="1000.00", iva="210.00"))
+    rows = _observations(_sale("s-1", base="1000.00", iva="210.00"), authority=operation)
 
     assert unrouted_ledger_iva_quantities(committed, rows, authority=operation) == ()
     assert unrouted_ledger_iva_quantities(stripped, rows, authority=operation) != ()
@@ -435,7 +434,7 @@ def test_a_partitioned_fact_is_screened_per_row_not_per_revision(operation: Pinn
     fact, never per fact alone.
     """
     revision = _revision_without_import_base(_revision("303"))
-    rows = _observations(_third_country_import())
+    rows = _observations(_third_country_import(), authority=operation)
 
     unrouted = unrouted_ledger_iva_quantities(revision, rows, authority=operation)
 
@@ -457,7 +456,7 @@ def test_the_row_screen_is_silent_on_the_partitioned_gap(operation: PinnedAuthor
     imponible reaches no binding.
     """
     revision = _revision_without_import_base(_revision("303"))
-    rows = _observations(_third_country_import())
+    rows = _observations(_third_country_import(), authority=operation)
 
     assert unsupported_ledger_iva_observations(revision, rows, authority=operation) == ()
     assert unrouted_ledger_iva_quantities(revision, rows, authority=operation) != ()
@@ -471,7 +470,7 @@ def test_an_ordinary_domestic_row_stays_silent_on_the_committed_revision(operati
     operators to ignore the advisory. A domestic sale and a domestic purchase
     are both fully covered on the committed revision and must stay silent.
     """
-    sale = _observations(_sale("dom-sale", base="1000.00", iva="210.00"))
+    sale = _observations(_sale("dom-sale", base="1000.00", iva="210.00"), authority=operation)
     assert unrouted_ledger_iva_quantities(_revision("303"), sale, authority=operation) == ()
 
 

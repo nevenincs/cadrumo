@@ -156,7 +156,7 @@ def test_a_recargo_over_one_rate_is_declared_as_recorded(operation: GovernedFact
 
 def test_the_unresolved_split_blocks_the_period_with_a_door_to_the_invoice(operation: GovernedFactSource) -> None:
     invoice = _mixed(recargo="60.00", authority=operation)
-    window = TransactionCatalogue.from_transactions(())
+    window = TransactionCatalogue.from_transactions((), authority=operation)
 
     with bundled_indexed_authority().operation() as operation:
         side = period_invoice_iva_side(

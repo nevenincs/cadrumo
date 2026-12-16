@@ -125,7 +125,7 @@ def test_an_invoice_less_cuota_derived_from_its_category_is_named_on_the_row_and
     event_repo = BucketEventHistoryRepository(objects=secure_objects)
     wu_repo = WorkUnitCatalogueRepository(objects=secure_objects)
     charge = _business_charge()
-    tx_repo.save(TransactionCatalogue.from_transactions((charge,)))
+    tx_repo.save(TransactionCatalogue.from_transactions((charge,), authority=operation), operation=operation)
 
     with ledger_ports_for_test(
         bucket_id=_BUCKET_ID, objects=secure_objects, transaction_repository=tx_repo, bucket_event_repository=event_repo
@@ -156,13 +156,13 @@ def test_an_invoice_less_cuota_derived_from_its_category_is_named_on_the_row_and
             ledger_movements_to_fix(
                 bucket_id=_BUCKET_ID,
                 ports=ports,
-                catalogue=tx_repo.load(),
+                catalogue=tx_repo.load(operation=operation),
                 invoices=ports.invoice_repository.load(),
             )
             == 1
         )
 
-    stored = tx_repo.load().get(charge.transaction_id)
+    stored = tx_repo.load(operation=operation).get(charge.transaction_id)
     assert stored is not None
     # The derivation states the figures the window shows: base 50,00, tipo 21 %, cuota 10,50.
     assert (stored.taxable_base, stored.iva_amount) == (Decimal("50.00"), Decimal("10.50"))

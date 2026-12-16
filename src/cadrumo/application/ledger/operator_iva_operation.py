@@ -97,7 +97,7 @@ class LedgerOperatorIvaExecutor:
                 def prepare() -> tuple[str, Transaction, IvaCategory]:
                     with validating_governed_facts(context.authority_operation):
                         transaction_id, catalogue = open_stored_transaction(
-                            payload.transaction_id, ports.transaction_repository
+                            payload.transaction_id, ports.transaction_repository, operation=context.authority_operation
                         )
                         baseline = catalogue.transactions[transaction_id]
                         category = require_iva_category(
@@ -150,7 +150,10 @@ class LedgerOperatorIvaExecutor:
                     iva_amount=format(derivation.iva_amount, "f") if derivation.iva_amount is not None else None,
                     note=derivation.note,
                     classification=classification_result_from_action(
-                        payload.profile_id, derivation.result, language=payload.output_language
+                        payload.profile_id,
+                        derivation.result,
+                        language=payload.output_language,
+                        authority=context.authority_operation,
                     )
                     if derivation.result is not None
                     else None,

@@ -87,9 +87,9 @@ def _resolve(
     period: str = "0A",
     filings: ImputationFilingHistory | None = None,
 ) -> CalculationSourceResolution:
-    transactions = TransactionCatalogue.from_transactions(rows)
+    transactions = TransactionCatalogue.from_transactions(rows, authority=operation)
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(transactions)
+    repository.save(transactions, operation=operation)
     resolver = LedgerRentaIncomeAggregationSourceResolver(
         activity_asset_history_repository=MemoryRepository(),
         transaction_repository=repository,
@@ -276,7 +276,9 @@ def _expense_by_year(
     history = ActivityAssetHistory()
     return {
         year: sum(
-            resolve_m100(history, rows=(row,), profile=profile, year=year, invoices=repository).binding_values.values(),
+            resolve_m100(
+                history, rows=(row,), profile=profile, year=year, invoices=repository, operation=operation
+            ).binding_values.values(),
             ZERO,
         )
         for year in _YEARS
@@ -306,7 +308,9 @@ def test_an_unpaid_received_invoice_of_a_cash_year_withholds_the_first_accrual_y
     repository = InMemoryInvoiceCatalogueRepository()
     repository.save(build_invoice_catalogue((received(date(_Y, 11, 1), linked=()),)))
     profile = renta_imputation_criterion_profile(operation, _cash_then_accrual())
-    resolution = resolve_m100(ActivityAssetHistory(), profile=profile, year=_Y1, invoices=repository)
+    resolution = resolve_m100(
+        ActivityAssetHistory(), profile=profile, year=_Y1, invoices=repository, operation=operation
+    )
     assert any(
         item.reason == "unresolved_binding" and "accrual_unclassified" in item.message
         for item in resolution.diagnostics

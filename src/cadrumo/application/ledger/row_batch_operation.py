@@ -155,7 +155,9 @@ class LedgerRowBatchRun:
         rows = self.payload.rows
         if isinstance(self.payload, LedgerExcludeBatchRequest):
             self._prepare_exclusions(self.payload)
-        opened = repository.load_by_ids({row.transaction_id for row in rows}).transactions
+        opened = repository.load_by_ids(
+            {row.transaction_id for row in rows}, operation=self.ports.operation
+        ).transactions
         with (
             override_settings(cadrumo_output_language=self.payload.output_language.value),
             validating_governed_facts(self.ports.operation),
@@ -191,6 +193,7 @@ class LedgerRowBatchRun:
             opened=tuple(current for current, _, _ in self._staged),
             written=tuple(replacement for _, replacement, _ in self._staged),
             events=tuple(event for _, _, event in self._staged),
+            operation=self.ports.operation,
         )
         self.written += len(self._staged)
         self._staged.clear()
@@ -276,6 +279,7 @@ class LedgerRowBatchRun:
             actor=self.actor,
             source_command=self.source_command,
             ports=self.ports,
+            operation=self.ports.operation,
         )
         stored = result.transactions.get(result.transaction_id)
         if stored is None:
@@ -292,6 +296,7 @@ class LedgerRowBatchRun:
             source_command=self.source_command,
             ports=self.ports,
             expected_current=current,
+            operation=self.ports.operation,
         )
         return result.transaction, len(result.bucket_event_ids)
 

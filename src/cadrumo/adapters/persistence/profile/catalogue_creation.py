@@ -417,6 +417,7 @@ class CatalogueCorrectionCommitAdapter:
     events: BucketEventHistoryRepository
     documents: AttachmentStore
     confirmations: ConfirmationRecordRepositoryProtocol
+    operation: PinnedAuthorityOperation
 
     def __call__(self, plan: InvoiceCorrectionPlan, /) -> InvoiceCorrection:
         """Retry a rejected batch against fresh sources and the same operator baseline."""
@@ -435,7 +436,7 @@ class CatalogueCorrectionCommitAdapter:
         excluding = frozenset({OPERATION_SECURE_REFERENCE_NAMESPACE.namespace})
         epoch = self.objects.content_epoch(excluding=excluding)
         catalogue, revision = self.invoices.load_revisioned()
-        transactions, transaction_revision = self.transactions.load_revisioned()
+        transactions, transaction_revision = self.transactions.load_revisioned(operation=self.operation)
         manifests = tuple(self.documents.iter_manifests())
         correction = plan(catalogue, transactions, manifests)
         invoice_rows = self.invoices.row_batch(correction.catalogue, expected_revision_id=revision)
@@ -487,7 +488,10 @@ class CatalogueCorrectionCommitAdapter:
         return (
             *(
                 self.transactions.prepare_invoice_correction(
-                    movement, corrected_invoice_id=new_id, occurred_at=correction.events[0].occurred_at
+                    movement,
+                    corrected_invoice_id=new_id,
+                    occurred_at=correction.events[0].occurred_at,
+                    operation=self.operation,
                 )
                 for movement in correction.movements
             ),
@@ -650,6 +654,7 @@ def build_catalogue_lifecycle_ports(
             events=event_repository,
             documents=documents,
             confirmations=ConfirmationRecordRepository(bucket_id=normalized_bucket_id, settings=None),
+            operation=operation,
         ),
     )
 

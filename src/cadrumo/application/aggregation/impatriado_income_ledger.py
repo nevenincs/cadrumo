@@ -143,7 +143,7 @@ def aggregate_impatriado_income_ledger_from_repositories(
     # raises the same error.
     if period.kind is not PeriodKind.ANNUAL:
         return aggregate_impatriado_income_ledger(
-            repository.load(),
+            repository.load(operation=operation),
             bucket_id=bucket_id,
             period=period,
             modelo=modelo,
@@ -152,7 +152,7 @@ def aggregate_impatriado_income_ledger_from_repositories(
             eligible_income_categories=eligible_income_categories,
             operation=operation,
         )
-    partition = repository.partition_by_date_range(period.start_date, period.end_date)
+    partition = repository.partition_by_date_range(period.start_date, period.end_date, operation=operation)
     result = aggregate_impatriado_income_ledger(
         partition.in_window,
         bucket_id=bucket_id,

@@ -170,7 +170,7 @@ def _exported(year: int, tmp_path: Path, *, complementaria: bool) -> tuple[bytes
             draft,
             output_path=output_path,
             producer_snapshot=_producer_snapshot(complementaria=complementaria),
-            product_software_identity=development_mock_software_identity(),
+            product_software_identity=development_mock_software_identity(authority=operation),
             prior_domiciliation_election=PriorDomiciliationElection.KEEP,
             schema_provider=provider,
             operation=operation,

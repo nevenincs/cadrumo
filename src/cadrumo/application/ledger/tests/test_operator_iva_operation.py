@@ -78,12 +78,12 @@ class _ExecutorPort:
         class Repository:
             bucket_id = str(_PROFILE)
 
-            def load(self) -> object:
+            def load(self, *, operation: PinnedAuthorityOperation) -> object:
                 assert owner.in_commit
                 owner.loads += 1
                 return owner.catalogue
 
-            def load_by_ids(self, _transaction_ids: object) -> object:
+            def load_by_ids(self, _transaction_ids: object, *, operation: PinnedAuthorityOperation) -> object:
                 assert owner.in_commit
                 return owner.catalogue
 

@@ -213,9 +213,9 @@ def resolve(
     modelo: str = "100",
     period: str = "0A",
 ) -> CalculationSourceResolution:
-    transactions = TransactionCatalogue.from_transactions(rows)
+    transactions = TransactionCatalogue.from_transactions(rows, authority=operation)
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(transactions)
+    repository.save(transactions, operation=operation)
     resolver = LedgerRentaIncomeAggregationSourceResolver(
         activity_asset_history_repository=MemoryRepository(),
         transaction_repository=repository,
@@ -740,8 +740,8 @@ def test_m100_expense_lands_once_in_the_year_its_criterion_names(
     row, invoices = expense_ledger(date(EARLIER, 4, 1), date(LATER, 1, 10))
     profile = renta_imputation_criterion_profile(operation, declared((EARLIER, criterion), (LATER, criterion)))
     history = ActivityAssetHistory()
-    first = resolve_m100(history, rows=(row,), profile=profile, year=EARLIER, invoices=invoices)
-    second = resolve_m100(history, rows=(row,), profile=profile, year=LATER, invoices=invoices)
+    first = resolve_m100(history, rows=(row,), profile=profile, year=EARLIER, invoices=invoices, operation=operation)
+    second = resolve_m100(history, rows=(row,), profile=profile, year=LATER, invoices=invoices, operation=operation)
     assert sum(first.binding_values.values(), ZERO) == first_year
     assert sum(second.binding_values.values(), ZERO) == second_year
 
@@ -761,14 +761,16 @@ def test_m130_expense_accumulates_once_from_the_quarter_its_criterion_names(
 ) -> None:
     row, invoices = expense_ledger(date(2025, 4, 1), date(2025, 7, 10))
     profile = renta_imputation_criterion_profile(operation, declared((2025, criterion)))
-    resolution = resolve_m130(ActivityAssetHistory(), period, rows=(row,), profile=profile, invoices=invoices)
+    resolution = resolve_m130(
+        ActivityAssetHistory(), period, rows=(row,), profile=profile, invoices=invoices, operation=operation
+    )
     assert m130_box(resolution) == expected
 
 
 def test_an_expense_row_with_no_invoice_under_accrual_stays_unresolved(operation: PinnedAuthorityOperation) -> None:
     row = expense_row(date(2025, 4, 1), evidence_id=None)
     profile = renta_imputation_criterion_profile(operation, declared((2025, DEVENGO)))
-    resolution = resolve_m130(ActivityAssetHistory(), "2T", rows=(row,), profile=profile)
+    resolution = resolve_m130(ActivityAssetHistory(), "2T", rows=(row,), profile=profile, operation=operation)
     assert m130_box(resolution) == ZERO
     assert "unresolved_binding" in {item.reason for item in resolution.diagnostics}
 
@@ -783,6 +785,7 @@ def test_an_unset_criterion_withholds_the_expense_box(operation: PinnedAuthority
         rows=(row,),
         profile=renta_imputation_criterion_profile(operation, ()),
         invoices=invoices,
+        operation=operation,
     )
     assert "unresolved_binding" in {item.reason for item in resolution.diagnostics}
 
@@ -792,7 +795,7 @@ def test_an_unpaid_received_invoice_under_accrual_keeps_the_box_withheld(operati
     invoices = InMemoryInvoiceCatalogueRepository()
     invoices.save(build_invoice_catalogue((received(date(2025, 4, 1), linked=()),)))
     profile = renta_imputation_criterion_profile(operation, declared((2025, DEVENGO)))
-    resolution = resolve_m130(ActivityAssetHistory(), "2T", profile=profile, invoices=invoices)
+    resolution = resolve_m130(ActivityAssetHistory(), "2T", profile=profile, invoices=invoices, operation=operation)
     assert "unresolved_binding" in {item.reason for item in resolution.diagnostics}
 
 

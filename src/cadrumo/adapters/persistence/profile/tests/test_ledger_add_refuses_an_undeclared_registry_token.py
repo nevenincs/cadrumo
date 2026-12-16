@@ -17,6 +17,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import BaseModel
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
@@ -139,5 +140,5 @@ async def test_an_undeclared_deduction_fact_kind_is_refused_as_a_validation_refu
     assert operand.outcome == "validation_error"
     assert operand.validation_code == "invalid_command"
     assert recorder.effects == []
-    assert transactions.load().transactions == {}
+    assert transactions.load(operation=pinned_operation_for_tests()).transactions == {}
     assert frozenset(events.load().events) == events_before

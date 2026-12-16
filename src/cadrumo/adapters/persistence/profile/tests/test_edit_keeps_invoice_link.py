@@ -16,6 +16,7 @@ import pytest
 from .....application.ledger.manual_update import update_manual_transaction_fields
 from .....application.ledger.models import ManualLedgerTransactionCommand, ManualLedgerTransactionPatch
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
 from .....domain.transactions.errors import TransactionValidationError
 from .....domain.transactions.service import link_invoice
@@ -31,7 +32,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixt
 _INVOICE_ID = "a" * 64
 
 
-def _linked_row(secure_objects: SecureObjectRepository) -> str:
+def _linked_row(secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation) -> str:
     transaction_repository, event_repository = repositories(secure_objects)
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -50,9 +51,12 @@ def _linked_row(secure_objects: SecureObjectRepository) -> str:
             ),
             ports=ports,
             occurred_at=datetime(2026, 1, 8, 9, 0, tzinfo=UTC),
+            operation=operation,
         )
     transaction_id = created.ref.transaction_id
-    transaction_repository.save(link_invoice(transaction_repository.load(), transaction_id, _INVOICE_ID))
+    transaction_repository.save(
+        link_invoice(transaction_repository.load(operation=operation), transaction_id, _INVOICE_ID), operation=operation
+    )
     return transaction_id
 
 
@@ -76,21 +80,25 @@ def _classify(secure_objects: SecureObjectRepository, transaction_id: str) -> tu
     return result.ref.transaction_id, len(result.bucket_event_ids)
 
 
-def test_classifying_a_linked_row_keeps_its_invoice_link(secure_objects: SecureObjectRepository) -> None:
+def test_classifying_a_linked_row_keeps_its_invoice_link(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
     """DISCRIMINATING: the stored row still names its invoice after a classify."""
-    transaction_id = _linked_row(secure_objects)
+    transaction_id = _linked_row(secure_objects, operation=authority_operation)
 
     classified_id, _ = _classify(secure_objects, transaction_id)
 
     transaction_repository, _ = repositories(secure_objects)
-    stored = transaction_repository.load().transactions[classified_id]
+    stored = transaction_repository.load(operation=authority_operation).transactions[classified_id]
     assert stored.business_classification is BusinessClassification.PERSONAL
     assert stored.invoice_id == _INVOICE_ID
 
 
-def test_repeating_the_classify_stays_a_no_op(secure_objects: SecureObjectRepository) -> None:
+def test_repeating_the_classify_stays_a_no_op(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
     """ANTI-VACUITY: carrying the link forward does not turn a repeat into a write."""
-    transaction_id = _linked_row(secure_objects)
+    transaction_id = _linked_row(secure_objects, operation=authority_operation)
     classified_id, first_events = _classify(secure_objects, transaction_id)
 
     _, repeat_events = _classify(secure_objects, classified_id)
@@ -100,11 +108,11 @@ def test_repeating_the_classify_stays_a_no_op(secure_objects: SecureObjectReposi
 
 
 def test_changing_a_linked_rows_identity_refuses_without_replacing_it(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    transaction_id = _linked_row(secure_objects)
+    transaction_id = _linked_row(secure_objects, operation=authority_operation)
     transaction_repository, event_repository = repositories(secure_objects)
-    before = transaction_repository.load()
+    before = transaction_repository.load(operation=authority_operation)
 
     with (
         ledger_ports_for_test(
@@ -125,4 +133,4 @@ def test_changing_a_linked_rows_identity_refuses_without_replacing_it(
             occurred_at=datetime(2026, 1, 10, 9, 0, tzinfo=UTC),
         )
 
-    assert transaction_repository.load() == before
+    assert transaction_repository.load(operation=authority_operation) == before

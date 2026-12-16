@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.models import TransactionCatalogue
 from ..aggregation.percepciones_observations_repository import (
     PercepcionObservationRepository,
@@ -33,7 +34,9 @@ class TransactionCatalogueReadPort(Protocol):
         """Return the exact revision of the full transaction catalogue."""
         ...
 
-    def load_by_ids(self, transaction_ids: tuple[str, ...]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: tuple[str, ...], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         """Read the addressed transaction rows from this profile's catalogue."""
         ...
 

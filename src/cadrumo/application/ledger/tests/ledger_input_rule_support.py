@@ -97,10 +97,12 @@ def executor_ports(authority: PinnedAuthorityOperation, current: Transaction) ->
         def __init__(self) -> None:
             self.bucket_id = bucket_id
 
-        def load(self) -> TransactionCatalogue:
+        def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
+            del operation
             return catalogue
 
-        def load_by_ids(self, _transaction_ids: object) -> TransactionCatalogue:
+        def load_by_ids(self, _transaction_ids: object, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
+            del operation
             return catalogue
 
     return SimpleNamespace(

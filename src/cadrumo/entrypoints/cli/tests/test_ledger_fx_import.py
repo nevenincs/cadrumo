@@ -45,8 +45,8 @@ def _import_statement(source: Path, *, json_format: bool = False) -> Result:
 
 def _stored_catalogue(bucket_id: str) -> TransactionCatalogue:
     # The test reads the store itself, outside any command, so it takes the lease a command would.
-    with bundled_indexed_authority().operation():
-        return TransactionCatalogueRepository(bucket_id=bucket_id).load()
+    with bundled_indexed_authority().operation() as operation:
+        return TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=operation)
 
 
 def _ledger_rows() -> list[dict[str, Any]]:

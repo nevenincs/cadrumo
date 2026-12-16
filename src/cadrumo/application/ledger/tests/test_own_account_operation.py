@@ -96,28 +96,34 @@ class _Catalogue:
     def bucket_id(self) -> str:
         return str(_PROFILE)
 
-    def exists(self) -> bool:
+    def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         return True
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self._catalogue
 
-    def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         raise AssertionError(f"own-account removal reads the whole catalogue, not {start}..{end}")
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         raise AssertionError(f"own-account removal reads the whole catalogue, not {list(transaction_ids)}")
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         raise AssertionError(f"own-account removal reads the whole catalogue, not {start}..{end}")
 
-    def save(self, catalogue: TransactionCatalogue) -> None:
+    def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         raise AssertionError(f"own-account actions never write the catalogue ({len(catalogue.transactions)} rows)")
 
 
 @contextmanager
-def _transactions(*transactions: Transaction) -> Generator[None]:
-    catalogue = TransactionCatalogue.from_transactions(transactions)
+def _transactions(*transactions: Transaction, authority: GovernedFactSource) -> Generator[None]:
+    catalogue = TransactionCatalogue.from_transactions(transactions, authority=authority)
 
     def factory(*, bucket_id: str) -> TransactionCatalogueRepositoryProtocol:
         assert bucket_id == str(_PROFILE)
@@ -132,16 +138,16 @@ def _request(action: str, **fields: object) -> LedgerOwnAccountRequest:
 
 
 def _apply(
-    register: _Register, action: str, *, authority: GovernedFactSource, **fields: object
+    register: _Register, action: str, *, authority: PinnedAuthorityOperation, **fields: object
 ) -> LedgerOwnAccountResult:
-    with _transactions():
+    with _transactions(authority=authority):
         return apply_own_account_request(
             _request(action, **fields), bucket_id=str(_PROFILE), repository=register, authority=authority
         )
 
 
 def _add(
-    register: _Register, iban: str = _ES_IBAN, label: str = "synthetic account", *, authority: GovernedFactSource
+    register: _Register, iban: str = _ES_IBAN, label: str = "synthetic account", *, authority: PinnedAuthorityOperation
 ) -> LedgerOwnAccountResult:
     return _apply(register, "add", label=label, holding=OwnAccountHolding.TITULAR, iban=iban, authority=authority)
 
@@ -308,7 +314,10 @@ def test_an_account_referenced_by_transactions_is_refused_removal(operation: Pin
                 "own_account_id": "acc-01",
             },
         )
-        with _transactions(referencing), pytest.raises(OwnAccountRegisterValidationError, match="close it instead"):
+        with (
+            _transactions(referencing, authority=operation),
+            pytest.raises(OwnAccountRegisterValidationError, match="close it instead"),
+        ):
             apply_own_account_request(
                 _request("remove", own_account_id="acc-01"),
                 bucket_id=str(_PROFILE),

@@ -8,6 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
@@ -62,6 +63,7 @@ def test_export_ledger_transactions_event_payload_stays_bounded_for_large_export
                 ),
                 ports=ports,
                 occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+                operation=pinned_operation_for_tests(),
             )
 
     result = export_ledger_transactions(
@@ -101,6 +103,7 @@ def test_export_ledger_transactions_reads_requested_bucket_only(secure_objects: 
             ),
             ports=ports_a,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
     with ledger_ports_for_test(
         bucket_id=OTHER_BUCKET_ID,
@@ -119,6 +122,7 @@ def test_export_ledger_transactions_reads_requested_bucket_only(secure_objects: 
             ),
             ports=ports_b,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
     result = export_ledger_transactions(
@@ -160,6 +164,7 @@ def test_export_ledger_transactions_writes_output_before_export_event(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
     with pytest.raises(OSError):
@@ -207,6 +212,7 @@ def test_export_ledger_transactions_replaces_prior_export_atomically(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
     output_path = tmp_path / "ledger-export.csv"

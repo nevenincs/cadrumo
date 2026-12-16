@@ -200,7 +200,7 @@ def _calculate(
     )
     linked = link_invoice_transaction_catalogues(
         InvoiceCatalogue.model_validate({"invoices": {sale.invoice_id: sale, purchase.invoice_id: purchase}}),
-        TransactionCatalogue.from_transactions((income, expense, *later)),
+        TransactionCatalogue.from_transactions((income, expense, *later), authority=operation),
         invoice_id=sale.invoice_id,
         transaction_id=income.transaction_id,
     )
@@ -213,7 +213,7 @@ def _calculate(
     transactions = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects)
     invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects)
     invoices.save(linked.invoices)
-    transactions.save(linked.transactions)
+    transactions.save(linked.transactions, operation=operation)
     snapshot = published_authority_operation().snapshot("130", filing_year=year, period=_QUARTER)
     unit = create_work_unit(
         bucket_id=_BUCKET,

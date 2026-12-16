@@ -27,7 +27,6 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import (
 from cadrumo.domain.filing.schema import ModeloDraft, registry_schema_version
 from cadrumo.domain.submission.models import ModeloDraftStatus
 
-from ..compiler.authority import compiled_bundled_authority
 from ..workbook_demo import demonstration_producer, demonstration_snapshot
 from ..workbook_demo_cases import DemoCase
 
@@ -43,20 +42,19 @@ def _demo_case(year: int) -> DemoCase:
     return DemoCase("390", str(revision_covering("390", year).id), None, None, filing_year=year, period="0A")
 
 
-@pytest.mark.usefixtures("governed_fact_scope")
 @pytest.mark.parametrize("year", _FILING_EXERCISES[-2:])
 @pytest.mark.parametrize("amount", (Decimal("123.45"), Decimal("-67.89"), Decimal("0"), None))
 def test_printed_summary_and_filing_ignore_obsolete_manual_amounts(
     year, amount, operation: PinnedAuthorityOperation, governed_fact_scope: ValidatedRegistryAuthority
 ):
-    snapshot = demonstration_snapshot(_demo_case(year))
+    snapshot = demonstration_snapshot(_demo_case(year), authority=governed_fact_scope)
     revision = snapshot.revision
     record = next(r for layout in revision.export_layouts for r in layout.records if str(r.id) == "modelo-390-page-05")
     offsets = (1033, 1050, 1067, 1084, 1101, 1118, 1135, 1152, 1169, 1186)
     fields = tuple(f for f in record.fields if f.offset in offsets)
     assert len(fields) == 10
     assert all(f.kind is CasillaFieldKind.CASILLA and f.casilla_id is not None for f in fields)
-    historical = demonstration_snapshot(_demo_case(_HISTORICAL_EXERCISE))
+    historical = demonstration_snapshot(_demo_case(_HISTORICAL_EXERCISE), authority=governed_fact_scope)
     old_bindings = tuple(
         b
         for b in historical.revision.bindings
@@ -83,7 +81,7 @@ def test_printed_summary_and_filing_ignore_obsolete_manual_amounts(
         expected = f'IF(ISBLANK({address.qualified()}),"Sin dato",{address.qualified()})'
         assert sum(c.address.tab is TabName.FORM and c.formula == expected for c in plan.formula_cells) == 1
 
-    with validating_governed_facts(compiled_bundled_authority()):
+    with validating_governed_facts(governed_fact_scope):
         instant = datetime(year, 12, 31, tzinfo=UTC)
         draft = ModeloDraft(
             draft_id="summary-render-test",

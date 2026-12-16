@@ -15,6 +15,7 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 
 from ....core.period import Period
 from ....core.secure_object_write import SecureObjectWrite
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.filing.schema import ModeloDraft
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.transactions.date_partition import (
@@ -47,33 +48,43 @@ class InMemoryTransactionRepository:
     def bucket_id(self) -> str:
         return "test-bucket"
 
-    def exists(self) -> bool:
+    def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         if self._error is not None:
             raise self._error
         return self._catalogue is not None
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         if self._error is not None:
             raise self._error
-        return self._catalogue or TransactionCatalogue.from_transactions(())
+        return self._catalogue or TransactionCatalogue.from_transactions((), authority=operation)
 
-    def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
-        catalogue = self.load()
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        catalogue = self.load(operation=operation)
         return TransactionCatalogue.from_transactions(
-            transaction
-            for transaction in catalogue.values()
-            if start <= (transaction.raw.value_date or transaction.raw.booked_date) <= end
+            (
+                transaction
+                for transaction in catalogue.values()
+                if start <= (transaction.raw.value_date or transaction.raw.booked_date) <= end
+            ),
+            authority=operation,
         )
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
-        catalogue = self.load()
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        catalogue = self.load(operation=operation)
         requested = frozenset(transaction_ids)
         return TransactionCatalogue.from_transactions(
-            transaction for transaction in catalogue.values() if transaction.transaction_id in requested
+            (transaction for transaction in catalogue.values() if transaction.transaction_id in requested),
+            authority=operation,
         )
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
-        catalogue = self.load()
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
+        catalogue = self.load(operation=operation)
         in_window: list[Transaction] = []
         out_of_window: list[OutOfWindowTransactionIndexEntry] = []
         for transaction in catalogue.values():
@@ -88,13 +99,13 @@ class InMemoryTransactionRepository:
                     )
                 )
         return LedgerDatePartition(
-            in_window=TransactionCatalogue.from_transactions(in_window),
+            in_window=TransactionCatalogue.from_transactions(in_window, authority=operation),
             out_of_window=tuple(out_of_window),
             out_of_window_summary=OutOfWindowTransactionSummary.from_index_entries(out_of_window),
             index_complete=True,
         )
 
-    def save(self, catalogue: TransactionCatalogue) -> None:
+    def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         if self._error is not None:
             raise self._error
         self._catalogue = catalogue
@@ -103,10 +114,12 @@ class InMemoryTransactionRepository:
         self,
         catalogue: TransactionCatalogue,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         if extra_writes:
             raise AssertionError("review transaction fake does not support secure-object writes")
-        self.save(catalogue)
+        self.save(catalogue, operation=operation)
 
 
 class InMemoryInvoiceRepository:

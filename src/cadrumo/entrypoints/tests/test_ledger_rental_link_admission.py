@@ -42,7 +42,6 @@ from ...application.user_profile.section_rows import (
 from ...core.config import override_settings
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...domain.calculations.registry.errors import RegistryValidationError
-from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...domain.contribuyente.inmueble_facts import ARRENDAMIENTO_SECTION, INMUEBLE_SECTION
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -67,7 +66,9 @@ class _World(NamedTuple):
     arrendamiento: int
 
 
-def _row(world: _World, ports: LedgerActionPorts, **fields: object) -> Transaction:
+def _row(
+    world: _World, ports: LedgerActionPorts, *, operation: PinnedAuthorityOperation, **fields: object
+) -> Transaction:
     values: dict[str, object] = {
         "bucket_id": world.profile_id,
         "booked_date": date(_YEAR, 5, 2),
@@ -77,7 +78,9 @@ def _row(world: _World, ports: LedgerActionPorts, **fields: object) -> Transacti
         "business_classification": BusinessClassification.NOT_YET_PROCESSED,
         **fields,
     }
-    return create_manual_transaction(ManualLedgerTransactionCommand.model_validate(values), ports=ports).transaction
+    return create_manual_transaction(
+        ManualLedgerTransactionCommand.model_validate(values), ports=ports, operation=operation
+    ).transaction
 
 
 def _update(world: _World, ports: LedgerActionPorts, transaction: Transaction, **fields: object) -> Transaction:
@@ -91,8 +94,8 @@ def _update(world: _World, ports: LedgerActionPorts, transaction: Transaction, *
     ).transaction
 
 
-def _stored(ports: LedgerActionPorts, transaction: Transaction) -> Transaction:
-    return ports.transaction_repository.load().transactions[transaction.transaction_id]
+def _stored(ports: LedgerActionPorts, transaction: Transaction, *, operation: PinnedAuthorityOperation) -> Transaction:
+    return ports.transaction_repository.load(operation=operation).transactions[transaction.transaction_id]
 
 
 @pytest.fixture
@@ -154,7 +157,7 @@ def ports(world: _World) -> LedgerActionPorts:
     return compose_ledger_action_ports(bucket_id=world.profile_id, operation=world.operation)
 
 
-def _remove(world: _World, section: str, row: int, *, authority: GovernedFactSource) -> None:
+def _remove(world: _World, section: str, row: int, *, authority: PinnedAuthorityOperation) -> None:
     decode = world.operation.profile_decode_context()
     remove_profile_repeatable_section_row(
         profile_id=world.profile_id,
@@ -174,9 +177,10 @@ def test_an_income_row_added_with_a_stored_lease_keeps_the_link(world: _World, p
         business_classification=BusinessClassification.BUSINESS,
         irpf_category=RENTAL_LINK_IRPF_CATEGORY,
         arrendamiento_ref=str(world.arrendamiento),
+        operation=pinned_operation_for_tests(),
     )
 
-    assert _stored(ports, created).arrendamiento_ref == str(world.arrendamiento)
+    assert _stored(ports, created, operation=pinned_operation_for_tests()).arrendamiento_ref == str(world.arrendamiento)
 
 
 def test_an_expense_row_added_with_a_stored_property_and_concept_keeps_both(
@@ -186,7 +190,7 @@ def test_an_expense_row_added_with_a_stored_property_and_concept_keeps_both(
     concept = resolve_classification_patch_values(
         patch,
         ("gasto_capital_inmobiliario",),
-        current=_row(world, ports, description="seed"),
+        current=_row(world, ports, description="seed", operation=pinned_operation_for_tests()),
         operation=world.operation,
     )["gasto_capital_inmobiliario"]
 
@@ -198,9 +202,10 @@ def test_an_expense_row_added_with_a_stored_property_and_concept_keeps_both(
         irpf_category=RENTAL_LINK_IRPF_CATEGORY,
         inmueble_ref=str(world.inmueble),
         gasto_capital_inmobiliario=concept,
+        operation=pinned_operation_for_tests(),
     )
 
-    stored = _stored(ports, created)
+    stored = _stored(ports, created, operation=pinned_operation_for_tests())
     assert stored.inmueble_ref == str(world.inmueble)
     assert str(stored.gasto_capital_inmobiliario) == "comunidad"
 
@@ -215,6 +220,7 @@ def test_a_lease_the_profile_does_not_hold_is_refused_naming_the_listing_door(
             business_classification=BusinessClassification.BUSINESS,
             irpf_category=RENTAL_LINK_IRPF_CATEGORY,
             arrendamiento_ref=str(world.arrendamiento + 5),
+            operation=pinned_operation_for_tests(),
         )
 
     assert refused.value.context == {"ref": str(world.arrendamiento + 5), "door": LEASE_LIST_DOOR}
@@ -224,7 +230,7 @@ def test_a_lease_the_profile_does_not_hold_is_refused_naming_the_listing_door(
 def test_a_reference_that_is_not_a_canonical_row_key_is_refused(
     world: _World, ports: LedgerActionPorts, ref: str
 ) -> None:
-    created = _row(world, ports)
+    created = _row(world, ports, operation=pinned_operation_for_tests())
 
     with pytest.raises(TransactionValidationError):
         _update(
@@ -240,7 +246,7 @@ def test_a_reference_that_is_not_a_canonical_row_key_is_refused(
 def test_a_property_the_profile_does_not_hold_is_refused_naming_the_listing_door(
     world: _World, ports: LedgerActionPorts
 ) -> None:
-    created = _row(world, ports, direction=TransactionDirection.OUTGOING)
+    created = _row(world, ports, direction=TransactionDirection.OUTGOING, operation=pinned_operation_for_tests())
 
     with pytest.raises(TransactionValidationError) as refused:
         _update(
@@ -253,14 +259,14 @@ def test_a_property_the_profile_does_not_hold_is_refused_naming_the_listing_door
         )
 
     assert refused.value.context == {"ref": str(world.inmueble + 5), "door": PROPERTY_LIST_DOOR}
-    assert _stored(ports, created).inmueble_ref is None
+    assert _stored(ports, created, operation=pinned_operation_for_tests()).inmueble_ref is None
 
 
 @pytest.mark.parametrize("category", [None, "trabajo"])
 def test_a_linked_business_row_not_under_the_rental_category_is_refused(
     world: _World, ports: LedgerActionPorts, category: str | None
 ) -> None:
-    created = _row(world, ports)
+    created = _row(world, ports, operation=pinned_operation_for_tests())
 
     with pytest.raises((TransactionValidationError, ValidationError)):
         _update(
@@ -272,11 +278,11 @@ def test_a_linked_business_row_not_under_the_rental_category_is_refused(
             arrendamiento_ref=str(world.arrendamiento),
         )
 
-    assert _stored(ports, created).arrendamiento_ref is None
+    assert _stored(ports, created, operation=pinned_operation_for_tests()).arrendamiento_ref is None
 
 
 def test_a_row_naming_a_lease_and_a_property_is_refused(world: _World, ports: LedgerActionPorts) -> None:
-    created = _row(world, ports)
+    created = _row(world, ports, operation=pinned_operation_for_tests())
 
     with pytest.raises((TransactionValidationError, ValidationError)):
         _update(
@@ -291,7 +297,7 @@ def test_a_row_naming_a_lease_and_a_property_is_refused(world: _World, ports: Le
 
 
 def test_an_expense_concept_without_a_property_is_refused(world: _World, ports: LedgerActionPorts) -> None:
-    created = _row(world, ports, direction=TransactionDirection.OUTGOING)
+    created = _row(world, ports, direction=TransactionDirection.OUTGOING, operation=pinned_operation_for_tests())
     concept = resolve_classification_patch_values(
         LedgerClassifyPatch(gasto_capital_inmobiliario="comunidad"),
         ("gasto_capital_inmobiliario",),
@@ -311,7 +317,7 @@ def test_an_expense_concept_without_a_property_is_refused(world: _World, ports: 
 
 
 def test_an_expense_concept_the_registry_does_not_declare_is_refused(world: _World, ports: LedgerActionPorts) -> None:
-    created = _row(world, ports, direction=TransactionDirection.OUTGOING)
+    created = _row(world, ports, direction=TransactionDirection.OUTGOING, operation=pinned_operation_for_tests())
 
     with pytest.raises(RegistryValidationError, match="bogus_concepto") as refused:
         resolve_classification_patch_values(
@@ -325,8 +331,8 @@ def test_an_expense_concept_the_registry_does_not_declare_is_refused(world: _Wor
 
 
 def test_the_csv_table_links_a_row_and_refuses_an_unknown_lease(world: _World, ports: LedgerActionPorts) -> None:
-    good = _row(world, ports)
-    bad = _row(world, ports, description="other")
+    good = _row(world, ports, operation=pinned_operation_for_tests())
+    bad = _row(world, ports, description="other", operation=pinned_operation_for_tests())
     columns = frozenset({"irpf_category", "arrendamiento_ref"})
 
     patch = build_bulk_row_classification_patch(
@@ -341,7 +347,7 @@ def test_the_csv_table_links_a_row_and_refuses_an_unknown_lease(world: _World, p
         operation=world.operation,
     )
     updated = _update(world, ports, good, **{name: getattr(patch, name) for name in patch.model_fields_set})
-    assert _stored(ports, updated).arrendamiento_ref == str(world.arrendamiento)
+    assert _stored(ports, updated, operation=pinned_operation_for_tests()).arrendamiento_ref == str(world.arrendamiento)
 
     unknown = build_bulk_row_classification_patch(
         BulkClassifyRow(
@@ -373,6 +379,7 @@ def test_a_lease_a_ledger_row_names_is_kept_until_the_link_is_cleared(world: _Wo
         business_classification=BusinessClassification.BUSINESS,
         irpf_category=RENTAL_LINK_IRPF_CATEGORY,
         arrendamiento_ref=str(world.arrendamiento),
+        operation=pinned_operation_for_tests(),
     )
 
     with pytest.raises(UserProfileValidationError) as refused:
@@ -395,6 +402,7 @@ def test_a_property_a_ledger_row_names_is_kept_until_the_link_is_cleared(
         business_classification=BusinessClassification.BUSINESS,
         irpf_category=RENTAL_LINK_IRPF_CATEGORY,
         inmueble_ref=str(world.inmueble),
+        operation=pinned_operation_for_tests(),
     )
 
     with pytest.raises(UserProfileValidationError) as refused:

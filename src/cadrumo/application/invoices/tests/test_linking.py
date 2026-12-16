@@ -6,6 +6,7 @@ import pytest
 
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.invoices.enums import PaymentStatus
 from ....domain.invoices.errors import InvoiceLinkError
 from ....domain.invoices.tests.catalogue_support import consulting_invoice
@@ -16,13 +17,13 @@ from .bank_row_support import incoming_bank_transaction
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
 
-def test_link_invoice_transaction_catalogues_roundtrips_bidirectional_link() -> None:
+def test_link_invoice_transaction_catalogues_roundtrips_bidirectional_link(operation: PinnedAuthorityOperation) -> None:
     invoice = consulting_invoice(payment_status=PaymentStatus.PAID)
     transaction = incoming_bank_transaction()
 
     result = link_invoice_transaction_catalogues(
         build_invoice_catalogue([invoice]),
-        TransactionCatalogue.from_transactions([transaction]),
+        TransactionCatalogue.from_transactions([transaction], authority=operation),
         invoice_id=invoice.invoice_id,
         transaction_id=transaction.transaction_id.upper(),
     )

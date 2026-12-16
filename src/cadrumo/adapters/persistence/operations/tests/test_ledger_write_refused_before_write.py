@@ -18,6 +18,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import BaseModel
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from cadrumo.adapters.persistence.profile.purchase_invoice_evidence import LedgerEvidenceRepositoryAdapter
@@ -134,11 +135,11 @@ class _Profile:
     def repository(self) -> TransactionCatalogueRepository:
         return TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=self.objects)
 
-    def revision(self) -> str:
-        return self.repository().load_revisioned()[1]
+    def revision(self, *, operation: PinnedAuthorityOperation) -> str:
+        return self.repository().load_revisioned(operation=operation)[1]
 
-    def store(self, row: Transaction) -> str:
-        self.repository().insert_with_secure_object_writes((row,), ())
+    def store(self, row: Transaction, *, operation: PinnedAuthorityOperation) -> str:
+        self.repository().insert_with_secure_object_writes((row,), (), operation=operation)
         return row.transaction_id
 
     def settle(
@@ -230,8 +231,8 @@ def _assert_refused_unwritten(
 
 
 def test_split_refuses_with_the_shared_code_and_stores_nothing(profile: _Profile) -> None:
-    parent = profile.store(_business_row("split-parent"))
-    before = profile.revision()
+    parent = profile.store(_business_row("split-parent"), operation=pinned_operation_for_tests())
+    before = profile.revision(operation=pinned_operation_for_tests())
 
     settled = profile.settle(
         breaks=parent,
@@ -250,11 +251,13 @@ def test_split_refuses_with_the_shared_code_and_stores_nothing(profile: _Profile
         ),
     )
 
-    _assert_refused_unwritten(settled, code=_SHARED_REFUSAL, before=before, after=profile.revision())
+    _assert_refused_unwritten(
+        settled, code=_SHARED_REFUSAL, before=before, after=profile.revision(operation=pinned_operation_for_tests())
+    )
 
 
 def test_merge_refuses_with_the_shared_code_and_stores_nothing(profile: _Profile) -> None:
-    parent = profile.store(_business_row("merge-parent"))
+    parent = profile.store(_business_row("merge-parent"), operation=pinned_operation_for_tests())
     with ledger_ports_for_test(bucket_id=BUCKET_ID, objects=profile.objects) as ports:
         split = split_transaction(
             bucket_id=BUCKET_ID,
@@ -268,7 +271,7 @@ def test_merge_refuses_with_the_shared_code_and_stores_nothing(profile: _Profile
             reason="separate use",
             ports=ports,
         )
-    before = profile.revision()
+    before = profile.revision(operation=pinned_operation_for_tests())
 
     settled = profile.settle(
         breaks=parent,
@@ -283,16 +286,18 @@ def test_merge_refuses_with_the_shared_code_and_stores_nothing(profile: _Profile
         ),
     )
 
-    _assert_refused_unwritten(settled, code=_SHARED_REFUSAL, before=before, after=profile.revision())
+    _assert_refused_unwritten(
+        settled, code=_SHARED_REFUSAL, before=before, after=profile.revision(operation=pinned_operation_for_tests())
+    )
 
 
 def test_link_refuses_with_the_shared_code_and_stores_nothing(profile: _Profile) -> None:
-    movement = profile.store(_business_row("link-movement"))
+    movement = profile.store(_business_row("link-movement"), operation=pinned_operation_for_tests())
     invoices = InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=profile.objects)
     with ledger_ports_for_test(bucket_id=BUCKET_ID, objects=profile.objects) as ports:
         invoice = synthetic_invoice("SYNTHETIC-LINK-1", operation=ports.operation)
     invoices.save(build_invoice_catalogue([invoice]))
-    before = profile.revision()
+    before = profile.revision(operation=pinned_operation_for_tests())
     invoices_before = invoices.load()
 
     settled = profile.settle(
@@ -305,13 +310,15 @@ def test_link_refuses_with_the_shared_code_and_stores_nothing(profile: _Profile)
         ),
     )
 
-    _assert_refused_unwritten(settled, code=_SHARED_REFUSAL, before=before, after=profile.revision())
+    _assert_refused_unwritten(
+        settled, code=_SHARED_REFUSAL, before=before, after=profile.revision(operation=pinned_operation_for_tests())
+    )
     assert invoices.load() == invoices_before
 
 
 def test_lifecycle_keeps_its_validation_refusal_and_stores_nothing(profile: _Profile) -> None:
-    row = profile.store(_business_row("archive-row"))
-    before = profile.revision()
+    row = profile.store(_business_row("archive-row"), operation=pinned_operation_for_tests())
+    before = profile.revision(operation=pinned_operation_for_tests())
 
     settled = profile.settle(
         breaks=row,
@@ -322,11 +329,14 @@ def test_lifecycle_keeps_its_validation_refusal_and_stores_nothing(profile: _Pro
     )
 
     _assert_refused_unwritten(
-        settled, code=LEDGER_LIFECYCLE_VALIDATION_REFUSAL_CODE, before=before, after=profile.revision()
+        settled,
+        code=LEDGER_LIFECYCLE_VALIDATION_REFUSAL_CODE,
+        before=before,
+        after=profile.revision(operation=pinned_operation_for_tests()),
     )
 
 
-def _row_with_purchase_evidence(profile: _Profile, evidence_id: str) -> str:
+def _row_with_purchase_evidence(profile: _Profile, evidence_id: str, *, operation: PinnedAuthorityOperation) -> str:
     """Store a business movement carrying stored purchase evidence, as an earlier attach leaves it."""
     attachment = add_attachment(
         AttachmentStore(objects=profile.objects),
@@ -354,7 +364,7 @@ def _row_with_purchase_evidence(profile: _Profile, evidence_id: str) -> str:
             updated_at=_EDITED_AT,
         ),
     )
-    movement = profile.store(_business_row("release-movement"))
+    movement = profile.store(_business_row("release-movement"), operation=operation)
     with ledger_ports_for_test(bucket_id=BUCKET_ID, objects=profile.objects) as ports:
         attach_manual_transaction_evidence(
             bucket_id=BUCKET_ID,
@@ -362,15 +372,16 @@ def _row_with_purchase_evidence(profile: _Profile, evidence_id: str) -> str:
             purchase_invoice_evidence_id=evidence_id,
             actor="operator",
             ports=ports,
+            operation=operation,
         )
     return movement
 
 
 def test_purchase_evidence_release_refuses_with_the_shared_code_and_stores_nothing(profile: _Profile) -> None:
-    movement = _row_with_purchase_evidence(profile, "5e5e5e5e5e5e5e5e")
-    stored = profile.repository().load().get(movement)
+    movement = _row_with_purchase_evidence(profile, "5e5e5e5e5e5e5e5e", operation=pinned_operation_for_tests())
+    stored = profile.repository().load(operation=pinned_operation_for_tests()).get(movement)
     assert stored is not None
-    before = profile.revision()
+    before = profile.revision(operation=pinned_operation_for_tests())
 
     settled = profile.settle(
         breaks=movement,
@@ -386,4 +397,6 @@ def test_purchase_evidence_release_refuses_with_the_shared_code_and_stores_nothi
         ),
     )
 
-    _assert_refused_unwritten(settled, code=_SHARED_REFUSAL, before=before, after=profile.revision())
+    _assert_refused_unwritten(
+        settled, code=_SHARED_REFUSAL, before=before, after=profile.revision(operation=pinned_operation_for_tests())
+    )

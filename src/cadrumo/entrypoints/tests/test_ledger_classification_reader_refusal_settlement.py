@@ -60,6 +60,7 @@ from ...core.errors.error_codes import get_registered_error_code
 from ...core.i18n.render import tr
 from ...core.model_roles import ModelRole
 from ...core.operations import OperationEffect, OperationTerminalCondition
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...domain.transactions.enums import TransactionDirection
@@ -91,7 +92,7 @@ def profile(tmp_path: Path) -> Iterator[TestRuntimeProfile]:
         yield runtime_profile
 
 
-def _stored_row(repository: TransactionCatalogueRepository) -> Transaction:
+def _stored_row(repository: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation) -> Transaction:
     row = Transaction.model_validate(
         {
             "raw": RawTransaction(
@@ -115,7 +116,7 @@ def _stored_row(repository: TransactionCatalogueRepository) -> Transaction:
             "source_jurisdiction": "ES",
         }
     )
-    repository.save(TransactionCatalogue.from_transactions((row,)))
+    repository.save(TransactionCatalogue.from_transactions((row,), authority=operation), operation=operation)
     return row
 
 
@@ -130,7 +131,7 @@ def _settle_and_read_detail(
         ) as ledger,
         validating_governed_facts(ledger.operation),
     ):
-        row = _stored_row(repository)
+        row = _stored_row(repository, operation=ledger.operation)
         ports = LedgerLlmOperationPorts(
             ledger=ledger,
             llm=compose_ledger_llm(bucket_id=str(_PROFILE), settings=settings, operation=ledger.operation).ports,

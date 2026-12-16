@@ -17,6 +17,7 @@ history -- no mocks or stubs.
 from __future__ import annotations
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.manual_update import attach_manual_transaction_evidence
@@ -24,6 +25,7 @@ from cadrumo.domain.attachments.service import (
     link_attachment_transaction,
 )
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import (
     BUCKET_ID,
@@ -45,6 +47,7 @@ def _attach(
     *,
     transaction_id: str,
     attachment_id: str,
+    operation: PinnedAuthorityOperation,
 ) -> str:
     transaction_repository, event_repository = repositories(secure_objects)
     with ledger_ports_for_test(
@@ -60,18 +63,26 @@ def _attach(
             actor="operator",
             attachment_ids=(attachment_id,),
             ports=ports,
+            operation=operation,
         )
     return result.transaction.transaction_id
 
 
 def test_attaching_records_the_link_on_both_sides(secure_objects: SecureObjectRepository) -> None:
     attachment_id = _seed_attachment(secure_objects, marker=b"a")
-    transaction_id = seed_manual_transaction(secure_objects, idempotency_key="back-ref-1")
+    transaction_id = seed_manual_transaction(
+        secure_objects, idempotency_key="back-ref-1", operation=pinned_operation_for_tests()
+    )
 
-    resulting_id = _attach(secure_objects, transaction_id=transaction_id, attachment_id=attachment_id)
+    resulting_id = _attach(
+        secure_objects,
+        transaction_id=transaction_id,
+        attachment_id=attachment_id,
+        operation=pinned_operation_for_tests(),
+    )
 
     transaction_repository, _ = repositories(secure_objects)
-    reloaded = transaction_repository.load().get(resulting_id)
+    reloaded = transaction_repository.load(operation=pinned_operation_for_tests()).get(resulting_id)
     assert reloaded is not None
     assert attachment_id in reloaded.attachment_ids
 
@@ -84,9 +95,16 @@ def test_the_filtered_list_discovers_an_attachment_the_transaction_cites(
 ) -> None:
     """``iter_manifests`` filtered by ``linked_to`` is the discovery surface that was blind."""
     attachment_id = _seed_attachment(secure_objects, marker=b"b")
-    transaction_id = seed_manual_transaction(secure_objects, idempotency_key="back-ref-2")
+    transaction_id = seed_manual_transaction(
+        secure_objects, idempotency_key="back-ref-2", operation=pinned_operation_for_tests()
+    )
 
-    resulting_id = _attach(secure_objects, transaction_id=transaction_id, attachment_id=attachment_id)
+    resulting_id = _attach(
+        secure_objects,
+        transaction_id=transaction_id,
+        attachment_id=attachment_id,
+        operation=pinned_operation_for_tests(),
+    )
 
     found = tuple(
         item
@@ -100,9 +118,13 @@ def test_an_unlinked_attachment_is_not_discovered(secure_objects: SecureObjectRe
     """The filter must stay a filter: linking one attachment must not surface another."""
     linked_id = _seed_attachment(secure_objects, marker=b"c")
     unlinked_id = _seed_attachment(secure_objects, marker=b"d")
-    transaction_id = seed_manual_transaction(secure_objects, idempotency_key="back-ref-3")
+    transaction_id = seed_manual_transaction(
+        secure_objects, idempotency_key="back-ref-3", operation=pinned_operation_for_tests()
+    )
 
-    resulting_id = _attach(secure_objects, transaction_id=transaction_id, attachment_id=linked_id)
+    resulting_id = _attach(
+        secure_objects, transaction_id=transaction_id, attachment_id=linked_id, operation=pinned_operation_for_tests()
+    )
 
     found = {
         item.attachment_id
@@ -122,8 +144,15 @@ def test_repeated_linking_does_not_grow_the_reverse_link(secure_objects: SecureO
     reach the repeat case the mutator must survive.
     """
     attachment_id = _seed_attachment(secure_objects, marker=b"e")
-    transaction_id = seed_manual_transaction(secure_objects, idempotency_key="back-ref-4")
-    resulting_id = _attach(secure_objects, transaction_id=transaction_id, attachment_id=attachment_id)
+    transaction_id = seed_manual_transaction(
+        secure_objects, idempotency_key="back-ref-4", operation=pinned_operation_for_tests()
+    )
+    resulting_id = _attach(
+        secure_objects,
+        transaction_id=transaction_id,
+        attachment_id=attachment_id,
+        operation=pinned_operation_for_tests(),
+    )
 
     link_attachment_transaction(
         attachment_store(secure_objects),
@@ -141,6 +170,6 @@ def test_a_transaction_with_no_attachments_writes_no_manifest_link(
 ) -> None:
     """Creating an attachment-free transaction must not touch any manifest."""
     attachment_id = _seed_attachment(secure_objects, marker=b"f")
-    seed_manual_transaction(secure_objects, idempotency_key="back-ref-5")
+    seed_manual_transaction(secure_objects, idempotency_key="back-ref-5", operation=pinned_operation_for_tests())
 
     assert attachment_store(secure_objects).load_manifest(attachment_id).linked_transaction_ids == ()

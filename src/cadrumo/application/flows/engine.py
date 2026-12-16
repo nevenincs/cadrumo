@@ -44,7 +44,7 @@ from .definition import (
     iter_flow_conditions,
 )
 from .errors import FlowAnswerError, FlowNavigationError
-from .validators import CrossFieldChecks, ValidationVerdict, run_answer_validation
+from .validators import FlowValidatorChecks, ValidationVerdict, run_answer_validation
 
 SECTION_VERDICT_PREFIX = "section:"
 """Key prefix under which section-exit verdicts land in ``FlowState.verdicts``."""
@@ -153,7 +153,9 @@ def _visible_group_pages(
     return pages
 
 
-def answer(definition: FlowDefinition, state: FlowState, page_key: str, raw: str) -> FlowState:
+def answer(
+    definition: FlowDefinition, state: FlowState, page_key: str, raw: str, *, checks: FlowValidatorChecks
+) -> FlowState:
     """Commit ``raw`` to the page at ``page_key`` and return the new state.
 
     A failing validation leaves the previous answer in place and records
@@ -170,7 +172,7 @@ def answer(definition: FlowDefinition, state: FlowState, page_key: str, raw: str
             translated_message="application.flows.errors.answer_target_not_visible",
             context={"page_key": page_key, "flow_id": definition.id},
         )
-    canonical, verdicts = run_answer_validation(entry.page, raw)
+    canonical, verdicts = run_answer_validation(entry.page, raw, checks=checks)
     if any(not verdict.ok for verdict in verdicts):
         new_verdicts = dict(state.verdicts)
         new_verdicts[page_key] = tuple(verdict for verdict in verdicts if not verdict.ok)
@@ -198,7 +200,7 @@ def answer(definition: FlowDefinition, state: FlowState, page_key: str, raw: str
     )
 
 
-def next_page(definition: FlowDefinition, state: FlowState, *, checks: CrossFieldChecks) -> FlowState:
+def next_page(definition: FlowDefinition, state: FlowState, *, checks: FlowValidatorChecks) -> FlowState:
     """Advance the cursor to the next visible page.
 
     Crossing out of a section runs that section's exit validators; any
@@ -437,14 +439,14 @@ def _run_section_exit(
     section_id: str,
     answers: Mapping[str, str],
     *,
-    checks: CrossFieldChecks,
+    checks: FlowValidatorChecks,
 ) -> tuple[ValidationVerdict, ...]:
     section = _section_by_id(definition, section_id)
     if section is None:
         return ()
     failures: list[ValidationVerdict] = []
     for validator_id in section.exit_validator_ids:
-        for verdict in checks.run(validator_id, answers):
+        for verdict in checks.run_cross_field(validator_id, answers):
             if not verdict.ok:
                 failures.append(verdict)
     return tuple(failures)

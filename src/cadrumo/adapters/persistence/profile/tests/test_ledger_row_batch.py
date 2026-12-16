@@ -66,7 +66,9 @@ def _ports(secure_objects: SecureObjectRepository) -> Generator[LedgerActionPort
         yield ports
 
 
-def _import_rows(secure_objects: SecureObjectRepository, tmp_path: Path, count: int) -> list[dict[str, str]]:
+def _import_rows(
+    secure_objects: SecureObjectRepository, tmp_path: Path, count: int, *, operation: PinnedAuthorityOperation
+) -> list[dict[str, str]]:
     """Import ``count`` outgoing rows and name each with the ``modified_at`` it is seen with."""
     transaction_repository, event_repository = repositories(secure_objects)
     statement = tmp_path / "rows.csv"
@@ -78,8 +80,9 @@ def _import_rows(secure_objects: SecureObjectRepository, tmp_path: Path, count: 
         ports=build_ledger_import_ports(),
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
+        operation=operation,
     )
-    catalogue = transaction_repository.load()
+    catalogue = transaction_repository.load(operation=operation)
     return [
         {"transaction_id": row.transaction_id, "expected_modified_at": row.modified_at.isoformat()}
         for row in sorted(catalogue.transactions.values(), key=lambda row: row.transaction_id)
@@ -98,7 +101,7 @@ def _run(
 def test_exclude_batch_answers_every_row_and_writes_only_the_seen_active_rows(
     secure_objects: SecureObjectRepository, tmp_path: Path, *, operation: PinnedAuthorityOperation
 ) -> None:
-    seen = _import_rows(secure_objects, tmp_path, 4)
+    seen = _import_rows(secure_objects, tmp_path, 4, operation=operation)
     stale = {**seen[1], "expected_modified_at": datetime(2020, 1, 1, tzinfo=UTC).isoformat()}
     persist_verified_revision_citing_transaction(
         secure_objects, transaction_id=seen[2]["transaction_id"], operation=operation
@@ -108,7 +111,7 @@ def test_exclude_batch_answers_every_row_and_writes_only_the_seen_active_rows(
 
     with _ports(secure_objects) as ports:
         first = _run(LEDGER_EXCLUDE_BATCH_OPERATION_DEFINITION_ID, payload, ports)
-        catalogue = ports.transaction_repository.load()
+        catalogue = ports.transaction_repository.load(operation=operation)
 
     assert [(row.outcome, row.cause) for row in first] == [
         ("applied", None),
@@ -142,9 +145,9 @@ def test_exclude_batch_answers_every_row_and_writes_only_the_seen_active_rows(
 
 
 def test_link_and_attach_batches_write_each_row_through_the_single_actions(
-    secure_objects: SecureObjectRepository, tmp_path: Path
+    secure_objects: SecureObjectRepository, tmp_path: Path, *, operation: PinnedAuthorityOperation
 ) -> None:
-    seen = _import_rows(secure_objects, tmp_path, 2)
+    seen = _import_rows(secure_objects, tmp_path, 2, operation=operation)
     invoice = purchase_invoice()
     InvoiceCatalogueRepository(objects=secure_objects).save(build_invoice_catalogue((invoice,)))
     link = LedgerLinkBatchRequest.model_validate(
@@ -159,7 +162,7 @@ def test_link_and_attach_batches_write_each_row_through_the_single_actions(
     with _ports(secure_objects) as ports:
         linked = _run(LEDGER_LINK_BATCH_OPERATION_DEFINITION_ID, link, ports)
         attachments = {row["transaction_id"]: _attachment(ports, index) for index, row in enumerate(seen)}
-        current = ports.transaction_repository.load()
+        current = ports.transaction_repository.load(operation=operation)
         attach = LedgerAttachBatchRequest.model_validate(
             {
                 "profile_id": _PROFILE,
@@ -174,7 +177,7 @@ def test_link_and_attach_batches_write_each_row_through_the_single_actions(
             }
         )
         attached = _run(LEDGER_ATTACH_BATCH_OPERATION_DEFINITION_ID, attach, ports)
-        stored = ports.transaction_repository.load()
+        stored = ports.transaction_repository.load(operation=operation)
 
     assert [(row.outcome, row.cause) for row in linked] == [("applied", None), ("refused", "invalid")]
     assert stored.transactions[seen[0]["transaction_id"]].invoice_id == invoice.invoice_id
@@ -210,8 +213,10 @@ def _invoice_numbered(index: int) -> Invoice:
 
 
 @pytest.mark.perf
-def test_one_thousand_row_batches_are_timed_per_form(secure_objects: SecureObjectRepository, tmp_path: Path) -> None:
-    seen = _import_rows(secure_objects, tmp_path, 1000)
+def test_one_thousand_row_batches_are_timed_per_form(
+    secure_objects: SecureObjectRepository, tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
+    seen = _import_rows(secure_objects, tmp_path, 1000, operation=operation)
     invoices = tuple(_invoice_numbered(index) for index in range(len(seen)))
     InvoiceCatalogueRepository(objects=secure_objects).save(build_invoice_catalogue(invoices))
     timings: dict[str, float] = {}
@@ -231,7 +236,7 @@ def test_one_thousand_row_batches_are_timed_per_form(secure_objects: SecureObjec
         )
         timings["link"] = time.perf_counter() - started
         attachments = {row["transaction_id"]: _attachment(ports, index) for index, row in enumerate(seen)}
-        current = ports.transaction_repository.load().transactions
+        current = ports.transaction_repository.load(operation=operation).transactions
         rows = tuple(
             {
                 "transaction_id": txid,
@@ -247,7 +252,7 @@ def test_one_thousand_row_batches_are_timed_per_form(secure_objects: SecureObjec
             ports,
         )
         timings["attach"] = time.perf_counter() - started
-        current = ports.transaction_repository.load().transactions
+        current = ports.transaction_repository.load(operation=operation).transactions
         rows = tuple(
             {"transaction_id": txid, "expected_modified_at": current[txid].modified_at.isoformat()}
             for txid in (row["transaction_id"] for row in seen)

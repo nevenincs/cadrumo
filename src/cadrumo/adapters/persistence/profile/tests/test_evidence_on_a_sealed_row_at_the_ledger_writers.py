@@ -20,6 +20,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.aggregation.ledger_filing_snapshot import (
     compute_ledger_filing_snapshot,
@@ -38,6 +39,7 @@ from cadrumo.domain.transactions.classification_origin import ClassificationOrig
 from cadrumo.domain.transactions.enums import BusinessClassification
 from cadrumo.domain.transactions.errors import TransactionValidationError
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .classification_origin_support import (
     AUTOMATION,
     BUCKET_ID,
@@ -63,21 +65,26 @@ def ledger(tmp_path: Path) -> Generator[Ledger]:
         yield composed
 
 
-def _seal(ledger: Ledger, row: str) -> LedgerFilingSnapshot:
+def _seal(ledger: Ledger, row: str, *, operation: PinnedAuthorityOperation) -> LedgerFilingSnapshot:
     persist_verified_revision_citing_transaction(
         ledger.objects, transaction_id=row, bucket_id=BUCKET_ID, operation=ledger.ports.operation
     )
     snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=(row,),
-        catalogue=ledger.transactions.load(),
+        catalogue=ledger.transactions.load(operation=operation),
         captured_at=datetime(2025, 2, 1, tzinfo=UTC),
     )
-    assert evaluate_ledger_filing_staleness(snapshot, ledger.transactions.load()).is_stale is False
+    assert evaluate_ledger_filing_staleness(snapshot, ledger.transactions.load(operation=operation)).is_stale is False
     return snapshot
 
 
 def _attach(
-    ledger: Ledger, row: str, *, evidence: str | None = None, attachments: tuple[str, ...] = ()
+    ledger: Ledger,
+    row: str,
+    *,
+    evidence: str | None = None,
+    attachments: tuple[str, ...] = (),
+    operation: PinnedAuthorityOperation,
 ) -> ManualLedgerTransactionResult:
     return attach_manual_transaction_evidence(
         bucket_id=BUCKET_ID,
@@ -86,11 +93,14 @@ def _attach(
         attachment_ids=attachments,
         actor=PERSON,
         ports=ledger.ports,
+        operation=operation,
     )
 
 
 def _sealed_rule_row(ledger: Ledger) -> str:
-    return add_row_classified_by_a_rule(ledger, description="stamped by a rule and cited by a finalized revision")
+    return add_row_classified_by_a_rule(
+        ledger, description="stamped by a rule and cited by a finalized revision", operation=ledger.ports.operation
+    )
 
 
 def _sealed_hand_row(ledger: Ledger) -> str:
@@ -98,6 +108,7 @@ def _sealed_hand_row(ledger: Ledger) -> str:
         ledger,
         description="stamped by hand and cited by a finalized revision",
         classification=BusinessClassification.BUSINESS,
+        operation=ledger.ports.operation,
     )
 
 
@@ -116,17 +127,24 @@ def test_a_person_attaching_a_supplementary_document_to_a_sealed_row_moves_nothi
     ledger: Ledger, make_row: Callable[[Ledger], str], origin_after_a_document: ClassificationOrigin, stamp: str
 ) -> None:
     row = make_row(ledger)
-    assert ledger.row(row).classified_by == stamp
-    snapshot = _seal(ledger, row)
-    before = ledger.row(row)
+    assert ledger.row(row, operation=pinned_operation_for_tests()).classified_by == stamp
+    snapshot = _seal(ledger, row, operation=pinned_operation_for_tests())
+    before = ledger.row(row, operation=pinned_operation_for_tests())
 
-    result = _attach(ledger, row, attachments=(store_attachment(ledger, b"supplementary"),))
+    result = _attach(
+        ledger, row, attachments=(store_attachment(ledger, b"supplementary"),), operation=pinned_operation_for_tests()
+    )
 
-    after = ledger.row(row)
+    after = ledger.row(row, operation=pinned_operation_for_tests())
     assert len(after.attachment_ids) == 1
     assert after.transaction_id == before.transaction_id
     assert row_fingerprint(after) == row_fingerprint(before)
-    assert evaluate_ledger_filing_staleness(snapshot, ledger.transactions.load()).is_stale is False
+    assert (
+        evaluate_ledger_filing_staleness(
+            snapshot, ledger.transactions.load(operation=pinned_operation_for_tests())
+        ).is_stale
+        is False
+    )
     assert len(result.stale_finalized_revisions) == 1
     assert after.classification_origin is origin_after_a_document
 
@@ -139,19 +157,24 @@ def test_a_person_linking_purchase_evidence_to_a_sealed_row_takes_it_and_reports
     invoice = synthetic_invoice("SYNTHETIC-1", operation=ledger.ports.operation)
     ledger.invoices.save(build_invoice_catalogue([invoice]))
     row = make_row(ledger)
-    snapshot = _seal(ledger, row)
-    before = ledger.row(row)
+    snapshot = _seal(ledger, row, operation=pinned_operation_for_tests())
+    before = ledger.row(row, operation=pinned_operation_for_tests())
 
-    result = _attach(ledger, row, evidence=invoice.invoice_id)
+    result = _attach(ledger, row, evidence=invoice.invoice_id, operation=pinned_operation_for_tests())
 
-    after = ledger.row(row)
+    after = ledger.row(row, operation=pinned_operation_for_tests())
     assert after.purchase_invoice_evidence_id == invoice.invoice_id
     assert after.transaction_id == before.transaction_id
     # The current field set watches the evidence a recalculation reads, so a snapshot sealed under it
     # goes stale; the set before it, which an older revision keeps comparing under, does not see the link.
     assert row_fingerprint(after) != row_fingerprint(before)
     assert row_fingerprint(after, field_set_version=3) == row_fingerprint(before, field_set_version=3)
-    assert evaluate_ledger_filing_staleness(snapshot, ledger.transactions.load()).is_stale is True
+    assert (
+        evaluate_ledger_filing_staleness(
+            snapshot, ledger.transactions.load(operation=pinned_operation_for_tests())
+        ).is_stale
+        is True
+    )
     assert len(result.stale_finalized_revisions) == 1
     assert after.classification_origin is ClassificationOrigin.PERSON
 
@@ -173,14 +196,15 @@ def test_a_blank_identifier_links_nothing_and_takes_no_row_at_the_writer(ledger:
         description="classified by an automation",
         actor=AUTOMATION,
         classification=BusinessClassification.BUSINESS,
+        operation=pinned_operation_for_tests(),
     )
     attachment = store_attachment(ledger, b"beside a blank identifier")
-    before = ledger.row(by_automation)
+    before = ledger.row(by_automation, operation=pinned_operation_for_tests())
     assert before.classification_origin is ClassificationOrigin.AUTOMATION
 
-    _attach(ledger, by_automation, evidence=blank, attachments=(attachment,))
+    _attach(ledger, by_automation, evidence=blank, attachments=(attachment,), operation=pinned_operation_for_tests())
 
-    after = ledger.row(by_automation)
+    after = ledger.row(by_automation, operation=pinned_operation_for_tests())
     assert after.purchase_invoice_evidence_id is None
     assert after.attachment_ids == (attachment,)
     assert after.classification_origin is ClassificationOrigin.AUTOMATION
@@ -193,21 +217,22 @@ def test_a_blank_identifier_alone_is_refused_and_stores_nothing(ledger: Ledger, 
         description="classified by an automation",
         actor=AUTOMATION,
         classification=BusinessClassification.BUSINESS,
+        operation=pinned_operation_for_tests(),
     )
-    before = ledger.stored()
+    before = ledger.stored(operation=pinned_operation_for_tests())
 
     with pytest.raises(TransactionValidationError):
-        _attach(ledger, by_automation, evidence=blank)
+        _attach(ledger, by_automation, evidence=blank, operation=pinned_operation_for_tests())
 
-    assert ledger.stored() == before
+    assert ledger.stored(operation=pinned_operation_for_tests()) == before
 
 
 def test_a_confirmation_with_a_reason_is_refused_on_a_sealed_row_and_names_the_field_not_the_value(
     ledger: Ledger,
 ) -> None:
     row = _sealed_hand_row(ledger)
-    snapshot = _seal(ledger, row)
-    before = ledger.stored()
+    snapshot = _seal(ledger, row, operation=pinned_operation_for_tests())
+    before = ledger.stored(operation=pinned_operation_for_tests())
     reason = "synthetic reason that must not be echoed"
 
     with pytest.raises(TransactionValidationError) as refused:
@@ -227,5 +252,10 @@ def test_a_confirmation_with_a_reason_is_refused_on_a_sealed_row_and_names_the_f
     assert "calculation_revision_id" in context
     assert reason not in str(refused.value)
     assert reason not in context.values()
-    assert ledger.stored() == before
-    assert evaluate_ledger_filing_staleness(snapshot, ledger.transactions.load()).is_stale is False
+    assert ledger.stored(operation=pinned_operation_for_tests()) == before
+    assert (
+        evaluate_ledger_filing_staleness(
+            snapshot, ledger.transactions.load(operation=pinned_operation_for_tests())
+        ).is_stale
+        is False
+    )

@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
@@ -44,31 +45,37 @@ class _EjercicioCatalogue:
     operation refuses, so a collector reaching past its window fails the test.
     """
 
-    def __init__(self, transactions: tuple[Transaction, ...]) -> None:
-        self._catalogue = TransactionCatalogue.from_transactions(transactions)
+    def __init__(self, transactions: tuple[Transaction, ...], *, authority: GovernedFactSource) -> None:
+        self._catalogue = TransactionCatalogue.from_transactions(transactions, authority=authority)
         self.windows: list[tuple[date, date]] = []
 
     @property
     def bucket_id(self) -> str:
         return _BUCKET_ID
 
-    def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         self.windows.append((start, end))
         return self._catalogue
 
-    def exists(self) -> bool:
+    def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         raise AssertionError("the collector reads only the ejercicio window")
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         raise AssertionError("the collector reads only the ejercicio window")
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         raise AssertionError(f"the collector reads only the ejercicio window, not {list(transaction_ids)}")
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         raise AssertionError(f"the collector reads only the ejercicio window, not a partition {start}..{end}")
 
-    def save(self, catalogue: TransactionCatalogue) -> None:
+    def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         raise AssertionError(f"the collector never writes ({len(catalogue.transactions)} transactions)")
 
 
@@ -138,7 +145,7 @@ def test_uninvoiced_business_expenses_are_named_in_one_advisory(operation: Pinne
         business_classification=BusinessClassification.MIXED,
         business_pct=Decimal("0.5"),
     )
-    repository = _EjercicioCatalogue((first, second))
+    repository = _EjercicioCatalogue((first, second), authority=operation)
 
     diagnostics = _diagnostics(repository, operation)
 
@@ -163,13 +170,14 @@ def test_invoiced_personal_incoming_baseless_and_archived_rows_do_not_fire(opera
             _transaction("zero-base", taxable_base=Decimal("0")),
             _transaction("archived", lifecycle_state=TransactionLifecycleState.ARCHIVED),
         ),
+        authority=operation,
     )
 
     assert _diagnostics(repository, operation) == ()
 
 
 def test_other_modelos_never_read_the_ledger(operation: PinnedAuthorityOperation) -> None:
-    repository = _EjercicioCatalogue((_transaction("expense-a"),))
+    repository = _EjercicioCatalogue((_transaction("expense-a"),), authority=operation)
 
     assert _diagnostics(repository, operation, modelo="349") == ()
     assert repository.windows == []

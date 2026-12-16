@@ -45,7 +45,7 @@ import pytest
 from ....core.period import Period
 from ....core.retencion_soportada import RetencionSoportadaClase
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.calculations.registry.ids import BindingId
 from ....domain.calculations.registry.renta_inmueble_bindings import (
     RentaInmuebleOriginPart,
@@ -179,7 +179,7 @@ def _records(year: int) -> dict[str, str]:
     return profile_facts((whole_year, half_year, shared), leases)
 
 
-def _rows(year: int) -> TransactionCatalogue:
+def _rows(year: int, *, authority: GovernedFactSource) -> TransactionCatalogue:
     return TransactionCatalogue.from_transactions(
         (
             *monthly_rent(year, amount=Decimal(900), lease_clave=0),
@@ -213,7 +213,8 @@ def _rows(year: int) -> TransactionCatalogue:
                 amount=Decimal(2000),
                 booked=date(year, 6, 30),
             ),
-        )
+        ),
+        authority=authority,
     )
 
 
@@ -252,7 +253,7 @@ def _total(revision: ModeloRevision, field: RentaInmuebleRowField) -> BindingId:
     )
 
 
-def _resolve(year: int) -> CalculationSourceResolution:
+def _resolve(year: int, *, authority: GovernedFactSource) -> CalculationSourceResolution:
     operation = governed_facts_in_scope()
     assert isinstance(operation, PinnedAuthorityOperation)
     revision = m100_revision(year)
@@ -269,7 +270,7 @@ def _resolve(year: int) -> CalculationSourceResolution:
         profile_decode_context=operation.profile_decode_context(),
     )
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(_rows(year))
+    repository.save(_rows(year, authority=authority), operation=operation)
     with bundled_indexed_authority().operation() as operation:
         return RentaInmuebleSourceResolver(
             transaction_repository=repository,
@@ -343,9 +344,9 @@ def test_the_hand_derivation_holds_for_a_year_of_365_days() -> None:
 
 
 @pytest.mark.parametrize("year", filing_year_envelope().years)
-def test_three_let_properties_reach_their_hand_derived_boxes(year: int) -> None:
+def test_three_let_properties_reach_their_hand_derived_boxes(year: int, operation: PinnedAuthorityOperation) -> None:
     revision = m100_revision(year)
-    resolution = _resolve(year)
+    resolution = _resolve(year, authority=operation)
     values = resolution.row_binding_values
     expected = _expected(year)
     fields = {

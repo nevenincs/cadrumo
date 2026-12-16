@@ -305,12 +305,12 @@ def aggregate_renta_gasto_ledger_from_repositories(
     window = cumulative_year_to_date_window(period)
     left_out: OutOfWindowTransactionSummary | None = None
     if criteria is None or invoices is None:
-        partition = repository.partition_by_date_range(window.start, window.end)
+        partition = repository.partition_by_date_range(window.start, window.end, operation=operation)
         catalogue = partition.in_window
     else:
         # A row's date may be its invoice's, so a row banked outside the window can belong in it.
         partition = None
-        whole_catalogue = repository.load()
+        whole_catalogue = repository.load(operation=operation)
         catalogue = rows_touching_window(
             whole_catalogue,
             invoices,

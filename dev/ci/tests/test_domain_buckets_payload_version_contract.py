@@ -135,7 +135,9 @@ def test_inventory_events_persist_version_one(tmp_path: Path) -> None:
                 ),
                 document_file_name=lambda _digest: None,
                 bucket_event_repository=BucketEventHistoryRepository(objects=profile.repository),
-                claim_reads_factory=lambda bucket_id: claim_reads(profile, bucket_id),
+                claim_reads_factory=lambda bucket_id: claim_reads(
+                    profile, bucket_id, operation=pinned_operation_for_tests()
+                ),
             ),
         ).create(
             bucket_id=profile.bucket_id,

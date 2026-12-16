@@ -159,7 +159,9 @@ def prepare_manual_transaction(
     event_repository = resolve_bucket_event_repository(
         bucket_id=command.bucket_id, repository=ports.bucket_event_repository
     )
-    catalogue, catalogue_revision = _catalogue_for_manual_add(repository, require_revision_guard=require_revision_guard)
+    catalogue, catalogue_revision = _catalogue_for_manual_add(
+        repository, require_revision_guard=require_revision_guard, operation=ports.operation
+    )
     if command.idempotency_key is not None:
         # The idempotency key is authoritative for row identity: a keyed row
         # carries the clock-free provider id `manual:{bucket}:{key}` on
@@ -175,7 +177,7 @@ def prepare_manual_transaction(
                 None,
             )
         elif isinstance(repository, TransactionInsertWriterProtocol):
-            existing = repository.find_by_provider_transaction_id(provider_id)
+            existing = repository.find_by_provider_transaction_id(provider_id, operation=ports.operation)
         if existing is not None:
             if command_matches_current(command, existing):
                 # Guarded idempotent retry: same idempotency key, identical content.
@@ -249,14 +251,12 @@ def prepare_manual_transaction(
 
 
 def commit_manual_transaction(
-    prepared: PreparedManualTransaction,
-    *,
-    ports: LedgerActionPorts,
+    prepared: PreparedManualTransaction, *, ports: LedgerActionPorts, operation: PinnedAuthorityOperation
 ) -> ManualLedgerTransactionResult:
     """Write a prepared manual add: the row and its event co-commit, then the attachment back-references."""
     transaction = prepared.transaction
     if prepared.catalogue is None:
-        _insert_prepared_transaction(prepared)
+        _insert_prepared_transaction(prepared, operation=operation)
     else:
         save_transaction_catalogue_and_events(
             transaction_repository=prepared.repository,
@@ -264,13 +264,17 @@ def commit_manual_transaction(
             catalogue=upsert_transaction(prepared.catalogue, transaction),
             events=(prepared.event,),
             expected_catalogue_revision=prepared.catalogue_revision,
+            operation=operation,
         )
     record_attachment_back_references(transaction, attachment_store=ports.attachment_store)
     return build_manual_ledger_result(prepared.command.bucket_id, transaction, (prepared.event.event_id,))
 
 
 def _catalogue_for_manual_add(
-    repository: TransactionCatalogueCoCommitWriterProtocol, *, require_revision_guard: bool
+    repository: TransactionCatalogueCoCommitWriterProtocol,
+    *,
+    require_revision_guard: bool,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[TransactionCatalogue | None, str | None]:
     """Return the loaded catalogue an add is written through, or none when the repository adds rows directly."""
     if isinstance(repository, TransactionInsertWriterProtocol):
@@ -280,13 +284,13 @@ def _catalogue_for_manual_add(
             bucket_id=repository.bucket_id,
             repository=repository,
         )
-        return guarded_repository.load_revisioned()
+        return guarded_repository.load_revisioned(operation=operation)
     if isinstance(repository, RevisionGuardedTransactionCatalogueCoCommitWriterProtocol):
-        return repository.load_revisioned()
-    return repository.load(), None
+        return repository.load_revisioned(operation=operation)
+    return repository.load(operation=operation), None
 
 
-def _insert_prepared_transaction(prepared: PreparedManualTransaction) -> None:
+def _insert_prepared_transaction(prepared: PreparedManualTransaction, *, operation: PinnedAuthorityOperation) -> None:
     """Add the prepared row and its event in one transaction, guarded on the row and its idempotency key.
 
     A keyless add whose row is already stored (the same content at the same
@@ -307,18 +311,20 @@ def _insert_prepared_transaction(prepared: PreparedManualTransaction) -> None:
                 (transaction,),
                 (event_write,),
                 absent_provider_transaction_ids=(transaction.raw.provider_transaction_id,) if keyed else (),
+                operation=operation,
             ),
         )
     except LedgerPersistenceConflictError:
         if keyed or not isinstance(repository, RevisionGuardedTransactionCatalogueCoCommitWriterProtocol):
             raise
-        catalogue, revision = repository.load_revisioned()
+        catalogue, revision = repository.load_revisioned(operation=operation)
         save_transaction_catalogue_and_events(
             transaction_repository=repository,
             event_repository=prepared.event_repository,
             catalogue=upsert_transaction(catalogue, transaction),
             events=(prepared.event,),
             expected_catalogue_revision=revision,
+            operation=operation,
         )
 
 
@@ -331,6 +337,7 @@ def link_manual_transaction_invoice(
     source_command: str = "aeat app ledger link",
     ports: LedgerActionPorts,
     occurred_at: datetime | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> InvoiceTransactionLinkResult:
     """Establish an atomic invoice-only relationship for one ledger transaction.
 
@@ -358,7 +365,7 @@ def link_manual_transaction_invoice(
     trimmed_actor = require_actor(actor, operation="ledger invoice linkage")
     trimmed_source_command = require_source_command(source_command, operation="ledger invoice linkage")
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-    current = require_transaction(repository.load_by_ids((transaction_id,)), transaction_id)
+    current = require_transaction(repository.load_by_ids((transaction_id,), operation=operation), transaction_id)
     if not takes_changes(current.lifecycle_state) or not takes_invoice(current.direction):
         raise InvoiceLinkError(
             "only an active movement of money in or out can have an invoice linked",
@@ -412,6 +419,7 @@ def link_manual_transaction_invoice(
         invoice_repository=invoices_repo,
         transaction_repository=repository,
         extra_writes=(bucket_event_history_write(event_repository, (event,)),),
+        operation=operation,
     )
     return result.model_copy(update={"bucket_event_ids": (event.event_id,)})
 

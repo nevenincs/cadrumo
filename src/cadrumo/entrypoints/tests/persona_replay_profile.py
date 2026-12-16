@@ -52,9 +52,11 @@ from ...application.retencion_soportada_certificado.requests import RetencionSop
 from ...application.retencion_soportada_certificado.results import RetencionSoportadaMutationProjection
 from ...application.user_profile.ascendant_rows import ProfileAscendantFact, ProfileAscendantRow
 from ...application.user_profile.descendant_rows import ProfileDescendantFact, ProfileDescendantRow
-from ...application.user_profile.profile_operation_contracts import (
+from ...application.user_profile.governed_profile_rows import (
     PROFILE_ASCENDANTS_OPERATION_DEFINITION_ID,
     PROFILE_DESCENDANTS_OPERATION_DEFINITION_ID,
+)
+from ...application.user_profile.profile_operation_contracts import (
     PROFILE_FIELD_MUTATION_OPERATION_DEFINITION_ID,
     PROFILE_PATCH_OPERATION_DEFINITION_ID,
     PROFILE_REPEATABLE_ROW_MUTATION_OPERATION_DEFINITION_ID,
@@ -67,6 +69,7 @@ from ...application.user_profile.profile_operation_contracts import (
     ProfileRepeatableRowValue,
 )
 from ...core.retencion_soportada import RetencionSoportadaClase
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.contribuyente.inventory.closing_foundations import (
     InventoryClosingAuthority,
     InventoryClosingDecisionEvidence,
@@ -237,7 +240,9 @@ def _replay_withholding(persona: Persona, world: PersonaWorld) -> None:
             raise PersonaMaterialisationError(f"{persona.id} {certificate.payer}: {recorded.refusal}")
 
 
-def _imported_transactions(persona: Persona, world: PersonaWorld) -> dict[str, str]:
+def _imported_transactions(
+    persona: Persona, world: PersonaWorld, *, operation: PinnedAuthorityOperation
+) -> dict[str, str]:
     """Import the statement and map each ledger ref to the transaction it became."""
     rows = persona.ledger
     statement = world.workdir / f"{persona.id}-statement.csv"
@@ -254,7 +259,7 @@ def _imported_transactions(persona: Persona, world: PersonaWorld) -> dict[str, s
         )
     stored = compose_ledger_action_ports(
         bucket_id=str(world.profile_id), operation=world.operation
-    ).transaction_repository.load()
+    ).transaction_repository.load(operation=operation)
     refs = {row.ref for row in rows}
     by_ref = {
         transaction.raw.provider_transaction_id: transaction_id

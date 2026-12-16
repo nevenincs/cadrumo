@@ -196,7 +196,7 @@ def stored_rows_holding_figures(
             record.payload,
             authority=selected,
         ).payload
-        if figures_held_without_business(stored_row):
+        if figures_held_without_business(stored_row, authority=authority):
             holding[transaction_id] = stored_row
     return holding
 

@@ -104,13 +104,17 @@ class _EmptyInvoiceCatalogueReader:
 
 
 class _EmptyTransactionCatalogueReader:
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue()
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         return TransactionCatalogue()
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         return LedgerDatePartition(in_window=TransactionCatalogue(), index_complete=True)
 
 
@@ -188,33 +192,43 @@ class InMemoryTransactionCatalogueRepository:
     def bucket_id(self) -> str:
         return self._bucket_id
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self._catalogue
 
-    def exists(self) -> bool:
+    def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         return bool(self._catalogue.transactions)
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         requested = frozenset(transaction_ids)
         return TransactionCatalogue.from_transactions(
-            transaction for transaction in self._catalogue.values() if transaction.transaction_id in requested
+            (transaction for transaction in self._catalogue.values() if transaction.transaction_id in requested),
+            authority=operation,
         )
 
-    def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         return TransactionCatalogue.from_transactions(
-            transaction
-            for transaction in self._catalogue.values()
-            if start <= transaction_filing_date(transaction) <= end
+            (
+                transaction
+                for transaction in self._catalogue.values()
+                if start <= transaction_filing_date(transaction) <= end
+            ),
+            authority=operation,
         )
 
-    def save(self, catalogue: TransactionCatalogue) -> None:
+    def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         self._catalogue = catalogue
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         in_window: list[Transaction] = []
         out_of_window: list[OutOfWindowTransactionIndexEntry] = []
         for transaction in self._catalogue.values():
-            earliest, latest = transaction_eligible_date_span(transaction)
+            earliest, latest = transaction_eligible_date_span(transaction, authority=operation)
             if earliest <= end and latest >= start:
                 in_window.append(transaction)
             else:
@@ -225,7 +239,7 @@ class InMemoryTransactionCatalogueRepository:
                     ),
                 )
         return LedgerDatePartition(
-            in_window=TransactionCatalogue.from_transactions(in_window),
+            in_window=TransactionCatalogue.from_transactions(in_window, authority=operation),
             out_of_window=tuple(out_of_window),
             out_of_window_summary=OutOfWindowTransactionSummary.from_index_entries(out_of_window),
             index_complete=False,
@@ -639,10 +653,11 @@ def resolve_m130(
     profile: ModeloWorkProfile | None = None,
     invoices: InvoiceCatalogueReader | None = None,
     year: int = _YEAR,
+    operation: PinnedAuthorityOperation,
 ) -> CalculationSourceResolution:
     profile = profile or cash_criterion_profile(year)
     tx_repo = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    tx_repo.save(TransactionCatalogue.from_transactions(rows))
+    tx_repo.save(TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation)
     with bundled_indexed_authority().operation() as operation:
         return LedgerRentaGastosPagoFraccionadoAggregationSourceResolver(
             transaction_repository=tx_repo,
@@ -671,10 +686,11 @@ def resolve_m100(
     year: int = _YEAR,
     invoices: InvoiceCatalogueReader | None = None,
     prorrata_register: ProrrataRegister | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> CalculationSourceResolution:
     profile = profile or cash_criterion_profile(year)
     tx_repo = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    tx_repo.save(TransactionCatalogue.from_transactions(rows))
+    tx_repo.save(TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation)
     with bundled_indexed_authority().operation() as operation:
         return LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
             ports=InvoiceCatalogueReadPorts(

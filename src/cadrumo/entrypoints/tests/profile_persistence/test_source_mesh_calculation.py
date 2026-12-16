@@ -222,7 +222,7 @@ def test_modelo_349_refuses_intracom_ledger_rows_without_operator_rows(
         operation=operation,
     )
     intracom_sale = _intracom_ledger_transaction("intracom-sale-de", authority=operation)
-    tx_repo.save(TransactionCatalogue.from_transactions((intracom_sale,)))
+    tx_repo.save(TransactionCatalogue.from_transactions((intracom_sale,), authority=operation), operation=operation)
 
     with pytest.raises(ModeloAggregationBindingError) as exc_info, bundled_indexed_authority().operation() as operation:
         calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
@@ -262,7 +262,7 @@ def test_modelo_349_monthly_refuses_midmonth_intracom_ledger_rows_without_operat
     intracom_sale = _intracom_ledger_transaction(
         "intracom-sale-march-20", booked_date=date(2026, 3, 20), authority=operation
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((intracom_sale,)))
+    tx_repo.save(TransactionCatalogue.from_transactions((intracom_sale,), authority=operation), operation=operation)
 
     with pytest.raises(ModeloAggregationBindingError) as exc_info, bundled_indexed_authority().operation() as operation:
         calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(

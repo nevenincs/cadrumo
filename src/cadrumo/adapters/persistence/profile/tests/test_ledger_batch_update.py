@@ -49,10 +49,17 @@ def _ports(secure_objects: SecureObjectRepository) -> Generator[LedgerActionPort
         yield ports
 
 
-def _rows(secure_objects: SecureObjectRepository, count: int) -> tuple[Transaction, ...]:
+def _rows(
+    secure_objects: SecureObjectRepository, count: int, *, operation: PinnedAuthorityOperation
+) -> tuple[Transaction, ...]:
     for index in range(count):
-        create_manual_row(secure_objects, description=f"synthetic batch row {index}", idempotency_key=f"batch-{index}")
-    catalogue = repositories(secure_objects)[0].load()
+        create_manual_row(
+            secure_objects,
+            description=f"synthetic batch row {index}",
+            idempotency_key=f"batch-{index}",
+            operation=operation,
+        )
+    catalogue = repositories(secure_objects)[0].load(operation=operation)
     return tuple(sorted(catalogue.transactions.values(), key=lambda row: row.raw.description))
 
 
@@ -77,10 +84,16 @@ def _row(
 
 
 def _plan(
-    secure_objects: SecureObjectRepository, rows: tuple[LedgerBatchUpdateRow, ...], *, later: timedelta = timedelta()
+    secure_objects: SecureObjectRepository,
+    rows: tuple[LedgerBatchUpdateRow, ...],
+    *,
+    later: timedelta = timedelta(),
+    operation: PinnedAuthorityOperation,
 ) -> BatchUpdatePlan:
     # Each plan is stamped a little after the newest stored row, so its correction events are distinct.
-    newest = max(row.modified_at for row in repositories(secure_objects)[0].load().transactions.values())
+    newest = max(
+        row.modified_at for row in repositories(secure_objects)[0].load(operation=operation).transactions.values()
+    )
     at = newest + timedelta(minutes=1) + later
     with _ports(secure_objects) as ports:
         return plan_batch_update(
@@ -88,9 +101,11 @@ def _plan(
         )
 
 
-def _write(secure_objects: SecureObjectRepository, plan: BatchUpdatePlan) -> tuple[str, ...]:
+def _write(
+    secure_objects: SecureObjectRepository, plan: BatchUpdatePlan, *, operation: PinnedAuthorityOperation
+) -> tuple[str, ...]:
     with _ports(secure_objects) as ports:
-        return write_batch_update(bucket_id=BUCKET_ID, plan=plan, ports=ports)
+        return write_batch_update(bucket_id=BUCKET_ID, plan=plan, ports=ports, operation=operation)
 
 
 def _event_types(secure_objects: SecureObjectRepository) -> list[BucketEventType]:
@@ -100,10 +115,10 @@ def _event_types(secure_objects: SecureObjectRepository) -> list[BucketEventType
 def test_one_property_set_is_written_onto_every_row_in_one_save_with_previous_values(
     secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    rows = _rows(secure_objects, 3)
+    rows = _rows(secure_objects, 3, operation=operation)
     category = _category(operation)
     request = tuple(_row(row, _business(category)) for row in rows)
-    preview = _plan(secure_objects, request)
+    preview = _plan(secure_objects, request, operation=operation)
     assert [row.outcome for row in preview.rows] == ["applied"] * 3
     assert all(
         row.previous
@@ -113,13 +128,16 @@ def test_one_property_set_is_written_onto_every_row_in_one_save_with_previous_va
         for row in preview.rows
     )
     # A preview writes nothing.
-    assert all(row.category_id is None for row in repositories(secure_objects)[0].load().transactions.values())
+    assert all(
+        row.category_id is None
+        for row in repositories(secure_objects)[0].load(operation=operation).transactions.values()
+    )
 
-    written = _plan(secure_objects, request)
+    written = _plan(secure_objects, request, operation=operation)
     assert written.digest == preview.digest
-    event_ids = _write(secure_objects, written)
+    event_ids = _write(secure_objects, written, operation=operation)
     assert event_ids
-    stored = repositories(secure_objects)[0].load().transactions
+    stored = repositories(secure_objects)[0].load(operation=operation).transactions
     for result in written.rows:
         assert result.result_transaction_id is not None
         assert stored[result.result_transaction_id].category_id == category
@@ -131,7 +149,7 @@ def test_one_property_set_is_written_onto_every_row_in_one_save_with_previous_va
 def test_a_row_changed_since_it_was_seen_or_gone_is_a_conflict_and_the_others_apply(
     secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    first, second, third = _rows(secure_objects, 3)
+    first, second, third = _rows(secure_objects, 3, operation=operation)
     properties = _business(_category(operation))
     missing = LedgerBatchUpdateRow(
         transaction_id="0" * 64, expected_modified_at=first.modified_at.isoformat(), properties=properties
@@ -142,73 +160,79 @@ def test_a_row_changed_since_it_was_seen_or_gone_is_a_conflict_and_the_others_ap
         missing,
         _row(third, properties),
     )
-    plan = _plan(secure_objects, request)
+    plan = _plan(secure_objects, request, operation=operation)
     assert [(row.outcome, row.cause) for row in plan.rows] == [
         ("applied", None),
         ("conflict", "changed_since_seen"),
         ("conflict", "not_found"),
         ("applied", None),
     ]
-    _write(secure_objects, plan)
-    stored = repositories(secure_objects)[0].load().transactions
+    _write(secure_objects, plan, operation=operation)
+    stored = repositories(secure_objects)[0].load(operation=operation).transactions
     assert stored[second.transaction_id] == second
 
 
 def test_an_invalid_value_refuses_only_its_row_with_a_said_cause(
     secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    first, second = _rows(secure_objects, 2)
+    first, second = _rows(secure_objects, 2, operation=operation)
     good = _business(_category(operation))
     unknown = _business("no-such-synthetic-category")
-    plan = _plan(secure_objects, (_row(first, unknown), _row(second, good)))
+    plan = _plan(secure_objects, (_row(first, unknown), _row(second, good)), operation=operation)
     refused, applied = plan.rows
     assert (refused.outcome, refused.cause) == ("refused", "invalid")
     assert refused.messages and all(message.strip() for message in refused.messages)
     assert applied.outcome == "applied"
-    _write(secure_objects, plan)
-    stored = repositories(secure_objects)[0].load().transactions
+    _write(secure_objects, plan, operation=operation)
+    stored = repositories(secure_objects)[0].load(operation=operation).transactions
     assert stored[first.transaction_id] == first
 
 
 def test_a_row_a_finalized_declaration_cites_is_refused_as_sealed(
     secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    sealed, free = _rows(secure_objects, 2)
+    sealed, free = _rows(secure_objects, 2, operation=operation)
     persist_verified_revision_citing_transaction(
         secure_objects, transaction_id=sealed.transaction_id, operation=operation
     )
     properties = _business(_category(operation))
-    plan = _plan(secure_objects, (_row(sealed, properties), _row(free, properties)))
+    plan = _plan(secure_objects, (_row(sealed, properties), _row(free, properties)), operation=operation)
     assert [(row.outcome, row.cause) for row in plan.rows] == [("refused", "sealed"), ("applied", None)]
 
 
 def test_a_restated_value_is_unchanged_and_writes_nothing(
     secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    (row,) = _rows(secure_objects, 1)
+    (row,) = _rows(secure_objects, 1, operation=operation)
     properties = _business(_category(operation))
-    _write(secure_objects, _plan(secure_objects, (_row(row, properties),)))
-    current = next(iter(repositories(secure_objects)[0].load().transactions.values()))
+    _write(secure_objects, _plan(secure_objects, (_row(row, properties),), operation=operation), operation=operation)
+    current = next(iter(repositories(secure_objects)[0].load(operation=operation).transactions.values()))
     events_before = _event_types(secure_objects)
-    again = _plan(secure_objects, (_row(current, properties),))
+    again = _plan(secure_objects, (_row(current, properties),), operation=operation)
     assert [result.outcome for result in again.rows] == ["unchanged"]
-    assert _write(secure_objects, again) == ()
+    assert _write(secure_objects, again, operation=operation) == ()
     assert _event_types(secure_objects) == events_before
 
 
 def test_undo_writes_the_previous_values_back_as_a_new_correction(
     secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    rows = _rows(secure_objects, 2)
+    rows = _rows(secure_objects, 2, operation=operation)
     first_category, second_category = _category(operation, 0), _category(operation, 1)
-    _write(secure_objects, _plan(secure_objects, tuple(_row(row, _business(first_category)) for row in rows)))
-    stored = repositories(secure_objects)[0].load().transactions
+    _write(
+        secure_objects,
+        _plan(secure_objects, tuple(_row(row, _business(first_category)) for row in rows), operation=operation),
+        operation=operation,
+    )
+    stored = repositories(secure_objects)[0].load(operation=operation).transactions
     edit = LedgerPropertySet(fields=("category_id",), category_id=second_category)
-    applied = _plan(secure_objects, tuple(_row(row, edit) for row in stored.values()), later=timedelta(hours=1))
-    _write(secure_objects, applied)
+    applied = _plan(
+        secure_objects, tuple(_row(row, edit) for row in stored.values()), later=timedelta(hours=1), operation=operation
+    )
+    _write(secure_objects, applied, operation=operation)
     history = len(_event_types(secure_objects))
 
-    after = repositories(secure_objects)[0].load().transactions
+    after = repositories(secure_objects)[0].load(operation=operation).transactions
     undo = tuple(
         LedgerBatchUpdateRow(
             transaction_id=result.result_transaction_id or "",
@@ -217,10 +241,10 @@ def test_undo_writes_the_previous_values_back_as_a_new_correction(
         )
         for result in applied.rows
     )
-    undone = _plan(secure_objects, undo, later=timedelta(hours=2))
+    undone = _plan(secure_objects, undo, later=timedelta(hours=2), operation=operation)
     assert [row.outcome for row in undone.rows] == ["applied", "applied"]
-    _write(secure_objects, undone)
-    restored = repositories(secure_objects)[0].load().transactions
+    _write(secure_objects, undone, operation=operation)
+    restored = repositories(secure_objects)[0].load(operation=operation).transactions
     assert {row.category_id for row in restored.values()} == {first_category}
     # History is kept: the undo is one more recorded correction, not an erasure.
     assert len(restored) == len(after)
@@ -241,9 +265,12 @@ def test_one_thousand_row_batch_edit_is_timed(
         ports=build_ledger_import_ports(),
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
+        operation=operation,
     )
     properties = _business(_category(operation))
-    rows = tuple(_row(row, properties) for row in transaction_repository.load().transactions.values())
+    rows = tuple(
+        _row(row, properties) for row in transaction_repository.load(operation=operation).transactions.values()
+    )
     with _ports(secure_objects) as ports:
         started = time.perf_counter()
         plan = plan_batch_update(
@@ -256,7 +283,7 @@ def test_one_thousand_row_batch_edit_is_timed(
         )
         planned = time.perf_counter() - started
         started = time.perf_counter()
-        written = write_batch_update(bucket_id=BUCKET_ID, plan=plan, ports=ports)
+        written = write_batch_update(bucket_id=BUCKET_ID, plan=plan, ports=ports, operation=operation)
         wrote = time.perf_counter() - started
     assert {row.outcome for row in plan.rows} == {"applied"} and written
     print(f"batch edit 1000 rows: plan={planned:.2f}s write={wrote:.2f}s")

@@ -6,6 +6,7 @@ from collections.abc import Collection
 from typing import override
 
 from ....core.secure_object_write import SecureObjectWrite
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.import_fingerprints import StoredImportKeys
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ...tests.ledger_partition_support import CatalogueTransactionRepository
@@ -43,9 +44,11 @@ class InMemoryTransactionRepository(
         self,
         catalogue: TransactionCatalogue,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         self._refuse_unpermitted_writes(extra_writes)
-        self.save(catalogue)
+        self.save(catalogue, operation=operation)
 
     @override
     def replace_if_current_with_secure_object_writes(
@@ -53,6 +56,8 @@ class InMemoryTransactionRepository(
         current: Transaction,
         replacement: Transaction,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         self._refuse_unpermitted_writes(extra_writes)
         if self._catalogue.get(current.transaction_id) != current:
@@ -60,10 +65,12 @@ class InMemoryTransactionRepository(
         updated = dict(self._catalogue.transactions)
         updated.pop(current.transaction_id)
         updated[replacement.transaction_id] = replacement
-        self._catalogue = TransactionCatalogue.from_transactions(updated.values())
+        self._catalogue = TransactionCatalogue.from_transactions(updated.values(), authority=operation)
 
     @override
-    def find_by_provider_transaction_id(self, provider_transaction_id: str) -> Transaction | None:
+    def find_by_provider_transaction_id(
+        self, provider_transaction_id: str, *, operation: PinnedAuthorityOperation
+    ) -> Transaction | None:
         return next(
             (row for row in self._catalogue.values() if row.raw.provider_transaction_id == provider_transaction_id),
             None,
@@ -71,7 +78,12 @@ class InMemoryTransactionRepository(
 
     @override
     def stored_import_keys(
-        self, transaction_ids: Collection[str], fingerprints: Collection[str], day_keys: Collection[str]
+        self,
+        transaction_ids: Collection[str],
+        fingerprints: Collection[str],
+        day_keys: Collection[str],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> StoredImportKeys:
         held = stored_import_keys_holding(self._catalogue.values())
         return StoredImportKeys(
@@ -88,6 +100,7 @@ class InMemoryTransactionRepository(
         *,
         absent_provider_transaction_ids: tuple[str, ...] = (),
         absent_import_fingerprints: tuple[str, ...] = (),
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Add the rows, refusing the whole batch as the encrypted store does when one is already held."""
         self._refuse_unpermitted_writes(extra_writes)
@@ -97,10 +110,12 @@ class InMemoryTransactionRepository(
         if (
             any(self._catalogue.get(transaction_id) is not None for transaction_id in transaction_ids)
             or any(
-                self.find_by_provider_transaction_id(provider_id) is not None
+                self.find_by_provider_transaction_id(provider_id, operation=operation) is not None
                 for provider_id in absent_provider_transaction_ids
             )
             or stored_import_keys_holding(self._catalogue.values()).fingerprints & frozenset(absent_import_fingerprints)
         ):
             raise LedgerPersistenceConflictError("a transaction of this ledger insert is already stored")
-        self._catalogue = TransactionCatalogue.from_transactions((*self._catalogue.values(), *transactions))
+        self._catalogue = TransactionCatalogue.from_transactions(
+            (*self._catalogue.values(), *transactions), authority=operation
+        )

@@ -269,8 +269,7 @@ def _contradicting_ledger_row_ids(
     if source_modelo != form_for_role(_ACTIVITY_LEDGER_EVIDENCE_SOURCE_ROLE, authority=operation):
         return ()
     catalogue = transaction_repository.load_for_date_range(
-        work_unit.period.start_date,
-        work_unit.period.end_date,
+        work_unit.period.start_date, work_unit.period.end_date, operation=operation
     )
     return tuple(
         sorted(

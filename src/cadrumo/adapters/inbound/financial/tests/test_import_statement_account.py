@@ -168,9 +168,12 @@ def _import(
     return project_ledger_import_result(execution, receipt)
 
 
-def _stored_account_ids(profile: _Profile) -> list[str | None]:
+def _stored_account_ids(profile: _Profile, *, operation: PinnedAuthorityOperation) -> list[str | None]:
     return sorted(
-        (transaction.own_account_id for transaction in profile.transactions.load().transactions.values()),
+        (
+            transaction.own_account_id
+            for transaction in profile.transactions.load(operation=operation).transactions.values()
+        ),
         key=str,
     )
 
@@ -207,7 +210,7 @@ def test_the_registered_account_a_statement_names_receives_its_rows_without_a_ch
 
     assert result.imported == 12
     assert result.registered_own_account_id is None
-    assert set(_stored_account_ids(profile)) == {"acc-02"}
+    assert set(_stored_account_ids(profile, operation=operation)) == {"acc-02"}
 
 
 def test_choosing_another_registered_account_refuses_the_file_and_writes_nothing(
@@ -223,7 +226,7 @@ def test_choosing_another_registered_account_refuses_the_file_and_writes_nothing
     ]
     assert result.imported == 0
     assert effects == [OperationEffect.NONE]
-    assert profile.transactions.load().transactions == {}
+    assert profile.transactions.load(operation=operation).transactions == {}
 
 
 def test_a_statement_that_names_no_account_takes_the_chosen_one(
@@ -238,7 +241,7 @@ def test_a_statement_that_names_no_account_takes_the_chosen_one(
 
     assert preview.statement_accounts == ()
     assert result.imported == 2
-    assert set(_stored_account_ids(profile)) == {"acc-01"}
+    assert set(_stored_account_ids(profile, operation=operation)) == {"acc-01"}
 
 
 def test_registering_the_statement_account_adds_one_masked_account_and_binds_every_row(
@@ -259,7 +262,7 @@ def test_registering_the_statement_account_adds_one_masked_account_and_binds_eve
     assert result.registered_own_account_id == account.own_account_id == "acc-01"
     assert [(item.own_account_id, item.registrable) for item in result.statement_accounts] == [("acc-01", False)]
     assert result.imported == 12
-    assert set(_stored_account_ids(profile)) == {"acc-01"}
+    assert set(_stored_account_ids(profile, operation=operation)) == {"acc-01"}
     assert effects == [OperationEffect.UNKNOWN, OperationEffect.UPDATED]
     assert result.settled_effect is OperationEffect.UPDATED
     assert _IBAN_BBVA not in result.model_dump_json()
@@ -308,7 +311,7 @@ def test_a_file_changed_since_its_preview_registers_nothing(operation: PinnedAut
 
     assert [item.reason_code for item in result.refused_files] == ["source_changed"]
     assert profile.register.load().accounts == ()
-    assert profile.transactions.load().transactions == {}
+    assert profile.transactions.load(operation=operation).transactions == {}
     assert effects == [OperationEffect.NONE]
 
 
@@ -323,7 +326,7 @@ def test_a_statement_that_names_no_valid_account_cannot_register_one(
 
     assert [item.reason_code for item in result.refused_files] == ["statement_account_missing"]
     assert profile.register.load().accounts == ()
-    assert profile.transactions.load().transactions == {}
+    assert profile.transactions.load(operation=operation).transactions == {}
 
 
 def test_an_invoice_pdf_read_as_a_bank_statement_is_a_per_file_refusal(operation: PinnedAuthorityOperation) -> None:
@@ -480,7 +483,7 @@ def test_a_preview_serves_each_parsed_row_it_would_write(operation: PinnedAuthor
     ]
     # The concept names a party, but no counterparty is read out of free text.
     assert all(row.counterparty is None for row in rows)
-    assert profile.transactions.load().transactions == {}
+    assert profile.transactions.load(operation=operation).transactions == {}
 
 
 def test_a_preview_after_the_import_marks_its_rows_as_already_in_the_ledger(

@@ -36,6 +36,7 @@ from ..definition import FlowCondition, FlowDefinition, FlowRepeatingGroup, Flow
 from ..engine import answer, page_status, start_flow
 from ..errors import FlowCheckpointError
 from ..resume import resume_flow
+from ..validators import NO_FLOW_VALIDATOR_CHECKS
 from .flow_definition_support import copy_ref, flow_choice, flow_page
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -100,8 +101,8 @@ def test_save_checkpoint_round_trips_through_the_store() -> None:
     store = _MemoryCheckpointStore()
     assert isinstance(store, CheckpointStore)
     state = start_flow(definition, mode=FlowMode.CREATE)
-    state = answer(definition, state, "p_gate", "alpha")
-    state = answer(definition, state, "p_dep", "detail")
+    state = answer(definition, state, "p_gate", "alpha", checks=NO_FLOW_VALIDATOR_CHECKS)
+    state = answer(definition, state, "p_dep", "detail", checks=NO_FLOW_VALIDATOR_CHECKS)
 
     save_checkpoint(definition, state, store)
 
@@ -113,8 +114,8 @@ def test_no_op_mode_refuses_save_with_counts_only() -> None:
     store = _MemoryCheckpointStore()
     # MODIFY declares checkpointing UNAVAILABLE: save must refuse.
     state = start_flow(definition, mode=FlowMode.MODIFY)
-    state = answer(definition, state, "p_gate", "alpha")
-    state = answer(definition, state, "p_dep", "SENSITIVE-ANSWER-VALUE")
+    state = answer(definition, state, "p_gate", "alpha", checks=NO_FLOW_VALIDATOR_CHECKS)
+    state = answer(definition, state, "p_dep", "SENSITIVE-ANSWER-VALUE", checks=NO_FLOW_VALIDATOR_CHECKS)
 
     with pytest.raises(FlowCheckpointError) as excinfo:
         save_checkpoint(definition, state, store)
@@ -140,7 +141,9 @@ def test_resume_commits_valid_answers_and_reveals_dependents_to_fixed_point() ->
     definition = _gated_flow()
     # The persisted gate answer must reveal p_dep so its persisted answer
     # commits in the same fixed-point walk.
-    state = resume_flow(definition, {"p_gate": "alpha", "p_dep": "detail"}, mode=FlowMode.CREATE)
+    state = resume_flow(
+        definition, {"p_gate": "alpha", "p_dep": "detail"}, mode=FlowMode.CREATE, checks=NO_FLOW_VALIDATOR_CHECKS
+    )
 
     assert state.answers == {"p_gate": "alpha", "p_dep": "detail"}
     assert page_status(state, "p_dep") is PageStatus.ANSWERED
@@ -155,7 +158,7 @@ def test_resume_answer_rejected_by_definition_lands_stale_not_committed() -> Non
             ),
         ),
     )
-    state = resume_flow(definition, {"p_num": "not-an-integer"}, mode=FlowMode.CREATE)
+    state = resume_flow(definition, {"p_num": "not-an-integer"}, mode=FlowMode.CREATE, checks=NO_FLOW_VALIDATOR_CHECKS)
 
     assert "p_num" not in state.answers
     assert "p_num" in state.stale
@@ -170,7 +173,9 @@ def test_resume_orphaned_key_lands_stale() -> None:
         ),
     )
     # 'ghost' names no page the current definition declares.
-    state = resume_flow(definition, {"p_num": "5", "ghost": "orphan-value"}, mode=FlowMode.CREATE)
+    state = resume_flow(
+        definition, {"p_num": "5", "ghost": "orphan-value"}, mode=FlowMode.CREATE, checks=NO_FLOW_VALIDATOR_CHECKS
+    )
 
     assert state.answers == {"p_num": "5"}
     assert "ghost" in state.stale
@@ -193,6 +198,7 @@ def test_resume_repeating_group_count_reseeds_instance_counts() -> None:
         definition,
         {"p_count": "2", "grp#0.g_a": "a", "grp#1.g_a": "b"},
         mode=FlowMode.CREATE,
+        checks=NO_FLOW_VALIDATOR_CHECKS,
     )
 
     assert state.instance_counts["grp"] == 2
@@ -202,6 +208,6 @@ def test_resume_repeating_group_count_reseeds_instance_counts() -> None:
 def test_resume_cursor_lands_on_first_unanswered_visible_page() -> None:
     definition = _gated_flow()
     # Only the gate is persisted; p_dep becomes visible and unanswered.
-    state = resume_flow(definition, {"p_gate": "alpha"}, mode=FlowMode.CREATE)
+    state = resume_flow(definition, {"p_gate": "alpha"}, mode=FlowMode.CREATE, checks=NO_FLOW_VALIDATOR_CHECKS)
 
     assert state.cursor == "p_dep"

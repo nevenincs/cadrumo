@@ -323,7 +323,7 @@ class ModeloWorkCreateExecutor:
             )
             if profile is None or profile.record.profile_id != profile_id:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            guard_active_profile_foral_ccaa(profile.record)
+            guard_active_profile_foral_ccaa(profile.record, authority=operation)
             revision = law_selected_revision_for_work_target(
                 modelo=payload.modelo,
                 filing_year=period.filing_year,

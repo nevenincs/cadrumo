@@ -179,7 +179,7 @@ def _side(
     operation: PinnedAuthorityOperation,
 ) -> PeriodInvoiceIvaSide:
     """The period's invoice side, as calculation and readiness share it."""
-    window = TransactionCatalogue.from_transactions(movements)
+    window = TransactionCatalogue.from_transactions(movements, authority=operation)
     side = period_invoice_iva_side(
         invoices,
         bucket_id=_BUCKET_ID,

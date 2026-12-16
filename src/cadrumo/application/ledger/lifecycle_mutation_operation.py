@@ -130,11 +130,11 @@ class _TrackedTransactionRepository:
     def bucket_id(self) -> str:
         return self._repository.bucket_id
 
-    def exists(self) -> bool:
-        return self._repository.exists()
+    def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
+        return self._repository.exists(operation=operation)
 
-    def load(self) -> TransactionCatalogue:
-        catalogue = self._repository.load()
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
+        catalogue = self._repository.load(operation=operation)
         # The action derives its replacement from its last full read, so that read is
         # the state the write replaced. A read after the write would show the new row.
         if not self.write_started.is_set():
@@ -149,37 +149,49 @@ class _TrackedTransactionRepository:
             return None
         return self._read_before_write.get(transaction_id)
 
-    def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
-        return self._repository.load_for_date_range(start, end)
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        return self._repository.load_for_date_range(start, end, operation=operation)
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
-        return self._repository.load_by_ids(transaction_ids)
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        return self._repository.load_by_ids(transaction_ids, operation=operation)
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
-        return self._repository.partition_by_date_range(start, end)
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
+        return self._repository.partition_by_date_range(start, end, operation=operation)
 
-    def save(self, catalogue: TransactionCatalogue) -> None:
+    def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         self.write_started.set()
-        self._repository.save(catalogue)
+        self._repository.save(catalogue, operation=operation)
 
     def save_with_secure_object_writes(
         self,
         catalogue: TransactionCatalogue,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         self.write_started.set()
-        self._repository.save_with_secure_object_writes(catalogue, extra_writes)
+        self._repository.save_with_secure_object_writes(catalogue, extra_writes, operation=operation)
 
     def replace_if_current_with_secure_object_writes(
         self,
         current: Transaction,
         replacement: Transaction,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         self.write_started.set()
         # A one-row write is guarded on the row it opened, so that row is the state it replaced.
         self._replaced_row = current
-        self._repository.replace_if_current_with_secure_object_writes(current, replacement, extra_writes)
+        self._repository.replace_if_current_with_secure_object_writes(
+            current, replacement, extra_writes, operation=operation
+        )
 
 
 class _LedgerLifecycleExecutor:
@@ -235,6 +247,7 @@ class _LedgerLifecycleExecutor:
                 resolve_stored_transaction_id,
                 payload.transaction_id,
                 ports.transaction_repository,
+                operation=operation,
             )
         except (TransactionIdPrefixError, TransactionNotFoundError, TransactionValidationError) as error:
             refused = lifecycle_validation_result(
@@ -302,6 +315,7 @@ class _LedgerLifecycleExecutor:
             settled,
             tracked.replaced(prepared.transaction_id),
             language=payload.output_language,
+            authority=operation,
         )
         result = LedgerLifecycleOperationResult(
             outcome="updated",
@@ -349,6 +363,7 @@ class _LedgerLifecycleExecutor:
                 reason=payload.reason,
                 source_command=source_command,
                 ports=ports,
+                operation=ports.operation,
             )
         return mark_transaction_reviewed_excluded(
             bucket_id=bucket_id,

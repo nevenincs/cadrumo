@@ -678,7 +678,9 @@ def ledger_preflight_hold(
     movement = (
         None
         if first_issue.transaction_id == PERIOD_ISSUE_ANCHOR
-        else transaction_repository.load_by_ids({first_issue.transaction_id}).get(first_issue.transaction_id)
+        else transaction_repository.load_by_ids({first_issue.transaction_id}, operation=operation).get(
+            first_issue.transaction_id
+        )
     )
     invoice = _held_invoice(first_issue, movement, invoice_reader)
     if invoice is not None:
@@ -843,7 +845,7 @@ def _raise_if_m200_ledger_requires_accounting_result_input(
     casilla_inputs: Mapping[CasillaId, Decimal],
     backend_casilla_inputs: Mapping[CasillaId, Decimal] | None,
     transaction_repository: TransactionCatalogueRepositoryProtocol,
-    authority: GovernedFactSource,
+    authority: PinnedAuthorityOperation,
 ) -> None:
     """Refuse Modelo 200 ledger-backed calculation without accounting-result input."""
     if str(work_unit.modelo) != form_for_role("sociedades.annual", authority=authority):
@@ -853,8 +855,7 @@ def _raise_if_m200_ledger_requires_accounting_result_input(
     ):
         return
     ledger_transaction_count = _m200_accounting_ledger_transaction_count(
-        work_unit=work_unit,
-        transaction_repository=transaction_repository,
+        work_unit=work_unit, transaction_repository=transaction_repository, operation=authority
     )
     if ledger_transaction_count == 0:
         return
@@ -889,11 +890,12 @@ def _m200_accounting_ledger_transaction_count(
     *,
     work_unit: WorkUnit,
     transaction_repository: TransactionCatalogueRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> int:
     repository = transaction_repository
     period = work_unit.period
     count = 0
-    for transaction in repository.load().values():
+    for transaction in repository.load(operation=operation).values():
         if transaction.lifecycle_state is not TransactionLifecycleState.ACTIVE:
             continue
         if transaction.direction not in _M200_ACCOUNTING_LEDGER_DIRECTIONS:

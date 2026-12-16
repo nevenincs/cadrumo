@@ -50,4 +50,4 @@ def modelo_export_cited_values_digest(
         if revision is None:
             return None
         reader = build_export_cited_values_reader(profile_id, operation, objects)
-        return reader(revision, exported, sandbox_instant(), actor)
+        return reader(revision, exported, sandbox_instant(authority=operation), actor)

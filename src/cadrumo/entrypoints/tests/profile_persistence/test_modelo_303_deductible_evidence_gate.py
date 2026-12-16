@@ -374,7 +374,7 @@ def _calculate_irene_revision(
         direction=TransactionDirection.OUTGOING,
         taxable_base=Decimal("200.00"),
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((sale, purchase)))
+    tx_repo.save(TransactionCatalogue.from_transactions((sale, purchase), authority=operation), operation=operation)
     snapshot = published_authority_operation().snapshot("303", filing_year=_YEAR, period=_PERIOD)
     work_unit = create_work_unit(
         bucket_id=_BUCKET_ID,
@@ -421,7 +421,7 @@ def _persist_legacy_verified_revision(
     tx_repo: TransactionCatalogueRepository,
     operation: PinnedAuthorityOperation,
 ) -> CalculationRevision:
-    catalogue = tx_repo.load()
+    catalogue = tx_repo.load(operation=operation)
     snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=revision.source_transaction_ids,
         catalogue=catalogue,
@@ -594,10 +594,11 @@ def test_modelo_303_verify_uses_attached_purchase_invoice_evidence(
                 actor="operator",
                 ports=ports,
                 occurred_at=_VERIFIED_AT,
+                operation=operation,
             )
 
         assert attached.transaction.purchase_invoice_evidence_id == evidence.record.evidence_id
-        reloaded = tx_repo.load().get(purchase.transaction_id)
+        reloaded = tx_repo.load(operation=operation).get(purchase.transaction_id)
         assert reloaded is not None
         assert reloaded.purchase_invoice_evidence_id == evidence.record.evidence_id
         assert (
@@ -695,13 +696,14 @@ def test_a_linked_invoice_blocks_until_its_factura_is_stored_then_verifies_and_f
                 actor="operator",
                 ports=ports,
                 occurred_at=_VERIFIED_AT,
+                operation=operation,
             )
 
         linked_transaction = linked.transactions.get(purchase.transaction_id)
         assert linked_transaction is not None
         assert linked_transaction.invoice_id == created.invoice.invoice_id
         assert linked_transaction.purchase_invoice_evidence_id is None
-        reloaded = tx_repo.load().get(purchase.transaction_id)
+        reloaded = tx_repo.load(operation=operation).get(purchase.transaction_id)
         assert reloaded is not None
         assert reloaded.invoice_id == created.invoice.invoice_id
         # An invoice entered in the period after the calculation moves the invoice
@@ -850,6 +852,7 @@ def test_an_issued_invoice_without_its_copy_warns_until_its_document_is_stored(
                 actor="operator",
                 ports=ports,
                 occurred_at=_VERIFIED_AT,
+                operation=operation,
             )
         revision = _recalculate_after_a_ledger_write(revision, wu_repo=wu_repo)
         revision = _calculate_work_unit(revision.work_unit_id, bucket_id=_BUCKET_ID)
@@ -981,6 +984,7 @@ def test_a_blocked_verify_is_recoverable_by_attaching_recalculating_and_verifyin
                 actor="operator",
                 ports=ports,
                 occurred_at=_VERIFIED_AT,
+                operation=operation,
             )
 
         drifted = _verify()
@@ -1081,6 +1085,7 @@ def test_the_form_offers_the_check_again_once_evidence_is_attached_after_a_block
                 actor="operator",
                 ports=ports,
                 occurred_at=_VERIFIED_AT,
+                operation=operation,
             )
 
         assert _next() is ModeloFormNextAction.VERIFY
@@ -1126,7 +1131,7 @@ def test_output_iva_evidence_hint_is_advisory_and_names_current_cli_limit(
         direction=TransactionDirection.INCOMING,
         taxable_base=Decimal("1000.00"),
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((sale,)))
+    tx_repo.save(TransactionCatalogue.from_transactions((sale,), authority=operation), operation=operation)
     work_unit = _work_unit()
     filing_instance_evidence = general_m303_filing_evidence(
         work_unit.period, reference="test:m303-deductible-evidence", operation=operation

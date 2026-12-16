@@ -269,12 +269,16 @@ def seeded(tmp_path: Path, authority_operation: PinnedAuthorityOperation) -> Ite
     """Seed one real bucket: stored boundary rows, a split, and an edited row with its old id."""
     direct = {row.provider_id: _transaction(row) for row in _ROWS}
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
-        TransactionCatalogueRepository(bucket_id=_BUCKET).save(TransactionCatalogue.from_transactions(direct.values()))
+        TransactionCatalogueRepository(bucket_id=_BUCKET).save(
+            TransactionCatalogue.from_transactions(direct.values(), authority=authority_operation),
+            operation=authority_operation,
+        )
         ports = compose_ledger_action_ports(bucket_id=_BUCKET, operation=authority_operation)
         parent = create_manual_transaction(
             _manual(date(2030, 11, 20), "100.00", "split parent"),
             ports=ports,
             occurred_at=datetime(2031, 2, 2, 9, 0, tzinfo=UTC),
+            operation=authority_operation,
         )
         split = split_transaction(
             bucket_id=_BUCKET,
@@ -291,6 +295,7 @@ def seeded(tmp_path: Path, authority_operation: PinnedAuthorityOperation) -> Ite
             _manual(date(2030, 12, 15), "50.00", "before the edit"),
             ports=compose_ledger_action_ports(bucket_id=_BUCKET, operation=authority_operation),
             occurred_at=datetime(2031, 2, 3, 9, 0, tzinfo=UTC),
+            operation=authority_operation,
         )
         edited = update_manual_transaction_fields(
             bucket_id=_BUCKET,
@@ -339,40 +344,46 @@ class _ObservedReads(TransactionCatalogueCoCommitWriterProtocol):
         return self._repository.bucket_id
 
     @override
-    def exists(self) -> bool:
+    def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         self.calls["exists"] += 1
-        return self._repository.exists()
+        return self._repository.exists(operation=operation)
 
     @override
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         self.calls["load"] += 1
-        return self._repository.load()
+        return self._repository.load(operation=operation)
 
-    def load_fully_validated(self) -> TransactionCatalogue:
+    def load_fully_validated(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         self.calls["load_fully_validated"] += 1
-        return self._repository.load_fully_validated()
+        return self._repository.load_fully_validated(operation=operation)
 
     @override
-    def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         self.calls["load_for_date_range"] += 1
-        return self._repository.load_for_date_range(start, end)
+        return self._repository.load_for_date_range(start, end, operation=operation)
 
     @override
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         self.calls["load_by_ids"] += 1
         if self._widen:
-            return self._repository.load()
-        return self._repository.load_by_ids(transaction_ids)
+            return self._repository.load(operation=operation)
+        return self._repository.load_by_ids(transaction_ids, operation=operation)
 
     @override
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         self.calls["partition_by_date_range"] += 1
         if self._widen:
-            return LedgerDatePartition(in_window=self._repository.load(), index_complete=False)
-        return self._repository.partition_by_date_range(start, end)
+            return LedgerDatePartition(in_window=self._repository.load(operation=operation), index_complete=False)
+        return self._repository.partition_by_date_range(start, end, operation=operation)
 
     @override
-    def save(self, catalogue: TransactionCatalogue) -> None:
+    def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         raise AssertionError("a ledger read must not write the catalogue")
 
     @override
@@ -380,6 +391,8 @@ class _ObservedReads(TransactionCatalogueCoCommitWriterProtocol):
         self,
         catalogue: TransactionCatalogue,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         raise AssertionError("a ledger read must not write the catalogue")
 
@@ -389,6 +402,8 @@ class _ObservedReads(TransactionCatalogueCoCommitWriterProtocol):
         current: Transaction,
         replacement: Transaction,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         raise AssertionError("a ledger read must not write the catalogue")
 
@@ -585,7 +600,7 @@ def test_preflight_over_a_store_without_its_index_is_refused_until_adopted_and_t
         _preflight(_PERIODS[0], authority_operation)(_Observer(widen=False, repositories=[]))
     assert _indexed_count(seeded.profile) == 0
 
-    TransactionCatalogueRepository(bucket_id=_BUCKET).adopt_stored_layout()
+    TransactionCatalogueRepository(bucket_id=_BUCKET).adopt_stored_layout(operation=authority_operation)
 
     for period, expected in zip(_PERIODS, written, strict=True):
         outcome, _calls, reference = _paired(_preflight(period, authority_operation))
@@ -618,16 +633,17 @@ def _full_scan_status(period: Period | None, operation: PinnedAuthorityOperation
     """The status each helper gave when every one of them read the whole catalogue itself."""
     ports = compose_ledger_action_ports(bucket_id=_BUCKET, operation=operation)
     repositories = build_verification_repository_bundle(_BUCKET, operation=operation)
-    whole = ports.transaction_repository.load()
+    whole = ports.transaction_repository.load(operation=operation)
     counted = (
         whole
         if period is None or not period.has_date_span()
         else TransactionCatalogue.from_transactions(
-            transaction for transaction in whole.values() if period.contains(transaction_filing_date(transaction))
+            (transaction for transaction in whole.values() if period.contains(transaction_filing_date(transaction))),
+            authority=operation,
         )
     )
     report = summarize_manual_transactions(bucket_id=_BUCKET, period=period, ports=ports, catalogue=counted)
-    readiness_catalogue = ports.transaction_repository.load()
+    readiness_catalogue = ports.transaction_repository.load(operation=operation)
     preflight = (
         preflight_ledger_tax_readiness(
             bucket_id=_BUCKET,
@@ -648,7 +664,7 @@ def _full_scan_status(period: Period | None, operation: PinnedAuthorityOperation
         bucket_id=_BUCKET,
         revisions=repositories.calculation.load(operation=operation).revisions,
         work_units=repositories.work_unit.load(),
-        transactions=ports.transaction_repository.load(),
+        transactions=ports.transaction_repository.load(operation=operation),
     )
     return LedgerStatusProjection.from_report(
         report, readiness_issues=readiness, stale_filings=stale, preflight=preflight
@@ -770,8 +786,8 @@ class _OrdinaryReadAsFullValidation:
     def bucket_id(self) -> str:
         return self._repository.bucket_id
 
-    def load_fully_validated(self) -> TransactionCatalogue:
-        return self._repository.load()
+    def load_fully_validated(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
+        return self._repository.load(operation=operation)
 
 
 def _check_with(
@@ -839,7 +855,7 @@ def test_check_refuses_a_stored_row_the_ordinary_read_accepts(
     target = seeded.direct["q4-first-day"]
     _rewrite_stored_description(seeded.profile, target.transaction_id)
 
-    loaded = TransactionCatalogueRepository(bucket_id=_BUCKET).load()
+    loaded = TransactionCatalogueRepository(bucket_id=_BUCKET).load(operation=authority_operation)
     assert loaded.transactions[target.transaction_id].raw.description == "rewritten after the id was derived"
 
     with pytest.raises(StoredTransactionDriftError):

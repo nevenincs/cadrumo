@@ -274,7 +274,9 @@ class LedgerLinkExecutor:
         )
         repository = tracked_revision_guarded_repository(original, tracker)
         with validating_governed_facts(context.authority_operation):
-            transaction_id = resolve_stored_transaction_id(payload.transaction_id, original)
+            transaction_id = resolve_stored_transaction_id(
+                payload.transaction_id, original, operation=context.authority_operation
+            )
             result = link_manual_transaction_invoice(
                 bucket_id=profile_id,
                 transaction_id=transaction_id,
@@ -282,12 +284,14 @@ class LedgerLinkExecutor:
                 actor=actor,
                 source_command="aeat app ledger link",
                 ports=replace(ports, transaction_repository=repository),
+                operation=context.authority_operation,
             )
             transaction = result.transactions.get(result.transaction_id)
             if transaction is None:
                 raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
             canonical = ledger_transaction_result_payload(
-                build_manual_ledger_result(profile_id, transaction, result.bucket_event_ids)
+                build_manual_ledger_result(profile_id, transaction, result.bucket_event_ids),
+                authority=context.authority_operation,
             )
         return LedgerLinkProjection(
             profile_id=payload.profile_id,

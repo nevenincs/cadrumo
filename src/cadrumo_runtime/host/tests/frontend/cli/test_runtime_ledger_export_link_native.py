@@ -213,7 +213,11 @@ def test_native_export_filter_and_invoice_link_use_the_bound_worker(
 
         with password_profile_session(session.profile_id, authority_operation):
             bucket_id = str(session.profile_id)
-            transaction = TransactionCatalogueRepository(bucket_id=bucket_id).load().get(first_transaction_id)
+            transaction = (
+                TransactionCatalogueRepository(bucket_id=bucket_id)
+                .load(operation=authority_operation)
+                .get(first_transaction_id)
+            )
             invoice = InvoiceCatalogueRepository(bucket_id=bucket_id).load().get(invoice_id)
             assert transaction is not None and transaction.invoice_id == invoice_id
             assert invoice is not None and invoice.linked_transaction_ids == (first_transaction_id,)

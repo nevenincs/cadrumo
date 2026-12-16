@@ -42,9 +42,7 @@ def test_remove_advises_on_draft_revision_and_still_removes(
 ) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
     transaction_id = create_row(
-        secure_objects,
-        idempotency_key="remove-draft-cited",
-        description="draft-cited income",
+        secure_objects, idempotency_key="remove-draft-cited", description="draft-cited income", operation=operation
     )
     draft_revision_id = seed_revision_citing_transaction(
         secure_objects,
@@ -70,7 +68,7 @@ def test_remove_advises_on_draft_revision_and_still_removes(
     # Removal PROCEEDS for a draft-cited row.
     assert report.removed is True
     assert report.blocking_modelo_references == ()
-    assert transaction_repository.load().get(transaction_id) is None
+    assert transaction_repository.load(operation=operation).get(transaction_id) is None
     # The draft is named in the non-blocking advisory.
     assert len(report.stale_draft_revision_references) == 1
     advisory = report.stale_draft_revision_references[0]
@@ -88,9 +86,7 @@ def test_remove_dry_run_surfaces_draft_advisory_without_mutation(
 ) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
     transaction_id = create_row(
-        secure_objects,
-        idempotency_key="remove-draft-dry",
-        description="draft-cited income",
+        secure_objects, idempotency_key="remove-draft-dry", description="draft-cited income", operation=operation
     )
     draft_revision_id = seed_revision_citing_transaction(
         secure_objects,
@@ -114,7 +110,7 @@ def test_remove_dry_run_surfaces_draft_advisory_without_mutation(
 
     assert report.dry_run is True
     assert report.removed is False
-    assert transaction_repository.load().get(transaction_id) is not None
+    assert transaction_repository.load(operation=operation).get(transaction_id) is not None
     assert [r.calculation_revision_id for r in report.stale_draft_revision_references] == [draft_revision_id]
 
 
@@ -123,14 +119,10 @@ def test_remove_uncited_row_yields_empty_draft_advisory(
 ) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
     cited_id = create_row(
-        secure_objects,
-        idempotency_key="remove-draft-other",
-        description="cited income",
+        secure_objects, idempotency_key="remove-draft-other", description="cited income", operation=operation
     )
     uncited_id = create_row(
-        secure_objects,
-        idempotency_key="remove-draft-free",
-        description="uncited income",
+        secure_objects, idempotency_key="remove-draft-free", description="uncited income", operation=operation
     )
     seed_revision_citing_transaction(
         secure_objects,
@@ -163,9 +155,7 @@ def test_remove_discarded_draft_is_not_advised(
     # cites must NOT raise an advisory.
     transaction_repository, event_repository = repositories(secure_objects)
     transaction_id = create_row(
-        secure_objects,
-        idempotency_key="remove-discarded",
-        description="discarded-draft income",
+        secure_objects, idempotency_key="remove-discarded", description="discarded-draft income", operation=operation
     )
     seed_revision_citing_transaction(
         secure_objects,

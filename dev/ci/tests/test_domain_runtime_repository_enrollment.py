@@ -12,7 +12,7 @@ from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueReposi
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from cadrumo.adapters.persistence.storage.bucket.directory_layout import bucket_paths
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
@@ -83,16 +83,20 @@ def _invoice(bucket_id: str) -> Invoice:
         )
 
 
-def test_transaction_repository_default_uses_runtime_created_bucket_store(tmp_path: Path) -> None:
+def test_transaction_repository_default_uses_runtime_created_bucket_store(
+    tmp_path: Path, governed_fact_scope: PinnedAuthorityOperation
+) -> None:
     # A canonical profile identity: the test capsule publisher now requires one,
     # so a readable slug no longer stands in for a bucket id.
     bucket_id = "73737373-7373-4373-8373-737373737311"
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=bucket_id):
-        original = TransactionCatalogue.from_transactions((_transaction(Path(__file__)),))
-        TransactionCatalogueRepository(bucket_id=bucket_id).save(original)
+        original = TransactionCatalogue.from_transactions(
+            (_transaction(Path(__file__)),), authority=governed_fact_scope
+        )
+        TransactionCatalogueRepository(bucket_id=bucket_id).save(original, operation=governed_fact_scope)
 
-        loaded = TransactionCatalogueRepository(bucket_id=bucket_id).load()
+        loaded = TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=governed_fact_scope)
 
     assert loaded == original
     assert bucket_paths(tmp_path / "cadrumo-storage", bucket_id).database_file.is_file()

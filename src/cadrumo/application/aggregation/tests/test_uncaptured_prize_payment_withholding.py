@@ -152,11 +152,13 @@ def _casillas(
 
 
 @pytest.mark.parametrize("year", _supported_years())
-def test_a_premios_movement_with_no_capture_holds_the_quarter_back(year: int) -> None:
+def test_a_premios_movement_with_no_capture_holds_the_quarter_back(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
     """The premios casillas stay unresolved and the finding names the capture, instead of reading zero."""
     prize = _prize_payment(year)
 
-    resolution, _ = _resolve(year, movements=TransactionCatalogue.from_transactions((prize,)))
+    resolution, _ = _resolve(year, movements=TransactionCatalogue.from_transactions((prize,), authority=operation))
 
     assert resolution.binding_values == {}
     assert resolution.unresolved_binding_ids
@@ -169,14 +171,16 @@ def test_a_premios_movement_with_no_capture_holds_the_quarter_back(year: int) ->
 
 
 @pytest.mark.parametrize("year", _supported_years())
-def test_an_uncaptured_prize_beside_a_captured_payslip_is_not_read_as_no_prize(year: int) -> None:
+def test_an_uncaptured_prize_beside_a_captured_payslip_is_not_read_as_no_prize(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
     """The quarter's other evidence must not let the missing prize pass as a premios zero."""
     prize = _prize_payment(year)
     payroll = paying_movement(f"NOMINA-{year}-0530", date(year, 5, 30), cash=_GROSS - _IRPF, irpf_category=None)
 
     resolution, targets = _resolve(
         year,
-        movements=TransactionCatalogue.from_transactions((prize, payroll)),
+        movements=TransactionCatalogue.from_transactions((prize, payroll), authority=operation),
         stored=(_captured_payroll(year),),
     )
 
@@ -188,13 +192,15 @@ def test_an_uncaptured_prize_beside_a_captured_payslip_is_not_read_as_no_prize(y
 
 
 @pytest.mark.parametrize("year", _supported_years())
-def test_the_same_movement_captured_fills_the_premios_block_and_says_nothing(year: int) -> None:
+def test_the_same_movement_captured_fills_the_premios_block_and_says_nothing(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
     """A captured prize is declared, so the quarter carries the prize and no finding."""
     prize = _prize_payment(year)
 
     resolution, targets = _resolve(
         year,
-        movements=TransactionCatalogue.from_transactions((prize,)),
+        movements=TransactionCatalogue.from_transactions((prize,), authority=operation),
         stored=(_captured_prize(prize.transaction_id, year=year),),
     )
 
@@ -215,7 +221,7 @@ def test_a_prize_payment_too_small_to_bear_retencion_says_nothing(
 
     resolution, _ = _resolve(
         year,
-        movements=TransactionCatalogue.from_transactions((small,)),
+        movements=TransactionCatalogue.from_transactions((small,), authority=operation),
         stored=(_captured_payroll(year),),
     )
 
@@ -223,13 +229,13 @@ def test_a_prize_payment_too_small_to_bear_retencion_says_nothing(
 
 
 @pytest.mark.parametrize("year", _supported_years())
-def test_a_quarter_with_no_premios_movement_keeps_its_zero(year: int) -> None:
+def test_a_quarter_with_no_premios_movement_keeps_its_zero(year: int, operation: PinnedAuthorityOperation) -> None:
     """Without a paid prize the premios casillas are a proven zero, and nothing is said about them."""
     payroll = paying_movement(f"NOMINA-{year}-0530", date(year, 5, 30), cash=_GROSS - _IRPF, irpf_category=None)
 
     resolution, targets = _resolve(
         year,
-        movements=TransactionCatalogue.from_transactions((payroll,)),
+        movements=TransactionCatalogue.from_transactions((payroll,), authority=operation),
         stored=(_captured_payroll(year),),
     )
 

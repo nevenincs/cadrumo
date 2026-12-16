@@ -73,8 +73,8 @@ class _Profile:
     def invoices(self) -> InvoiceCatalogueRepository:
         return InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=self.objects)
 
-    def row(self, transaction_id: str) -> Transaction:
-        stored = self.transactions().load().get(transaction_id)
+    def row(self, transaction_id: str, *, operation: PinnedAuthorityOperation) -> Transaction:
+        stored = self.transactions().load(operation=operation).get(transaction_id)
         assert stored is not None
         return stored
 
@@ -146,7 +146,14 @@ def _store_document(profile: _Profile, *, evidence_id: str, marker: bytes) -> st
     return attachment.attachment_id
 
 
-def _movement(profile: _Profile, *, direction: TransactionDirection, key: str, category_id: str | None = None) -> str:
+def _movement(
+    profile: _Profile,
+    *,
+    direction: TransactionDirection,
+    key: str,
+    category_id: str | None = None,
+    operation: PinnedAuthorityOperation,
+) -> str:
     with ledger_ports_for_test(bucket_id=_BUCKET, objects=profile.objects) as ports:
         created = create_manual_transaction(
             ManualLedgerTransactionCommand(
@@ -160,11 +167,14 @@ def _movement(profile: _Profile, *, direction: TransactionDirection, key: str, c
                 idempotency_key=key,
             ),
             ports=ports,
+            operation=operation,
         )
     return created.ref.transaction_id
 
 
-def _attach(profile: _Profile, transaction_id: str, *, evidence_id: str, attachment_id: str) -> None:
+def _attach(
+    profile: _Profile, transaction_id: str, *, evidence_id: str, attachment_id: str, operation: PinnedAuthorityOperation
+) -> None:
     """Attach a document as the document review's "attach to" door sends it: evidence and its bytes."""
     with ledger_ports_for_test(
         bucket_id=_BUCKET,
@@ -180,6 +190,7 @@ def _attach(profile: _Profile, transaction_id: str, *, evidence_id: str, attachm
             attachment_ids=(attachment_id,),
             actor="synthetic-person",
             ports=ports,
+            operation=operation,
         )
 
 
@@ -197,28 +208,29 @@ def _missing_category_rows(profile: _Profile, operation: PinnedAuthorityOperatio
     }
 
 
-def _sale_with_its_invoice_attached(profile: _Profile) -> str:
+def _sale_with_its_invoice_attached(profile: _Profile, *, operation: PinnedAuthorityOperation) -> str:
     """Seed an issued invoice, the income movement collecting it, and attach the invoice's PDF to the movement."""
     invoice = _invoice(InvoiceKind.ISSUED, "V-0001")
     profile.invoices().save(InvoiceCatalogue.model_validate({"invoices": {invoice.invoice_id: invoice}}))
-    sale = _movement(profile, direction=TransactionDirection.INCOMING, key="sale")
+    sale = _movement(profile, direction=TransactionDirection.INCOMING, key="sale", operation=operation)
     link_invoice_transaction_repositories(
         bucket_id=_BUCKET,
         invoice_id=invoice.invoice_id,
         transaction_id=sale,
         invoice_repository=profile.invoices(),
         transaction_repository=profile.transactions(),
+        operation=operation,
     )
     attachment_id = _store_document(profile, evidence_id="c3c3c3c3c3c3c3c3", marker=b"sale")
-    _attach(profile, sale, evidence_id="c3c3c3c3c3c3c3c3", attachment_id=attachment_id)
+    _attach(profile, sale, evidence_id="c3c3c3c3c3c3c3c3", attachment_id=attachment_id, operation=operation)
     return sale
 
 
 def test_an_income_collecting_its_issued_invoice_stays_ready_after_the_invoice_pdf_is_attached(
     profile: _Profile, operation: PinnedAuthorityOperation
 ) -> None:
-    sale = _sale_with_its_invoice_attached(profile)
-    stored = profile.row(sale)
+    sale = _sale_with_its_invoice_attached(profile, operation=operation)
+    stored = profile.row(sale, operation=operation)
     invoices = profile.invoices().load()
 
     # The stored shape the failing profile holds: an income row, linked to an issued
@@ -237,13 +249,23 @@ def test_an_income_collecting_its_issued_invoice_stays_ready_after_the_invoice_p
 def test_a_supplier_refund_and_an_expense_still_ask_for_their_spending_category(
     profile: _Profile, operation: PinnedAuthorityOperation
 ) -> None:
-    refund = _movement(profile, direction=TransactionDirection.INCOMING, key="refund")
+    refund = _movement(profile, direction=TransactionDirection.INCOMING, key="refund", operation=operation)
     attachment_id = _store_document(profile, evidence_id="d4d4d4d4d4d4d4d4", marker=b"refund")
-    _attach(profile, refund, evidence_id="d4d4d4d4d4d4d4d4", attachment_id=attachment_id)
-    expense = _movement(profile, direction=TransactionDirection.OUTGOING, key="expense")
+    _attach(profile, refund, evidence_id="d4d4d4d4d4d4d4d4", attachment_id=attachment_id, operation=operation)
+    expense = _movement(profile, direction=TransactionDirection.OUTGOING, key="expense", operation=operation)
     invoices = profile.invoices().load()
 
     assert _missing_category_rows(profile, operation) == {refund, expense}
-    assert ledger_list_row(profile.row(refund), invoices=invoices, operation=operation).takes_expense_category is True
-    assert ledger_list_row(profile.row(expense), invoices=invoices, operation=operation).takes_expense_category is True
-    assert is_supplier_refund(profile.row(refund), invoices) is True
+    assert (
+        ledger_list_row(
+            profile.row(refund, operation=operation), invoices=invoices, operation=operation
+        ).takes_expense_category
+        is True
+    )
+    assert (
+        ledger_list_row(
+            profile.row(expense, operation=operation), invoices=invoices, operation=operation
+        ).takes_expense_category
+        is True
+    )
+    assert is_supplier_refund(profile.row(refund, operation=operation), invoices) is True

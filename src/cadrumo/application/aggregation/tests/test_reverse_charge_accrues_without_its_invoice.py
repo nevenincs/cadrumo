@@ -28,6 +28,7 @@ from cadrumo.domain.calculations.registry.authority import bundled_indexed_autho
 
 from ....core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.iva.schema import IvaCategory
@@ -91,9 +92,9 @@ def _purchase(year: int, deduction: tuple[str, str], category: IvaCategory, *, i
     return row.model_copy(update={"deduction_fact_kind": None, "deduction_provenance": None})
 
 
-def _resolve(year: int, row: Transaction) -> CalculationSourceResolution:
+def _resolve(year: int, row: Transaction, *, operation: PinnedAuthorityOperation) -> CalculationSourceResolution:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(TransactionCatalogue.from_transactions((row,)))
+    repository.save(TransactionCatalogue.from_transactions((row,), authority=operation), operation=operation)
     period = Period.from_year_and_code(year, "1T")
     with bundled_indexed_authority().operation() as operation:
         return ledger_iva_resolver(
@@ -119,12 +120,12 @@ def _value(resolution: CalculationSourceResolution, binding: str) -> Decimal:
 @pytest.mark.parametrize("year", _YEARS)
 @pytest.mark.parametrize("family", [_INTERIOR, _INTRACOMUNITARIA], ids=["interior", "intracomunitaria"])
 def test_the_self_assessment_is_declared_without_its_invoice_and_nothing_is_deducted(
-    year: int, family: tuple[tuple[str, str], IvaCategory, str, str, str]
+    year: int, family: tuple[tuple[str, str], IvaCategory, str, str, str], operation: PinnedAuthorityOperation
 ) -> None:
     deduction, category, devengado_base, devengado_cuota, deducible_cuota = family
     row = _purchase(year, deduction, category, invoice_held=False)
 
-    resolution = _resolve(year, row)
+    resolution = _resolve(year, row, operation=operation)
 
     assert _value(resolution, devengado_base) == _BASE, resolution.binding_values
     assert _value(resolution, devengado_cuota) == _CUOTA, resolution.binding_values
@@ -136,11 +137,11 @@ def test_the_self_assessment_is_declared_without_its_invoice_and_nothing_is_dedu
 @pytest.mark.parametrize("year", _YEARS)
 @pytest.mark.parametrize("family", [_INTERIOR, _INTRACOMUNITARIA], ids=["interior", "intracomunitaria"])
 def test_with_its_invoice_the_self_assessment_is_also_deducted_and_nets_to_zero(
-    year: int, family: tuple[tuple[str, str], IvaCategory, str, str, str]
+    year: int, family: tuple[tuple[str, str], IvaCategory, str, str, str], operation: PinnedAuthorityOperation
 ) -> None:
     deduction, category, devengado_base, devengado_cuota, deducible_cuota = family
 
-    resolution = _resolve(year, _purchase(year, deduction, category, invoice_held=True))
+    resolution = _resolve(year, _purchase(year, deduction, category, invoice_held=True), operation=operation)
 
     assert _value(resolution, devengado_base) == _BASE, resolution.binding_values
     assert _value(resolution, devengado_cuota) == _CUOTA, resolution.binding_values

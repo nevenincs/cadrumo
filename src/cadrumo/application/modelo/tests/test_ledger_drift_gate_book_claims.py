@@ -25,6 +25,7 @@ from cadrumo.domain.modelos.codes import ModeloCode
 from cadrumo.domain.modelos.verification_report import ModeloVerificationFinding, ModeloVerificationFindingSeverity
 from cadrumo.domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...aggregation.ledger_membership import (
     BOOK_CLAIMED_REASON,
     LedgerSourceMembership,
@@ -92,13 +93,16 @@ def _draft(*claimed: str) -> tuple[WorkUnit, CalculationRevision]:
     return work_unit, revision
 
 
-def _gate(draft: tuple[WorkUnit, CalculationRevision], *current: str) -> list[ModeloVerificationFinding]:
+def _gate(
+    draft: tuple[WorkUnit, CalculationRevision], *current: str, operation: PinnedAuthorityOperation
+) -> list[ModeloVerificationFinding]:
     work_unit, revision = draft
     return ledger_drift_findings(
         target=revision,
         work_unit=work_unit,
         transaction_repository=EmptyTransactionCatalogueRepository(bucket_id=_BUCKET),
         current_membership=LedgerSourceMembership(book_claimed_transaction_ids=frozenset(current)),
+        operation=operation,
     )
 
 
@@ -109,8 +113,10 @@ def test_the_draft_records_the_rows_it_withheld_for_the_books() -> None:
 
 
 @pytest.mark.parametrize("claimed", [(), (_ROW_A,)])
-def test_a_draft_whose_claimed_rows_still_match_is_current(claimed: tuple[str, ...]) -> None:
-    assert _gate(_draft(*claimed), *claimed) == []
+def test_a_draft_whose_claimed_rows_still_match_is_current(
+    claimed: tuple[str, ...], operation: PinnedAuthorityOperation
+) -> None:
+    assert _gate(_draft(*claimed), *claimed, operation=operation) == []
 
 
 @pytest.mark.parametrize(
@@ -125,9 +131,9 @@ def test_a_draft_whose_claimed_rows_still_match_is_current(claimed: tuple[str, .
     ],
 )
 def test_a_changed_claim_blocks_the_draft_and_names_only_counts(
-    recorded: tuple[str, ...], current: tuple[str, ...], rows_changed: int
+    recorded: tuple[str, ...], current: tuple[str, ...], rows_changed: int, operation: PinnedAuthorityOperation
 ) -> None:
-    (finding,) = _gate(_draft(*recorded), *current)
+    (finding,) = _gate(_draft(*recorded), *current, operation=operation)
 
     assert finding.message_locale_key == "application.modelo.findings.inventory_register_drift"
     assert finding.severity is ModeloVerificationFindingSeverity.BLOCKING

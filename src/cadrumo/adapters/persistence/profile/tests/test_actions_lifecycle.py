@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
@@ -42,6 +43,7 @@ def test_archive_manual_transaction_records_lifecycle_lineage_and_event(secure_o
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
         archived = archive_manual_transaction(
             bucket_id=BUCKET_ID,
@@ -52,7 +54,7 @@ def test_archive_manual_transaction_records_lifecycle_lineage_and_event(secure_o
             occurred_at=datetime(2026, 5, 2, 10, 0, tzinfo=UTC),
         )
 
-    persisted = transaction_repository.load().get(created.ref.transaction_id)
+    persisted = transaction_repository.load(operation=pinned_operation_for_tests()).get(created.ref.transaction_id)
     assert persisted is not None
     assert persisted.lifecycle_state is TransactionLifecycleState.ARCHIVED
     assert persisted.lifecycle_lineage[-1].previous_state is TransactionLifecycleState.ACTIVE
@@ -88,6 +90,7 @@ def test_stash_manual_transaction_records_lifecycle_lineage_and_event(secure_obj
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
         stashed = stash_manual_transaction(
             bucket_id=BUCKET_ID,
@@ -98,7 +101,7 @@ def test_stash_manual_transaction_records_lifecycle_lineage_and_event(secure_obj
             occurred_at=datetime(2026, 5, 2, 10, 0, tzinfo=UTC),
         )
 
-    persisted = transaction_repository.load().get(created.ref.transaction_id)
+    persisted = transaction_repository.load(operation=pinned_operation_for_tests()).get(created.ref.transaction_id)
     assert persisted is not None
     assert persisted.lifecycle_state is TransactionLifecycleState.STASHED
     assert persisted.lifecycle_lineage[-1].state is TransactionLifecycleState.STASHED

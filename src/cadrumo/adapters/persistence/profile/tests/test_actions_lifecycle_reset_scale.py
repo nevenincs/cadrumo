@@ -44,8 +44,9 @@ def test_reset_beyond_receipt_bound_previews_and_commits_with_a_summarised_recei
         ports=build_ledger_import_ports(),
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
+        operation=operation,
     )
-    assert len(transaction_repository.load().transactions) == rows
+    assert len(transaction_repository.load(operation=operation).transactions) == rows
 
     def reset(*, dry_run: bool):
         return reset_ledger_catalogue(
@@ -67,7 +68,7 @@ def test_reset_beyond_receipt_bound_previews_and_commits_with_a_summarised_recei
     assert preview.report.removed_transaction_count == rows
     assert len(preview.report.removed_transaction_ids) == MAX_LEDGER_REMOVAL_RECEIPT_ITEMS
     assert preview.report.receipt_truncated is True
-    assert transaction_repository.load().transactions
+    assert transaction_repository.load(operation=operation).transactions
 
     started = time.perf_counter()
     committed = ledger_reset_operation_result(UUID(BUCKET_ID), reset(dry_run=False))
@@ -77,5 +78,5 @@ def test_reset_beyond_receipt_bound_previews_and_commits_with_a_summarised_recei
     assert committed.report.bucket_event_count == rows + 1
     assert len(committed.report.bucket_event_ids) == MAX_LEDGER_REMOVAL_RECEIPT_ITEMS
     assert committed.report.receipt_truncated is True
-    assert transaction_repository.load().transactions == {}
+    assert transaction_repository.load(operation=operation).transactions == {}
     print(f"reset rows={rows} preview={preview_seconds:.2f}s commit={commit_seconds:.2f}s")

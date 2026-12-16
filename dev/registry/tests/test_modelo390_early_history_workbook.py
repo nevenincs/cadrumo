@@ -10,7 +10,7 @@ from cadrumo.adapters.outbound.workbook.calc_sheets_xlsx import materialize_expo
 from cadrumo.application.storage.calc_sheets.engine import build_export_plan
 from cadrumo.application.storage.calc_sheets.form_workbook import add_form_workbook
 from cadrumo.application.storage.calc_sheets.records import OperatorInput, OperatorInputs, TabName
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_grade_exercises, revision_covering
 
 from ..workbook_demo import demonstration_snapshot
@@ -27,8 +27,10 @@ def _demo_case(year: int) -> DemoCase:
 
 
 @pytest.mark.parametrize("year", _EXERCISES)
-def test_historical_deduction_rows_keep_live_amounts_and_adjacent_subtotals(year, operation: PinnedAuthorityOperation):
-    snapshot = demonstration_snapshot(_demo_case(year))
+def test_historical_deduction_rows_keep_live_amounts_and_adjacent_subtotals(
+    year, operation: PinnedAuthorityOperation, governed_fact_scope: ValidatedRegistryAuthority
+):
+    snapshot = demonstration_snapshot(_demo_case(year), authority=governed_fact_scope)
     form = snapshot.revision.form_layouts[0]
     page = next(p for p in form.pages if p.id == "pag-3")
     amounts: dict[str, Decimal] = {}

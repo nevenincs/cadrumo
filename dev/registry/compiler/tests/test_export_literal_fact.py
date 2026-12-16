@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.errors import RegistryError, RegistryValidationError
 from cadrumo.domain.calculations.registry.export_literal_fact import ExportLiteralFact, resolve_export_literal_fact
 from cadrumo.domain.calculations.registry.facts.schema import GovernedFact, GovernedFactCatalogue
@@ -81,21 +82,25 @@ def test_the_envelope_slots_take_the_development_mock_identity_from_its_fact(tmp
     assert ExportFieldDefinition.model_validate_json(developer.model_dump_json()) == developer
 
 
-def test_the_envelope_identity_and_the_runtime_mock_are_the_same_identity(tmp_path: Path) -> None:
+def test_the_envelope_identity_and_the_runtime_mock_are_the_same_identity(
+    tmp_path: Path, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
     """The fixed-record envelopes and the envelope-prefix renderer read one fact, graded as the mock."""
     modelo_dir = _modelo_115(tmp_path)
-    mock = development_mock_software_identity()
+    mock = development_mock_software_identity(authority=governed_fact_scope)
 
     assert _envelope_field(modelo_dir, 93).literal == mock.program_identifier
     assert _envelope_field(modelo_dir, 101).literal == mock.developer_tax_id
     assert mock.grade is AeatSoftwareIdentityGrade.DEVELOPMENT_MOCK
 
 
-def test_an_inline_literal_contradicting_its_fact_is_refused(tmp_path: Path) -> None:
+def test_an_inline_literal_contradicting_its_fact_is_refused(
+    tmp_path: Path, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
     """An authored value beside the reference must equal what the fact resolves to."""
     planted = _SHIPPED_BINDING + 'literal = "12345678Z"\n'
 
-    resolved = development_mock_software_identity().developer_tax_id
+    resolved = development_mock_software_identity(authority=governed_fact_scope).developer_tax_id
 
     with pytest.raises(RegistryError, match=f"resolves to '{resolved}'"):
         load_modelo_directory(_modelo_115(tmp_path, binding=planted))

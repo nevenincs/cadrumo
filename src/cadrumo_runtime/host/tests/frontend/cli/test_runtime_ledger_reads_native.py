@@ -248,7 +248,7 @@ def _read_encrypted_oracle(
     )
     try:
         ports = compose_ledger_action_ports(bucket_id=bucket_id, operation=authority_operation)
-        catalogue = TransactionCatalogueRepository(bucket_id=bucket_id).load()
+        catalogue = TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=authority_operation)
         stored = catalogue.get(transaction_id)
         assert stored is not None
         assert stored.transaction_id == transaction_id
@@ -279,16 +279,22 @@ def _read_encrypted_oracle(
             work_units=ports.work_unit_repository.load(),
             transactions=catalogue,
         )
-        manual = get_manual_transaction(bucket_id=bucket_id, transaction_id=transaction_id, ports=ports)
-        canonical_view = ledger_transaction_result_payload(manual).model_dump(mode="json")
+        manual = get_manual_transaction(
+            bucket_id=bucket_id, transaction_id=transaction_id, ports=ports, operation=authority_operation
+        )
+        canonical_view = ledger_transaction_result_payload(manual, authority=authority_operation).model_dump(
+            mode="json"
+        )
         # The in-process CLI names the link fields in the active output language, as ledger view does.
         canonical_view["transaction"] = LedgerTransactionProjection.from_payload(
-            ledger_transaction_result_payload(manual).transaction, language=OutputLanguage(output_language())
+            ledger_transaction_result_payload(manual, authority=authority_operation).transaction,
+            language=OutputLanguage(output_language()),
         ).model_dump(mode="json")
         canonical_track = {
             "bucket_id": bucket_id,
             "transaction": LedgerTransactionProjection.from_payload(
-                ledger_transaction_payload(manual.transaction), language=OutputLanguage(output_language())
+                ledger_transaction_payload(manual.transaction, authority=authority_operation),
+                language=OutputLanguage(output_language()),
             ).model_dump(mode="json"),
             "tracking": ledger_transaction_tracking_payload(manual.transaction).model_dump(mode="json"),
             "source_filename": None,

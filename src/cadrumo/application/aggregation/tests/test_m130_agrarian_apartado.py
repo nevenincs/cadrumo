@@ -108,10 +108,10 @@ def _mixed_quarter() -> tuple[Transaction, ...]:
     )
 
 
-def _income(rows: tuple[Transaction, ...], period: str = "1T"):
-    catalogue = TransactionCatalogue.from_transactions(rows)
+def _income(rows: tuple[Transaction, ...], period: str = "1T", *, operation: PinnedAuthorityOperation):
+    catalogue = TransactionCatalogue.from_transactions(rows, authority=operation)
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(catalogue)
+    repository.save(catalogue, operation=operation)
     with bundled_indexed_authority().operation() as operation:
         return LedgerRentaIncomeAggregationSourceResolver(
             activity_asset_history_repository=MemoryRepository(),
@@ -166,8 +166,8 @@ def _calculated(
 
 def test_a_mixed_quarter_splits_between_the_two_apartados(*, operation: PinnedAuthorityOperation) -> None:
     rows = _mixed_quarter()
-    income = _income(rows)
-    expenses = resolve_m130(ActivityAssetHistory(), "1T", rows=rows)
+    income = _income(rows, operation=operation)
+    expenses = resolve_m130(ActivityAssetHistory(), "1T", rows=rows, operation=operation)
 
     boxes = _calculated(operation, {**income.binding_values, **expenses.binding_values})
 
@@ -175,15 +175,15 @@ def test_a_mixed_quarter_splits_between_the_two_apartados(*, operation: PinnedAu
     assert {box: boxes[box] for box in expected} == {box: Decimal(value) for box, value in expected.items()}, boxes
 
 
-def test_a_row_with_no_declared_activity_stays_in_apartado_i() -> None:
+def test_a_row_with_no_declared_activity_stays_in_apartado_i(operation: PinnedAuthorityOperation) -> None:
     """Silence cannot mean agrarian, the same default the Modelo 131 volume holds."""
-    income = _income((_sale("undeclared", "500.00", None),))
+    income = _income((_sale("undeclared", "500.00", None),), operation=operation)
 
     assert income.binding_values[_INCOME_BINDING] == Decimal("500.00")
     assert income.binding_values[_VOLUME_BINDING] == Decimal("0")
 
 
-def test_box_08_takes_the_quarter_while_box_01_stays_cumulative() -> None:
+def test_box_08_takes_the_quarter_while_box_01_stays_cumulative(operation: PinnedAuthorityOperation) -> None:
     """Instructions: 08 is "el volumen de ingresos del trimestre"; 01 runs from the first day of the year."""
     rows = (
         _sale("q1-consulting", "1000.00", _CONSULTING, date(_DECLARED, 2, 1)),
@@ -192,15 +192,17 @@ def test_box_08_takes_the_quarter_while_box_01_stays_cumulative() -> None:
         _sale("q2-farm", "8000.00", _FARMING, date(_DECLARED, 5, 1)),
     )
 
-    income = _income(rows, "2T")
+    income = _income(rows, "2T", operation=operation)
 
     assert income.binding_values[_INCOME_BINDING] == Decimal("3000.00")
     assert income.binding_values[_VOLUME_BINDING] == Decimal("8000.00")
     assert income.diagnostics == () or all("unrouted" not in item.reason for item in income.diagnostics)
 
 
-def test_a_farm_row_is_counted_once_as_income_and_never_as_an_expense() -> None:
-    expenses = resolve_m130(ActivityAssetHistory(), "1T", rows=(_purchase("farm-only", "700.00", _FARMING),))
+def test_a_farm_row_is_counted_once_as_income_and_never_as_an_expense(operation: PinnedAuthorityOperation) -> None:
+    expenses = resolve_m130(
+        ActivityAssetHistory(), "1T", rows=(_purchase("farm-only", "700.00", _FARMING),), operation=operation
+    )
 
     assert sum(expenses.binding_values.values(), Decimal("0")) == Decimal("0")
     assert expenses.source_transaction_ids == ()
@@ -209,7 +211,7 @@ def test_a_farm_row_is_counted_once_as_income_and_never_as_an_expense() -> None:
 def test_a_typed_box_08_replaces_the_ledger_volume_rather_than_adding_to_it(
     *, operation: PinnedAuthorityOperation
 ) -> None:
-    income = _income((_sale("farm", "30000.00", _FARMING),))
+    income = _income((_sale("farm", "30000.00", _FARMING),), operation=operation)
 
     boxes = _calculated(operation, income.binding_values, {validated_casilla_id("08"): Decimal("1000.00")})
 

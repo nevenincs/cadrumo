@@ -138,7 +138,7 @@ def _calculate_intracom_quarter(operation: PinnedAuthorityOperation) -> dict[Cas
     """Aggregate the one acquisition through the real ledger and run the published 303 formulas."""
     snapshot = operation.snapshot(_MODELO, filing_year=_YEAR, period=_PERIOD)
     aggregation = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((_intracom_acquisition(),)),
+        TransactionCatalogue.from_transactions((_intracom_acquisition(),), authority=operation),
         period=Period.from_year_and_code(_YEAR, _PERIOD),
         ledger_profile_id=_PROFILE_ID,
         investment_asset_register=BienesInversionIvaRegister(),
@@ -251,7 +251,7 @@ def test_recargo_equivalencia_is_surfaced_not_silently_deducted() -> None:
     """
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         report = aggregate_iva_ledger_observations(
-            TransactionCatalogue.from_transactions((_recargo_purchase(),)),
+            TransactionCatalogue.from_transactions((_recargo_purchase(),), authority=_authority_operation_for_test),
             period=Period.from_year_and_code(_YEAR, _PERIOD),
             ledger_profile_id="m303-special-test",
             investment_asset_register=BienesInversionIvaRegister(),

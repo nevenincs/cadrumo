@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from functools import partial
 from typing import TYPE_CHECKING
 
 from cadrumo.adapters.persistence.profile.actividad_asset import ActividadAssetHistoryRepository
@@ -18,6 +19,7 @@ from cadrumo.application.inventory.ports import InventoryServicePorts
 from cadrumo.application.inventory.service import InventoryService
 from cadrumo.domain.filing_evidence import FilingEvidenceReference
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.contribuyente.inventory.closing_foundations import (
     InventoryClosingAuthority,
     InventoryClosingDecisionEvidence,
@@ -55,7 +57,7 @@ OTHER_BUCKET_ID = "7add327e-476e-4abe-b306-a25d88026213"
 secure_engine = bucket_scoped_runtime_profile_fixture(_BUCKET_ID, autouse=False, name="secure_engine")
 
 
-def make_svc(profile: TestRuntimeProfile) -> InventoryService:
+def make_svc(profile: TestRuntimeProfile, *, operation: PinnedAuthorityOperation) -> InventoryService:
     return InventoryService(
         ports=InventoryServicePorts(
             inventory_repository_factory=lambda bucket_id: InventoryLedgerRepository(
@@ -63,16 +65,20 @@ def make_svc(profile: TestRuntimeProfile) -> InventoryService:
             ),
             document_file_name=lambda _digest: None,
             bucket_event_repository=BucketEventHistoryRepository(objects=profile.repository),
-            claim_reads_factory=lambda bucket_id: claim_reads(profile, bucket_id),
+            claim_reads_factory=lambda bucket_id: claim_reads(profile, bucket_id, operation=operation),
         ),
     )
 
 
-def claim_reads(profile: TestRuntimeProfile, bucket_id: str) -> InventoryClaimLedgerReads:
+def claim_reads(
+    profile: TestRuntimeProfile, bucket_id: str, *, operation: PinnedAuthorityOperation
+) -> InventoryClaimLedgerReads:
     """The real ledger and asset register of one bucket, as the composition root binds them."""
     objects = secure_object_repository_for_bucket(bucket_id, profile.settings)
     return InventoryClaimLedgerReads(
-        transactions=TransactionCatalogueRepository(bucket_id=bucket_id, objects=objects).load,
+        transactions=partial(
+            TransactionCatalogueRepository(bucket_id=bucket_id, objects=objects).load, operation=operation
+        ),
         asset_revisions=lambda: ActividadAssetHistoryRepository(bucket_id=bucket_id, objects=objects).load().revisions,
     )
 

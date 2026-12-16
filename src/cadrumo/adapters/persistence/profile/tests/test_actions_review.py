@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.actions_lifecycle import mark_transaction_reviewed_excluded, stash_manual_transaction
@@ -54,6 +55,7 @@ def test_list_and_get_manual_transactions_read_the_requested_bucket_only(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
     with ledger_ports_for_test(
         bucket_id=OTHER_BUCKET_ID,
@@ -72,6 +74,7 @@ def test_list_and_get_manual_transactions_read_the_requested_bucket_only(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
     with ledger_ports_for_test(
@@ -80,17 +83,16 @@ def test_list_and_get_manual_transactions_read_the_requested_bucket_only(
         transaction_repository=repo_a,
         bucket_event_repository=event_repo,
     ) as ports:
-        listed = list_manual_transactions(bucket_id=BUCKET_ID, ports=ports)
+        listed = list_manual_transactions(bucket_id=BUCKET_ID, ports=ports, operation=pinned_operation_for_tests())
         fetched = get_manual_transaction(
             bucket_id=BUCKET_ID,
             transaction_id=first.ref.transaction_id,
             ports=ports,
+            operation=pinned_operation_for_tests(),
         )
         with pytest.raises(TransactionNotFoundError):
             get_manual_transaction(
-                bucket_id=BUCKET_ID,
-                transaction_id="0" * 64,
-                ports=ports,
+                bucket_id=BUCKET_ID, transaction_id="0" * 64, ports=ports, operation=pinned_operation_for_tests()
             )
 
     assert [item.ref.transaction_id for item in listed] == [first.ref.transaction_id]
@@ -123,6 +125,7 @@ def test_summarize_manual_transactions_reports_bucket_status_and_readiness(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -141,6 +144,7 @@ def test_summarize_manual_transactions_reports_bucket_status_and_readiness(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 2, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -201,6 +205,7 @@ def test_summarize_manual_transactions_counts_an_excluded_row_without_failing(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 8, 0, tzinfo=UTC),
+            operation=operation,
         )
         create_manual_transaction(
             ManualLedgerTransactionCommand(
@@ -213,6 +218,7 @@ def test_summarize_manual_transactions_counts_an_excluded_row_without_failing(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 5, 8, 0, tzinfo=UTC),
+            operation=operation,
         )
         mark_transaction_reviewed_excluded(
             bucket_id=BUCKET_ID,

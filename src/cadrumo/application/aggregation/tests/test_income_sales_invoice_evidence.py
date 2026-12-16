@@ -173,7 +173,7 @@ def _linked(
         authority=authority,
     )
     catalogue = link_invoice(
-        TransactionCatalogue.from_transactions((transaction,)),
+        TransactionCatalogue.from_transactions((transaction,), authority=authority),
         transaction.transaction_id,
         invoice.invoice_id,
     )
@@ -325,10 +325,10 @@ def test_the_annual_m100_path_grounds_identically_to_the_quarterly_one(operation
     assert quarterly.observations[0].grounding is annual.observations[0].grounding
 
 
-def test_an_unlinked_row_is_untouched_by_the_evidence_path() -> None:
+def test_an_unlinked_row_is_untouched_by_the_evidence_path(operation: PinnedAuthorityOperation) -> None:
     """The common case -- a bank credit with no invoice -- keeps its old behaviour."""
     transaction = _transaction(cash="1060.00")
-    transactions = TransactionCatalogue.from_transactions((transaction,))
+    transactions = TransactionCatalogue.from_transactions((transaction,), authority=operation)
 
     aggregation = aggregate_renta_income_ledger(
         transactions,
@@ -444,7 +444,7 @@ def test_a_link_held_on_the_movement_alone_still_pairs_the_receipt(operation: Go
     transaction = _transaction(cash="1060.00")
     invoice = _invoice(linked_transaction_ids=(), authority=operation)
     transactions = link_invoice(
-        TransactionCatalogue.from_transactions((transaction,)),
+        TransactionCatalogue.from_transactions((transaction,), authority=operation),
         transaction.transaction_id,
         invoice.invoice_id,
     )
@@ -470,7 +470,7 @@ def test_an_invoice_spanning_several_transactions_is_refused(operation: Governed
     transaction = _transaction(cash="1060.00")
     invoice = _invoice(linked_transaction_ids=(transaction.transaction_id, "e" * 64), authority=operation)
     transactions = link_invoice(
-        TransactionCatalogue.from_transactions((transaction,)),
+        TransactionCatalogue.from_transactions((transaction,), authority=operation),
         transaction.transaction_id,
         invoice.invoice_id,
     )
@@ -552,7 +552,7 @@ def test_an_instalment_paid_invoice_still_declares_its_cash(operation: GovernedF
     first = _transaction(cash="530.00", provider_id="instalment-1")
     second = _transaction(cash="530.00", provider_id="instalment-2")
     invoice = _invoice(linked_transaction_ids=(first.transaction_id, second.transaction_id), authority=operation)
-    transactions = TransactionCatalogue.from_transactions((first, second))
+    transactions = TransactionCatalogue.from_transactions((first, second), authority=operation)
     for transaction in (first, second):
         transactions = link_invoice(transactions, transaction.transaction_id, invoice.invoice_id)
 

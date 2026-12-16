@@ -4,20 +4,23 @@ Three validator scopes exist, mirroring the three-tier validation the
 substrate renders: per-answer validators run at commit time on one
 page's raw token; section-exit validators run when the operator leaves a
 section; flow-scope validators run at the review surface. All three are
-pure functions returning :class:`ValidationVerdict` records carrying
-i18n *message keys* (never prose) and redacted context — raw operator
-answers never enter diagnostics.
+functions of their input and the run's explicit authority, returning
+:class:`ValidationVerdict` records carrying i18n *message keys* (never
+prose) and redacted context — raw operator answers never enter
+diagnostics.
 
 Domain flows register their validators by id at import time and name
 those ids on the :class:`FlowDefinition`; the registries reject
-duplicate ids so a validator has exactly one owner. Widget-level shape
-validation (blank/choice/integer/date/decimal/path canonicalisation) is
-built in and runs before any registered per-answer validator.
+duplicate ids so a validator has exactly one owner. A run executes the
+named validators only through its :class:`FlowValidatorChecks`.
+Widget-level shape validation (blank/choice/integer/date/decimal/path
+canonicalisation) is built in and runs before any registered per-answer
+validator.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Final, Protocol, final
 
@@ -62,8 +65,19 @@ class ValidationVerdict(BaseModel):
         return cls(ok=False, message_key=message_key, context=redact_validation_context(dict(context)))
 
 
-type AnswerValidator = Callable[[FlowPage, str], ValidationVerdict]
-"""Commit-time validator over one page's canonical raw token."""
+class AnswerValidator(Protocol):
+    """Commit-time validator over one page's canonical raw token."""
+
+    def __call__(
+        self,
+        page: FlowPage,
+        canonical: str,
+        /,
+        *,
+        authority: GovernedFactSource,
+    ) -> ValidationVerdict:
+        """Return the verdict for ``canonical``, reading any governed fact from ``authority``."""
+        ...
 
 
 class CrossFieldValidator(Protocol):
@@ -131,47 +145,58 @@ _CONSTRUCTION_KEY: Final = object()
 
 
 @final
-class CrossFieldChecks:
-    """How one flow run executes the section-exit and flow-scope validators its definition names.
+class FlowValidatorChecks:
+    """How one flow run executes the registered validators its definition names.
 
-    A caller that holds an authority runs them against it with :meth:`governed`.
-    A caller whose flow names no cross-field validator states so with
-    :data:`NO_CROSS_FIELD_CHECKS`; that variant resolves nothing and refuses if a
-    definition names a validator after all.
+    Covers both kinds: the per-answer validators a page names and the
+    section-exit and flow-scope validators a section or the flow names. A caller
+    that holds an authority runs them against it with :meth:`governed`. A caller
+    whose flow names no registered validator states so with
+    :data:`NO_FLOW_VALIDATOR_CHECKS`; that variant resolves nothing and refuses if
+    a definition names a validator of either kind after all.
     """
 
     __slots__ = ("_authority",)
 
     def __init__(self, authority: GovernedFactSource | None, *, construction_key: object) -> None:
-        """Bind the authority; only :meth:`governed` and :data:`NO_CROSS_FIELD_CHECKS` construct one."""
+        """Bind the authority; only :meth:`governed` and :data:`NO_FLOW_VALIDATOR_CHECKS` construct one."""
         if construction_key is not _CONSTRUCTION_KEY:
             raise InternalInvariantError(
-                "cross-field checks are constructed only through CrossFieldChecks.governed",
-                precondition_verdict=internal_invariant_verdict("cross_field_checks.constructed"),
+                "flow validator checks are constructed only through FlowValidatorChecks.governed",
+                precondition_verdict=internal_invariant_verdict("flow_validator_checks.constructed"),
             )
         self._authority = authority
 
     @classmethod
-    def governed(cls, *, authority: GovernedFactSource) -> CrossFieldChecks:
+    def governed(cls, *, authority: GovernedFactSource) -> FlowValidatorChecks:
         """Return checks that run every named validator against ``authority``."""
         return cls(
-            require_explicit_authority(authority, subject="cross-field checks"),
+            require_explicit_authority(authority, subject="flow validator checks"),
             construction_key=_CONSTRUCTION_KEY,
         )
 
-    def run(self, validator_id: str, answers: Mapping[str, str]) -> tuple[ValidationVerdict, ...]:
-        """Resolve ``validator_id`` and return its verdicts over ``answers``."""
+    def run_cross_field(self, validator_id: str, answers: Mapping[str, str]) -> tuple[ValidationVerdict, ...]:
+        """Resolve the cross-field ``validator_id`` and return its verdicts over ``answers``."""
+        authority = self._declared_authority(validator_id)
+        return resolve_cross_field_validator(validator_id)(answers, authority=authority)
+
+    def run_answer(self, validator_id: str, page: FlowPage, canonical: str) -> ValidationVerdict:
+        """Resolve the per-answer ``validator_id`` and return its verdict over ``canonical``."""
+        authority = self._declared_authority(validator_id)
+        return resolve_answer_validator(validator_id)(page, canonical, authority=authority)
+
+    def _declared_authority(self, validator_id: str) -> GovernedFactSource:
         if self._authority is None:
             raise InternalInvariantError(
-                f"cross-field validator {validator_id!r} is named by a flow run without cross-field checks",
+                f"flow validator {validator_id!r} is named by a flow run without flow validator checks",
                 context={"validator_id": validator_id},
-                precondition_verdict=internal_invariant_verdict("cross_field_checks.declared"),
+                precondition_verdict=internal_invariant_verdict("flow_validator_checks.declared"),
             )
-        return resolve_cross_field_validator(validator_id)(answers, authority=self._authority)
+        return self._authority
 
 
-NO_CROSS_FIELD_CHECKS: Final = CrossFieldChecks(None, construction_key=_CONSTRUCTION_KEY)
-"""Checks for a flow whose definition names no section-exit or flow-scope validator."""
+NO_FLOW_VALIDATOR_CHECKS: Final = FlowValidatorChecks(None, construction_key=_CONSTRUCTION_KEY)
+"""Checks for a flow whose definition names no registered validator of either kind."""
 
 
 def validate_widget_shape(page: FlowPage, raw: str) -> tuple[str, ValidationVerdict]:
@@ -365,7 +390,9 @@ def _validate_decimal(page: FlowPage, raw: str) -> tuple[str, ValidationVerdict]
     return str(parsed), ValidationVerdict.passed()
 
 
-def run_answer_validation(page: FlowPage, raw: str) -> tuple[str, tuple[ValidationVerdict, ...]]:
+def run_answer_validation(
+    page: FlowPage, raw: str, *, checks: FlowValidatorChecks
+) -> tuple[str, tuple[ValidationVerdict, ...]]:
     """Run widget-shape validation then every registered per-answer validator.
 
     Registered validators see the canonical token only after the widget
@@ -374,16 +401,16 @@ def run_answer_validation(page: FlowPage, raw: str) -> tuple[str, tuple[Validati
     canonical, shape_verdict = validate_widget_shape(page, raw)
     if not shape_verdict.ok:
         return canonical, (shape_verdict,)
-    verdicts = [resolve_answer_validator(validator_id)(page, canonical) for validator_id in page.answer_validator_ids]
+    verdicts = [checks.run_answer(validator_id, page, canonical) for validator_id in page.answer_validator_ids]
     failures = tuple(verdict for verdict in verdicts if not verdict.ok)
     return canonical, failures if failures else (ValidationVerdict.passed(),)
 
 
 __all__ = [
-    "NO_CROSS_FIELD_CHECKS",
+    "NO_FLOW_VALIDATOR_CHECKS",
     "AnswerValidator",
-    "CrossFieldChecks",
     "CrossFieldValidator",
+    "FlowValidatorChecks",
     "ValidationVerdict",
     "register_answer_validator",
     "register_cross_field_validator",

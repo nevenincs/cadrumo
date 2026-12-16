@@ -12,7 +12,6 @@ from .....application.ledger.own_account_operation import LedgerOwnAccountReques
 from .....core.config import override_settings
 from .....core.i18n.render import tr
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
-from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.transactions.own_accounts import OwnAccountHolding
 from ...components.host import ScreenHostApp
 from ...tests.settling import settle
@@ -65,7 +64,7 @@ class _BindingImportDoor:
         )
 
 
-def _accounts(*, authority: GovernedFactSource) -> MemoryOwnAccountDoor:
+def _accounts(*, authority: PinnedAuthorityOperation) -> MemoryOwnAccountDoor:
     door = MemoryOwnAccountDoor(authority=authority)
     for label, iban in (("Cuenta nómina", SYNTHETIC_ES_IBAN), ("Ahorro", SYNTHETIC_ES_IBAN_2)):
         door.apply(

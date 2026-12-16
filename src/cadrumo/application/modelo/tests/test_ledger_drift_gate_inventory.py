@@ -25,6 +25,7 @@ from cadrumo.domain.modelos.codes import ModeloCode
 from cadrumo.domain.modelos.verification_report import ModeloVerificationFinding, ModeloVerificationFindingSeverity
 from cadrumo.domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...aggregation.ledger_membership import LedgerSourceMembership
 from ..ledger_drift_gate import ledger_drift_findings
 from .advisory_diagnostic_repositories import EmptyTransactionCatalogueRepository
@@ -95,22 +96,25 @@ def _draft(*rows: tuple[str, str]) -> tuple[WorkUnit, CalculationRevision]:
     return work_unit, revision
 
 
-def _gate(draft: tuple[WorkUnit, CalculationRevision], *current: tuple[str, str]) -> list[ModeloVerificationFinding]:
+def _gate(
+    draft: tuple[WorkUnit, CalculationRevision], *current: tuple[str, str], operation: PinnedAuthorityOperation
+) -> list[ModeloVerificationFinding]:
     work_unit, revision = draft
     return ledger_drift_findings(
         target=revision,
         work_unit=work_unit,
         transaction_repository=EmptyTransactionCatalogueRepository(bucket_id=_BUCKET),
         current_membership=LedgerSourceMembership(inventory_row_identities=frozenset(current)),
+        operation=operation,
     )
 
 
-def test_a_draft_whose_rows_still_match_is_current() -> None:
-    assert _gate(_draft(("alpha", _F1)), ("alpha", _F1)) == []
+def test_a_draft_whose_rows_still_match_is_current(operation: PinnedAuthorityOperation) -> None:
+    assert _gate(_draft(("alpha", _F1)), ("alpha", _F1), operation=operation) == []
 
 
-def test_a_draft_that_consumed_no_inventory_row_has_nothing_to_compare() -> None:
-    assert _gate(_draft(), ("alpha", _F1)) == []
+def test_a_draft_that_consumed_no_inventory_row_has_nothing_to_compare(operation: PinnedAuthorityOperation) -> None:
+    assert _gate(_draft(), ("alpha", _F1), operation=operation) == []
 
 
 @pytest.mark.parametrize(
@@ -125,9 +129,9 @@ def test_a_draft_that_consumed_no_inventory_row_has_nothing_to_compare() -> None
     ],
 )
 def test_a_changed_cohort_blocks_the_draft_and_names_only_counts(
-    current: tuple[tuple[str, str], ...], rows_current: int, rows_changed: int
+    current: tuple[tuple[str, str], ...], rows_current: int, rows_changed: int, operation: PinnedAuthorityOperation
 ) -> None:
-    (finding,) = _gate(_draft(("alpha", _F1)), *current)
+    (finding,) = _gate(_draft(("alpha", _F1)), *current, operation=operation)
 
     assert finding.message_locale_key == _KEY
     assert finding.severity is ModeloVerificationFindingSeverity.BLOCKING

@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from datetime import date
 from decimal import Decimal
+from functools import partial
 from typing import TYPE_CHECKING
 
 from ...core.aggregation import BindingSourceKind
@@ -306,7 +307,7 @@ def _resolve_conditional_families(
                 InventorySourceResolver(
                     inventory_repository=ports.inventory_repository,
                     claim_reads=InventoryClaimLedgerReads(
-                        transactions=ports.transaction_repository.load,
+                        transactions=partial(ports.transaction_repository.load, operation=ports.operation),
                         asset_revisions=lambda: ports.activity_asset_history_repository.load().revisions,
                     ),
                 ),
@@ -753,7 +754,7 @@ def _modelo_202_instalment_resolver(
             observations=ports.observation_repository,
             work_units=ports.work_unit_repository.load,
             calculations=ports.calculation_repository,
-            transactions=ports.transaction_repository.load,
+            transactions=partial(ports.transaction_repository.load, operation=operation),
             activity_start_date=activity_start_date_for_bucket(bucket_id, profile_path_values_reader=path_values),
             election_for=art_40_3_election_reader_for_bucket(bucket_id, operation=operation),
         ),

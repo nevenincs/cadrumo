@@ -23,6 +23,7 @@ import pytest
 
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
@@ -75,11 +76,13 @@ def _transaction(
 
 
 @contextmanager
-def _stored(*transactions: Transaction) -> Generator[TransactionCatalogueCoCommitWriterProtocol]:
+def _stored(
+    *transactions: Transaction, authority: GovernedFactSource
+) -> Generator[TransactionCatalogueCoCommitWriterProtocol]:
     """Build a deterministic catalogue through the application read protocol."""
     yield InMemoryTransactionRepository(
         bucket_id=_BUCKET,
-        catalogue=TransactionCatalogue.from_transactions(transactions),
+        catalogue=TransactionCatalogue.from_transactions(transactions, authority=authority),
     )
 
 
@@ -88,7 +91,7 @@ def _readiness(
     operation: PinnedAuthorityOperation,
 ) -> tuple[LedgerReadinessIssueV1, ...]:
     """Run the preflight over the repository's rows and join its issues to those rows."""
-    catalogue = repository.load()
+    catalogue = repository.load(operation=operation)
     report = preflight_ledger_tax_readiness(
         bucket_id=_BUCKET,
         period=_PERIOD,
@@ -110,7 +113,7 @@ def test_a_deductible_row_missing_its_tax_facts_reports_them_as_absent(
     readiness failure, and each missing fact must read as missing rather than
     as unread.
     """
-    with _stored(_transaction(provider_id="a")) as repository:
+    with _stored(_transaction(provider_id="a"), authority=authority_operation) as repository:
         issues = _readiness(repository, authority_operation)
 
     assert issues, "a deductible row with no tax facts must raise readiness issues"
@@ -127,7 +130,7 @@ def test_a_deductible_row_missing_its_tax_facts_reports_them_as_absent(
 
 def test_every_issue_names_a_reason_and_a_detail(authority_operation: PinnedAuthorityOperation) -> None:
     """A reason without a detail cannot be acted on."""
-    with _stored(_transaction(provider_id="a")) as repository:
+    with _stored(_transaction(provider_id="a"), authority=authority_operation) as repository:
         issues = _readiness(repository, authority_operation)
 
     assert all(issue.reason and issue.detail for issue in issues)
@@ -135,7 +138,9 @@ def test_every_issue_names_a_reason_and_a_detail(authority_operation: PinnedAuth
 
 def test_a_ready_ledger_reports_no_issues(authority_operation: PinnedAuthorityOperation) -> None:
     """A personal row is not deductible, so it raises nothing to fix."""
-    with _stored(_transaction(provider_id="a", classification=BusinessClassification.PERSONAL)) as repository:
+    with _stored(
+        _transaction(provider_id="a", classification=BusinessClassification.PERSONAL), authority=authority_operation
+    ) as repository:
         issues = _readiness(repository, authority_operation)
 
     assert issues == ()
@@ -145,8 +150,8 @@ def test_an_issue_whose_row_left_the_catalogue_is_joined_with_its_facts_unset(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     """A report joined against rows that no longer hold its transaction keeps the issue."""
-    with _stored(_transaction(provider_id="a")) as repository:
-        catalogue = repository.load()
+    with _stored(_transaction(provider_id="a"), authority=authority_operation) as repository:
+        catalogue = repository.load(operation=authority_operation)
         report = preflight_ledger_tax_readiness(
             bucket_id=_BUCKET,
             period=_PERIOD,
@@ -158,7 +163,7 @@ def test_an_issue_whose_row_left_the_catalogue_is_joined_with_its_facts_unset(
         )
 
     assert report.issues
-    issues = ledger_readiness_issues(report, TransactionCatalogue.from_transactions(()))
+    issues = ledger_readiness_issues(report, TransactionCatalogue.from_transactions((), authority=authority_operation))
 
     assert [issue.transaction_id for issue in issues] == [issue.transaction_id for issue in report.issues]
     assert all(not issue.transaction_present for issue in issues)

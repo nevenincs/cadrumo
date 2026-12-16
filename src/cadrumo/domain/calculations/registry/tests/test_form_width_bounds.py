@@ -147,7 +147,7 @@ def test_a_software_identifier_of_another_width_is_refused(
     key: str,
     _pinned_authority: PinnedAuthorityOperation,
 ) -> None:
-    identity = development_mock_software_identity()
+    identity = development_mock_software_identity(authority=_pinned_authority)
     assert len(getattr(identity, field)) == _declared(key, authority=_pinned_authority)
     with pytest.raises(ValidationError):
         AeatProductSoftwareIdentity.model_validate({**dict(identity), field: getattr(identity, field) + "0"})

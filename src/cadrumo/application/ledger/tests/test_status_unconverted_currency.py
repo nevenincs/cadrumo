@@ -75,7 +75,7 @@ def _foreign(
 def _summarise(*transactions: Transaction, operation: PinnedAuthorityOperation):
     transaction_repository = InMemoryTransactionRepository(
         bucket_id=_BUCKET,
-        catalogue=TransactionCatalogue.from_transactions(transactions),
+        catalogue=TransactionCatalogue.from_transactions(transactions, authority=operation),
         permit_secure_object_writes=True,
     )
     ports = LedgerActionPorts(

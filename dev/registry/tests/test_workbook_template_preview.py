@@ -11,6 +11,7 @@ from cadrumo.adapters.outbound.workbook.calc_sheets_xlsx import materialize_expo
 from cadrumo.application.storage.calc_sheets.records import OperatorInput, OperatorInputs, SheetGuideContent, TabName
 from cadrumo.domain.calculations.registry.tests.authored_editions import open_ended_revision
 
+from ..compiler.authority import compiled_bundled_authority
 from ..workbook_template_preview import build_fictional_template_workbook
 from ..workbook_template_source import load_workbook_template_source
 from .authored_edition_support import authored_revisions
@@ -39,6 +40,7 @@ def test_fictional_inputs_cannot_invent_or_replace_calculated_casillas(casilla_i
         source_ref=_M130_DESIGN,
         preview_year=_M130.valid_from.year,
         preview_period="4T",
+        authority=compiled_bundled_authority(),
     )
     with pytest.raises(ValueError, match=message):
         build_fictional_template_workbook(
@@ -55,6 +57,7 @@ def test_historical_232_human_form_retains_independent_amounts_and_unknowns() ->
         source_ref=_M232_DESIGN,
         preview_year=_M232_YEAR,
         preview_period="0A",
+        authority=compiled_bundled_authority(),
     )
     figures = {
         "decl.ejercicio": Decimal(_M232_YEAR),

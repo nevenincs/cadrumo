@@ -249,8 +249,8 @@ def test_cash_with_no_accounting_and_a_regime_is_usable_for_that_ejercicio(world
     world.patch(_election(world, _FIRST, "cobros_y_pagos", accounting="false"))
 
     criteria = world.criteria()
-    assert criteria.usable(_FIRST) is ActivityImputationCriterion.COBROS_Y_PAGOS
-    assert criteria.usable(_SECOND) is None
+    assert criteria.usable(_FIRST, authority=world.operation) is ActivityImputationCriterion.COBROS_Y_PAGOS
+    assert criteria.usable(_SECOND, authority=world.operation) is None
 
 
 def test_cash_is_not_usable_with_accounting_or_without_stating_it(world: _World) -> None:
@@ -260,8 +260,8 @@ def test_cash_is_not_usable_with_accounting_or_without_stating_it(world: _World)
 
     criteria = world.criteria()
     assert criteria.declared(_FIRST) is ActivityImputationCriterion.COBROS_Y_PAGOS
-    assert criteria.usable(_FIRST) is None
-    assert criteria.usable(_SECOND) is None
+    assert criteria.usable(_FIRST, authority=world.operation) is None
+    assert criteria.usable(_SECOND, authority=world.operation) is None
 
 
 def test_the_accounting_answer_alone_is_dated_and_leaves_the_criterion_alone(world: _World) -> None:
@@ -360,7 +360,7 @@ def test_an_ejercicio_alone_writes_nothing(world: _World) -> None:
 
 def test_an_unknown_criterion_is_refused_at_the_boundary(world: _World) -> None:
     with pytest.raises(WizardValidationError):
-        election_changes(world.flow, _election(world, _FIRST, "caja"))
+        election_changes(world.flow, _election(world, _FIRST, "caja"), authority=world.operation)
 
 
 def _answers_without_election(world: _World) -> BaseModel:
@@ -409,8 +409,8 @@ def test_a_single_field_edit_of_another_path_keeps_every_ejercicio(world: _World
     _edit_field(world, _REGIME_PATH, "directa_simplificada", authority=pinned_operation_for_tests())
 
     assert {path: _facts_at(world.record(), path) for path in before} == before
-    assert world.criteria().usable(_FIRST) is ActivityImputationCriterion.COBROS_Y_PAGOS
-    assert world.criteria().usable(_SECOND) is ActivityImputationCriterion.COBROS_Y_PAGOS
+    assert world.criteria().usable(_FIRST, authority=world.operation) is ActivityImputationCriterion.COBROS_Y_PAGOS
+    assert world.criteria().usable(_SECOND, authority=world.operation) is ActivityImputationCriterion.COBROS_Y_PAGOS
 
 
 def test_a_stale_single_field_edit_is_refused_and_writes_nothing(world: _World) -> None:

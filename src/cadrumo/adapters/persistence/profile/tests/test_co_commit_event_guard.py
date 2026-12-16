@@ -13,6 +13,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
@@ -23,6 +24,8 @@ from cadrumo.domain.buckets.event import BucketEventObjectType, BucketEventType
 from cadrumo.domain.buckets.event_repository import build_bucket_event, emit_bucket_events
 from cadrumo.domain.transactions.date_partition import LedgerDatePartition
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
+
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
@@ -70,28 +73,36 @@ class _InterleavingTransactionWriter:
     def bucket_id(self) -> str:
         return self._delegate.bucket_id
 
-    def exists(self) -> bool:
-        return self._delegate.exists()
+    def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
+        return self._delegate.exists(operation=operation)
 
-    def load(self) -> TransactionCatalogue:
-        return self._delegate.load()
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
+        return self._delegate.load(operation=operation)
 
-    def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
-        return self._delegate.load_for_date_range(start, end)
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        return self._delegate.load_for_date_range(start, end, operation=operation)
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
-        return self._delegate.load_by_ids(transaction_ids)
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        return self._delegate.load_by_ids(transaction_ids, operation=operation)
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
-        return self._delegate.partition_by_date_range(start, end)
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
+        return self._delegate.partition_by_date_range(start, end, operation=operation)
 
-    def save(self, catalogue: TransactionCatalogue) -> None:
-        self._delegate.save(catalogue)
+    def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
+        self._delegate.save(catalogue, operation=operation)
 
     def save_with_secure_object_writes(
         self,
         catalogue: TransactionCatalogue,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         if not self._interloper_written:
             self._interloper_written = True
@@ -99,15 +110,19 @@ class _InterleavingTransactionWriter:
                 repository=self._event_repository,
                 events=[_event("interloper")],
             )
-        self._delegate.save_with_secure_object_writes(catalogue, extra_writes)
+        self._delegate.save_with_secure_object_writes(catalogue, extra_writes, operation=operation)
 
     def replace_if_current_with_secure_object_writes(
         self,
         current: Transaction,
         replacement: Transaction,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
-        self._delegate.replace_if_current_with_secure_object_writes(current, replacement, extra_writes)
+        self._delegate.replace_if_current_with_secure_object_writes(
+            current, replacement, extra_writes, operation=operation
+        )
 
 
 def test_a_co_committed_event_is_persisted(tmp_path: Path) -> None:
@@ -118,8 +133,9 @@ def test_a_co_committed_event_is_persisted(tmp_path: Path) -> None:
         save_transaction_catalogue_and_events(
             transaction_repository=transactions,
             event_repository=BucketEventHistoryRepository(),
-            catalogue=TransactionCatalogue.from_transactions([]),
+            catalogue=TransactionCatalogue.from_transactions([], authority=pinned_operation_for_tests()),
             events=(_event("co-committed"),),
+            operation=pinned_operation_for_tests(),
         )
 
         assert _recorded() == ["co-committed"]
@@ -137,8 +153,9 @@ def test_a_concurrent_event_is_not_discarded_by_the_co_commit(tmp_path: Path) ->
         save_transaction_catalogue_and_events(
             transaction_repository=transactions,
             event_repository=event_repository,
-            catalogue=TransactionCatalogue.from_transactions([]),
+            catalogue=TransactionCatalogue.from_transactions([], authority=pinned_operation_for_tests()),
             events=(_event("co-committed"),),
+            operation=pinned_operation_for_tests(),
         )
 
         assert _recorded() == ["co-committed", "interloper"]

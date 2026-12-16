@@ -20,7 +20,7 @@ from ...core.external_constants import DEFAULT_CURRENCY, SUPPORTED_OUTPUT_LANGUA
 from ...core.i18n.render import lookup_translation
 from ...core.i18n.translatable import Translatable as tr
 from ...core.text_fold import fold_diacritics
-from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.iva_deduction_catalogue import is_iva_deduction_kind
 from ...domain.categories.spending_category import SpendingCategory, SpendingCategoryFamily
 from ...domain.categories.spending_category_catalogue import (
@@ -97,6 +97,7 @@ def activity_asset_ledger_findings(
     tax_year: int,
     source_kind: str,
     resolver_id: str,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Report the elements of ``tax_year`` whose cost the ledger does not bear out, or only partly explains.
 
@@ -119,7 +120,7 @@ def activity_asset_ledger_findings(
     )
     if not groups:
         return ()
-    found = ledger.load().transactions
+    found = ledger.load(operation=operation).transactions
     findings: list[CalculationSourceDiagnostic] = []
     for group in groups:
         missing = tuple(row for row in sorted(group.transaction_ids) if row not in found)
@@ -254,7 +255,11 @@ def _total_taxable_base(group: _AcquisitionGroup, rows: tuple[Transaction, ...])
 
 
 def capital_good_transaction_ids(
-    transaction_ids: Iterable[str], *, ledger: TransactionCatalogueReader, tax_year: int, authority: GovernedFactSource
+    transaction_ids: Iterable[str],
+    *,
+    ledger: TransactionCatalogueReader,
+    tax_year: int,
+    authority: PinnedAuthorityOperation,
 ) -> frozenset[str]:
     """Return the rows whose IVA treatment already declares them a bien de inversión.
 
@@ -270,7 +275,7 @@ def capital_good_transaction_ids(
         return frozenset[str]()
     return frozenset(
         str(transaction_id)
-        for transaction_id, row in ledger.load().transactions.items()
+        for transaction_id, row in ledger.load(operation=authority).transactions.items()
         if transaction_id in addressed
         and row.deduction_fact_kind is not None
         and is_iva_deduction_kind(
@@ -331,7 +336,7 @@ def possibly_durable_expense_findings(
     tax_year: int,
     source_kind: str,
     resolver_id: str,
-    authority: GovernedFactSource,
+    authority: PinnedAuthorityOperation,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Ask about the deducted rows whose own words describe an amortizable element.
 
@@ -379,7 +384,7 @@ def _durable_candidates(
     revisions: tuple[ActivityAssetRevision, ...],
     ledger: TransactionCatalogueReader,
     tax_year: int,
-    authority: GovernedFactSource,
+    authority: PinnedAuthorityOperation,
 ) -> tuple[tuple[Transaction, ...], tuple[SpendingCategory, ...]]:
     owned = frozenset(
         row for revision in current_revisions(revisions).values() for row in revision.acquisition_transaction_ids
@@ -390,7 +395,7 @@ def _durable_candidates(
     amortizable = amortizable_spending_categories(effective_date=date(tax_year, 12, 31), authority=authority)
     excluded = {category.value for category in amortizable}
     capital_goods = capital_good_transaction_ids(addressed, ledger=ledger, tax_year=tax_year, authority=authority)
-    found = ledger.load().transactions
+    found = ledger.load(operation=authority).transactions
     candidates = tuple(
         found[row]
         for row in sorted(addressed - capital_goods)

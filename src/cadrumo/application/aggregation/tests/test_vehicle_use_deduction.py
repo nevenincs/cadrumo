@@ -62,7 +62,7 @@ def _row(
 
 def _iva(row: Transaction, operation: PinnedAuthorityOperation) -> list[object]:
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((row,)),
+        TransactionCatalogue.from_transactions((row,), authority=operation),
         period=_QUARTER,
         ledger_profile_id="vehicle-use",
         investment_asset_register=BienesInversionIvaRegister(),

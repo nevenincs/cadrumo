@@ -13,6 +13,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.ledger.list_operation import ledger_list_row
 from cadrumo.application.ledger.models import ManualLedgerTransactionCommand
@@ -21,6 +22,7 @@ from cadrumo.core.i18n.render import tr
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .classification_origin_support import BUCKET_ID, NOW_DATE, PERSON, Ledger, composed_ledger
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -41,6 +43,7 @@ def _stored_row(
     notes: str = "",
     classification: BusinessClassification = BusinessClassification.BUSINESS,
     source_command: str = _COMMAND,
+    operation: PinnedAuthorityOperation,
 ) -> str:
     created = create_manual_transaction(
         ManualLedgerTransactionCommand(
@@ -55,13 +58,19 @@ def _stored_row(
             source_command=source_command,
         ),
         ports=ledger.ports,
+        operation=operation,
     )
     return created.ref.transaction_id
 
 
 def test_a_stated_reason_is_served_as_the_persons_own_words(ledger: Ledger) -> None:
     row = ledger_list_row(
-        ledger.row(_stored_row(ledger, notes=_STATED)), language=OutputLanguage.ES, operation=ledger.ports.operation
+        ledger.row(
+            _stored_row(ledger, notes=_STATED, operation=pinned_operation_for_tests()),
+            operation=pinned_operation_for_tests(),
+        ),
+        language=OutputLanguage.ES,
+        operation=ledger.ports.operation,
     )
 
     assert row.transaction.classification_reason == _STATED
@@ -72,7 +81,11 @@ def test_a_stated_reason_is_served_as_the_persons_own_words(ledger: Ledger) -> N
 
 @pytest.mark.parametrize("language", list(OutputLanguage))
 def test_a_command_fallback_is_served_as_a_word_in_the_asked_language(ledger: Ledger, language: OutputLanguage) -> None:
-    row = ledger_list_row(ledger.row(_stored_row(ledger)), language=language, operation=ledger.ports.operation)
+    row = ledger_list_row(
+        ledger.row(_stored_row(ledger, operation=pinned_operation_for_tests()), operation=pinned_operation_for_tests()),
+        language=language,
+        operation=ledger.ports.operation,
+    )
 
     assert row.transaction.classification_reason == _COMMAND
     assert row.classification_reason_source == "command"
@@ -83,7 +96,9 @@ def test_a_command_fallback_is_served_as_a_word_in_the_asked_language(ledger: Le
 
 
 def test_every_language_says_the_command_word_in_its_own_words(ledger: Ledger) -> None:
-    stored = ledger.row(_stored_row(ledger))
+    stored = ledger.row(
+        _stored_row(ledger, operation=pinned_operation_for_tests()), operation=pinned_operation_for_tests()
+    )
 
     said = {
         language: ledger_list_row(
@@ -97,7 +112,12 @@ def test_every_language_says_the_command_word_in_its_own_words(ledger: Ledger) -
 
 def test_a_row_nobody_classified_serves_no_reason(ledger: Ledger) -> None:
     row = ledger_list_row(
-        ledger.row(_stored_row(ledger, classification=BusinessClassification.NOT_YET_PROCESSED)),
+        ledger.row(
+            _stored_row(
+                ledger, classification=BusinessClassification.NOT_YET_PROCESSED, operation=pinned_operation_for_tests()
+            ),
+            operation=pinned_operation_for_tests(),
+        ),
         operation=ledger.ports.operation,
     )
 
@@ -110,7 +130,13 @@ def test_a_row_nobody_classified_serves_no_reason(ledger: Ledger) -> None:
 def test_a_reason_the_person_wrote_about_a_command_is_still_theirs(ledger: Ledger) -> None:
     note = "Re-run of the bank import after the aeat app ledger classify step failed"
 
-    row = ledger_list_row(ledger.row(_stored_row(ledger, notes=note)), operation=ledger.ports.operation)
+    row = ledger_list_row(
+        ledger.row(
+            _stored_row(ledger, notes=note, operation=pinned_operation_for_tests()),
+            operation=pinned_operation_for_tests(),
+        ),
+        operation=ledger.ports.operation,
+    )
 
     assert row.classification_reason_source == "stated"
     assert row.transaction.classification_reason == note

@@ -5358,6 +5358,8 @@ application:
         and %{count} were given.
       descendant_value_invalid: Descendant %{row} states a value the declaration cannot
         hold; check its dates, amounts and yes-or-no answers.
+      field_value_governed_row: The field %{field} can only be changed from the %{door}
+        section, which saves each row whole and checked. Nothing was saved.
       field_value_invalid: The field %{field} does not accept this value. Nothing
         was saved.
       field_value_outside_choices: 'The field %{field} accepts only these values:

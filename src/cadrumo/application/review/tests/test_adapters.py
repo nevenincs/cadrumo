@@ -103,7 +103,7 @@ def _draft_items(
 def test_adapters_return_empty_when_source_missing(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     settings = build_settings(tmp_path)
     ports = draft_review_ports()
-    assert transactions_pending(ports=ports) == ()
+    assert transactions_pending(ports=ports, operation=operation) == ()
     assert invoices_pending(ports=ports) == ()
     assert drafts_pending(settings, bucket_id=PROFILE_ID, ports=ports, operation=operation) == ()
 
@@ -149,16 +149,15 @@ def _transaction(
     )
 
 
-def test_transactions_pending_filters_unclassified(tmp_path: Path) -> None:
+def test_transactions_pending_filters_unclassified(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     catalogue = TransactionCatalogue.from_transactions(
         (
             _transaction(source_row_index=1),  # NOT_YET_PROCESSED
             _transaction(source_row_index=2, classification=BusinessClassification.BUSINESS),
         ),
+        authority=operation,
     )
-    items = transactions_pending(
-        ports=draft_review_ports(transactions=catalogue),
-    )
+    items = transactions_pending(ports=draft_review_ports(transactions=catalogue), operation=operation)
     assert len(items) == 1
     item = items[0]
     assert isinstance(item, TransactionReviewItem)
@@ -167,11 +166,11 @@ def test_transactions_pending_filters_unclassified(tmp_path: Path) -> None:
     assert item.source.business_classification is BusinessClassification.NOT_YET_PROCESSED
 
 
-def test_transactions_pending_drills_into_ledger_owned_review_command(tmp_path: Path) -> None:
-    catalogue = TransactionCatalogue.from_transactions((_transaction(source_row_index=1),))
-    items = transactions_pending(
-        ports=draft_review_ports(transactions=catalogue),
-    )
+def test_transactions_pending_drills_into_ledger_owned_review_command(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    catalogue = TransactionCatalogue.from_transactions((_transaction(source_row_index=1),), authority=operation)
+    items = transactions_pending(ports=draft_review_ports(transactions=catalogue), operation=operation)
 
     assert len(items) == 1
     assert items[0].drill_command == f"aeat app ledger review {items[0].source.transaction_id}"
@@ -179,17 +178,19 @@ def test_transactions_pending_drills_into_ledger_owned_review_command(tmp_path: 
     assert "--set" not in items[0].drill_command
 
 
-def test_transactions_pending_reads_only_requested_bucket(tmp_path: Path) -> None:
-    other_bucket_catalogue = TransactionCatalogue.from_transactions((_transaction(source_row_index=1),))
+def test_transactions_pending_reads_only_requested_bucket(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
+    other_bucket_catalogue = TransactionCatalogue.from_transactions(
+        (_transaction(source_row_index=1),), authority=operation
+    )
     other_items = transactions_pending(
-        ports=draft_review_ports(transactions=other_bucket_catalogue),
+        ports=draft_review_ports(transactions=other_bucket_catalogue), operation=operation
     )
 
-    assert transactions_pending(ports=draft_review_ports()) == ()
+    assert transactions_pending(ports=draft_review_ports(), operation=operation) == ()
     assert len(other_items) == 1
 
 
-def test_transactions_pending_severity_mapping(tmp_path: Path) -> None:
+def test_transactions_pending_severity_mapping(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     cases = (
         (BusinessClassification.NOT_YET_PROCESSED, ReviewSeverity.NORMAL),
         (BusinessClassification.PROCESSED_UNCLASSIFIED, ReviewSeverity.HIGH),
@@ -197,16 +198,14 @@ def test_transactions_pending_severity_mapping(tmp_path: Path) -> None:
     )
     for index, (state, expected_severity) in enumerate(cases, start=1):
         catalogue = TransactionCatalogue.from_transactions(
-            (_transaction(source_row_index=index, classification=state),),
+            (_transaction(source_row_index=index, classification=state),), authority=operation
         )
-        items = transactions_pending(
-            ports=draft_review_ports(transactions=catalogue),
-        )
+        items = transactions_pending(ports=draft_review_ports(transactions=catalogue), operation=operation)
         assert len(items) == 1
         assert items[0].severity is expected_severity
 
 
-def test_transactions_pending_skips_skipped_by_rule(tmp_path: Path) -> None:
+def test_transactions_pending_skips_skipped_by_rule(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     """``SKIPPED_BY_RULE`` rows have a final disposition and must not appear."""
     catalogue = TransactionCatalogue.from_transactions(
         (
@@ -219,11 +218,12 @@ def test_transactions_pending_skips_skipped_by_rule(tmp_path: Path) -> None:
                 classification=BusinessClassification.BUSINESS,
             ),
         ),
+        authority=operation,
     )
-    assert transactions_pending(ports=draft_review_ports(transactions=catalogue)) == ()
+    assert transactions_pending(ports=draft_review_ports(transactions=catalogue), operation=operation) == ()
 
 
-def test_transactions_pending_skips_reviewed_excluded(tmp_path: Path) -> None:
+def test_transactions_pending_skips_reviewed_excluded(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     """``REVIEWED_EXCLUDED`` rows are a final disposition and must not resurface.
 
     The operator reviewed the row and deliberately excluded it from filing, so
@@ -240,10 +240,9 @@ def test_transactions_pending_skips_reviewed_excluded(tmp_path: Path) -> None:
                 classification=BusinessClassification.NOT_YET_PROCESSED,
             ),
         ),
+        authority=operation,
     )
-    pending = transactions_pending(
-        ports=draft_review_ports(transactions=catalogue),
-    )
+    pending = transactions_pending(ports=draft_review_ports(transactions=catalogue), operation=operation)
     assert [item.source.business_classification for item in pending] == [
         BusinessClassification.NOT_YET_PROCESSED,
     ]

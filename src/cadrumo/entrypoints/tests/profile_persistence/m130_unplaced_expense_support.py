@@ -25,7 +25,7 @@ from ....application.modelo.edit_models import (
     ModeloEditBindingAddressV1,
     ModeloEditBindingIntentKind,
 )
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.categories.spending_category import SpendingCategory
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.iva.schema import InvoiceKind
@@ -89,7 +89,7 @@ def _movement(name: str, on: date, amount: Decimal, *, incoming: bool) -> Transa
     )
 
 
-def keep_unplaced_expense_quarter(work: SeededOperatorWork) -> None:
+def keep_unplaced_expense_quarter(work: SeededOperatorWork, *, operation: PinnedAuthorityOperation) -> None:
     """Store the quarter's records and state last year's net income through the production edit executor."""
     year = work.work_unit.filing_year
     bucket_id = work.work_unit.bucket_id
@@ -114,12 +114,12 @@ def keep_unplaced_expense_quarter(work: SeededOperatorWork) -> None:
     expense = _movement(UNPLACED_PAYMENT, date(year, 2, 12), Decimal("50.00"), incoming=False)
     linked = link_invoice_transaction_catalogues(
         InvoiceCatalogue.model_validate({"invoices": {sale.invoice_id: sale}}),
-        TransactionCatalogue.from_transactions((income, expense)),
+        TransactionCatalogue.from_transactions((income, expense), authority=operation),
         invoice_id=sale.invoice_id,
         transaction_id=income.transaction_id,
     )
     work.ports.invoice_repository.save(linked.invoices)
-    work.ports.transaction_repository.save(linked.transactions)
+    work.ports.transaction_repository.save(linked.transactions, operation=operation)
     stated = work.apply(
         binding=(
             ModeloBindingEditIntentV1(

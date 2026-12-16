@@ -30,7 +30,6 @@ from ...application.user_profile.section_rows import (
 )
 from ...core.config import override_settings
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...domain.contribuyente.inmueble_facts import rows_from_facts
 from ...domain.contribuyente.posicion_facts import POSICION_SECTION, posiciones_from_facts
@@ -45,7 +44,7 @@ FOREIGN_STATE = "DE"
 UNCATALOGUED_STATE = "QQ"
 
 
-def _ledger_without_links(*, profile_id: str) -> RentalLedgerReferences:
+def _ledger_without_links(*, profile_id: str, operation: PinnedAuthorityOperation) -> RentalLedgerReferences:
     return RentalLedgerReferences(leases={}, properties={})
 
 
@@ -84,7 +83,7 @@ class _World:
             authority=self.operation,
         ).changed
 
-    def remove(self, row: int, *, authority: GovernedFactSource) -> None:
+    def remove(self, row: int, *, authority: PinnedAuthorityOperation) -> None:
         decode = self.operation.profile_decode_context()
         remove_profile_repeatable_section_row(
             profile_id=self.profile_id,

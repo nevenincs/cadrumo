@@ -462,7 +462,9 @@ def test_surfaces_agree_on_one_projection(
     assert readiness.profile_id == bucket_id
 
 
-def test_modelo_303_readiness_includes_ledger_preflight_blockers(state_projection_dependencies) -> None:
+def test_modelo_303_readiness_includes_ledger_preflight_blockers(
+    state_projection_dependencies, authority_operation: PinnedAuthorityOperation
+) -> None:
     certificate_secret_backend_factory, read_ports = state_projection_dependencies
     bucket_id = _register_active_profile()
     objects = secure_object_repository_for_active_bucket()
@@ -488,6 +490,7 @@ def test_modelo_303_readiness_includes_ledger_preflight_blockers(state_projectio
                 actor="operator",
             ),
             ports=ports,
+            operation=authority_operation,
         )
 
     with bundled_indexed_authority().operation() as operation:
@@ -652,7 +655,7 @@ def test_modelo_349_readiness_uses_applicability_for_attribution_entity(state_pr
 
 
 def test_modelo_303_readiness_does_not_report_ledger_bindings_missing_after_clean_preflight(
-    state_projection_dependencies,
+    state_projection_dependencies, authority_operation: PinnedAuthorityOperation
 ) -> None:
     certificate_secret_backend_factory, read_ports = state_projection_dependencies
     bucket_id = _register_active_profile()
@@ -679,6 +682,7 @@ def test_modelo_303_readiness_does_not_report_ledger_bindings_missing_after_clea
                 actor="operator",
             ),
             ports=ports,
+            operation=authority_operation,
         )
     with ledger_ports_for_test(
         bucket_id=bucket_id,
@@ -701,6 +705,7 @@ def test_modelo_303_readiness_does_not_report_ledger_bindings_missing_after_clea
                 actor="operator",
             ),
             ports=ports,
+            operation=authority_operation,
         )
 
     with bundled_indexed_authority().operation() as operation:

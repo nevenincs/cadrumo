@@ -242,7 +242,7 @@ def test_non_actividad_row_reports_not_applicable() -> None:
     assert inference.derivation is LedgerWithholdingDerivation.NOT_APPLICABLE
 
 
-def test_the_exempt_recovery_reaches_the_aggregated_observation() -> None:
+def test_the_exempt_recovery_reaches_the_aggregated_observation(operation: PinnedAuthorityOperation) -> None:
     """The derivation is carried on the observation, not only inside the helper."""
     catalogue = TransactionCatalogue.from_transactions(
         (
@@ -253,6 +253,7 @@ def test_the_exempt_recovery_reaches_the_aggregated_observation() -> None:
                 iva_category=IvaCategory("domestic_exempt"),
             ),
         ),
+        authority=operation,
     )
 
     aggregation = aggregate_renta_income_ledger(
@@ -306,7 +307,7 @@ def test_a_refusal_carrying_the_figure_it_refused_is_rejected() -> None:
         )
 
 
-def test_the_builder_never_emits_an_unmarked_withholding() -> None:
+def test_the_builder_never_emits_an_unmarked_withholding(operation: PinnedAuthorityOperation) -> None:
     """Every figure the production path produces states how it was derived.
 
     The model default is permissive so an observation built without reference
@@ -330,7 +331,7 @@ def test_the_builder_never_emits_an_unmarked_withholding() -> None:
             iva_category=IvaCategory("domestic_general"),
         ),
     )
-    catalogue = TransactionCatalogue.from_transactions(rows)
+    catalogue = TransactionCatalogue.from_transactions(rows, authority=operation)
 
     aggregation = aggregate_renta_income_ledger(
         catalogue,

@@ -142,7 +142,7 @@ def ledger_list_row(
     )
     return LedgerTransactionReviewProjection(
         transaction=LedgerTransactionProjection.from_payload(
-            ledger_transaction_payload(transaction), language=language
+            ledger_transaction_payload(transaction, authority=operation), language=language
         ),
         review_status=ledger_transaction_review_status(transaction),
         takes_expense_category=movement_takes_expense_category(transaction, lookup),
@@ -206,12 +206,14 @@ def listed_movement_withholding(
     repository = ports.transaction_repository
     paying = {transaction_id for invoice in invoices.values() for transaction_id in invoice.linked_transaction_ids}
     if isinstance(repository, InvoiceCitingMovementsReaderProtocol):
-        citing = repository.transaction_ids_citing_invoices(tuple(invoices.invoices))
+        citing = repository.transaction_ids_citing_invoices(tuple(invoices.invoices), operation=ports.operation)
         paying.update(transaction_id for transaction_ids in citing.values() for transaction_id in transaction_ids)
-        others = repository.load_by_ids(sorted(paying - set(listed))).transactions
-        movements = TransactionCatalogue.from_transactions((*listed.values(), *others.values()))
+        others = repository.load_by_ids(sorted(paying - set(listed)), operation=ports.operation).transactions
+        movements = TransactionCatalogue.from_transactions(
+            (*listed.values(), *others.values()), authority=ports.operation
+        )
     else:
-        movements = repository.load()
+        movements = repository.load(operation=ports.operation)
     found = received_invoice_movement_withholding(
         invoices,
         movements,
@@ -314,6 +316,7 @@ class LedgerListExecutor:
                 ),
                 bucket_id=bucket_id,
                 ports=ports,
+                operation=operation,
             )
             if page.bucket_id != bucket_id:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)

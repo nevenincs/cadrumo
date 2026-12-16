@@ -823,6 +823,7 @@ def _bucket_aggregation_source_diagnostics(
         with_element_names(source_diagnostics, ports.activity_asset_history_repository),
         transactions=transaction_repository,
         invoices=ports.invoice_catalogue_read_ports.invoice_reader,
+        operation=ports.operation,
     )
 
 

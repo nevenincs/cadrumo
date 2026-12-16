@@ -70,14 +70,18 @@ class _LoadedCatalogueView:
     bucket_id: str
     catalogue: TransactionCatalogue
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         """Return the exact catalogue snapshot already held by the executor."""
         return self.catalogue
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         """Return the held snapshot's rows among ``transaction_ids``."""
         held = (self.catalogue.get(transaction_id) for transaction_id in transaction_ids)
-        return TransactionCatalogue.from_transactions(tuple(row for row in held if row is not None))
+        return TransactionCatalogue.from_transactions(
+            tuple(row for row in held if row is not None), authority=operation
+        )
 
 
 def decode_classification_decimal_option(value: str | None, field_name: str) -> Decimal | None:

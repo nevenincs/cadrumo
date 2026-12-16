@@ -26,7 +26,7 @@ from ....application.aggregation.withholding_recognition import (
 from ....core.aggregation import RetencionClave
 from ....core.period import Period
 from ....domain.calculations.registry.withholding_bindings import WithholdingObservation
-from ....domain.invoices.enums import IvaRate, PaymentStatus, iva_rate_percentage
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria, iva_rate_percentage
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind, IvaCategory
 
@@ -50,6 +50,7 @@ def _invoice(authority: GovernedFactSource) -> Invoice:
             "bucket_id": "00000000-0000-4000-8000-000000000452",
             "kind": InvoiceKind.RECEIVED,
             "invoice_number": "CLI-WITHHOLDING-001",
+            "invoice_class": invoice_class_ordinaria(authority=authority),
             "issued_at": date(2025, 3, 31),
             "counterparty_name": "Resident professional SL",
             "counterparty_tax_id": "B00015016",

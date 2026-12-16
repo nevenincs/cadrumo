@@ -99,9 +99,9 @@ def _issues(transaction: Transaction, operation: PinnedAuthorityOperation, year:
     }
 
 
-def _iva_source_reasons(transaction: Transaction, year: int) -> set[str]:
+def _iva_source_reasons(transaction: Transaction, year: int, *, operation: PinnedAuthorityOperation) -> set[str]:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(TransactionCatalogue.from_transactions((transaction,)))
+    repository.save(TransactionCatalogue.from_transactions((transaction,), authority=operation), operation=operation)
     with bundled_indexed_authority().operation() as operation:
         resolution = ledger_iva_resolver(
             transaction_repository=repository,
@@ -129,7 +129,7 @@ def test_a_payment_outside_iva_by_its_category_owes_no_iva_fact(
     payment = _payment(year, category)
 
     assert _issues(payment, operation, year) == set()
-    assert not any(reason.startswith("missing_") for reason in _iva_source_reasons(payment, year))
+    assert not any(reason.startswith("missing_") for reason in _iva_source_reasons(payment, year, operation=operation))
 
 
 # The home's IBI also takes the home-office share from the stored usage ratios,

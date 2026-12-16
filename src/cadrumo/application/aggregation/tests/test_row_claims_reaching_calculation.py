@@ -68,7 +68,7 @@ def _aggregate(
     register: BienesInversionIvaRegister | None = None,
 ) -> IvaLedgerAggregation:
     return aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((row,)),
+        TransactionCatalogue.from_transactions((row,), authority=operation),
         period=period,
         ledger_profile_id="claims",
         investment_asset_register=register or BienesInversionIvaRegister(),
@@ -138,11 +138,11 @@ def test_an_uncategorized_split_part_is_held_before_any_calculation_reads_its_cu
 ) -> None:
     report = preflight_transaction_catalogue(
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         bucket_id="claims",
         period=_Q1,
-        transactions=TransactionCatalogue.from_transactions((_purchase(**updates),)),
+        transactions=TransactionCatalogue.from_transactions((_purchase(**updates),), authority=operation),
         operation=operation,
     )
     assert expected_blocking in {issue.reason for issue in report.issues}

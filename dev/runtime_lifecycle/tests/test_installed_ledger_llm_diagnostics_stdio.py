@@ -116,7 +116,7 @@ def _prepare(
 ) -> LlmDiagnosticsReport:
     """Seed both encrypted sources, then capture their canonical report."""
     seed_ledger_llm_usage_records()
-    seed_ledger_llm_classified_transactions(str(profile_id))
+    seed_ledger_llm_classified_transactions(str(profile_id), operation=operation)
     ports = build_ledger_llm_diagnostics_operation_ports(profile_id=profile_id, operation=operation)
     return build_llm_diagnostics_report(
         ports=ports.diagnostics,

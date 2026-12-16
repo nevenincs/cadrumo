@@ -5,6 +5,7 @@ from decimal import Decimal
 import pytest
 
 from cadrumo.application.storage.calc_sheets.records import TabName
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.tests.authored_editions import (
     authored_revisions,
     filing_year_envelope,
@@ -22,8 +23,10 @@ _ELECTRONIC_YEAR = filing_year_envelope().horizon
 
 
 @pytest.mark.parametrize("year", [_PAPER_YEAR, _ELECTRONIC_YEAR])
-def test_compiled_compensation_example_has_live_rows_and_refund_mirror(year: int) -> None:
-    source, plan = build_agricultural_compensation_plan(year=year)
+def test_compiled_compensation_example_has_live_rows_and_refund_mirror(
+    year: int, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
+    source, plan = build_agricultural_compensation_plan(year=year, authority=governed_fact_scope)
     inputs = {
         cell.casilla_id: cell
         for cell in plan.value_cells

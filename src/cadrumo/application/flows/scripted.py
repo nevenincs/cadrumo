@@ -24,7 +24,7 @@ from .definition import FlowDefinition
 from .engine import FlowState, answer, first_unanswered_key, jump_to, next_page, start_flow, visible_sequence
 from .errors import FlowAnswerError
 from .review import ReviewProjection, assert_submit_eligible
-from .validators import CrossFieldChecks
+from .validators import FlowValidatorChecks
 
 
 def run_scripted_flow(
@@ -32,7 +32,7 @@ def run_scripted_flow(
     tokens: Iterable[str],
     *,
     mode: FlowMode,
-    checks: CrossFieldChecks,
+    checks: FlowValidatorChecks,
     defaults: Mapping[str, str] | None = None,
 ) -> tuple[FlowState, ReviewProjection]:
     """Walk the whole flow against an ordered canonical-token queue.
@@ -74,7 +74,7 @@ def run_scripted_flow(
                 consumed=consumed,
             )
         state = jump_to(definition, state, target)
-        state = answer(definition, state, target, raw)
+        state = answer(definition, state, target, raw, checks=checks)
         _refuse_rejected_answer(state, target)
         state = next_page(definition, state, checks=checks)
 

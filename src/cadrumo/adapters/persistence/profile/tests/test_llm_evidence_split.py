@@ -62,7 +62,7 @@ def test_suggest_derives_child_amounts_summing_to_parent(
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         repository, _events, _objects = repositories
         gross = Decimal("121.00")
-        tx_id = seed_parent(repository, amount=gross)
+        tx_id = seed_parent(repository, amount=gross, operation=_authority_operation_for_test)
 
         suggestion = suggest_evidence_split(
             bucket_id=BUCKET,
@@ -93,7 +93,7 @@ def test_suggest_derives_each_child_substrate_from_registry(
 ) -> None:
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         repository, _events, _objects = repositories
-        tx_id = seed_parent(repository, amount=Decimal("121.00"))
+        tx_id = seed_parent(repository, amount=Decimal("121.00"), operation=_authority_operation_for_test)
 
         suggestion = suggest_evidence_split(
             bucket_id=BUCKET,
@@ -126,7 +126,7 @@ def test_suggest_no_linked_evidence_does_not_require_cloud_acknowledgement(
         # No linked evidence -> _resolve_evidence_text returns (None, None) and the
         # suggestion carries no evidence id; read_evidence does not require cloud
         # acknowledgement when there is nothing to read.
-        tx_id = seed_parent(repository)
+        tx_id = seed_parent(repository, operation=_authority_operation_for_test)
 
         suggestion = suggest_evidence_split(
             bucket_id=BUCKET,

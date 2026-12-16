@@ -66,7 +66,7 @@ class RevisionedCatalogueRepository(InMemoryTransactionRepository):
         """Inspect stored rows without simulating another service catalogue load."""
         return self._catalogue
 
-    def load_revisioned(self) -> tuple[TransactionCatalogue, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[TransactionCatalogue, str]:
         """Return exactly one guarded catalogue snapshot per batch."""
         assert not self.fence.active, "parsing and catalogue reads must not retain COMMIT authority"
         self.loads += 1
@@ -74,7 +74,11 @@ class RevisionedCatalogueRepository(InMemoryTransactionRepository):
 
     @override
     def save_with_secure_object_writes(
-        self, catalogue: TransactionCatalogue, extra_writes: tuple[SecureObjectWrite, ...]
+        self,
+        catalogue: TransactionCatalogue,
+        extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Detect an accidental bypass of the canonical whole-catalogue CAS."""
         raise AssertionError("CSV batch must carry the loaded catalogue revision")
@@ -85,6 +89,7 @@ class RevisionedCatalogueRepository(InMemoryTransactionRepository):
         *,
         expected_revision_id: str,
         extra_writes: tuple[SecureObjectWrite, ...],
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Persist only while the concrete operation fence and loaded revision agree."""
         assert self.fence.active, "the canonical writer must run inside COMMIT authority"
@@ -135,7 +140,7 @@ class BulkClassifySubject:
         self.fence = CommitFence()
         self.events = EffectEvents()
         self.operands = PrivateOperands()
-        catalogue = TransactionCatalogue.from_transactions(transactions)
+        catalogue = TransactionCatalogue.from_transactions(transactions, authority=operation)
         scenario = ClassificationScenario(catalogue, operation=operation)
         self.repository = RevisionedCatalogueRepository(catalogue, self.fence)
         self.ports = replace(scenario.ports, transaction_repository=self.repository)

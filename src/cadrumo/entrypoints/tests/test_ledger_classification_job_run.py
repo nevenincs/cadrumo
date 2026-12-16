@@ -23,6 +23,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo_client.contracts.model_runs import ModelRunBody, ModelRunRefusalCode, ModelRunTaskKind
 
@@ -118,10 +119,10 @@ class _Queue:
             objects=secure_object_repository_for_bucket(bucket_id), bucket_id=bucket_id
         )
 
-    def catalogue(self) -> TransactionCatalogue:
+    def catalogue(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return compose_ledger_action_ports(
             bucket_id=str(self.profile_id), operation=self.operation
-        ).transaction_repository.load()
+        ).transaction_repository.load(operation=operation)
 
     def enqueue(self, movements: tuple[str, ...] | None = None) -> ClassificationJob:
         settled = self.runtime.settle(
@@ -193,6 +194,7 @@ def _seed(runtime: OperationRuntime, operation: PinnedAuthorityOperation) -> tup
             ),
             ports=ports,
             occurred_at=now(),
+            operation=operation,
         )
         seeded.append(created.ref.transaction_id)
     return tuple(seeded)
@@ -262,7 +264,7 @@ def test_a_run_proposes_for_every_movement_bound_to_the_revision_it_read_and_wri
     queue: _Queue,
 ) -> None:
     job = queue.enqueue()
-    catalogue_before = queue.catalogue()
+    catalogue_before = queue.catalogue(operation=pinned_operation_for_tests())
 
     result = queue.ran(job.job_id)
 
@@ -282,7 +284,7 @@ def test_a_run_proposes_for_every_movement_bound_to_the_revision_it_read_and_wri
         assert item.proposal.confidence == Decimal("0.85")
     assert len(queue.runtime.service.runs) == 3
     assert {header.task_kind for header, _body in queue.runtime.service.runs} == {ModelRunTaskKind.CLASSIFICATION}
-    assert queue.catalogue() == catalogue_before, "a run wrote a ledger fact"
+    assert queue.catalogue(operation=pinned_operation_for_tests()) == catalogue_before, "a run wrote a ledger fact"
 
 
 def test_running_a_settled_job_again_is_refused_for_its_state_and_asks_no_model(queue: _Queue) -> None:
@@ -390,9 +392,13 @@ def test_a_job_left_cancelling_by_a_stopped_run_finishes_its_cancel_without_aski
 
 def test_a_movement_edited_after_enqueue_is_proposed_for_the_revision_the_run_read(queue: _Queue) -> None:
     job = queue.enqueue()
-    revision_at_enqueue = movement_revision_id(queue.catalogue().transactions[queue.movements[0]])
+    revision_at_enqueue = movement_revision_id(
+        queue.catalogue(operation=pinned_operation_for_tests()).transactions[queue.movements[0]]
+    )
     queue.edit_notes(queue.movements[0], "synthetic note added after enqueue")
-    revision_now = movement_revision_id(queue.catalogue().transactions[queue.movements[0]])
+    revision_now = movement_revision_id(
+        queue.catalogue(operation=pinned_operation_for_tests()).transactions[queue.movements[0]]
+    )
 
     queue.ran(job.job_id)
 
@@ -404,7 +410,9 @@ def test_a_movement_edited_after_enqueue_is_proposed_for_the_revision_the_run_re
 
 def test_a_movement_edited_while_the_model_reads_it_leaves_its_proposal_stale(queue: _Queue) -> None:
     job = queue.enqueue()
-    read_revision = movement_revision_id(queue.catalogue().transactions[queue.movements[0]])
+    read_revision = movement_revision_id(
+        queue.catalogue(operation=pinned_operation_for_tests()).transactions[queue.movements[0]]
+    )
     queue.answers.while_reading.append(lambda: queue.edit_notes(queue.movements[0], "synthetic note while reading"))
 
     result = queue.ran(job.job_id)
@@ -419,7 +427,9 @@ def test_a_movement_edited_while_the_model_reads_it_leaves_its_proposal_stale(qu
     stale = stored.items[0]
     assert stale.proposal is not None
     assert stale.proposal.movement_revision_id == read_revision
-    assert not stale.proposal_is_current(movement_revision_id(queue.catalogue().transactions[queue.movements[0]]))
+    assert not stale.proposal_is_current(
+        movement_revision_id(queue.catalogue(operation=pinned_operation_for_tests()).transactions[queue.movements[0]])
+    )
 
 
 def test_a_movement_replaced_before_or_while_it_is_read_fails_as_not_found(queue: _Queue) -> None:
@@ -463,10 +473,10 @@ def test_a_stored_off_host_consent_the_consent_ledger_does_not_hold_fails_every_
                 scope=ClassificationConsentScope.ONCE, consent_reference="synthetic-grant", granted_at=now()
             ),
         )
-        catalogue_before = queue.catalogue()
+        catalogue_before = queue.catalogue(operation=operation)
         detail = _refusal(queue.run(job.job_id), LedgerOffHostConsentRequiredError)
         stored = queue.jobs().get(job.job_id)
-        catalogue_after = queue.catalogue()
+        catalogue_after = queue.catalogue(operation=operation)
         runs = list(runtime.service.runs)
 
     assert detail.message_key == OFF_HOST_CONSENT_REQUIRED_LOCALE_KEY

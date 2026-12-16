@@ -25,6 +25,7 @@ import pytest
 
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import lookup_translation
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.renta_inmueble_bindings import RentaInmuebleOriginPart
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.modelos.calculation_revision_operator_layer import ATTESTED_ZERO, RowCarryAttestation
@@ -55,10 +56,10 @@ _LET_YEARS_BEFORE = 3
 
 @pytest.mark.parametrize("year", _YEARS)
 def test_each_unstated_origin_year_keeps_the_rows_withholds_the_net_yield_and_names_its_opening_column(
-    year: int,
+    year: int, operation: PinnedAuthorityOperation
 ) -> None:
     revision = m100_revision(year)
-    resolution = resolve_carry(year)
+    resolution = resolve_carry(year, authority=operation)
     values = resolution.row_binding_values
 
     raised = findings(resolution, _UNSTATED)
@@ -89,9 +90,13 @@ def test_each_unstated_origin_year_keeps_the_rows_withholds_the_net_yield_and_na
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_stated_amounts_apply_oldest_first_before_the_year_s_own_within_the_income(year: int) -> None:
+def test_stated_amounts_apply_oldest_first_before_the_year_s_own_within_the_income(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
     revision = m100_revision(year)
-    resolution = resolve_carry(year, stated(year, 1, "6000"), stated(year, 2, "4000"), stated(year, 3, None))
+    resolution = resolve_carry(
+        year, stated(year, 1, "6000"), stated(year, 2, "4000"), stated(year, 3, None), authority=operation
+    )
     values = resolution.row_binding_values
 
     assert findings(resolution, _UNSTATED) == []
@@ -108,9 +113,11 @@ def test_stated_amounts_apply_oldest_first_before_the_year_s_own_within_the_inco
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_a_statement_that_nothing_is_pending_settles_the_property_and_fills_no_carry_box(year: int) -> None:
+def test_a_statement_that_nothing_is_pending_settles_the_property_and_fills_no_carry_box(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
     revision = m100_revision(year)
-    resolution = resolve_carry(year, *nothing_pending(year))
+    resolution = resolve_carry(year, *nothing_pending(year), authority=operation)
     values = resolution.row_binding_values
 
     assert findings(resolution, _UNSTATED) == []
@@ -120,16 +127,19 @@ def test_a_statement_that_nothing_is_pending_settles_the_property_and_fills_no_c
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_a_statement_for_another_property_another_origin_or_another_column_settles_nothing(year: int) -> None:
+def test_a_statement_for_another_property_another_origin_or_another_column_settles_nothing(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
     revision = m100_revision(year)
     others = tuple(stated(year, back, None) for back in range(2, _LET_YEARS_BEFORE + 1))
     applied = origin_column(revision, RentaInmuebleOriginPart.APPLIED, 1)
 
-    elsewhere = resolve_carry(year, *others, stated(year, 1, None, row="inmueble:4"))
+    elsewhere = resolve_carry(year, *others, stated(year, 1, None, row="inmueble:4"), authority=operation)
     wrong_column = resolve_carry(
         year,
         *others,
         RowCarryAttestation(binding_id=applied, source_row_identity=ROW, amount=ATTESTED_ZERO, absent=True),
+        authority=operation,
     )
 
     for resolution in (elsewhere, wrong_column):

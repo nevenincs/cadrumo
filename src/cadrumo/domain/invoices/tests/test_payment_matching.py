@@ -328,7 +328,9 @@ def test_what_the_window_may_offer_is_what_the_link_writer_takes() -> None:
     assert movement_choices(build_invoice("X-1"), [transfer], authority=_pinned_operation()) == ()
 
 
-def test_the_suggestions_agree_with_the_link_suggestion_on_amount_and_counterparty() -> None:
+def test_the_suggestions_agree_with_the_link_suggestion_on_amount_and_counterparty(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     invoices = [
         build_invoice("R-1", issued="2026-10-01"),
         build_invoice("R-2", issued="2026-10-05", base="100.00", party="Otra Empresa SL"),
@@ -344,7 +346,7 @@ def test_the_suggestions_agree_with_the_link_suggestion_on_amount_and_counterpar
     names = movement_names(*rows)
     read = suggest_reconciliations(
         InvoiceCatalogue.model_validate({"invoices": {invoice.invoice_id: invoice for invoice in invoices}}),
-        TransactionCatalogue.from_transactions(rows),
+        TransactionCatalogue.from_transactions(rows, authority=_authority_operation),
         authority=_pinned_operation(),
     )
     # Every candidate pair the link suggestion proposes is weighed here, with the same counterparty reading.
@@ -363,13 +365,15 @@ def test_the_suggestions_agree_with_the_link_suggestion_on_amount_and_counterpar
                 assert weighed == ()
 
 
-def test_like_the_link_suggestion_a_movement_in_another_currency_is_never_a_candidate() -> None:
+def test_like_the_link_suggestion_a_movement_in_another_currency_is_never_a_candidate(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     invoice = build_invoice("U-1")
     dollars = build_movement("usd", amount="36.30", currency="USD")
     euros = build_movement("eur", amount="36.30", currency="EUR")
     read = suggest_reconciliations(
         InvoiceCatalogue.model_validate({"invoices": {invoice.invoice_id: invoice}}),
-        TransactionCatalogue.from_transactions([dollars, euros]),
+        TransactionCatalogue.from_transactions([dollars, euros], authority=_authority_operation),
         authority=_pinned_operation(),
     )
     assert [item.transaction_id for item in read] == [euros.transaction_id]
@@ -400,13 +404,15 @@ def test_a_name_that_tells_a_party_apart_still_overlaps_either_way(
     assert counterparties_overlap(invoice_name, movement_name) is overlaps
 
 
-def test_a_bare_legal_form_gives_the_link_suggestion_no_counterparty_boost() -> None:
+def test_a_bare_legal_form_gives_the_link_suggestion_no_counterparty_boost(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     invoice = build_invoice("U-2", party="Acme S.L.")
     bare = build_movement("bare", amount="36.30", counterparty="S.L.")
     named = build_movement("named", amount="36.30", counterparty="acme")
     read = suggest_reconciliations(
         InvoiceCatalogue.model_validate({"invoices": {invoice.invoice_id: invoice}}),
-        TransactionCatalogue.from_transactions([bare, named]),
+        TransactionCatalogue.from_transactions([bare, named], authority=_authority_operation),
         authority=_pinned_operation(),
     )
     by_row = {item.transaction_id: item for item in read}

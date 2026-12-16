@@ -10,7 +10,7 @@ from cadrumo.domain.calculations.registry.authority import bundled_indexed_autho
 
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.calculations.registry.ids import BindingId
 from ....domain.calculations.registry.renta_inmueble_bindings import (
     RentaInmuebleOriginPart,
@@ -116,6 +116,7 @@ def resolve_carry(
     lease_start: date | None = None,
     held: bool | None = None,
     sin_arrendar: bool = False,
+    authority: GovernedFactSource,
 ) -> CalculationSourceResolution:
     """Resolve the property, first let on ``arrendado_desde`` and let under one lease from ``lease_start``.
 
@@ -142,8 +143,10 @@ def resolve_carry(
                     amount=repairs,
                     booked=date(year, 6, 30),
                 ),
-            )
-        )
+            ),
+            authority=authority,
+        ),
+        operation=operation,
     )
     with bundled_indexed_authority().operation() as operation:
         return RentaInmuebleSourceResolver(

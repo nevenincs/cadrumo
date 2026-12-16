@@ -167,6 +167,7 @@ def load_llm_transaction(
     transaction_id: str,
     transaction_repository: TransactionCatalogueCoCommitWriterProtocol | None,
     reviewed_transaction: Transaction | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[TransactionCatalogueCoCommitWriterProtocol, Transaction]:
     """Resolve the catalogue port and use the reviewed row or load its exact id."""
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository)
@@ -177,7 +178,7 @@ def load_llm_transaction(
                 context={"transaction_id": transaction_id},
             )
         return repository, reviewed_transaction
-    transaction = repository.load_by_ids((transaction_id,)).get(transaction_id)
+    transaction = repository.load_by_ids((transaction_id,), operation=operation).get(transaction_id)
     if transaction is None:
         raise TransactionNotFoundError(
             translated_message="application.ledger.errors.transaction_not_found",
@@ -267,6 +268,7 @@ def suggest_llm_classification(
         transaction_id=transaction_id,
         transaction_repository=transaction_repository,
         reviewed_transaction=reviewed_transaction,
+        operation=operation,
     )
     resolved_settings = settings
     resolved_classifier = classifier
@@ -364,6 +366,7 @@ def apply_llm_classification(
     bucket_event_repository: BucketEventHistoryCoCommitWriterProtocol,
     occurred_at: datetime | None = None,
     expected_current: Transaction | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ManualLedgerTransactionResult:
     """Persist an accepted LLM suggestion with ``llm:`` provenance.
 
@@ -394,6 +397,7 @@ def apply_llm_classification(
         occurred_at: Override clock for deterministic tests.
         expected_current: Immutable transaction reviewed before provider work.
             Its exact row is compared atomically with the classification write.
+        operation: The pinned authority operation the caller holds.
 
     Returns:
         A :class:`~application.ledger.models.ManualLedgerTransactionResult`
@@ -409,7 +413,7 @@ def apply_llm_classification(
     occurred = coerce_utc_aware(occurred_at or now())
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository)
     event_repository = bucket_event_repository
-    catalogue = repository.load()
+    catalogue = repository.load(operation=operation)
     current = _validate_active_llm_transaction(catalogue, suggestion.transaction_id)
     if expected_current is not None and expected_current.transaction_id != suggestion.transaction_id:
         raise TransactionValidationError(
@@ -462,6 +466,7 @@ def apply_llm_classification(
         events=(event,),
         expected_current=current if expected_current is None else expected_current,
         replacement=updated_transaction,
+        operation=operation,
     )
     _logger.info(
         "llm apply: classified_by=%s classification=%s",
@@ -577,6 +582,7 @@ def saturate_llm_classification(
         transaction_id=transaction_id,
         transaction_repository=transaction_repository,
         reviewed_transaction=reviewed_transaction,
+        operation=operation,
     )
     resolved_settings = settings
     resolved_classifier = classifier
@@ -777,7 +783,7 @@ def derive_operator_iva_substrate(
             BUSINESS or MIXED (IVA applies only to business activity).
     """
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-    transaction = repository.load_by_ids((transaction_id,)).get(transaction_id)
+    transaction = repository.load_by_ids((transaction_id,), operation=ports.operation).get(transaction_id)
     if transaction is None:
         raise TransactionNotFoundError(
             translated_message="application.ledger.errors.transaction_not_found",
@@ -849,6 +855,7 @@ def apply_evidence_classification(
     ports: LedgerActionPorts,
     occurred_at: datetime | None = None,
     expected_current: Transaction | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ManualLedgerTransactionResult:
     """Apply a no-split (single-child) evidence suggestion in place on the parent.
 
@@ -875,6 +882,7 @@ def apply_evidence_classification(
             repositories.
         occurred_at: Override clock for deterministic tests.
         expected_current: Immutable parent reviewed before provider work.
+        operation: The pinned authority operation the caller holds.
 
     Returns:
         The :class:`~application.ledger.models.ManualLedgerTransactionResult`
@@ -891,7 +899,7 @@ def apply_evidence_classification(
             context={"transaction_id": suggestion.transaction_id, "child_count": len(suggestion.children)},
         )
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-    parent = repository.load_by_ids((suggestion.transaction_id,)).get(suggestion.transaction_id)
+    parent = repository.load_by_ids((suggestion.transaction_id,), operation=operation).get(suggestion.transaction_id)
     if parent is None:
         raise TransactionNotFoundError(
             translated_message="application.ledger.errors.transaction_not_found",
@@ -945,6 +953,7 @@ def reject_llm_suggestion(
     transaction_repository: TransactionCatalogueCoCommitWriterProtocol,
     bucket_event_repository: BucketEventHistoryCoCommitWriterProtocol,
     occurred_at: datetime | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> LLMSuggestionRejectionResult:
     """Record an explicit, audit-trailed rejection of an LLM suggestion.
 
@@ -968,6 +977,7 @@ def reject_llm_suggestion(
         transaction_repository: Injected catalogue repository.
         bucket_event_repository: Injected audit-event repository.
         occurred_at: Override clock for deterministic tests.
+        operation: The pinned authority operation the caller holds.
 
     Returns:
         An
@@ -979,7 +989,7 @@ def reject_llm_suggestion(
         TransactionValidationError: When the transaction is not active.
     """
     repository = resolve_revision_guarded_transaction_repository(bucket_id=bucket_id, repository=transaction_repository)
-    catalogue, catalogue_revision = repository.load_revisioned()
+    catalogue, catalogue_revision = repository.load_revisioned(operation=operation)
     transaction = catalogue.get(suggestion.transaction_id)
     if transaction is None:
         raise TransactionNotFoundError(
@@ -1039,6 +1049,7 @@ def reject_llm_suggestion(
         catalogue=catalogue,
         events=(event,),
         expected_catalogue_revision=catalogue_revision,
+        operation=operation,
     )
     _logger.info(
         "llm reject: kind=%s provenance=%s",

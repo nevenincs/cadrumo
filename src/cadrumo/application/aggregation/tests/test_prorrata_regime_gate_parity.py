@@ -169,7 +169,9 @@ def test_an_absent_entry_yields_no_apportionment() -> None:
         )
 
 
-def test_a_year_without_its_definitive_prorrata_holds_the_annual_return_through_the_source_mesh() -> None:
+def test_a_year_without_its_definitive_prorrata_holds_the_annual_return_through_the_source_mesh(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The provisional 64 % does not stand in: the row is held and names itself, and its figure stays out."""
     row = iva_transaction(
         "prorrata-row",
@@ -190,6 +192,7 @@ def test_a_year_without_its_definitive_prorrata_holds_the_annual_return_through_
         rows=(row,),
         year=_DECLARED,
         prorrata_register=_register(ProrrataRegisterRegime.from_registry("general"), ejercicio=_DECLARED),
+        operation=operation,
     )
 
     held_back = [item for item in resolution.diagnostics if item.reason == "source_domain_not_ready"]

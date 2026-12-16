@@ -140,10 +140,10 @@ class _Movements:
         self.bucket_id = str(_PROFILE)
         self._rows = {row.transaction_id: row for row in rows}
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue(transactions=self._rows)
 
-    def load_by_ids(self, transaction_ids: tuple[str, ...]) -> SimpleNamespace:
+    def load_by_ids(self, transaction_ids: tuple[str, ...], *, operation: PinnedAuthorityOperation) -> SimpleNamespace:
         return SimpleNamespace(transactions={item: self._rows[item] for item in transaction_ids})
 
     def __getattr__(self, name: str) -> object:
@@ -360,7 +360,9 @@ def _row_by_row(rows: tuple[Transaction, ...], rules: tuple[LedgerClassification
     return answer
 
 
-def test_the_plan_finds_what_row_by_row_matching_found_over_a_table_of_rules() -> None:
+def test_the_plan_finds_what_row_by_row_matching_found_over_a_table_of_rules(
+    operation: PinnedAuthorityOperation,
+) -> None:
     rows = tuple(
         _row(text)
         for text in (
@@ -388,6 +390,7 @@ def test_the_plan_finds_what_row_by_row_matching_found_over_a_table_of_rules() -
         bucket_id=str(_PROFILE),
         ports=_ports(_Movements(*rows), object()),
         rule_repository=_Rules(*rules),
+        operation=operation,
     )
     expected = _row_by_row(rows, rules)
     assert [(row.transaction_id, row.matched_rule_id) for row in plan.matches] == expected
@@ -486,7 +489,9 @@ def _remove(
     return effects, cast(LedgerRuleRemoveProjection, operands[0])
 
 
-def test_a_stored_overrunning_rule_can_be_removed_and_apply_then_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_stored_overrunning_rule_can_be_removed_and_apply_then_runs(
+    monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
+) -> None:
     culprit = _rule(_CATASTROPHIC, 2)
     kept = _rule("^nada$", 1)
     rules = _Rules(kept, culprit)
@@ -500,9 +505,7 @@ def test_a_stored_overrunning_rule_can_be_removed_and_apply_then_runs(monkeypatc
     rows = _Movements(_row(_STUCK_TEXT))
     assert (
         plan_classification_rules(
-            bucket_id=str(_PROFILE),
-            ports=_ports(rows, object()),
-            rule_repository=rules,
+            bucket_id=str(_PROFILE), ports=_ports(rows, object()), rule_repository=rules, operation=operation
         ).rules_evaluated
         == 1
     )

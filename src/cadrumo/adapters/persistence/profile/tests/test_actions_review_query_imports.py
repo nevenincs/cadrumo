@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.inbound.financial.ledger_import import build_ledger_import_ports
 from cadrumo.adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
@@ -52,6 +53,7 @@ def test_query_ledger_review_rows_filters_quarter_import_and_issue_events(
         ports=import_ports,
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
+        operation=pinned_operation_for_tests(),
     )
     duplicate_import = import_ledger_source(
         LedgerSourceImportCommand(
@@ -64,6 +66,7 @@ def test_query_ledger_review_rows_filters_quarter_import_and_issue_events(
         ports=import_ports,
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
+        operation=pinned_operation_for_tests(),
     )
 
     assert first_import.import_batch_id is not None
@@ -84,6 +87,7 @@ def test_query_ledger_review_rows_filters_quarter_import_and_issue_events(
         quarter_rows = query_ledger_review_rows(
             LedgerReviewQuery(bucket_id=BUCKET_ID, period=Period.from_year_and_code(2026, "2T")),
             ports=ports,
+            operation=pinned_operation_for_tests(),
         )
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -94,6 +98,7 @@ def test_query_ledger_review_rows_filters_quarter_import_and_issue_events(
         imported_rows = query_ledger_review_rows(
             LedgerReviewQuery(bucket_id=BUCKET_ID, import_id=first_import.import_batch_id),
             ports=ports,
+            operation=pinned_operation_for_tests(),
         )
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -104,6 +109,7 @@ def test_query_ledger_review_rows_filters_quarter_import_and_issue_events(
         duplicate_rows = query_ledger_review_rows(
             LedgerReviewQuery(bucket_id=BUCKET_ID, issue="duplicate", import_id=duplicate_import.import_batch_id),
             ports=ports,
+            operation=pinned_operation_for_tests(),
         )
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -114,6 +120,7 @@ def test_query_ledger_review_rows_filters_quarter_import_and_issue_events(
         gap_rows = query_ledger_review_rows(
             LedgerReviewQuery(bucket_id=BUCKET_ID, issue="gap", import_id=first_import.import_batch_id),
             ports=ports,
+            operation=pinned_operation_for_tests(),
         )
 
     assert [row.description for row in quarter_rows.rows] == ["Invoice 1", "Subscription"]

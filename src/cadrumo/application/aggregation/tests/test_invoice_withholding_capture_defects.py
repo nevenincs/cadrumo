@@ -20,7 +20,7 @@ from ....core.config import override_settings
 from ....core.errors.error_codes import build_error_envelope
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
-from ....domain.invoices.enums import IvaRate, PaymentStatus, iva_rate_percentage
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria, iva_rate_percentage
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ..invoice_retencion import (
@@ -76,6 +76,7 @@ def _invoice(
             "bucket_id": "00000000-0000-4000-8000-000000000455",
             "kind": kind,
             "invoice_number": "CAPTURE-DEFECTS-001",
+            "invoice_class": invoice_class_ordinaria(authority=authority),
             "issued_at": date(2025, 3, 31),
             "counterparty_name": "Resident professional SL",
             "counterparty_tax_id": tax_id,

@@ -33,7 +33,7 @@ from cadrumo.domain.contribuyente.renta_codes import SituacionFamiliar
 from ....core.flows import CheckpointAvailability, CopyRefKind, FlowMode, FlowWidgetKind
 from ...flows.definition import CopyRef, FlowDefinition, FlowPage, FlowSection
 from ...flows.engine import SECTION_VERDICT_PREFIX, answer, next_page, start_flow
-from ...flows.validators import CrossFieldChecks, ValidationVerdict, resolve_cross_field_validator
+from ...flows.validators import FlowValidatorChecks, ValidationVerdict, resolve_cross_field_validator
 from ...flows.wizard_projection import flow_definition_from_wizard_flow
 from ..commands import SETUP_CHECKPOINT
 from ..setup_legal_validators import (
@@ -263,20 +263,22 @@ def test_engine_section_exit_blocks_monoparental_without_children_then_clears(
     joint declaration is blocked at the boundary (Art. 82.1.2ª); declaring
     children clears it and the cursor advances into the next section."""
     definition = _drive_definition()
-    checks = CrossFieldChecks.governed(authority=authority_operation)
+    checks = FlowValidatorChecks.governed(authority=authority_operation)
     state = start_flow(definition, mode=FlowMode.CREATE)
-    state = answer(definition, state, _TAXATION_TYPE_PAGE, _JOINT)
+    state = answer(definition, state, _TAXATION_TYPE_PAGE, _JOINT, checks=checks)
     state = next_page(definition, state, checks=checks)
-    state = answer(definition, state, _SITUACION_FAMILIAR_PAGE, SituacionFamiliar.from_registry("soltero").value)
+    state = answer(
+        definition, state, _SITUACION_FAMILIAR_PAGE, SituacionFamiliar.from_registry("soltero").value, checks=checks
+    )
     state = next_page(definition, state, checks=checks)
-    state = answer(definition, state, _MINOR_CHILDREN_PAGE, "false")
+    state = answer(definition, state, _MINOR_CHILDREN_PAGE, "false", checks=checks)
 
     blocked = next_page(definition, state, checks=checks)
     section_key = f"{SECTION_VERDICT_PREFIX}{_FAMILIA_SECTION_ID}"
     assert blocked.cursor == _MINOR_CHILDREN_PAGE
     assert section_key in blocked.verdicts
 
-    fixed = answer(definition, blocked, _MINOR_CHILDREN_PAGE, "true")
+    fixed = answer(definition, blocked, _MINOR_CHILDREN_PAGE, "true", checks=checks)
     advanced = next_page(definition, fixed, checks=checks)
     assert advanced.cursor == "theme"
     assert section_key not in advanced.verdicts

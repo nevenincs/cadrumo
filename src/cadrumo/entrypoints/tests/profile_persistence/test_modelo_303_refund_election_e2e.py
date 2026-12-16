@@ -334,7 +334,7 @@ def _calculate_negative_period(
         repository=work_repo,
         clock=decided_at,
     )
-    seed_m303_period_cuotas(work_unit.work_unit_id, soportado=M303_LEDGER_CUOTA)
+    seed_m303_period_cuotas(work_unit.work_unit_id, soportado=M303_LEDGER_CUOTA, operation=operation)
     revision = _calculate_modelo_revision(
         work_unit.work_unit_id,
         actor="operator",

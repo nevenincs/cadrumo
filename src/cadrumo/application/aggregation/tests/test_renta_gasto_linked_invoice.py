@@ -128,7 +128,7 @@ def _first_quarter_expense(row: Transaction, invoices: InvoiceCatalogue) -> Deci
 def _first_quarter(row: Transaction, invoices: InvoiceCatalogue) -> RentaGastoLedgerAggregation:
     with bundled_indexed_authority().operation() as operation:
         return aggregate_renta_gasto_ledger(
-            TransactionCatalogue.from_transactions((row,)),
+            TransactionCatalogue.from_transactions((row,), authority=operation),
             bucket_id=BUCKET,
             period=renta_income_aggregation_period(YEAR, "1T"),
             modelo="130",
@@ -181,7 +181,7 @@ def test_the_cumulative_window_keeps_a_row_whose_linked_invoice_accrues_in_it(
 
     def kept(row: Transaction, *, authority: GovernedFactSource) -> int:
         window = rows_touching_window(
-            TransactionCatalogue.from_transactions((row,)),
+            TransactionCatalogue.from_transactions((row,), authority=authority),
             build_invoice_catalogue((invoice,)),
             kind=InvoiceKind.RECEIVED,
             invoice_id_of=received_invoice_reference,

@@ -67,6 +67,7 @@ def _seed(repository: TransactionCatalogueRepository, *, operation: PinnedAuthor
             for index in range(_SEEDED)
         ),
         (),
+        operation=operation,
     )
 
 
@@ -120,11 +121,11 @@ def test_an_add_writes_its_row_index_and_event_without_reading_the_stored_ledger
             _command(1000, key="added"), ports=ports, occurred_at=_occurred(), require_revision_guard=True
         )
         assert isinstance(prepared, PreparedManualTransaction)
-        result = actions_manual.commit_manual_transaction(prepared, ports=ports)
+        result = actions_manual.commit_manual_transaction(prepared, ports=ports, operation=authority_operation)
 
     added_id = prepared.transaction.transaction_id
     reader = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
-    assert reader.load_by_ids([added_id]).get(added_id) == prepared.transaction
+    assert reader.load_by_ids([added_id], operation=authority_operation).get(added_id) == prepared.transaction
     assert len(all_date_index_rows(reader)) == day_counted_rows(secure_objects, BUCKET_ID) == _SEEDED + 1
     assert reader.load_revision() != revision_before
     assert set(events.load().events) == set(result.bucket_event_ids)
@@ -149,7 +150,7 @@ def test_a_retry_of_a_stored_key_returns_the_stored_row_and_writes_nothing(
             _command(1000, key="retried"), ports=ports, occurred_at=_occurred(), require_revision_guard=True
         )
         assert isinstance(first, PreparedManualTransaction)
-        stored = actions_manual.commit_manual_transaction(first, ports=ports)
+        stored = actions_manual.commit_manual_transaction(first, ports=ports, operation=authority_operation)
         revision_after_add = transactions.load_revision()
 
         retried = actions_manual.prepare_manual_transaction(
@@ -199,11 +200,11 @@ def test_two_adds_of_one_key_prepared_together_store_one_row(
         assert winner.transaction.transaction_id != loser.transaction.transaction_id, (
             "the two rows must differ in id, or the row guard alone would refuse the second"
         )
-        stored = actions_manual.commit_manual_transaction(winner, ports=ports)
+        stored = actions_manual.commit_manual_transaction(winner, ports=ports, operation=authority_operation)
         events_after_winner = set(events.load().events)
 
         with pytest.raises(LedgerPersistenceConflictError):
-            actions_manual.commit_manual_transaction(loser, ports=ports)
+            actions_manual.commit_manual_transaction(loser, ports=ports, operation=authority_operation)
 
         retried = actions_manual.prepare_manual_transaction(
             _command(1000, key="raced"), ports=ports, occurred_at=_occurred(), require_revision_guard=True
@@ -213,7 +214,9 @@ def test_two_adds_of_one_key_prepared_together_store_one_row(
     assert not isinstance(retried, PreparedManualTransaction)
     assert retried.transaction == stored.transaction
     assert day_counted_rows(secure_objects, BUCKET_ID) == len(all_date_index_rows(reader)) == _SEEDED + 1
-    assert loser.transaction.transaction_id not in reader.load_by_ids([loser.transaction.transaction_id])
+    assert loser.transaction.transaction_id not in reader.load_by_ids(
+        [loser.transaction.transaction_id], operation=authority_operation
+    )
     assert set(events.load().events) == events_after_winner, "the refused add must not leave its event behind"
 
 
@@ -231,10 +234,14 @@ def test_a_row_insert_refuses_a_stored_transaction_id_and_keeps_the_stored_row(
     revision_before = transactions.load_revision()
 
     with pytest.raises(LedgerPersistenceConflictError):
-        transactions.insert_with_secure_object_writes((fresh, stored), ())
+        transactions.insert_with_secure_object_writes((fresh, stored), (), operation=authority_operation)
 
     reader = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
     assert reader.load_revision() == revision_before
-    assert fresh.transaction_id not in reader.load_by_ids([fresh.transaction_id]), "the batch is all or nothing"
-    assert reader.load_by_ids([stored.transaction_id]).get(stored.transaction_id) == stored
+    assert fresh.transaction_id not in reader.load_by_ids([fresh.transaction_id], operation=authority_operation), (
+        "the batch is all or nothing"
+    )
+    assert (
+        reader.load_by_ids([stored.transaction_id], operation=authority_operation).get(stored.transaction_id) == stored
+    )
     assert day_counted_rows(secure_objects, BUCKET_ID) == _SEEDED

@@ -291,7 +291,7 @@ def _descendiente_none(ctx: typer.Context) -> None:
 
     from cadrumo_client.commands.profile_binding import require_profile_client
 
-    from ....application.user_profile.descendant_rows import DESCENDANT_OBJECT_PATH
+    from ....application.user_profile.governed_profile_rows import DESCENDANT_OBJECT_PATH
     from ..config_descendiente_payloads import ConfigProfileDescendienteAddResult
     from ..state_projection_support import authority_operation
     from .operation_descendants import replace_descendants
@@ -449,7 +449,7 @@ def descendiente_list(
 
     from cadrumo_client.commands.profile_binding import require_profile_client
 
-    from ....application.user_profile.descendant_rows import DESCENDANT_OBJECT_PATH
+    from ....application.user_profile.governed_profile_rows import DESCENDANT_OBJECT_PATH
     from ..state_projection_support import authority_operation
     from .operation_descendants import decode_descendants
     from .operation_household import household_group, read_household_baseline

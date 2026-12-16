@@ -202,7 +202,7 @@ def _assert_dry_run_is_read_only(
 ) -> tuple[Transaction, BucketEventHistoryCatalogue]:
     """The preview names the match but leaves the transaction, history and rules unchanged."""
     _, ports, _ = _canonical_ports(profile, operation=operation)
-    transaction_before_preview = ports.transaction_repository.load().get(transaction_id)
+    transaction_before_preview = ports.transaction_repository.load(operation=operation).get(transaction_id)
     assert transaction_before_preview is not None
     assert transaction_before_preview.business_classification is BusinessClassification.NOT_YET_PROCESSED
     history_before_preview = ports.bucket_event_repository.load()
@@ -224,7 +224,7 @@ def _assert_dry_run_is_read_only(
     )
 
     _, ports, rule_repository = _canonical_ports(profile, operation=operation)
-    transaction_after_preview = ports.transaction_repository.load().get(transaction_id)
+    transaction_after_preview = ports.transaction_repository.load(operation=operation).get(transaction_id)
     assert transaction_after_preview == transaction_before_preview
     history_after_preview = ports.bucket_event_repository.load()
     dry_run_additions = _added_events(history_before_preview.events, history_after_preview.events)
@@ -263,7 +263,7 @@ def _assert_apply_classifies_with_history(
     )
 
     bucket_id, ports, rule_repository = _canonical_ports(profile, operation=operation)
-    transaction_after_apply = ports.transaction_repository.load().get(transaction_id)
+    transaction_after_apply = ports.transaction_repository.load(operation=operation).get(transaction_id)
     assert transaction_after_apply is not None
     assert transaction_after_apply.transaction_id == transaction_before_preview.transaction_id
     assert transaction_after_apply.business_classification is BusinessClassification.BUSINESS
@@ -427,7 +427,7 @@ def test_native_catastrophic_pattern_is_answered_typed_by_the_real_worker_on_tri
         )
         rules_after_add = rule_repository.list_rules()
         assert rules_after_add == (stored_rule,)
-        transaction_before = ports.transaction_repository.load().get(transaction_id)
+        transaction_before = ports.transaction_repository.load(operation=authority_operation).get(transaction_id)
         history_before = ports.bucket_event_repository.load()
 
         # Every command signs in and starts a worker of its own, so the list
@@ -445,7 +445,9 @@ def test_native_catastrophic_pattern_is_answered_typed_by_the_real_worker_on_tri
         assert apply_seconds < 15
 
         _, ports, rule_repository = _canonical_ports(profile, operation=authority_operation)
-        assert ports.transaction_repository.load().get(transaction_id) == transaction_before
+        assert (
+            ports.transaction_repository.load(operation=authority_operation).get(transaction_id) == transaction_before
+        )
         assert ports.bucket_event_repository.load().events == history_before.events
         assert rule_repository.list_rules() == rules_after_add
 

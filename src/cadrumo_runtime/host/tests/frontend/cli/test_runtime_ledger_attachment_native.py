@@ -34,6 +34,7 @@ from cadrumo.domain.buckets.event import (
     BucketEventType,
 )
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.modelos.calculation_revision import CalculationRevisionState
 from cadrumo.domain.transactions.enums import TransactionDirection
 from cadrumo.domain.transactions.models import BucketTransactionRef, Transaction
@@ -84,13 +85,15 @@ def _expected_result(
     bucket_id: str,
     transaction: Transaction,
     event_ids: tuple[str, ...],
+    authority: GovernedFactSource,
 ) -> dict[str, object]:
     canonical = ledger_transaction_result_payload(
         ManualLedgerTransactionResult(
             ref=BucketTransactionRef(bucket_id=bucket_id, transaction_id=transaction.transaction_id),
             transaction=transaction,
             bucket_event_ids=event_ids,
-        )
+        ),
+        authority=authority,
     )
     payload = {
         **canonical.model_dump(mode="json"),
@@ -246,6 +249,7 @@ def test_native_attach_detach_preserve_full_results_history_and_historical_manif
             ),
             ports=ports,
             occurred_at=_SEED_AT,
+            operation=authority_operation,
         )
         transaction_id = created.transaction.transaction_id
         attachment = add_attachment(
@@ -270,7 +274,7 @@ def test_native_attach_detach_preserve_full_results_history_and_historical_manif
             bucket_id=bucket_id,
             operation=authority_operation,
         )
-        transaction_before = ports.transaction_repository.load().get(transaction_id)
+        transaction_before = ports.transaction_repository.load(operation=authority_operation).get(transaction_id)
         assert transaction_before is not None
         assert transaction_before.attachment_ids == ()
         manifest_before = ports.attachment_store.load_manifest(attachment.attachment_id)
@@ -294,7 +298,7 @@ def test_native_attach_detach_preserve_full_results_history_and_historical_manif
 
         assert _reauthenticate(profile, authority_operation=authority_operation) == bucket_id
         ports = compose_ledger_action_ports(bucket_id=bucket_id, operation=authority_operation)
-        attached_transaction = ports.transaction_repository.load().get(transaction_id)
+        attached_transaction = ports.transaction_repository.load(operation=authority_operation).get(transaction_id)
         assert attached_transaction is not None
         assert attached_transaction.attachment_ids == (attachment.attachment_id,)
         history_after_attach = ports.bucket_event_repository.load()
@@ -321,6 +325,7 @@ def test_native_attach_detach_preserve_full_results_history_and_historical_manif
             bucket_id=bucket_id,
             transaction=attached_transaction,
             event_ids=(attach_event_id,),
+            authority=authority_operation,
         )
         _assert_stale_notice_and_blocker(
             attached,
@@ -349,7 +354,7 @@ def test_native_attach_detach_preserve_full_results_history_and_historical_manif
 
         assert _reauthenticate(profile, authority_operation=authority_operation) == bucket_id
         ports = compose_ledger_action_ports(bucket_id=bucket_id, operation=authority_operation)
-        detached_transaction = ports.transaction_repository.load().get(transaction_id)
+        detached_transaction = ports.transaction_repository.load(operation=authority_operation).get(transaction_id)
         assert detached_transaction is not None
         assert detached_transaction.attachment_ids == ()
         history_after_detach = ports.bucket_event_repository.load()
@@ -378,6 +383,7 @@ def test_native_attach_detach_preserve_full_results_history_and_historical_manif
             bucket_id=bucket_id,
             transaction=detached_transaction,
             event_ids=(detach_event_id,),
+            authority=authority_operation,
         )
         _assert_stale_notice_and_blocker(
             detached,

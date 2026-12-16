@@ -20,7 +20,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from .definition import FlowDefinition
 from .engine import FlowState, page_status, visible_sequence
 from .errors import FlowSubmitError
-from .validators import CrossFieldChecks, ValidationVerdict
+from .validators import FlowValidatorChecks, ValidationVerdict
 
 """Static declaration of the required/optional badge catalogue keys.
 
@@ -102,7 +102,7 @@ def _validate_blocking_state(projection: ReviewProjection) -> None:
         raise ValueError("review projection submit_eligible must match blocking verdicts")
 
 
-def review(definition: FlowDefinition, state: FlowState, *, checks: CrossFieldChecks) -> ReviewProjection:
+def review(definition: FlowDefinition, state: FlowState, *, checks: FlowValidatorChecks) -> ReviewProjection:
     """Project the current state onto the review surface.
 
     Visible pages appear in walk order; committed answers whose page is
@@ -154,7 +154,7 @@ def review(definition: FlowDefinition, state: FlowState, *, checks: CrossFieldCh
 
 
 def assert_submit_eligible(
-    definition: FlowDefinition, state: FlowState, *, checks: CrossFieldChecks
+    definition: FlowDefinition, state: FlowState, *, checks: FlowValidatorChecks
 ) -> ReviewProjection:
     """Return the review projection, refusing loudly when submission is blocked.
 
@@ -177,11 +177,11 @@ def assert_submit_eligible(
 
 
 def _run_flow_validators(
-    definition: FlowDefinition, state: FlowState, *, checks: CrossFieldChecks
+    definition: FlowDefinition, state: FlowState, *, checks: FlowValidatorChecks
 ) -> tuple[ValidationVerdict, ...]:
     failures: list[ValidationVerdict] = []
     for validator_id in definition.flow_validator_ids:
-        for verdict in checks.run(validator_id, state.answers):
+        for verdict in checks.run_cross_field(validator_id, state.answers):
             if not verdict.ok:
                 failures.append(verdict)
     return tuple(failures)

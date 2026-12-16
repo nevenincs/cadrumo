@@ -15,6 +15,8 @@ from pathlib import Path
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
@@ -74,17 +76,26 @@ class MovementReader:
         """Hold ``catalogue``."""
         self._catalogue = catalogue
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         """Return the held catalogue."""
         return self._catalogue
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         named = set(transaction_ids)
         return TransactionCatalogue.from_transactions(
-            transaction for transaction in self.load().values() if transaction.transaction_id in named
+            (
+                transaction
+                for transaction in self.load(operation=operation).values()
+                if transaction.transaction_id in named
+            ),
+            authority=operation,
         )
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         """Refuse a dated read: the projection reads the whole catalogue."""
         raise AssertionError("the projection reads the whole catalogue")
 
@@ -178,7 +189,7 @@ def received_invoice(
 
 
 def professional_fee_quarter(
-    year: int, *, tax_id: str, irpf_category: str | None, bucket_id: str | None
+    year: int, *, tax_id: str, irpf_category: str | None, bucket_id: str | None, authority: GovernedFactSource
 ) -> tuple[InvoiceCatalogue, TransactionCatalogue]:
     """Return row 17's fee for ``year``'s first quarter, billed by ``tax_id`` and paid on ``irpf_category``."""
     fee = paying_movement("GES-PAGO-0228", date(year, 2, 28), cash=Decimal("318.00"), irpf_category=irpf_category)
@@ -193,4 +204,4 @@ def professional_fee_quarter(
         linked=(fee.transaction_id,),
         bucket_id=bucket_id,
     )
-    return build_invoice_catalogue((invoice,)), TransactionCatalogue.from_transactions((fee,))
+    return build_invoice_catalogue((invoice,)), TransactionCatalogue.from_transactions((fee,), authority=authority)

@@ -34,6 +34,7 @@ from ....application.review.filter import LedgerReviewStatus
 from ....application.user_profile.access_errors import ProfileAccessRefusedError
 from ....core.operations import OperationEffect, profile_operation_subject
 from ....domain.attachments.errors import AttachmentNotFoundError
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.errors import TransactionValidationError
 from .transaction_projection_support import ledger_transaction_projection
 
@@ -158,7 +159,7 @@ def _ports_factory_for(context: OperationExecutorContext):
     class TransactionRepository:
         bucket_id = str(_PROFILE)
 
-        def load(self):
+        def load(self, *, operation: PinnedAuthorityOperation):
             return SimpleNamespace(transactions={_TRANSACTION_ID: SimpleNamespace(purchase_invoice_evidence_id=None)})
 
     return lambda *, bucket_id, operation: cast(
@@ -190,7 +191,7 @@ async def test_attach_marks_unknown_then_updated_and_publishes_outside_commit(
     monkeypatch.setattr(
         operation_module,
         "open_stored_transaction",
-        lambda _prefix, repository: (_TRANSACTION_ID, repository.load()),
+        lambda _prefix, repository, *, operation: (_TRANSACTION_ID, repository.load(operation=operation)),
     )
     monkeypatch.setattr(operation_module, "attach_manual_transaction_evidence", attach)
     monkeypatch.setattr(operation_module, "operation_projection", lambda *_args, **_kwargs: _projection())
@@ -219,7 +220,7 @@ async def test_attach_canonical_validation_refusal_restores_none_effect(
     monkeypatch.setattr(
         operation_module,
         "open_stored_transaction",
-        lambda _prefix, repository: (_TRANSACTION_ID, repository.load()),
+        lambda _prefix, repository, *, operation: (_TRANSACTION_ID, repository.load(operation=operation)),
     )
     monkeypatch.setattr(operation_module, "attach_manual_transaction_evidence", attach)
 
@@ -246,7 +247,7 @@ async def test_attach_reverse_manifest_failure_is_known_partial_effect(
     monkeypatch.setattr(
         operation_module,
         "open_stored_transaction",
-        lambda _prefix, repository: (_TRANSACTION_ID, repository.load()),
+        lambda _prefix, repository, *, operation: (_TRANSACTION_ID, repository.load(operation=operation)),
     )
     monkeypatch.setattr(operation_module, "attach_manual_transaction_evidence", attach)
 
@@ -274,7 +275,7 @@ async def test_detach_marks_unknown_then_updated_and_publishes_outside_commit(
     monkeypatch.setattr(
         operation_module,
         "open_stored_transaction",
-        lambda _prefix, repository: (_TRANSACTION_ID, repository.load()),
+        lambda _prefix, repository, *, operation: (_TRANSACTION_ID, repository.load(operation=operation)),
     )
     monkeypatch.setattr(operation_module, "detach_manual_transaction_attachments", detach)
     monkeypatch.setattr(

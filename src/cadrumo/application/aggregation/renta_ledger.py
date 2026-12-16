@@ -269,7 +269,7 @@ def resolve_residence_ccaa(
     if raw is None:
         return None
     try:
-        return parse_tax_region(raw)
+        return parse_tax_region(raw, authority=operation)
     except (ForalRegimeError, TaxResidenceProfileError):
         return None
 
@@ -677,7 +677,7 @@ def aggregate_renta_ledger_expenses_from_repositories(
     # ``_iva_ledger`` / ``_renta_income_ledger`` / ``_renta_gasto_ledger`` /
     # ``_impatriado_income_ledger`` for the identical reason.
     require_catalogue_reads_bound_to(ports, bucket_id=bucket_id)
-    transactions = ports.transaction_reader.load()
+    transactions = ports.transaction_reader.load(operation=operation)
     invoices = ports.invoice_reader.load()
     residence_ccaa = resolve_residence_ccaa(
         bucket_id=bucket_id,

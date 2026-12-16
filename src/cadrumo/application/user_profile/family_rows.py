@@ -69,12 +69,14 @@ from ..flows.definition import FlowCondition, FlowPage, FlowVisibility, iter_flo
 from ..flows.engine import page_visible
 from ..wizard.descendant_group import build_descendant_group
 from .completeness import profile_value_is_present
-from .household_row_limit import declared_household_row_limit
-from .overview import ProfileFieldChoice, mask_profile_field
-from .profile_operation_contracts import (
+from .governed_profile_rows import (
+    ASCENDANT_COUNT_PATH,
+    DESCENDANT_COUNT_PATH,
     PROFILE_ASCENDANTS_OPERATION_DEFINITION_ID,
     PROFILE_DESCENDANTS_OPERATION_DEFINITION_ID,
 )
+from .household_row_limit import declared_household_row_limit
+from .overview import ProfileFieldChoice, mask_profile_field
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -82,9 +84,7 @@ if TYPE_CHECKING:
 
 _SECTION_KEY: Final = "renta_family"
 _DESCENDANT_FIELD_KEY: Final = "descendiente"
-_DESCENDANT_COUNT_PATH: Final = "renta_family.descendientes_count"
 _ASCENDANT_FIELD_KEY: Final = "ascendiente"
-_ASCENDANT_COUNT_PATH: Final = "renta_family.ascendientes_count"
 
 _ASCENDANT_NIF_LABEL_LOCALE_KEY: Final = "application.user_profile.family_rows.ascendiente.nif.label"
 _ASCENDANT_NAME_LABEL_LOCALE_KEY: Final = "application.user_profile.family_rows.ascendiente.apellidos_nombre.label"
@@ -601,7 +601,7 @@ def family_row_items(
             values,
             schema,
             field_key=_DESCENDANT_FIELD_KEY,
-            count_path=_DESCENDANT_COUNT_PATH,
+            count_path=DESCENDANT_COUNT_PATH,
             pages=descendant_pages,
             leaves=_descendant_leaves(descendant_pages),
             operation=operation,
@@ -615,7 +615,7 @@ def family_row_items(
             values,
             schema,
             field_key=_ASCENDANT_FIELD_KEY,
-            count_path=_ASCENDANT_COUNT_PATH,
+            count_path=ASCENDANT_COUNT_PATH,
             pages=(),
             leaves=_ascendant_leaves(operation),
             operation=operation,

@@ -60,7 +60,7 @@ def _export_modelo_131(output_path: Path) -> tuple[DeclaracionExportResult, Regi
             approved_modelo_131_historical_registry_draft(),
             output_path=output_path,
             producer_snapshot=_modelo_131_snapshot(),
-            product_software_identity=development_mock_software_identity(),
+            product_software_identity=development_mock_software_identity(authority=operation),
             prior_domiciliation_election=PriorDomiciliationElection.KEEP,
             schema_provider=provider,
             operation=operation,

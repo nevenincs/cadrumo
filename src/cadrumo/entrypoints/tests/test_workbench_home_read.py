@@ -28,6 +28,7 @@ from uuid import UUID
 
 import pytest
 from sqlalchemy import text
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ...adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from ...adapters.persistence.profile.payer_fact_answers import PayerFactAnswerRepository
@@ -183,14 +184,16 @@ def _invoice(idx: int, year: int, bucket_id: str) -> Invoice:
     )
 
 
-def _seed(bucket_id: str) -> None:
+def _seed(bucket_id: str, *, operation: PinnedAuthorityOperation) -> None:
     envelope = filing_year_envelope()
     years = range(envelope.horizon - 2, envelope.horizon + 1)
     rows: list[Transaction] = []
     for year in years:
         for offset in range(_ROWS_PER_YEAR):
             rows.append(_transaction(len(rows), date(year, 1 + offset % 12, 1 + offset % 27)))
-    TransactionCatalogueRepository(bucket_id=bucket_id).save(TransactionCatalogue.from_transactions(rows))
+    TransactionCatalogueRepository(bucket_id=bucket_id).save(
+        TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation
+    )
     invoices = [_invoice(idx, year, bucket_id) for year in years for idx in range(_INVOICES_PER_YEAR)]
     InvoiceCatalogueRepository(bucket_id=bucket_id).save(
         InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices})
@@ -230,7 +233,7 @@ def _home_world(tmp_path: Path) -> Generator[_HomeWorld]:
             tmp_path / "runtime", cleanup=OperationRuntimeCloseWitness(), registry=registry
         ) as (driver, composed, profile_id):
             upsert_test_profile_facts(profile_id, persona_profile_facts(_PERSONA))
-            _seed(str(profile_id))
+            _seed(str(profile_id), operation=operation)
             yield _HomeWorld(services=driver.services, registry=composed, profile_id=profile_id, operation=operation)
 
 
@@ -349,11 +352,20 @@ def test_home_counts_decoded_rows_while_the_stores_tally_is_incomplete(
     tallied = _direct_home(world)
     bucket_id = str(world.profile_id)
     objects = secure_object_repository_for_bucket(bucket_id, load_settings())
-    missing = next(iter(TransactionCatalogueRepository(bucket_id=bucket_id).load().transactions))
+    missing = next(
+        iter(
+            TransactionCatalogueRepository(bucket_id=bucket_id)
+            .load(operation=pinned_operation_for_tests())
+            .transactions
+        )
+    )
     with objects.engine.begin() as connection:
         connection.execute(text("DELETE FROM ledger_transaction_tally WHERE transaction_id = :row"), {"row": missing})
     try:
-        assert TransactionCatalogueRepository(bucket_id=bucket_id).state_tally() is None
+        assert (
+            TransactionCatalogueRepository(bucket_id=bucket_id).state_tally(operation=pinned_operation_for_tests())
+            is None
+        )
         with caplog.at_level(logging.INFO, logger="cadrumo.application.ledger.state_counts"):
             decoded = _direct_home(world)
     finally:
@@ -363,11 +375,14 @@ def test_home_counts_decoded_rows_while_the_stores_tally_is_incomplete(
                 text("DELETE FROM ledger_transaction_tally WHERE bucket_id = :bucket AND transaction_id = ''"),
                 {"bucket": bucket_id},
             )
-        TransactionCatalogueRepository(bucket_id=bucket_id).adopt_stored_layout()
+        TransactionCatalogueRepository(bucket_id=bucket_id).adopt_stored_layout(operation=pinned_operation_for_tests())
 
     assert _without_capture_instants(decoded) == _without_capture_instants(tallied)
     assert any("decoded rows" in record.getMessage() for record in caplog.records)
-    assert TransactionCatalogueRepository(bucket_id=bucket_id).state_tally() is not None
+    assert (
+        TransactionCatalogueRepository(bucket_id=bucket_id).state_tally(operation=pinned_operation_for_tests())
+        is not None
+    )
 
 
 def test_home_reads_the_stored_payer_fact_answers_and_shows_what_resolving_the_invoices_shows(
@@ -462,7 +477,7 @@ def _live_to_fix(world: _HomeWorld) -> int:
         return ledger_movements_to_fix(
             bucket_id=bucket_id,
             ports=replace(ports, readiness_store=None),
-            catalogue=ports.transaction_repository.load(),
+            catalogue=ports.transaction_repository.load(operation=world.operation),
             invoices=ports.invoice_repository.load(),
         )
 

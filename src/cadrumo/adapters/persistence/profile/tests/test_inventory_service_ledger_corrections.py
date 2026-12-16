@@ -25,6 +25,7 @@ from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
 from cadrumo.domain.filing_evidence import FilingEvidenceReference
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.contribuyente.inventory.closing_foundations import (
     InventoryClosingAuthority,
     InventoryClosingDecisionEvidence,
@@ -118,8 +119,9 @@ class TestLedgerCorrections:
         method: str,
         before: tuple[str, str],
         after: tuple[str, str],
+        operation: PinnedAuthorityOperation,
     ) -> None:
-        svc = make_svc(secure_engine)
+        svc = make_svc(secure_engine, operation=operation)
         bucket = secure_engine.bucket_id
         _seed_two_purchases_and_a_sale(svc, bucket, method=method)
         preview = svc.valuation_preview(bucket_id=bucket, actividad_id="A1", year=2025).preview
@@ -149,8 +151,10 @@ class TestLedgerCorrections:
         event = event_repo(secure_engine).load().events[result.bucket_event_ids[0]]
         assert event.event_type is BucketEventType.LEDGER_INVENTORY_MOVEMENT_CORRECTED
 
-    def test_a_reversal_leaves_the_effective_set_and_keeps_history(self, secure_engine: TestRuntimeProfile) -> None:
-        svc = make_svc(secure_engine)
+    def test_a_reversal_leaves_the_effective_set_and_keeps_history(
+        self, secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
+    ) -> None:
+        svc = make_svc(secure_engine, operation=operation)
         bucket = secure_engine.bucket_id
         _seed_two_purchases_and_a_sale(svc, bucket, method="fifo")
 
@@ -170,9 +174,9 @@ class TestLedgerCorrections:
         assert [item.movement_id for item in ledger.period_movements] == ["BUY-1", "BUY-2"]
 
     def test_a_reversal_that_would_take_stock_negative_refuses_and_changes_nothing(
-        self, secure_engine: TestRuntimeProfile
+        self, secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
     ) -> None:
-        svc = make_svc(secure_engine)
+        svc = make_svc(secure_engine, operation=operation)
         bucket = secure_engine.bucket_id
         _seed_two_purchases_and_a_sale(svc, bucket, method="fifo")
         before = svc.show(bucket_id=bucket, actividad_id="A1", year=2025)
@@ -191,9 +195,9 @@ class TestLedgerCorrections:
         assert svc.show(bucket_id=bucket, actividad_id="A1", year=2025) == before
 
     def test_an_exact_replay_changes_nothing_and_another_request_under_the_id_refuses(
-        self, secure_engine: TestRuntimeProfile
+        self, secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
     ) -> None:
-        svc = make_svc(secure_engine)
+        svc = make_svc(secure_engine, operation=operation)
         bucket = secure_engine.bucket_id
         _seed_two_purchases_and_a_sale(svc, bucket, method="fifo")
 
@@ -219,9 +223,9 @@ class TestLedgerCorrections:
         assert refused.value.translated_message == "application.inventory.service.errors.correction_id_conflict"
 
     def test_a_superseded_movement_can_be_neither_rectified_nor_reissued(
-        self, secure_engine: TestRuntimeProfile
+        self, secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
     ) -> None:
-        svc = make_svc(secure_engine)
+        svc = make_svc(secure_engine, operation=operation)
         bucket = secure_engine.bucket_id
         _seed_two_purchases_and_a_sale(svc, bucket, method="fifo")
         svc.movement_reverse(
@@ -262,8 +266,10 @@ class TestLedgerCorrections:
             )
         assert absent.value.translated_message == "application.inventory.service.errors.movement_not_found"
 
-    def test_a_replacement_dated_outside_the_ledger_year_refuses(self, secure_engine: TestRuntimeProfile) -> None:
-        svc = make_svc(secure_engine)
+    def test_a_replacement_dated_outside_the_ledger_year_refuses(
+        self, secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
+    ) -> None:
+        svc = make_svc(secure_engine, operation=operation)
         bucket = secure_engine.bucket_id
         _seed_two_purchases_and_a_sale(svc, bucket, method="fifo")
         with pytest.raises(InventoryServiceInputError) as refused:
@@ -284,8 +290,10 @@ class TestLedgerCorrections:
             )
         assert refused.value.translated_message == "application.inventory.service.errors.movement_outside_year"
 
-    def test_opening_and_method_corrections_keep_what_they_displace(self, secure_engine: TestRuntimeProfile) -> None:
-        svc = make_svc(secure_engine)
+    def test_opening_and_method_corrections_keep_what_they_displace(
+        self, secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
+    ) -> None:
+        svc = make_svc(secure_engine, operation=operation)
         bucket = secure_engine.bucket_id
         svc.create(
             bucket_id=bucket, actividad_id="A1", year=2025, valuation_method="fifo", opening_stock=Decimal("100.00")
@@ -319,9 +327,9 @@ class TestLedgerCorrections:
         assert unchanged.value.translated_message == "application.inventory.service.errors.correction_changes_nothing"
 
     def test_describing_never_moves_valuation_and_stays_open_after_a_closing_authority(
-        self, secure_engine: TestRuntimeProfile
+        self, secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
     ) -> None:
-        svc = make_svc(secure_engine)
+        svc = make_svc(secure_engine, operation=operation)
         bucket = secure_engine.bucket_id
         svc.create(
             bucket_id=bucket, actividad_id="A1", year=2025, valuation_method="fifo", opening_stock=Decimal("100.00")
@@ -357,8 +365,10 @@ class TestLedgerCorrections:
             compute_inventory_anexo_d_projection(second.ledger, authority=authority).projection_fingerprint
         )
 
-    def test_a_recorded_closing_authority_refuses_every_stock_change(self, secure_engine: TestRuntimeProfile) -> None:
-        svc = make_svc(secure_engine)
+    def test_a_recorded_closing_authority_refuses_every_stock_change(
+        self, secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
+    ) -> None:
+        svc = make_svc(secure_engine, operation=operation)
         bucket = secure_engine.bucket_id
         svc.create(
             bucket_id=bucket, actividad_id="A1", year=2025, valuation_method="fifo", opening_stock=Decimal("100.00")
@@ -395,9 +405,9 @@ class TestLedgerCorrections:
         assert retire.value.translated_message == key
 
     def test_a_later_years_closing_authority_refuses_a_change_to_the_year_it_rests_on(
-        self, secure_engine: TestRuntimeProfile
+        self, secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
     ) -> None:
-        svc = make_svc(secure_engine)
+        svc = make_svc(secure_engine, operation=operation)
         bucket = secure_engine.bucket_id
         svc.create(bucket_id=bucket, actividad_id="A1", year=2024, valuation_method="fifo")
         svc.create(
@@ -425,9 +435,9 @@ class TestLedgerCorrections:
         assert refused.value.context["later_year"] == "2025"
 
     def test_retiring_keeps_every_fact_refuses_stock_changes_and_restoring_reopens(
-        self, secure_engine: TestRuntimeProfile
+        self, secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
     ) -> None:
-        svc = make_svc(secure_engine)
+        svc = make_svc(secure_engine, operation=operation)
         bucket = secure_engine.bucket_id
         _seed_two_purchases_and_a_sale(svc, bucket, method="fifo")
 
@@ -469,8 +479,10 @@ class TestLedgerCorrections:
             svc.restore(bucket_id=bucket, actividad_id="A1", year=2025, correction_id="back-again")
         assert not_retired.value.translated_message == "application.inventory.service.errors.inventory_not_retired"
 
-    def test_a_change_to_an_absent_inventory_refuses_as_not_found(self, secure_engine: TestRuntimeProfile) -> None:
-        svc = make_svc(secure_engine)
+    def test_a_change_to_an_absent_inventory_refuses_as_not_found(
+        self, secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
+    ) -> None:
+        svc = make_svc(secure_engine, operation=operation)
         with pytest.raises(InventoryActividadNotFoundError) as refused:
             svc.restore(bucket_id=secure_engine.bucket_id, actividad_id="A1", year=2025, correction_id="back")
         assert refused.value.translated_message == "application.inventory.service.errors.activity_not_found"
@@ -478,8 +490,10 @@ class TestLedgerCorrections:
 
 
 class TestBucketIsolation:
-    def test_requested_bucket_must_match_active_runtime(self, secure_engine: TestRuntimeProfile) -> None:
-        svc = make_svc(secure_engine)
+    def test_requested_bucket_must_match_active_runtime(
+        self, secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
+    ) -> None:
+        svc = make_svc(secure_engine, operation=operation)
 
         # The typed readiness code, not prose: the refusal is locale-neutral, so
         # a regex over its message matches a translation key and would pass on
@@ -494,16 +508,16 @@ class TestBucketIsolation:
             StorageRuntimeReadinessCode.ROUTE_NOT_ACTIVE_BUCKET.value,
         }
 
-    def test_ledgers_are_runtime_profile_scoped(self, tmp_path: Path) -> None:
+    def test_ledgers_are_runtime_profile_scoped(self, tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
         with isolated_runtime_profile(tmp_path=tmp_path / "profile-a", bucket_id=BUCKET_A_ID) as bucket_a:
-            svc_a = make_svc(bucket_a)
+            svc_a = make_svc(bucket_a, operation=operation)
             svc_a.create(bucket_id=bucket_a.bucket_id, actividad_id="A1", year=2025, valuation_method="fifo")
             assert svc_a.show(bucket_id=bucket_a.bucket_id, actividad_id="A1", year=2025).valuation_method is (
                 ValuationMethod.FIFO
             )
 
         with isolated_runtime_profile(tmp_path=tmp_path / "profile-b", bucket_id=BUCKET_B_ID) as bucket_b:
-            svc_b = make_svc(bucket_b)
+            svc_b = make_svc(bucket_b, operation=operation)
             assert svc_b.list_all(bucket_id=bucket_b.bucket_id) == ()
             svc_b.create(bucket_id=bucket_b.bucket_id, actividad_id="A1", year=2025, valuation_method="pmp")
             assert svc_b.show(bucket_id=bucket_b.bucket_id, actividad_id="A1", year=2025).valuation_method is (
@@ -512,8 +526,10 @@ class TestBucketIsolation:
 
 
 class TestSecureStorage:
-    def test_create_persists_inventory_document_as_secure_object(self, secure_engine: TestRuntimeProfile) -> None:
-        svc = make_svc(secure_engine)
+    def test_create_persists_inventory_document_as_secure_object(
+        self, secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
+    ) -> None:
+        svc = make_svc(secure_engine, operation=operation)
         svc.create(
             bucket_id=secure_engine.bucket_id,
             actividad_id="SECURE-A1",
@@ -629,8 +645,10 @@ def _closing_value(
 
 
 class TestClosingValueFromPlainFacts:
-    def test_a_movement_derived_closing_derives_every_fingerprint(self, secure_engine: TestRuntimeProfile) -> None:
-        svc = make_svc(secure_engine)
+    def test_a_movement_derived_closing_derives_every_fingerprint(
+        self, secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
+    ) -> None:
+        svc = make_svc(secure_engine, operation=operation)
         bucket = secure_engine.bucket_id
         _closing_book(svc, bucket)
 
@@ -657,9 +675,9 @@ class TestClosingValueFromPlainFacts:
         )
 
     def test_a_count_is_bound_by_its_own_fingerprint_and_its_difference_retained(
-        self, secure_engine: TestRuntimeProfile
+        self, secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
     ) -> None:
-        svc = make_svc(secure_engine)
+        svc = make_svc(secure_engine, operation=operation)
         bucket = secure_engine.bucket_id
         _closing_book(svc, bucket)
 
@@ -681,8 +699,10 @@ class TestClosingValueFromPlainFacts:
         assert derivation.movement_derived_closing_value == Decimal("60.00")
         assert derivation.issues == ("physical_closing_conflict",)
 
-    def test_the_same_facts_are_an_exact_replay_and_other_facts_refuse(self, secure_engine: TestRuntimeProfile) -> None:
-        svc = make_svc(secure_engine)
+    def test_the_same_facts_are_an_exact_replay_and_other_facts_refuse(
+        self, secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
+    ) -> None:
+        svc = make_svc(secure_engine, operation=operation)
         bucket = secure_engine.bucket_id
         _closing_book(svc, bucket)
 
@@ -705,9 +725,9 @@ class TestClosingValueFromPlainFacts:
         assert refused.value.translated_message == "application.inventory.service.errors.closing_authority_conflict"
 
     def test_the_backend_stamps_the_decision_and_a_retry_keeps_the_stamp(
-        self, secure_engine: TestRuntimeProfile
+        self, secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
     ) -> None:
-        svc = make_svc(secure_engine)
+        svc = make_svc(secure_engine, operation=operation)
         bucket = secure_engine.bucket_id
         _closing_book(svc, bucket)
         before = now()
@@ -726,9 +746,9 @@ class TestClosingValueFromPlainFacts:
         assert before <= record.decision.decided_at <= after
 
     def test_a_retry_with_other_details_still_conflicts_at_a_later_instant(
-        self, secure_engine: TestRuntimeProfile
+        self, secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
     ) -> None:
-        svc = make_svc(secure_engine)
+        svc = make_svc(secure_engine, operation=operation)
         bucket = secure_engine.bucket_id
         _closing_book(svc, bucket)
         svc.closing_value_record(
@@ -746,9 +766,9 @@ class TestClosingValueFromPlainFacts:
         assert refused.value.translated_message == "application.inventory.service.errors.closing_authority_conflict"
 
     def test_a_copy_that_read_the_book_before_the_commit_replays_the_stored_stamp(
-        self, secure_engine: TestRuntimeProfile, monkeypatch: pytest.MonkeyPatch
+        self, secure_engine: TestRuntimeProfile, monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
     ) -> None:
-        svc = make_svc(secure_engine)
+        svc = make_svc(secure_engine, operation=operation)
         bucket = secure_engine.bucket_id
         _closing_book(svc, bucket)
         repository = svc._repository_for(bucket)
@@ -774,9 +794,9 @@ class TestClosingValueFromPlainFacts:
         assert copy.ledger.closing_authority_record.fingerprint == first.ledger.closing_authority_record.fingerprint
 
     def test_a_closed_prior_book_needs_no_document_and_its_closing_must_be_the_opening(
-        self, secure_engine: TestRuntimeProfile
+        self, secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
     ) -> None:
-        svc = make_svc(secure_engine)
+        svc = make_svc(secure_engine, operation=operation)
         bucket = secure_engine.bucket_id
         _closing_book(svc, bucket, year=2024)
         prior = _closing_value(svc, bucket, _closing_facts(year=2024))
@@ -789,9 +809,9 @@ class TestClosingValueFromPlainFacts:
         assert {item.reference.reference for item in record.prior_closing_link.evidence} == {"reconciliation"}
 
     def test_an_opening_that_differs_from_the_closed_prior_book_refuses(
-        self, secure_engine: TestRuntimeProfile
+        self, secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
     ) -> None:
-        svc = make_svc(secure_engine)
+        svc = make_svc(secure_engine, operation=operation)
         bucket = secure_engine.bucket_id
         _closing_book(svc, bucket, year=2024)
         _closing_value(svc, bucket, _closing_facts(year=2024))
@@ -801,8 +821,10 @@ class TestClosingValueFromPlainFacts:
             _closing_value(svc, bucket, _closing_facts(prior_evidence=()))
         assert refused.value.translated_message == "application.inventory.service.errors.closing_authority_invalid"
 
-    def test_an_opening_with_no_closed_prior_book_needs_a_document(self, secure_engine: TestRuntimeProfile) -> None:
-        svc = make_svc(secure_engine)
+    def test_an_opening_with_no_closed_prior_book_needs_a_document(
+        self, secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
+    ) -> None:
+        svc = make_svc(secure_engine, operation=operation)
         bucket = secure_engine.bucket_id
         _closing_book(svc, bucket)
 
@@ -811,8 +833,10 @@ class TestClosingValueFromPlainFacts:
         assert refused.value.translated_message == "application.inventory.service.errors.prior_closing_document_needed"
         assert svc.show(bucket_id=bucket, actividad_id="A1", year=2025).closing_authority_record is None
 
-    def test_a_missing_book_is_named(self, secure_engine: TestRuntimeProfile) -> None:
-        svc = make_svc(secure_engine)
+    def test_a_missing_book_is_named(
+        self, secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
+    ) -> None:
+        svc = make_svc(secure_engine, operation=operation)
 
         with pytest.raises(InventoryActividadNotFoundError):
             _closing_value(svc, secure_engine.bucket_id, _closing_facts())

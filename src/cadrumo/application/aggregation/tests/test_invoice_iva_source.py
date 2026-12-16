@@ -17,7 +17,7 @@ import pytest
 from ....core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices.models import Invoice
 from ....domain.iva.deduction_facts import IvaDeductionClassificationProvenance
@@ -76,8 +76,8 @@ def _received(number: str, *, base: Decimal, paid_by: tuple[Transaction, ...] = 
     )
 
 
-def _side(invoices: tuple[Invoice, ...], movements: tuple[Transaction, ...]):
-    window = TransactionCatalogue.from_transactions(movements)
+def _side(invoices: tuple[Invoice, ...], movements: tuple[Transaction, ...], *, authority: GovernedFactSource):
+    window = TransactionCatalogue.from_transactions(movements, authority=authority)
     return period_invoice_iva_side(
         invoices,
         bucket_id=BUCKET_ID,
@@ -88,12 +88,12 @@ def _side(invoices: tuple[Invoice, ...], movements: tuple[Transaction, ...]):
     )
 
 
-def test_a_paying_movement_contributes_no_iva_and_its_invoice_does() -> None:
+def test_a_paying_movement_contributes_no_iva_and_its_invoice_does(operation: PinnedAuthorityOperation) -> None:
     paid = _movement("paid")
     unlinked = _movement("unlinked")
     invoice = _received("R-1", base=Decimal("100.00"), paid_by=(paid,))
 
-    side = _side((invoice,), (paid, unlinked))
+    side = _side((invoice,), (paid, unlinked), authority=operation)
 
     assert side.payments.paid_transaction_ids == frozenset({paid.transaction_id})
     assert {movement.transaction_id for movement in side.unpaid_window.values()} == {unlinked.transaction_id}
@@ -101,19 +101,21 @@ def test_a_paying_movement_contributes_no_iva_and_its_invoice_does() -> None:
     assert side.source.findings == ()
 
 
-def test_an_unpaid_invoice_accruing_in_the_period_still_declares() -> None:
+def test_an_unpaid_invoice_accruing_in_the_period_still_declares(operation: PinnedAuthorityOperation) -> None:
     """Art. 75 accrual does not wait for the payment."""
     invoice = _received("R-2", base=Decimal("100.00"))
 
-    side = _side((invoice,), ())
+    side = _side((invoice,), (), authority=operation)
 
     assert side.source.screen.invoice_ids == (invoice.invoice_id,)
 
 
-def test_a_line_below_the_escaso_valor_threshold_is_its_own_current_deduction() -> None:
+def test_a_line_below_the_escaso_valor_threshold_is_its_own_current_deduction(
+    operation: PinnedAuthorityOperation,
+) -> None:
     invoice = _received("R-3", base=_ESCASO_VALOR - Decimal("0.01"))
 
-    (observation,) = _side((invoice,), ()).source.observations
+    (observation,) = _side((invoice,), (), authority=operation).source.observations
 
     assert observation.deduction_fact_kind == IvaDeductionFactKind.from_registry("domestic_current")
     assert observation.deduction_provenance is not None
@@ -121,11 +123,11 @@ def test_a_line_below_the_escaso_valor_threshold_is_its_own_current_deduction() 
     assert observation.deduction_provenance.source_locator == f"invoice:{invoice.invoice_id}"
 
 
-def test_a_line_at_the_threshold_needs_the_person_to_say_what_it_is() -> None:
+def test_a_line_at_the_threshold_needs_the_person_to_say_what_it_is(operation: PinnedAuthorityOperation) -> None:
     """ "Sea inferior a" is strict: at exactly the threshold the good may be a bien de inversión."""
     invoice = _received("R-4", base=_ESCASO_VALOR)
 
-    side = _side((invoice,), ())
+    side = _side((invoice,), (), authority=operation)
 
     assert side.source.observations == ()
     assert side.source.findings == (
@@ -133,7 +135,9 @@ def test_a_line_at_the_threshold_needs_the_person_to_say_what_it_is() -> None:
     )
 
 
-def test_a_classified_paying_movement_grounds_an_invoice_above_the_threshold() -> None:
+def test_a_classified_paying_movement_grounds_an_invoice_above_the_threshold(
+    operation: PinnedAuthorityOperation,
+) -> None:
     classified = _movement("classified").model_copy(
         update={
             "deduction_fact_kind": IvaDeductionFactKind.from_registry("domestic_current"),
@@ -146,42 +150,42 @@ def test_a_classified_paying_movement_grounds_an_invoice_above_the_threshold() -
     )
     invoice = _received("R-5", base=Decimal("4000.00"), paid_by=(classified,))
 
-    (observation,) = _side((invoice,), (classified,)).source.observations
+    (observation,) = _side((invoice,), (classified,), authority=operation).source.observations
 
     assert observation.deduction_fact_kind == IvaDeductionFactKind.from_registry("domestic_current")
     assert observation.deduction_provenance == classified.deduction_provenance
 
 
-def test_a_bien_de_inversion_movement_stays_the_carrier_for_its_register() -> None:
+def test_a_bien_de_inversion_movement_stays_the_carrier_for_its_register(operation: PinnedAuthorityOperation) -> None:
     """The register pairs each record with the acquisition movement, so that movement keeps its observation."""
     acquisition = _movement("acquisition", figures=True).model_copy(
         update={"deduction_fact_kind": IvaDeductionFactKind.from_registry("domestic_investment")}
     )
     invoice = _received("R-6", base=Decimal("4000.00"), paid_by=(acquisition,))
 
-    side = _side((invoice,), (acquisition,))
+    side = _side((invoice,), (acquisition,), authority=operation)
 
     assert side.payments.source_invoices == ()
     assert side.payments.paid_transaction_ids == frozenset()
     assert [movement.transaction_id for movement in side.unpaid_window.values()] == [acquisition.transaction_id]
 
 
-def test_a_paying_movement_whose_own_figures_disagree_is_reported() -> None:
+def test_a_paying_movement_whose_own_figures_disagree_is_reported(operation: PinnedAuthorityOperation) -> None:
     own = _movement("own-figures", figures=True)  # base 1000, cuota 210
     agreeing = _received("R-7", base=Decimal("1000.00"), paid_by=(own,))
     other = _movement("other-figures", figures=True)
     disagreeing = _received("R-8", base=Decimal("900.00"), paid_by=(other,))
 
-    side = _side((agreeing, disagreeing), (own, other))
+    side = _side((agreeing, disagreeing), (own, other), authority=operation)
 
     assert side.contradicted == (disagreeing,)
 
 
-def test_a_contradicting_paying_movement_refuses_the_calculation() -> None:
+def test_a_contradicting_paying_movement_refuses_the_calculation(operation: PinnedAuthorityOperation) -> None:
     own = _movement("own-figures", figures=True)
     disagreeing = _received("R-9", base=Decimal("900.00"), paid_by=(own,))
 
-    side = _side((disagreeing,), (own,))
+    side = _side((disagreeing,), (own,), authority=operation)
 
     with pytest.raises(AggregationValidationError) as refusal:
         refuse_contradicting_linked_movements(side.contradicted)
@@ -241,7 +245,7 @@ def test_a_eur_invoice_whose_cuota_alone_disagrees_is_contradicted() -> None:
     assert _contradicted(_received("E-2", base=Decimal("1000.00"), paid_by=(own,)), own)
 
 
-def test_the_period_side_keeps_a_foreign_invoice_paid_in_its_own_currency() -> None:
+def test_the_period_side_keeps_a_foreign_invoice_paid_in_its_own_currency(operation: PinnedAuthorityOperation) -> None:
     paid = _usd_movement("usd-side")
     invoice = _foreign_invoice(fx_rate=Decimal("0.5"), paid_by=(paid,))
     wrong = _usd_movement("usd-side-wrong")
@@ -249,7 +253,7 @@ def test_the_period_side_keeps_a_foreign_invoice_paid_in_its_own_currency() -> N
         update={"invoice_number": "F-2"}
     )
 
-    side = _side((invoice, differing), (paid, wrong))
+    side = _side((invoice, differing), (paid, wrong), authority=operation)
 
     assert side.contradicted == (differing,)
 
@@ -311,11 +315,13 @@ def test_no_contradiction_means_no_refusal() -> None:
     refuse_contradicting_linked_movements(())
 
 
-def test_an_unlinked_movement_with_figures_that_pairs_an_invoice_is_a_double_count() -> None:
+def test_an_unlinked_movement_with_figures_that_pairs_an_invoice_is_a_double_count(
+    operation: PinnedAuthorityOperation,
+) -> None:
     figured = _movement("figured", figures=True)
     invoice = _received("R-9", base=Decimal("1000.00"))
 
-    findings = _side((invoice,), (figured,)).source.findings
+    findings = _side((invoice,), (figured,), authority=operation).source.findings
 
     assert (
         InvoiceIvaFinding(
@@ -327,11 +333,11 @@ def test_an_unlinked_movement_with_figures_that_pairs_an_invoice_is_a_double_cou
     )
 
 
-def test_an_unlinked_movement_without_figures_is_no_double_count() -> None:
+def test_an_unlinked_movement_without_figures_is_no_double_count(operation: PinnedAuthorityOperation) -> None:
     bare = _movement("bare")
     invoice = _received("R-10", base=Decimal("1000.00"))
 
-    findings = _side((invoice,), (bare,)).source.findings
+    findings = _side((invoice,), (bare,), authority=operation).source.findings
 
     assert all(finding.reason is not InvoiceIvaFindingReason.MOVEMENT_DOUBLE_COUNT for finding in findings)
 
@@ -348,13 +354,13 @@ def test_the_criterio_de_caja_blocks_only_a_period_with_invoices(
     assert (InvoiceIvaFinding(reason=InvoiceIvaFindingReason.CASH_ACCOUNTING_UNMODELLED) in findings) is blocked
 
 
-def test_a_link_held_on_the_movement_alone_still_makes_it_payment_evidence() -> None:
+def test_a_link_held_on_the_movement_alone_still_makes_it_payment_evidence(operation: PinnedAuthorityOperation) -> None:
     """A record written before both sides were kept together cannot count the operation twice."""
     figured = _movement("one-way", figures=True)
     invoice = _received("R-11", base=Decimal("1000.00"))
     figured = figured.model_copy(update={"invoice_id": invoice.invoice_id})
 
-    side = _side((invoice,), (figured,))
+    side = _side((invoice,), (figured,), authority=operation)
 
     assert side.payments.paid_transaction_ids == frozenset({figured.transaction_id})
     assert tuple(side.unpaid_window.values()) == ()
@@ -362,7 +368,7 @@ def test_a_link_held_on_the_movement_alone_still_makes_it_payment_evidence() -> 
     assert side.source.findings == ()
 
 
-def test_a_received_invoice_without_its_factura_is_the_one_reported() -> None:
+def test_a_received_invoice_without_its_factura_is_the_one_reported(operation: PinnedAuthorityOperation) -> None:
     """LIVA art. 97: a typed invoice row is not the document a deduction rests on."""
     evidenced = _movement("evidenced").model_copy(update={"purchase_invoice_evidence_id": "e" * 64})
     plain = _movement("plain")
@@ -380,7 +386,7 @@ def test_a_received_invoice_without_its_factura_is_the_one_reported() -> None:
     missing = invoices_missing_source_document(
         (stored, paid_with_evidence, paid_without, issued),
         documented=frozenset({stored.invoice_id}),
-        window=TransactionCatalogue.from_transactions((evidenced, plain)),
+        window=TransactionCatalogue.from_transactions((evidenced, plain), authority=operation),
     )
 
     assert [invoice.invoice_number for invoice in missing] == ["R-23"]

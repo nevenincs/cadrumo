@@ -113,7 +113,9 @@ def _store(objects: SecureObjectRepository, numbers: range, *, received: frozens
     return invoices
 
 
-def _linked_transfer(objects: SecureObjectRepository, invoice: Invoice, key: str) -> str:
+def _linked_transfer(
+    objects: SecureObjectRepository, invoice: Invoice, key: str, *, operation: PinnedAuthorityOperation
+) -> str:
     """Store the transfer that collects ``invoice`` and link the two."""
     with ledger_ports_for_test(bucket_id=_BUCKET, objects=objects) as ports:
         created = create_manual_transaction(
@@ -127,11 +129,16 @@ def _linked_transfer(objects: SecureObjectRepository, invoice: Invoice, key: str
                 idempotency_key=key,
             ),
             ports=ports,
+            operation=operation,
         )
     transaction_id = created.ref.transaction_id
     with ledger_ports_for_test(bucket_id=_BUCKET, objects=objects) as ports:
         link_manual_transaction_invoice(
-            bucket_id=_BUCKET, transaction_id=transaction_id, invoice_id=invoice.invoice_id, ports=ports
+            bucket_id=_BUCKET,
+            transaction_id=transaction_id,
+            invoice_id=invoice.invoice_id,
+            ports=ports,
+            operation=operation,
         )
     return transaction_id
 
@@ -194,7 +201,7 @@ def test_the_pages_hold_the_whole_list_newest_issue_date_first(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     invoices = _store(objects, range(1, 6))
-    _linked_transfer(objects, invoices[1], "cobro-2")
+    _linked_transfer(objects, invoices[1], "cobro-2", operation=operation)
     whole = {
         snapshot.invoice_id: snapshot for snapshot in _list(InvoiceListRequest(profile_id=_PROFILE), operation).items
     }
@@ -241,7 +248,7 @@ def test_a_link_only_the_movement_records_still_counts_on_a_page(
     """A row stored before rows carried the lookup is refused until adoption, then found by key."""
     invoices = _store(objects, range(1, 4))
     cited = invoices[0]
-    transfer = _linked_transfer(objects, cited, "cobro-1")
+    transfer = _linked_transfer(objects, cited, "cobro-1", operation=operation)
     repository = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
     held = repository.load()
     repository.save(
@@ -256,8 +263,8 @@ def test_a_link_only_the_movement_records_still_counts_on_a_page(
         connection.execute(delete(secure_object_route_table))
     ledger = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
     with pytest.raises(ProfileStoreNeedsUpgradeError):
-        ledger.transaction_ids_citing_invoices((cited.invoice_id,))
-    ledger.adopt_stored_layout()
+        ledger.transaction_ids_citing_invoices((cited.invoice_id,), operation=operation)
+    ledger.adopt_stored_layout(operation=operation)
 
     listed = {snapshot.invoice_id: snapshot for page in _pages(operation, limit=2) for snapshot in page}
 
@@ -265,12 +272,14 @@ def test_a_link_only_the_movement_records_still_counts_on_a_page(
     assert payment is not None
     assert [movement.transaction_id for movement in payment.movements] == [transfer]
     assert payment.coverage == "whole"
-    assert ledger.transaction_ids_citing_invoices(tuple(invoice.invoice_id for invoice in invoices)) == {
+    assert ledger.transaction_ids_citing_invoices(
+        tuple(invoice.invoice_id for invoice in invoices), operation=operation
+    ) == {
         cited.invoice_id: (transfer,),
         invoices[1].invoice_id: (),
         invoices[2].invoice_id: (),
     }
-    assert ledger.transaction_ids_citing_invoices(()) == {}
+    assert ledger.transaction_ids_citing_invoices((), operation=operation) == {}
 
 
 def _database_bytes(objects: SecureObjectRepository) -> dict[str, bytes]:
@@ -290,7 +299,7 @@ def test_reading_the_list_and_its_linked_movements_leaves_the_database_bytes_unc
 ) -> None:
     """A read writes nothing: no index, lookup or marker is created by listing."""
     invoices = _store(objects, range(1, 6))
-    _linked_transfer(objects, invoices[0], "cobro-1")
+    _linked_transfer(objects, invoices[0], "cobro-1", operation=operation)
     before = _database_bytes(objects)
     assert before
 
@@ -304,14 +313,14 @@ def test_a_page_executes_the_same_statements_whatever_is_stored(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     stored = _store(objects, range(1, 6))
-    _linked_transfer(objects, stored[-1], "cobro-5")
+    _linked_transfer(objects, stored[-1], "cobro-5", operation=operation)
     request = InvoiceListRequest(profile_id=_PROFILE, limit=3)
     _list(request, operation)
     with _statements(objects._engine) as few:
         first = _list(request, operation)
 
     later = _store(objects, range(6, 60))
-    _linked_transfer(objects, later[-1], "cobro-59")
+    _linked_transfer(objects, later[-1], "cobro-59", operation=operation)
     with _statements(objects._engine) as many:
         second = _list(request, operation)
 
@@ -325,7 +334,8 @@ def test_a_longer_page_executes_no_more_statements_than_a_short_one(
     """The movements linked to a page are found by one keyed read, not one for each invoice on it."""
     stored = _store(objects, range(1, 41))
     transfers = {
-        invoice.invoice_id: _linked_transfer(objects, invoice, f"cobro-{n}") for n, invoice in enumerate(stored)
+        invoice.invoice_id: _linked_transfer(objects, invoice, f"cobro-{n}", operation=operation)
+        for n, invoice in enumerate(stored)
     }
     _list(InvoiceListRequest(profile_id=_PROFILE, limit=2), operation)
     with _statements(objects._engine) as short:
@@ -430,8 +440,8 @@ def test_a_narrowing_to_movements_serves_the_invoices_that_cite_them(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     invoices = _store(objects, range(1, 7), received=frozenset({4}))
-    first = _linked_transfer(objects, invoices[1], "cobro-2")
-    second = _linked_transfer(objects, invoices[3], "pago-4")
+    first = _linked_transfer(objects, invoices[1], "cobro-2", operation=operation)
+    second = _linked_transfer(objects, invoices[3], "pago-4", operation=operation)
     unlinked = "e" * 64
 
     both = _list(InvoiceListRequest(profile_id=_PROFILE, transaction_ids=(first, second, unlinked)), operation)

@@ -4,10 +4,10 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.modelos.calculation_revision import derive_calculation_revision_id
 
-from ..compiler.authority import compiled_bundled_authority
 from ..workbook_demo import demonstration_snapshot
 from ..workbook_demo_cases import DemoCase
 from ..workbook_demo_third_parties import third_party_observations, third_party_records, third_party_summary
@@ -27,9 +27,11 @@ def _eras() -> list[tuple[int, str]]:
 
 
 @pytest.mark.parametrize("year,era", _eras())
-def test_third_party_invoice_projection(year: int, era: str) -> None:
-    snapshot = demonstration_snapshot(DemoCase("347", era, None, None, filing_year=year, period="0A"))
-    authority = compiled_bundled_authority()
+def test_third_party_invoice_projection(year: int, era: str, governed_fact_scope: ValidatedRegistryAuthority) -> None:
+    snapshot = demonstration_snapshot(
+        DemoCase("347", era, None, None, filing_year=year, period="0A"), authority=governed_fact_scope
+    )
+    authority = governed_fact_scope
     summary = third_party_summary(snapshot, authority=authority)
     saved = third_party_records(snapshot, authority=authority)
     rows = saved.row_binding_values

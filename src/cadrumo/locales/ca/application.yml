@@ -5612,6 +5612,8 @@ application:
         i se n'han indicat %{count}.
       descendant_value_invalid: El descendent %{row} indica un valor que la declaració
         no admet; revisa'n les dates, els imports i les respostes de sí o no.
+      field_value_governed_row: El camp %{field} només es canvia des de l'apartat
+        %{door}, que desa cada fila completa i comprovada. No s'ha desat res.
       field_value_invalid: El camp %{field} no admet aquest valor. No s'ha desat res.
       field_value_outside_choices: 'El camp %{field} només admet aquests valors: %{choices}.
         No s''ha desat res.'

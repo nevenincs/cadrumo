@@ -25,6 +25,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
@@ -49,14 +50,19 @@ from cadrumo.domain.transactions.enums import (
 from cadrumo.domain.transactions.models import Transaction
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .split_test_support import BUCKET_ID, create_parent, repositories
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
 
-def test_split_transitions_parent_to_split_and_creates_children(secure_objects: SecureObjectRepository) -> None:
+def test_split_transitions_parent_to_split_and_creates_children(
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
-    parent_result = create_parent(secure_objects, transaction_repository, event_repository)
+    parent_result = create_parent(
+        secure_objects, transaction_repository, event_repository, operation=pinned_operation_for_tests()
+    )
 
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -77,7 +83,7 @@ def test_split_transitions_parent_to_split_and_creates_children(secure_objects: 
             occurred_at=datetime(2026, 5, 4, 10, 0, tzinfo=UTC),
         )
 
-    catalogue = transaction_repository.load()
+    catalogue = transaction_repository.load(operation=operation)
     parent = catalogue.get(result.parent_transaction_id)
     assert parent is not None
     assert parent.lifecycle_state is TransactionLifecycleState.SPLIT
@@ -101,11 +107,17 @@ def test_split_transitions_parent_to_split_and_creates_children(secure_objects: 
 
 @pytest.mark.parametrize("kind", [IvaDeductionFactKind.from_registry("domestic_current"), None])
 def test_split_children_inherit_the_parents_deduction_kind(
-    secure_objects: SecureObjectRepository, kind: IvaDeductionFactKind | None
+    secure_objects: SecureObjectRepository, kind: IvaDeductionFactKind | None, operation: PinnedAuthorityOperation
 ) -> None:
     """A part is still the purchase the kind describes; without it the 303 drops the part's deduction."""
     transaction_repository, event_repository = repositories(secure_objects)
-    parent_result = create_parent(secure_objects, transaction_repository, event_repository, deduction_fact_kind=kind)
+    parent_result = create_parent(
+        secure_objects,
+        transaction_repository,
+        event_repository,
+        deduction_fact_kind=kind,
+        operation=pinned_operation_for_tests(),
+    )
     assert parent_result.transaction.deduction_fact_kind == kind
 
     with ledger_ports_for_test(
@@ -125,7 +137,7 @@ def test_split_children_inherit_the_parents_deduction_kind(
             ports=ports,
         )
 
-    catalogue = transaction_repository.load()
+    catalogue = transaction_repository.load(operation=operation)
     for child_id in result.child_transaction_ids:
         child = catalogue.get(child_id)
         assert child is not None
@@ -134,7 +146,9 @@ def test_split_children_inherit_the_parents_deduction_kind(
 
 def test_split_emits_single_event_anchored_on_parent(secure_objects: SecureObjectRepository) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
-    parent_result = create_parent(secure_objects, transaction_repository, event_repository)
+    parent_result = create_parent(
+        secure_objects, transaction_repository, event_repository, operation=pinned_operation_for_tests()
+    )
 
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -168,7 +182,9 @@ def test_split_emits_single_event_anchored_on_parent(secure_objects: SecureObjec
 
 def test_split_group_id_is_deterministic(secure_objects: SecureObjectRepository) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
-    parent_result = create_parent(secure_objects, transaction_repository, event_repository)
+    parent_result = create_parent(
+        secure_objects, transaction_repository, event_repository, operation=pinned_operation_for_tests()
+    )
 
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -233,6 +249,7 @@ def test_split_group_id_is_deterministic(secure_objects: SecureObjectRepository)
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 9, 9, 30, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -262,7 +279,9 @@ def test_split_preserves_parent_amount_as_persisted_child_sum(secure_objects: Se
     a hand-computed Decimal matches a runtime-computed Decimal.
     """
     transaction_repository, event_repository = repositories(secure_objects)
-    parent_result = create_parent(secure_objects, transaction_repository, event_repository)
+    parent_result = create_parent(
+        secure_objects, transaction_repository, event_repository, operation=pinned_operation_for_tests()
+    )
     amounts = (Decimal("45.50"), Decimal("54.50"))
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -288,9 +307,12 @@ def test_split_is_refused_by_a_concurrent_change_to_the_row_it_splits_and_by_no_
     secure_objects: SecureObjectRepository,
     monkeypatch: pytest.MonkeyPatch,
     edited: str,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
-    parent_result = create_parent(secure_objects, transaction_repository, event_repository)
+    parent_result = create_parent(
+        secure_objects, transaction_repository, event_repository, operation=pinned_operation_for_tests()
+    )
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
         objects=secure_objects,
@@ -309,6 +331,7 @@ def test_split_is_refused_by_a_concurrent_change_to_the_row_it_splits_and_by_no_
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 10, 9, 30, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
         edited_id = (
             parent_result.ref.transaction_id if edited == "the split row" else unrelated_result.ref.transaction_id
@@ -320,6 +343,8 @@ def test_split_is_refused_by_a_concurrent_change_to_the_row_it_splits_and_by_no_
             opened: Sequence[Transaction],
             written: Sequence[Transaction],
             extra_writes: tuple[SecureObjectWrite, ...],
+            *,
+            operation: PinnedAuthorityOperation,
         ) -> None:
             nonlocal race_triggered
             if not race_triggered:
@@ -333,7 +358,7 @@ def test_split_is_refused_by_a_concurrent_change_to_the_row_it_splits_and_by_no_
                     ports=ports,
                 )
                 assert updated.transaction.notes == "concurrent note update"
-            original_write(opened, written, extra_writes)
+            original_write(opened, written, extra_writes, operation=operation)
 
         monkeypatch.setattr(
             transaction_repository,
@@ -359,7 +384,7 @@ def test_split_is_refused_by_a_concurrent_change_to_the_row_it_splits_and_by_no_
         else:
             split()
 
-    catalogue = transaction_repository.load()
+    catalogue = transaction_repository.load(operation=operation)
     saved_parent = catalogue.get(parent_result.ref.transaction_id)
     saved_edited = catalogue.get(edited_id)
     split_events = tuple(

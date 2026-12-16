@@ -31,7 +31,7 @@ from ....domain.calculations.registry.bindings import CasillaObservation
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
-from ....domain.invoices.enums import IvaRate, PaymentStatus, iva_rate_percentage
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria, iva_rate_percentage
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ....domain.modelos.calculation_revision import (
@@ -168,6 +168,7 @@ def _professional_invoice(
         {
             "kind": kind,
             "invoice_number": number,
+            "invoice_class": invoice_class_ordinaria(authority=authority),
             "issued_at": issued_at,
             "counterparty_name": "Asesoría Profesional SL",
             "counterparty_tax_id": "B00015016",

@@ -38,7 +38,7 @@ from ....domain.calculations.registry.entity_type import (
 from ....domain.contribuyente.household_person_name import household_person_name_limit
 from ...flows.definition import CopyRef, FlowChoice, FlowDefinition, FlowPage, FlowSection
 from ...flows.engine import FlowState, answer, start_flow, visible_sequence
-from ...flows.validators import resolve_cross_field_validator
+from ...flows.validators import FlowValidatorChecks, resolve_cross_field_validator
 from ...workflow.errors import WorkflowInputMismatchError
 from ..descendant_group import (
     ALTA_POSTERIOR_INVALID_RANGE_LOCALE_KEY,
@@ -150,18 +150,70 @@ def test_count_two_projects_the_exact_documented_fact_shape(authority_operation:
     definition = _probe_definition(authority_operation=authority_operation)
     state = start_flow(definition, mode=FlowMode.CREATE)
     state = answer(
-        definition, state, "entity-type", entity_type_natural_person_token(authority=authority_operation).value
+        definition,
+        state,
+        "entity-type",
+        entity_type_natural_person_token(authority=authority_operation).value,
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
     )
-    state = answer(definition, state, "descendientes-count", "3")
+    state = answer(
+        definition,
+        state,
+        "descendientes-count",
+        "3",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
 
     # Instance 0: menor de tres years old in 2024, disabled, guardería spend.
-    state = answer(definition, state, "descendientes#0.birth-date", "2023-05-10")
-    state = answer(definition, state, "descendientes#0.discapacidad", "33")
-    state = answer(definition, state, "descendientes#0.convivencia", "true")
-    state = answer(definition, state, "descendientes#0.custodia-compartida", "false")
-    state = answer(definition, state, "descendientes#0.meses-madre-trabajo", "1-6")
-    state = answer(definition, state, "descendientes#0.alta-posterior-nacimiento-mes", "1")
-    state = answer(definition, state, "descendientes#0.gastos-guarderia", "900")
+    state = answer(
+        definition,
+        state,
+        "descendientes#0.birth-date",
+        "2023-05-10",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
+    state = answer(
+        definition,
+        state,
+        "descendientes#0.discapacidad",
+        "33",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
+    state = answer(
+        definition,
+        state,
+        "descendientes#0.convivencia",
+        "true",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
+    state = answer(
+        definition,
+        state,
+        "descendientes#0.custodia-compartida",
+        "false",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
+    state = answer(
+        definition,
+        state,
+        "descendientes#0.meses-madre-trabajo",
+        "1-6",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
+    state = answer(
+        definition,
+        state,
+        "descendientes#0.alta-posterior-nacimiento-mes",
+        "1",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
+    state = answer(
+        definition,
+        state,
+        "descendientes#0.gastos-guarderia",
+        "900",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
 
     # Instance 1: older adopted child under shared custody, carrying a NIF.
     #
@@ -169,7 +221,13 @@ def test_count_two_projects_the_exact_documented_fact_shape(authority_operation:
     # monthly map onto one of these two. Instance 0 already declares an annual
     # figure and the two spend shapes are mutually exclusive, so reusing it
     # would have swapped one page's coverage for another's.
-    state = answer(definition, state, "descendientes#1.birth-date", "2015-03-01")
+    state = answer(
+        definition,
+        state,
+        "descendientes#1.birth-date",
+        "2015-03-01",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
     # The inscription page is GATED on this instance's relación, so the answer
     # has to precede it -- answering it first is not test convenience, it is the
     # gate being real: without it the engine refuses the target as not visible.
@@ -178,12 +236,43 @@ def test_count_two_projects_the_exact_documented_fact_shape(authority_operation:
         state,
         "descendientes#1.relacion",
         require_descendant_relacion("adoptado", authority=authority_operation).value,
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
     )
-    state = answer(definition, state, "descendientes#1.inscripcion-registro-civil", "2016-06-01")
-    state = answer(definition, state, "descendientes#1.fallecimiento", "2024-06-15")
-    state = answer(definition, state, "descendientes#1.convivencia", "true")
-    state = answer(definition, state, "descendientes#1.custodia-compartida", "true")
-    state = answer(definition, state, "descendientes#1.nif", _VALID_NIF)
+    state = answer(
+        definition,
+        state,
+        "descendientes#1.inscripcion-registro-civil",
+        "2016-06-01",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
+    state = answer(
+        definition,
+        state,
+        "descendientes#1.fallecimiento",
+        "2024-06-15",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
+    state = answer(
+        definition,
+        state,
+        "descendientes#1.convivencia",
+        "true",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
+    state = answer(
+        definition,
+        state,
+        "descendientes#1.custodia-compartida",
+        "true",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
+    state = answer(
+        definition,
+        state,
+        "descendientes#1.nif",
+        _VALID_NIF,
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
 
     # Instance 2: the child who turns three in the period. The monthly map is
     # ANSWERED here, not merely reachable: three pages added earlier in this
@@ -192,10 +281,34 @@ def test_count_two_projects_the_exact_documented_fact_shape(authority_operation:
     # The range form is used because it is the shape a taxpayer reads off a
     # certificate, and it is the half a parser could drop while still honouring
     # bare months.
-    state = answer(definition, state, "descendientes#2.birth-date", "2021-04-15")
-    state = answer(definition, state, "descendientes#2.convivencia", "true")
-    state = answer(definition, state, "descendientes#2.custodia-compartida", "false")
-    state = answer(definition, state, "descendientes#2.gastos-guarderia-mensuales", "5-8:210;1:180")
+    state = answer(
+        definition,
+        state,
+        "descendientes#2.birth-date",
+        "2021-04-15",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
+    state = answer(
+        definition,
+        state,
+        "descendientes#2.convivencia",
+        "true",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
+    state = answer(
+        definition,
+        state,
+        "descendientes#2.custodia-compartida",
+        "false",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
+    state = answer(
+        definition,
+        state,
+        "descendientes#2.gastos-guarderia-mensuales",
+        "5-8:210;1:180",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
 
     for key in state.verdicts:
         assert not key.startswith("descendientes"), f"unexpected verdict on {key}: {state.verdicts[key]}"
@@ -242,11 +355,23 @@ def test_the_monthly_guarderia_page_commits_a_range_and_refuses_a_bad_map(
     definition = _probe_definition(authority_operation=authority_operation)
     state = _one_descendant_state(definition, authority_operation=authority_operation)
 
-    committed = answer(definition, state, "descendientes#0.gastos-guarderia-mensuales", "9-12:210;1:180")
+    committed = answer(
+        definition,
+        state,
+        "descendientes#0.gastos-guarderia-mensuales",
+        "9-12:210;1:180",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
     assert committed.answers["descendientes#0.gastos-guarderia-mensuales"] == "9-12:210;1:180"
     assert "descendientes#0.gastos-guarderia-mensuales" not in committed.verdicts
 
-    rejected = answer(definition, state, "descendientes#0.gastos-guarderia-mensuales", "13:210")
+    rejected = answer(
+        definition,
+        state,
+        "descendientes#0.gastos-guarderia-mensuales",
+        "13:210",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
     assert [v.message_key for v in rejected.verdicts["descendientes#0.gastos-guarderia-mensuales"]] == [
         GASTOS_MENSUALES_INVALID_LOCALE_KEY
     ]
@@ -276,7 +401,12 @@ def test_the_wizard_grammar_is_the_domain_grammar(authority_operation: PinnedAut
             domain_accepts = False
         else:
             domain_accepts = True
-        wizard_accepts = key in answer(definition, state, key, candidate).answers
+        wizard_accepts = (
+            key
+            in answer(
+                definition, state, key, candidate, checks=FlowValidatorChecks.governed(authority=authority_operation)
+            ).answers
+        )
         assert wizard_accepts is domain_accepts, f"{candidate!r}: wizard and domain disagree"
 
 
@@ -295,8 +425,20 @@ def test_declaring_both_spend_shapes_blocks_submit_and_names_the_annual_page(
     """
     definition = _probe_definition(authority_operation=authority_operation)
     state = _one_descendant_state(definition, authority_operation=authority_operation)
-    state = answer(definition, state, "descendientes#0.gastos-guarderia", "900")
-    state = answer(definition, state, "descendientes#0.gastos-guarderia-mensuales", "1:100")
+    state = answer(
+        definition,
+        state,
+        "descendientes#0.gastos-guarderia",
+        "900",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
+    state = answer(
+        definition,
+        state,
+        "descendientes#0.gastos-guarderia-mensuales",
+        "1:100",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
 
     validator = resolve_cross_field_validator(DESCENDANT_GUARDERIA_SPEND_VALIDATOR_ID)
     verdicts = validator(state.answers, authority=authority_operation)
@@ -315,8 +457,20 @@ def test_a_zero_annual_answer_does_not_collide_with_a_monthly_map(
     """
     definition = _probe_definition(authority_operation=authority_operation)
     state = _one_descendant_state(definition, authority_operation=authority_operation)
-    state = answer(definition, state, "descendientes#0.gastos-guarderia", "0")
-    state = answer(definition, state, "descendientes#0.gastos-guarderia-mensuales", "1:100")
+    state = answer(
+        definition,
+        state,
+        "descendientes#0.gastos-guarderia",
+        "0",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
+    state = answer(
+        definition,
+        state,
+        "descendientes#0.gastos-guarderia-mensuales",
+        "1:100",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
 
     validator = resolve_cross_field_validator(DESCENDANT_GUARDERIA_SPEND_VALIDATOR_ID)
 
@@ -356,17 +510,45 @@ def test_invalid_descendant_nif_refuses_and_valid_commits(authority_operation: P
     definition = _probe_definition(authority_operation=authority_operation)
     state = start_flow(definition, mode=FlowMode.CREATE)
     state = answer(
-        definition, state, "entity-type", entity_type_natural_person_token(authority=authority_operation).value
+        definition,
+        state,
+        "entity-type",
+        entity_type_natural_person_token(authority=authority_operation).value,
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
     )
-    state = answer(definition, state, "descendientes-count", "1")
-    state = answer(definition, state, "descendientes#0.birth-date", "2020-01-01")
+    state = answer(
+        definition,
+        state,
+        "descendientes-count",
+        "1",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
+    state = answer(
+        definition,
+        state,
+        "descendientes#0.birth-date",
+        "2020-01-01",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
 
-    rejected = answer(definition, state, "descendientes#0.nif", _INVALID_NIF)
+    rejected = answer(
+        definition,
+        state,
+        "descendientes#0.nif",
+        _INVALID_NIF,
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
     assert "descendientes#0.nif" in rejected.verdicts
     assert [v.message_key for v in rejected.verdicts["descendientes#0.nif"]] == [_NIF_INVALID_KEY]
     assert "descendientes#0.nif" not in rejected.answers
 
-    committed = answer(definition, state, "descendientes#0.nif", _VALID_NIF)
+    committed = answer(
+        definition,
+        state,
+        "descendientes#0.nif",
+        _VALID_NIF,
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
     assert "descendientes#0.nif" not in committed.verdicts
     assert committed.answers["descendientes#0.nif"] == _VALID_NIF
 
@@ -375,9 +557,19 @@ def test_count_zero_hides_the_group_entirely(authority_operation: PinnedAuthorit
     definition = _probe_definition(authority_operation=authority_operation)
     state = start_flow(definition, mode=FlowMode.CREATE)
     state = answer(
-        definition, state, "entity-type", entity_type_natural_person_token(authority=authority_operation).value
+        definition,
+        state,
+        "entity-type",
+        entity_type_natural_person_token(authority=authority_operation).value,
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
     )
-    state = answer(definition, state, "descendientes-count", "0")
+    state = answer(
+        definition,
+        state,
+        "descendientes-count",
+        "0",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
 
     visible = _visible_keys(definition, state)
     assert not any(key.startswith("descendientes#") for key in visible)
@@ -389,7 +581,11 @@ def test_count_page_hidden_for_a_legal_entity(authority_operation: PinnedAuthori
     definition = _probe_definition(authority_operation=authority_operation)
     state = start_flow(definition, mode=FlowMode.CREATE)
     state = answer(
-        definition, state, "entity-type", entity_type_legal_entity_token(authority=authority_operation).value
+        definition,
+        state,
+        "entity-type",
+        entity_type_legal_entity_token(authority=authority_operation).value,
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
     )
 
     visible = _visible_keys(definition, state)
@@ -432,10 +628,26 @@ def test_attach_descendant_group_splices_count_then_group_into_familia(
 def _one_descendant_state(definition: FlowDefinition, authority_operation: PinnedAuthorityOperation):
     state = start_flow(definition, mode=FlowMode.CREATE)
     state = answer(
-        definition, state, "entity-type", entity_type_natural_person_token(authority=authority_operation).value
+        definition,
+        state,
+        "entity-type",
+        entity_type_natural_person_token(authority=authority_operation).value,
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
     )
-    state = answer(definition, state, "descendientes-count", "1")
-    return answer(definition, state, "descendientes#0.birth-date", "2022-01-01")
+    state = answer(
+        definition,
+        state,
+        "descendientes-count",
+        "1",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
+    return answer(
+        definition,
+        state,
+        "descendientes#0.birth-date",
+        "2022-01-01",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
 
 
 def test_the_name_page_stores_the_collapsed_name_and_refuses_one_past_the_design_length(
@@ -446,13 +658,25 @@ def test_the_name_page_stores_the_collapsed_name_and_refuses_one_past_the_design
     with bundled_indexed_authority().operation() as operation:
         limit = household_person_name_limit(authority=operation)
 
-    rejected = answer(definition, state, "descendientes#0.apellidos-nombre", "O" * (limit + 1))
+    rejected = answer(
+        definition,
+        state,
+        "descendientes#0.apellidos-nombre",
+        "O" * (limit + 1),
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
     verdicts = rejected.verdicts["descendientes#0.apellidos-nombre"]
     assert [v.message_key for v in verdicts] == [NAME_TOO_LONG_LOCALE_KEY]
     assert "O" * limit not in repr(verdicts)
     assert "descendientes#0.apellidos-nombre" not in rejected.answers
 
-    committed = answer(definition, state, "descendientes#0.apellidos-nombre", " Ortega  Navarro   Pablo ")
+    committed = answer(
+        definition,
+        state,
+        "descendientes#0.apellidos-nombre",
+        " Ortega  Navarro   Pablo ",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
     assert "descendientes#0.apellidos-nombre" not in committed.verdicts
     projected = dict(_descendant_facts(committed.answers))
     assert projected["renta_family.descendiente.0.apellidos_nombre"] == "Ortega Navarro Pablo"
@@ -464,13 +688,25 @@ def test_meses_out_of_range_refuses_as_a_verdict_and_valid_commits(
     definition = _probe_definition(authority_operation=authority_operation)
     state = _one_descendant_state(definition, authority_operation=authority_operation)
 
-    rejected = answer(definition, state, "descendientes#0.meses-madre-trabajo", "15")
+    rejected = answer(
+        definition,
+        state,
+        "descendientes#0.meses-madre-trabajo",
+        "15",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
     assert [v.message_key for v in rejected.verdicts["descendientes#0.meses-madre-trabajo"]] == [
         MESES_INVALID_RANGE_LOCALE_KEY
     ]
     assert "descendientes#0.meses-madre-trabajo" not in rejected.answers
 
-    committed = answer(definition, state, "descendientes#0.meses-madre-trabajo", "1-6")
+    committed = answer(
+        definition,
+        state,
+        "descendientes#0.meses-madre-trabajo",
+        "1-6",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
     assert committed.answers["descendientes#0.meses-madre-trabajo"] == "1-6"
 
 
@@ -480,13 +716,25 @@ def test_alta_posterior_month_refuses_out_of_range_and_commits_valid_month(
     definition = _probe_definition(authority_operation=authority_operation)
     state = _one_descendant_state(definition, authority_operation=authority_operation)
 
-    rejected = answer(definition, state, "descendientes#0.alta-posterior-nacimiento-mes", "13")
+    rejected = answer(
+        definition,
+        state,
+        "descendientes#0.alta-posterior-nacimiento-mes",
+        "13",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
     assert [v.message_key for v in rejected.verdicts["descendientes#0.alta-posterior-nacimiento-mes"]] == [
         ALTA_POSTERIOR_INVALID_RANGE_LOCALE_KEY
     ]
     assert "descendientes#0.alta-posterior-nacimiento-mes" not in rejected.answers
 
-    committed = answer(definition, state, "descendientes#0.alta-posterior-nacimiento-mes", "1")
+    committed = answer(
+        definition,
+        state,
+        "descendientes#0.alta-posterior-nacimiento-mes",
+        "1",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
     assert committed.answers["descendientes#0.alta-posterior-nacimiento-mes"] == "1"
 
 
@@ -494,7 +742,13 @@ def test_negative_gastos_refuses_as_a_verdict(authority_operation: PinnedAuthori
     definition = _probe_definition(authority_operation=authority_operation)
     state = _one_descendant_state(definition, authority_operation=authority_operation)
 
-    rejected = answer(definition, state, "descendientes#0.gastos-guarderia", "-5")
+    rejected = answer(
+        definition,
+        state,
+        "descendientes#0.gastos-guarderia",
+        "-5",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
     assert [v.message_key for v in rejected.verdicts["descendientes#0.gastos-guarderia"]] == [
         GASTOS_INVALID_NEGATIVE_LOCALE_KEY
     ]
@@ -512,7 +766,13 @@ def test_rentas_cents_figure_commits(authority_operation: PinnedAuthorityOperati
     definition = _probe_definition(authority_operation=authority_operation)
     state = _one_descendant_state(definition, authority_operation=authority_operation)
 
-    committed = answer(definition, state, "descendientes#0.rentas-anuales", "8000.01")
+    committed = answer(
+        definition,
+        state,
+        "descendientes#0.rentas-anuales",
+        "8000.01",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
     assert committed.answers["descendientes#0.rentas-anuales"] == "8000.01"
 
 
@@ -527,7 +787,13 @@ def test_rentas_over_precise_figure_refuses_as_a_verdict(authority_operation: Pi
     definition = _probe_definition(authority_operation=authority_operation)
     state = _one_descendant_state(definition, authority_operation=authority_operation)
 
-    rejected = answer(definition, state, "descendientes#0.rentas-anuales", "8000.123")
+    rejected = answer(
+        definition,
+        state,
+        "descendientes#0.rentas-anuales",
+        "8000.123",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
     assert [v.message_key for v in rejected.verdicts["descendientes#0.rentas-anuales"]] == [
         RENTAS_NOT_A_VALID_AMOUNT_LOCALE_KEY
     ]
@@ -538,7 +804,13 @@ def test_negative_rentas_refuses_as_a_verdict(authority_operation: PinnedAuthori
     definition = _probe_definition(authority_operation=authority_operation)
     state = _one_descendant_state(definition, authority_operation=authority_operation)
 
-    rejected = answer(definition, state, "descendientes#0.rentas-anuales", "-1.50")
+    rejected = answer(
+        definition,
+        state,
+        "descendientes#0.rentas-anuales",
+        "-1.50",
+        checks=FlowValidatorChecks.governed(authority=authority_operation),
+    )
     assert [v.message_key for v in rejected.verdicts["descendientes#0.rentas-anuales"]] == [
         RENTAS_INVALID_NEGATIVE_LOCALE_KEY
     ]

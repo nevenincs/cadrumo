@@ -14,6 +14,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ...adapters.persistence.profile.counterparty_establishment import build_counterparty_establishment_repository
 from ...adapters.persistence.profile.modelo_reconciliation import ModeloReconciliationPersistence
@@ -305,7 +306,10 @@ def test_inventory_closing_authority_records_the_session_label_for_an_automation
         execution_caller_reader=_session_host(definition_id, frontend),
     ) as (driver, _registry, profile_id):
         case = prepare_inventory_operation_conformance_case(
-            definition_id, profile_id, ports_factory=build_inventory_service_ports
+            definition_id,
+            profile_id,
+            ports_factory=build_inventory_service_ports,
+            operation=pinned_operation_for_tests(),
         )
         seeded = case.request
         assert isinstance(seeded, InventoryClosingAuthorityRecordRequest)
@@ -324,7 +328,7 @@ def test_inventory_closing_authority_records_the_session_label_for_an_automation
 
         assert observed.projection.terminal_condition is OperationTerminalCondition.SUCCEEDED
         ledger = read_inventory_operation_conformance_ledger(
-            case, profile_id, ports_factory=build_inventory_service_ports
+            case, profile_id, ports_factory=build_inventory_service_ports, operation=pinned_operation_for_tests()
         )
         assert ledger.closing_authority_record is not None
         assert ledger.closing_authority_record.decision.actor == recorded
@@ -503,7 +507,10 @@ def test_inventory_writes_without_a_typed_label_record_the_session_for_an_automa
         execution_caller_reader=_session_host(definition_id, frontend),
     ) as (driver, _registry, profile_id):
         case = prepare_inventory_operation_conformance_case(
-            definition_id, profile_id, ports_factory=build_inventory_service_ports
+            definition_id,
+            profile_id,
+            ports_factory=build_inventory_service_ports,
+            operation=pinned_operation_for_tests(),
         )
         history = bucket_event_history_repository(bucket_id=str(profile_id))
         before = set(history.load().events)

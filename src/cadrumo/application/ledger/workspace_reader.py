@@ -14,11 +14,12 @@ the repositories the caller already bound to one authenticated profile.
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 
 from ...core.errors.hierarchy import InternalInvariantError
 from ...domain.buckets.event import BucketEventType, bucket_event_order_key
-from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..aggregation.ledger_filing_snapshot import FiledInvoiceReader, FiledRegisterReader, stale_filed_revisions
 from .action_ports import LedgerActionPorts
 from .attachment_review import list_attachment_review_queue
@@ -49,7 +50,7 @@ def read_ledger_workspace_projection(
     invoice_reader: FiledInvoiceReader,
     transactions: TransactionCatalogue | None = None,
     invoices: InvoiceCatalogue | None = None,
-    authority: GovernedFactSource,
+    authority: PinnedAuthorityOperation,
 ) -> LedgerWorkspaceProjectionV1:
     """Load one profile's ledger facts once and project the workspace snapshot.
 
@@ -68,7 +69,7 @@ def read_ledger_workspace_projection(
     :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`,
     :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
     """
-    catalogue = transactions if transactions is not None else ports.transaction_repository.load()
+    catalogue = transactions if transactions is not None else ports.transaction_repository.load(operation=authority)
     invoice_catalogue = invoices if invoices is not None else ports.invoice_repository.load()
     events = ports.bucket_event_repository.load()
 
@@ -90,7 +91,7 @@ def read_ledger_workspace_projection(
             LedgerReviewQuery(bucket_id=bucket_id),
             catalogue=catalogue,
             bucket_event_repository=ports.bucket_event_repository,
-            transaction_payload_builder=ledger_transaction_payload,
+            transaction_payload_builder=partial(ledger_transaction_payload, authority=authority),
         ),
         transactions=catalogue,
         invoices=invoice_catalogue,

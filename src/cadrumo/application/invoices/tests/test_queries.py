@@ -10,6 +10,7 @@ import pytest
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....core.invoice_link import LinkInconsistencyDirection
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import PaymentStatus
 from ....domain.invoices.service import verify_link_consistency
@@ -28,11 +29,11 @@ from .bank_row_support import incoming_bank_transaction
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
 
-def test_consistency_query_reports_one_sided_transaction_link() -> None:
+def test_consistency_query_reports_one_sided_transaction_link(operation: PinnedAuthorityOperation) -> None:
     invoice = consulting_invoice(payment_status=PaymentStatus.PAID)
     transaction = incoming_bank_transaction()
     drifted_transactions = link_invoice(
-        TransactionCatalogue.from_transactions([transaction]),
+        TransactionCatalogue.from_transactions([transaction], authority=operation),
         transaction.transaction_id,
         invoice.invoice_id,
     )
@@ -45,12 +46,12 @@ def test_consistency_query_reports_one_sided_transaction_link() -> None:
     assert inconsistencies[0].direction is LinkInconsistencyDirection.TRANSACTION_ONLY
 
 
-def test_repository_consistency_query_reads_both_required_catalogue_ports() -> None:
+def test_repository_consistency_query_reads_both_required_catalogue_ports(operation: PinnedAuthorityOperation) -> None:
     invoice = consulting_invoice(payment_status=PaymentStatus.PAID)
     transaction = incoming_bank_transaction()
     linked = link_invoice_transaction_catalogues(
         build_invoice_catalogue([invoice]),
-        TransactionCatalogue.from_transactions([transaction]),
+        TransactionCatalogue.from_transactions([transaction], authority=operation),
         invoice_id=invoice.invoice_id,
         transaction_id=transaction.transaction_id,
     )
@@ -59,7 +60,7 @@ def test_repository_consistency_query_reads_both_required_catalogue_ports() -> N
         transaction_reader=_TransactionCatalogueReader(linked.transactions),
     )
 
-    assert verify_invoice_repository_links(ports=ports) == ()
+    assert verify_invoice_repository_links(ports=ports, operation=operation) == ()
 
 
 class _InvoiceCatalogueReader:
@@ -78,14 +79,23 @@ class _TransactionCatalogueReader:
     def __init__(self, catalogue: TransactionCatalogue) -> None:
         self._catalogue = catalogue
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self._catalogue
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         named = set(transaction_ids)
         return TransactionCatalogue.from_transactions(
-            transaction for transaction in self.load().values() if transaction.transaction_id in named
+            (
+                transaction
+                for transaction in self.load(operation=operation).values()
+                if transaction.transaction_id in named
+            ),
+            authority=operation,
         )
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
-        return partition_by_filing_date(self._catalogue.values(), start, end)
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
+        return partition_by_filing_date(self._catalogue.values(), start, end, authority=operation)

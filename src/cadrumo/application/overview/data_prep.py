@@ -41,6 +41,7 @@ from pydantic import BaseModel, Field
 
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.modelos.codes import ModeloCode
 from ...domain.modelos.work_unit import WorkUnitCatalogue
 from ...domain.transactions.enums import (
@@ -166,6 +167,7 @@ def build_data_prep_walkthrough(
     evidence_records: tuple[PurchaseInvoiceEvidence, ...],
     preflight_report: LedgerPreflightReport,
     work_unit_catalogue: WorkUnitCatalogue,
+    operation: PinnedAuthorityOperation,
 ) -> DataPrepWalkthrough:
     """Build the ordered data-prep checklist for one (modelo, period) scope.
 
@@ -185,13 +187,14 @@ def build_data_prep_walkthrough(
             :class:`~application.ledger.preflight.LedgerPreflightReport` for
             ``(bucket_id, period)``.
         work_unit_catalogue: Captured work-unit catalogue for ``bucket_id``.
+        operation: The pinned authority operation the caller holds.
 
     Returns:
         A :class:`DataPrepWalkthrough` with one ordered step per data-prep
         phase, each carrying its declared continuation where one is fully
         determined.
     """
-    catalogue = transaction_repository.load()
+    catalogue = transaction_repository.load(operation=operation)
     all_transactions = tuple(catalogue.transactions.values())
     active_transactions = tuple(t for t in all_transactions if t.lifecycle_state in _ACTIVE_LIFECYCLE_STATES)
     period_transactions = tuple(

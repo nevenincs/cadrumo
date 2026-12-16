@@ -377,7 +377,7 @@ class IvaRateKind(str):
 def default_iva_cash_accounting_treatment(
     on_date: date,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaCashAccountingTreatment:
     """Return the registry-declared ordinary cash-accounting treatment."""
     from ..calculations.registry.iva_cash_accounting_vocabulary import (
@@ -391,7 +391,7 @@ def is_iva_cash_accounting_none(
     treatment: IvaCashAccountingTreatment,
     on_date: date,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether a treatment is the registry-declared ordinary token.
 

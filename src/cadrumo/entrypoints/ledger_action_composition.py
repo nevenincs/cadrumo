@@ -7,7 +7,7 @@ Core types:
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Mapping
-from functools import cached_property
+from functools import cached_property, partial
 from typing import TYPE_CHECKING
 
 from ..application.ledger.action_ports import LedgerActionPorts
@@ -133,18 +133,23 @@ def compose_ledger_action_ports(
         readiness_store=LedgerReadinessStore(
             objects,
             bucket_id,
-            layouts_ready=(transaction_repository.require_row_layout, invoice_repository.require_row_layout),
+            layouts_ready=(
+                partial(transaction_repository.require_row_layout, operation=operation),
+                invoice_repository.require_row_layout,
+            ),
         ),
         rental_profile_facts=load_profile_facts,
         activity_asset_history=ActividadAssetHistoryRepository(bucket_id=bucket_id, objects=objects),
     )
 
 
-def load_ledger_rows_for_rental_references(bucket_id: str) -> Iterable[Transaction]:
+def load_ledger_rows_for_rental_references(
+    bucket_id: str, /, *, operation: PinnedAuthorityOperation
+) -> Iterable[Transaction]:
     """Read every ledger row of ``bucket_id``, in any lifecycle state, for the profile's removal guard."""
     from ..adapters.persistence.profile.transactions import TransactionCatalogueRepository
 
-    return TransactionCatalogueRepository(bucket_id=bucket_id).load().transactions.values()
+    return TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=operation).transactions.values()
 
 
 def load_work_units_for_record_groups(bucket_id: str) -> Iterable[WorkUnit]:

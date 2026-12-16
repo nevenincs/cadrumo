@@ -15,6 +15,7 @@ from types import SimpleNamespace
 from typing import cast
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.ledger.action_ports import LedgerActionPorts
 from cadrumo.application.ledger.llm_classification_ports import (
@@ -37,6 +38,8 @@ from cadrumo.domain.transactions.enums import BusinessClassification, Transactio
 from cadrumo.domain.transactions.errors import TransactionValidationError
 from cadrumo.domain.transactions.models import BucketTransactionRef, Transaction
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
+
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -111,6 +114,7 @@ def test_split_decision_on_classification_suggestion_refuses() -> None:
             origin=LlmReviewInvocationOrigin.SPLIT_LLM,
             decision=LlmReviewDecision.SPLIT,
             bucket_id="test-bucket",
+            operation=pinned_operation_for_tests(),
         )
 
 
@@ -123,7 +127,7 @@ def test_every_invocation_origin_derives_a_distinct_nonblank_source_command() ->
 @pytest.mark.parametrize("kind", ["classification", "saturated", "split", "one-child"])
 @pytest.mark.usefixtures("authority_operation")
 def test_review_dispatch_forwards_exact_immutable_baseline_and_origin(
-    monkeypatch: pytest.MonkeyPatch, kind: str
+    monkeypatch: pytest.MonkeyPatch, kind: str, authority_operation: PinnedAuthorityOperation
 ) -> None:
     baseline = _baseline()
     ports = _dispatch_ports()
@@ -170,7 +174,13 @@ def test_review_dispatch_forwards_exact_immutable_baseline_and_origin(
 
     monkeypatch.setattr(f"cadrumo.application.ledger.llm_review_workflow.{terminal}", apply)
     observed = execute_reviewed_decision(
-        subject, origin=origin, decision=decision, bucket_id=_BUCKET, ports=ports, expected_current=baseline
+        subject,
+        origin=origin,
+        decision=decision,
+        bucket_id=_BUCKET,
+        ports=ports,
+        expected_current=baseline,
+        operation=authority_operation,
     )
     assert observed is result and len(calls) == 1
     assert calls[0]["expected_current"] is baseline
@@ -194,7 +204,7 @@ def test_review_dispatch_forwards_exact_immutable_baseline_and_origin(
 )
 @pytest.mark.usefixtures("authority_operation")
 def test_apply_split_subject_requires_exact_single_child_auto_split_origin(
-    origin: LlmReviewInvocationOrigin, count: int
+    origin: LlmReviewInvocationOrigin, count: int, authority_operation: PinnedAuthorityOperation
 ) -> None:
     baseline = _baseline()
     with pytest.raises(TransactionValidationError, match="APPLY decision requires"):
@@ -205,4 +215,5 @@ def test_apply_split_subject_requires_exact_single_child_auto_split_origin(
             bucket_id=_BUCKET,
             ports=_dispatch_ports(),
             expected_current=baseline,
+            operation=authority_operation,
         )

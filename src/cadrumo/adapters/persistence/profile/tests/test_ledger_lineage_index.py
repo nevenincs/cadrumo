@@ -60,7 +60,7 @@ def _seed(repository: TransactionCatalogueRepository, *, operation: PinnedAuthor
         actions_manual.transaction_from_command(_command(index), occurred_at=_occurred(), operation=operation)
         for index in range(_SEEDED)
     )
-    repository.insert_with_secure_object_writes(rows, ())
+    repository.insert_with_secure_object_writes(rows, (), operation=operation)
     return [row.transaction_id for row in rows]
 
 
@@ -97,9 +97,9 @@ def test_a_superseded_id_resolves_to_the_row_that_replaced_it_without_reading_th
         _refuse_whole_ledger_reads(transactions, monkeypatch)
         heir = _edit_amount(ports, seeded[4], 4)
 
-        by_old_id, opened = resolve_lineage_transaction(seeded[4], transactions)
-        by_old_prefix, _ = resolve_lineage_transaction(seeded[4][:14], transactions)
-        by_new_prefix, _ = resolve_lineage_transaction(heir[:14], transactions)
+        by_old_id, opened = resolve_lineage_transaction(seeded[4], transactions, operation=authority_operation)
+        by_old_prefix, _ = resolve_lineage_transaction(seeded[4][:14], transactions, operation=authority_operation)
+        by_new_prefix, _ = resolve_lineage_transaction(heir[:14], transactions, operation=authority_operation)
 
     assert by_old_id == by_old_prefix == by_new_prefix == heir
     assert set(opened.transactions) == {heir}
@@ -116,13 +116,13 @@ def test_a_superseded_id_of_a_removed_row_and_an_unknown_id_name_nothing(
         bucket_id=BUCKET_ID, objects=secure_objects, transaction_repository=transactions, bucket_event_repository=events
     ) as ports:
         heir = _edit_amount(ports, seeded[7], 7)
-        current = transactions.load_by_ids((heir,)).transactions[heir]
-        transactions.remove_if_current_with_secure_object_writes(current, ())
+        current = transactions.load_by_ids((heir,), operation=authority_operation).transactions[heir]
+        transactions.remove_if_current_with_secure_object_writes(current, (), operation=authority_operation)
         _refuse_whole_ledger_reads(transactions, monkeypatch)
 
         for handle in (seeded[7], "0" * 64):
             with pytest.raises(TransactionIdPrefixError) as unknown:
-                resolve_lineage_transaction(handle, transactions)
+                resolve_lineage_transaction(handle, transactions, operation=authority_operation)
             assert unknown.value.translated_message == "application.ledger.errors.transaction_id_prefix_no_match"
 
 
@@ -142,13 +142,13 @@ def test_a_bucket_without_lineage_rows_has_them_read_from_its_rows_once(
             connection.execute(text("DELETE FROM ledger_transaction_lineage"))
 
         with pytest.raises(ProfileStoreNeedsUpgradeError):
-            resolve_lineage_transaction(seeded[2], transactions)
-        transactions.adopt_stored_layout()
-        first, _ = resolve_lineage_transaction(seeded[2], transactions)
+            resolve_lineage_transaction(seeded[2], transactions, operation=authority_operation)
+        transactions.adopt_stored_layout(operation=authority_operation)
+        first, _ = resolve_lineage_transaction(seeded[2], transactions, operation=authority_operation)
         _refuse_whole_ledger_reads(transactions, monkeypatch)
-        second, _ = resolve_lineage_transaction(seeded[2][:16], transactions)
+        second, _ = resolve_lineage_transaction(seeded[2][:16], transactions, operation=authority_operation)
         later_heir = _edit_amount(ports, seeded[9], 9)
-        third, _ = resolve_lineage_transaction(seeded[9], transactions)
+        third, _ = resolve_lineage_transaction(seeded[9], transactions, operation=authority_operation)
 
     assert first == second == heir
     assert third == later_heir

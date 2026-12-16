@@ -75,7 +75,7 @@ def _received(objects: SecureObjectRepository, number: str, issued_on: date) -> 
     return invoice.invoice_id
 
 
-def _payment(objects: SecureObjectRepository, key: str) -> str:
+def _payment(objects: SecureObjectRepository, key: str, *, operation: PinnedAuthorityOperation) -> str:
     """A business payment of 1.210,00 that states no base, cuota or tipo of its own."""
     with ledger_ports_for_test(bucket_id=_BUCKET, objects=objects) as ports:
         created = create_manual_transaction(
@@ -90,6 +90,7 @@ def _payment(objects: SecureObjectRepository, key: str) -> str:
                 idempotency_key=key,
             ),
             ports=ports,
+            operation=operation,
         )
     return created.ref.transaction_id
 
@@ -117,11 +118,13 @@ def test_linking_the_payment_to_its_received_invoice_stops_asking_it_for_base_cu
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation, issued_on: date
 ) -> None:
     invoice_id = _received(objects, "R-201", issued_on)
-    payment = _payment(objects, "r-201")
+    payment = _payment(objects, "r-201", operation=operation)
     before = _asked(objects, operation, payment)
 
     with ledger_ports_for_test(bucket_id=_BUCKET, objects=objects) as ports:
-        link_manual_transaction_invoice(bucket_id=_BUCKET, transaction_id=payment, invoice_id=invoice_id, ports=ports)
+        link_manual_transaction_invoice(
+            bucket_id=_BUCKET, transaction_id=payment, invoice_id=invoice_id, ports=ports, operation=operation
+        )
 
     after = _asked(objects, operation, payment)
     assert before >= _INVOICE_FIGURES, before

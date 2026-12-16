@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import String, delete, select, type_coerce
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ...adapters.persistence.profile.store_upgrade import ProfileStoreNeedsUpgradeError
 from ...adapters.persistence.profile.transactions import TransactionCatalogueRepository
@@ -197,15 +198,20 @@ def seeded_profile(tmp_path: Path, transactions: dict[str, Transaction]) -> Iter
     """Yield a real bucket holding the boundary rows with a complete date index."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         stored = TransactionCatalogueRepository(bucket_id=_BUCKET)
-        stored.save(TransactionCatalogue.from_transactions(transactions.values()))
+        stored.save(
+            TransactionCatalogue.from_transactions(transactions.values(), authority=pinned_operation_for_tests()),
+            operation=pinned_operation_for_tests(),
+        )
         # The profile worker adopts the stored layout at admission, before any read.
-        stored.adopt_stored_layout()
+        stored.adopt_stored_layout(operation=pinned_operation_for_tests())
         yield profile
 
 
 def _pages(operation: PinnedAuthorityOperation) -> tuple[LedgerTransactionListPageV1, ...]:
     ports = compose_ledger_read_ports(bucket_id=_BUCKET, operation=operation)
-    return tuple(query_ledger_transaction_list(query, bucket_id=_BUCKET, ports=ports) for query in _QUERIES)
+    return tuple(
+        query_ledger_transaction_list(query, bucket_id=_BUCKET, ports=ports, operation=operation) for query in _QUERIES
+    )
 
 
 def _pages_from(
@@ -213,10 +219,10 @@ def _pages_from(
 ) -> tuple[LedgerTransactionListPageV1, ...]:
     """Read ``first`` and every page after it, each from the position the page before named."""
     ports = compose_ledger_read_ports(bucket_id=_BUCKET, operation=operation)
-    pages = [query_ledger_transaction_list(first, bucket_id=_BUCKET, ports=ports)]
+    pages = [query_ledger_transaction_list(first, bucket_id=_BUCKET, ports=ports, operation=operation)]
     while pages[-1].next_after is not None:
         following = first.model_copy(update={"after": pages[-1].next_after})
-        pages.append(query_ledger_transaction_list(following, bucket_id=_BUCKET, ports=ports))
+        pages.append(query_ledger_transaction_list(following, bucket_id=_BUCKET, ports=ports, operation=operation))
     return tuple(pages)
 
 
@@ -299,7 +305,7 @@ def test_a_store_without_its_index_is_refused_until_adopted_and_then_serves_the_
     with pytest.raises(ProfileStoreNeedsUpgradeError):
         _pages(authority_operation)
     # The profile worker adopts the stored layout at admission; a read never does.
-    TransactionCatalogueRepository(bucket_id=_BUCKET).adopt_stored_layout()
+    TransactionCatalogueRepository(bucket_id=_BUCKET).adopt_stored_layout(operation=authority_operation)
 
     rebuilt_pages = _pages(authority_operation)
     assert _pages_from(authority_operation, _Q4_FIRST_PAGE) == written_chain

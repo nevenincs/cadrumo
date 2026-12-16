@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import text
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.catalogue_reads import (
     InvoiceCatalogueReadAdapter,
@@ -108,7 +109,10 @@ def test_iva_source_mesh_resolver_degrades_on_unreadable_storage(
     objects = runtime_profile.repository
     transaction_repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects)
     incoming = _transaction("sale-general")
-    transaction_repository.save(TransactionCatalogue.from_transactions((incoming,)))
+    transaction_repository.save(
+        TransactionCatalogue.from_transactions((incoming,), authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
+    )
     with runtime_profile.repository._engine.begin() as connection:
         connection.execute(
             text("UPDATE secure_objects SET payload = X'00' WHERE namespace = :namespace"),

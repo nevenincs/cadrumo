@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.inbound.financial.ledger_import import build_ledger_import_ports
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
@@ -41,6 +42,7 @@ def test_import_ledger_transactions_persists_rows_and_emits_import_events(
         actor="operator-A",
         source_command="aeat app ledger import",
         occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+        operation=pinned_operation_for_tests(),
     )
     duplicate_import = import_ledger_transactions(
         bucket_id=BUCKET_ID,
@@ -51,6 +53,7 @@ def test_import_ledger_transactions_persists_rows_and_emits_import_events(
         actor="operator-A",
         source_command="aeat app ledger import",
         occurred_at=datetime(2026, 5, 4, 9, 31, tzinfo=UTC),
+        operation=pinned_operation_for_tests(),
     )
 
     assert first_import.summary.imported == 2
@@ -61,7 +64,7 @@ def test_import_ledger_transactions_persists_rows_and_emits_import_events(
     assert duplicate_import.summary.imported == 0
     assert duplicate_import.summary.skipped == 1
     assert duplicate_import.bucket_event_ids == ()
-    persisted = transaction_repository.load()
+    persisted = transaction_repository.load(operation=pinned_operation_for_tests())
     assert tuple(sorted(persisted.transactions)) == tuple(
         sorted(ref.transaction_id for ref in first_import.summary.imported_refs),
     )
@@ -99,10 +102,11 @@ def test_import_keeps_genuine_intrabatch_twins_with_distinct_ids(
         bucket_event_repository=event_repository,
         actor="operator-A",
         occurred_at=datetime(2026, 6, 7, 9, 0, tzinfo=UTC),
+        operation=pinned_operation_for_tests(),
     )
     assert first.summary.imported == 2
     assert first.summary.skipped == 0
-    assert len(transaction_repository.load().transactions) == 2
+    assert len(transaction_repository.load(operation=pinned_operation_for_tests()).transactions) == 2
 
     second = import_ledger_transactions(
         bucket_id=BUCKET_ID,
@@ -112,10 +116,11 @@ def test_import_keeps_genuine_intrabatch_twins_with_distinct_ids(
         bucket_event_repository=event_repository,
         actor="operator-A",
         occurred_at=datetime(2026, 6, 7, 9, 5, tzinfo=UTC),
+        operation=pinned_operation_for_tests(),
     )
     assert second.summary.imported == 0
     assert second.summary.skipped == 2
-    assert len(transaction_repository.load().transactions) == 2
+    assert len(transaction_repository.load(operation=pinned_operation_for_tests()).transactions) == 2
 
 
 def test_import_skips_true_transaction_id_collision_within_batch(
@@ -136,7 +141,8 @@ def test_import_skips_true_transaction_id_collision_within_batch(
         bucket_event_repository=event_repository,
         actor="operator-A",
         occurred_at=datetime(2026, 6, 7, 9, 0, tzinfo=UTC),
+        operation=pinned_operation_for_tests(),
     )
     assert result.summary.imported == 1
     assert result.summary.skipped == 1
-    assert len(transaction_repository.load().transactions) == 1
+    assert len(transaction_repository.load(operation=pinned_operation_for_tests()).transactions) == 1

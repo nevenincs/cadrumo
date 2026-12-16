@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.models import Transaction
 from ...actividad_asset.history import ActivityAssetHistory
 from ...modelo.calculation_notes import BLOCKING_REASONS, GATE_REFUSED_REASONS
@@ -77,16 +78,23 @@ def _ordinary(category: str) -> Transaction:
     return machine_acquisition_transaction(category, provider_id=f"ordinary-{category}")
 
 
-def _both_returns(history: ActivityAssetHistory, row: Transaction) -> tuple[CalculationSourceResolution, ...]:
-    return (resolve_m100(history, rows=(row,)), resolve_m130(history, "2T", rows=(row,)))
+def _both_returns(
+    history: ActivityAssetHistory, row: Transaction, *, operation: PinnedAuthorityOperation
+) -> tuple[CalculationSourceResolution, ...]:
+    return (
+        resolve_m100(history, rows=(row,), operation=operation),
+        resolve_m130(history, "2T", rows=(row,), operation=operation),
+    )
 
 
 @pytest.mark.parametrize("make_row", [_without_base, _in_dollars, _ordinary], ids=["no_base", "dollars", "ordinary"])
 @pytest.mark.parametrize("category", ["mobiliario_amortizable", "hardware_amortizable"])
-def test_an_unregistered_amortization_row_is_reported_once_and_refuses_nothing(make_row, category: str) -> None:
+def test_an_unregistered_amortization_row_is_reported_once_and_refuses_nothing(
+    make_row, category: str, operation: PinnedAuthorityOperation
+) -> None:
     row = make_row(category)
 
-    for resolution in _both_returns(ActivityAssetHistory(), row):
+    for resolution in _both_returns(ActivityAssetHistory(), row, operation=operation):
         raised = reasons(resolution)
         assert raised.count("ledger_amortization_row_unregistered") == 1, raised
         assert "source_domain_not_ready" not in raised, raised
@@ -95,18 +103,22 @@ def test_an_unregistered_amortization_row_is_reported_once_and_refuses_nothing(m
 
 
 @pytest.mark.parametrize("make_row", [_without_base, _in_dollars], ids=["no_base", "dollars"])
-def test_a_row_the_register_owns_refuses_nothing_whatever_the_ledger_says(make_row) -> None:
+def test_a_row_the_register_owns_refuses_nothing_whatever_the_ledger_says(
+    make_row, operation: PinnedAuthorityOperation
+) -> None:
     row = make_row("mobiliario_amortizable")
     asset = register_asset("machine", transaction_id=row.transaction_id, basis=Decimal("1000.00"))
 
-    for resolution in _both_returns(ActivityAssetHistory(revisions=(asset,)), row):
+    for resolution in _both_returns(ActivityAssetHistory(revisions=(asset,)), row, operation=operation):
         assert set(reasons(resolution)) & BLOCKING_REASONS == set(), reasons(resolution)
 
 
-def test_an_ordinary_expense_with_no_base_is_still_the_ledgers_to_refuse() -> None:
+def test_an_ordinary_expense_with_no_base_is_still_the_ledgers_to_refuse(operation: PinnedAuthorityOperation) -> None:
     """What the register does not answer for keeps its refusal, so the fix removes nothing else."""
     row = machine_acquisition_transaction("asesoria_fiscal", provider_id="no-base-ordinary")
 
     assert "source_domain_not_ready" in reasons(
-        resolve_m130(ActivityAssetHistory(), "2T", rows=(row.model_copy(update={"taxable_base": None}),))
+        resolve_m130(
+            ActivityAssetHistory(), "2T", rows=(row.model_copy(update={"taxable_base": None}),), operation=operation
+        )
     )

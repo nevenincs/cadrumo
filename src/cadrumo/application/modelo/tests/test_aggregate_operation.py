@@ -38,6 +38,7 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction, Availabilit
 
 from ....core.operations import OperationFrontendProjection
 from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.foreign_assets.valuation import M720ValuationEvent
 from ...aggregation.counterpart import CounterpartObservation
@@ -183,7 +184,9 @@ class _TransactionRepository:
     def load_revision(self) -> str | None:
         return self.revisions.pop(0) if self.revisions else "b" * 64
 
-    def load_by_ids(self, transaction_ids: tuple[str, ...]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: tuple[str, ...], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         return self.catalogue
 
 
@@ -258,6 +261,7 @@ def _ports(
     transaction_repository: _TransactionRepository | None = None,
     percepciones: _PercepcionRepository | None = None,
     invoice_catalogue: InvoiceCatalogueReadPorts | None = None,
+    authority: GovernedFactSource,
 ) -> ModeloAggregateOperationPorts:
     return ModeloAggregateOperationPorts(
         profile_id=str(_PROFILE),
@@ -265,12 +269,14 @@ def _ports(
         retencion_observation_repository=_RetencionRepository(observations),
         percepcion_observation_repository=percepciones or _PercepcionRepository(),
         withholding_observation_service=window_service or _WindowService(observations=observations),
-        invoice_catalogue=invoice_catalogue or _no_invoices(),
+        invoice_catalogue=invoice_catalogue or _no_invoices(authority=authority),
     )
 
 
-def _no_invoices() -> InvoiceCatalogueReadPorts:
-    return invoice_catalogue_ports(build_invoice_catalogue(()), TransactionCatalogue.from_transactions(()))
+def _no_invoices(*, authority: GovernedFactSource) -> InvoiceCatalogueReadPorts:
+    return invoice_catalogue_ports(
+        build_invoice_catalogue(()), TransactionCatalogue.from_transactions((), authority=authority)
+    )
 
 
 def _executor_context(
@@ -465,7 +471,7 @@ def test_regular_aggregate_reads_profile_rows_and_publishes_no_evidence(
         retencion_observation_repository=retenciones,
         percepcion_observation_repository=_PercepcionRepository(),
         withholding_observation_service=window_service,
-        invoice_catalogue=_no_invoices(),
+        invoice_catalogue=_no_invoices(authority=authority_operation),
     )
     executor = ModeloAggregateExecutor(cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kw: ports)))
     request = _request()
@@ -522,7 +528,7 @@ def _run_annual_190(
     events = RecordingEvents()
     operands = _Operands()
     window_service = _WindowService()
-    ports = _ports(window_service=window_service, percepciones=percepciones)
+    ports = _ports(window_service=window_service, percepciones=percepciones, authority=authority_operation)
     executor = ModeloAggregateExecutor(cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kw: ports)))
     context = _executor_context(events, operands, authority_operation=authority_operation)
     monkeypatch.setattr(
@@ -609,7 +615,7 @@ def test_read_aggregate_retains_rows_and_generation_from_prepared_snapshot(
     events = RecordingEvents()
     operands = _Operands()
     service = _WindowService(generation=1, observations=(_snapshot_observation(),))
-    ports = _ports(window_service=service)
+    ports = _ports(window_service=service, authority=authority_operation)
     executor = ModeloAggregateExecutor(
         cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kwargs: ports))
     )
@@ -654,7 +660,7 @@ def test_ledger_capture_reports_updated_or_replay_without_releasing_rows(
     events = RecordingEvents()
     operands = _Operands()
     window_service = _WindowService(generation=2, observations=(_snapshot_observation(),))
-    ports = _ports(window_service=window_service)
+    ports = _ports(window_service=window_service, authority=authority_operation)
     executor = ModeloAggregateExecutor(
         cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kwargs: ports))
     )
@@ -722,7 +728,7 @@ def test_ledger_source_conflict_refuses_and_ambiguous_write_keeps_effect_unknown
 ) -> None:
     events = RecordingEvents()
     operands = _Operands()
-    ports = _ports()
+    ports = _ports(authority=authority_operation)
     executor = ModeloAggregateExecutor(
         cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kwargs: ports))
     )
@@ -780,7 +786,7 @@ def test_catalogue_revision_change_before_commit_refuses_without_producer_write(
     operands = _Operands()
     transaction_repository = _TransactionRepository()
     transaction_repository.revisions = ["f" * 64]
-    ports = _ports(transaction_repository=transaction_repository)
+    ports = _ports(transaction_repository=transaction_repository, authority=authority_operation)
     executor = ModeloAggregateExecutor(
         cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kwargs: ports))
     )
@@ -820,7 +826,7 @@ def test_canonically_invalid_public_ledger_operands_refuse_before_capture(
     operands = _Operands()
     repository = _TransactionRepository()
     repository.revisions = ["b" * 64]
-    ports = _ports(transaction_repository=repository)
+    ports = _ports(transaction_repository=repository, authority=authority_operation)
     executor = ModeloAggregateExecutor(
         cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kwargs: ports))
     )
@@ -858,7 +864,11 @@ def _row_17_report_and_calculation(
 ) -> tuple[ModeloAggregateProjection, RetencionesAggregation, CalculationSourceResolution]:
     """Run the aggregate report and the calculation's resolver over one APP-QA row 17 quarter."""
     invoices, movements = professional_fee_quarter(
-        _PERIOD.filing_year, tax_id=professional_nif, irpf_category="actividad_economica", bucket_id=str(_PROFILE)
+        _PERIOD.filing_year,
+        tax_id=professional_nif,
+        irpf_category="actividad_economica",
+        bucket_id=str(_PROFILE),
+        authority=authority_operation,
     )
     catalogue = invoice_catalogue_ports(invoices, movements)
     reported: list[PerModeloAggregationResult] = []
@@ -875,7 +885,7 @@ def _row_17_report_and_calculation(
         "cadrumo.application.modelo.aggregate_operation.require_active_bucket_id", lambda: str(_PROFILE)
     )
     monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: str(_PROFILE))
-    ports = _ports(invoice_catalogue=catalogue)
+    ports = _ports(invoice_catalogue=catalogue, authority=authority_operation)
     executor = ModeloAggregateExecutor(cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kw: ports)))
     operands = _Operands()
     context = _executor_context(RecordingEvents(), operands, authority_operation=authority_operation)
@@ -955,7 +965,7 @@ def test_a_provider_that_changes_between_preflight_and_selection_is_a_terminal_i
     monkeypatch: pytest.MonkeyPatch,
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    ports = _ports()
+    ports = _ports(authority=authority_operation)
     executor = ModeloAggregateExecutor(cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kw: ports)))
     monkeypatch.setattr(
         "cadrumo.application.modelo.aggregate_operation.require_active_bucket_id", lambda: str(_PROFILE)
@@ -1026,7 +1036,7 @@ def test_a_modelo_the_aggregate_does_not_serve_is_refused_as_such_under_a_read_o
     """The refusal writes nothing, so it asks for no commit and keeps its own reason."""
     events = RecordingEvents()
     operands = _Operands()
-    ports = _ports()
+    ports = _ports(authority=authority_operation)
     executor = ModeloAggregateExecutor(cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kw: ports)))
     context = _executor_context(events, operands, authority_operation=authority_operation)
     context = cast(OperationExecutorContext, SimpleNamespace(**{**vars(context), "cancellation": _ReadOnlyLease()}))

@@ -14,6 +14,7 @@ from decimal import Decimal
 from io import StringIO
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.export.tabular import ExportSerializationFormat
@@ -119,6 +120,7 @@ def _rows(secure_objects: SecureObjectRepository) -> dict[str, dict[str, str]]:
                 ),
                 ports=ports,
                 occurred_at=datetime.combine(day, datetime.min.time(), tzinfo=UTC),
+                operation=pinned_operation_for_tests(),
             ).transaction.transaction_id
 
         incoming, outgoing = TransactionDirection.INCOMING, TransactionDirection.OUTGOING

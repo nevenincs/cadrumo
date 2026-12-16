@@ -71,13 +71,15 @@ def _fee(*, accrual_date: date | None) -> ManualLedgerTransactionCommand:
 
 
 def test_an_accrual_date_is_added_updated_cleared_and_read_back_apart_from_the_other_dates(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     with ledger_ports_for_test(bucket_id=BUCKET_ID, objects=secure_objects) as ports:
-        created = create_manual_transaction(_fee(accrual_date=_ACCRUED), ports=ports)
+        created = create_manual_transaction(_fee(accrual_date=_ACCRUED), ports=ports, operation=authority_operation)
         transaction_id = created.transaction.transaction_id
 
-        stored = get_manual_transaction(bucket_id=BUCKET_ID, transaction_id=transaction_id, ports=ports).transaction
+        stored = get_manual_transaction(
+            bucket_id=BUCKET_ID, transaction_id=transaction_id, ports=ports, operation=authority_operation
+        ).transaction
         assert stored.accrual_date == _ACCRUED
         assert stored.operation_date is None
         assert stored.raw.booked_date == _BOOKED
@@ -90,8 +92,10 @@ def test_an_accrual_date_is_added_updated_cleared_and_read_back_apart_from_the_o
             source_command="ledger.update",
             ports=ports,
         )
-        corrected = get_manual_transaction(bucket_id=BUCKET_ID, transaction_id=transaction_id, ports=ports).transaction
-        payload = ledger_transaction_payload(corrected)
+        corrected = get_manual_transaction(
+            bucket_id=BUCKET_ID, transaction_id=transaction_id, ports=ports, operation=authority_operation
+        ).transaction
+        payload = ledger_transaction_payload(corrected, authority=authority_operation)
         assert payload.accrual_date == _CORRECTED.isoformat()
         assert payload.operation_date is None
 
@@ -103,7 +107,9 @@ def test_an_accrual_date_is_added_updated_cleared_and_read_back_apart_from_the_o
             source_command="ledger.update",
             ports=ports,
         )
-        moved = get_manual_transaction(bucket_id=BUCKET_ID, transaction_id=transaction_id, ports=ports).transaction
+        moved = get_manual_transaction(
+            bucket_id=BUCKET_ID, transaction_id=transaction_id, ports=ports, operation=authority_operation
+        ).transaction
         assert moved.operation_date == _BOOKED
         assert moved.accrual_date == _CORRECTED
 
@@ -115,23 +121,30 @@ def test_an_accrual_date_is_added_updated_cleared_and_read_back_apart_from_the_o
             source_command="ledger.update",
             ports=ports,
         )
-    reloaded = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects).load().get(transaction_id)
+    reloaded = (
+        TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
+        .load(operation=authority_operation)
+        .get(transaction_id)
+    )
     assert reloaded is not None
     assert reloaded.accrual_date is None
     assert reloaded.operation_date == _BOOKED
 
 
 def test_an_undated_row_keeps_no_accrual_date_and_the_export_carries_the_stated_one(
-    secure_objects: SecureObjectRepository, tmp_path: Path
+    secure_objects: SecureObjectRepository, tmp_path: Path, authority_operation: PinnedAuthorityOperation
 ) -> None:
     with ledger_ports_for_test(bucket_id=BUCKET_ID, objects=secure_objects) as ports:
-        silent = create_manual_transaction(_fee(accrual_date=None), ports=ports).transaction
+        silent = create_manual_transaction(
+            _fee(accrual_date=None), ports=ports, operation=authority_operation
+        ).transaction
         assert silent.accrual_date is None
-        assert ledger_transaction_payload(silent).accrual_date is None
+        assert ledger_transaction_payload(silent, authority=authority_operation).accrual_date is None
 
         stated = create_manual_transaction(
             _fee(accrual_date=_ACCRUED).model_copy(update={"description": "segundo honorario entregado en marzo"}),
             ports=ports,
+            operation=authority_operation,
         ).transaction
         output = tmp_path / "ledger.csv"
         export_ledger_transactions(

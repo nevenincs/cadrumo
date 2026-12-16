@@ -91,7 +91,8 @@ def _ordered(
     """Store ``rows`` in real encrypted storage and list them once per order through the canonical query."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="65853d4f-9e30-443f-9f91-b048ef4d292e") as profile:
         TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(
-            TransactionCatalogue.from_transactions([row.transaction for row in rows])
+            TransactionCatalogue.from_transactions([row.transaction for row in rows], authority=operation),
+            operation=operation,
         )
         ports = compose_ledger_action_ports(bucket_id=profile.bucket_id, operation=operation)
         return [
@@ -101,6 +102,7 @@ def _ordered(
                 ),
                 bucket_id=profile.bucket_id,
                 ports=ports,
+                operation=operation,
             ).results
             for sort_by, sort_order in orders
         ]
@@ -268,7 +270,9 @@ def test_project_ledger_list_renders_canonical_sort_from_real_encrypted_reposito
             )
             for label, amount in (("b", Decimal("200.00")), ("c", Decimal("300.00")), ("a", Decimal("100.00")))
         ]
-        repo.save(TransactionCatalogue.from_transactions(txns))
+        repo.save(
+            TransactionCatalogue.from_transactions(txns, authority=authority_operation), operation=authority_operation
+        )
 
         ports = compose_ledger_action_ports(bucket_id=profile.bucket_id, operation=authority_operation)
         canonical_page = query_ledger_transaction_list(
@@ -279,6 +283,7 @@ def test_project_ledger_list_renders_canonical_sort_from_real_encrypted_reposito
             ),
             bucket_id=profile.bucket_id,
             ports=ports,
+            operation=authority_operation,
         )
         projection = project_ledger_list(
             tuple(ledger_list_row(item.transaction, operation=authority_operation) for item in canonical_page.results),
@@ -319,7 +324,9 @@ def test_project_ledger_list_renders_imported_terminal_controls_inert(
                         created_at=datetime(2024, 1, 1, tzinfo=UTC),
                     ),
                 ],
+                authority=authority_operation,
             ),
+            operation=authority_operation,
         )
         ports = compose_ledger_action_ports(bucket_id=profile.bucket_id, operation=authority_operation)
         canonical_page = query_ledger_transaction_list(
@@ -330,6 +337,7 @@ def test_project_ledger_list_renders_imported_terminal_controls_inert(
             ),
             bucket_id=profile.bucket_id,
             ports=ports,
+            operation=authority_operation,
         )
         projection = project_ledger_list(
             tuple(ledger_list_row(item.transaction, operation=authority_operation) for item in canonical_page.results),

@@ -53,14 +53,14 @@ class Ledger:
     invoices: InvoiceCatalogueRepository
     attachments: AttachmentStore
 
-    def row(self, transaction_id: str) -> Transaction:
-        stored = self.transactions.load().get(transaction_id)
+    def row(self, transaction_id: str, *, operation: PinnedAuthorityOperation) -> Transaction:
+        stored = self.transactions.load(operation=operation).get(transaction_id)
         assert stored is not None
         return stored
 
-    def stored(self) -> tuple[dict[str, Transaction], frozenset[str]]:
+    def stored(self, *, operation: PinnedAuthorityOperation) -> tuple[dict[str, Transaction], frozenset[str]]:
         """Every stored row and event id: what a refused write must leave exactly as it was."""
-        return dict(self.transactions.load().transactions), frozenset(self.events.load().events)
+        return dict(self.transactions.load(operation=operation).transactions), frozenset(self.events.load().events)
 
 
 @contextmanager
@@ -95,6 +95,7 @@ def add_row(
     description: str,
     actor: str = PERSON,
     classification: BusinessClassification = BusinessClassification.NOT_YET_PROCESSED,
+    operation: PinnedAuthorityOperation,
 ) -> str:
     created = create_manual_transaction(
         ManualLedgerTransactionCommand(
@@ -107,6 +108,7 @@ def add_row(
             actor=actor,
         ),
         ports=ledger.ports,
+        operation=operation,
     )
     return created.ref.transaction_id
 
@@ -130,8 +132,8 @@ def classify_row(
     )
 
 
-def add_row_classified_by_a_rule(ledger: Ledger, *, description: str) -> str:
-    transaction_id = add_row(ledger, description=description)
+def add_row_classified_by_a_rule(ledger: Ledger, *, description: str, operation: PinnedAuthorityOperation) -> str:
+    transaction_id = add_row(ledger, description=description, operation=operation)
     classify_row(ledger, transaction_id, actor=PERSON, stamp="rule:synthetic")
     return transaction_id
 
@@ -152,13 +154,16 @@ def store_attachment(ledger: Ledger, marker: bytes) -> str:
     return attachment.attachment_id
 
 
-def attach_attachment(ledger: Ledger, transaction_id: str, attachment_id: str, *, actor: str) -> None:
+def attach_attachment(
+    ledger: Ledger, transaction_id: str, attachment_id: str, *, actor: str, operation: PinnedAuthorityOperation
+) -> None:
     attach_manual_transaction_evidence(
         bucket_id=BUCKET_ID,
         transaction_id=transaction_id,
         actor=actor,
         attachment_ids=(attachment_id,),
         ports=ledger.ports,
+        operation=operation,
     )
 
 

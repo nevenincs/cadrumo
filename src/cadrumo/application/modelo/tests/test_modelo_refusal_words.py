@@ -16,7 +16,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from pydantic import ValidationError
 from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.aggregation import BindingSourceKind
@@ -38,6 +37,7 @@ from ....domain.transactions.m210_income_classification import resolve_m210_paye
 from .. import casilla_help as casilla_help_module
 from .. import source_policy as source_policy_module
 from ..action_errors import ModeloApplicabilityFilterError
+from ..calculate_input_validation import ModeloCalculateDetailRowsError
 from ..calculation_report_verification import ExistingSigningKeypairCapability
 from ..casilla_help import CasillaHelpCatalogueError, _phrase
 from ..dt12_advisory import DT12_TRABAJO_REDUCCION_ROLE
@@ -119,12 +119,6 @@ def _assert_words(error: BaseException, key: str, *mentions: str) -> None:
         assert not words.startswith(("application.", "errors.")), (locale, words)
         for mention in mentions:
             assert mention in words, (locale, mention, words)
-
-
-def _registered_cause(raised: ValidationError) -> BaseException:
-    cause = next(error["ctx"]["error"] for error in raised.errors() if "ctx" in error).__cause__
-    assert isinstance(cause, BaseException)
-    return cause
 
 
 def _declaration(declaration_id: str, kind: CensoModeloEventKind) -> M036DeclarationResult:
@@ -294,10 +288,14 @@ def test_a_period_of_another_year_than_the_attestation_is_worded() -> None:
 
 
 def test_an_order_number_above_the_form_ceiling_is_worded() -> None:
-    with bundled_indexed_authority().operation(), pytest.raises(ValidationError) as raised:
-        PublicAnnualRecipientDetail.model_validate({"numero_orden": 10**9})
+    detail = PublicAnnualRecipientDetail.model_construct(numero_orden=10**9)
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(ModeloCalculateDetailRowsError) as raised,
+    ):
+        detail.validate_governed_facts(operation)
     _assert_words(
-        _registered_cause(raised.value),
+        raised.value,
         "application.modelo.errors.withholding_order_number_above_form_ceiling",
         str(10**9),
     )

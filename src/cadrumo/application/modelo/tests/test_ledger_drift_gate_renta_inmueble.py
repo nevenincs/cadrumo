@@ -139,9 +139,11 @@ def _profile(facts: dict[str, str]) -> ModeloWorkProfile:
     )
 
 
-def _ports(rows: tuple[Transaction, ...], withholding: RetencionSoportadaPorts) -> LedgerMembershipPorts:
+def _ports(
+    rows: tuple[Transaction, ...], withholding: RetencionSoportadaPorts, *, operation: PinnedAuthorityOperation
+) -> LedgerMembershipPorts:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(TransactionCatalogue.from_transactions(rows))
+    repository.save(TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation)
     return LedgerMembershipPorts(
         transaction_repository=repository,
         invoice_catalogue_read_ports=catalogue_read_ports(
@@ -189,7 +191,7 @@ def _observe(
         work_unit=work_unit,
         revision=published_snapshot("100", filing_year=_YEAR, period="0A").revision,
         profile=_profile(facts),
-        ports=_ports(rows, withholding),
+        ports=_ports(rows, withholding, operation=operation),
         operation=operation,
     )
 
@@ -237,7 +239,7 @@ def _draft(work_unit: WorkUnit, rows: frozenset[tuple[str, str]]) -> Calculation
     )
 
 
-def _calculated(work_unit: WorkUnit) -> CalculationRevision:
+def _calculated(work_unit: WorkUnit, *, operation: PinnedAuthorityOperation) -> CalculationRevision:
     """The draft as calculation left it: the property's row as the records gave it then."""
     empty = _draft(work_unit, frozenset())
     rows = _observe(
@@ -247,9 +249,9 @@ def _calculated(work_unit: WorkUnit) -> CalculationRevision:
     return _draft(work_unit, rows)
 
 
-def test_a_draft_whose_property_resolves_to_the_same_row_is_current() -> None:
+def test_a_draft_whose_property_resolves_to_the_same_row_is_current(operation: PinnedAuthorityOperation) -> None:
     work_unit = _work_unit()
-    draft = _calculated(work_unit)
+    draft = _calculated(work_unit, operation=operation)
     current = _observe(
         work_unit, draft, facts=_facts(), rows=_ledger(), withholding=RetencionSoportadaPorts(repository=_Withholding())
     )
@@ -261,9 +263,11 @@ def test_a_draft_whose_property_resolves_to_the_same_row_is_current() -> None:
     "moved",
     ["ledger", "lease", "withholding"],
 )
-def test_a_moved_property_lease_ledger_row_or_withholding_blocks_with_counts_only(moved: str) -> None:
+def test_a_moved_property_lease_ledger_row_or_withholding_blocks_with_counts_only(
+    moved: str, operation: PinnedAuthorityOperation
+) -> None:
     work_unit = _work_unit()
-    draft = _calculated(work_unit)
+    draft = _calculated(work_unit, operation=operation)
     facts = _facts(lease_end=date(_YEAR, 12, 31)) if moved == "lease" else _facts()
     rows = (
         _ledger(expense("seguro", concept="primas_seguro", amount=Decimal(200), booked=date(_YEAR, 5, 1)))
@@ -286,9 +290,9 @@ def test_a_moved_property_lease_ledger_row_or_withholding_blocks_with_counts_onl
     assert "inmueble" not in str(finding.message_facts)
 
 
-def test_a_property_that_no_longer_resolves_drops_its_row() -> None:
+def test_a_property_that_no_longer_resolves_drops_its_row(operation: PinnedAuthorityOperation) -> None:
     work_unit = _work_unit()
-    draft = _calculated(work_unit)
+    draft = _calculated(work_unit, operation=operation)
     current = _observe(
         work_unit, draft, facts={}, rows=_ledger(), withholding=RetencionSoportadaPorts(repository=_Withholding())
     )
@@ -298,9 +302,11 @@ def test_a_property_that_no_longer_resolves_drops_its_row() -> None:
     assert finding.message_facts["rows_current"] == 0
 
 
-def test_an_unreadable_withholding_store_refuses_a_draft_with_let_properties_and_passes_one_without() -> None:
+def test_an_unreadable_withholding_store_refuses_a_draft_with_let_properties_and_passes_one_without(
+    operation: PinnedAuthorityOperation,
+) -> None:
     work_unit = _work_unit()
-    draft = _calculated(work_unit)
+    draft = _calculated(work_unit, operation=operation)
     current = _observe(
         work_unit,
         draft,
@@ -344,7 +350,9 @@ def test_the_drift_refusal_opens_the_calculation_again_and_the_unavailable_one_h
     assert unavailable.verdict.action is None
 
 
-def test_a_context_whose_tipo_de_renta_code_is_not_the_declared_width_is_refused_at_the_boundary() -> None:
+def test_a_context_whose_tipo_de_renta_code_is_not_the_declared_width_is_refused_at_the_boundary(
+    operation: PinnedAuthorityOperation,
+) -> None:
     work_unit = _work_unit()
     draft = _draft(work_unit, frozenset())
 

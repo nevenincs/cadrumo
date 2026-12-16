@@ -198,7 +198,10 @@ def assert_attachment_effects(ctx: ExecutorOutcome) -> None:
     assert attachment_result.outcome == "updated"
     assert attachment_result.result is not None
     assert_ledger_attachment_operation_conformance_result(
-        ctx.attachment_case, attachment_result.result, operation_run_id=ctx.submitted.receipt.operation_id
+        ctx.attachment_case,
+        attachment_result.result,
+        operation_run_id=ctx.submitted.receipt.operation_id,
+        operation=ctx.operation,
     )
 
 
@@ -209,7 +212,10 @@ def assert_lifecycle_effects(ctx: ExecutorOutcome) -> None:
     assert lifecycle_result.outcome == "updated"
     assert lifecycle_result.result is not None
     assert_ledger_lifecycle_operation_conformance_result(
-        ctx.lifecycle_case, lifecycle_result.result, operation_run_id=ctx.submitted.receipt.operation_id
+        ctx.lifecycle_case,
+        lifecycle_result.result,
+        operation_run_id=ctx.submitted.receipt.operation_id,
+        operation=ctx.operation,
     )
 
 
@@ -221,7 +227,7 @@ def assert_rule_effects(ctx: ExecutorOutcome) -> None:
         else LedgerRuleAddProjection
     )
     assert_ledger_rule_operation_conformance_result(
-        ctx.rule_case, rule_result, operation_run_id=ctx.submitted.receipt.operation_id
+        ctx.rule_case, rule_result, operation_run_id=ctx.submitted.receipt.operation_id, operation=ctx.operation
     )
 
 
@@ -656,7 +662,7 @@ def assert_overview_pipeline_outcome(ctx: ExecutorOutcome) -> None:
     assert result.report.ledger.total_count == len(ctx.overview_catalogues_before[0].transactions)
     overview_bundle_after = build_verification_repository_bundle(str(ctx.profile_id), operation=ctx.operation)
     assert (
-        overview_bundle_after.transaction.load(),
+        overview_bundle_after.transaction.load(operation=ctx.operation),
         overview_bundle_after.work_unit.load(),
         overview_bundle_after.calculation.load(operation=ctx.operation),
         overview_bundle_after.filing.load(operation=published_authority_operation()),

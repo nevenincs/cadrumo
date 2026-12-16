@@ -169,7 +169,7 @@ def _invoice_row(*, declares_substrate: bool, cash: Decimal | None = None) -> Tr
     )
 
 
-def _aggregated(*, declares_substrate: bool, cash: Decimal | None = None):
+def _aggregated(*, declares_substrate: bool, cash: Decimal | None = None, authority: GovernedFactSource):
     """Drive one invoice through the production aggregation link of the chain.
 
     Deliberately runs the real classifier rather than hand-building an
@@ -178,7 +178,9 @@ def _aggregated(*, declares_substrate: bool, cash: Decimal | None = None):
     this module exists to cover.
     """
     return aggregate_renta_income_ledger(
-        TransactionCatalogue.from_transactions((_invoice_row(declares_substrate=declares_substrate, cash=cash),)),
+        TransactionCatalogue.from_transactions(
+            (_invoice_row(declares_substrate=declares_substrate, cash=cash),), authority=authority
+        ),
         bucket_id=_BUCKET,
         period=_PERIOD,
         modelo=M130_MODELO,
@@ -226,10 +228,12 @@ def test_the_retencion_expectation_is_the_statutory_rate_not_the_engine_route(
     ).quantize(Decimal("0.01")), "the retencion base is the base imponible, never the IVA-inclusive total"
 
 
-def test_the_declared_invoice_reaches_casilla_01_as_its_published_base() -> None:
+def test_the_declared_invoice_reaches_casilla_01_as_its_published_base(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Casilla 01 receives 1000: the ingresos integros, not the gross, not the cash."""
     revision = modelo_130_revision()
-    aggregation = _aggregated(declares_substrate=True)
+    aggregation = _aggregated(declares_substrate=True, authority=authority_operation)
 
     assert aggregation.issues == ()
     assert len(aggregation.observations) == 1
@@ -262,7 +266,7 @@ def test_the_declared_invoice_reaches_the_retenciones_casilla_at_the_statutory_f
     credit is asserted below.
     """
     revision = modelo_130_revision()
-    aggregation = _aggregated(declares_substrate=True)
+    aggregation = _aggregated(declares_substrate=True, authority=authority_operation)
 
     inferred = aggregation.observations[0].withheld_amount
     statutory = (
@@ -288,7 +292,7 @@ def test_the_declared_invoice_reaches_the_retenciones_casilla_at_the_statutory_f
     assert partition.inferred_total == statutory
 
 
-def test_the_declared_invoice_raises_no_ungrounded_advisory() -> None:
+def test_the_declared_invoice_raises_no_ungrounded_advisory(authority_operation: PinnedAuthorityOperation) -> None:
     """A fully declared invoice must not fire the advisory.
 
     The advisory only earns operator attention if every fire is a real
@@ -297,14 +301,16 @@ def test_the_declared_invoice_raises_no_ungrounded_advisory() -> None:
     operator to ignore the case below.
     """
     revision = modelo_130_revision()
-    aggregation = _aggregated(declares_substrate=True)
+    aggregation = _aggregated(declares_substrate=True, authority=authority_operation)
 
     screened = ungrounded_ledger_renta_income_observations(revision, aggregation.observations)
 
     assert screened.observations == ()
 
 
-def test_the_unrecorded_invoice_over_declares_casilla_01_and_loses_its_credit() -> None:
+def test_the_unrecorded_invoice_over_declares_casilla_01_and_loses_its_credit(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """One missing field moves casilla 01 up by 60 and destroys the 150 credit.
 
     This is the rated invoice's error direction, and it is the OPPOSITE of the
@@ -315,7 +321,7 @@ def test_the_unrecorded_invoice_over_declares_casilla_01_and_loses_its_credit() 
     directions nothing would otherwise watch.
     """
     revision = modelo_130_revision()
-    aggregation = _aggregated(declares_substrate=False)
+    aggregation = _aggregated(declares_substrate=False, authority=authority_operation)
 
     assert len(aggregation.observations) == 1
     observation = aggregation.observations[0]
@@ -334,7 +340,9 @@ def test_the_unrecorded_invoice_over_declares_casilla_01_and_loses_its_credit() 
     )
 
 
-def test_the_unrecorded_invoice_is_surfaced_rather_than_silently_folded() -> None:
+def test_the_unrecorded_invoice_is_surfaced_rather_than_silently_folded(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The cash-fallback contribution fires the advisory, naming the disturbed fact.
 
     The fallback is deliberately kept -- dropping the row would under-declare
@@ -343,7 +351,7 @@ def test_the_unrecorded_invoice_is_surfaced_rather_than_silently_folded() -> Non
     base-reading fact M130 declares: cash folded into ``ingresos_integros_sum``.
     """
     revision = modelo_130_revision()
-    aggregation = _aggregated(declares_substrate=False)
+    aggregation = _aggregated(declares_substrate=False, authority=authority_operation)
 
     screened = ungrounded_ledger_renta_income_observations(revision, aggregation.observations)
 
@@ -405,7 +413,9 @@ def test_a_sub_cap_withholding_is_inferred_at_its_own_rate_not_clamped_to_the_bo
     strictly below the ceiling, and returning the ceiling is wrong by 80 euros
     on a single invoice -- an over-claimed credit against the pago fraccionado.
     """
-    aggregation = _aggregated(declares_substrate=True, cash=_inicio_cash(authority=authority_operation))
+    aggregation = _aggregated(
+        declares_substrate=True, cash=_inicio_cash(authority=authority_operation), authority=authority_operation
+    )
 
     observation = aggregation.observations[0]
 
@@ -429,7 +439,9 @@ def test_the_sub_cap_invoice_reaches_the_retenciones_casilla_at_its_own_statutor
     so the credit excludes it and reports the excluded amount instead.
     """
     revision = modelo_130_revision()
-    aggregation = _aggregated(declares_substrate=True, cash=_inicio_cash(authority=authority_operation))
+    aggregation = _aggregated(
+        declares_substrate=True, cash=_inicio_cash(authority=authority_operation), authority=authority_operation
+    )
 
     resolved = resolve_ledger_renta_income_aggregation_binding_values(revision, aggregation.observations)
     statutory = (

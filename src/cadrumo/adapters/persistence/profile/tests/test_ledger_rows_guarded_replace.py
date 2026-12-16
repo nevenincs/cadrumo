@@ -60,7 +60,7 @@ def _seed(
     repository: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation
 ) -> tuple[Transaction, ...]:
     rows = tuple(_row(index, operation=operation) for index in range(_SEEDED))
-    repository.insert_with_secure_object_writes(rows, ())
+    repository.insert_with_secure_object_writes(rows, (), operation=operation)
     return rows
 
 
@@ -83,22 +83,27 @@ def test_a_unit_replaces_adds_and_removes_only_the_rows_it_names(
 ) -> None:
     transactions, _events = repositories(secure_objects)
     seeded = _seed(transactions, operation=authority_operation)
-    others = transactions.load_by_ids([row.transaction_id for row in seeded[3:]]).transactions
+    others = transactions.load_by_ids(
+        [row.transaction_id for row in seeded[3:]], operation=authority_operation
+    ).transactions
     added = _row(200, key="added", operation=authority_operation)
     _refuse_whole_ledger_reads(transactions, monkeypatch)
 
     transactions.replace_rows_if_current_with_secure_object_writes(
-        seeded[:3],
-        (_noted(seeded[0], "revisado"), seeded[1], added),
-        (),
+        seeded[:3], (_noted(seeded[0], "revisado"), seeded[1], added), (), operation=authority_operation
     )
 
-    named = transactions.load_by_ids([*(row.transaction_id for row in seeded[:3]), added.transaction_id]).transactions
+    named = transactions.load_by_ids(
+        [*(row.transaction_id for row in seeded[:3]), added.transaction_id], operation=authority_operation
+    ).transactions
     assert named[seeded[0].transaction_id].notes == "revisado"
     assert named[seeded[1].transaction_id] == seeded[1]
     assert seeded[2].transaction_id not in named
     assert named[added.transaction_id] == added
-    assert transactions.load_by_ids([row.transaction_id for row in seeded[3:]]).transactions == others
+    assert (
+        transactions.load_by_ids([row.transaction_id for row in seeded[3:]], operation=authority_operation).transactions
+        == others
+    )
     indexed = set(all_date_index_rows(transactions))
     assert indexed == {row.transaction_id for row in seeded if row is not seeded[2]} | {added.transaction_id}
     assert day_counted_rows(secure_objects, BUCKET_ID) == _SEEDED
@@ -110,14 +115,21 @@ def test_a_unit_is_refused_whole_when_any_row_it_opened_has_changed(
     transactions, _events = repositories(secure_objects)
     seeded = _seed(transactions, operation=authority_operation)
     # Another writer changes a row this unit only read.
-    transactions.replace_if_current_with_secure_object_writes(seeded[1], _noted(seeded[1], "otro"), ())
+    transactions.replace_if_current_with_secure_object_writes(
+        seeded[1], _noted(seeded[1], "otro"), (), operation=authority_operation
+    )
 
     with pytest.raises(LedgerPersistenceConflictError):
         transactions.replace_rows_if_current_with_secure_object_writes(
-            seeded[:2], (_noted(seeded[0], "revisado"), seeded[1]), ()
+            seeded[:2], (_noted(seeded[0], "revisado"), seeded[1]), (), operation=authority_operation
         )
 
-    assert transactions.load_by_ids((seeded[0].transaction_id,)).transactions[seeded[0].transaction_id] == seeded[0]
+    assert (
+        transactions.load_by_ids((seeded[0].transaction_id,), operation=authority_operation).transactions[
+            seeded[0].transaction_id
+        ]
+        == seeded[0]
+    )
 
 
 def test_a_unit_is_refused_when_a_row_it_adds_is_already_stored(
@@ -128,7 +140,12 @@ def test_a_unit_is_refused_when_a_row_it_adds_is_already_stored(
 
     with pytest.raises(LedgerPersistenceConflictError):
         transactions.replace_rows_if_current_with_secure_object_writes(
-            seeded[:1], (_noted(seeded[0], "revisado"), seeded[5]), ()
+            seeded[:1], (_noted(seeded[0], "revisado"), seeded[5]), (), operation=authority_operation
         )
 
-    assert transactions.load_by_ids((seeded[0].transaction_id,)).transactions[seeded[0].transaction_id] == seeded[0]
+    assert (
+        transactions.load_by_ids((seeded[0].transaction_id,), operation=authority_operation).transactions[
+            seeded[0].transaction_id
+        ]
+        == seeded[0]
+    )

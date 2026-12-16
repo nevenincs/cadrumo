@@ -27,6 +27,7 @@ from ....core.models import STRICT_FROZEN_CONFIG
 from ....tests.locale_catalogue import flatten_catalogue, shard_keys, shard_payload
 from ..definition import CopyRef, FlowDefinition, FlowPage, FlowSection
 from ..engine import answer, start_flow
+from ..validators import NO_FLOW_VALIDATOR_CHECKS
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -149,7 +150,7 @@ def test_engine_validation_failure_renders_localized() -> None:
     """
     definition = _single_required_text_flow()
     state = start_flow(definition, mode=FlowMode.CREATE)
-    state = answer(definition, state, "p1", "")
+    state = answer(definition, state, "p1", "", checks=NO_FLOW_VALIDATOR_CHECKS)
     verdicts = state.verdicts.get("p1")
     assert verdicts is not None and verdicts, "blank answer on a required page must record a failing verdict"
     key = verdicts[0].message_key

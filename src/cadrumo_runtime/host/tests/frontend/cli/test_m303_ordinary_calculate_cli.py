@@ -9,6 +9,7 @@ from contextlib import AbstractContextManager
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import Protocol
 from uuid import UUID
 
 import pytest
@@ -75,7 +76,9 @@ _ATTESTABLE_EXERCISE = max(
     if revision.valid_to is not None and date(revision.valid_from.year + 1, 1, 1) <= datetime.now(UTC).date()
 )
 
-type _Seed = Callable[[str], str | None]
+
+class _Seed(Protocol):
+    def __call__(self, bucket_id: str, /, *, operation: PinnedAuthorityOperation) -> str | None: ...
 
 
 def _ordinary_m303_profile_facts(activity_year: int) -> dict[str, str]:
@@ -94,7 +97,7 @@ _OPERATIONS = frozenset(
 )
 
 
-def _no_sources(_bucket_id: str) -> None:
+def _no_sources(_bucket_id: str, /, *, operation: PinnedAuthorityOperation) -> None:
     return None
 
 
@@ -125,7 +128,7 @@ def _operator_session(
                 authority=authority_operation,
             )
         assert ready.setup_state is ProfileSetupState.COMPLETE
-        return seed(str(profile_id))
+        return seed(str(profile_id), operation=authority_operation)
 
     return native_api_cli_session(
         tmp_path,
@@ -135,7 +138,9 @@ def _operator_session(
     )
 
 
-def _seed_ledger_and_wallet(bucket_id: str, *, purchase_deduction_fact_kind: str = "domestic_current") -> str:
+def _seed_ledger_and_wallet(
+    bucket_id: str, /, *, purchase_deduction_fact_kind: str = "domestic_current", operation: PinnedAuthorityOperation
+) -> str:
     """Persist the minimum linked IVA evidence and the canonical zero wallet decision.
 
     ``purchase_deduction_fact_kind`` exists so one case can declare a deduction
@@ -195,7 +200,7 @@ def _seed_ledger_and_wallet(bucket_id: str, *, purchase_deduction_fact_kind: str
 
     with open_test_profile_session(bucket_id):
         TransactionCatalogueRepository(bucket_id=bucket_id).save(
-            TransactionCatalogue.from_transactions((sale, purchase)),
+            TransactionCatalogue.from_transactions((sale, purchase), authority=operation), operation=operation
         )
         InvoiceCatalogueRepository(bucket_id=bucket_id).save(invoice_catalogue)
         with bundled_indexed_authority().operation() as operation:
@@ -284,8 +289,10 @@ def test_work_calculate_refuses_a_purchase_whose_declared_deduction_is_inadmissi
     calculated cuota is reached.
     """
 
-    def seed(bucket_id: str) -> str:
-        return _seed_ledger_and_wallet(bucket_id, purchase_deduction_fact_kind="domestic_investment")
+    def seed(bucket_id: str, /, *, operation: PinnedAuthorityOperation) -> str:
+        return _seed_ledger_and_wallet(
+            bucket_id, purchase_deduction_fact_kind="domestic_investment", operation=operation
+        )
 
     with _operator_session(tmp_path, authority_operation, seed, invoke_cli=run_cadrumo_cli) as session:
         purchase_id = session.prepared

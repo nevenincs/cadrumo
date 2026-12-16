@@ -275,7 +275,11 @@ def _issued_invoice(
 
 
 def _persist_ledger(
-    secure_objects: SecureObjectRepository, *, older: tuple[Invoice, ...] = (), authority: GovernedFactSource
+    secure_objects: SecureObjectRepository,
+    *,
+    older: tuple[Invoice, ...] = (),
+    authority: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The capped quarter's two invoiced receipts, and an earlier year's receipt paid in full."""
     receipts = [_receipt(number, value_date=date(_WITHHELD_YEAR, 2, 10), cash=cash) for number, _, _, cash in _INVOICES]
@@ -286,14 +290,14 @@ def _persist_ledger(
         taxable_base=_UNWITHHELD_BASE,
         iva=_UNWITHHELD_IVA,
     )
-    catalogue = TransactionCatalogue.from_transactions((*receipts, unwithheld))
+    catalogue = TransactionCatalogue.from_transactions((*receipts, unwithheld), authority=operation)
     invoices = tuple(
         _issued_invoice(number, base=base, retencion=retencion, linked=receipt.transaction_id, authority=authority)
         for (number, base, retencion, _), receipt in zip(_INVOICES, receipts, strict=True)
     )
     for invoice, receipt in zip(invoices, receipts, strict=True):
         catalogue = link_invoice(catalogue, receipt.transaction_id, invoice.invoice_id)
-    TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(catalogue)
+    TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(catalogue, operation=operation)
     InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(
         build_invoice_catalogue((*invoices, *older)),
     )
@@ -400,10 +404,10 @@ def _verify(revision: CalculationRevision, operation: PinnedAuthorityOperation) 
 
 
 def test_stated_retenciones_reach_casilla_06_at_filing_grade(
-    secure_objects: SecureObjectRepository, operation: GovernedFactSource
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     _seed_taxpayer_profile()
-    _persist_ledger(secure_objects, authority=operation)
+    _persist_ledger(secure_objects, authority=operation, operation=operation)
 
     with bundled_indexed_authority().operation() as operation:
         work_unit = _work_unit(secure_objects, _WITHHELD_YEAR, operation)
@@ -435,7 +439,7 @@ def test_stated_retenciones_reach_casilla_06_at_filing_grade(
 
 
 def test_an_invoice_older_than_the_filing_years_stays_readable_and_moves_no_box(
-    secure_objects: SecureObjectRepository, operation: GovernedFactSource
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     _seed_taxpayer_profile()
     with bundled_indexed_authority().operation() as operation:
@@ -448,7 +452,7 @@ def test_an_invoice_older_than_the_filing_years_stays_readable_and_moves_no_box(
             issued_at=date(floor - 1, 2, 10),
             authority=operation,
         )
-        _persist_ledger(secure_objects, older=(older,), authority=operation)
+        _persist_ledger(secure_objects, older=(older,), authority=operation, operation=operation)
         work_unit = _work_unit(secure_objects, _WITHHELD_YEAR, operation)
         revision = _calculate(work_unit, operation)
 
@@ -460,10 +464,10 @@ def test_an_invoice_older_than_the_filing_years_stays_readable_and_moves_no_box(
 
 
 def test_receipts_without_a_retencion_state_casilla_06_zero_and_pass_the_gate(
-    secure_objects: SecureObjectRepository, operation: GovernedFactSource
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     _seed_taxpayer_profile()
-    _persist_ledger(secure_objects, authority=operation)
+    _persist_ledger(secure_objects, authority=operation, operation=operation)
 
     with bundled_indexed_authority().operation() as operation:
         work_unit = _work_unit(secure_objects, _ZERO_YEAR, operation)
@@ -528,10 +532,10 @@ def _store_as_filed_before_stamps(
 
 
 def test_a_revision_filed_before_screen_stamps_with_a_casilla_06_figure_still_exports(
-    secure_objects: SecureObjectRepository, operation: GovernedFactSource
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     _seed_taxpayer_profile()
-    _persist_ledger(secure_objects, authority=operation)
+    _persist_ledger(secure_objects, authority=operation, operation=operation)
 
     with bundled_indexed_authority().operation() as operation:
         work_unit = _work_unit(secure_objects, _WITHHELD_YEAR, operation)
@@ -619,7 +623,9 @@ def _book_invoice(
     )
 
 
-def _persist_invoice_book_quarter(secure_objects: SecureObjectRepository, *, authority: GovernedFactSource) -> None:
+def _persist_invoice_book_quarter(
+    secure_objects: SecureObjectRepository, *, authority: GovernedFactSource, operation: PinnedAuthorityOperation
+) -> None:
     spanish = (
         ("2026-001", date(_WITHHELD_YEAR, 1, 15)),
         ("2026-003", date(_WITHHELD_YEAR, 2, 14)),
@@ -668,11 +674,12 @@ def _persist_invoice_book_quarter(secure_objects: SecureObjectRepository, *, aut
                 category=SpendingCategory.from_registry("material_oficina"),
                 taxable_base=_BOOK_EXPENSE,
             ),
-        )
+        ),
+        authority=operation,
     )
     for movement, invoice in zip((*cobros, kunde), invoices, strict=True):
         catalogue = link_invoice(catalogue, movement.transaction_id, invoice.invoice_id)
-    TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(catalogue)
+    TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(catalogue, operation=operation)
     InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(build_invoice_catalogue(invoices))
 
 
@@ -682,7 +689,7 @@ def test_an_invoice_book_quarter_credits_its_retenciones_and_pays_the_remainder(
     _seed_taxpayer_profile(estimation_regime="directa_normal")
 
     with bundled_indexed_authority().operation() as operation:
-        _persist_invoice_book_quarter(secure_objects, authority=operation)
+        _persist_invoice_book_quarter(secure_objects, authority=operation, operation=operation)
         revision = _calculate(_work_unit(secure_objects, _WITHHELD_YEAR, operation), operation)
 
         assert {

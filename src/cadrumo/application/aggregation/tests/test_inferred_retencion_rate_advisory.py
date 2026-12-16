@@ -48,7 +48,7 @@ from cadrumo.domain.iva.schema import IvaCategory
 from ....core.aggregation import LedgerWithholdingDerivation
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -119,7 +119,7 @@ def _income_row(
     )
 
 
-def _observations(*rows: Transaction) -> tuple[RentaIncomeObservation, ...]:
+def _observations(*rows: Transaction, authority: GovernedFactSource) -> tuple[RentaIncomeObservation, ...]:
     """Run rows through the REAL aggregation, so the figures are production's.
 
     Constructing observations by hand would let the test assert against amounts
@@ -127,7 +127,7 @@ def _observations(*rows: Transaction) -> tuple[RentaIncomeObservation, ...]:
     runs. These come out of ``aggregate_renta_income_ledger``.
     """
     aggregation = aggregate_renta_income_ledger(
-        TransactionCatalogue.from_transactions(rows),
+        TransactionCatalogue.from_transactions(rows, authority=authority),
         bucket_id="test",
         period=Period.from_year_and_code(_YEAR, "1T"),
         modelo=M130_MODELO,
@@ -192,7 +192,7 @@ def test_a_genuine_sectoral_rate_never_raises_the_unmatched_advisory(
     assert _GROSS - Decimal(cash) == withheld
     assert apartado
 
-    observations = _observations(_income_row(provider_id, cash=cash))
+    observations = _observations(_income_row(provider_id, cash=cash), authority=operation)
 
     assert len(observations) == 1
     assert observations[0].withheld_amount == withheld
@@ -217,7 +217,7 @@ def test_a_shortfall_coinciding_with_a_sectoral_rate_raises_the_soft_advisory(
     Keyed on the reason, not the prose: the operator is an autonomous automation that
     routes on fields, so the two advisories must be separable structurally.
     """
-    observations = _observations(_income_row("swift-fee-coincides-with-1pct", cash="2400.00"))
+    observations = _observations(_income_row("swift-fee-coincides-with-1pct", cash="2400.00"), authority=operation)
 
     assert observations[0].withheld_amount == Decimal("20.00")
 
@@ -253,7 +253,7 @@ def test_a_percentage_quoted_discount_still_speaks_through_the_sectoral_reason(
     assert quoted_on == "base"
     assert _GROSS - Decimal(cash) == shortfall
 
-    observations = _observations(_income_row(provider_id, cash=cash))
+    observations = _observations(_income_row(provider_id, cash=cash), authority=operation)
 
     assert observations[0].withheld_amount == shortfall
 
@@ -272,7 +272,7 @@ def test_a_discount_quoted_on_the_invoice_total_raises_the_strong_advisory(opera
     because the two differ only by the 1,21 IVA factor, and a reader who saw
     only one would draw the wrong conclusion about which discounts are audible.
     """
-    observations = _observations(_income_row("pronto-pago-2pct-of-gross", cash="2371.60"))
+    observations = _observations(_income_row("pronto-pago-2pct-of-gross", cash="2371.60"), authority=operation)
 
     assert observations[0].withheld_amount == Decimal("48.40")
 
@@ -292,8 +292,8 @@ def test_a_professional_rate_match_stays_silent_while_a_sectoral_one_speaks(
     accident and cannot reach 15 %. If a later edit collapsed the two branches,
     one side of this assertion fails whichever way it collapsed.
     """
-    professional = _observations(_income_row("prof-15pct", cash="2120.00"))
-    sectoral = _observations(_income_row("sect-1pct", cash="2400.00"))
+    professional = _observations(_income_row("prof-15pct", cash="2120.00"), authority=operation)
+    sectoral = _observations(_income_row("sect-1pct", cash="2400.00"), authority=operation)
 
     assert inferred_actividad_retencion_rate_advisory_observations(professional, authority=operation) == ()
     assert len(inferred_actividad_retencion_rate_advisory_observations(sectoral, authority=operation)) == 1
@@ -306,7 +306,7 @@ def test_the_sectoral_advisory_fires_even_when_no_profile_is_available(operation
     profile hint into a filter. With no bucket the hint is unavailable, and the
     advisory must still fire, saying only that it could not be checked.
     """
-    observations = _observations(_income_row("sect-no-profile", cash="2400.00"))
+    observations = _observations(_income_row("sect-no-profile", cash="2400.00"), authority=operation)
 
     diagnostics = inferred_actividad_retencion_rate_advisory_observations(
         observations, bucket_id=None, authority=operation
@@ -319,7 +319,7 @@ def test_the_sectoral_advisory_fires_even_when_no_profile_is_available(operation
 
 def test_a_genuine_fifteen_percent_retencion_raises_no_advisory(operation: PinnedAuthorityOperation) -> None:
     """2.420,00 invoiced, 2.120,00 banked: the 300,00 gap IS 15 % of the base."""
-    observations = _observations(_income_row("genuine-15", cash="2120.00"))
+    observations = _observations(_income_row("genuine-15", cash="2120.00"), authority=operation)
 
     assert len(observations) == 1
     assert observations[0].withheld_amount == _BASE * Decimal("0.15")
@@ -335,7 +335,7 @@ def test_a_genuine_seven_percent_inicio_retencion_raises_no_advisory(operation: 
     figure must pass — screening only the general rate would false-fire on every
     filer in their first three years of activity.
     """
-    observations = _observations(_income_row("genuine-07", cash="2280.00"))
+    observations = _observations(_income_row("genuine-07", cash="2280.00"), authority=operation)
 
     assert len(observations) == 1
     assert observations[0].withheld_amount == _BASE * Decimal("0.07")
@@ -362,7 +362,7 @@ def test_a_non_rate_shortfall_raises_exactly_one_advisory(
     """
     assert _GROSS - Decimal(cash) == shortfall
 
-    observations = _observations(_income_row(provider_id, cash=cash))
+    observations = _observations(_income_row(provider_id, cash=cash), authority=operation)
 
     assert len(observations) == 1
     assert observations[0].withheld_amount == shortfall
@@ -386,6 +386,7 @@ def test_a_cuota_less_exempt_row_is_screened_on_the_same_rate_basis(operation: P
     """
     observations = _observations(
         _income_row("exempt-swift-fee", cash="1981.50", iva_amount=None, iva_category=IvaCategory("domestic_exempt")),
+        authority=operation,
     )
 
     assert len(observations) == 1
@@ -417,6 +418,7 @@ def test_the_advisory_splits_one_mixed_aggregation_three_ways(operation: PinnedA
         _income_row("mixed-rounding-short-pay", cash="2419.50"),
         _income_row("mixed-pronto-pago-discount", cash="2371.60"),
         _income_row("mixed-disputed-line", cash="2170.00"),
+        authority=operation,
     )
 
     assert len(observations) == 7

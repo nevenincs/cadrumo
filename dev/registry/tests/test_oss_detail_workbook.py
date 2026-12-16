@@ -10,6 +10,7 @@ from openpyxl import load_workbook
 from cadrumo.adapters.outbound.workbook.calc_sheets_xlsx import materialize_export_plan
 from cadrumo.application.storage.calc_sheets.layout import plan_layout
 from cadrumo.application.storage.calc_sheets.records import TabName
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.schema_form_layouts import FormGridBlock
 
 from ..workbook_demo_oss import build_oss_detail_plan
@@ -121,8 +122,10 @@ def _assert_form_sections_and_guide(plan, workbook):
 
 
 @pytest.mark.parametrize("scheme", ["exterior", "union", "importacion"])
-def test_oss_detail_owners_remain_distinct_and_missing_settlement_is_disclosed(scheme):
-    source, plan = build_oss_detail_plan(scheme=scheme)
+def test_oss_detail_owners_remain_distinct_and_missing_settlement_is_disclosed(
+    scheme, governed_fact_scope: ValidatedRegistryAuthority
+):
+    source, plan = build_oss_detail_plan(scheme=scheme, authority=governed_fact_scope)
     layout = plan_layout(source.revision)
     values = {cell.address: cell.value for cell in plan.value_cells}
     _assert_grid_owners(source, plan, layout, values, scheme)

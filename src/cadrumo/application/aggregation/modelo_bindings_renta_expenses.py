@@ -24,6 +24,7 @@ from ...domain.calculations.registry.actividad_asset_disposal_bindings import (
     resolve_activity_asset_disposal_element_type_values,
     resolve_activity_asset_disposal_row_values,
 )
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
 from ...domain.calculations.registry.errors import RegistryError
 from ...domain.calculations.registry.form_codes import form_for_role
@@ -302,7 +303,7 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
         asset_history: ActivityAssetHistory,
         amortization_boxes: frozenset[CasillaId],
         inventory_claims: tuple[InventoryPurchaseClaim, ...],
-        authority: GovernedFactSource,
+        authority: PinnedAuthorityOperation,
     ) -> LedgerExpenseRegisterClassification:
         labelled = amortization_labelled_expense_categories(
             effective_date=date(aggregation.period.filing_year, 12, 31),
@@ -382,7 +383,7 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
                 rows_present=bool(split.ledger_observations),
                 period=aggregation.period,
                 invoices=self._ports.invoice_reader.load(),
-                transactions=self._ports.transaction_reader.load(),
+                transactions=self._ports.transaction_reader.load(operation=context.operation),
                 filings=self._imputation_filings(context) if self._imputation_filings is not None else None,
             )
             + _unplaced_row_diagnostics(
@@ -416,6 +417,7 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
                 tax_year=aggregation.period.filing_year,
                 source_kind="ledger_renta_gastos_estimacion_directa_aggregation",
                 resolver_id=self.resolver_id,
+                operation=context.operation,
             )
             + may_be_durable
             + _m100_unrouted_diagnostics(context, unrouted, resolver_id=self.resolver_id)
@@ -982,7 +984,7 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
         excluded_transaction_ids: frozenset[str],
         tax_year: int,
         *,
-        authority: GovernedFactSource,
+        authority: PinnedAuthorityOperation,
     ) -> tuple[CalculationSourceDiagnostic, ...]:
         return possibly_durable_expense_findings(
             (
@@ -1052,7 +1054,7 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
                 rows_present=bool(split.ledger_observations),
                 period=period,
                 invoices=invoices,
-                transactions=self._transaction_repository.load(),
+                transactions=self._transaction_repository.load(operation=context.operation),
                 filings=self._imputation_filings(context) if self._imputation_filings is not None else None,
             )
             + _unplaced_row_diagnostics(
@@ -1081,6 +1083,7 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
                 tax_year=period.filing_year,
                 source_kind="ledger_renta_gastos_pago_fraccionado_aggregation",
                 resolver_id=self.resolver_id,
+                operation=context.operation,
             )
             + may_be_durable
             + _m130_unrouted_diagnostics(context, unrouted, resolver_id=self.resolver_id)

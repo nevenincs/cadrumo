@@ -145,6 +145,7 @@ def _default_observation_cash_accounting_treatment(data: Mapping[str, object]) -
     """Return the ordinary cash-accounting token in force on the observation's date."""
     return default_iva_cash_accounting_treatment(
         _observation_date(data, "the default cash-accounting treatment"),
+        authority=require_governed_fact_authority(None, subject="default IVA cash-accounting treatment"),
     )
 
 

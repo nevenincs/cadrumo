@@ -11,6 +11,7 @@ from datetime import date
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.transactions.date_partition import OutOfWindowTransactionIndexEntry
 from ....domain.transactions.dates import transaction_eligible_date_span, transaction_filing_date
 from ....domain.transactions.errors import TransactionValidationError
@@ -59,9 +60,9 @@ class IndexedTransactionDates:
     eligible_to: date
 
     @classmethod
-    def for_transaction(cls, transaction: Transaction) -> IndexedTransactionDates:
+    def for_transaction(cls, transaction: Transaction, *, authority: GovernedFactSource) -> IndexedTransactionDates:
         """Project one transaction's routing dates through the domain date owners."""
-        eligible_from, eligible_to = transaction_eligible_date_span(transaction)
+        eligible_from, eligible_to = transaction_eligible_date_span(transaction, authority=authority)
         return cls(
             filing_date=transaction_filing_date(transaction),
             eligible_from=eligible_from,

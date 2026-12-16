@@ -257,7 +257,7 @@ def _transaction(
     )
 
 
-def test_direct_aggregation_cannot_bypass_investment_reciprocity_authority() -> None:
+def test_direct_aggregation_cannot_bypass_investment_reciprocity_authority(operation: PinnedAuthorityOperation) -> None:
     transaction = _transaction("direct-investment").model_copy(
         update={
             "deduction_fact_kind": IvaDeductionFactKind.from_registry("domestic_investment"),
@@ -265,7 +265,7 @@ def test_direct_aggregation_cannot_bypass_investment_reciprocity_authority() -> 
             "prorrata_sector_id": "sector-a",
         }
     )
-    catalogue = TransactionCatalogue.from_transactions((transaction,))
+    catalogue = TransactionCatalogue.from_transactions((transaction,), authority=operation)
 
     with (
         bundled_indexed_authority().operation() as _authority_operation_for_test,
@@ -306,7 +306,7 @@ def test_direct_aggregation_accepts_exact_reciprocal_investment_authority() -> N
 
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         result = iva_ledger_aggregate_iva_ledger_observations_with_authority(
-            TransactionCatalogue.from_transactions((transaction,)),
+            TransactionCatalogue.from_transactions((transaction,), authority=_authority_operation_for_test),
             period=_Q2_2026,
             ledger_profile_id="test-profile",
             investment_asset_register=register,
@@ -317,7 +317,7 @@ def test_direct_aggregation_accepts_exact_reciprocal_investment_authority() -> N
     assert result.observations[0].investment_asset_id == "asset-direct"
 
 
-def test_art_104_tres_tagged_transaction_is_recorded_as_excluded_ledger_id() -> None:
+def test_art_104_tres_tagged_transaction_is_recorded_as_excluded_ledger_id(operation: PinnedAuthorityOperation) -> None:
     """An operator-tagged art. 104.Tres judgment operation is recorded for prorrata exclusion.
 
     The tagged sale still projects its IVA cuota observation (it is a real
@@ -332,7 +332,7 @@ def test_art_104_tres_tagged_transaction_is_recorded_as_excluded_ledger_id() -> 
     )
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((untagged, tagged)),
+        TransactionCatalogue.from_transactions((untagged, tagged), authority=operation),
         period=_Q2_2026,
     )
 
@@ -340,11 +340,13 @@ def test_art_104_tres_tagged_transaction_is_recorded_as_excluded_ledger_id() -> 
     assert result.art_104_tres_excluded_ledger_ids == (tagged.transaction_id,)
 
 
-def test_outgoing_business_transaction_projects_to_soportado_iva_observation() -> None:
+def test_outgoing_business_transaction_projects_to_soportado_iva_observation(
+    operation: PinnedAuthorityOperation,
+) -> None:
     transaction = _transaction("row-expense")
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((transaction,)),
+        TransactionCatalogue.from_transactions((transaction,), authority=operation),
         period=_Q2_2026,
     )
 
@@ -360,7 +362,7 @@ def test_outgoing_business_transaction_projects_to_soportado_iva_observation() -
     assert observation.iva_amount == transaction.iva_amount
 
 
-def test_archived_and_stashed_transactions_do_not_feed_iva_projection() -> None:
+def test_archived_and_stashed_transactions_do_not_feed_iva_projection(operation: PinnedAuthorityOperation) -> None:
     active = _transaction("row-active")
     archived = _transaction(
         "row-archived",
@@ -376,7 +378,7 @@ def test_archived_and_stashed_transactions_do_not_feed_iva_projection() -> None:
     )
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((active, archived, stashed)),
+        TransactionCatalogue.from_transactions((active, archived, stashed), authority=operation),
         period=_Q2_2026,
     )
 
@@ -386,7 +388,9 @@ def test_archived_and_stashed_transactions_do_not_feed_iva_projection() -> None:
     assert result.observations[0].iva_amount == active.iva_amount
 
 
-def test_reviewed_excluded_transaction_omitted_from_iva_projection_without_issue() -> None:
+def test_reviewed_excluded_transaction_omitted_from_iva_projection_without_issue(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A reviewed-excluded row is silently omitted: no observation and no gate issue.
 
     The operator reviewed the row and deliberately excluded it from filing (a
@@ -403,7 +407,7 @@ def test_reviewed_excluded_transaction_omitted_from_iva_projection_without_issue
     )
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((active, excluded)),
+        TransactionCatalogue.from_transactions((active, excluded), authority=operation),
         period=_Q2_2026,
     )
 
@@ -411,7 +415,9 @@ def test_reviewed_excluded_transaction_omitted_from_iva_projection_without_issue
     assert [observation.ledger_id for observation in result.observations] == [active.transaction_id]
 
 
-def test_incoming_business_transaction_projects_to_repercutido_iva_observation() -> None:
+def test_incoming_business_transaction_projects_to_repercutido_iva_observation(
+    operation: PinnedAuthorityOperation,
+) -> None:
     transaction = _transaction(
         "row-income",
         amount=Decimal("110.00"),
@@ -422,7 +428,7 @@ def test_incoming_business_transaction_projects_to_repercutido_iva_observation()
     )
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((transaction,)),
+        TransactionCatalogue.from_transactions((transaction,), authority=operation),
         period=_Q2_2026,
     )
 
@@ -434,7 +440,9 @@ def test_incoming_business_transaction_projects_to_repercutido_iva_observation()
     assert observation.iva_amount == Decimal("10.00")
 
 
-def test_mixed_business_transaction_applies_business_percentage_to_iva_and_keeps_the_full_base() -> None:
+def test_mixed_business_transaction_applies_business_percentage_to_iva_and_keeps_the_full_base(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The business share reduces the cuota; the base is declared whole.
 
     The Modelo 303 instructions state the deductible bases "sin prorratear",
@@ -451,7 +459,7 @@ def test_mixed_business_transaction_applies_business_percentage_to_iva_and_keeps
     )
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((transaction,)),
+        TransactionCatalogue.from_transactions((transaction,), authority=operation),
         period=_Q2_2026,
     )
 
@@ -460,7 +468,9 @@ def test_mixed_business_transaction_applies_business_percentage_to_iva_and_keeps
     assert result.observations[0].iva_amount == Decimal("10.5000")
 
 
-def test_outgoing_input_row_carries_legal_prorrata_reference_separately_from_observation() -> None:
+def test_outgoing_input_row_carries_legal_prorrata_reference_separately_from_observation(
+    operation: PinnedAuthorityOperation,
+) -> None:
     transaction = _transaction(
         "row-prorrata",
         taxable_base=Decimal("200.00"),
@@ -469,7 +479,7 @@ def test_outgoing_input_row_carries_legal_prorrata_reference_separately_from_obs
     )
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((transaction,)),
+        TransactionCatalogue.from_transactions((transaction,), authority=operation),
         period=_Q2_2026,
     )
 
@@ -487,7 +497,9 @@ def test_outgoing_input_row_carries_legal_prorrata_reference_separately_from_obs
     assert result.observations[0].iva_amount == Decimal("42.00")
 
 
-def test_mixed_input_row_applies_business_percentage_before_carrying_prorrata_reference() -> None:
+def test_mixed_input_row_applies_business_percentage_before_carrying_prorrata_reference(
+    operation: PinnedAuthorityOperation,
+) -> None:
     transaction = _transaction(
         "row-mixed-prorrata",
         category_id="arrendamiento_local",
@@ -499,7 +511,7 @@ def test_mixed_input_row_applies_business_percentage_before_carrying_prorrata_re
     )
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((transaction,)),
+        TransactionCatalogue.from_transactions((transaction,), authority=operation),
         period=_Q2_2026,
     )
 
@@ -509,11 +521,13 @@ def test_mixed_input_row_applies_business_percentage_before_carrying_prorrata_re
     assert result.prorrata_references[0].input_iva_amount == Decimal("10.5000")
 
 
-def test_invalid_prorrata_reference_is_reported_without_dropping_iva_observation() -> None:
+def test_invalid_prorrata_reference_is_reported_without_dropping_iva_observation(
+    operation: PinnedAuthorityOperation,
+) -> None:
     transaction = _transaction("row-bad-prorrata", prorrata_reference="telefonia_movil")
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((transaction,)),
+        TransactionCatalogue.from_transactions((transaction,), authority=operation),
         period=_Q2_2026,
     )
 
@@ -523,7 +537,9 @@ def test_invalid_prorrata_reference_is_reported_without_dropping_iva_observation
     assert result.issues[0].reason is IvaLedgerAggregationIssueReason.INVALID_PRORRATA_REFERENCE
 
 
-def test_prorrata_reference_on_output_iva_row_is_reported_but_output_observation_survives() -> None:
+def test_prorrata_reference_on_output_iva_row_is_reported_but_output_observation_survives(
+    operation: PinnedAuthorityOperation,
+) -> None:
     transaction = _transaction(
         "row-output-prorrata",
         amount=Decimal("121.00"),
@@ -532,7 +548,7 @@ def test_prorrata_reference_on_output_iva_row_is_reported_but_output_observation
     )
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((transaction,)),
+        TransactionCatalogue.from_transactions((transaction,), authority=operation),
         period=_Q2_2026,
     )
 
@@ -541,7 +557,7 @@ def test_prorrata_reference_on_output_iva_row_is_reported_but_output_observation
     assert result.issues[0].reason is IvaLedgerAggregationIssueReason.INVALID_PRORRATA_REFERENCE
 
 
-def test_personal_transaction_is_reported_without_iva_observation() -> None:
+def test_personal_transaction_is_reported_without_iva_observation(operation: PinnedAuthorityOperation) -> None:
     transaction = _transaction(
         "row-personal",
         business_classification=BusinessClassification.PERSONAL,
@@ -551,7 +567,7 @@ def test_personal_transaction_is_reported_without_iva_observation() -> None:
     )
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((transaction,)),
+        TransactionCatalogue.from_transactions((transaction,), authority=operation),
         period=_Q2_2026,
     )
 
@@ -559,11 +575,11 @@ def test_personal_transaction_is_reported_without_iva_observation() -> None:
     assert result.issues[0].reason is IvaLedgerAggregationIssueReason.PERSONAL_TRANSACTION
 
 
-def test_missing_tax_fact_is_reported_before_projection() -> None:
+def test_missing_tax_fact_is_reported_before_projection(operation: PinnedAuthorityOperation) -> None:
     transaction = _transaction("row-missing-rate", iva_rate=None)
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((transaction,)),
+        TransactionCatalogue.from_transactions((transaction,), authority=operation),
         period=_Q2_2026,
     )
 
@@ -571,11 +587,11 @@ def test_missing_tax_fact_is_reported_before_projection() -> None:
     assert result.issues[0].reason is IvaLedgerAggregationIssueReason.MISSING_IVA_RATE
 
 
-def test_non_canonical_iva_rate_is_reported() -> None:
+def test_non_canonical_iva_rate_is_reported(operation: PinnedAuthorityOperation) -> None:
     transaction = _transaction("row-bad-rate", iva_rate=Decimal("0.07"), iva_amount=Decimal("7.00"))
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((transaction,)),
+        TransactionCatalogue.from_transactions((transaction,), authority=operation),
         period=_Q2_2026,
     )
 
@@ -594,7 +610,7 @@ def test_a_stored_row_holding_a_percentage_rate_is_refused_as_unsupported_not_re
     assert stored.iva_rate == Decimal("21")
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((stored,)),
+        TransactionCatalogue.from_transactions((stored,), authority=operation),
         period=_Q2_2026,
     )
 
@@ -603,12 +619,12 @@ def test_a_stored_row_holding_a_percentage_rate_is_refused_as_unsupported_not_re
     assert result.issues[0].transaction_id == stored.transaction_id
 
 
-def test_out_of_period_and_foreign_currency_rows_do_not_project() -> None:
+def test_out_of_period_and_foreign_currency_rows_do_not_project(operation: PinnedAuthorityOperation) -> None:
     old_row = _transaction("row-old", booked_date=date(2026, 1, 5), value_date=date(2026, 1, 5))
     usd_row = _transaction("row-usd", currency="USD")
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((old_row, usd_row)),
+        TransactionCatalogue.from_transactions((old_row, usd_row), authority=operation),
         period=_Q2_2026,
     )
 
@@ -619,7 +635,7 @@ def test_out_of_period_and_foreign_currency_rows_do_not_project() -> None:
     ]
 
 
-def test_converted_foreign_currency_tax_substrate_does_not_project_as_eur() -> None:
+def test_converted_foreign_currency_tax_substrate_does_not_project_as_eur(operation: PinnedAuthorityOperation) -> None:
     converted_gbp = _transaction(
         "row-gbp-converted",
         currency="GBP",
@@ -632,7 +648,7 @@ def test_converted_foreign_currency_tax_substrate_does_not_project_as_eur() -> N
     unconverted_usd = _transaction("row-usd-unconverted", currency="USD")
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((converted_gbp, eur_row, unconverted_usd)),
+        TransactionCatalogue.from_transactions((converted_gbp, eur_row, unconverted_usd), authority=operation),
         period=_Q2_2026,
     )
 
@@ -647,7 +663,7 @@ def test_converted_foreign_currency_tax_substrate_does_not_project_as_eur() -> N
     assert "native-currency facts" in result.issues[0].detail
 
 
-def test_iva_aggregation_buckets_on_value_date_caja_basis_only() -> None:
+def test_iva_aggregation_buckets_on_value_date_caja_basis_only(operation: PinnedAuthorityOperation) -> None:
     """Document the confirmed CAJA-only aggregation basis (no devengo selector).
 
     The ledger keys a transaction into a filing period on a single
@@ -680,7 +696,7 @@ def test_iva_aggregation_buckets_on_value_date_caja_basis_only() -> None:
     )
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((caja_in_period, caja_out_of_period)),
+        TransactionCatalogue.from_transactions((caja_in_period, caja_out_of_period), authority=operation),
         period=_Q2_2026,
     )
 
@@ -695,7 +711,7 @@ def test_iva_aggregation_buckets_on_value_date_caja_basis_only() -> None:
     assert "2026-01-31" in result.issues[0].detail
 
 
-def test_future_out_of_window_row_is_a_nonblocking_review_advisory() -> None:
+def test_future_out_of_window_row_is_a_nonblocking_review_advisory(operation: PinnedAuthorityOperation) -> None:
     future_row = _transaction(
         "row-future-outside-period",
         booked_date=date(2026, 7, 2),
@@ -703,7 +719,7 @@ def test_future_out_of_window_row_is_a_nonblocking_review_advisory() -> None:
     )
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((future_row,)),
+        TransactionCatalogue.from_transactions((future_row,), authority=operation),
         period=_Q2_2026,
     )
 
@@ -745,7 +761,7 @@ def test_no_devengo_basis_selector_exists_on_iva_aggregation_surface() -> None:
     )
 
 
-def test_internal_transfer_is_reported_as_unsupported_direction() -> None:
+def test_internal_transfer_is_reported_as_unsupported_direction(operation: PinnedAuthorityOperation) -> None:
     transaction = _transaction(
         "row-transfer",
         amount=Decimal("10.00"),
@@ -757,7 +773,7 @@ def test_internal_transfer_is_reported_as_unsupported_direction() -> None:
     )
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((transaction,)),
+        TransactionCatalogue.from_transactions((transaction,), authority=operation),
         period=_Q2_2026,
     )
 
@@ -765,12 +781,12 @@ def test_internal_transfer_is_reported_as_unsupported_direction() -> None:
     assert result.issues[0].reason is IvaLedgerAggregationIssueReason.UNSUPPORTED_DIRECTION
 
 
-def test_missing_base_and_amount_are_reported_as_distinct_tax_fact_issues() -> None:
+def test_missing_base_and_amount_are_reported_as_distinct_tax_fact_issues(operation: PinnedAuthorityOperation) -> None:
     missing_base = _transaction("row-missing-base", taxable_base=None)
     missing_amount = _transaction("row-missing-amount", iva_amount=None)
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((missing_base, missing_amount)),
+        TransactionCatalogue.from_transactions((missing_base, missing_amount), authority=operation),
         period=_Q2_2026,
     )
 
@@ -802,12 +818,13 @@ def test_a_period_below_the_supported_floor_is_refused_before_any_row_is_read() 
 
     with pytest.raises(RegistryValidationError, match="outside the supported filing years"):
         aggregate_iva_ledger_observations(
-            TransactionCatalogue.from_transactions((transaction,)),
+            # Built without the governed pass, which would refuse the row before the period gate is reached.
+            TransactionCatalogue.model_validate((transaction,)),
             period=period,
         )
 
 
-def test_the_applied_rate_survives_tier_resolution() -> None:
+def test_the_applied_rate_survives_tier_resolution(operation: PinnedAuthorityOperation) -> None:
     """Two lines of one tier at different rates stay distinguishable.
 
     Modelo 390 carries one box per rate per window where Modelo 303 carries one
@@ -819,7 +836,7 @@ def test_the_applied_rate_survives_tier_resolution() -> None:
     reduced = _transaction("row-10", iva_rate=Decimal("0.10"), iva_amount=Decimal("10.00"))
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((general, reduced)),
+        TransactionCatalogue.from_transactions((general, reduced), authority=operation),
         period=_Q2_2026,
     )
 
@@ -831,7 +848,7 @@ def test_the_applied_rate_survives_tier_resolution() -> None:
     assert by_rate[Decimal("0.10")].rate_kind == IvaRateKind("reduced")
 
 
-def test_a_covered_date_with_a_non_canonical_rate_still_blames_the_rate() -> None:
+def test_a_covered_date_with_a_non_canonical_rate_still_blames_the_rate(operation: PinnedAuthorityOperation) -> None:
     """The discriminator's other side: inside coverage, the rate is the fault.
 
     Without this the new reason could swallow both conditions and the split
@@ -844,7 +861,7 @@ def test_a_covered_date_with_a_non_canonical_rate_still_blames_the_rate() -> Non
     )
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((transaction,)),
+        TransactionCatalogue.from_transactions((transaction,), authority=operation),
         period=_Q2_2026,
     )
 
@@ -852,7 +869,7 @@ def test_a_covered_date_with_a_non_canonical_rate_still_blames_the_rate() -> Non
     assert result.issues[0].reason is IvaLedgerAggregationIssueReason.UNSUPPORTED_IVA_RATE
 
 
-def test_zero_and_super_reduced_rates_project_to_canonical_iva_categories() -> None:
+def test_zero_and_super_reduced_rates_project_to_canonical_iva_categories(operation: PinnedAuthorityOperation) -> None:
     zero = _transaction("row-zero", taxable_base=Decimal("100.00"), iva_rate=Decimal("0"), iva_amount=Decimal("0"))
     super_reduced = _transaction(
         "row-super",
@@ -862,7 +879,7 @@ def test_zero_and_super_reduced_rates_project_to_canonical_iva_categories() -> N
     )
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((zero, super_reduced)),
+        TransactionCatalogue.from_transactions((zero, super_reduced), authority=operation),
         period=_Q2_2026,
     )
 
@@ -872,7 +889,7 @@ def test_zero_and_super_reduced_rates_project_to_canonical_iva_categories() -> N
     ]
 
 
-def test_transaction_exemption_article_projects_to_iva_observation() -> None:
+def test_transaction_exemption_article_projects_to_iva_observation(operation: PinnedAuthorityOperation) -> None:
     transaction = _transaction(
         "row-art-20-8",
         amount=Decimal("400.00"),
@@ -885,7 +902,7 @@ def test_transaction_exemption_article_projects_to_iva_observation() -> None:
     )
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((transaction,)),
+        TransactionCatalogue.from_transactions((transaction,), authority=operation),
         period=_Q2_2026,
     )
 
@@ -897,7 +914,7 @@ def test_transaction_exemption_article_projects_to_iva_observation() -> None:
     assert observation.exemption_article == IvaExemptionArticle("art_20_uno_8")
 
 
-def test_projected_observations_feed_modelo_303_binding_resolver() -> None:
+def test_projected_observations_feed_modelo_303_binding_resolver(operation: PinnedAuthorityOperation) -> None:
     incoming = _transaction(
         "row-output",
         amount=Decimal("121.00"),
@@ -913,7 +930,7 @@ def test_projected_observations_feed_modelo_303_binding_resolver() -> None:
         iva_amount=Decimal("5.00"),
     )
     projection = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((incoming, outgoing)),
+        TransactionCatalogue.from_transactions((incoming, outgoing), authority=operation),
         period=_Q2_2026,
     )
     revision = _modelo_303_iva_revision()
@@ -924,7 +941,7 @@ def test_projected_observations_feed_modelo_303_binding_resolver() -> None:
     assert binding_values["modelo-303-iva-soportado-interiores-cuota"] == outgoing.iva_amount
 
 
-def test_a_two_percent_food_sale_reaches_the_super_reducido_cuota() -> None:
+def test_a_two_percent_food_sale_reaches_the_super_reducido_cuota(operation: PinnedAuthorityOperation) -> None:
     """A rate the engine used to refuse now flows from transaction to binding value.
 
     The acceptance test for the whole temporary-rate chain, driven from a real
@@ -950,7 +967,7 @@ def test_a_two_percent_food_sale_reaches_the_super_reducido_cuota() -> None:
     )
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((food,)),
+        TransactionCatalogue.from_transactions((food,), authority=operation),
         period=renta_income_aggregation_period(2024, "4T"),
     )
 
@@ -960,7 +977,7 @@ def test_a_two_percent_food_sale_reaches_the_super_reducido_cuota() -> None:
     assert observation.applied_rate == Decimal("0.02")
 
 
-def test_the_same_sale_dated_after_the_measure_expired_is_refused() -> None:
+def test_the_same_sale_dated_after_the_measure_expired_is_refused(operation: PinnedAuthorityOperation) -> None:
     """The window is load-bearing, not decorative.
 
     Without this the rate records could be open-ended and the test above would
@@ -977,7 +994,7 @@ def test_the_same_sale_dated_after_the_measure_expired_is_refused() -> None:
     )
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((late,)),
+        TransactionCatalogue.from_transactions((late,), authority=operation),
         period=renta_income_aggregation_period(2025, "2T"),
     )
 
@@ -1034,7 +1051,8 @@ def test_a_mixed_home_office_suministro_deducts_iva_at_the_degree_of_use(
     )
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((row,)), period=renta_income_aggregation_period(year, "2T")
+        TransactionCatalogue.from_transactions((row,), authority=operation),
+        period=renta_income_aggregation_period(year, "2T"),
     )
 
     assert result.issues == ()
@@ -1055,24 +1073,30 @@ def test_an_operator_stated_share_wins_over_the_censo_area(operation: PinnedAuth
         category_id="suministros_home_office_gas",
     )
 
-    result = aggregate_iva_ledger_observations(TransactionCatalogue.from_transactions((row,)), period=_Q2_2026)
+    result = aggregate_iva_ledger_observations(
+        TransactionCatalogue.from_transactions((row,), authority=operation), period=_Q2_2026
+    )
 
     assert result.issues == ()
     assert result.observations[0].iva_amount == Decimal("11.55")
 
 
 @pytest.mark.parametrize("category_id", ["suministros_home_office_internet", "telefonia_movil", "hardware_amortizable"])
-def test_a_business_only_row_deducts_its_whole_cuota_outside_the_vehicle_presumption(category_id: str) -> None:
+def test_a_business_only_row_deducts_its_whole_cuota_outside_the_vehicle_presumption(
+    category_id: str, operation: PinnedAuthorityOperation
+) -> None:
     row = _transaction("business-only", category_id=category_id)
 
-    result = aggregate_iva_ledger_observations(TransactionCatalogue.from_transactions((row,)), period=_Q2_2026)
+    result = aggregate_iva_ledger_observations(
+        TransactionCatalogue.from_transactions((row,), authority=operation), period=_Q2_2026
+    )
 
     assert result.issues == ()
     assert result.observations[0].iva_amount == Decimal("21.00")
 
 
 @pytest.mark.parametrize("year", [2022, 2026])
-def test_a_mixed_use_mobile_phone_deducts_no_iva(year: int) -> None:
+def test_a_mixed_use_mobile_phone_deducts_no_iva(year: int, operation: PinnedAuthorityOperation) -> None:
     """DISCRIMINATING. Simultaneous private use gives no deduction in any measure.
 
     LIVA art. 95.Dos.2.º and the Manual práctico IVA. The row's 50 per cent
@@ -1089,7 +1113,8 @@ def test_a_mixed_use_mobile_phone_deducts_no_iva(year: int) -> None:
     )
 
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((row,)), period=renta_income_aggregation_period(year, "2T")
+        TransactionCatalogue.from_transactions((row,), authority=operation),
+        period=renta_income_aggregation_period(year, "2T"),
     )
 
     assert result.observations == ()
@@ -1106,8 +1131,7 @@ def test_a_mixed_use_mobile_phone_deducts_no_iva(year: int) -> None:
     ids=["mixed", "business"],
 )
 def test_vehicle_fuel_deducts_iva_at_the_fifty_per_cent_presumption(
-    classification: BusinessClassification,
-    business_pct: Decimal | None,
+    classification: BusinessClassification, business_pct: Decimal | None, operation: PinnedAuthorityOperation
 ) -> None:
     """DISCRIMINATING. LIVA art. 95.Tres.2.ª presumes a turismo 50 per cent affected; 95.Cuatro extends it to fuel.
 
@@ -1122,14 +1146,18 @@ def test_vehicle_fuel_deducts_iva_at_the_fifty_per_cent_presumption(
         category_id="vehiculo_combustible",
     )
 
-    result = aggregate_iva_ledger_observations(TransactionCatalogue.from_transactions((row,)), period=_Q2_2026)
+    result = aggregate_iva_ledger_observations(
+        TransactionCatalogue.from_transactions((row,), authority=operation), period=_Q2_2026
+    )
 
     assert result.issues == ()
     assert result.observations[0].base_amount == Decimal("100.00")
     assert result.observations[0].iva_amount == Decimal("10.50")
 
 
-def test_mixed_use_equipment_below_the_bien_de_inversion_value_deducts_no_iva() -> None:
+def test_mixed_use_equipment_below_the_bien_de_inversion_value_deducts_no_iva(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A 100.00 computer accessory is no bien de inversión (LIVA art. 108.Dos.5.º), so 95.Dos.2.º denies it."""
     row = _transaction(
         "mixed-accessory",
@@ -1138,13 +1166,17 @@ def test_mixed_use_equipment_below_the_bien_de_inversion_value_deducts_no_iva() 
         category_id="hardware_amortizable",
     )
 
-    result = aggregate_iva_ledger_observations(TransactionCatalogue.from_transactions((row,)), period=_Q2_2026)
+    result = aggregate_iva_ledger_observations(
+        TransactionCatalogue.from_transactions((row,), authority=operation), period=_Q2_2026
+    )
 
     assert result.observations == ()
     assert [issue.reason for issue in result.issues] == [IvaLedgerAggregationIssueReason.NON_DEDUCTIBLE_MIXED_USE]
 
 
-def test_mixed_use_equipment_of_bien_de_inversion_value_deducts_iva_by_its_use() -> None:
+def test_mixed_use_equipment_of_bien_de_inversion_value_deducts_iva_by_its_use(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A 4,000.00 machine is a bien de inversión: 60 per cent of its 840.00 cuota is 504.00 (LIVA art. 95.Tres.1.ª)."""
     row = _transaction(
         "mixed-machine",
@@ -1156,7 +1188,9 @@ def test_mixed_use_equipment_of_bien_de_inversion_value_deducts_iva_by_its_use()
         iva_amount=Decimal("840.00"),
     )
 
-    result = aggregate_iva_ledger_observations(TransactionCatalogue.from_transactions((row,)), period=_Q2_2026)
+    result = aggregate_iva_ledger_observations(
+        TransactionCatalogue.from_transactions((row,), authority=operation), period=_Q2_2026
+    )
 
     assert result.issues == ()
     assert result.observations[0].base_amount == Decimal("4000.00")

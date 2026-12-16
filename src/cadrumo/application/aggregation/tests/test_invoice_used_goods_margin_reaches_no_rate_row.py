@@ -137,8 +137,10 @@ def _declared_values(screen: ScreenedInvoiceIva, year: int) -> dict[str, Decimal
     return {str(key): value for key, value in resolved.items() if value}
 
 
-def _findings(invoices: tuple[Invoice, ...], year: int) -> tuple[tuple[InvoiceIvaFinding, ...], int]:
-    window = TransactionCatalogue.from_transactions(())
+def _findings(
+    invoices: tuple[Invoice, ...], year: int, *, authority: GovernedFactSource
+) -> tuple[tuple[InvoiceIvaFinding, ...], int]:
+    window = TransactionCatalogue.from_transactions((), authority=authority)
     with bundled_indexed_authority().operation() as operation:
         side = period_invoice_iva_side(
             invoices,
@@ -162,7 +164,7 @@ def test_an_issued_rebu_sale_reaches_no_rate_row_and_blocks_the_period(
     assert screened.observations == (), f"a REBU sale reached the rate rows: {_declared_values(screened, year)!r}"
     assert screened.invoice_ids == ()
     assert screened.used_goods_margin_unmodelled == (invoice,)
-    findings, observations = _findings((invoice,), year)
+    findings, observations = _findings((invoice,), year, authority=operation)
     assert observations == 0
     assert findings == (
         InvoiceIvaFinding(reason=InvoiceIvaFindingReason.USED_GOODS_MARGIN_UNMODELLED, invoice_id=invoice.invoice_id),
@@ -178,7 +180,7 @@ def test_a_received_rebu_purchase_deducts_nothing_and_finds_nothing(year: int, o
     assert screened.observations == ()
     assert screened.used_goods_margin_unmodelled == ()
     assert screened.deduction_authority_missing == ()
-    assert _findings((invoice,), year) == ((), 0)
+    assert _findings((invoice,), year, authority=operation) == ((), 0)
 
 
 @pytest.mark.parametrize("year", _YEARS)

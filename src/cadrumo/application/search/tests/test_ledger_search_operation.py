@@ -17,6 +17,7 @@ from ....core.external_constants import OutputLanguage
 from ....core.operations import OperationEffect, OperationFrontendProjection, profile_operation_subject
 from ....core.time.clock import today_madrid
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.invoices.models import Invoice
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -160,17 +161,20 @@ def records() -> _Records:
     )
 
 
-def _search(records: _Records, query: str, *, limit: int = 20):
+def _search(records: _Records, query: str, *, limit: int = 20, authority: GovernedFactSource):
     return project_ledger_search(
         _request(query, limit=limit),
         transactions=(records.papeleria, records.luz),
         invoices=(records.invoice,),
         documents=(records.scan,),
+        authority=authority,
     )
 
 
-def test_a_counterparty_name_finds_its_movement_with_the_record_it_opens_and_its_quarter(records: _Records) -> None:
-    result = _search(records, "papeleria trazo")
+def test_a_counterparty_name_finds_its_movement_with_the_record_it_opens_and_its_quarter(
+    records: _Records, operation: PinnedAuthorityOperation
+) -> None:
+    result = _search(records, "papeleria trazo", authority=operation)
 
     assert result.total_matches == 1
     (hit,) = result.hits
@@ -183,17 +187,21 @@ def test_a_counterparty_name_finds_its_movement_with_the_record_it_opens_and_its
     assert (hit.period.filing_year, hit.period.code) == (_RECENT.year, _quarter_code(_RECENT))
 
 
-def test_a_word_in_two_descriptions_finds_both_movements_newest_first(records: _Records) -> None:
-    result = _search(records, "oficina")
+def test_a_word_in_two_descriptions_finds_both_movements_newest_first(
+    records: _Records, operation: PinnedAuthorityOperation
+) -> None:
+    result = _search(records, "oficina", authority=operation)
 
     assert [hit.record_id for hit in result.hits] == [records.papeleria.transaction_id, records.luz.transaction_id]
     # A movement that names no counterparty is shown under its description, with nothing repeated beside it.
     assert (result.hits[1].title, result.hits[1].detail) == ("Recibo luz oficina", None)
 
 
-def test_an_invoice_is_found_by_its_number_and_by_its_counterparty(records: _Records) -> None:
+def test_an_invoice_is_found_by_its_number_and_by_its_counterparty(
+    records: _Records, operation: PinnedAuthorityOperation
+) -> None:
     for query in ("FAC-0142", "suministros delta"):
-        (hit,) = _search(records, query).hits
+        (hit,) = _search(records, query, authority=operation).hits
         assert hit.kind is LedgerSearchHitKind.INVOICE
         assert hit.record_id == records.invoice.invoice_id
         assert (hit.title, hit.detail) == ("Suministros Delta SA", "FAC-0142")
@@ -201,9 +209,11 @@ def test_an_invoice_is_found_by_its_number_and_by_its_counterparty(records: _Rec
         assert hit.amount is not None and Decimal(hit.amount) == records.invoice.grand_total
 
 
-def test_a_stored_document_is_found_by_its_supplier_and_its_file_name_but_holds_no_path(records: _Records) -> None:
-    (by_supplier,) = _search(records, "electrica").hits
-    (by_file,) = _search(records, "ticket luz").hits
+def test_a_stored_document_is_found_by_its_supplier_and_its_file_name_but_holds_no_path(
+    records: _Records, operation: PinnedAuthorityOperation
+) -> None:
+    (by_supplier,) = _search(records, "electrica", authority=operation).hits
+    (by_file,) = _search(records, "ticket luz", authority=operation).hits
 
     assert by_supplier.record_id == by_file.record_id == "evidence-luz"
     assert by_supplier.kind is LedgerSearchHitKind.DOCUMENT
@@ -212,18 +222,24 @@ def test_a_stored_document_is_found_by_its_supplier_and_its_file_name_but_holds_
     assert "scans" not in by_supplier.model_dump_json()
 
 
-def test_a_printed_date_that_is_not_a_day_is_searchable_but_names_no_day_or_period() -> None:
+def test_a_printed_date_that_is_not_a_day_is_searchable_but_names_no_day_or_period(
+    operation: PinnedAuthorityOperation,
+) -> None:
     scan = _document(evidence_id="evidence-odd", supplier=None, number=None, printed="marzo")
 
-    (hit,) = project_ledger_search(_request("marzo"), transactions=(), invoices=(), documents=(scan,)).hits
+    (hit,) = project_ledger_search(
+        _request("marzo"), transactions=(), invoices=(), documents=(scan,), authority=operation
+    ).hits
 
     assert hit.title == "ticket-luz.pdf" and hit.detail is None
     assert hit.day is None and hit.period is None
 
 
-def test_a_word_no_record_carries_finds_nothing_and_the_limit_bounds_the_hits(records: _Records) -> None:
-    assert _search(records, "zzzz").hits == ()
-    limited = _search(records, "oficina", limit=1)
+def test_a_word_no_record_carries_finds_nothing_and_the_limit_bounds_the_hits(
+    records: _Records, operation: PinnedAuthorityOperation
+) -> None:
+    assert _search(records, "zzzz", authority=operation).hits == ()
+    limited = _search(records, "oficina", limit=1, authority=operation)
     assert len(limited.hits) == 1 and limited.total_matches == 2
 
 

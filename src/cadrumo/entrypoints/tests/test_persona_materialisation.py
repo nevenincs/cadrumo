@@ -8,6 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ...application.inventory.registered_projections import InventoryInspectProjection
 from ...application.inventory.registered_requests import (
@@ -109,7 +110,7 @@ def test_a_persona_replays_through_production_operations(
         record = load_profile_record(world)
         stored = compose_ledger_action_ports(
             bucket_id=str(world.profile_id), operation=world.operation
-        ).transaction_repository.load()
+        ).transaction_repository.load(operation=operation)
         withholding = [
             row
             for ejercicio in {item.ejercicio.resolve(world.envelope) for item in persona.withholding_certificates}
@@ -356,7 +357,7 @@ def test_a_profile_scope_replay_records_the_profile_and_no_household_or_ledger(
         setup_state = load_profile_record(world).setup_state
         stored = compose_ledger_action_ports(
             bucket_id=str(world.profile_id), operation=world.operation
-        ).transaction_repository.load()
+        ).transaction_repository.load(operation=operation)
         withholding = run_operation(
             world,
             RETENCION_SOPORTADA_LIST_OPERATION_DEFINITION_ID,
@@ -401,7 +402,9 @@ def test_a_profile_scope_replay_records_the_profile_and_no_household_or_ledger(
 def test_a_reused_replay_gives_each_consumer_an_isolated_profile(tmp_path: Path) -> None:
     marker = "Marker written to one consumer's copy only"
 
-    def open_and_read(directory: Path, *, write: bool) -> tuple[dict[str, str], MaterialisedPersona, float]:
+    def open_and_read(
+        directory: Path, *, write: bool, operation: PinnedAuthorityOperation
+    ) -> tuple[dict[str, str], MaterialisedPersona, float]:
         started = time.perf_counter()
         with materialised_persona("autonomo-fontanero", directory, ReplayScope.FULL, reuse=True) as materialised:
             opened = time.perf_counter() - started
@@ -421,12 +424,12 @@ def test_a_reused_replay_gives_each_consumer_an_isolated_profile(tmp_path: Path)
                 )
             stored = compose_ledger_action_ports(
                 bucket_id=str(world.profile_id), operation=world.operation
-            ).transaction_repository.load()
+            ).transaction_repository.load(operation=operation)
             assert set(stored.transactions) >= set(materialised.transactions.values())
             return _profile_values(world), materialised, opened
 
-    first_values, first, miss = open_and_read(tmp_path / "first", write=True)
-    second_values, second, hit = open_and_read(tmp_path / "second", write=False)
+    first_values, first, miss = open_and_read(tmp_path / "first", write=True, operation=pinned_operation_for_tests())
+    second_values, second, hit = open_and_read(tmp_path / "second", write=False, operation=pinned_operation_for_tests())
     print(f"reused replay: miss {miss:.1f}s, hit {hit:.1f}s")
 
     persona = first.persona

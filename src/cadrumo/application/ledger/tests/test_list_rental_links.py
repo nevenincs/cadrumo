@@ -64,10 +64,12 @@ def test_an_unlinked_row_serves_no_rental_fields(authority_operation: PinnedAuth
     assert row.gasto_capital_inmobiliario_words is None
 
 
-def test_the_canonical_payload_carries_the_links_and_the_projection_keeps_them() -> None:
+def test_the_canonical_payload_carries_the_links_and_the_projection_keeps_them(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     transaction = rental_row(provider_id="expense", inmueble_ref="finca-7", gasto_capital_inmobiliario="suministros")
 
-    payload = ledger_transaction_payload(transaction)
+    payload = ledger_transaction_payload(transaction, authority=authority_operation)
     projection = LedgerTransactionProjection.from_payload(payload)
 
     assert (payload.arrendamiento_ref, payload.inmueble_ref, payload.gasto_capital_inmobiliario) == (
@@ -161,8 +163,12 @@ def test_the_field_words_are_said_in_the_asked_language(authority_operation: Pin
     assert {item[3] for item in english.values()} == {OutputLanguage.EN}
 
 
-def test_a_projection_built_without_a_language_names_the_fields_in_the_default_language() -> None:
-    projection = LedgerTransactionProjection.from_payload(ledger_transaction_payload(rental_row(provider_id="plain")))
+def test_a_projection_built_without_a_language_names_the_fields_in_the_default_language(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    projection = LedgerTransactionProjection.from_payload(
+        ledger_transaction_payload(rental_row(provider_id="plain"), authority=authority_operation)
+    )
 
     assert {item.field_words_language for item in projection.link_fields} == {DEFAULT_OUTPUT_LANGUAGE}
     assert projection.link_fields[0].field_words == "Arrendamiento vinculado"

@@ -29,12 +29,6 @@ PROFILE_FIELD_MUTATION_OPERATION_DEFINITION_ID = "user-profile.field-mutation"
 
 PROFILE_PATCH_OPERATION_DEFINITION_ID = "user-profile.patch"
 
-PROFILE_PLANTILLA_MEDIA_OPERATION_DEFINITION_ID = "user-profile.plantilla-media"
-
-PROFILE_DESCENDANTS_OPERATION_DEFINITION_ID = "user-profile.descendants"
-
-PROFILE_ASCENDANTS_OPERATION_DEFINITION_ID = "user-profile.ascendants"
-
 PROFILE_REPEATABLE_ROW_MUTATION_OPERATION_DEFINITION_ID = "user-profile.repeatable-row-mutation"
 
 PROFILE_REPEATABLE_ROW_UPDATE_OPERATION_DEFINITION_ID = "user-profile.repeatable-row-update"

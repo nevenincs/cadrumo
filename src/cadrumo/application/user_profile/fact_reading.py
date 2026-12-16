@@ -36,12 +36,15 @@ class ProfileFieldValueRefusalKind(StrEnum):
     CHOICE = "choice"
     #: The value is not one the field's question admits.
     VALUE = "value"
+    #: The field belongs to a row only its section's own operation writes, whatever the value.
+    GOVERNED_ROW = "governed_row"
 
 
 _REFUSAL_LOCALE_KEYS: Final[dict[ProfileFieldValueRefusalKind, str]] = {
     ProfileFieldValueRefusalKind.TAX_ID: "application.user_profile.errors.field_value_tax_id_invalid",
     ProfileFieldValueRefusalKind.CHOICE: "application.user_profile.errors.field_value_outside_choices",
     ProfileFieldValueRefusalKind.VALUE: "application.user_profile.errors.field_value_invalid",
+    ProfileFieldValueRefusalKind.GOVERNED_ROW: "application.user_profile.errors.field_value_governed_row",
 }
 
 
@@ -49,14 +52,29 @@ class ProfileFieldValueRefusedError(UserProfileError):
     """A profile edit offered a value its field does not admit; nothing was written.
 
     The sentence names the field by its label and, for a closed set, the
-    answers it offers; it never quotes the refused value.
+    answers it offers, or for a governed row the section whose own door
+    writes it; it never quotes the refused value.
     """
 
-    def __init__(self, *, path: str, field_label: str, kind: ProfileFieldValueRefusalKind, choices: str = "") -> None:
+    def __init__(
+        self,
+        *,
+        path: str,
+        field_label: str,
+        kind: ProfileFieldValueRefusalKind,
+        choices: str = "",
+        door: str = "",
+    ) -> None:
         """Name the field at ``path`` and why its value was refused."""
         super().__init__(
             f"profile field {path} refused a value: {kind.value}",
-            context={"field": field_label, "path": path, "refusal": kind.value, "choices": choices},
+            context={
+                "field": field_label,
+                "path": path,
+                "refusal": kind.value,
+                "choices": choices,
+                **({"door": door} if door else {}),
+            },
             translated_message=_REFUSAL_LOCALE_KEYS[kind],
         )
         # Held privately: public attributes join the served error context.

@@ -10,6 +10,7 @@ import pytest
 from .....application.ledger.manual_update import update_manual_transaction_fields
 from .....application.ledger.models import ManualLedgerTransactionCommand, ManualLedgerTransactionPatch
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.transactions.enums import TransactionDirection
 from ...storage.sql.secure_objects import SecureObjectRepository
 from ..transactions import TransactionCatalogueRepository
@@ -23,7 +24,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixt
 
 
 def test_unlinked_detail_edit_replaces_only_its_row_with_durable_predecessor(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     """The TUI baseline path persists one replacement, lineage and audit event."""
     transaction_repository, event_repository = repositories(secure_objects)
@@ -44,6 +45,7 @@ def test_unlinked_detail_edit_replaces_only_its_row_with_durable_predecessor(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 2, 9, 0, tzinfo=UTC),
+            operation=authority_operation,
         )
         baseline = created.transaction
         updated = update_manual_transaction_fields(
@@ -57,7 +59,9 @@ def test_unlinked_detail_edit_replaces_only_its_row_with_durable_predecessor(
             occurred_at=datetime(2026, 5, 2, 9, 1, tzinfo=UTC),
         )
 
-    reopened = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects).load()
+    reopened = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects).load(
+        operation=authority_operation
+    )
     assert reopened.get(baseline.transaction_id) is None
     assert reopened.get(updated.ref.transaction_id) == updated.transaction
     assert updated.ref.transaction_id != baseline.transaction_id

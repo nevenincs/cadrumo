@@ -191,7 +191,7 @@ def _aggregated(*, suministros_category: SpendingCategory = _SUMINISTROS_CATEGOR
 def _aggregate(rows: Sequence[Transaction]):
     with bundled_indexed_authority().operation() as operation:
         return aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions(tuple(rows)),
+            TransactionCatalogue.from_transactions(tuple(rows), authority=operation),
             InvoiceCatalogue(),
             bucket_id=_BUCKET,
             period=_PERIOD,

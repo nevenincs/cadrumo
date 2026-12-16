@@ -18,9 +18,9 @@ def validate_runtime_spanish_tax_id(
 
 
 def validate_runtime_identity(
-    candidate: object, *, effective_date: date | None = None, authority: GovernedFactSource | None = None
+    candidate: object, *, effective_date: date | None = None, authority: GovernedFactSource
 ) -> IdentityDocument:
-    """Classify one identifier through ``authority``'s tax-ID format, or the scope's when none is given."""
+    """Classify one identifier through ``authority``'s tax-ID format."""
     return validate_identity(candidate, runtime_tax_id_format(effective_date=effective_date, authority=authority))
 
 

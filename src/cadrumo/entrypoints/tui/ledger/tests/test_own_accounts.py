@@ -26,7 +26,6 @@ from .....core.errors.hierarchy import CadrumoError
 from .....core.i18n.render import tr
 from .....core.operations import OperationEffect
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
-from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...account import AccountSessionExpiredError
 from ...operations.outcome import OperationOutcomeUnknownError
@@ -230,7 +229,7 @@ async def test_own_account_screen_discards_account_facts_when_the_session_is_los
 class _RereadRefusedDoor(MemoryOwnAccountDoor):
     """Applies every write, then refuses the register reads that follow it."""
 
-    def __init__(self, reread_error: CadrumoError, *, authority: GovernedFactSource) -> None:
+    def __init__(self, reread_error: CadrumoError, *, authority: PinnedAuthorityOperation) -> None:
         super().__init__(authority=authority)
         self.reread_error = reread_error
         self.written = False
@@ -284,7 +283,7 @@ _UNKNOWN = OperationOutcomeUnknownError(operation_id="e" * 64, effect=OperationE
 class _UnknownWriteDoor(MemoryOwnAccountDoor):
     """Applies each write but loses its outcome, then holds the register read that follows until released."""
 
-    def __init__(self, *, authority: GovernedFactSource) -> None:
+    def __init__(self, *, authority: PinnedAuthorityOperation) -> None:
         super().__init__(authority=authority)
         self.written = False
         self.reread_started = asyncio.Event()

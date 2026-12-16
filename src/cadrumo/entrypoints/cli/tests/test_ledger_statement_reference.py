@@ -71,7 +71,9 @@ def _transaction(*, provider_id: str, amount: Decimal, statement_reference: str 
 
 def _listed(tmp_path: Path, operation: PinnedAuthorityOperation, rows: list[Transaction]) -> LedgerListProjection:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
-        TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(TransactionCatalogue.from_transactions(rows))
+        TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(
+            TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation
+        )
         page = query_ledger_transaction_list(
             LedgerTransactionListQuery(
                 spec=LedgerReviewFilterSpec.from_strings([]),
@@ -80,6 +82,7 @@ def _listed(tmp_path: Path, operation: PinnedAuthorityOperation, rows: list[Tran
             ),
             bucket_id=profile.bucket_id,
             ports=compose_ledger_action_ports(bucket_id=profile.bucket_id, operation=operation),
+            operation=operation,
         )
         return project_ledger_list(
             tuple(ledger_list_row(item.transaction, operation=operation) for item in page.results),
@@ -127,15 +130,19 @@ def test_an_imported_reference_with_line_breaks_cannot_forge_a_list_row(
     assert projection.rows[0].statement_reference == hostile
 
 
-def test_the_view_payload_carries_the_reference_and_none_when_the_statement_printed_none() -> None:
+def test_the_view_payload_carries_the_reference_and_none_when_the_statement_printed_none(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     printed = TransactionPayload.model_validate(
         ledger_transaction_payload(
-            _transaction(provider_id="printed", amount=Decimal("10.00"), statement_reference=_REFERENCE)
+            _transaction(provider_id="printed", amount=Decimal("10.00"), statement_reference=_REFERENCE),
+            authority=authority_operation,
         ).model_dump(mode="json")
     )
     unprinted = TransactionPayload.model_validate(
         ledger_transaction_payload(
-            _transaction(provider_id="unprinted", amount=Decimal("10.00"), statement_reference=None)
+            _transaction(provider_id="unprinted", amount=Decimal("10.00"), statement_reference=None),
+            authority=authority_operation,
         ).model_dump(mode="json")
     )
 

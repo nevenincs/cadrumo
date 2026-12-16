@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping
 from datetime import date
 from decimal import Decimal
+from functools import partial
 from typing import TYPE_CHECKING, Final, Literal, NamedTuple
 
 from cadrumo.application.calculations.observations_repository import CalculationObservationRepositoryProtocol
@@ -279,7 +280,7 @@ def modelo_202_instalment_resolver_for_snapshot(
             observations=stores.observations,
             work_units=WorkUnitCatalogue if work_units is None else work_units.load,
             calculations=stores.calculations,
-            transactions=None if transactions is None else transactions.load,
+            transactions=None if transactions is None else partial(transactions.load, operation=operation),
             activity_start_date=activity_start_date,
             election_for=art_40_3_election_reader_for_bucket(bucket_id, operation=operation),
         ),

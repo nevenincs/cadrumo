@@ -142,6 +142,7 @@ def _seed_real_transactions_and_find_prefixes(
             ),
             ports=ports,
             occurred_at=datetime(2026, 2, 10, 12, 0, index, tzinfo=UTC),
+            operation=operation,
         )
         transaction_id = created.transaction.transaction_id
         assert len(transaction_id) == 64
@@ -152,7 +153,7 @@ def _seed_real_transactions_and_find_prefixes(
 
     assert len(transaction_ids) == len(set(transaction_ids))
     ambiguous = next(prefix for prefix, members in prefix_groups.items() if len(members) > 1)
-    catalogue = TransactionCatalogueRepository(bucket_id=bucket_id).load()
+    catalogue = TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=operation)
     persisted_ids = {transaction.transaction_id for transaction in catalogue.values()}
     assert set(transaction_ids) <= persisted_ids
     historical_handles = {

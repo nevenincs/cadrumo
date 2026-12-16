@@ -91,10 +91,14 @@ def _off_host_read_askable(settings: Settings) -> OffHostReadAskable:
     return askable
 
 
-def _ledger_held_references(bucket_id: str, references: Collection[str], /) -> frozenset[str]:
+def _ledger_held_references(
+    bucket_id: str, references: Collection[str], /, *, operation: PinnedAuthorityOperation
+) -> frozenset[str]:
     from ..adapters.persistence.profile.transactions import TransactionCatalogueRepository
 
-    return TransactionCatalogueRepository(bucket_id=_require_profile(bucket_id)).evidence_references_held(references)
+    return TransactionCatalogueRepository(bucket_id=_require_profile(bucket_id)).evidence_references_held(
+        references, operation=operation
+    )
 
 
 class _EvidenceRecordsReader(EvidenceRecordsReader):

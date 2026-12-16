@@ -188,6 +188,7 @@ def suggest_evidence_split(
         transaction_id=transaction_id,
         transaction_repository=transaction_repository,
         reviewed_transaction=reviewed_transaction,
+        operation=operation,
     )
     resolved_settings = settings
     resolved_proposer = proposer
@@ -272,6 +273,7 @@ def apply_evidence_split(
     ports: LedgerActionPorts,
     occurred_at: datetime | None = None,
     expected_current: Transaction | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> LLMSplitApplyResult:
     """Apply a reviewed evidence-driven split through the single-writer split path.
 
@@ -301,6 +303,7 @@ def apply_evidence_split(
             repositories.
         occurred_at: Override clock for deterministic tests.
         expected_current: Immutable parent reviewed before provider work.
+        operation: The pinned authority operation the caller holds.
 
     Returns:
         An :class:`~application.ledger.llm_classification_ports.LLMSplitApplyResult`
@@ -319,7 +322,7 @@ def apply_evidence_split(
             context={"transaction_id": suggestion.transaction_id, "child_count": len(suggestion.children)},
         )
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-    parent = repository.load_by_ids((suggestion.transaction_id,)).get(suggestion.transaction_id)
+    parent = repository.load_by_ids((suggestion.transaction_id,), operation=operation).get(suggestion.transaction_id)
     if parent is None:
         raise TransactionNotFoundError(
             translated_message="application.ledger.errors.transaction_not_found",

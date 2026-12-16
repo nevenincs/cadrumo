@@ -23,6 +23,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 
@@ -180,7 +181,7 @@ def test_the_statement_the_records_contradict_is_refused_by_the_edit_and_withhel
             extra_facts=(accrual_criterion(year),),
         ) as quarter,
     ):
-        keep_unplaced_expense_quarter(quarter)
+        keep_unplaced_expense_quarter(quarter, operation=operation)
         unknown = quarter.recalculate()
         unknown_form = _form(quarter)
         checked = _check_words(quarter)
@@ -221,7 +222,7 @@ def test_received_invoices_no_movement_names_withhold_the_statement_and_are_name
             extra_facts=(accrual_criterion(year),),
         ) as quarter,
     ):
-        keep_unplaced_expense_quarter(quarter)
+        keep_unplaced_expense_quarter(quarter, operation=pinned_operation_for_tests())
         _keep_received_invoices(quarter, "R-0007", "R-0008", "R-0009")
         head = quarter.recalculate()
         form = _form(quarter)

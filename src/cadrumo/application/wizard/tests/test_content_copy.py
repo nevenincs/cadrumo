@@ -16,6 +16,7 @@ from ....domain.calculations.registry.setup_profile_bindings import wizard_page_
 from ...flows.copy import assemble_page_copy
 from ...flows.definition import FlowPage
 from ...flows.engine import answer, start_flow
+from ...flows.validators import FlowValidatorChecks
 from ...flows.wizard_projection import flow_definition_from_wizard_flow
 from ..format_hints import PAGE_FORMAT_HINTS, PAGE_WIDGET_KINDS, attach_format_hints
 
@@ -138,16 +139,26 @@ def test_date_page_shape_validation_refuses_then_commits_through_the_engine(
     """Drive a real DATE page: malformed refuses as a verdict, ISO commits."""
     definition = _definition(registry_setup_flow=registry_setup_flow, authority=operation)
     # The alta date is asked of a profile carrying on an activity.
-    state = answer(definition, start_flow(definition, mode=FlowMode.CREATE), "entity-type", "legal_entity")
+    state = answer(
+        definition,
+        start_flow(definition, mode=FlowMode.CREATE),
+        "entity-type",
+        "legal_entity",
+        checks=FlowValidatorChecks.governed(authority=operation),
+    )
 
-    rejected = answer(definition, state, "activity-start-date", "not-a-date")
+    rejected = answer(
+        definition, state, "activity-start-date", "not-a-date", checks=FlowValidatorChecks.governed(authority=operation)
+    )
     assert "activity-start-date" not in rejected.answers
     verdicts = rejected.verdicts["activity-start-date"]
     assert len(verdicts) == 1
     assert verdicts[0].ok is False
     assert verdicts[0].message_key == "flows.errors.invalid_date"
 
-    committed = answer(definition, state, "activity-start-date", "2020-12-31")
+    committed = answer(
+        definition, state, "activity-start-date", "2020-12-31", checks=FlowValidatorChecks.governed(authority=operation)
+    )
     assert committed.answers["activity-start-date"] == "2020-12-31"
     assert "activity-start-date" not in committed.verdicts
 
@@ -159,14 +170,22 @@ def test_decimal_page_shape_validation_refuses_then_commits_through_the_engine(
     definition = _definition(registry_setup_flow=registry_setup_flow, authority=operation)
     state = start_flow(definition, mode=FlowMode.CREATE)
 
-    rejected = answer(definition, state, "incn-prior-12-months", "not-a-number")
+    rejected = answer(
+        definition,
+        state,
+        "incn-prior-12-months",
+        "not-a-number",
+        checks=FlowValidatorChecks.governed(authority=operation),
+    )
     assert "incn-prior-12-months" not in rejected.answers
     verdicts = rejected.verdicts["incn-prior-12-months"]
     assert len(verdicts) == 1
     assert verdicts[0].ok is False
     assert verdicts[0].message_key == "flows.errors.invalid_decimal"
 
-    committed = answer(definition, state, "incn-prior-12-months", "1234.56")
+    committed = answer(
+        definition, state, "incn-prior-12-months", "1234.56", checks=FlowValidatorChecks.governed(authority=operation)
+    )
     assert committed.answers["incn-prior-12-months"] == "1234.56"
     assert "incn-prior-12-months" not in committed.verdicts
 

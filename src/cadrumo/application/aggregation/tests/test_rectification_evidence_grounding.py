@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.governed_fact_boundary import authority_context
@@ -61,7 +62,7 @@ _RATE_21 = IvaRate.from_registry("RATE_21")
 _BASE = Decimal("100.00")
 _CUOTA = Decimal("21.00")
 _NO_DOCUMENTS = frozenset[str]()
-_NO_MOVEMENTS = TransactionCatalogue.from_transactions(())
+_NO_MOVEMENTS = TransactionCatalogue.from_transactions((), authority=pinned_operation_for_tests())
 
 
 @pytest.fixture(autouse=True)
@@ -170,7 +171,7 @@ def test_a_paying_movement_carrying_registered_purchase_invoice_evidence_grounds
     """The second half of the LIVA art. 97 test the ordinary received invoice already passes."""
     rectificativa = _rectificativa(authority=_authority_operation)
     window = TransactionCatalogue.from_transactions(
-        (_paying_movement(invoice_id=rectificativa.invoice_id, evidence_id="a" * 64),)
+        (_paying_movement(invoice_id=rectificativa.invoice_id, evidence_id="a" * 64),), authority=_authority_operation
     )
 
     grounding = rectification_evidence_grounding_invoices(
@@ -189,7 +190,7 @@ def test_a_rectificativa_whose_document_the_records_do_not_hold_grounds_nothing_
     """The row is the Libro entry, and the art. 97 gate names the invoice to attach the document to."""
     rectificativa = _rectificativa(authority=_authority_operation)
     window = TransactionCatalogue.from_transactions(
-        (_paying_movement(invoice_id=rectificativa.invoice_id, evidence_id=None),)
+        (_paying_movement(invoice_id=rectificativa.invoice_id, evidence_id=None),), authority=_authority_operation
     )
 
     assert (

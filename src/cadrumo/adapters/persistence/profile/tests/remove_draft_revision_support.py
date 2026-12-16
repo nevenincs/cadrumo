@@ -128,10 +128,7 @@ def seed_revision_citing_transaction(
 
 
 def create_row(
-    objects: SecureObjectRepository,
-    *,
-    idempotency_key: str,
-    description: str,
+    objects: SecureObjectRepository, *, idempotency_key: str, description: str, operation: PinnedAuthorityOperation
 ) -> str:
     transaction_repository, event_repository = repositories(objects)
     with ledger_ports_for_test(
@@ -151,5 +148,6 @@ def create_row(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=operation,
         )
     return created.ref.transaction_id

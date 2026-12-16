@@ -649,8 +649,10 @@ def test_the_property_withholding_in_0598_is_compared_with_the_tenants_certifica
                     classified_by="manual",
                 )
                 for month in range(1, 13)
-            )
-        )
+            ),
+            authority=operation,
+        ),
+        operation=operation,
     )
 
     revision = _calculate(secure_objects, operation=operation).revision
@@ -873,11 +875,18 @@ def _boundary_invoice(receipt_id: str, *, issued: date = _BOUNDARY_ISSUED) -> In
 
 
 def _seed_boundary_invoice(
-    secure_objects: SecureObjectRepository, *, issued: date = _BOUNDARY_ISSUED, paid: date = _BOUNDARY_PAID
+    secure_objects: SecureObjectRepository,
+    *,
+    issued: date = _BOUNDARY_ISSUED,
+    paid: date = _BOUNDARY_PAID,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     invoice = _boundary_invoice(_boundary_receipt(None, paid=paid).transaction_id, issued=issued)
     TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(
-        TransactionCatalogue.from_transactions((_boundary_receipt(invoice.invoice_id, paid=paid),))
+        TransactionCatalogue.from_transactions(
+            (_boundary_receipt(invoice.invoice_id, paid=paid),), authority=operation
+        ),
+        operation=operation,
     )
     InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(build_invoice_catalogue((invoice,)))
 
@@ -900,7 +909,7 @@ def _accrual_boundary_revision(
     _seed_profile(income_categories="trabajo,actividad_economica", extra_facts=_accrual_facts())
     _seed_filed_history(secure_objects)
     _seed_work_payers(operation)
-    _seed_boundary_invoice(secure_objects)
+    _seed_boundary_invoice(secure_objects, operation=operation)
     _seed_activity_payer(operation, certified)
     return _calculate(secure_objects, operation=operation).revision
 
@@ -976,14 +985,16 @@ def test_filed_fourth_quarter_retenciones_the_records_do_not_explain_withhold_fi
     assert stated[SourceDisagreementRole.CROSS_CHECK] == DisagreementDecimalValue.of(Decimal("100.00"))
 
 
-def _seed_rental_activity_receipt(secure_objects: SecureObjectRepository) -> None:
+def _seed_rental_activity_receipt(
+    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
+) -> None:
     """A rental activity (A01) invoice of the year, paid in the year with 150,00 withheld."""
     invoice = _boundary_invoice(_boundary_receipt(None, paid=_IN_YEAR_PAID).transaction_id, issued=_IN_YEAR_ISSUED)
     receipt = _boundary_receipt(invoice.invoice_id, paid=_IN_YEAR_PAID).model_copy(
         update={"tipo_actividad": TipoActividad.A01_ARRENDADORES_BIENES_INMUEBLES}
     )
     TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(
-        TransactionCatalogue.from_transactions((receipt,))
+        TransactionCatalogue.from_transactions((receipt,), authority=operation), operation=operation
     )
     InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(build_invoice_catalogue((invoice,)))
 
@@ -999,7 +1010,7 @@ def test_a_fourth_quarter_that_deducted_the_rental_activity_retenciones_is_itemi
     _seed_profile(income_categories="trabajo,actividad_economica")
     _seed_filed_history(secure_objects, fourth_quarter_retenciones=_BOUNDARY_RETENCION)
     _seed_work_payers(operation)
-    _seed_rental_activity_receipt(secure_objects)
+    _seed_rental_activity_receipt(secure_objects, operation=operation)
 
     revision = _calculate(secure_objects, operation=operation).revision
 
@@ -1015,7 +1026,7 @@ def test_a_fourth_quarter_that_left_out_the_rental_activity_retenciones_withhold
     _seed_profile(income_categories="trabajo,actividad_economica")
     _seed_filed_history(secure_objects, fourth_quarter_retenciones=Decimal("0"))
     _seed_work_payers(operation)
-    _seed_rental_activity_receipt(secure_objects)
+    _seed_rental_activity_receipt(secure_objects, operation=operation)
 
     revision = _calculate(secure_objects, operation=operation).revision
 

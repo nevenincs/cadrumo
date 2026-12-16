@@ -330,7 +330,7 @@ def _seeded_calculation(
     assert _SALE_CUOTA != _PURCHASE_CUOTA
 
     work_unit = _seed_work_unit(wu_repo, event_repo, operation=operation)
-    tx_repo.save(TransactionCatalogue.from_transactions((sale, purchase)))
+    tx_repo.save(TransactionCatalogue.from_transactions((sale, purchase), authority=operation), operation=operation)
     with calculation_ports_for_test(
         bucket_id=_BUCKET,
         work_unit_repository=wu_repo,
@@ -429,7 +429,7 @@ def test_calculate_rejects_caller_override_of_projected_box(
         iva_amount=_SALE_CUOTA,
     )
     work_unit = _seed_work_unit(wu_repo, event_repo, operation=operation)
-    tx_repo.save(TransactionCatalogue.from_transactions((sale,)))
+    tx_repo.save(TransactionCatalogue.from_transactions((sale,), authority=operation), operation=operation)
 
     with (
         pytest.raises(RegistryValidationError, match="computed registry casillas cannot be supplied as inputs"),

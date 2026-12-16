@@ -51,7 +51,6 @@ from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...domain.calculations.registry.capital_mobiliario_facts import resolve_capital_mobiliario_concept_vocabulary
 from ...domain.calculations.registry.errors import RegistryValidationError
-from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...domain.contribuyente.posicion_facts import POSICION_SECTION
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -97,7 +96,7 @@ def _add_position(world: _World, *, tipo: str) -> str:
     return str(outcome.row_index)
 
 
-def _remove_position(world: _World, row: str, *, authority: GovernedFactSource) -> None:
+def _remove_position(world: _World, row: str, *, authority: PinnedAuthorityOperation) -> None:
     decode = world.operation.profile_decode_context()
     remove_profile_repeatable_section_row(
         profile_id=world.profile_id,
@@ -110,7 +109,9 @@ def _remove_position(world: _World, row: str, *, authority: GovernedFactSource) 
     )
 
 
-def _row(world: _World, ports: LedgerActionPorts, **fields: object) -> Transaction:
+def _row(
+    world: _World, ports: LedgerActionPorts, *, operation: PinnedAuthorityOperation, **fields: object
+) -> Transaction:
     values: dict[str, object] = {
         "bucket_id": world.profile_id,
         "booked_date": date(_YEAR, 5, 2),
@@ -120,11 +121,13 @@ def _row(world: _World, ports: LedgerActionPorts, **fields: object) -> Transacti
         "business_classification": BusinessClassification.NOT_YET_PROCESSED,
         **fields,
     }
-    return create_manual_transaction(ManualLedgerTransactionCommand.model_validate(values), ports=ports).transaction
+    return create_manual_transaction(
+        ManualLedgerTransactionCommand.model_validate(values), ports=ports, operation=operation
+    ).transaction
 
 
-def _concept(world: _World, ports: LedgerActionPorts, token: str) -> object:
-    seed = _row(world, ports, description=f"seed {token}")
+def _concept(world: _World, ports: LedgerActionPorts, token: str, *, operation: PinnedAuthorityOperation) -> object:
+    seed = _row(world, ports, description=f"seed {token}", operation=operation)
     return resolve_classification_patch_values(
         LedgerClassifyPatch(concepto_capital_mobiliario=token),
         ("concepto_capital_mobiliario",),
@@ -150,8 +153,8 @@ def _update(world: _World, ports: LedgerActionPorts, transaction: Transaction, *
     return _update_result(world, ports, transaction, **fields).transaction
 
 
-def _stored(ports: LedgerActionPorts, transaction: Transaction) -> Transaction:
-    return ports.transaction_repository.load().transactions[transaction.transaction_id]
+def _stored(ports: LedgerActionPorts, transaction: Transaction, *, operation: PinnedAuthorityOperation) -> Transaction:
+    return ports.transaction_repository.load(operation=operation).transactions[transaction.transaction_id]
 
 
 @pytest.fixture
@@ -187,7 +190,7 @@ def ports(world: _World) -> LedgerActionPorts:
 
 
 def test_an_income_row_added_with_a_position_and_concept_keeps_both(world: _World, ports: LedgerActionPorts) -> None:
-    concept = _concept(world, ports, "intereses")
+    concept = _concept(world, ports, "intereses", operation=pinned_operation_for_tests())
 
     created = _row(
         world,
@@ -196,16 +199,17 @@ def test_an_income_row_added_with_a_position_and_concept_keeps_both(world: _Worl
         irpf_category=SAVINGS_LINK_IRPF_CATEGORY,
         posicion_ref=_POSITION,
         concepto_capital_mobiliario=concept,
+        operation=pinned_operation_for_tests(),
     )
 
-    stored = _stored(ports, created)
+    stored = _stored(ports, created, operation=pinned_operation_for_tests())
     assert stored.posicion_ref == _POSITION
     assert str(stored.concepto_capital_mobiliario) == "intereses"
 
 
 def test_every_declared_concept_can_be_linked_through_classification(world: _World, ports: LedgerActionPorts) -> None:
     for token in resolve_capital_mobiliario_concept_vocabulary(authority=world.operation).tokens:
-        created = _row(world, ports, description=f"row {token}")
+        created = _row(world, ports, description=f"row {token}", operation=pinned_operation_for_tests())
         patch = resolve_classification_patch_values(
             LedgerClassifyPatch(
                 business_classification="BUSINESS",
@@ -220,13 +224,13 @@ def test_every_declared_concept_can_be_linked_through_classification(world: _Wor
 
         updated = _update(world, ports, created, **patch)
 
-        stored = _stored(ports, updated)
+        stored = _stored(ports, updated, operation=pinned_operation_for_tests())
         assert stored.posicion_ref == _SECURITIES
         assert str(stored.concepto_capital_mobiliario) == token
 
 
 def test_a_concept_the_registry_does_not_declare_is_refused(world: _World, ports: LedgerActionPorts) -> None:
-    created = _row(world, ports)
+    created = _row(world, ports, operation=pinned_operation_for_tests())
 
     with pytest.raises(RegistryValidationError, match="bogus_concepto"):
         resolve_classification_patch_values(
@@ -241,8 +245,8 @@ def test_a_concept_the_registry_does_not_declare_is_refused(world: _World, ports
 def test_a_linked_business_row_not_under_the_savings_category_is_refused(
     world: _World, ports: LedgerActionPorts, category: str | None
 ) -> None:
-    created = _row(world, ports)
-    concept = _concept(world, ports, "intereses")
+    created = _row(world, ports, operation=pinned_operation_for_tests())
+    concept = _concept(world, ports, "intereses", operation=pinned_operation_for_tests())
 
     with pytest.raises(_REFUSED):
         _update(
@@ -255,12 +259,12 @@ def test_a_linked_business_row_not_under_the_savings_category_is_refused(
             concepto_capital_mobiliario=concept,
         )
 
-    assert _stored(ports, created).posicion_ref is None
+    assert _stored(ports, created, operation=pinned_operation_for_tests()).posicion_ref is None
 
 
 def test_a_linked_personal_row_carries_no_category(world: _World, ports: LedgerActionPorts) -> None:
-    created = _row(world, ports)
-    concept = _concept(world, ports, "intereses")
+    created = _row(world, ports, operation=pinned_operation_for_tests())
+    concept = _concept(world, ports, "intereses", operation=pinned_operation_for_tests())
 
     linked = _update(
         world,
@@ -270,14 +274,14 @@ def test_a_linked_personal_row_carries_no_category(world: _World, ports: LedgerA
         posicion_ref=_POSITION,
         concepto_capital_mobiliario=concept,
     )
-    assert _stored(ports, linked).posicion_ref == _POSITION
+    assert _stored(ports, linked, operation=pinned_operation_for_tests()).posicion_ref == _POSITION
 
 
 def test_a_position_without_a_concept_and_a_concept_without_a_position_are_refused(
     world: _World, ports: LedgerActionPorts
 ) -> None:
-    created = _row(world, ports)
-    concept = _concept(world, ports, "intereses")
+    created = _row(world, ports, operation=pinned_operation_for_tests())
+    concept = _concept(world, ports, "intereses", operation=pinned_operation_for_tests())
 
     with pytest.raises(_REFUSED):
         _update(world, ports, created, business_classification=BusinessClassification.PERSONAL, posicion_ref=_POSITION)
@@ -292,8 +296,8 @@ def test_a_position_without_a_concept_and_a_concept_without_a_position_are_refus
 
 
 def test_a_row_naming_a_position_and_a_lease_is_refused(world: _World, ports: LedgerActionPorts) -> None:
-    created = _row(world, ports)
-    concept = _concept(world, ports, "intereses")
+    created = _row(world, ports, operation=pinned_operation_for_tests())
+    concept = _concept(world, ports, "intereses", operation=pinned_operation_for_tests())
 
     with pytest.raises(_REFUSED):
         _update(
@@ -308,7 +312,7 @@ def test_a_row_naming_a_position_and_a_lease_is_refused(world: _World, ports: Le
 
 
 def test_clearing_both_fields_removes_the_link(world: _World, ports: LedgerActionPorts) -> None:
-    concept = _concept(world, ports, "dividendos")
+    concept = _concept(world, ports, "dividendos", operation=pinned_operation_for_tests())
     created = _row(
         world,
         ports,
@@ -316,6 +320,7 @@ def test_clearing_both_fields_removes_the_link(world: _World, ports: LedgerActio
         irpf_category=SAVINGS_LINK_IRPF_CATEGORY,
         posicion_ref=_POSITION,
         concepto_capital_mobiliario=concept,
+        operation=pinned_operation_for_tests(),
     )
     cleared = resolve_classification_patch_values(
         LedgerClassifyPatch(posicion_ref="  ", concepto_capital_mobiliario=""),
@@ -327,14 +332,14 @@ def test_clearing_both_fields_removes_the_link(world: _World, ports: LedgerActio
 
     updated = _update(world, ports, created, **cleared)
 
-    stored = _stored(ports, updated)
+    stored = _stored(ports, updated, operation=pinned_operation_for_tests())
     assert stored.posicion_ref is None
     assert stored.concepto_capital_mobiliario is None
 
 
 def test_the_csv_table_links_a_row_and_refuses_a_wrong_category(world: _World, ports: LedgerActionPorts) -> None:
-    good = _row(world, ports)
-    bad = _row(world, ports, description="other")
+    good = _row(world, ports, operation=pinned_operation_for_tests())
+    bad = _row(world, ports, description="other", operation=pinned_operation_for_tests())
     columns = frozenset({"irpf_category", "posicion_ref", "concepto_capital_mobiliario"})
 
     patch = build_bulk_row_classification_patch(
@@ -350,7 +355,7 @@ def test_the_csv_table_links_a_row_and_refuses_a_wrong_category(world: _World, p
         operation=world.operation,
     )
     updated = _update(world, ports, good, **{name: getattr(patch, name) for name in patch.model_fields_set})
-    assert _stored(ports, updated).posicion_ref == _POSITION
+    assert _stored(ports, updated, operation=pinned_operation_for_tests()).posicion_ref == _POSITION
 
     wrong = build_bulk_row_classification_patch(
         BulkClassifyRow(
@@ -399,7 +404,7 @@ def test_the_add_request_refuses_a_business_row_under_another_category(world: _W
 
 
 def test_a_settled_classification_is_correlated_with_the_savings_link(world: _World, ports: LedgerActionPorts) -> None:
-    created = _row(world, ports)
+    created = _row(world, ports, operation=pinned_operation_for_tests())
     patch = LedgerClassifyPatch(
         business_classification="BUSINESS",
         irpf_category=SAVINGS_LINK_IRPF_CATEGORY,
@@ -408,7 +413,10 @@ def test_a_settled_classification_is_correlated_with_the_savings_link(world: _Wo
     )
     resolved = resolve_classification_patch_values(patch, _LINK_FIELDS, current=created, operation=world.operation)
     result = classification_result_from_action(
-        UUID(world.profile_id), _update_result(world, ports, created, **resolved), language=DEFAULT_OUTPUT_LANGUAGE
+        UUID(world.profile_id),
+        _update_result(world, ports, created, **resolved),
+        language=DEFAULT_OUTPUT_LANGUAGE,
+        authority=pinned_operation_for_tests(),
     )
 
     assert result.posicion_ref == _POSITION
@@ -418,8 +426,10 @@ def test_a_settled_classification_is_correlated_with_the_savings_link(world: _Wo
     assert not classification_selected_fields_match(patch=stale, fields=_LINK_FIELDS, m210=None, result=result)
 
 
-def _link(world: _World, ports: LedgerActionPorts, position: str, token: str) -> Transaction:
-    created = _row(world, ports, description=f"{token} on {position}")
+def _link(
+    world: _World, ports: LedgerActionPorts, position: str, token: str, *, operation: PinnedAuthorityOperation
+) -> Transaction:
+    created = _row(world, ports, description=f"{token} on {position}", operation=operation)
     return _update(
         world,
         ports,
@@ -427,15 +437,15 @@ def _link(world: _World, ports: LedgerActionPorts, position: str, token: str) ->
         business_classification=BusinessClassification.BUSINESS,
         irpf_category=SAVINGS_LINK_IRPF_CATEGORY,
         posicion_ref=position,
-        concepto_capital_mobiliario=_concept(world, ports, token),
+        concepto_capital_mobiliario=_concept(world, ports, token, operation=operation),
     )
 
 
 def test_a_position_the_profile_does_not_hold_is_refused_naming_the_listing_door(
     world: _World, ports: LedgerActionPorts
 ) -> None:
-    created = _row(world, ports)
-    concept = _concept(world, ports, "intereses")
+    created = _row(world, ports, operation=pinned_operation_for_tests())
+    concept = _concept(world, ports, "intereses", operation=pinned_operation_for_tests())
 
     with pytest.raises(TransactionValidationError) as refused:
         _update(
@@ -449,7 +459,7 @@ def test_a_position_the_profile_does_not_hold_is_refused_naming_the_listing_door
         )
 
     assert refused.value.context == {"ref": "9", "door": POSITION_LIST_DOOR}
-    assert _stored(ports, created).posicion_ref is None
+    assert _stored(ports, created, operation=pinned_operation_for_tests()).posicion_ref is None
 
 
 def test_a_position_added_through_the_add_door_must_be_held(world: _World, ports: LedgerActionPorts) -> None:
@@ -460,15 +470,16 @@ def test_a_position_added_through_the_add_door_must_be_held(world: _World, ports
             business_classification=BusinessClassification.BUSINESS,
             irpf_category=SAVINGS_LINK_IRPF_CATEGORY,
             posicion_ref="9",
-            concepto_capital_mobiliario=_concept(world, ports, "intereses"),
+            concepto_capital_mobiliario=_concept(world, ports, "intereses", operation=pinned_operation_for_tests()),
+            operation=pinned_operation_for_tests(),
         )
 
     assert (refused.value.context or {})["door"] == POSITION_LIST_DOOR
 
 
 def test_a_concept_the_position_kind_cannot_carry_is_refused(world: _World, ports: LedgerActionPorts) -> None:
-    created = _row(world, ports)
-    concept = _concept(world, ports, "gasto_administracion_deposito")
+    created = _row(world, ports, operation=pinned_operation_for_tests())
+    concept = _concept(world, ports, "gasto_administracion_deposito", operation=pinned_operation_for_tests())
 
     with pytest.raises(TransactionValidationError) as refused:
         _update(
@@ -485,19 +496,19 @@ def test_a_concept_the_position_kind_cannot_carry_is_refused(world: _World, port
     assert context["ref"] == _DEPOSIT
     assert context["kind"] == "valores_negociables"
     assert context["door"] == CONCEPT_DOOR
-    assert _stored(ports, created).posicion_ref is None
+    assert _stored(ports, created, operation=pinned_operation_for_tests()).posicion_ref is None
 
 
 def test_a_concept_the_position_kind_carries_is_accepted(world: _World, ports: LedgerActionPorts) -> None:
-    linked = _link(world, ports, _SECURITIES, "gasto_administracion_deposito")
+    linked = _link(world, ports, _SECURITIES, "gasto_administracion_deposito", operation=pinned_operation_for_tests())
 
-    assert _stored(ports, linked).posicion_ref == _SECURITIES
+    assert _stored(ports, linked, operation=pinned_operation_for_tests()).posicion_ref == _SECURITIES
 
 
 def test_a_position_a_ledger_row_names_is_kept_until_the_link_is_cleared(
     world: _World, ports: LedgerActionPorts
 ) -> None:
-    linked = _link(world, ports, _DEPOSIT, "intereses")
+    linked = _link(world, ports, _DEPOSIT, "intereses", operation=pinned_operation_for_tests())
 
     with pytest.raises(UserProfileValidationError) as refused:
         _remove_position(world, _DEPOSIT, authority=pinned_operation_for_tests())

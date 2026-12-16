@@ -81,7 +81,9 @@ def test_a_row_linked_by_invoice_id_covers_its_accruing_invoice_in_the_instalmen
 ) -> None:
     row, invoices = _linked_ledger(link=True)
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR, DEVENGO)))
-    resolution = resolve_m130(ActivityAssetHistory(), "1T", rows=(row,), profile=profile, invoices=invoices, year=_YEAR)
+    resolution = resolve_m130(
+        ActivityAssetHistory(), "1T", rows=(row,), profile=profile, invoices=invoices, year=_YEAR, operation=operation
+    )
     assert m130_box(resolution) == _BASE
     assert not _accrual_gap(resolution)
 
@@ -91,7 +93,9 @@ def test_a_row_linked_by_invoice_id_covers_its_accruing_invoice_in_the_annual_re
 ) -> None:
     row, invoices = _linked_ledger(link=True)
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR, DEVENGO)))
-    resolution = resolve_m100(ActivityAssetHistory(), rows=(row,), profile=profile, invoices=invoices, year=_YEAR)
+    resolution = resolve_m100(
+        ActivityAssetHistory(), rows=(row,), profile=profile, invoices=invoices, year=_YEAR, operation=operation
+    )
     assert sum(resolution.binding_values.values(), Decimal("0")) == _BASE
     assert not _accrual_gap(resolution)
 
@@ -101,7 +105,9 @@ def test_an_accruing_invoice_no_row_names_still_withholds_the_expense_boxes(
 ) -> None:
     row, invoices = _linked_ledger(link=False)
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR, DEVENGO)))
-    resolution = resolve_m130(ActivityAssetHistory(), "1T", rows=(row,), profile=profile, invoices=invoices, year=_YEAR)
+    resolution = resolve_m130(
+        ActivityAssetHistory(), "1T", rows=(row,), profile=profile, invoices=invoices, year=_YEAR, operation=operation
+    )
     assert _accrual_gap(resolution)
 
 
@@ -170,7 +176,12 @@ def test_a_supplier_refund_linked_by_invoice_id_to_a_correction_refuses_under_ca
     linked_refund = refund.model_copy(update={"invoice_id": corrected.invoice_id})
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR, CASH)))
     resolution = resolve_m100(
-        ActivityAssetHistory(), rows=(row, linked_refund), profile=profile, invoices=repository, year=_YEAR
+        ActivityAssetHistory(),
+        rows=(row, linked_refund),
+        profile=profile,
+        invoices=repository,
+        year=_YEAR,
+        operation=operation,
     )
     assert any(
         item.reason == "unresolved_binding" and "rectificativa_refund_under_cash" in item.message

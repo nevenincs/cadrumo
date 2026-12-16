@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.manual_read import query_ledger_review_rows
@@ -45,6 +46,7 @@ def test_query_ledger_review_rows_filters_exact_period_and_projects_rows(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
         create_manual_transaction(
             ManualLedgerTransactionCommand(
@@ -58,15 +60,18 @@ def test_query_ledger_review_rows_filters_exact_period_and_projects_rows(
             ),
             ports=ports,
             occurred_at=datetime(2026, 6, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
         listed = query_ledger_review_rows(
             LedgerReviewQuery(bucket_id=BUCKET_ID, period=Period.from_year_and_code(2026, "05"), status="pending"),
             ports=ports,
+            operation=pinned_operation_for_tests(),
         )
         single = query_ledger_review_rows(
             LedgerReviewQuery(bucket_id=BUCKET_ID, transaction_id=may.ref.transaction_id),
             ports=ports,
+            operation=pinned_operation_for_tests(),
         )
         single_filtered_out = query_ledger_review_rows(
             LedgerReviewQuery(
@@ -75,6 +80,7 @@ def test_query_ledger_review_rows_filters_exact_period_and_projects_rows(
                 transaction_id=may.ref.transaction_id,
             ),
             ports=ports,
+            operation=pinned_operation_for_tests(),
         )
 
     assert [row.description for row in listed.rows] == ["may row"]
@@ -103,6 +109,7 @@ def test_query_ledger_review_rows_filters_by_direction(secure_objects: SecureObj
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
         expense = create_manual_transaction(
             ManualLedgerTransactionCommand(
@@ -115,15 +122,16 @@ def test_query_ledger_review_rows_filters_by_direction(secure_objects: SecureObj
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 2, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
         full = query_ledger_review_rows(
-            LedgerReviewQuery(bucket_id=BUCKET_ID),
-            ports=ports,
+            LedgerReviewQuery(bucket_id=BUCKET_ID), ports=ports, operation=pinned_operation_for_tests()
         )
         outgoing = query_ledger_review_rows(
             LedgerReviewQuery(bucket_id=BUCKET_ID, direction=TransactionDirection.OUTGOING.value),
             ports=ports,
+            operation=pinned_operation_for_tests(),
         )
 
     assert len(full.rows) == 2

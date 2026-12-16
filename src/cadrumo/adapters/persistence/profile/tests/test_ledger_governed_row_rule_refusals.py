@@ -22,6 +22,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.ledger import update_contracts, update_operation
 from .....application.ledger.action_ports import LedgerActionPorts
@@ -131,15 +132,15 @@ class _StoredLedger:
     def repository(self) -> TransactionCatalogueRepository:
         return TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=self.objects)
 
-    def store(self, row: Transaction) -> str:
-        self.repository().insert_with_secure_object_writes((row,), ())
+    def store(self, row: Transaction, *, operation: PinnedAuthorityOperation) -> str:
+        self.repository().insert_with_secure_object_writes((row,), (), operation=operation)
         return row.transaction_id
 
-    def revision(self) -> str:
-        return self.repository().load_revisioned()[1]
+    def revision(self, *, operation: PinnedAuthorityOperation) -> str:
+        return self.repository().load_revisioned(operation=operation)[1]
 
-    def row(self, transaction_id: str) -> Transaction:
-        return self.repository().load().transactions[transaction_id]
+    def row(self, transaction_id: str, *, operation: PinnedAuthorityOperation) -> Transaction:
+        return self.repository().load(operation=operation).transactions[transaction_id]
 
     def compose(self, *, bucket_id: str, operation: PinnedAuthorityOperation) -> LedgerActionPorts:
         assert bucket_id == _BUCKET_ID
@@ -194,14 +195,17 @@ def _classify(ledger: _StoredLedger, transaction_id: str, patch: dict[str, str])
     return cast(LedgerClassifyExecutionResult, ledger.operands.values[-1])
 
 
-def _unclassified_receipt(ledger: _StoredLedger, key: str, amount: Decimal) -> str:
+def _unclassified_receipt(
+    ledger: _StoredLedger, key: str, amount: Decimal, *, operation: PinnedAuthorityOperation
+) -> str:
     return ledger.store(
         _row(
             key,
             amount,
             direction=TransactionDirection.INCOMING,
             classification=BusinessClassification.NOT_YET_PROCESSED,
-        )
+        ),
+        operation=operation,
     )
 
 
@@ -216,33 +220,33 @@ def _substrate(taxable_base: str, iva_amount: str) -> dict[str, str]:
 
 def test_a_substrate_above_the_cash_is_refused_as_a_missing_withholding_category(ledger: _StoredLedger) -> None:
     """The refusal carries the typed kind the window's blocker is built from, and writes nothing."""
-    stored = _unclassified_receipt(ledger, "withholding-row", _CLASSIFY_CASH)
-    before = ledger.revision()
+    stored = _unclassified_receipt(ledger, "withholding-row", _CLASSIFY_CASH, operation=pinned_operation_for_tests())
+    before = ledger.revision(operation=pinned_operation_for_tests())
 
     result = _classify(ledger, stored, _substrate("4000", "840"))
 
     assert result.outcome == "validation_error"
     assert result.validation_kind == "needs_withholding_category"
-    assert ledger.revision() == before
+    assert ledger.revision(operation=pinned_operation_for_tests()) == before
     assert ledger.events.effects[-1] is OperationEffect.NONE
 
 
 def test_a_gap_no_category_explains_stays_the_bare_input_refusal(ledger: _StoredLedger) -> None:
     """A substrate below the cash is an unrecorded surcharge, which no IRPF category settles."""
-    stored = _unclassified_receipt(ledger, "withholding-row", _CLASSIFY_CASH)
-    before = ledger.revision()
+    stored = _unclassified_receipt(ledger, "withholding-row", _CLASSIFY_CASH, operation=pinned_operation_for_tests())
+    before = ledger.revision(operation=pinned_operation_for_tests())
 
     result = _classify(ledger, stored, _substrate("1000", "210"))
 
     assert result.outcome == "validation_error"
     assert result.validation_kind == "input"
-    assert ledger.revision() == before
+    assert ledger.revision(operation=pinned_operation_for_tests()) == before
 
 
 def test_an_article_on_a_row_that_is_not_domestic_exempt_is_refused(ledger: _StoredLedger) -> None:
     """The article qualifies only a domestic exempt row, so it is refused beside another IVA category."""
-    stored = _unclassified_receipt(ledger, "exempt-lesson", Decimal("300.00"))
-    before = ledger.revision()
+    stored = _unclassified_receipt(ledger, "exempt-lesson", Decimal("300.00"), operation=pinned_operation_for_tests())
+    before = ledger.revision(operation=pinned_operation_for_tests())
 
     result = _classify(
         ledger,
@@ -252,8 +256,8 @@ def test_an_article_on_a_row_that_is_not_domestic_exempt_is_refused(ledger: _Sto
 
     assert result.outcome == "validation_error"
     assert any("exemption_article" in message for message in result.validation_messages)
-    assert ledger.revision() == before
-    assert ledger.row(stored).exemption_article is None
+    assert ledger.revision(operation=pinned_operation_for_tests()) == before
+    assert ledger.row(stored, operation=pinned_operation_for_tests()).exemption_article is None
 
 
 # ---- Batch classify: the row's reason is the registered refusal -------------------------------
@@ -265,9 +269,10 @@ _BATCH_CUOTA = Decimal("420.00")
 _BATCH_HEADER = "transaction_id,classification,taxable_base,iva_rate,iva_amount\n"
 
 
-def _business_receipt(ledger: _StoredLedger, key: str, amount: Decimal) -> str:
+def _business_receipt(ledger: _StoredLedger, key: str, amount: Decimal, *, operation: PinnedAuthorityOperation) -> str:
     return ledger.store(
-        _row(key, amount, direction=TransactionDirection.INCOMING, classification=BusinessClassification.BUSINESS)
+        _row(key, amount, direction=TransactionDirection.INCOMING, classification=BusinessClassification.BUSINESS),
+        operation=operation,
     )
 
 
@@ -290,8 +295,8 @@ def test_the_batch_says_why_a_net_of_withholding_row_was_not_taken(
     language: OutputLanguage, ledger: _StoredLedger
 ) -> None:
     """The row's reason is the registered refusal, not Pydantic's arithmetic report."""
-    stored = _business_receipt(ledger, "withholding-row", _BATCH_CASH)
-    before = ledger.revision()
+    stored = _business_receipt(ledger, "withholding-row", _BATCH_CASH, operation=pinned_operation_for_tests())
+    before = ledger.revision(operation=pinned_operation_for_tests())
 
     result = _batch(ledger, _BATCH_HEADER + f"{stored},BUSINESS,{_BATCH_BASE},0.21,{_BATCH_CUOTA}\n", language=language)
 
@@ -301,15 +306,15 @@ def test_the_batch_says_why_a_net_of_withholding_row_was_not_taken(
     assert reason == tr("errors.error.ledger_gross_above_cash_needs_withholding_category", locale=language.value)
     for leaked in ("pydantic", "taxable_base", "iva_amount", "validation error"):
         assert leaked not in reason.lower()
-    assert ledger.revision() == before
+    assert ledger.revision(operation=pinned_operation_for_tests()) == before
 
 
 def test_a_rule_breaking_row_is_refused_on_its_own_and_the_batch_applies_the_rest(ledger: _StoredLedger) -> None:
     """One row the governed rules refuse fails alone; the valid row beside it is stored."""
-    refused = _business_receipt(ledger, "withholding-row", _BATCH_CASH)
+    refused = _business_receipt(ledger, "withholding-row", _BATCH_CASH, operation=pinned_operation_for_tests())
     # 1000.00 plus 210.00 IVA reconstitutes the 1210.00 that moved.
-    valid = _business_receipt(ledger, "plain-row", Decimal("1210.00"))
-    refused_before = ledger.row(refused)
+    valid = _business_receipt(ledger, "plain-row", Decimal("1210.00"), operation=pinned_operation_for_tests())
+    refused_before = ledger.row(refused, operation=pinned_operation_for_tests())
 
     result = _batch(
         ledger,
@@ -323,7 +328,7 @@ def test_a_rule_breaking_row_is_refused_on_its_own_and_the_batch_applies_the_res
     (failure,) = result.failures
     assert failure.transaction_id == refused
     assert failure.reason == tr("errors.error.ledger_gross_above_cash_needs_withholding_category", locale="en")
-    stored = ledger.repository().load().transactions
+    stored = ledger.repository().load(operation=pinned_operation_for_tests()).transactions
     assert stored[refused] == refused_before
     (applied,) = (row for row in stored.values() if row.transaction_id != refused)
     assert (applied.taxable_base, applied.iva_amount) == (Decimal("1000.00"), Decimal("210.00"))
@@ -332,7 +337,7 @@ def test_a_rule_breaking_row_is_refused_on_its_own_and_the_batch_applies_the_res
 # ---- Update: an amount the split no longer matches --------------------------------------------
 
 
-def _office_rent(ledger: _StoredLedger) -> Transaction:
+def _office_rent(ledger: _StoredLedger, *, operation: PinnedAuthorityOperation) -> Transaction:
     """A stored business expense of 800.00 split into 661.16 base and 138.84 IVA at 21 %."""
     row = _row(
         "amount-correction-row",
@@ -341,7 +346,7 @@ def _office_rent(ledger: _StoredLedger) -> Transaction:
         classification=BusinessClassification.BUSINESS,
         split=(Decimal("661.16"), Decimal("138.84")),
     )
-    ledger.store(row)
+    ledger.store(row, operation=operation)
     return row
 
 
@@ -371,9 +376,9 @@ def _correct(
 def test_a_new_amount_the_split_no_longer_matches_is_refused_with_a_sentence_naming_the_figures(
     language: OutputLanguage, ledger: _StoredLedger
 ) -> None:
-    stored = _office_rent(ledger)
-    before = ledger.revision()
-    catalogue_before = ledger.repository().load().transactions
+    stored = _office_rent(ledger, operation=pinned_operation_for_tests())
+    before = ledger.revision(operation=pinned_operation_for_tests())
+    catalogue_before = ledger.repository().load(operation=pinned_operation_for_tests()).transactions
     events_before = ledger.ports.bucket_event_repository.load().events
 
     outcome = _correct(ledger, stored, language=language, amount="850")
@@ -394,9 +399,9 @@ def test_a_new_amount_the_split_no_longer_matches_is_refused_with_a_sentence_nam
     assert "800.00" in sentence and "850.00" in sentence
     for developer_text in ("taxable_base", "iva_amount", "recargo_amount", "--recargo", "to the cent"):
         assert developer_text not in sentence
-    assert ledger.revision() == before
+    assert ledger.revision(operation=pinned_operation_for_tests()) == before
     assert set(catalogue_before) == {stored.transaction_id}
-    assert ledger.repository().load().transactions == catalogue_before
+    assert ledger.repository().load(operation=pinned_operation_for_tests()).transactions == catalogue_before
     assert ledger.ports.bucket_event_repository.load().events == events_before
 
 
@@ -415,7 +420,7 @@ def test_the_refusal_is_logged_with_the_rule_that_refused_and_no_figure(
 ) -> None:
     sink = _Lines()
     monkeypatch.setattr(update_operation, "_log", sink)
-    stored = _office_rent(ledger)
+    stored = _office_rent(ledger, operation=pinned_operation_for_tests())
 
     _correct(ledger, stored, amount="850")
 
@@ -437,18 +442,22 @@ def test_a_replacement_breaking_the_cash_accounting_axis_is_refused(ledger: _Sto
         direction=TransactionDirection.OUTGOING,
         classification=BusinessClassification.BUSINESS,
     )
-    ledger.store(first)
-    before = ledger.revision()
+    ledger.store(first, operation=pinned_operation_for_tests())
+    before = ledger.revision(operation=pinned_operation_for_tests())
     forged = first.model_copy(
         update={"cash_accounting_treatment": IvaCashAccountingTreatment("supplier_regime"), "operation_date": None},
     )
     repository = ledger.repository()
-    replaced = replace_transaction(repository.load(), old_transaction_id=first.transaction_id, replacement=forged)
+    replaced = replace_transaction(
+        repository.load(operation=pinned_operation_for_tests()),
+        old_transaction_id=first.transaction_id,
+        replacement=forged,
+    )
 
     with pytest.raises(LedgerWriteRefusedBeforeWriteError) as refused:
-        repository.save(replaced)
+        repository.save(replaced, operation=pinned_operation_for_tests())
 
     assert isinstance(refused.value.__cause__, (TransactionValidationError, ValidationError))
     assert "operation_date" in str(refused.value.__cause__)
-    assert ledger.revision() == before
-    assert ledger.row(first.transaction_id) == first
+    assert ledger.revision(operation=pinned_operation_for_tests()) == before
+    assert ledger.row(first.transaction_id, operation=pinned_operation_for_tests()) == first

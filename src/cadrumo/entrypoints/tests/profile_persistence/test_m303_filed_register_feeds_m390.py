@@ -134,7 +134,9 @@ def _export_filed_quarter(secure_objects: SecureObjectRepository, revision_id: s
         )
 
 
-def _book_late_sale(secure_objects: SecureObjectRepository, period: str) -> None:
+def _book_late_sale(
+    secure_objects: SecureObjectRepository, period: str, *, operation: PinnedAuthorityOperation
+) -> None:
     repository = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
     late = iva_transaction(
         f"late-sale-{period}",
@@ -143,7 +145,12 @@ def _book_late_sale(secure_objects: SecureObjectRepository, period: str) -> None
         iva_amount=_LATE_SALE_IVA,
         period=period,
     )
-    repository.save(TransactionCatalogue.from_transactions((*repository.load().values(), late)))
+    repository.save(
+        TransactionCatalogue.from_transactions(
+            (*repository.load(operation=operation).values(), late), authority=operation
+        ),
+        operation=operation,
+    )
 
 
 def _import_fichero(
@@ -191,7 +198,9 @@ def test_filed_ficheros_imported_over_changed_quarters_feed_the_annual_summary(
 ) -> None:
     store_profile(secure_objects)
     # Plain domestic quarters, so each verifies on the invoices it books alone.
-    persist_year_of_invoices(secure_objects, facts_by_period=IRENE_QUARTER_FACTS, authority=operation)
+    persist_year_of_invoices(
+        secure_objects, facts_by_period=IRENE_QUARTER_FACTS, authority=operation, operation=operation
+    )
     filed_devengada = Decimal("0")
     local_devengada = Decimal("0")
     for period in QUARTER_ORDER:
@@ -200,7 +209,7 @@ def test_filed_ficheros_imported_over_changed_quarters_feed_the_annual_summary(
         _export_filed_quarter(secure_objects, filed.calculation_revision_id, fichero)
         filed_devengada += Decimal(filed.casilla_values[DEVENGADA_TOTAL])
 
-        _book_late_sale(secure_objects, period)
+        _book_late_sale(secure_objects, period, operation=operation)
         work_unit, local = calculate_m303_quarter_revision(secure_objects, period=period, operation=operation)
         assert Decimal(local.casilla_values[DEVENGADA_TOTAL]) == (
             Decimal(filed.casilla_values[DEVENGADA_TOTAL]) + _LATE_SALE_IVA

@@ -212,7 +212,7 @@ with bundled_indexed_authority().operation() as operation:
             lambda: FiledDeclaracionObservationStore(Path("sede-cache")).load_observation(Path("observation")),
         ),
         ("attachment", lambda: AttachmentStore().read_bytes("a" * 64)),
-        ("transactions", lambda: TransactionCatalogueRepository(bucket_id=BUCKET_A_ID).load()),
+        ("transactions", lambda: TransactionCatalogueRepository(bucket_id=BUCKET_A_ID).load(operation=operation)),
         ("invoices", lambda: InvoiceCatalogueRepository().load()),
         ("filing_drafts", lambda: ModeloDraftRepository(bucket_id=BUCKET_A_ID).load("d" * 64)),
         ("submission", lambda: SubmissionRepository().list_submission_ids()),
@@ -402,18 +402,30 @@ def test_auth_session_store_default_isolates_active_profile_writes(tmp_path: Pat
     assert first_cookie["value"] == BUCKET_A_ID
 
 
-def test_transaction_repository_default_isolates_bucket_writes(tmp_path: Path) -> None:
+def test_transaction_repository_default_isolates_bucket_writes(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     with active_runtime(tmp_path, BUCKET_A_ID):
         repo = TransactionCatalogueRepository(bucket_id=BUCKET_A_ID)
-        repo.save(TransactionCatalogue.from_transactions((runtime_attached_repositories_transaction(BUCKET_A_ID),)))
+        repo.save(
+            TransactionCatalogue.from_transactions(
+                (runtime_attached_repositories_transaction(BUCKET_A_ID),), authority=operation
+            ),
+            operation=operation,
+        )
 
     with active_runtime(tmp_path, BUCKET_B_ID):
         repo = TransactionCatalogueRepository(bucket_id=BUCKET_B_ID)
-        assert len(repo.load().transactions) == 0
-        repo.save(TransactionCatalogue.from_transactions((runtime_attached_repositories_transaction(BUCKET_B_ID),)))
+        assert len(repo.load(operation=operation).transactions) == 0
+        repo.save(
+            TransactionCatalogue.from_transactions(
+                (runtime_attached_repositories_transaction(BUCKET_B_ID),), authority=operation
+            ),
+            operation=operation,
+        )
 
     with active_runtime(tmp_path, BUCKET_A_ID):
-        loaded = TransactionCatalogueRepository(bucket_id=BUCKET_A_ID).load()
+        loaded = TransactionCatalogueRepository(bucket_id=BUCKET_A_ID).load(operation=operation)
 
     assert len(loaded.transactions) == 1
     transaction = next(iter(loaded.transactions.values()))

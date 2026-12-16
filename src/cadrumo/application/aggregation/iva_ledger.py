@@ -677,10 +677,10 @@ def aggregate_iva_ledger_observations_from_repositories(
     # for those rows. A period with no calendar span falls back to the
     # unfiltered load.
     if not period.has_date_span():
-        window = repository.load()
+        window = repository.load(operation=operation)
         out_of_window_summary = None
     else:
-        date_partition = repository.partition_by_date_range(period.start_date, period.end_date)
+        date_partition = repository.partition_by_date_range(period.start_date, period.end_date, operation=operation)
         window = date_partition.in_window
         out_of_window_summary = (
             date_partition.out_of_window_summary
@@ -708,6 +708,7 @@ def aggregate_iva_ledger_observations_from_repositories(
                 filing_year=period.filing_year,
                 investment_asset_register=investment_asset_register,
                 repository=repository,
+                operation=operation,
             )
             if period.has_date_span()
             else None
@@ -734,6 +735,7 @@ def _register_acquisition_rows_outside_window(
     filing_year: int,
     investment_asset_register: BienesInversionIvaRegister | None,
     repository: TransactionCatalogueRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> TransactionCatalogue:
     """Read the filing year's register-named acquisition rows a period window left out.
 
@@ -743,15 +745,15 @@ def _register_acquisition_rows_outside_window(
     simply absent from the result, and the reciprocity contract refuses it.
     """
     if investment_asset_register is None:
-        return TransactionCatalogue.from_transactions(())
+        return TransactionCatalogue.from_transactions((), authority=operation)
     outside_ids = {
         record.acquisition_ledger_id
         for record in investment_asset_register.records
         if record.acquisition_year == filing_year and catalogue.get(record.acquisition_ledger_id) is None
     }
     if not outside_ids:
-        return TransactionCatalogue.from_transactions(())
-    return repository.load_by_ids(outside_ids)
+        return TransactionCatalogue.from_transactions((), authority=operation)
+    return repository.load_by_ids(outside_ids, operation=operation)
 
 
 def _validate_investment_asset_authority(

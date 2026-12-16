@@ -16,6 +16,7 @@ from cadrumo.domain.transactions.enums import BusinessClassification, Transactio
 from cadrumo.domain.transactions.models import TransactionCatalogue
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .ledger_action_create_support import (
     POST_UPDATE_EVENT_PAYLOADS,
     PRESERVED_CREATE_AUDIT_FIELDS,
@@ -45,7 +46,9 @@ class _UpdateManualOutcome:
     events: tuple[BucketEvent, ...]
 
 
-def _drive_update_manual_transaction(secure_objects: SecureObjectRepository) -> _UpdateManualOutcome:
+def _drive_update_manual_transaction(
+    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
+) -> _UpdateManualOutcome:
     """Run the canonical create -> update scenario and bundle the observable state."""
     transaction_repository, event_repository = repositories(secure_objects)
     with ledger_ports_for_test(
@@ -65,6 +68,7 @@ def _drive_update_manual_transaction(secure_objects: SecureObjectRepository) -> 
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=operation,
         )
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -89,27 +93,29 @@ def _drive_update_manual_transaction(secure_objects: SecureObjectRepository) -> 
             ports=ports,
             occurred_at=datetime(2026, 5, 2, 10, 0, tzinfo=UTC),
         )
-    reloaded = transaction_repository.load()
+    reloaded = transaction_repository.load(operation=operation)
     events = tuple(event_repository.load().for_bucket(BUCKET_ID))
     return _UpdateManualOutcome(created=created, updated=updated, reloaded=reloaded, events=events)
 
 
 def test_update_manual_transaction_retires_previous_transaction_id_from_catalogue(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    outcome = _drive_update_manual_transaction(secure_objects)
+    outcome = _drive_update_manual_transaction(secure_objects, operation=authority_operation)
     assert outcome.created.ref.transaction_id not in outcome.reloaded.transactions
 
 
-def test_update_manual_transaction_persists_replacement_transaction_id(secure_objects: SecureObjectRepository) -> None:
-    outcome = _drive_update_manual_transaction(secure_objects)
+def test_update_manual_transaction_persists_replacement_transaction_id(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    outcome = _drive_update_manual_transaction(secure_objects, operation=authority_operation)
     assert outcome.updated.ref.transaction_id in outcome.reloaded.transactions
 
 
 def test_update_manual_transaction_replaces_field(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    outcome = _drive_update_manual_transaction(secure_objects)
+    outcome = _drive_update_manual_transaction(secure_objects, operation=authority_operation)
     for attr_path, expected in UPDATED_FIELD_EXPECTATIONS:
         actual: object = outcome.updated.transaction
         for segment in attr_path.split("."):
@@ -118,15 +124,17 @@ def test_update_manual_transaction_replaces_field(
 
 
 def test_update_manual_transaction_preserves_original_audit_field(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    outcome = _drive_update_manual_transaction(secure_objects)
+    outcome = _drive_update_manual_transaction(secure_objects, operation=authority_operation)
     for attr in PRESERVED_CREATE_AUDIT_FIELDS:
         assert getattr(outcome.updated.transaction, attr) == getattr(outcome.created.transaction, attr), attr
 
 
-def test_update_manual_transaction_records_edit_lineage_entry(secure_objects: SecureObjectRepository) -> None:
-    outcome = _drive_update_manual_transaction(secure_objects)
+def test_update_manual_transaction_records_edit_lineage_entry(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    outcome = _drive_update_manual_transaction(secure_objects, operation=authority_operation)
     entry = outcome.updated.transaction.edit_lineage[-1]
     assert entry.previous_transaction_id == outcome.created.ref.transaction_id
     assert entry.actor == "operator-B"
@@ -134,13 +142,15 @@ def test_update_manual_transaction_records_edit_lineage_entry(secure_objects: Se
     assert entry.bucket_event_id == outcome.updated.bucket_event_ids[0]
 
 
-def test_update_manual_transaction_emits_expected_event_chain(secure_objects: SecureObjectRepository) -> None:
+def test_update_manual_transaction_emits_expected_event_chain(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
     """The created event is chronologically first; the three same-instant
     update events (edit/classification/allocation) are tie-broken by
     content-addressed ``event_id`` per ``bucket_event_order_key``, so their
     relative order is not a meaningful contract — only membership is.
     """
-    outcome = _drive_update_manual_transaction(secure_objects)
+    outcome = _drive_update_manual_transaction(secure_objects, operation=authority_operation)
     assert outcome.events[0].event_type == BucketEventType.LEDGER_TRANSACTION_CREATED
     assert {event.event_type for event in outcome.events[1:]} == {
         BucketEventType.LEDGER_TRANSACTION_UPDATED,
@@ -149,29 +159,31 @@ def test_update_manual_transaction_emits_expected_event_chain(secure_objects: Se
     }
 
 
-def test_update_manual_transaction_links_update_events_to_result(secure_objects: SecureObjectRepository) -> None:
-    outcome = _drive_update_manual_transaction(secure_objects)
+def test_update_manual_transaction_links_update_events_to_result(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    outcome = _drive_update_manual_transaction(secure_objects, operation=authority_operation)
     assert {event.event_id for event in outcome.events[1:]} == set(outcome.updated.bucket_event_ids)
 
 
 def test_update_manual_transaction_event_payload_marks_mutation_kind(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    outcome = _drive_update_manual_transaction(secure_objects)
+    outcome = _drive_update_manual_transaction(secure_objects, operation=authority_operation)
     events_by_type = {event.event_type: event for event in outcome.events}
     for event_type, payload_key, expected in POST_UPDATE_EVENT_PAYLOADS:
         assert events_by_type[event_type].payload[payload_key] == expected, (event_type, payload_key)
 
 
 def test_update_manual_transaction_edit_event_references_previous_transaction(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    outcome = _drive_update_manual_transaction(secure_objects)
+    outcome = _drive_update_manual_transaction(secure_objects, operation=authority_operation)
     assert outcome.events[1].payload["previous_transaction_id"] == outcome.created.ref.transaction_id
 
 
 def test_update_manual_transaction_post_update_events_target_new_transaction_id(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    outcome = _drive_update_manual_transaction(secure_objects)
+    outcome = _drive_update_manual_transaction(secure_objects, operation=authority_operation)
     assert {event.object_id for event in outcome.events[1:]} == {outcome.updated.ref.transaction_id}

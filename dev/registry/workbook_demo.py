@@ -8,6 +8,7 @@ The shared compiler and materializers own all layout, formulas and formatting.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -42,6 +43,7 @@ from cadrumo.core.payment_election import PaymentElection
 from cadrumo.core.prior_domiciliation_election import PriorDomiciliationElection
 from cadrumo.core.refund_election import RefundElection
 from cadrumo.core.result_disposition import ResultDisposition
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from cadrumo.domain.calculations.registry.schema import RegistrySnapshot
 from cadrumo.domain.modelos.calculation_revision import CalculationRevision
@@ -49,11 +51,12 @@ from cadrumo.domain.period import calculation_filing_date
 
 from .compiler.authority import compiled_bundled_authority
 from .workbook_demo_cases import DemoCase, demo_cases
+from .workbook_demo_formula_inputs import m303_formula_inputs
 from .workbook_demo_inputs import demonstration_inputs, demonstration_text_bindings
 from .workbook_demo_intracommunity import intracommunity_records
 from .workbook_demo_m303 import m303_demonstration_facts
 from .workbook_demo_members import contribution_member_records
-from .workbook_demo_notice import demonstration_notice
+from .workbook_demo_notice import demonstration_notice, m303_demonstration_notice
 from .workbook_demo_records import (
     annual_capital_records,
     annual_employment_records,
@@ -64,9 +67,9 @@ from .workbook_demo_records import (
 from .workbook_demo_third_parties import third_party_records
 
 
-def demonstration_snapshot(case: DemoCase) -> RegistrySnapshot:
+def demonstration_snapshot(case: DemoCase, *, authority: ValidatedRegistryAuthority) -> RegistrySnapshot:
     """Validate mutable development source in memory, without installing it."""
-    return compiled_bundled_authority().snapshot(
+    return authority.snapshot(
         case.modelo,
         filing_year=case.filing_year,
         period=case.period,
@@ -174,12 +177,16 @@ def _build_form_plan(
     inputs: OperatorInputs,
     bindings: dict[str, Decimal],
     text_bindings: dict[str, str],
+    *,
+    saved_facts: Callable[[], tuple[CalculationRevision | None, FilingProducerSnapshot | None]],
+    authority: GovernedFactSource,
 ) -> SheetExportPlan:
-    """Build the form with fictional inputs inside the governed registry scope."""
-    with (
-        override_settings(cadrumo_output_language="es"),
-        validating_governed_facts(authority := compiled_bundled_authority()),
-    ):
+    """Build the form with fictional inputs inside the governed registry scope.
+
+    ``saved_facts`` supplies the saved revision and producer facts, resolved
+    inside the same scope through the case's own authority.
+    """
+    with override_settings(cadrumo_output_language="es"), validating_governed_facts(authority):
         plan = build_export_plan(snapshot, operator_inputs=inputs, authority=authority)
         anchor = (
             calculation_filing_date(snapshot.filing_period, authority=authority)
@@ -209,14 +216,7 @@ def _build_form_plan(
             for cell in plan.value_cells
         )
         plan = SheetExportPlan.model_validate({**dict(plan), "value_cells": cells})
-        saved, producer = (
-            m303_demonstration_facts(snapshot)
-            if case.modelo == "303"
-            else (
-                demonstration_records(snapshot, authority=authority),
-                demonstration_producer(case, authority=authority),
-            )
-        )
+        saved, producer = saved_facts()
         plan = add_form_workbook(
             plan,
             snapshot,
@@ -239,10 +239,9 @@ def _mark_form_titles(plan: SheetExportPlan) -> tuple[SheetValueCell, ...]:
     )
 
 
-def _annotate_demonstration(plan: SheetExportPlan, case: DemoCase) -> SheetExportPlan:
+def _annotate_demonstration(plan: SheetExportPlan, case: DemoCase, notice: str) -> SheetExportPlan:
     """Mark fictional titles and install the scenario disclosure."""
     cells = _mark_form_titles(plan)
-    notice = demonstration_notice(case)
     cells = tuple(
         cell.model_copy(update={"value": notice})
         if cell.address.tab is TabName.GUIDE and cell.address.row == 3
@@ -265,15 +264,69 @@ def _annotate_demonstration(plan: SheetExportPlan, case: DemoCase) -> SheetExpor
     return SheetExportPlan.model_validate({**dict(plan), "value_cells": cells, "guide": guide, "row_heights": heights})
 
 
-def build_demonstration_plan(case: DemoCase) -> tuple[RegistrySnapshot, SheetExportPlan]:
-    """Use the same typed form compiler for each modelo and preserve its formulas."""
-    snapshot = demonstration_snapshot(case)
-    authority = compiled_bundled_authority()
+def build_demonstration_plan(
+    case: DemoCase, *, authority: ValidatedRegistryAuthority
+) -> tuple[RegistrySnapshot, SheetExportPlan]:
+    """Use the same typed form compiler for each modelo and preserve its formulas.
+
+    ``authority`` is the one compiled generation every case but Modelo 303
+    reads. A Modelo 303 case runs wholly on one published lease instead and
+    never reads ``authority``.
+    """
+    if case.modelo == "303":
+        return build_m303_demonstration_plan(case)
+    snapshot = demonstration_snapshot(case, authority=authority)
     with validating_governed_facts(authority):
         inputs, bindings = demonstration_inputs(snapshot, case, authority=authority)
         text_bindings = demonstration_text_bindings(snapshot, case)
-    plan = _build_form_plan(snapshot, case, inputs, bindings, text_bindings)
-    return snapshot, _annotate_demonstration(plan, case)
+    plan = _build_form_plan(
+        snapshot,
+        case,
+        inputs,
+        bindings,
+        text_bindings,
+        saved_facts=lambda: (
+            demonstration_records(snapshot, authority=authority),
+            demonstration_producer(case, authority=authority),
+        ),
+        authority=authority,
+    )
+    return snapshot, _annotate_demonstration(plan, case, demonstration_notice(case, authority=authority))
+
+
+def build_m303_demonstration_plan(case: DemoCase) -> tuple[RegistrySnapshot, SheetExportPlan]:
+    """Build the Modelo 303 demonstration on one published authority lease.
+
+    The snapshot, inputs, saved facts and form all read that lease, so the
+    workbook shows the published edition and no second generation.
+    """
+    with bundled_indexed_authority().operation() as operation:
+        snapshot = operation.snapshot(
+            case.modelo,
+            filing_year=case.filing_year,
+            period=case.period,
+            revision_id=case.revision,
+            grade=case.authority_grade,
+        )
+        # A published generation addresses the form separately; join it under the same pin.
+        layout = operation.snapshot_form_layout(snapshot)
+        if layout is not None:
+            snapshot = snapshot.model_copy(
+                update={"revision": snapshot.revision.model_copy(update={"form_layouts": (layout,)})}
+            )
+        with validating_governed_facts(operation):
+            inputs, bindings = m303_formula_inputs(snapshot, case)
+            text_bindings = demonstration_text_bindings(snapshot, case)
+        plan = _build_form_plan(
+            snapshot,
+            case,
+            inputs,
+            bindings,
+            text_bindings,
+            saved_facts=lambda: m303_demonstration_facts(snapshot, operation=operation),
+            authority=operation,
+        )
+    return snapshot, _annotate_demonstration(plan, case, m303_demonstration_notice(case))
 
 
 def main() -> None:
@@ -288,8 +341,9 @@ def main() -> None:
     args = parser.parse_args()
     destination = args.output_directory.resolve()
     destination.mkdir(parents=True, exist_ok=True)
-    for case in demo_cases():
-        _, plan = build_demonstration_plan(case)
+    authority = compiled_bundled_authority()
+    for case in demo_cases(authority=authority):
+        _, plan = build_demonstration_plan(case, authority=authority)
         stem = f"modelo-{case.modelo}-{case.filing_year}-{case.period}-ejemplo"
         json_path = destination / f"{stem}.json"
         xlsx_path = destination / f"{stem}.xlsx"

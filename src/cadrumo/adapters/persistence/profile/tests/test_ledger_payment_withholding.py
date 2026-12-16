@@ -319,11 +319,13 @@ def test_request_for_another_transaction_is_refused() -> None:
     assert _refusal(transaction, ledger_payment_withholding_request(other)) == "transaction_identity_mismatch"
 
 
-def test_unknown_transaction_id_is_refused_by_the_catalogue_lookup() -> None:
+def test_unknown_transaction_id_is_refused_by_the_catalogue_lookup(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """An id the catalogue does not hold is a refusal, never an empty capture."""
     held = payroll_payment()
     missing = payroll_payment(provider_id="payroll-never-stored")
-    catalogue = TransactionCatalogue.from_transactions([held])
+    catalogue = TransactionCatalogue.from_transactions([held], authority=authority_operation)
 
     assert resolve_ledger_payment_transaction(catalogue, held.transaction_id) == held
     with pytest.raises(LedgerPaymentWithholdingEvidenceError) as exc_info:

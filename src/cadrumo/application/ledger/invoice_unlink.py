@@ -30,6 +30,7 @@ from enum import StrEnum
 from ...core.errors.hierarchy import CadrumoError
 from ...domain.buckets.event import BucketEventType
 from ...domain.buckets.event_repository import bucket_event_history_write
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
 from ...domain.transactions.models import Transaction, TransactionCatalogue
@@ -130,6 +131,7 @@ def unlink_manual_transaction_invoice(
     source_command: str,
     ports: LedgerActionPorts,
     occurred_at: datetime | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> InvoiceUnlinkResult:
     """Remove the link between one movement and one invoice, recording the removal.
 
@@ -153,10 +155,13 @@ def unlink_manual_transaction_invoice(
     invoices = invoices_repo.load_by_ids((invoice_id,))
     keyed = transactions_repo if isinstance(transactions_repo, TransactionRowWriterProtocol) else None
     if keyed is None:
-        transactions, transaction_revision_id = transactions_repo.load_revisioned()
+        transactions, transaction_revision_id = transactions_repo.load_revisioned(operation=operation)
     else:
         # The unlink changes one movement: read and written by its key, guarded on that row.
-        transactions, transaction_revision_id = transactions_repo.load_by_ids((transaction_id,)), ""
+        transactions, transaction_revision_id = (
+            transactions_repo.load_by_ids((transaction_id,), operation=operation),
+            "",
+        )
     current = _plan(
         transactions,
         invoices,
@@ -194,14 +199,13 @@ def unlink_manual_transaction_invoice(
                 updated_transactions,
                 expected_revision_id=transaction_revision_id,
                 extra_writes=related_writes,
+                operation=operation,
             )
         else:
             # A link only the invoice cites leaves the movement as it is; writing
             # it back unchanged still refuses when it changed since it was read.
             keyed.replace_link_if_current_with_secure_object_writes(
-                current,
-                updated_transactions.transactions[current.transaction_id],
-                related_writes,
+                current, updated_transactions.transactions[current.transaction_id], related_writes, operation=operation
             )
     except LedgerPersistenceConflictError as conflict:
         # The batch rolled back whole. Name what changed by re-deciding against
@@ -209,9 +213,9 @@ def unlink_manual_transaction_invoice(
         # concurrent write to the movement catalogue.
         fresh_invoices = invoices_repo.load_by_ids((invoice_id,))
         fresh_transactions = (
-            transactions_repo.load_revisioned()[0]
+            transactions_repo.load_revisioned(operation=operation)[0]
             if keyed is None
-            else transactions_repo.load_by_ids((transaction_id,))
+            else transactions_repo.load_by_ids((transaction_id,), operation=operation)
         )
         _plan(
             fresh_transactions,

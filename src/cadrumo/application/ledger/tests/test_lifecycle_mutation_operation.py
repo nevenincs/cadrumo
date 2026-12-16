@@ -212,7 +212,9 @@ def _ports_factory(
         def load(self):
             return SimpleNamespace(transactions={_TRANSACTION_ID: object()})
 
-        def save_with_secure_object_writes(self, _catalogue: object, _extra_writes: object) -> None:
+        def save_with_secure_object_writes(
+            self, _catalogue: object, _extra_writes: object, *, operation: PinnedAuthorityOperation
+        ) -> None:
             return None
 
         def replace_if_current_with_secure_object_writes(
@@ -282,13 +284,14 @@ async def test_canonical_success_is_fenced_and_result_is_published_afterward(
         )
         assert effects == [OperationEffect.UNKNOWN]
         cast(TransactionCatalogueCoCommitWriterProtocol, repository).save_with_secure_object_writes(
-            cast(TransactionCatalogue, object()),
-            (),
+            cast(TransactionCatalogue, object()), (), operation=context.authority_operation
         )
         return SimpleNamespace(bucket_event_ids=(_EVENT_ID,))
 
     monkeypatch.setattr(operation_module, "require_active_bucket_id", lambda: str(_PROFILE))
-    monkeypatch.setattr(operation_module, "resolve_stored_transaction_id", lambda _prefix, _repository: _TRANSACTION_ID)
+    monkeypatch.setattr(
+        operation_module, "resolve_stored_transaction_id", lambda _prefix, _repository, *, operation: _TRANSACTION_ID
+    )
     monkeypatch.setattr(operation_module, method_name + "_manual_transaction", action, raising=False)
     if operation_id == LEDGER_EXCLUDE_OPERATION_DEFINITION_ID:
         monkeypatch.setattr(operation_module, "mark_transaction_reviewed_excluded", action)
@@ -341,7 +344,9 @@ async def test_prewrite_finalized_blocker_refusal_preserves_typed_recovery_facts
         )
 
     monkeypatch.setattr(operation_module, "require_active_bucket_id", lambda: str(_PROFILE))
-    monkeypatch.setattr(operation_module, "resolve_stored_transaction_id", lambda _prefix, _repository: _TRANSACTION_ID)
+    monkeypatch.setattr(
+        operation_module, "resolve_stored_transaction_id", lambda _prefix, _repository, *, operation: _TRANSACTION_ID
+    )
     monkeypatch.setattr(operation_module, "archive_manual_transaction", blocked)
     executor = operation_module.LedgerArchiveExecutor(_ports_factory(context))
 
@@ -375,13 +380,14 @@ async def test_validation_exception_after_writer_entry_remains_unknown(
     def uncertain(**kwargs: object) -> object:
         ports = cast(LedgerActionPorts, kwargs["ports"])
         ports.transaction_repository.save_with_secure_object_writes(
-            cast(TransactionCatalogue, object()),
-            (),
+            cast(TransactionCatalogue, object()), (), operation=context.authority_operation
         )
         raise TransactionValidationError("writer reported uncertain outcome")
 
     monkeypatch.setattr(operation_module, "require_active_bucket_id", lambda: str(_PROFILE))
-    monkeypatch.setattr(operation_module, "resolve_stored_transaction_id", lambda _prefix, _repository: _TRANSACTION_ID)
+    monkeypatch.setattr(
+        operation_module, "resolve_stored_transaction_id", lambda _prefix, _repository, *, operation: _TRANSACTION_ID
+    )
     monkeypatch.setattr(operation_module, "archive_manual_transaction", uncertain)
     executor = operation_module.LedgerArchiveExecutor(_ports_factory(context))
 
@@ -401,7 +407,8 @@ async def test_prefix_refusal_happens_before_commit_and_publishes_none(
     stored: list[LedgerLifecycleExecutionResult] = []
     context = _context(effects, operation_id=operation_id, stored=stored)
 
-    def ambiguous(_prefix: str, _ids: object) -> str:
+    def ambiguous(_prefix: str, _ids: object, *, operation: PinnedAuthorityOperation) -> str:
+        del operation
         raise TransactionIdPrefixError("transaction prefix is ambiguous")
 
     monkeypatch.setattr(operation_module, "require_active_bucket_id", lambda: str(_PROFILE))
@@ -561,6 +568,7 @@ def test_a_lifecycle_result_states_the_replaced_state_and_the_operations_that_re
     before: TransactionLifecycleState,
     after: TransactionLifecycleState,
     reversed_by: tuple[str, ...],
+    pinned_authority: PinnedAuthorityOperation,
 ) -> None:
     replaced = _stored_row(before, BusinessClassification.MIXED, Decimal("0.40"))
     written = replaced.model_copy(update={"lifecycle_state": after})
@@ -571,6 +579,7 @@ def test_a_lifecycle_result_states_the_replaced_state_and_the_operations_that_re
         build_manual_ledger_result(str(_PROFILE), written, (_EVENT_ID,)),
         replaced,
         language=DEFAULT_OUTPUT_LANGUAGE,
+        authority=pinned_authority,
     )
 
     assert projection.transaction.lifecycle_state == after.value
@@ -583,7 +592,9 @@ def test_a_lifecycle_result_states_the_replaced_state_and_the_operations_that_re
 
 
 @pytest.mark.usefixtures("pinned_authority")
-def test_an_exclusion_result_states_the_classification_and_share_it_overwrote() -> None:
+def test_an_exclusion_result_states_the_classification_and_share_it_overwrote(
+    pinned_authority: PinnedAuthorityOperation,
+) -> None:
     replaced = _stored_row(_ACTIVE, BusinessClassification.MIXED, Decimal("0.40"))
     written = replaced.model_copy(
         update={
@@ -599,6 +610,7 @@ def test_an_exclusion_result_states_the_classification_and_share_it_overwrote() 
         build_manual_ledger_result(str(_PROFILE), written, (_EVENT_ID,)),
         replaced,
         language=DEFAULT_OUTPUT_LANGUAGE,
+        authority=pinned_authority,
     )
 
     assert projection.transaction.business_classification == "REVIEWED_EXCLUDED"
@@ -611,7 +623,9 @@ def test_an_exclusion_result_states_the_classification_and_share_it_overwrote() 
 
 
 @pytest.mark.usefixtures("pinned_authority")
-def test_a_lifecycle_result_is_refused_without_the_row_the_action_replaced() -> None:
+def test_a_lifecycle_result_is_refused_without_the_row_the_action_replaced(
+    pinned_authority: PinnedAuthorityOperation,
+) -> None:
     """A result that could not say what it replaced is not released as a success."""
     replaced = _stored_row(_ACTIVE, BusinessClassification.BUSINESS, None)
     written = replaced.model_copy(update={"lifecycle_state": _ARCHIVED})
@@ -624,5 +638,10 @@ def test_a_lifecycle_result_is_refused_without_the_row_the_action_replaced() -> 
     for missing in (None, another_row):
         with pytest.raises(ProfileAccessRefusedError):
             lifecycle_projections.project_lifecycle_mutation_from_action(
-                _PROFILE, LEDGER_ARCHIVE_OPERATION_DEFINITION_ID, result, missing, language=DEFAULT_OUTPUT_LANGUAGE
+                _PROFILE,
+                LEDGER_ARCHIVE_OPERATION_DEFINITION_ID,
+                result,
+                missing,
+                language=DEFAULT_OUTPUT_LANGUAGE,
+                authority=pinned_authority,
             )

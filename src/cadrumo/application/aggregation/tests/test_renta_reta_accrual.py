@@ -70,7 +70,7 @@ def _quarter(rows: tuple[Transaction, ...], code: str, *, authority: GovernedFac
     assert criteria().usable(YEAR, authority=authority) is ActivityImputationCriterion.DEVENGO
     with bundled_indexed_authority().operation() as operation:
         return aggregate_renta_gasto_ledger(
-            TransactionCatalogue.from_transactions(rows),
+            TransactionCatalogue.from_transactions(rows, authority=operation),
             bucket_id=BUCKET,
             period=renta_income_aggregation_period(YEAR, code),
             modelo="130",
@@ -114,7 +114,7 @@ def test_a_december_cuota_belongs_to_its_ejercicio_and_a_january_one_to_the_next
 
     with bundled_indexed_authority().operation() as operation:
         annual = aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions((december, january)),
+            TransactionCatalogue.from_transactions((december, january), authority=operation),
             build_invoice_catalogue(()),
             bucket_id=BUCKET,
             period=renta_income_aggregation_period(YEAR, "0A"),
@@ -167,7 +167,9 @@ def test_a_cuota_outside_the_iva_taxable_event_feeds_the_m130_expenses_box_at_it
     for iva_category in sorted(outside):
         with bundled_indexed_authority().operation() as operation:
             result = aggregate_renta_gasto_ledger(
-                TransactionCatalogue.from_transactions((_outside_iva_cuota(year, iva_category=iva_category),)),
+                TransactionCatalogue.from_transactions(
+                    (_outside_iva_cuota(year, iva_category=iva_category),), authority=operation
+                ),
                 bucket_id=BUCKET,
                 period=renta_income_aggregation_period(year, "1T"),
                 modelo="130",
@@ -193,7 +195,7 @@ def test_a_cuota_with_no_iva_situation_takes_the_one_of_its_category(year: int) 
     """
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_gasto_ledger(
-            TransactionCatalogue.from_transactions((_outside_iva_cuota(year, iva_category=None),)),
+            TransactionCatalogue.from_transactions((_outside_iva_cuota(year, iva_category=None),), authority=operation),
             bucket_id=BUCKET,
             period=renta_income_aggregation_period(year, "1T"),
             modelo="130",
@@ -218,7 +220,7 @@ def test_an_expense_with_no_iva_situation_asks_for_its_base_or_its_iva_situation
     )
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_gasto_ledger(
-            TransactionCatalogue.from_transactions((row,)),
+            TransactionCatalogue.from_transactions((row,), authority=operation),
             bucket_id=BUCKET,
             period=renta_income_aggregation_period(year, "1T"),
             modelo="130",

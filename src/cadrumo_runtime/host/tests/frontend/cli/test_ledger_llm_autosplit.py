@@ -131,6 +131,7 @@ def test_list_hide_llm_rejected_retains_unrelated_rows(
             source_command="aeat app ledger classify --llm --reject",
             transaction_repository=TransactionCatalogueRepository(bucket_id=bucket_id),
             bucket_event_repository=BucketEventHistoryRepository(),
+            operation=authority_operation,
         )
     finally:
         close_active_bucket_session()

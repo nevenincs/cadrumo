@@ -111,6 +111,7 @@ def _seed_unprocessed_outgoing(
         ),
         ports=ports,
         occurred_at=now(),
+        operation=ctx.operation,
     )
 
 
@@ -179,11 +180,7 @@ def _ledger_allocate(ctx: PayloadContext) -> PayloadResult:
 def _ledger_classify_single(ctx: PayloadContext) -> PayloadResult:
     ports = compose_ledger_action_ports(bucket_id=str(ctx.profile_id), operation=ctx.operation)
     created = _seed_unprocessed_outgoing(
-        ctx,
-        ports,
-        booked_date=date(2025, 1, 19),
-        amount="22.00",
-        description="conformance single classification seed",
+        ctx, ports, booked_date=date(2025, 1, 19), amount="22.00", description="conformance single classification seed"
     )
     return ctx.request(
         ctx.profile_subject,
@@ -350,7 +347,7 @@ def _ledger_batch_rows(
             ctx, ports, booked_date=_days_ago(1), amount="32.00", description=f"{description} two"
         ),
     )
-    catalogue = ports.transaction_repository.load()
+    catalogue = ports.transaction_repository.load(operation=ctx.operation)
     rows: list[LedgerBatchUpdateRow] = []
     for created in seeded:
         current = catalogue.get(created.ref.transaction_id)
@@ -427,7 +424,7 @@ def _seen_rows(
         )
         for index in range(count)
     )
-    catalogue = ports.transaction_repository.load()
+    catalogue = ports.transaction_repository.load(operation=ctx.operation)
     rows: list[dict[str, str]] = []
     for created in seeded:
         current = catalogue.get(created.ref.transaction_id)
@@ -585,6 +582,7 @@ def _ledger_preflight(ctx: PayloadContext) -> PayloadResult:
         ),
         ports=ports,
         occurred_at=now(),
+        operation=ctx.operation,
     )
     create_manual_transaction(
         ManualLedgerTransactionCommand(
@@ -602,6 +600,7 @@ def _ledger_preflight(ctx: PayloadContext) -> PayloadResult:
         ),
         ports=ports,
         occurred_at=now() + timedelta(seconds=1),
+        operation=ctx.operation,
     )
     return ctx.request(
         ctx.profile_subject,
@@ -649,6 +648,7 @@ def _ledger_view(ctx: PayloadContext) -> PayloadResult:
         transaction_repository=ports.transaction_repository,
         bucket_event_repository=ports.bucket_event_repository,
         occurred_at=now(),
+        operation=ctx.operation,
     )
     return ctx.request(
         ctx.profile_subject,
@@ -734,6 +734,7 @@ def _ledger_known_values(ctx: PayloadContext) -> PayloadResult:
             ),
             ports=ports,
             occurred_at=now() + timedelta(seconds=index),
+            operation=ctx.operation,
         )
     return ctx.request(
         ctx.profile_subject,
@@ -764,6 +765,7 @@ def _ledger_list(ctx: PayloadContext) -> PayloadResult:
             ),
             ports=ports,
             occurred_at=now() + timedelta(seconds=index),
+            operation=ctx.operation,
         )
     return ctx.request(
         ctx.profile_subject,
@@ -779,7 +781,7 @@ def _ledger_list(ctx: PayloadContext) -> PayloadResult:
 
 def _ledger_inventory(ctx: PayloadContext) -> PayloadResult:
     inventory_case = prepare_inventory_operation_conformance_case(
-        ctx.definition_id, ctx.profile_id, ports_factory=build_inventory_service_ports
+        ctx.definition_id, ctx.profile_id, ports_factory=build_inventory_service_ports, operation=ctx.operation
     )
     inventory_payload = inventory_case.request
     assert isinstance(inventory_payload, BaseModel)

@@ -30,6 +30,7 @@ from .persistence import profile_values_from_patch, project_answers, serialise_a
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 
 class WizardPatchPersister(Protocol):
@@ -162,7 +163,7 @@ def validate_profile_patch(
     the write door's keyed words, before any surface carries it in a request.
     """
     refuse_foral_ccaa(supplied, supplied, operation=operation)
-    patched_values = profile_values_from_patch(flow, supplied)
+    patched_values = profile_values_from_patch(flow, supplied, authority=operation)
     if colegio_concertado is not None:
         patched_values["withholding.colegio_concertado"] = "true" if colegio_concertado else "false"
     refuse_unwritable_profile_values(patched_values, schema=operation.profile_decode_context().schema)
@@ -181,7 +182,7 @@ def validate_profile_patch(
     return (
         *(UserProfileFact(path=path, value=value) for path, value in patched_values.items()),
         *(UserProfileFact(path=path, value=None) for path in cleared_paths),
-        *election_changes(flow, supplied),
+        *election_changes(flow, supplied, authority=operation),
     )
 
 
@@ -189,7 +190,7 @@ _TAX_ID_REFUSALS: frozenset[str] = frozenset({"invalid_tax_id"})
 _CHOICE_REFUSALS: frozenset[str] = frozenset({"select_unknown", "checkbox_unknown"})
 
 
-def validate_profile_field_answer(flow: WizardFlow, *, path: str, value: str) -> str:
+def validate_profile_field_answer(flow: WizardFlow, *, path: str, value: str, authority: GovernedFactSource) -> str:
     """Judge one profile field's value by the question that asks it, and return its canonical form.
 
     A field the setup flow asks is judged by that question's own validator,
@@ -221,7 +222,7 @@ def validate_profile_field_answer(flow: WizardFlow, *, path: str, value: str) ->
     if question is None:
         return value
     try:
-        return validate_widget_answer(question, value)
+        return validate_widget_answer(question, value, authority=authority)
     except WizardValidationError as error:
         reason = str(error.args[0]).removeprefix("wizard.errors.") if error.args else ""
         kind = (

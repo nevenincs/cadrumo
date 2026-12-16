@@ -62,7 +62,9 @@ if TYPE_CHECKING:
 class TransactionCatalogueByIdReader(Protocol):
     """Read named movements of one bucket by id."""
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         """Return the stored movements among ``transaction_ids``."""
         ...
 
@@ -307,8 +309,10 @@ def linked_movements_for_period(
         invoices, period=period, window_ids={t.transaction_id for t in in_window}, operation=operation
     )
     if not outside:
-        return TransactionCatalogue.from_transactions(in_window)
-    return TransactionCatalogue.from_transactions((*in_window, *repository.load_by_ids(outside).values()))
+        return TransactionCatalogue.from_transactions(in_window, authority=operation)
+    return TransactionCatalogue.from_transactions(
+        (*in_window, *repository.load_by_ids(outside, operation=operation).values()), authority=operation
+    )
 
 
 def with_movement_side_links(invoices: Sequence[Invoice], *, window: TransactionCatalogue) -> tuple[Invoice, ...]:
@@ -501,9 +505,12 @@ def period_invoice_iva_side(
         operation=operation,
     )
     unpaid_window = TransactionCatalogue.from_transactions(
-        transaction
-        for transaction in window.values()
-        if transaction.transaction_id not in payments.paid_transaction_ids
+        (
+            transaction
+            for transaction in window.values()
+            if transaction.transaction_id not in payments.paid_transaction_ids
+        ),
+        authority=operation,
     )
     return PeriodInvoiceIvaSide(
         payments=payments,

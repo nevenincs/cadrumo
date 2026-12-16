@@ -7,6 +7,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.errors.error_codes import get_registered_error_code
 from .....core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
@@ -105,7 +106,7 @@ def test_transaction_repository_logs_bucket_fields(
     repo = TransactionCatalogueRepository(bucket_id=runtime_profile.bucket_id)
 
     with caplog.at_level("INFO", logger="cadrumo.adapters.persistence.profile.transactions"):
-        repo.save(repo.load())
+        repo.save(repo.load(operation=pinned_operation_for_tests()), operation=pinned_operation_for_tests())
 
     messages = [
         record.getMessage() for record in delivered_records(caplog, "cadrumo.adapters.persistence.profile.transactions")
@@ -127,17 +128,22 @@ def test_partition_from_a_rebuilt_index_matches_the_partition_from_the_written_o
     q1_a = _transaction("partition-q1-a", date(2024, 1, 15), Decimal("10.00"))
     q1_b = _transaction("partition-q1-b", date(2024, 3, 31), Decimal("20.00"))
     q2 = _transaction("partition-q2", date(2024, 4, 1), Decimal("30.00"))
-    repo.save(TransactionCatalogue.from_transactions([q1_a, q1_b, q2]))
+    repo.save(
+        TransactionCatalogue.from_transactions([q1_a, q1_b, q2], authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
+    )
 
     start, end = date(2024, 1, 1), date(2024, 3, 31)
-    written = TransactionCatalogueRepository(bucket_id=runtime_profile.bucket_id).partition_by_date_range(start, end)
+    written = TransactionCatalogueRepository(bucket_id=runtime_profile.bucket_id).partition_by_date_range(
+        start, end, operation=pinned_operation_for_tests()
+    )
 
     lose_ledger_index(runtime_profile.repository, runtime_profile.bucket_id)
     assert all_date_index_rows(repo) == {}
 
     reopened = TransactionCatalogueRepository(bucket_id=runtime_profile.bucket_id)
-    reopened.adopt_stored_layout()
-    rebuilt = reopened.partition_by_date_range(start, end)
+    reopened.adopt_stored_layout(operation=pinned_operation_for_tests())
+    rebuilt = reopened.partition_by_date_range(start, end, operation=pinned_operation_for_tests())
 
     assert dict(rebuilt.in_window.transactions) == dict(written.in_window.transactions)
     assert {(row.transaction_id, row.filing_date) for row in rebuilt.out_of_window} == {

@@ -270,9 +270,9 @@ def test_the_vocabulary_is_the_flow_the_command_line_is_built_from_and_the_patch
         for question_id in listed:
             # A blank may be refused as a value for that question; it is never refused as an unknown one.
             with suppress(WizardValidationError):
-                profile_values_from_patch(flow, {question_id: ""})
+                profile_values_from_patch(flow, {question_id: ""}, authority=operation)
         with pytest.raises(WorkflowInputMismatchError):
-            profile_values_from_patch(flow, {"synthetic-not-a-question": "x"})
+            profile_values_from_patch(flow, {"synthetic-not-a-question": "x"}, authority=operation)
 
     assert set(listed) == stored and len(listed) == len(stored)
     assert not asked_only & set(listed)

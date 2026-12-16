@@ -227,7 +227,8 @@ async def test_executor_resolves_and_writes_against_the_same_fresh_revision(
     monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: str(_PROFILE))
 
     def canonical_split(**kwargs: object) -> SplitTransactionResult:
-        harness.exercise_pinned_commit(cast(LedgerActionPorts, kwargs["ports"]))
+        ports = cast(LedgerActionPorts, kwargs["ports"])
+        harness.exercise_pinned_commit(ports, operation=ports.operation)
         split_calls.append(kwargs)
         commands = cast(tuple[SplitChildCommand, ...], kwargs["children"])
         child_transactions = tuple(

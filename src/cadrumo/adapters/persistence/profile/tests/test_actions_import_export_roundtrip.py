@@ -8,6 +8,7 @@ from io import StringIO
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.inbound.financial.ledger_import import build_ledger_import_ports
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
@@ -52,6 +53,7 @@ def test_import_ledger_source_honors_explicit_direction_column_on_positive_amoun
         ports=build_ledger_import_ports(),
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
+        operation=pinned_operation_for_tests(),
     )
     exported = export_ledger_transactions(
         LedgerExportCommand(bucket_id=BUCKET_ID, export_format=ExportSerializationFormat.CSV),
@@ -61,7 +63,7 @@ def test_import_ledger_source_honors_explicit_direction_column_on_positive_amoun
     )
 
     assert imported.imported == 1
-    (stored,) = transaction_repository.load().values()
+    (stored,) = transaction_repository.load(operation=pinned_operation_for_tests()).values()
     assert stored.raw.amount == Decimal("48.40")
     assert stored.direction is TransactionDirection.OUTGOING
     assert stored.source_jurisdiction == "FR"

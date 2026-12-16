@@ -29,7 +29,7 @@ from ....application.ledger.actions_manual import link_manual_transaction_invoic
 from ....application.ledger.manual_update import update_manual_transaction
 from ....application.ledger.models import ManualLedgerTransactionCommand
 from ....application.ledger.tests.manual_transaction_support import create_manual_transaction
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -69,41 +69,43 @@ def _in_this_context(work: Callable[[], str]) -> Callable[[], str]:
     return run
 
 
-def _add(objects: SecureObjectRepository, key: str) -> str:
+def _add(objects: SecureObjectRepository, key: str, *, operation: PinnedAuthorityOperation) -> str:
     with ledger_ports_for_test(bucket_id=_BUCKET, objects=objects) as ports:
-        return create_manual_transaction(_command(key), ports=ports).ref.transaction_id
+        return create_manual_transaction(_command(key), ports=ports, operation=operation).ref.transaction_id
 
 
 def test_two_adds_a_link_and_an_unrelated_update_made_together_all_commit(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     """Four writers start together on one profile; each row ends as its own writer left it."""
-    del operation
-    with bundled_indexed_authority().operation() as operation:
-        invoice = build_catalogue_invoice(
-            bucket_id=_BUCKET,
-            kind=InvoiceKind.ISSUED,
-            counterparty_name="Cliente Sintetico SL",
-            counterparty_tax_id="B00010157",
-            counterparty_country="ES",
-            invoice_number="CONC-0001",
-            issued_at=_DAY,
-            taxable_base=Decimal("1000.00"),
-            iva_rate=Decimal("21"),
-            currency="EUR",
-            rate_provider=exchange_rate_provider(),
-            operation=operation,
-        )
+    invoice = build_catalogue_invoice(
+        bucket_id=_BUCKET,
+        kind=InvoiceKind.ISSUED,
+        counterparty_name="Cliente Sintetico SL",
+        counterparty_tax_id="B00010157",
+        counterparty_country="ES",
+        invoice_number="CONC-0001",
+        issued_at=_DAY,
+        taxable_base=Decimal("1000.00"),
+        iva_rate=Decimal("21"),
+        currency="EUR",
+        rate_provider=exchange_rate_provider(),
+        operation=operation,
+    )
     InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).insert_with_secure_object_writes((invoice,), ())
-    linked_id = _add(objects, "cobro-enlazado")
-    updated_id = _add(objects, "cobro-editado")
+    linked_id = _add(objects, "cobro-enlazado", operation=operation)
+    updated_id = _add(objects, "cobro-editado", operation=operation)
     together = Barrier(4)
 
     def link() -> str:
         with ledger_ports_for_test(bucket_id=_BUCKET, objects=objects) as ports:
             together.wait(timeout=30)
             link_manual_transaction_invoice(
-                bucket_id=_BUCKET, transaction_id=linked_id, invoice_id=invoice.invoice_id, ports=ports
+                bucket_id=_BUCKET,
+                transaction_id=linked_id,
+                invoice_id=invoice.invoice_id,
+                ports=ports,
+                operation=operation,
             )
         return linked_id
 
@@ -120,7 +122,7 @@ def test_two_adds_a_link_and_an_unrelated_update_made_together_all_commit(
         def run() -> str:
             with ledger_ports_for_test(bucket_id=_BUCKET, objects=objects) as ports:
                 together.wait(timeout=30)
-                return create_manual_transaction(_command(key), ports=ports).ref.transaction_id
+                return create_manual_transaction(_command(key), ports=ports, operation=operation).ref.transaction_id
 
         return run
 
@@ -130,7 +132,7 @@ def test_two_adds_a_link_and_an_unrelated_update_made_together_all_commit(
         ]
         first_new, second_new, _linked, after_update = (future.result(timeout=60) for future in futures)
 
-    ledger = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects).load().transactions
+    ledger = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects).load(operation=operation).transactions
     assert {first_new, second_new, linked_id, after_update} == set(ledger)
     assert len(ledger) == 4
     assert ledger[linked_id].invoice_id == invoice.invoice_id

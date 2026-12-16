@@ -13,6 +13,7 @@ import pytest
 from pydantic import ValidationError
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.transactions import models as transaction_models
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.errors import TransactionNotFoundError, TransactionValidationError
@@ -61,8 +62,10 @@ def _transaction(provider_id: str) -> Transaction:
     )
 
 
-def _ledger(size: int) -> TransactionCatalogue:
-    return TransactionCatalogue.from_transactions([_transaction(f"row-{index}") for index in range(size)])
+def _ledger(size: int, *, authority: GovernedFactSource) -> TransactionCatalogue:
+    return TransactionCatalogue.from_transactions(
+        [_transaction(f"row-{index}") for index in range(size)], authority=authority
+    )
 
 
 def test_export_row_preserves_linked_invoice_identity() -> None:
@@ -79,8 +82,10 @@ def _relabelled(transaction: Transaction, label: str) -> Transaction:
     return Transaction.model_validate({**transaction.model_dump(), "group_label": label})
 
 
-def test_each_replacement_proves_one_transaction(monkeypatch: pytest.MonkeyPatch) -> None:
-    ledger = _ledger(40)
+def test_each_replacement_proves_one_transaction(
+    monkeypatch: pytest.MonkeyPatch, _authority_operation: PinnedAuthorityOperation
+) -> None:
+    ledger = _ledger(40, authority=_authority_operation)
     replacements = [_relabelled(transaction, "Cierre 2025") for transaction in ledger.values()]
     derivations: list[str] = []
     derive = transaction_models.derive_transaction_id
@@ -97,8 +102,8 @@ def test_each_replacement_proves_one_transaction(monkeypatch: pytest.MonkeyPatch
     assert {transaction.group_label for transaction in ledger.values()} == {"Cierre 2025"}
 
 
-def test_an_assembled_catalogue_equals_a_validated_one() -> None:
-    ledger = _ledger(3)
+def test_an_assembled_catalogue_equals_a_validated_one(_authority_operation: PinnedAuthorityOperation) -> None:
+    ledger = _ledger(3, authority=_authority_operation)
     first = next(iter(ledger.values()))
     replaced = replace_transaction(
         ledger,
@@ -114,9 +119,9 @@ def test_an_assembled_catalogue_equals_a_validated_one() -> None:
     assert first.transaction_id not in removed
 
 
-def test_a_replacement_with_a_forged_id_is_refused() -> None:
+def test_a_replacement_with_a_forged_id_is_refused(_authority_operation: PinnedAuthorityOperation) -> None:
     """TEETH: a copy that skipped validation cannot enter the ledger under a false id."""
-    ledger = _ledger(3)
+    ledger = _ledger(3, authority=_authority_operation)
     first = next(iter(ledger.values()))
     forged = first.model_copy(update={"transaction_id": "f" * 64})
 
@@ -126,8 +131,8 @@ def test_a_replacement_with_a_forged_id_is_refused() -> None:
         upsert_transaction(ledger, forged)
 
 
-def test_replacing_a_missing_member_is_refused() -> None:
-    ledger = _ledger(1)
+def test_replacing_a_missing_member_is_refused(_authority_operation: PinnedAuthorityOperation) -> None:
+    ledger = _ledger(1, authority=_authority_operation)
     replacement = _transaction("new-row")
 
     with pytest.raises(TransactionNotFoundError):
@@ -136,8 +141,8 @@ def test_replacing_a_missing_member_is_refused() -> None:
     assert len(ledger) == 1
 
 
-def test_identity_change_cannot_overwrite_a_different_member() -> None:
-    ledger = _ledger(2)
+def test_identity_change_cannot_overwrite_a_different_member(_authority_operation: PinnedAuthorityOperation) -> None:
+    ledger = _ledger(2, authority=_authority_operation)
     first, second = tuple(ledger.values())
 
     with pytest.raises(TransactionValidationError, match="different transaction"):
@@ -148,10 +153,12 @@ def test_identity_change_cannot_overwrite_a_different_member() -> None:
     assert ledger.get(second.transaction_id) == second
 
 
-def test_linked_identity_change_refuses_before_creating_a_one_sided_link() -> None:
-    ledger = _ledger(1)
+def test_linked_identity_change_refuses_before_creating_a_one_sided_link(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
+    ledger = _ledger(1, authority=_authority_operation)
     current = next(iter(ledger.values())).model_copy(update={"invoice_id": "a" * 64})
-    ledger = TransactionCatalogue.from_transactions([current])
+    ledger = TransactionCatalogue.from_transactions([current], authority=_authority_operation)
     replacement = _transaction("edited-row").model_copy(update={"invoice_id": current.invoice_id})
 
     with pytest.raises(TransactionValidationError, match="invoice link"):
@@ -161,8 +168,10 @@ def test_linked_identity_change_refuses_before_creating_a_one_sided_link() -> No
     assert replacement.transaction_id not in ledger
 
 
-def test_generic_replacement_cannot_change_the_invoice_association() -> None:
-    ledger = _ledger(1)
+def test_generic_replacement_cannot_change_the_invoice_association(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
+    ledger = _ledger(1, authority=_authority_operation)
     current = next(iter(ledger.values()))
     replacement = current.model_copy(update={"invoice_id": "b" * 64})
 

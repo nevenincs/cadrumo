@@ -94,7 +94,7 @@ def _regularization(
 def _annual(rows: tuple[Transaction, ...], year: int) -> RentaLedgerExpenseAggregation:
     with bundled_indexed_authority().operation() as operation:
         return aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions(rows),
+            TransactionCatalogue.from_transactions(rows, authority=operation),
             build_invoice_catalogue(()),
             bucket_id=_BUCKET,
             period=renta_income_aggregation_period(year, "0A"),
@@ -213,14 +213,16 @@ def test_a_refund_above_the_years_cuotas_is_a_further_yield_in_its_editions_box(
 
 
 @pytest.mark.parametrize("year", _ENVELOPE_YEARS)
-def test_a_regularisation_refund_lowers_the_pago_fraccionado_expenses_and_is_no_income(year: int) -> None:
+def test_a_regularisation_refund_lowers_the_pago_fraccionado_expenses_and_is_no_income(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
     """Box 02 of Modelo 130 takes the year's cuotas less the refund; the refund never enters box 01.
 
     Hand figure: 1.000,00 of cuotas and a refund of 40,00 in the first half make 960,00.
     """
     ordinary = tuple(_cuota(f"reta-{year}-{month}", year, month) for month in (1, 2, 3, 4))
     refunded = _regularization(f"reta-reg-devolucion-{year}", year, _REFUNDED, TransactionDirection.INCOMING)
-    catalogue = TransactionCatalogue.from_transactions((*ordinary, refunded))
+    catalogue = TransactionCatalogue.from_transactions((*ordinary, refunded), authority=operation)
     period = renta_income_aggregation_period(year, "2T")
 
     with bundled_indexed_authority().operation() as operation:

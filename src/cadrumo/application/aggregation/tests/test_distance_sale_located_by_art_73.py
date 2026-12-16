@@ -172,11 +172,11 @@ def _sale(on: date, category: IvaCategory, *, taxed_here: bool, authority: Gover
     )
 
 
-def _resolve(year: int, invoice: Invoice) -> CalculationSourceResolution:
+def _resolve(year: int, invoice: Invoice, *, operation: PinnedAuthorityOperation) -> CalculationSourceResolution:
     invoice_repository = InMemoryInvoiceCatalogueRepository()
     invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
     transaction_repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    transaction_repository.save(TransactionCatalogue.from_transactions(()))
+    transaction_repository.save(TransactionCatalogue.from_transactions((), authority=operation), operation=operation)
     with bundled_indexed_authority().operation() as operation:
         return ledger_iva_resolver(
             transaction_repository=transaction_repository,
@@ -222,7 +222,9 @@ def test_a_stated_art_73_position_places_the_sale_and_its_boxes(
         assert result.matched_rule_id == "R15_distance_sales_b2c", result
         assert result.category == IvaCategory("operacion_no_sujeta"), result
 
-    quarter = _resolve(year, _sale(on, result.category, taxed_here=taxed_here, authority=operation))
+    quarter = _resolve(
+        year, _sale(on, result.category, taxed_here=taxed_here, authority=operation), operation=operation
+    )
 
     if taxed_here:
         assert _value(quarter, _GENERAL_BASE) == _BASE, quarter.binding_values

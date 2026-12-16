@@ -82,6 +82,7 @@ def test_ledger_track_uses_null_when_no_finalized_revision_participates(
             ),
             ports=ports,
             occurred_at=now(),
+            operation=operation,
         )
         request = LedgerTrackRequest(profile_id=profile_id, transaction_prefix=created.ref.transaction_id[:12])
         submitted, observed = asyncio.run(

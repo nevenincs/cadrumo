@@ -14,7 +14,7 @@ import pytest
 
 from cadrumo.application.wizard.models import WizardFlow
 from cadrumo.application.wizard.tests.registry_setup_flow_support import registry_setup_flow as registry_setup_flow
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 
 from ...user_profile.profile_keys import profile_keys as catalogue_profile_keys
 from ..compiler import compile_profile_keys
@@ -49,13 +49,15 @@ def test_every_profile_key_appears_in_profile_keys(*, registry_setup_flow: Wizar
             assert question.profile_key in catalogue
 
 
-def test_every_choice_value_passes_its_widget_validator(*, registry_setup_flow: WizardFlow) -> None:
+def test_every_choice_value_passes_its_widget_validator(
+    *, registry_setup_flow: WizardFlow, operation: PinnedAuthorityOperation
+) -> None:
     questions_with_choices = [q for q in _setup_questions(registry_setup_flow=registry_setup_flow) if q.choices]
     assert questions_with_choices, "setup must declare at least one question with choices"
     validated = 0
     for question in questions_with_choices:
         for choice in question.choices:
-            validate_widget_answer(question, choice.value)
+            validate_widget_answer(question, choice.value, authority=operation)
             validated += 1
     assert validated > 0, "validator must have processed at least one choice"
 

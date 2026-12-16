@@ -16,6 +16,8 @@ from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFac
 from cadrumo.domain.transactions.enums import BusinessClassification
 from cadrumo.domain.transactions.models import Transaction
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+
 type Serialiser = Callable[..., bytes]
 
 
@@ -60,9 +62,9 @@ class RuleBreakingTransactionRepository(TransactionCatalogueRepository):
         self,
         transaction: Transaction,
         *,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
         validate: bool,
     ) -> bytes:
         if validate and transaction.transaction_id == self._breaks:
             transaction = gross_breaking(transaction)
-        return super()._serialise_transaction(transaction, authority=authority, validate=validate)
+        return super()._serialise_transaction(transaction, operation=operation, validate=validate)

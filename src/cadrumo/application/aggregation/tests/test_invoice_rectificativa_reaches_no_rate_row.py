@@ -158,7 +158,7 @@ def test_a_rectificativa_blocks_the_period_with_a_door_to_the_invoice(
     year: int, kind: InvoiceKind, operation: GovernedFactSource
 ) -> None:
     invoice = _invoice(year, kind=kind, rectificativa=True, authority=operation)
-    window = TransactionCatalogue.from_transactions(())
+    window = TransactionCatalogue.from_transactions((), authority=operation)
 
     with bundled_indexed_authority().operation() as operation:
         side = period_invoice_iva_side(

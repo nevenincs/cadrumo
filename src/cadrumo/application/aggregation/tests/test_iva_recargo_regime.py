@@ -17,6 +17,7 @@ import pytest
 from cadrumo.core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
 from cadrumo.domain.iva.schema import IvaCategory
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.iva.deduction_facts import IvaDeductionClassificationProvenance
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -85,16 +86,22 @@ def _tx(provider_id: str, *, iva_category: IvaCategory) -> Transaction:
     "category",
     [IvaCategory("recargo_equivalencia"), IvaCategory("unknown"), IvaCategory("erroneous_invoice")],
 )
-def test_non_declarable_category_is_gated_not_emitted(category: IvaCategory) -> None:
+def test_non_declarable_category_is_gated_not_emitted(
+    category: IvaCategory, operation: PinnedAuthorityOperation
+) -> None:
     tx = _tx("re-1", iva_category=category)
-    result = aggregate_iva_ledger_observations(TransactionCatalogue.from_transactions((tx,)), period=_Q2_2026)
+    result = aggregate_iva_ledger_observations(
+        TransactionCatalogue.from_transactions((tx,), authority=operation), period=_Q2_2026
+    )
     # No declarable observation, and the gate reason names the unsupported category.
     assert result.observations == ()
     assert [i.reason for i in result.issues] == [IvaLedgerAggregationIssueReason.UNSUPPORTED_IVA_CATEGORY]
 
 
-def test_normal_domestic_category_still_emits() -> None:
+def test_normal_domestic_category_still_emits(operation: PinnedAuthorityOperation) -> None:
     tx = _tx("ok-1", iva_category=IvaCategory("domestic_general"))
-    result = aggregate_iva_ledger_observations(TransactionCatalogue.from_transactions((tx,)), period=_Q2_2026)
+    result = aggregate_iva_ledger_observations(
+        TransactionCatalogue.from_transactions((tx,), authority=operation), period=_Q2_2026
+    )
     assert len(result.observations) == 1
     assert result.observations[0].category == IvaCategory("domestic_general")

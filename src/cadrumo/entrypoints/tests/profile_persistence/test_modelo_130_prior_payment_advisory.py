@@ -245,7 +245,7 @@ def test_minoracion_advisory_refuses_a_divergent_persisted_coordinate(
         )
 
 
-def _income_transaction(objects: SecureObjectRepository) -> None:
+def _income_transaction(objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation) -> None:
     """Seed one ACTIVE INCOMING business EUR receipt so casilla 01 folds positive."""
     tx_repo = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
     transaction = Transaction.model_validate(
@@ -283,7 +283,7 @@ def _income_transaction(objects: SecureObjectRepository) -> None:
             "classified_by": "manual",
         },
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((transaction,)))
+    tx_repo.save(TransactionCatalogue.from_transactions((transaction,), authority=operation), operation=operation)
 
 
 def _calculate(
@@ -347,7 +347,7 @@ def test_two_t_carry_populates_casilla_05_and_degrades_overpayment_advisory(
     obs_repo = CalculationObservationRepository(objects=objects)
     _seed_prior_year_m100(obs_repo)
     _seed_prior_1t_m130_filing(obs_repo)  # no casilla-16 entry -> not captured
-    _income_transaction(objects)
+    _income_transaction(objects, operation=operation)
 
     result = _calculate(objects, period="2T", operation=operation)
 
@@ -389,7 +389,7 @@ def test_two_t_with_prior_filing_carrying_casilla_16_fires_no_advisory(
     obs_repo = CalculationObservationRepository(objects=objects)
     _seed_prior_year_m100(obs_repo)
     _seed_prior_1t_m130_filing(obs_repo, minoracion=Decimal("0"))  # filed-zero is captured
-    _income_transaction(objects)
+    _income_transaction(objects, operation=operation)
 
     result = _calculate(objects, period="2T", operation=operation)
 
@@ -449,7 +449,7 @@ def test_first_trimestre_does_not_fire(objects: SecureObjectRepository, *, opera
     """
     obs_repo = CalculationObservationRepository(objects=objects)
     _seed_prior_year_m100(obs_repo)
-    _income_transaction(objects)
+    _income_transaction(objects, operation=operation)
 
     result = _calculate(objects, period="1T", operation=operation)
 

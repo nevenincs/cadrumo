@@ -11,6 +11,7 @@ from cadrumo.domain.calculations.registry.authority import bundled_indexed_autho
 from ....core.aggregation import BindingAggregation, BindingAggregationOp
 from ....core.period import Period
 from ....core.tipos_actividad import TipoActividad
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.inventory_bindings import InventoryProjectionOperation
 from ....domain.calculations.registry.schema import BindingDefinition
 from ....domain.calculations.registry.tests.authored_editions import newest_authored_edition
@@ -128,12 +129,16 @@ class InventoryBooks:
         return self.document
 
 
-def resolve_book(ledger: InventoryLedger, *rows: Transaction) -> CalculationSourceResolution:
-    return resolve_books((ledger,), *rows)
+def resolve_book(
+    ledger: InventoryLedger, *rows: Transaction, authority: GovernedFactSource
+) -> CalculationSourceResolution:
+    return resolve_books((ledger,), *rows, authority=authority)
 
 
-def resolve_books(ledgers: tuple[InventoryLedger, ...], *rows: Transaction) -> CalculationSourceResolution:
-    catalogue = TransactionCatalogue.from_transactions(list(rows))
+def resolve_books(
+    ledgers: tuple[InventoryLedger, ...], *rows: Transaction, authority: GovernedFactSource
+) -> CalculationSourceResolution:
+    catalogue = TransactionCatalogue.from_transactions(list(rows), authority=authority)
     reads = InventoryClaimLedgerReads(transactions=lambda: catalogue, asset_revisions=tuple)
     return InventorySourceResolver(inventory_repository=InventoryBooks(*ledgers), claim_reads=reads).resolve(
         inventory_context(activities=len(ledgers))

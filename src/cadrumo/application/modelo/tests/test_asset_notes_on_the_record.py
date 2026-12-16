@@ -59,7 +59,7 @@ def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
         yield operation
 
 
-def _two_elements_without_claims() -> tuple[CalculationSourceDiagnostic, ...]:
+def _two_elements_without_claims(*, operation: PinnedAuthorityOperation) -> tuple[CalculationSourceDiagnostic, ...]:
     """Each element's year at 10 %: 12,000 gives 1,200.00 and 6,000 gives 600.00, both in box 0208."""
     return resolve_m100(
         ActivityAssetHistory(
@@ -69,12 +69,15 @@ def _two_elements_without_claims() -> tuple[CalculationSourceDiagnostic, ...]:
             ),
         ),
         year=_YEAR,
+        operation=operation,
     ).diagnostics
 
 
 def _persisted(operation: PinnedAuthorityOperation) -> tuple[CalculationRevision, tuple[CalculationSourceIssue, ...]]:
     snapshot = operation.snapshot("100", filing_year=_YEAR, period="0A")
-    issues = unrouted_source_issues(_two_elements_without_claims(), snapshot_printed_boxes(operation, snapshot))
+    issues = unrouted_source_issues(
+        _two_elements_without_claims(operation=operation), snapshot_printed_boxes(operation, snapshot)
+    )
     revision = work_form_gate_agreement_revision(operation, work_unit(operation), *issues)
     return CalculationRevision.model_validate_json(revision.model_dump_json()), issues
 

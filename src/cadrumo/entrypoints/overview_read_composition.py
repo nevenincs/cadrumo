@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
+from functools import partial
 from uuid import UUID
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
@@ -206,7 +207,9 @@ def _modelo_202_instalment_facts(
                 operation=operation,
                 profile_record=record,
             ).calculation_repository(),
-            transactions=TransactionCatalogueRepository(bucket_id=bucket_id, objects=objects).load,
+            transactions=partial(
+                TransactionCatalogueRepository(bucket_id=bucket_id, objects=objects).load, operation=operation
+            ),
             activity_start_date=parse_iso8601_date(fact_value(record, "censo.activity_start_date")),
             election_for=art_40_3_election_reader(record, schema=operation.profile_decode_context().schema),
         ),
@@ -611,6 +614,7 @@ class _OverviewReadPorts:
             evidence_records=evidence,
             preflight_report=preflight,
             work_unit_catalogue=units,
+            operation=operation,
         )
         return OverviewPrepareRead(preparation=OverviewPrepareSnapshot.from_walkthrough(walkthrough))
 

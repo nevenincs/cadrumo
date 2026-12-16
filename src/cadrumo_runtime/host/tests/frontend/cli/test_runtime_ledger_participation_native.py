@@ -114,6 +114,7 @@ def _seed_canonical_transactions(
             ),
             ports=ports,
             occurred_at=datetime.combine(booked_date, datetime.min.time(), tzinfo=UTC),
+            operation=authority_operation,
         )
         transaction_id = created.transaction.transaction_id
         assert len(transaction_id) == 64

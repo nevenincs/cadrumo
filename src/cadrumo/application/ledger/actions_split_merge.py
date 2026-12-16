@@ -153,7 +153,7 @@ def split_transaction(
         repository=ports.transaction_repository,
     )
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=ports.bucket_event_repository)
-    catalogue = repository.load_by_ids((transaction_id,))
+    catalogue = repository.load_by_ids((transaction_id,), operation=ports.operation)
     parent_after, final_children, event, split_group_id, child_ids = _build_split_state(
         catalogue=catalogue,
         bucket_id=bucket_id,
@@ -176,6 +176,7 @@ def split_transaction(
         opened=(require_transaction(catalogue, transaction_id),),
         written=(parent_after, *final_children),
         events=(event,),
+        operation=ports.operation,
     )
 
     return SplitTransactionResult(
@@ -468,7 +469,7 @@ def split_transaction_with_classified_children(
         repository=ports.transaction_repository,
     )
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=ports.bucket_event_repository)
-    catalogue = repository.load_by_ids((transaction_id,))
+    catalogue = repository.load_by_ids((transaction_id,), operation=ports.operation)
 
     if expected_current is not None and require_transaction(catalogue, transaction_id) != expected_current:
         raise LedgerPersistenceConflictError(
@@ -543,6 +544,7 @@ def split_transaction_with_classified_children(
         opened=(require_transaction(catalogue, transaction_id),),
         written=(parent_after, *classified_children),
         events=(split_event, *child_events),
+        operation=ports.operation,
     )
 
     return SplitTransactionResult(
@@ -911,7 +913,7 @@ def merge_transactions(
         repository=ports.transaction_repository,
     )
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=ports.bucket_event_repository)
-    catalogue, catalogue_revision = repository.load_revisioned()
+    catalogue, catalogue_revision = repository.load_revisioned(operation=ports.operation)
 
     children = tuple(require_transaction(catalogue, child_id) for child_id in child_transaction_ids)
     split_group_id = _resolve_merge_split_group(
@@ -985,6 +987,7 @@ def merge_transactions(
         catalogue=new_catalogue,
         events=(event,),
         expected_catalogue_revision=catalogue_revision,
+        operation=ports.operation,
     )
 
     return MergeTransactionsResult(

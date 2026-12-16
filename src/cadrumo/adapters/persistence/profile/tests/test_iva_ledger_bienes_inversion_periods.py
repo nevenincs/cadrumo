@@ -112,9 +112,9 @@ def _register(acquisition_ledger_id: str, *, acquisition_year: int = _YEAR) -> B
     )
 
 
-def _persist(objects: SecureObjectRepository, *transactions: Transaction) -> None:
+def _persist(objects: SecureObjectRepository, *transactions: Transaction, operation: PinnedAuthorityOperation) -> None:
     TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).save(
-        TransactionCatalogue.from_transactions(transactions),
+        TransactionCatalogue.from_transactions(transactions, authority=operation), operation=operation
     )
 
 
@@ -151,7 +151,7 @@ def test_every_period_of_the_year_proves_the_acquisition_it_does_not_hold(
 ) -> None:
     """The 2T good aggregates in 2T and the year, and no other quarter refuses over it."""
     purchase = _investment(date(_YEAR, 5, 20))
-    _persist(ledger_objects, _sale(2), _sale(5), purchase, _sale(8), _sale(11))
+    _persist(ledger_objects, _sale(2), _sale(5), purchase, _sale(8), _sale(11), operation=operation)
     register = _register(purchase.transaction_id)
 
     by_period = {
@@ -179,7 +179,7 @@ def test_a_quarter_proven_from_its_own_rows_alone_would_refuse_the_good(
     because the row the register names is read in beside it.
     """
     purchase = _investment(date(_YEAR, 5, 20))
-    _persist(ledger_objects, _sale(2), purchase)
+    _persist(ledger_objects, _sale(2), purchase, operation=operation)
     register = _register(purchase.transaction_id)
     first_quarter = _aggregate(ledger_objects, register, code="1T", operation=operation)
 
@@ -202,7 +202,7 @@ def test_a_record_naming_no_ledger_row_refuses_every_period_of_its_year(
     operation: PinnedAuthorityOperation,
 ) -> None:
     """A register record the ledger never bought is refused wherever its year is filed."""
-    _persist(ledger_objects, _sale(2), _sale(5), _sale(11))
+    _persist(ledger_objects, _sale(2), _sale(5), _sale(11), operation=operation)
 
     with pytest.raises(BienInversionValidationError, match=f"no reciprocal ledger observation: {_ASSET_ID}"):
         _aggregate(ledger_objects, _register("f" * 64), code=code, operation=operation)
@@ -214,7 +214,7 @@ def test_an_investment_row_without_its_record_still_refuses_its_quarter(
     operation: PinnedAuthorityOperation,
 ) -> None:
     """The quarter holding an undeclared bien de inversión refuses; the others never read it."""
-    _persist(ledger_objects, _sale(2), _investment(date(_YEAR, 5, 20)))
+    _persist(ledger_objects, _sale(2), _investment(date(_YEAR, 5, 20)), operation=operation)
 
     with pytest.raises(BienInversionValidationError, match="no reciprocal bienes-inversion record"):
         _aggregate(ledger_objects, BienesInversionIvaRegister(), code="2T", operation=operation)
@@ -228,7 +228,7 @@ def test_a_record_whose_row_is_dated_in_another_year_refuses_its_declared_year(
 ) -> None:
     """A row found outside the quarter is still held to the year the record declares."""
     purchase = _investment(date(_YEAR - 1, 11, 20))
-    _persist(ledger_objects, _sale(2), purchase)
+    _persist(ledger_objects, _sale(2), purchase, operation=operation)
 
     with pytest.raises(BienInversionValidationError, match="share the filing year"):
         _aggregate(ledger_objects, _register(purchase.transaction_id), code="1T", operation=operation)
@@ -241,7 +241,7 @@ def test_a_record_whose_row_claims_another_asset_refuses(
 ) -> None:
     """The out-of-quarter row must name the very good whose record names it."""
     purchase = _investment(date(_YEAR, 5, 20), asset_id="BI-OTRO-BIEN")
-    _persist(ledger_objects, _sale(2), purchase)
+    _persist(ledger_objects, _sale(2), purchase, operation=operation)
 
     with pytest.raises(BienInversionValidationError, match="no reciprocal bienes-inversion record"):
         _aggregate(ledger_objects, _register(purchase.transaction_id), code="1T", operation=operation)
@@ -254,7 +254,7 @@ def test_a_record_naming_an_archived_row_refuses(
 ) -> None:
     """A row the ledger no longer holds live proves no acquisition, in or out of its quarter."""
     purchase = _investment(date(_YEAR, 5, 20), lifecycle_state=TransactionLifecycleState.ARCHIVED)
-    _persist(ledger_objects, _sale(2), purchase)
+    _persist(ledger_objects, _sale(2), purchase, operation=operation)
 
     with pytest.raises(BienInversionValidationError, match=f"no reciprocal ledger observation: {_ASSET_ID}"):
         _aggregate(ledger_objects, _register(purchase.transaction_id), code="1T", operation=operation)
@@ -272,7 +272,7 @@ def test_a_row_inside_the_quarter_is_proven_only_by_that_quarter_classifying_it(
     good exactly.
     """
     purchase = _investment(date(_YEAR, 5, 20), business_classification=BusinessClassification.PERSONAL)
-    _persist(ledger_objects, _sale(5), purchase)
+    _persist(ledger_objects, _sale(5), purchase, operation=operation)
 
     with pytest.raises(BienInversionValidationError, match=f"no reciprocal ledger observation: {_ASSET_ID}"):
         _aggregate(ledger_objects, _register(purchase.transaction_id), code="2T", operation=operation)
@@ -285,7 +285,7 @@ def test_a_good_acquired_in_an_earlier_year_is_not_proven_again_later(
 ) -> None:
     """Every period of a later year aggregates without asking for the earlier acquisition."""
     purchase = _investment(date(_YEAR - 1, 5, 20))
-    _persist(ledger_objects, purchase, *(_sale(month) for month in (2, 5, 8, 11)))
+    _persist(ledger_objects, purchase, *(_sale(month) for month in (2, 5, 8, 11)), operation=operation)
     register = _register(purchase.transaction_id, acquisition_year=_YEAR - 1)
 
     for code in (*_QUARTERS, "0A"):

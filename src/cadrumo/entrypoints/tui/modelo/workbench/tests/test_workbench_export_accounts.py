@@ -17,7 +17,6 @@ from ......core.config import override_settings
 from ......core.i18n.render import tr
 from ......core.modelo_export_artefact import ModeloExportArtefact
 from ......domain.calculations.registry.authority import PinnedAuthorityOperation
-from ......domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ......domain.transactions.own_accounts import OwnAccountHolding, OwnAccountRole
 from ....components.host import ScreenHostApp
 from ....ledger.own_accounts import LedgerOwnAccountDoorV1
@@ -34,7 +33,7 @@ from ..ports import WorkbenchExportOffer, WorkbenchExportRequest
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 
-def _register(*, refund_scope: str | None, authority: GovernedFactSource) -> MemoryOwnAccountDoor:
+def _register(*, refund_scope: str | None, authority: PinnedAuthorityOperation) -> MemoryOwnAccountDoor:
     door = MemoryOwnAccountDoor(authority=authority)
     for label, iban in (("Cuenta nómina", SYNTHETIC_ES_IBAN), ("Ahorro", SYNTHETIC_ES_IBAN_2)):
         door.apply(

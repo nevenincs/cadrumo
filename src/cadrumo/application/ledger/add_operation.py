@@ -153,7 +153,9 @@ class LedgerAddExecutor:
                     # or projection step fails. Preserve that uncertainty.
                     await context.events.effect(OperationEffect.UNKNOWN)
                     try:
-                        result = await asyncio.to_thread(commit_manual_transaction, prepared, ports=ports)
+                        result = await asyncio.to_thread(
+                            commit_manual_transaction, prepared, ports=ports, operation=context.authority_operation
+                        )
                     except (TransactionValidationError, LedgerWriteRefusedBeforeWriteError) as error:
                         # The row's governed rules refuse it at the repository's encoder,
                         # before the row and its event are written.
@@ -169,6 +171,7 @@ class LedgerAddExecutor:
                     advisory_input_classification=payload.input_classification,
                     advisory_sector_id=payload.prorrata_sector,
                     language=payload.output_language,
+                    authority=operation,
                 )
                 await context.events.effect(
                     OperationEffect.UPDATED if result.bucket_event_ids else OperationEffect.NONE

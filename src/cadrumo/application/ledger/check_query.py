@@ -107,7 +107,9 @@ def read_ledger_check(
     """
     invoice_catalogue = ports.invoice_reader.load()
     link_inconsistencies = tuple(
-        verify_invoice_repository_links(ports=ports, transactions=transactions, invoices=invoice_catalogue)
+        verify_invoice_repository_links(
+            ports=ports, transactions=transactions, invoices=invoice_catalogue, operation=operation
+        )
     )
     invoices = tuple(invoice_catalogue.values())
     movements = HeldTransactionCatalogue(transactions)

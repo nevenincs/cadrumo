@@ -9,6 +9,7 @@ from functools import cache
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
@@ -25,6 +26,7 @@ from .....core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeduc
 from .....core.period import Period
 from .....core.prorrata_register import ProrrataProvisionalProvenance, ProrrataRegisterRegime
 from .....domain.bienes_inversion.register import BienesInversionIvaRegister
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.binding_targets import casillas_by_binding
 from .....domain.calculations.registry.schema import ModeloRevision
 from .....domain.invoices.catalogue import InvoiceCatalogue
@@ -58,16 +60,25 @@ class _EmptyInvoiceCatalogueReader:
 
 
 class _EmptyTransactionCatalogueReader:
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue()
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         named = set(transaction_ids)
         return TransactionCatalogue.from_transactions(
-            transaction for transaction in self.load().values() if transaction.transaction_id in named
+            (
+                transaction
+                for transaction in self.load(operation=operation).values()
+                if transaction.transaction_id in named
+            ),
+            authority=operation,
         )
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         return LedgerDatePartition(in_window=TransactionCatalogue(), index_complete=True)
 
 
@@ -223,7 +234,10 @@ def test_the_advisory_reaches_the_resolver_envelope(tmp_path: Path) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
         repository.save(
-            TransactionCatalogue.from_transactions((_sale("s-1", base="1000.00", iva="210.00"),)),
+            TransactionCatalogue.from_transactions(
+                (_sale("s-1", base="1000.00", iva="210.00"),), authority=pinned_operation_for_tests()
+            ),
+            operation=pinned_operation_for_tests(),
         )
         with bundled_indexed_authority().operation() as operation:
             resolution = _resolver(repository).resolve(
@@ -251,7 +265,10 @@ def test_the_committed_revision_raises_no_advisory_in_the_envelope(tmp_path: Pat
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
         repository.save(
-            TransactionCatalogue.from_transactions((_sale("s-1", base="1000.00", iva="210.00"),)),
+            TransactionCatalogue.from_transactions(
+                (_sale("s-1", base="1000.00", iva="210.00"),), authority=pinned_operation_for_tests()
+            ),
+            operation=pinned_operation_for_tests(),
         )
         with bundled_indexed_authority().operation() as operation:
             resolution = _resolver(repository).resolve(
@@ -279,7 +296,10 @@ def test_the_import_base_lands_in_box_32_on_the_committed_revision(tmp_path: Pat
     revision = _revision("303")
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        repository.save(TransactionCatalogue.from_transactions((_third_country_import(),)))
+        repository.save(
+            TransactionCatalogue.from_transactions((_third_country_import(),), authority=pinned_operation_for_tests()),
+            operation=pinned_operation_for_tests(),
+        )
         with bundled_indexed_authority().operation() as operation:
             resolution = _resolver(repository).resolve(
                 CalculationSourceContext(
@@ -401,7 +421,9 @@ def test_the_advisory_names_the_categories_carrying_the_residue(tmp_path: Path) 
         repository.save(
             TransactionCatalogue.from_transactions(
                 (_sale("s-1", base="500.00", iva="105.00"), _third_country_import()),
+                authority=pinned_operation_for_tests(),
             ),
+            operation=pinned_operation_for_tests(),
         )
         with bundled_indexed_authority().operation() as operation:
             resolution = _resolver(repository).resolve(
@@ -480,7 +502,13 @@ def _exempt_row(provider_id: str, *, on: date, direction: TransactionDirection) 
 
 
 def _resolve_exempt(
-    tmp_path: Path, modelo: str, period: Period, row: Transaction, *, register: ProrrataRegister | None = None
+    tmp_path: Path,
+    modelo: str,
+    period: Period,
+    row: Transaction,
+    *,
+    register: ProrrataRegister | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[ModeloRevision, CalculationSourceResolution]:
     """Resolve one exempt row against the revision the registry selects for ``period``, at calculation grade."""
     revision = (
@@ -495,7 +523,7 @@ def _resolve_exempt(
     )
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        repository.save(TransactionCatalogue.from_transactions((row,)))
+        repository.save(TransactionCatalogue.from_transactions((row,), authority=operation), operation=operation)
         if register is not None:
             ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=profile.repository).save(
                 register, operation=published_authority_operation()
@@ -551,7 +579,9 @@ def test_an_exempt_sale_without_deduction_right_is_left_to_the_prorrata_on_the_p
     for year in _envelope_years():
         period = Period.from_year_and_code(year, "1T")
         row = _exempt_row("asistencia-1", on=period.start_date, direction=TransactionDirection.INCOMING)
-        _, resolution = _resolve_exempt(tmp_path / str(year), "303", period, row)
+        _, resolution = _resolve_exempt(
+            tmp_path / str(year), "303", period, row, operation=pinned_operation_for_tests()
+        )
 
         assert "unrouted_declarable_quantity" not in _reasons(resolution), year
         assert "structurally_unroutable_base_category" in _reasons(resolution), year
@@ -562,7 +592,7 @@ def test_an_exempt_sale_left_to_an_unapplied_prorrata_is_recorded_for_the_verify
     period = Period.from_year_and_code(max(_envelope_years()), "1T")
     row = _exempt_row("asistencia-1", on=period.start_date, direction=TransactionDirection.INCOMING)
 
-    _, resolution = _resolve_exempt(tmp_path, "303", period, row)
+    _, resolution = _resolve_exempt(tmp_path, "303", period, row, operation=pinned_operation_for_tests())
 
     assert recorded_prorrata_only_exempt_output(_source_refs(resolution)) == 1
     assert recorded_prorrata_apportionment(_source_refs(resolution)) is None
@@ -572,7 +602,14 @@ def test_an_exempt_sale_under_an_applied_prorrata_records_no_exempt_output_marke
     period = Period.from_year_and_code(max(_envelope_years()), "1T")
     row = _exempt_row("asistencia-1", on=period.start_date, direction=TransactionDirection.INCOMING)
 
-    _, resolution = _resolve_exempt(tmp_path, "303", period, row, register=_apportioning_register(period.filing_year))
+    _, resolution = _resolve_exempt(
+        tmp_path,
+        "303",
+        period,
+        row,
+        register=_apportioning_register(period.filing_year),
+        operation=pinned_operation_for_tests(),
+    )
 
     assert recorded_prorrata_apportionment(_source_refs(resolution)) is not None
     assert recorded_prorrata_only_exempt_output(_source_refs(resolution)) is None
@@ -582,7 +619,7 @@ def test_a_received_exempt_base_records_no_exempt_output_marker(tmp_path: Path) 
     period = Period.from_year_and_code(max(_envelope_years()), "1T")
     row = _exempt_row("seguro-1", on=period.start_date, direction=TransactionDirection.OUTGOING)
 
-    _, resolution = _resolve_exempt(tmp_path, "303", period, row)
+    _, resolution = _resolve_exempt(tmp_path, "303", period, row, operation=pinned_operation_for_tests())
 
     assert recorded_prorrata_only_exempt_output(_source_refs(resolution)) is None
 
@@ -592,7 +629,9 @@ def test_a_received_exempt_base_stays_unrouted_on_the_periodic_return(tmp_path: 
     for year in _envelope_years():
         period = Period.from_year_and_code(year, "1T")
         row = _exempt_row("seguro-1", on=period.start_date, direction=TransactionDirection.OUTGOING)
-        _, resolution = _resolve_exempt(tmp_path / str(year), "303", period, row)
+        _, resolution = _resolve_exempt(
+            tmp_path / str(year), "303", period, row, operation=pinned_operation_for_tests()
+        )
 
         (note,) = [
             diagnostic for diagnostic in resolution.diagnostics if diagnostic.reason == "unrouted_declarable_quantity"
@@ -606,7 +645,9 @@ def test_the_annual_summary_never_drops_an_exempt_sale_base(tmp_path: Path) -> N
     for year in _envelope_years():
         period = Period.from_year_and_code(year, "0A")
         row = _exempt_row("asistencia-1", on=period.start_date, direction=TransactionDirection.INCOMING)
-        revision, resolution = _resolve_exempt(tmp_path / str(year), "390", period, row)
+        revision, resolution = _resolve_exempt(
+            tmp_path / str(year), "390", period, row, operation=pinned_operation_for_tests()
+        )
 
         drawn = sum(
             (

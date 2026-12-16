@@ -71,7 +71,12 @@ def repositories(tmp_path: Path) -> Iterator[tuple[TransactionCatalogueRepositor
         )
 
 
-def seed_unclassified(repository: TransactionCatalogueRepository, *, amount: Decimal = Decimal("121.00")) -> str:
+def seed_unclassified(
+    repository: TransactionCatalogueRepository,
+    *,
+    amount: Decimal = Decimal("121.00"),
+    operation: PinnedAuthorityOperation,
+) -> str:
     """Persist one ACTIVE, NOT_YET_PROCESSED transaction and return its id."""
     raw = RawTransaction(
         provider_transaction_id="row-saturate-1",
@@ -94,7 +99,7 @@ def seed_unclassified(repository: TransactionCatalogueRepository, *, amount: Dec
     tx = Transaction.model_validate(
         {"raw": raw, "direction": TransactionDirection.OUTGOING, "group_label": None, "source_jurisdiction": "ES"},
     )
-    repository.save(TransactionCatalogue.from_transactions([tx]))
+    repository.save(TransactionCatalogue.from_transactions([tx], authority=operation), operation=operation)
     return tx.transaction_id
 
 
@@ -103,6 +108,7 @@ def seed_business(
     *,
     amount: Decimal = Decimal("121.00"),
     category: SpendingCategory = _DEFAULT_SPENDING_CATEGORY,
+    operation: PinnedAuthorityOperation,
 ) -> str:
     """Persist one ACTIVE BUSINESS transaction with no IVA substrate and return its id."""
     raw = RawTransaction(
@@ -133,5 +139,5 @@ def seed_business(
             "category_id": category.value,
         },
     )
-    repository.save(TransactionCatalogue.from_transactions([tx]))
+    repository.save(TransactionCatalogue.from_transactions([tx], authority=operation), operation=operation)
     return tx.transaction_id

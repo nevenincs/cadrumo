@@ -63,6 +63,8 @@ from cadrumo.entrypoints.tests.profile_persistence.verification_repository_suppo
 )
 from cadrumo.tests.env_scope import ready_clave_settings
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint, pytest.mark.usefixtures("authority_operation")]
 
 _LATER = itertools.count()
@@ -137,7 +139,7 @@ def _stale(filed: _Filed) -> tuple[LedgerStaleFilingV1, ...]:
             bucket_id=BUCKET_ID,
             revisions=CalculationRevisionCatalogueRepository(objects=objects).load(operation=operation).revisions,
             work_units=work_units,
-            transactions=filed.transactions.load(),
+            transactions=filed.transactions.load(operation=operation),
             register_reader=filed_register_reader(
                 bucket_id=BUCKET_ID, work_units=work_units, ports=ports, operation=operation
             ),
@@ -203,10 +205,15 @@ def test_the_sealed_ledger_snapshot_holds_no_movement_and_nothing_reads_stale(fi
     assert _stale(filed) == ()
 
 
-def test_a_paying_movement_reclassified_after_verification_reads_stale(filed: _Filed) -> None:
+def test_a_paying_movement_reclassified_after_verification_reads_stale(
+    filed: _Filed, authority_operation: PinnedAuthorityOperation
+) -> None:
     """The movement is no ledger source, so only the invoice comparison can see it move."""
     unclassified = filed.purchase.model_copy(update={"deduction_fact_kind": None, "deduction_provenance": None})
-    filed.transactions.save(TransactionCatalogue.from_transactions((filed.sale, unclassified)))
+    filed.transactions.save(
+        TransactionCatalogue.from_transactions((filed.sale, unclassified), authority=authority_operation),
+        operation=authority_operation,
+    )
 
     (finding,) = _stale(filed)
     assert finding.calculation_revision_id == filed.revision.calculation_revision_id
@@ -314,7 +321,7 @@ def test_an_invoice_saved_where_the_warning_named_a_presented_303_leaves_it_not_
             bucket_id=BUCKET_ID,
             revisions={presented.calculation_revision_id: presented},
             work_units=work_units,
-            transactions=filed.transactions.load(),
+            transactions=filed.transactions.load(operation=operation),
             register_reader=filed_register_reader(
                 bucket_id=BUCKET_ID, work_units=work_units, ports=ports, operation=operation
             ),

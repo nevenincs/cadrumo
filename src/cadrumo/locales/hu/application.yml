@@ -5557,6 +5557,8 @@ application:
         tartalmaz, de %{count} lett megadva.
       descendant_value_invalid: A(z) %{row}. leszármazott olyan értéket ad meg, amelyet
         a bevallás nem fogad el; ellenőrizd a dátumait, összegeit és az igen-nem válaszait.
+      field_value_governed_row: A(z) %{field} mező csak a(z) %{door} részben módosítható,
+        amely minden sort teljes egészében és ellenőrizve ment. Semmi sem lett mentve.
       field_value_invalid: A(z) %{field} mező nem fogadja el ezt az értéket. Semmi
         sem lett mentve.
       field_value_outside_choices: 'A(z) %{field} mező csak ezeket az értékeket fogadja

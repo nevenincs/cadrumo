@@ -131,7 +131,7 @@ def _annual_total(
 ) -> Decimal:
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions(rows),
+            TransactionCatalogue.from_transactions(rows, authority=operation),
             invoices,
             bucket_id=_BUCKET,
             period=renta_income_aggregation_period(_DECLARED, "0A"),
@@ -251,7 +251,7 @@ def test_the_modelo_130_expense_path_counts_a_meal_on_its_own_day_under_cash() -
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_gasto_ledger(
-            TransactionCatalogue.from_transactions((first, second)),
+            TransactionCatalogue.from_transactions((first, second), authority=operation),
             bucket_id=_BUCKET,
             period=renta_income_aggregation_period(_DECLARED, "1T"),
             modelo="130",

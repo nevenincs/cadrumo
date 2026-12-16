@@ -2592,6 +2592,135 @@ model_selectors = ["withholding.modelo_115_no_relevant_payment_periods"]
 legal_refs = ["ley-35-2006:art-99", "rd-439-2007:art-100", "orden-2000-11-20:apartado-primero", "rd-439-2007:art-108", "ley-35-2006:art-101"]
 
 [[sections]]
+key = "grupo_fiscal"
+title = "Grupo fiscal (Modelo 222)"
+sensitivity = "identity"
+effective_dated = true
+
+[[sections.fields]]
+key = "numero_grupo"
+entity_types = ["legal_entity"]
+type = "string"
+required = false
+sensitivity = "identity"
+effective_dated = true
+description = "Numero de grupo fiscal AEAT assigned, as the Modelo 222 identification block carries it (design Nota 8: ----/-- estatal, ---/--A, ---/--G, -----B or ------N foral). Absent means unstated; a Modelo 222 export refuses until it is stated."
+legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-40"]
+source_refs = ["aeat-dr-222-2025", "aeat-dr-222-2023-2024", "aeat-dr-222-2019-2022"]
+
+[[sections.fields]]
+key = "representante_o_dominante"
+entity_types = ["legal_entity"]
+type = "enum"
+required = false
+sensitivity = "identity"
+effective_dated = true
+description = "Whether the filing entity is the representante (entidad no dominante, written 1) or the dominante included in the grupo fiscal (written 2), design Nota 11. Unset is unstated and a Modelo 222 export refuses."
+enum_values = ["representante", "dominante"]
+legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-40"]
+source_refs = ["aeat-dr-222-2025", "aeat-dr-222-2023-2024", "aeat-dr-222-2019-2022"]
+
+[[sections.fields]]
+key = "normativa_territorio_foral"
+entity_types = ["legal_entity"]
+type = "enum"
+required = false
+sensitivity = "identity"
+effective_dated = true
+description = "Foral normativa the contribuyente is subject to, design Nota 10: comun writes the blank, navarra 1, guipuzcoa 2, vizcaya 3, alava 4. Unset is unstated and a Modelo 222 export refuses; comun is the stated answer for territorio comun."
+enum_values = ["comun", "navarra", "guipuzcoa", "vizcaya", "alava"]
+legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-40"]
+source_refs = ["aeat-dr-222-2025", "aeat-dr-222-2023-2024", "aeat-dr-222-2019-2022"]
+
+[[sections.fields]]
+key = "entidad_dominante_identificacion"
+entity_types = ["legal_entity"]
+type = "string"
+required = false
+sensitivity = "identity"
+effective_dated = true
+description = "Numero de identificacion of the entidad dominante (up to fifteen positions, Identificacion (2)). Absent means unstated; a Modelo 222 export refuses."
+legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-40"]
+source_refs = ["aeat-dr-222-2025", "aeat-dr-222-2023-2024", "aeat-dr-222-2019-2022"]
+
+[[sections.fields]]
+key = "entidad_dominante_pais_territorio_foral"
+entity_types = ["legal_entity"]
+type = "string"
+required = false
+sensitivity = "identity"
+effective_dated = true
+description = "Pais or territorio foral of the entidad dominante as the design Nota 13 table codes it: an ISO 3166-1 country code, or 01 Alava, 20 Guipuzcoa, 31 Navarra, 48 Vizcaya. Absent means unstated; a Modelo 222 export whose design carries it refuses."
+legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-40"]
+source_refs = ["aeat-dr-222-2025", "aeat-dr-222-2023-2024", "aeat-dr-222-2019-2022"]
+
+[[sections.fields]]
+key = "entidad_dominante_razon_social"
+entity_types = ["legal_entity"]
+type = "string"
+required = false
+sensitivity = "identity"
+effective_dated = true
+description = "Razon social of the entidad dominante (Identificacion (2)). Absent means unstated; a Modelo 222 export refuses."
+legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-40"]
+source_refs = ["aeat-dr-222-2025", "aeat-dr-222-2023-2024", "aeat-dr-222-2019-2022"]
+
+[[sections.fields]]
+key = "regimen_entidades_navieras_tonelaje"
+entity_types = ["legal_entity"]
+type = "boolean"
+required = false
+sensitivity = "identity"
+effective_dated = true
+description = "Whether the grupo fiscal applies the regimen de entidades navieras en funcion del tonelaje (datos adicionales X o blanco). Unset is unstated and a Modelo 222 export refuses; false is the stated blank."
+legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-40"]
+source_refs = ["aeat-dr-222-2025", "aeat-dr-222-2023-2024", "aeat-dr-222-2019-2022"]
+
+[[sections.fields]]
+key = "regimen_reducida_dimension"
+entity_types = ["legal_entity"]
+type = "boolean"
+required = false
+sensitivity = "identity"
+effective_dated = true
+description = "Whether the grupo fiscal meets the empresa de reducida dimension requirements (art. 101 LIS) and applies their specific tipo de gravamen (datos adicionales X o blanco). Unset is unstated and a Modelo 222 export refuses; false is the stated blank."
+legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-40", "ley-27-2014:art-101"]
+source_refs = ["aeat-dr-222-2025", "aeat-dr-222-2023-2024", "aeat-dr-222-2019-2022"]
+
+[[sections.fields]]
+key = "cooperativa_fiscalmente_protegida"
+entity_types = ["legal_entity"]
+type = "boolean"
+required = false
+sensitivity = "identity"
+effective_dated = true
+description = "Whether the grupo fiscal is a grupo de cooperativas fiscalmente protegidas (datos adicionales X o blanco, 2025 design). Unset is unstated and a Modelo 222 export refuses; false is the stated blank."
+legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-40"]
+source_refs = ["aeat-dr-222-2025", "aeat-dr-222-2023-2024", "aeat-dr-222-2019-2022"]
+
+[[sections.fields]]
+key = "regimen_entidades_capital_riesgo"
+entity_types = ["legal_entity"]
+type = "boolean"
+required = false
+sensitivity = "identity"
+effective_dated = true
+description = "Whether the grupo fiscal is formed only by entidades de capital-riesgo applying the art. 50 LIS special regime (datos adicionales X o blanco). Unset is unstated and a Modelo 222 export refuses; false is the stated blank."
+legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-40"]
+source_refs = ["aeat-dr-222-2025", "aeat-dr-222-2023-2024", "aeat-dr-222-2019-2022"]
+
+[[sections.fields]]
+key = "circunstancia_concurrente"
+entity_types = ["legal_entity"]
+type = "boolean"
+required = false
+sensitivity = "identity"
+effective_dated = true
+description = "Whether any circumstance of design Nota 7 concurs: Reserva para inversiones en Canarias or art. 26 Ley 19/1994 bonificacion, regimen ZEC, Ceuta y Melilla bonificacion art. 33 LIS, art. 17.2 LIS capital increase by credit compensation, partially exempt Cap. XIV Tit. VII LIS regime, or art. 34 LIS bonificacion (X o blanco). Unset is unstated and a Modelo 222 export refuses; false is the stated blank."
+legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-40"]
+source_refs = ["aeat-dr-222-2025", "aeat-dr-222-2023-2024", "aeat-dr-222-2019-2022"]
+
+[[sections]]
 key = "iva"
 title = "IVA profile"
 sensitivity = "financial"
@@ -2692,6 +2821,36 @@ description = "Whether the taxpayer is the dominant entity of an IVA group-of-en
 model_selectors = ["iva.group_dominant_entity_enrolled"]
 schedule_predicates = ["iva.group_dominant_entity_enrolled"]
 legal_refs = ["orden-eha-3434-2007:art-2", "rd-1624-1992:art-71"]
+
+[[sections.fields]]
+key = "group_numero_grupo"
+type = "string"
+required = false
+sensitivity = "identity"
+effective_dated = true
+description = "Numero de grupo of the IVA group-of-entities regime, as AEAT assigned it, which the Modelo 353 identification block carries (design 2026, position 109, ten positions). Absent means unstated; a Modelo 353 export refuses until it is stated."
+legal_refs = ["ley-37-1992:art-163-sexies", "orden-eha-3434-2007:art-8"]
+source_refs = ["aeat-dr-353-2021-2025", "aeat-dr-353-2026"]
+
+[[sections.fields]]
+key = "group_regimen_especial_avanzado"
+type = "boolean"
+required = false
+sensitivity = "financial"
+effective_dated = true
+description = "Whether the IVA group applies the advanced level of the special regime (LIVA art. 163 sexies.cinco), the obligatorio 1 Si / 2 No mark of the Modelo 353 identification block. true writes 1, false writes 2; unset is unstated and a Modelo 353 export refuses."
+legal_refs = ["ley-37-1992:art-163-sexies", "orden-eha-3434-2007:art-8"]
+source_refs = ["aeat-dr-353-2021-2025", "aeat-dr-353-2026"]
+
+[[sections.fields]]
+key = "group_normativa_foral"
+type = "boolean"
+required = false
+sensitivity = "financial"
+effective_dated = true
+description = "Whether the IVA group is subject to foral normativa, the X o blanco mark of the Modelo 353 identification block. true writes X, false writes the blank; unset is unstated and a Modelo 353 export whose design carries the mark refuses."
+legal_refs = ["ley-37-1992:art-163-sexies", "orden-eha-3434-2007:art-8"]
+source_refs = ["aeat-dr-353-2021-2025", "aeat-dr-353-2026"]
 
 [[sections.fields]]
 key = "sii_enrolled"

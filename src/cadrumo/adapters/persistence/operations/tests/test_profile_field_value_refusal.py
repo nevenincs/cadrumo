@@ -23,10 +23,12 @@ from cadrumo.adapters.persistence.operations.lease import OperationLeaseFilesyst
 from cadrumo.adapters.persistence.operations.secure_references import operation_secure_reference_repository
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
+from cadrumo.application.operations.error_detail import OperationErrorDetailV1
 from cadrumo.application.operations.models import OperationRequest
 from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.application.operations.supervisor import OperationSupervisor
 from cadrumo.application.user_profile.custody_ports import profile_custody_secure_object_repository
+from cadrumo.application.user_profile.fact_reading import ProfileFieldValueRefusalKind
 from cadrumo.application.user_profile.login_session import authenticate_profile_for_invocation
 from cadrumo.application.user_profile.operations import (
     USER_PROFILE_OPERATION_DEFINITIONS,
@@ -141,5 +143,70 @@ def test_a_field_edit_refuses_what_its_question_refuses_and_stores_what_it_admit
                     values = record_to_path_values(repository.load(profile_id))
                     assert values[_TAX_ID_PATH] == _VALID_NIF
                     assert values[_CATEGORIES_PATH] == "actividad_economica,trabajo"
+
+                asyncio.run(exercise())
+
+
+_GOVERNED_ROW_PATHS = (
+    ("renta_family.descendiente.0.discapacidad", "50"),
+    ("renta_family.ascendiente.0.convivientes", "2"),
+    ("irpf.plantilla_media.0.average_workforce", "3"),
+    ("renta_family.descendientes_count", "1"),
+)
+
+
+def test_a_field_edit_refuses_a_path_its_section_row_door_owns_and_still_stores_an_ordinary_field(
+    tmp_path: Path,
+) -> None:
+    with isolated_profile_storage_root(tmp_path=tmp_path) as root:
+        profile_id = _register_profile()
+        with bundled_indexed_authority().operation() as authority:
+            repository = ProfileRecordRepository.for_current_session(
+                profile_id, profile_decode_context=authority.profile_decode_context()
+            )
+            with profile_custody_secure_object_repository(profile_id=profile_id, dek=b"", root=root) as objects:
+                assert isinstance(objects, SecureObjectRepository)
+                supervisor = _supervisor(root, objects=objects, authority=authority)
+                operands = operation_secure_reference_repository(objects=objects)
+
+                async def edit(path: str, value: str, operation_id: str):
+                    current = repository.load(profile_id)
+                    request = OperationRequest(
+                        definition_id=PROFILE_FIELD_MUTATION_OPERATION_DEFINITION_ID,
+                        subject_ref=f"profile:{profile_id}",
+                        payload=ProfileFieldMutationOperationRequest(
+                            profile_id=profile_id,
+                            expected_revision=current.record_revision,
+                            expected_content_digest=current.content_digest,
+                            path=path,
+                            value=value,
+                        ),
+                    )
+                    submitted = await supervisor.submit(request, operation_id=operation_id)
+                    return await run_to_settlement(supervisor, submitted)
+
+                async def exercise() -> None:
+                    before = repository.load(profile_id)
+                    for operation, (path, value) in enumerate(_GOVERNED_ROW_PATHS, start=1):
+                        refused = await edit(path, value, f"{operation:x}" * 64)
+                        assert refused.terminal_condition is OperationTerminalCondition.REFUSED
+                        assert refused.effect is OperationEffect.NONE
+                        receipt = refused.terminal_receipt
+                        assert receipt is not None
+                        assert receipt.refusal_ref == "REFUSED_PROFILE_FIELD_VALUE"
+                        assert receipt.error_detail_ref is not None
+                        detail = await operands.resolve(receipt.error_detail_ref, OperationErrorDetailV1)
+                        context = {entry.key: entry.value for entry in detail.context}
+                        assert context["refusal"] == ProfileFieldValueRefusalKind.GOVERNED_ROW.value
+                        assert context["door"]
+                        assert detail.refusal_words is not None
+                        assert value not in detail.refusal_words
+                    unchanged = repository.load(profile_id)
+                    assert unchanged.record_revision == before.record_revision
+                    assert unchanged.content_digest == before.content_digest
+
+                    stored = await edit(_TAX_ID_PATH, _VALID_NIF, "a" * 64)
+                    assert stored.terminal_condition is OperationTerminalCondition.SUCCEEDED
+                    assert record_to_path_values(repository.load(profile_id))[_TAX_ID_PATH] == _VALID_NIF
 
                 asyncio.run(exercise())

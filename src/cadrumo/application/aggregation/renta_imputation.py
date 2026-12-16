@@ -681,7 +681,8 @@ def rows_touching_window(
             row
             for row in transactions.values()
             if touches(row, authority=authority) or invoice_id_of(row) in touching_invoices
-        )
+        ),
+        authority=authority,
     )
 
 

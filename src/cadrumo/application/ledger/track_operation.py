@@ -93,9 +93,11 @@ class LedgerTrackExecutor:
             ports = self._ports(bucket_id=bucket_id, operation=operation)
             if ports.transaction_repository.bucket_id != bucket_id or ports.operation is not operation:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            selected, catalogue = resolve_lineage_transaction(payload.transaction_prefix, ports.transaction_repository)
+            selected, catalogue = resolve_lineage_transaction(
+                payload.transaction_prefix, ports.transaction_repository, operation=operation
+            )
             result = get_manual_transaction(
-                bucket_id=bucket_id, transaction_id=selected, ports=ports, catalogue=catalogue
+                bucket_id=bucket_id, transaction_id=selected, ports=ports, catalogue=catalogue, operation=operation
             )
             if result.ref.bucket_id != bucket_id or result.ref.transaction_id != selected:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
@@ -113,7 +115,8 @@ class LedgerTrackExecutor:
                 profile_id=payload.profile_id,
                 transaction_prefix=payload.transaction_prefix,
                 transaction=LedgerTransactionProjection.from_payload(
-                    ledger_transaction_payload(result.transaction), language=payload.output_language
+                    ledger_transaction_payload(result.transaction, authority=operation),
+                    language=payload.output_language,
                 ),
                 tracking=LedgerTrackingProjection.from_payload(ledger_transaction_tracking_payload(result.transaction)),
                 imported_provenance=LedgerImportedProvenanceProjection.from_transaction(result.transaction),

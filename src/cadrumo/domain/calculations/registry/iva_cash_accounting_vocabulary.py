@@ -74,7 +74,7 @@ class IvaCashAccountingTreatmentCatalogue:
 def resolve_iva_cash_accounting_catalogue(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaCashAccountingTreatmentCatalogue:
     """Resolve the dated IVA cash-accounting vocabulary from governed facts."""
     projections = resolve_scoped_schema_projections(effective_date=effective_date, authority=authority)
@@ -121,7 +121,7 @@ def resolve_iva_cash_accounting_catalogue(
 def default_iva_cash_accounting_treatment(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaCashAccountingTreatment:
     """Return the registry-declared default cash-accounting treatment."""
     return resolve_iva_cash_accounting_catalogue(

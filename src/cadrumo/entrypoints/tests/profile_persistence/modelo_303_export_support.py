@@ -492,6 +492,7 @@ def calculate_and_verify_modelo_303_revision(
         work_unit.work_unit_id,
         repercutido=Decimal("2400.00") if positive_result else M303_LEDGER_CUOTA,
         soportado=Decimal("2000.00") if negative_result else Decimal("0.00"),
+        operation=operation,
     )
     if autoconsumo_promotor_base is not None:
         binding_values["modelo-303-autoconsumo-promotor-base"] = autoconsumo_promotor_base

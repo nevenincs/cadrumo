@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from cadrumo.application.storage.calc_sheets.template_source import WorkbookTemplateSource
 from cadrumo.domain.calculations.registry.errors import NoRevisionForPeriodError, RegistryValidationError
 
+from ..compiler.authority import compiled_bundled_authority
 from ..workbook_template_source import load_workbook_template_source
 from .authored_edition_support import authored_revisions
 
@@ -25,7 +26,12 @@ _DELTA_DESIGN = next(str(ref) for ref in _DELTA.source_refs if str(ref).startswi
 
 def _source() -> WorkbookTemplateSource:
     return load_workbook_template_source(
-        "232", revision_id=_BASE_ID, source_ref=_BASE_DESIGN, preview_year=_BASE_YEAR, preview_period="0A"
+        "232",
+        revision_id=_BASE_ID,
+        source_ref=_BASE_DESIGN,
+        preview_year=_BASE_YEAR,
+        preview_period="0A",
+        authority=compiled_bundled_authority(),
     )
 
 
@@ -50,6 +56,7 @@ def test_form_design_pin_is_included_in_preview_evidence_and_identity() -> None:
         source_ref="boe-2017-10042-modelo-232-form-pdf",
         preview_year=_BASE_YEAR,
         preview_period="0A",
+        authority=compiled_bundled_authority(),
     )
     assert source.sources[source.source_ref].id == source.source_ref
     assert source.template_digest != _source().template_digest
@@ -70,5 +77,10 @@ def test_preview_refuses_mismatched_design_frame_and_source(
 ) -> None:
     with pytest.raises(error):
         load_workbook_template_source(
-            "232", revision_id=revision_id, source_ref=source_ref, preview_year=year, preview_period=period
+            "232",
+            revision_id=revision_id,
+            source_ref=source_ref,
+            preview_year=year,
+            preview_period=period,
+            authority=compiled_bundled_authority(),
         )

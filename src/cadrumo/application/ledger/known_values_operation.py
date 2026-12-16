@@ -314,7 +314,7 @@ class LedgerKnownValuesExecutor:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         return tuple(
             row
-            for row in ports.transaction_repository.load().values()
+            for row in ports.transaction_repository.load(operation=operation).values()
             # A split parent's text lives on in its children.
             if row.lifecycle_state is not TransactionLifecycleState.SPLIT
         )
@@ -448,8 +448,6 @@ class LedgerKnownValuesExecutor:
         self,
         request: OperationRequest[LedgerKnownValuesRequest],
         context: OperationExecutorContext,
-        *,
-        authority: GovernedFactSource,
     ) -> str:
         """Publish the values as an encrypted no-effect result."""
         payload = request.payload
@@ -458,7 +456,9 @@ class LedgerKnownValuesExecutor:
         require_profile_operation_identity(request, context, payload.profile_id)
         await context.events.phase(LEDGER_KNOWN_VALUES_OPERATION_DEFINITION_ID)
         return await capture_read_result(
-            context, lambda: self._read(payload, context, authority=authority), task_name="ledger-known-values"
+            context,
+            lambda: self._read(payload, context, authority=context.authority_operation),
+            task_name="ledger-known-values",
         )
 
 

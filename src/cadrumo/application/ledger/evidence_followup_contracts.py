@@ -139,7 +139,9 @@ class OffHostReadAskable(Protocol):
 class LedgerHeldReferencesReader(Protocol):
     """Which evidence a ledger movement of one active profile holds, found by key."""
 
-    def __call__(self, bucket_id: str, references: Collection[str], /) -> frozenset[str]:
+    def __call__(
+        self, bucket_id: str, references: Collection[str], /, *, operation: PinnedAuthorityOperation
+    ) -> frozenset[str]:
         """Return the ids among ``references`` a stored movement holds as its evidence or one of its attachments."""
         ...
 

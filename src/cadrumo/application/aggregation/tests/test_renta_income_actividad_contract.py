@@ -16,7 +16,7 @@ from ....core.aggregation import (
     LedgerWithholdingDerivation,
 )
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.calculations.registry.ledger_renta_income_bindings import (
     ledger_renta_withholding_derivation_partition,
     resolve_ledger_renta_income_aggregation_binding_values,
@@ -140,10 +140,12 @@ def m130_2026_q1_revision() -> ModeloRevision:
     )
 
 
-def _income_resolver(transactions: TransactionCatalogue) -> LedgerRentaIncomeAggregationSourceResolver:
+def _income_resolver(
+    transactions: TransactionCatalogue, *, operation: PinnedAuthorityOperation
+) -> LedgerRentaIncomeAggregationSourceResolver:
     """Build the resolver with the application-owned inward read fakes."""
     repository = InMemoryTransactionCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID)
-    repository.save(transactions)
+    repository.save(transactions, operation=operation)
     return LedgerRentaIncomeAggregationSourceResolver(
         activity_asset_history_repository=MemoryRepository(),
         transaction_repository=repository,
@@ -159,7 +161,7 @@ def _income_resolver(transactions: TransactionCatalogue) -> LedgerRentaIncomeAgg
 # ---------------------------------------------------------------------------
 
 
-def test_irpf_actividad_economica_flows_despite_unclassified_business() -> None:
+def test_irpf_actividad_economica_flows_despite_unclassified_business(operation: PinnedAuthorityOperation) -> None:
     """irpf_category='actividad_economica' is the M130 eligibility gate.
 
     RD 439/2007 art. 110.2: pagos fraccionados apply to rendimientos de
@@ -180,7 +182,7 @@ def test_irpf_actividad_economica_flows_despite_unclassified_business() -> None:
         amount=amount,
         business_classification=BusinessClassification.NOT_YET_PROCESSED,
     )
-    catalogue = TransactionCatalogue.from_transactions((tx,))
+    catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
 
     result = aggregate_renta_income_ledger(
         catalogue,
@@ -199,7 +201,7 @@ def test_irpf_actividad_economica_flows_despite_unclassified_business() -> None:
     assert result.issues == ()
 
 
-def test_trabajo_income_excluded_from_m130() -> None:
+def test_trabajo_income_excluded_from_m130(operation: PinnedAuthorityOperation) -> None:
     """irpf_category='trabajo' transactions are excluded from M130 casillas.
 
     Rendimientos del trabajo (nóminas) are never subject to M130 pagos
@@ -219,7 +221,7 @@ def test_trabajo_income_excluded_from_m130() -> None:
         value_date=date(2024, 1, 15),
         amount=Decimal("1800.00"),
     )
-    catalogue = TransactionCatalogue.from_transactions((nomina, actividad))
+    catalogue = TransactionCatalogue.from_transactions((nomina, actividad), authority=operation)
 
     result = aggregate_renta_income_ledger(
         catalogue,
@@ -241,7 +243,7 @@ def test_trabajo_income_excluded_from_m130() -> None:
     assert result.casilla_aggregation.casilla_values[M130_INGRESOS_CASILLA] == Decimal("1800.00")
 
 
-def test_taxable_base_amount_populated_when_set() -> None:
+def test_taxable_base_amount_populated_when_set(operation: PinnedAuthorityOperation) -> None:
     """RentaIncomeObservation carries taxable_base_amount when transaction has taxable_base.
 
     The taxable_base_sum fact path lets the registry resolver sum the
@@ -258,7 +260,7 @@ def test_taxable_base_amount_populated_when_set() -> None:
         amount=gross,
         taxable_base=taxable,
     )
-    catalogue = TransactionCatalogue.from_transactions((tx,))
+    catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
 
     result = aggregate_renta_income_ledger(
         catalogue,
@@ -277,7 +279,7 @@ def test_taxable_base_amount_populated_when_set() -> None:
     assert obs.taxable_base_amount == taxable
 
 
-def test_net_paid_professional_invoice_derives_withheld_amount_for_m130() -> None:
+def test_net_paid_professional_invoice_derives_withheld_amount_for_m130(operation: PinnedAuthorityOperation) -> None:
     """Professional invoice withholding is the invoice gross minus bank cash.
 
     Fixture: 2000 base + 420 IVA - 300 IRPF withholding = 2120 bank receipt.
@@ -294,7 +296,7 @@ def test_net_paid_professional_invoice_derives_withheld_amount_for_m130() -> Non
         iva_rate=Decimal("0.21"),
         iva_amount=Decimal("420.00"),
     )
-    catalogue = TransactionCatalogue.from_transactions((tx,))
+    catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
 
     aggregation = aggregate_renta_income_ledger(
         catalogue,
@@ -355,6 +357,7 @@ def test_a_mixed_classified_activity_receipt_is_undivided_at_the_binding(operati
         *,
         business_classification: BusinessClassification,
         business_pct: Decimal | None = None,
+        authority: GovernedFactSource,
     ) -> tuple[Decimal, Decimal]:
         tx = actividad_transaction(
             provider_id,
@@ -367,7 +370,7 @@ def test_a_mixed_classified_activity_receipt_is_undivided_at_the_binding(operati
             business_pct=business_pct,
         )
         aggregation = aggregate_renta_income_ledger(
-            TransactionCatalogue.from_transactions((tx,)),
+            TransactionCatalogue.from_transactions((tx,), authority=authority),
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=Q1_2024,
             modelo=M130_MODELO,
@@ -386,13 +389,13 @@ def test_a_mixed_classified_activity_receipt_is_undivided_at_the_binding(operati
         )
 
     business_income, business_retencion = resolved_pair(
-        "ae-business-undivided",
-        business_classification=BusinessClassification.BUSINESS,
+        "ae-business-undivided", business_classification=BusinessClassification.BUSINESS, authority=operation
     )
     mixed_income, mixed_retencion = resolved_pair(
         "ae-mixed-half-affected",
         business_classification=BusinessClassification.MIXED,
         business_pct=Decimal("0.50"),
+        authority=operation,
     )
 
     # The invoice, not the affectation, is what reaches the casillas, and the
@@ -410,7 +413,9 @@ def test_a_mixed_classified_activity_receipt_is_undivided_at_the_binding(operati
     )
 
 
-def test_income_source_resolver_projects_withheld_amount_to_m130_casilla_06() -> None:
+def test_income_source_resolver_projects_withheld_amount_to_m130_casilla_06(
+    operation: PinnedAuthorityOperation,
+) -> None:
     tx = actividad_transaction(
         "ae-net-paid-resolver",
         value_date=date(2026, 3, 15),
@@ -419,7 +424,7 @@ def test_income_source_resolver_projects_withheld_amount_to_m130_casilla_06() ->
         iva_rate=Decimal("0.21"),
         iva_amount=Decimal("420.00"),
     )
-    transactions = TransactionCatalogue.from_transactions((tx,))
+    transactions = TransactionCatalogue.from_transactions((tx,), authority=operation)
     with bundled_indexed_authority().operation() as operation:
         context = CalculationSourceContext(
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
@@ -431,7 +436,7 @@ def test_income_source_resolver_projects_withheld_amount_to_m130_casilla_06() ->
             operation=operation,
         )
 
-    resolution = _income_resolver(transactions).resolve(context)
+    resolution = _income_resolver(transactions, operation=operation).resolve(context)
 
     # The retención is reconstructed from the bank shortfall, so the credit
     # leaves it out and says so. Casilla 06 carries the excluded state as a zero
@@ -451,7 +456,9 @@ def test_income_source_resolver_projects_withheld_amount_to_m130_casilla_06() ->
     assert resolution.value_outcomes[M130_RETENCIONES_BINDING] is BindingValueOutcome.FROM_BEARING_ROWS
 
 
-def test_a_revision_without_the_retenciones_binding_surfaces_the_lost_credit() -> None:
+def test_a_revision_without_the_retenciones_binding_surfaces_the_lost_credit(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The dropped retención reaches the operator, and no other screen reports it.
 
     Same substrate as the test above -- a net-paid professional invoice carrying
@@ -468,7 +475,7 @@ def test_a_revision_without_the_retenciones_binding_surfaces_the_lost_credit() -
         iva_rate=Decimal("0.21"),
         iva_amount=Decimal("420.00"),
     )
-    transactions = TransactionCatalogue.from_transactions((tx,))
+    transactions = TransactionCatalogue.from_transactions((tx,), authority=operation)
     income_only = m130_revision_without_the_retenciones_binding()
     with bundled_indexed_authority().operation() as operation:
         context = CalculationSourceContext(
@@ -481,7 +488,7 @@ def test_a_revision_without_the_retenciones_binding_surfaces_the_lost_credit() -
             operation=operation,
         )
 
-    resolution = _income_resolver(transactions).resolve(context)
+    resolution = _income_resolver(transactions, operation=operation).resolve(context)
 
     advisories = [
         diagnostic for diagnostic in resolution.diagnostics if diagnostic.reason == "unrouted_declarable_quantity"
@@ -506,7 +513,7 @@ def test_a_revision_without_the_retenciones_binding_surfaces_the_lost_credit() -
     # Silence control: with the binding present the retención is drawn and the
     # advisory must not fire, or it would fire on every correct M130 filing.
     with bundled_indexed_authority().operation() as operation:
-        complete = _income_resolver(transactions).resolve(
+        complete = _income_resolver(transactions, operation=operation).resolve(
             CalculationSourceContext(
                 bucket_id=SECURE_OBJECTS_BUCKET_ID,
                 modelo="130",
@@ -522,7 +529,7 @@ def test_a_revision_without_the_retenciones_binding_surfaces_the_lost_credit() -
     ]
 
 
-def test_casilla_projection_uses_base_for_tagged_and_gross_for_untagged() -> None:
+def test_casilla_projection_uses_base_for_tagged_and_gross_for_untagged(operation: PinnedAuthorityOperation) -> None:
     """Casilla 01 projection carries computable income, never IVA-inclusive gross.
 
     A tagged professional invoice (1000 base +
@@ -544,7 +551,7 @@ def test_casilla_projection_uses_base_for_tagged_and_gross_for_untagged() -> Non
         amount=Decimal("500.00"),
         taxable_base=None,
     )
-    catalogue = TransactionCatalogue.from_transactions((tagged, untagged))
+    catalogue = TransactionCatalogue.from_transactions((tagged, untagged), authority=operation)
 
     result = aggregate_renta_income_ledger(
         catalogue,
@@ -567,7 +574,7 @@ def test_casilla_projection_uses_base_for_tagged_and_gross_for_untagged() -> Non
     assert projected != tagged.raw.amount + untagged.raw.amount
 
 
-def test_anti_tautology_irpf_category_controls_flow() -> None:
+def test_anti_tautology_irpf_category_controls_flow(operation: PinnedAuthorityOperation) -> None:
     """Anti-tautology: changing irpf_category changes which transactions flow.
 
     If the irpf_category filter were ignored, both test scenarios would
@@ -590,7 +597,7 @@ def test_anti_tautology_irpf_category_controls_flow() -> None:
         irpf_category="trabajo",
         business_classification=BusinessClassification.BUSINESS,
     )
-    catalogue_a = TransactionCatalogue.from_transactions((actividad, trabajo))
+    catalogue_a = TransactionCatalogue.from_transactions((actividad, trabajo), authority=operation)
     result_a = aggregate_renta_income_ledger(
         catalogue_a,
         bucket_id=SECURE_OBJECTS_BUCKET_ID,
@@ -615,7 +622,7 @@ def test_anti_tautology_irpf_category_controls_flow() -> None:
         amount=amount,
         irpf_category="actividad_economica",
     )
-    catalogue_b = TransactionCatalogue.from_transactions((actividad_b1, actividad_b2))
+    catalogue_b = TransactionCatalogue.from_transactions((actividad_b1, actividad_b2), authority=operation)
     result_b = aggregate_renta_income_ledger(
         catalogue_b,
         bucket_id=SECURE_OBJECTS_BUCKET_ID,
@@ -651,7 +658,7 @@ def _ungrounded_diagnostics(
     )
 
 
-def test_cash_fallback_income_raises_the_ungrounded_substrate_advisory() -> None:
+def test_cash_fallback_income_raises_the_ungrounded_substrate_advisory(operation: PinnedAuthorityOperation) -> None:
     """A row with no declared base must SAY so, not just quietly contribute cash.
 
     This is the safety net for the defect the whole campaign turns on: no inbound
@@ -672,7 +679,7 @@ def test_cash_fallback_income_raises_the_ungrounded_substrate_advisory() -> None
         amount=Decimal("1700.00"),
         taxable_base=None,
     )
-    transactions = TransactionCatalogue.from_transactions((tx,))
+    transactions = TransactionCatalogue.from_transactions((tx,), authority=operation)
     with bundled_indexed_authority().operation() as operation:
         context = CalculationSourceContext(
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
@@ -684,7 +691,7 @@ def test_cash_fallback_income_raises_the_ungrounded_substrate_advisory() -> None
             operation=operation,
         )
 
-    resolution = _income_resolver(transactions).resolve(context)
+    resolution = _income_resolver(transactions, operation=operation).resolve(context)
 
     advisories = _ungrounded_diagnostics(resolution)
     assert len(advisories) == 1, "a base-less income row must raise exactly one ungrounded-substrate advisory"
@@ -695,7 +702,7 @@ def test_cash_fallback_income_raises_the_ungrounded_substrate_advisory() -> None
     assert resolution.binding_values[_M130_INGRESOS_BINDING] == Decimal("1700.00")
 
 
-def test_substrate_declared_income_raises_no_ungrounded_advisory() -> None:
+def test_substrate_declared_income_raises_no_ungrounded_advisory(operation: PinnedAuthorityOperation) -> None:
     """The control: an advisory that always fires is indistinguishable from a broken one.
 
     A tagged invoice declares its base, so the income measure is grounded and the
@@ -712,7 +719,7 @@ def test_substrate_declared_income_raises_no_ungrounded_advisory() -> None:
         iva_rate=Decimal("0.21"),
         iva_amount=Decimal("420.00"),
     )
-    transactions = TransactionCatalogue.from_transactions((tx,))
+    transactions = TransactionCatalogue.from_transactions((tx,), authority=operation)
     with bundled_indexed_authority().operation() as operation:
         context = CalculationSourceContext(
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
@@ -724,7 +731,7 @@ def test_substrate_declared_income_raises_no_ungrounded_advisory() -> None:
             operation=operation,
         )
 
-    resolution = _income_resolver(transactions).resolve(context)
+    resolution = _income_resolver(transactions, operation=operation).resolve(context)
 
     assert _ungrounded_diagnostics(resolution) == (), (
         "a row declaring its taxable_base is grounded and must raise no ungrounded-substrate advisory"
@@ -732,7 +739,7 @@ def test_substrate_declared_income_raises_no_ungrounded_advisory() -> None:
     assert resolution.binding_values[_M130_INGRESOS_BINDING] == Decimal("2000.00")
 
 
-def test_many_ungrounded_rows_raise_one_advisory_not_one_each() -> None:
+def test_many_ungrounded_rows_raise_one_advisory_not_one_each(operation: PinnedAuthorityOperation) -> None:
     """Three base-less rows must produce ONE advisory carrying their summed cash.
 
     The projection is deliberately per-aggregation rather than per-row, because an
@@ -749,7 +756,7 @@ def test_many_ungrounded_rows_raise_one_advisory_not_one_each() -> None:
         )
         for index in range(3)
     )
-    transactions = TransactionCatalogue.from_transactions(transactions)
+    transactions = TransactionCatalogue.from_transactions(transactions, authority=operation)
     with bundled_indexed_authority().operation() as operation:
         context = CalculationSourceContext(
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
@@ -761,7 +768,7 @@ def test_many_ungrounded_rows_raise_one_advisory_not_one_each() -> None:
             operation=operation,
         )
 
-    resolution = _income_resolver(transactions).resolve(context)
+    resolution = _income_resolver(transactions, operation=operation).resolve(context)
 
     advisories = _ungrounded_diagnostics(resolution)
     assert len(advisories) == 1, "three ungrounded rows must fold into one advisory, not three"

@@ -115,7 +115,9 @@ class LedgerRemoveExecutor:
             operation: PinnedAuthorityOperation = context.authority_operation
             ports = self._ports_factory(bucket_id=bucket_id, operation=operation)
             require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
-            transaction_id = resolve_stored_transaction_id(payload.transaction_id, ports.transaction_repository)
+            transaction_id = resolve_stored_transaction_id(
+                payload.transaction_id, ports.transaction_repository, operation=operation
+            )
             return remove_manual_transaction(
                 bucket_id=bucket_id,
                 transaction_id=transaction_id,
