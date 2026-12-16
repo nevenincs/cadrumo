@@ -6,6 +6,7 @@ from collections.abc import Iterator, Mapping
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.errors.severity import BaseSeverity
 from ....core.modelo import Modelo
@@ -76,7 +77,7 @@ def _record(
 
 
 def test_validation_rejects_unknown_field_path(schema: ProfileSchemaDefinition) -> None:
-    svc = ProfileValidationService(schema=schema)
+    svc = ProfileValidationService(schema=schema, authority=pinned_operation_for_tests())
     report = svc.validate_facts(
         "11111111-1111-4111-8111-111111111111", [UserProfileFact(path="identity.does_not_exist", value="x")]
     )
@@ -85,7 +86,7 @@ def test_validation_rejects_unknown_field_path(schema: ProfileSchemaDefinition) 
 
 
 def test_validation_reports_missing_required_fields(schema: ProfileSchemaDefinition) -> None:
-    svc = ProfileValidationService(schema=schema)
+    svc = ProfileValidationService(schema=schema, authority=pinned_operation_for_tests())
     report = svc.validate_facts("11111111-1111-4111-8111-111111111111", [])
     required_misses = [
         issue
@@ -96,7 +97,7 @@ def test_validation_reports_missing_required_fields(schema: ProfileSchemaDefinit
 
 
 def test_validation_accepts_known_field(schema: ProfileSchemaDefinition) -> None:
-    svc = ProfileValidationService(schema=schema)
+    svc = ProfileValidationService(schema=schema, authority=pinned_operation_for_tests())
     report = svc.validate_facts(
         "11111111-1111-4111-8111-111111111111", [UserProfileFact(path="identity.tax_id", value="12345678Z")]
     )
@@ -104,7 +105,7 @@ def test_validation_accepts_known_field(schema: ProfileSchemaDefinition) -> None
 
 
 def test_validation_rejects_non_iso_date_value(schema: ProfileSchemaDefinition) -> None:
-    svc = ProfileValidationService(schema=schema)
+    svc = ProfileValidationService(schema=schema, authority=pinned_operation_for_tests())
     failures: list[str] = []
     for garbage in _NON_ISO_DATE_VALUES:
         report = svc.validate_facts(
@@ -128,7 +129,7 @@ def test_validation_rejects_non_iso_date_value(schema: ProfileSchemaDefinition) 
 
 
 def test_validation_accepts_valid_iso_date_value(schema: ProfileSchemaDefinition) -> None:
-    svc = ProfileValidationService(schema=schema)
+    svc = ProfileValidationService(schema=schema, authority=pinned_operation_for_tests())
     report = svc.validate_facts(
         "11111111-1111-4111-8111-111111111111",
         [UserProfileFact(path="renta_taxpayer.birth_date", value="1978-03-15")],
@@ -146,7 +147,7 @@ def test_validation_covers_every_date_typed_field(schema: ProfileSchemaDefinitio
         if str(field.type) == "date"
     ]
     assert date_paths  # the schema declares at least one date field
-    svc = ProfileValidationService(schema=schema)
+    svc = ProfileValidationService(schema=schema, authority=pinned_operation_for_tests())
     for path in date_paths:
         report = svc.validate_facts(
             "11111111-1111-4111-8111-111111111111", [UserProfileFact(path=path, value="2024-13-99")]
@@ -173,7 +174,7 @@ def test_validation_covers_every_enum_typed_field(schema: ProfileSchemaDefinitio
         if str(field.type) == "enum"
     ]
     assert enum_paths  # the schema declares at least one enum field
-    svc = ProfileValidationService(schema=schema)
+    svc = ProfileValidationService(schema=schema, authority=pinned_operation_for_tests())
     for path in enum_paths:
         report = svc.validate_facts(
             "11111111-1111-4111-8111-111111111111",
@@ -193,7 +194,7 @@ def test_every_declared_enum_value_is_accepted(schema: ProfileSchemaDefinition) 
     uniformly hostile.
     """
 
-    svc = ProfileValidationService(schema=schema)
+    svc = ProfileValidationService(schema=schema, authority=pinned_operation_for_tests())
     for section in schema.sections:
         for field in section.fields:
             if str(field.type) != "enum":
@@ -461,7 +462,7 @@ def test_preflight_carries_request_fields_through(
     schema: ProfileSchemaDefinition,
     operation: PinnedAuthorityOperation,
 ) -> None:
-    svc = ProfileValidationService(schema=schema)  # warm domain
+    svc = ProfileValidationService(schema=schema, authority=operation)  # warm domain
     pre = ProfilePreflightService(schema=schema)
     record = _record(schema, operation)
     report = pre.report(

@@ -259,22 +259,15 @@ class ProfileValidationService:
         self,
         *,
         schema: ProfileSchemaDefinition,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> None:
-        """Bind the validator to a loaded schema and optional explicit governed-fact authority."""
+        """Bind the validator to a loaded schema and the governed-fact authority its caller holds."""
         self._schema = schema
         self._authority = authority
         self._field_index: dict[str, tuple[ProfileSectionDefinition, ProfileFieldDefinition]] = {}
         for section in schema.sections:
             for field in section.fields:
                 self._field_index[f"{section.key}.{field.key}"] = (section, field)
-
-    def _resolve_authority(self, *, subject: str) -> GovernedFactSource:
-        if self._authority is not None:
-            return self._authority
-        from ...domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
-
-        return require_governed_fact_authority(None, subject=subject)
 
     @property
     def schema(self) -> ProfileSchemaDefinition:
@@ -522,9 +515,7 @@ class ProfileValidationService:
         for fact in in_window_order(facts):
             effective[fact.path] = fact.value
         values = {path: self._render_fact_value(value) for path, value in effective.items() if value is not None}
-        document = profile_identity_document(
-            values, authority=self._resolve_authority(subject="profile identity document")
-        )
+        document = profile_identity_document(values, authority=self._authority)
         if document is None:
             return ()
         issues: list[ProfileValidationIssue] = []
@@ -596,7 +587,7 @@ class ProfileValidationService:
         # refuses completing setup and the gate that refuses modelo work name
         # the same facts.
         values = {fact.path: self._render_fact_value(fact.value) for fact in facts if fact.value is not None}
-        authority = self._resolve_authority(subject="profile validation completeness")
+        authority = self._authority
         gaps = profile_completeness_gaps(self._schema, values, authority=authority)
         return (
             *(
@@ -637,7 +628,7 @@ class ProfileValidationService:
         produced the double-defaulted country elsewhere in this tree: a green
         suite is then consistent with nothing being enforced at all.
         """
-        authority = self._resolve_authority(subject="profile validation attribution-socio country")
+        authority = self._authority
         values = {fact.path: self._render_fact_value(fact.value) for fact in facts if fact.value is not None}
         return (
             *(
@@ -711,7 +702,7 @@ def reject_invalid_profile_facts(
     schema: ProfileSchemaDefinition,
     changed_paths: frozenset[str] | None = None,
     current_facts: Iterable[UserProfileFact] | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse a fact set on blocking schema issues, or return silently.
 

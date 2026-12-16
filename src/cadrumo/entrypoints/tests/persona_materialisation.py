@@ -33,6 +33,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import UUID
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from ...adapters.persistence.profile.tests.sealed_profile_world import (
     SealedProfileWorld,
     copied_profile_world,
@@ -106,6 +108,7 @@ def _complete_setup(world: PersonaWorld) -> bool:
             record.facts,
             require_complete=True,
             schema=world.operation.profile_decode_context().schema,
+            authority=pinned_operation_for_tests(),
         )
     except ProfileSchemaValidationError:
         return False

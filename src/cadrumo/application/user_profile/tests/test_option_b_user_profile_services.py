@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import pytest
 
-from ....core.errors.hierarchy import InternalInvariantError
 from ....core.hashing import content_hash_hex
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.authority_artifact import AuthorityGenerationPin, ProfileCreateContext
@@ -81,10 +80,6 @@ def test_validation_and_fact_write_judging_work_outside_ambient_scope(
             facts=(UserProfileFact(path="identity.tax_id", value="12345678Z"),),
             context=create_ctx,
         )
-        # Ambient ValidationService refuses outside scope when no explicit authority is supplied.
-        with pytest.raises(InternalInvariantError):
-            ProfileValidationService(schema=schema).validate_record(record)
-
         report = ProfileValidationService(schema=schema, authority=operation).validate_record(record)
         assert report.issues
 

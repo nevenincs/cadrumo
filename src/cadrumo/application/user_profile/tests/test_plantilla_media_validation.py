@@ -11,6 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.filing_year import FOUR_DIGIT_YEAR_FIRST, FOUR_DIGIT_YEAR_LAST
 from ....domain.calculations.registry.tests.published_authority import published_profile_schema
@@ -44,9 +45,9 @@ def _instance(
 
 
 def _issues(*facts: UserProfileFact) -> set[tuple[str, str]]:
-    report = ProfileValidationService(schema=published_profile_schema()).validate_facts(
-        "3f8b1d42-6c07-4e59-9a13-2b7e5c04d8af", facts
-    )
+    report = ProfileValidationService(
+        schema=published_profile_schema(), authority=pinned_operation_for_tests()
+    ).validate_facts("3f8b1d42-6c07-4e59-9a13-2b7e5c04d8af", facts)
     return {(issue.path or "", issue.code) for issue in report.issues if (issue.path or "").startswith(_ROOT)}
 
 
@@ -74,7 +75,9 @@ def test_a_negative_or_non_numeric_workforce_is_refused(workforce: object) -> No
 
 
 def test_a_workforce_with_three_decimal_places_is_refused_not_rounded() -> None:
-    report = ProfileValidationService(schema=published_profile_schema()).validate_facts(
+    report = ProfileValidationService(
+        schema=published_profile_schema(), authority=pinned_operation_for_tests()
+    ).validate_facts(
         "3f8b1d42-6c07-4e59-9a13-2b7e5c04d8af",
         _instance(0, workforce=Decimal("12.345")),
     )

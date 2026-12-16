@@ -15,6 +15,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.user_profile.tests.profile_creation_authority import profile_creation_context_for_test
 from cadrumo.domain.user_profile.values import create_user_profile_record
@@ -36,7 +37,7 @@ _STAMP = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 def _service() -> ProfileValidationService:
-    return ProfileValidationService(schema=published_profile_schema())
+    return ProfileValidationService(schema=published_profile_schema(), authority=pinned_operation_for_tests())
 
 
 def _missing(*facts: UserProfileFact) -> set[str | None]:

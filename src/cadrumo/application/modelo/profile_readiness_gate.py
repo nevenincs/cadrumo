@@ -384,8 +384,11 @@ def _validation_missing_requirements(
     *,
     grounding_index: Mapping[str, ProfileKeyGrounding] | None = None,
     profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource,
 ) -> tuple[ProfilePreflightRequirement, ...]:
-    validation = ProfileValidationService(schema=profile_decode_context.schema).validate_record(record)
+    validation = ProfileValidationService(schema=profile_decode_context.schema, authority=authority).validate_record(
+        record
+    )
     requirements: list[ProfilePreflightRequirement] = []
     for issue in validation.issues:
         if issue.severity.value != "error":
@@ -480,6 +483,7 @@ def modelo_work_profile_preflight_report(
                 record,
                 grounding_index=grounding_index,
                 profile_decode_context=profile_decode_context,
+                authority=operation,
             ),
             *report.missing,
         ),
@@ -815,6 +819,7 @@ def _require_profile_filing_ready(
         record,
         grounding_index=grounding_index,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     ):
         key = (requirement.section_key, requirement.field_key)
         if key not in seen:
@@ -881,7 +886,10 @@ def outstanding_profile_requirements(
                 for path in dict.fromkeys(paths)
             ),
             *_validation_missing_requirements(
-                record, grounding_index=grounding_index, profile_decode_context=profile_decode_context
+                record,
+                grounding_index=grounding_index,
+                profile_decode_context=profile_decode_context,
+                authority=operation,
             ),
         )
         if revision_id is not None:

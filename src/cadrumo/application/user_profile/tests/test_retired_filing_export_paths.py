@@ -8,6 +8,7 @@ They are deliberately not user-profile facts: accepting a persisted
 from __future__ import annotations
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....domain.calculations.registry.tests.published_authority import published_profile_schema
 from ....domain.user_profile.values import UserProfileFact
@@ -33,7 +34,7 @@ def test_retired_filing_export_account_paths_are_absent_and_refused() -> None:
 
     assert retired_paths.isdisjoint(schema.field_paths)
 
-    report = ProfileValidationService(schema=schema).validate_facts(
+    report = ProfileValidationService(schema=schema, authority=pinned_operation_for_tests()).validate_facts(
         "11111111-1111-4111-8111-111111111111",
         _RETIRED_FILING_EXPORT_FACTS,
     )

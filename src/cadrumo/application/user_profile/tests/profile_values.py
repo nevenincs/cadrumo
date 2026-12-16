@@ -11,6 +11,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from cadrumo.application.user_profile.completeness import conditional_profile_missing_required
 from cadrumo.application.user_profile.validation import COMPLETENESS_ISSUE_CODES, ProfileValidationService
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
@@ -62,7 +64,7 @@ def complete_profile_facts(
     facts: Iterable[UserProfileFact] = (),
 ) -> tuple[UserProfileFact, ...]:
     """Return ``facts`` extended until the application reports no required fields."""
-    service = ProfileValidationService(schema=schema)
+    service = ProfileValidationService(schema=schema, authority=pinned_operation_for_tests())
     completed = list(facts)
     fields = {f"{section.key}.{field.key}": field for section in schema.sections for field in section.fields}
     for _ in range(len(fields) + 1):

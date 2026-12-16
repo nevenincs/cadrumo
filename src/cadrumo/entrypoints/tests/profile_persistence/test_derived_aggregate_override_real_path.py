@@ -44,6 +44,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.profile_registration import register_minimal_profile
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import (
@@ -204,6 +205,7 @@ def _store_sentinel_at_derived_path() -> None:
         (UserProfileFact(path=_DERIVED_PATH, value=_SENTINEL),),
         require_complete=False,
         schema=published_profile_schema(),
+        authority=pinned_operation_for_tests(),
     )
 
 
