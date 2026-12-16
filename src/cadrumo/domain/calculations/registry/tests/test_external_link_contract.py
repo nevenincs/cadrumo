@@ -8,6 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from .....tests.aeat_literal_fixtures import AEAT_NONCANONICAL_HTTP_MANUAL_URL_CANARY
+from ..authority import PinnedAuthorityOperation
 from ..errors import RegistryValidationError
 from ..legal import verify_legal_reference
 from ..schema_base import EvidenceTier
@@ -53,7 +54,7 @@ def test_reviewed_legal_reference_requires_typed_provenance(review_status: str) 
         LegalReference.model_validate(payload)
 
 
-def test_automation_review_supplies_filing_grade_authority() -> None:
+def test_automation_review_supplies_filing_grade_authority(operation: PinnedAuthorityOperation) -> None:
     """automation review satisfies the review gate; only the absence of review does not.
 
     This asserts the opposite of what it once did. Demanding
@@ -75,10 +76,12 @@ def test_automation_review_supplies_filing_grade_authority() -> None:
         },
     )
 
-    assert verify_legal_reference(reference) is None
+    assert verify_legal_reference(reference, authority=operation) is None
 
 
-def test_an_unreviewed_legal_reference_still_cannot_supply_filing_grade_authority() -> None:
+def test_an_unreviewed_legal_reference_still_cannot_supply_filing_grade_authority(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Bite proof: widening to the reviewed SET did not empty the check.
 
     ``pending_review`` is the one status the gate must still refuse. Without
@@ -90,7 +93,7 @@ def test_an_unreviewed_legal_reference_still_cannot_supply_filing_grade_authorit
     )
 
     with pytest.raises(RegistryValidationError, match="requires a reviewed status"):
-        verify_legal_reference(reference)
+        verify_legal_reference(reference, authority=operation)
 
 
 def test_legal_reference_preserves_https_permalink_fragment() -> None:

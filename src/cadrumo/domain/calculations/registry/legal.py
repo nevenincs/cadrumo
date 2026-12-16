@@ -13,10 +13,13 @@ from datetime import date
 from ....core.revision_review import REVIEWED_REVISION_REVIEW_STATUSES, RevisionReviewStatus
 from .citation_blocklist import find_known_bad
 from .errors import RegistryValidationError
+from .governed_fact_scope import GovernedFactSource
 from .schema_references import LegalReference
 
 
-def verify_legal_reference(reference: LegalReference, *, filing_date: date | None = None) -> None:
+def verify_legal_reference(
+    reference: LegalReference, *, filing_date: date | None = None, authority: GovernedFactSource
+) -> None:
     """Reject an artifact citation that is not eligible for filing.
 
     This deliberately does not open ``corpus_ref``. Publication has already
@@ -34,15 +37,17 @@ def verify_legal_reference(reference: LegalReference, *, filing_date: date | Non
             f"legal reference {reference.id!r} is {reference.review_status.value!r}; "
             "filing-grade authority requires a reviewed status",
         )
-    _validate_known_bad_citation(reference, filing_date=filing_date)
+    _validate_known_bad_citation(reference, filing_date=filing_date, authority=authority)
 
 
-def _validate_known_bad_citation(reference: LegalReference, *, filing_date: date | None = None) -> None:
+def _validate_known_bad_citation(
+    reference: LegalReference, *, filing_date: date | None = None, authority: GovernedFactSource
+) -> None:
     if reference.article is None:
         return
     from .setup_profile_bindings import legal_source_kind_declarations
 
-    source = legal_source_kind_declarations().get(str(reference.kind))
+    source = legal_source_kind_declarations(authority=authority).get(str(reference.kind))
     if source is None:
         return
     role_text = " ".join(part for part in (reference.section, reference.notes) if (part is not None and part))
@@ -53,6 +58,7 @@ def _validate_known_bad_citation(reference: LegalReference, *, filing_date: date
             role_text,
             effective_date=filing_date or reference.effective_from,
             effective_to=None if filing_date is not None else reference.effective_to,
+            authority=authority,
         )
     ):
         raise RegistryValidationError(

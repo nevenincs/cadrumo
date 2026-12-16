@@ -184,14 +184,11 @@ def _require_snapshot_filing_review_tier(
     grade: RegistryAuthorityGrade,
     on: date | None,
     filing_year: int,
+    authority: GovernedFactSource,
 ) -> None:
     if grade is RegistryAuthorityGrade.FILING:
         check_snapshot_filing_review_tier(
-            modelo,
-            revision,
-            catalogues,
-            legal_ids,
-            filing_date=on or date(filing_year, 12, 31),
+            modelo, revision, catalogues, legal_ids, filing_date=on or date(filing_year, 12, 31), authority=authority
         )
 
 
@@ -289,6 +286,7 @@ def _filing_review_tier_step(context: _SnapshotCheckContext) -> None:
         grade=context.grade,
         on=context.on,
         filing_year=context.filing_year,
+        authority=context.authority,
     )
 
 
@@ -780,6 +778,7 @@ def _check_snapshot_legal_review_status(
     legal_ids: set[str],
     *,
     filing_date: date,
+    authority: GovernedFactSource,
 ) -> None:
     """Require operator review only for the legal slice a snapshot consumes."""
     failures: list[str] = []
@@ -788,7 +787,7 @@ def _check_snapshot_legal_review_status(
         if reference is None:
             continue
         try:
-            verify_legal_reference(reference, filing_date=filing_date)
+            verify_legal_reference(reference, filing_date=filing_date, authority=authority)
         except RegistryValidationError as exc:
             failures.append(str(exc))
     if failures:
@@ -805,6 +804,7 @@ def check_snapshot_filing_review_tier(
     legal_ids: set[str],
     *,
     filing_date: date,
+    authority: GovernedFactSource,
 ) -> RevisionReviewStatus:
     """Validate a filing snapshot's review boundary and return its weakest tier.
 
@@ -817,7 +817,9 @@ def check_snapshot_filing_review_tier(
     :class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision`.
     """
     _check_snapshot_revision_review_status(modelo, revision)
-    _check_snapshot_legal_review_status(modelo, revision, catalogues, legal_ids, filing_date=filing_date)
+    _check_snapshot_legal_review_status(
+        modelo, revision, catalogues, legal_ids, filing_date=filing_date, authority=authority
+    )
     known = set(RevisionReviewStatus)
     if revision.review_status not in known:
         return RevisionReviewStatus.PENDING_REVIEW

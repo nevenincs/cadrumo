@@ -694,6 +694,7 @@ def test_coverage_filing_review_proof_delegates_to_snapshot_owned_check(
             authority.catalogues,
             set(inspection.legal_ref_ids),
             filing_date=date(_FIRST_YEAR, 12, 31),
+            authority=authority,
         )
     proof = snapshot_filing_review_proof(
         modelo,

@@ -82,7 +82,7 @@ def wizard_page_declarations(*, authority: GovernedFactSource) -> dict[str, dict
     return pages
 
 
-def legal_source_kind_declarations(*, authority: GovernedFactSource | None = None) -> dict[str, str]:
+def legal_source_kind_declarations(*, authority: GovernedFactSource) -> dict[str, str]:
     """Return legal-reference kind to citation-source mappings."""
     prefix = "legal.source_kind."
     return {

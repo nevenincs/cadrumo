@@ -168,9 +168,7 @@ def test_verify_legal_catalogue_rejects_known_bad_citation_role() -> None:
     ],
 )
 def test_verify_legal_catalogue_rejects_known_bad_roles(
-    source: str,
-    article: str,
-    role_text: str,
+    source: str, article: str, role_text: str, governed_fact_scope: ValidatedRegistryAuthority
 ) -> None:
     reference = _legal_reference(
         ref_id=f"{source}:{article}",
@@ -180,7 +178,10 @@ def test_verify_legal_catalogue_rejects_known_bad_roles(
     )
     text = " ".join(part for part in (reference.section, reference.notes) if (part is not None and part))
 
-    assert find_known_bad(source, article, text, effective_date=reference.effective_from) is not None
+    assert (
+        find_known_bad(source, article, text, effective_date=reference.effective_from, authority=governed_fact_scope)
+        is not None
+    )
     with pytest.raises(RegistryValidationError, match="known-bad citation"):
         verify_legal_catalogue({reference.id: reference}, source_root=bundled_path())
 
@@ -207,16 +208,20 @@ def test_a_kind_with_no_citation_source_is_not_looked_up_in_the_blocklist(kind: 
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_known_bad_citation_matching_is_diacritic_insensitive() -> None:
+def test_known_bad_citation_matching_is_diacritic_insensitive(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     reference = _legal_reference()
-    blocked = find_known_bad("ley", "77", "cuota integra autonomica", effective_date=reference.effective_from)
+    blocked = find_known_bad(
+        "ley", "77", "cuota integra autonomica", effective_date=reference.effective_from, authority=governed_fact_scope
+    )
 
     assert blocked is not None
     assert blocked.role_substring == "cuota íntegra autonómica"
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_known_bad_citation_matching_allows_different_role_for_same_article() -> None:
+def test_known_bad_citation_matching_allows_different_role_for_same_article(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     reference = _legal_reference()
     assert (
         find_known_bad(
@@ -224,13 +229,16 @@ def test_known_bad_citation_matching_allows_different_role_for_same_article() ->
             "77",
             "cuota líquida autonómica total",
             effective_date=reference.effective_from,
+            authority=governed_fact_scope,
         )
         is None
     )
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_known_bad_citation_matching_preserves_non_decomposable_characters() -> None:
+def test_known_bad_citation_matching_preserves_non_decomposable_characters(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """Diacritic folding no longer discards a character NFKD cannot decompose.
 
     This is the deliberate behaviour difference from the retired
@@ -248,6 +256,7 @@ def test_known_bad_citation_matching_preserves_non_decomposable_characters() -> 
         "103",
         "la cuota diferencial – recalculada",
         effective_date=reference.effective_from,
+        authority=governed_fact_scope,
     )
 
     assert blocked is not None

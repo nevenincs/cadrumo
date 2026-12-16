@@ -132,9 +132,11 @@ def verify_legal_reference(reference: LegalReference, *, source_root: Path) -> N
 
 
 def _verify_filing_eligibility(reference: LegalReference) -> None:
+    from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
     from cadrumo.domain.calculations.registry.legal import verify_legal_reference as verify_runtime_eligibility
 
-    verify_runtime_eligibility(reference)
+    authority = require_governed_fact_authority(None, subject="legal reference filing eligibility")
+    verify_runtime_eligibility(reference, authority=authority)
 
 
 def legal_ref_failures(

@@ -1206,6 +1206,7 @@ def snapshot_filing_review_proof(
                 authority.catalogues,
                 set(inspection.legal_ref_ids),
                 filing_date=filing_date,
+                authority=authority,
             )
     except RegistryValidationError:
         return None
