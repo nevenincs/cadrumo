@@ -152,7 +152,7 @@ def family_for(
     category: SpendingCategory,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> SpendingCategoryFamily:
     """Return the registry-declared coarse family for one category."""
     from .spending_category_catalogue import resolve_spending_category_catalogue

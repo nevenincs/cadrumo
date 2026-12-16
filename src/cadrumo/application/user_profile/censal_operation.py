@@ -763,7 +763,7 @@ def _require_current_operand_baseline(
     operand: CensalReviewedOperand,
     *,
     profile_decode_context: ProfileDecodeContext,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> None:
     """Keep proven stale state at NONE before entering the ambiguous write window."""
     profile_id = require_active_bucket_id()

@@ -142,7 +142,7 @@ def _spanish_identification(
     if printed_identifier is None:
         return None
     compact = "".join(printed_identifier.split()).replace("-", "").replace(".", "").upper()
-    spanish_prefix = tax_id_format_value("tax_id.country_prefix")
+    spanish_prefix = tax_id_format_value("tax_id.country_prefix", authority=operation)
     if not compact.startswith(spanish_prefix):
         return None
     try:

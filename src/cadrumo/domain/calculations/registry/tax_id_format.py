@@ -154,7 +154,7 @@ def tax_id_format_value(
     key: str,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> str:
     """Resolve one declaration through the established runtime authority."""
     selected_authority = require_governed_fact_authority(authority, subject="Spanish tax-ID format")

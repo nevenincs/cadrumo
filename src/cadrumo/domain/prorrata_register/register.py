@@ -789,7 +789,7 @@ class ProrrataRegister(BaseModel):
         self,
         ejercicio: int,
         *,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> bool:
         """Whether the recorded prorrata regime makes the five rows applicable."""
         selected = require_governed_fact_authority(authority, subject="ProrrataRegister.requires_activity_rows_for")
@@ -802,7 +802,7 @@ class ProrrataRegister(BaseModel):
         self,
         ejercicio: int,
         *,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> bool:
         """Whether an applicable year has exactly the declared official rows."""
         selected = require_governed_fact_authority(authority, subject="ProrrataRegister.activity_rows_complete_for")

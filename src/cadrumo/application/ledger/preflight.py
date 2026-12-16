@@ -820,7 +820,7 @@ def _is_home_office_usage_ratio_id(value: str | None, *, authority: GovernedFact
         category = require_spending_category(value.strip(), authority=authority)
     except (TypeError, ValueError):
         return False
-    return family_for(category) in HOME_OFFICE_FAMILIES
+    return family_for(category, authority=authority) in HOME_OFFICE_FAMILIES
 
 
 def _transaction_takes_home_office_ratio(transaction: Transaction, *, authority: GovernedFactSource) -> bool:

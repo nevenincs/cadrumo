@@ -557,7 +557,7 @@ def test_activity_rows_keep_stable_identity_and_fixed_slots_unique() -> None:
         ProrrataRegister(activity_rows=(first, _activity_row(activity_id="leasing", slot=1)))
 
 
-def test_activity_rows_are_ordered_and_complete_only_when_prorrata_applies() -> None:
+def test_activity_rows_are_ordered_and_complete_only_when_prorrata_applies(operation: PinnedAuthorityOperation) -> None:
     """An active prorrata year refuses the partial five-row substrate; none does not."""
     active = ProrrataRegisterEntry(
         ejercicio=2024,
@@ -566,8 +566,8 @@ def test_activity_rows_are_ordered_and_complete_only_when_prorrata_applies() -> 
         source_registry_snapshot_refs=(),
     )
     partial = ProrrataRegister(entries=(active,), activity_rows=(_activity_row(activity_id="retail", slot=3),))
-    assert partial.requires_activity_rows_for(2024) is True
-    assert partial.activity_rows_complete_for(2024) is False
+    assert partial.requires_activity_rows_for(2024, authority=operation) is True
+    assert partial.activity_rows_complete_for(2024, authority=operation) is False
     complete = partial.model_copy(
         update={
             "activity_rows": tuple(
@@ -576,7 +576,7 @@ def test_activity_rows_are_ordered_and_complete_only_when_prorrata_applies() -> 
         },
     )
     assert tuple(row.slot for row in complete.activity_rows_for_ejercicio(2024)) == (1, 2, 3, 4, 5)
-    assert complete.activity_rows_complete_for(2024) is True
+    assert complete.activity_rows_complete_for(2024, authority=operation) is True
     inactive = ProrrataRegister(
         entries=(
             ProrrataRegisterEntry(
@@ -587,8 +587,8 @@ def test_activity_rows_are_ordered_and_complete_only_when_prorrata_applies() -> 
             ),
         ),
     )
-    assert inactive.requires_activity_rows_for(2024) is False
-    assert inactive.activity_rows_complete_for(2024) is True
+    assert inactive.requires_activity_rows_for(2024, authority=operation) is False
+    assert inactive.activity_rows_complete_for(2024, authority=operation) is True
 
 
 def test_activity_row_rejects_right_bearing_operations_above_total() -> None:
