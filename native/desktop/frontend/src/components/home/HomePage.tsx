@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { EmptyState } from "@/components/ui/empty";
 import { Icon } from "@/components/ui/icon";
+import { IconButton } from "@/components/ui/icon-button";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/components/ui/cn";
@@ -251,22 +252,23 @@ export function HomePage({
               className="ml-2 h-full min-w-0 overflow-x-auto"
             >
               {tabs.map((view) => (
-                <TabsTrigger key={view.id} value={view.id}>
+                // Each tab keeps its width: a narrow header scrolls the row,
+                // as the ledger's sections do, rather than overlap labels.
+                <TabsTrigger key={view.id} value={view.id} className="shrink-0">
                   {t(TAB_WORDS[view.id])}
                 </TabsTrigger>
               ))}
             </TabsList>
           )}
           <span className="flex-1" />
-          <Button
-            variant="outline"
+          <IconButton
+            label={t("desktop.home.refresh")}
             size="sm"
             disabled={state.kind === "withheld" || state.kind === "loading"}
             onClick={onRefresh}
           >
-            {refreshing ? <Spinner /> : <Icon name="sync" size="sm" />}
-            {t("desktop.home.refresh")}
-          </Button>
+            {refreshing ? <Spinner /> : <Icon name="sync" />}
+          </IconButton>
           {state.kind !== "withheld" && (
             <SidePaneToggles
               panes={panes}
@@ -319,9 +321,11 @@ export function HomePage({
                         view.width === "page" && "mx-auto max-w-page",
                       )}
                     >
-                      {view.render({
-                        filters: view.id === shown?.id ? filters : null,
-                      })}
+                      <PageNoticeScope shown={view.id === shown?.id}>
+                        {view.render({
+                          filters: view.id === shown?.id ? filters : null,
+                        })}
+                      </PageNoticeScope>
                     </div>
                   </TabsContent>
                 ))}
