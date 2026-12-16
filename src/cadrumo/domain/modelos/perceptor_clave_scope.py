@@ -50,7 +50,7 @@ class ClaveScopeToken:
     subclave: str | None
 
     @classmethod
-    def parse(cls, raw: str, *, authority: GovernedFactSource | None = None) -> ClaveScopeToken:
+    def parse(cls, raw: str, *, authority: GovernedFactSource) -> ClaveScopeToken:
         """Parse ``CLAVE`` or ``CLAVE.SUBCLAVE``; refuse any other shape."""
         clave, separator, subclave = raw.strip().partition(".")
         if separator:
@@ -71,7 +71,7 @@ class ClaveScopeToken:
         return clave == self.clave and (self.subclave is None or self.subclave == subclave)
 
 
-def _subclave_widths(*, authority: GovernedFactSource | None = None) -> frozenset[str]:
+def _subclave_widths(*, authority: GovernedFactSource) -> frozenset[str]:
     selected = require_governed_fact_authority(authority, subject="perceptor clave scope")
     return resolve_form_codes("form-row-codes", authority=selected).codes("perceptor.subclave_digits")
 
@@ -164,7 +164,7 @@ def _required_scope_entry(entries: Mapping[str, str], key: str) -> str:
 def _casilla_scopes(
     entries: Mapping[str, str],
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> dict[CasillaId, tuple[ClaveScopeToken, ...]]:
     casillas: dict[CasillaId, tuple[ClaveScopeToken, ...]] = {}
     for key, value in entries.items():

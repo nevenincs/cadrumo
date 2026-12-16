@@ -55,14 +55,16 @@ def _scope(operation: PinnedAuthorityOperation, year: int) -> PerceptorClaveScop
     ("raw", "clave", "subclave"),
     [("A", "A", None), ("B.01", "B", "01"), (" G.08 ", "G", "08")],
 )
-def test_a_token_names_a_clave_and_optionally_one_subclave(raw: str, clave: str, subclave: str | None) -> None:
-    assert ClaveScopeToken.parse(raw) == ClaveScopeToken(clave=clave, subclave=subclave)
+def test_a_token_names_a_clave_and_optionally_one_subclave(
+    raw: str, clave: str, subclave: str | None, _pinned_authority: PinnedAuthorityOperation
+) -> None:
+    assert ClaveScopeToken.parse(raw, authority=_pinned_authority) == ClaveScopeToken(clave=clave, subclave=subclave)
 
 
 @pytest.mark.parametrize("raw", ["", ".01", "B.1", "B.001", "B.xx"])
-def test_a_malformed_token_is_refused(raw: str) -> None:
+def test_a_malformed_token_is_refused(raw: str, _pinned_authority: PinnedAuthorityOperation) -> None:
     with pytest.raises(RegistryValidationError, match=r"is not CLAVE or CLAVE\.NN"):
-        ClaveScopeToken.parse(raw)
+        ClaveScopeToken.parse(raw, authority=_pinned_authority)
 
 
 def test_family_data_belongs_to_work_income_claves_only(operation: PinnedAuthorityOperation) -> None:

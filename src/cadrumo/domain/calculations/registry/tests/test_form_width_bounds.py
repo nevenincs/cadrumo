@@ -155,9 +155,9 @@ def test_a_software_identifier_of_another_width_is_refused(
 
 def test_a_perceptor_scope_subclave_of_another_width_is_refused(_pinned_authority: PinnedAuthorityOperation) -> None:
     width = _declared("perceptor.subclave_digits", authority=_pinned_authority)
-    assert ClaveScopeToken.parse("A." + "1" * width).subclave == "1" * width
+    assert ClaveScopeToken.parse("A." + "1" * width, authority=_pinned_authority).subclave == "1" * width
     with pytest.raises(RegistryValidationError, match="perceptor clave scope"):
-        ClaveScopeToken.parse("A." + "1" * (width + 1))
+        ClaveScopeToken.parse("A." + "1" * (width + 1), authority=_pinned_authority)
 
 
 def test_a_prorrata_cnae_of_another_width_is_refused(_pinned_authority: PinnedAuthorityOperation) -> None:
