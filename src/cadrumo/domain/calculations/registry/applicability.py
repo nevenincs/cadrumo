@@ -459,7 +459,7 @@ def modelo_requires_iva_regime(modelo: str, *, operation: PinnedAuthorityOperati
 def taxpayer_model_required_facts(
     entity_type: str | None,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[TaxpayerModelFact, ...]:
     """Return every fact the taxpayer model needs, given the declared entity type.
 

@@ -476,7 +476,7 @@ def _load_exact_baseline(
     request: OperationRequest[CensalOperationRequest],
     *,
     profile_decode_context: ProfileDecodeContext,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> UserProfileRecord:
     profile_id = require_active_bucket_id()
     baseline = request.payload.baseline
