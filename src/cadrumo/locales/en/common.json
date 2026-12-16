@@ -934,7 +934,6 @@
 "desktop.browser.upload.prompt": "The page asks for a file.",
 "desktop.browser.upload.prompt_many": "The page asks for one or more files.",
 "desktop.browser.waiting": "Finishing the previous browser session…",
-"desktop.calendar.as_of": "From local records as of {date}. Nothing here was asked of the tax agency.",
 "desktop.calendar.coverage.applicability_undetermined": "Whether you need to file is undetermined: {modelos}. Check your obligations.",
 "desktop.calendar.coverage.applicable_window_missing": "These modelos apply, but Cadrumo has no filing window: {modelos}. Check the official calendar.",
 "desktop.calendar.coverage.no_dates": "No filing dates are available for this period.",
@@ -10965,5 +10964,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "0ca6a0dbdc9a41fb60eb05ac2358aa26f8a7beae4f918c9de94accca18594db4"
+"source_sha256": "6255b94fc66db363fa2c4561fbd0f9185dd1faebcbe74e4007c3c6658854598b"
 }

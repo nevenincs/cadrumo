@@ -1651,8 +1651,6 @@ desktop:
       prompt_many: Az oldal egy vagy több fájlt kér.
     waiting: Az előző böngészőmunkamenet lezárása…
   calendar:
-    as_of: A helyi adatok alapján, {date} állapot szerint. Itt semmit nem kérdeztünk
-      le az AEAT-től.
     coverage:
       applicability_undetermined: 'Nem állapítható meg, hogy kell-e bevallást benyújtanod:
         {modelos}. Ellenőrizd az adókötelezettségeidet.'

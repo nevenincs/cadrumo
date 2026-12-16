@@ -1675,8 +1675,6 @@ desktop:
       prompt_many: La página pide uno o varios archivos.
     waiting: Terminando la sesión anterior del navegador…
   calendar:
-    as_of: Según los registros locales a {date}. Aquí no se ha consultado nada a la
-      AEAT.
     coverage:
       applicability_undetermined: 'No se ha podido determinar si debes presentar:
         {modelos}. Comprueba tus obligaciones.'

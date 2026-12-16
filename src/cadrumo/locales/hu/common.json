@@ -934,7 +934,6 @@
 "desktop.browser.upload.prompt": "Az oldal egy fájlt kér.",
 "desktop.browser.upload.prompt_many": "Az oldal egy vagy több fájlt kér.",
 "desktop.browser.waiting": "Az előző böngészőmunkamenet lezárása…",
-"desktop.calendar.as_of": "A helyi adatok alapján, {date} állapot szerint. Itt semmit nem kérdeztünk le az AEAT-től.",
 "desktop.calendar.coverage.applicability_undetermined": "Nem állapítható meg, hogy kell-e bevallást benyújtanod: {modelos}. Ellenőrizd az adókötelezettségeidet.",
 "desktop.calendar.coverage.applicable_window_missing": "Ezek a bevallások vonatkoznak rád, de a Cadrumo nem ismeri a benyújtási időszakot: {modelos}. Ellenőrizd a hivatalos naptárat.",
 "desktop.calendar.coverage.no_dates": "Ehhez az időszakhoz nem állnak rendelkezésre benyújtási dátumok.",
@@ -10965,5 +10964,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "e8fa5ad11615c2217cb38725625814336542165c180fae0c175a1e6cdc33d6d1"
+"source_sha256": "2e88f11575dd56ea668b36edceb163ee2e803a1c8c7eca40a12fd5f0efc40271"
 }

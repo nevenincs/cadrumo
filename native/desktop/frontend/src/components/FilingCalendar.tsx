@@ -1,4 +1,4 @@
-import { dateFormats, formatTime } from "../shared/dateFormats";
+import { dateFormats } from "../shared/dateFormats";
 import { isoDay as day, localDay } from "../shared/dates";
 import { CalendarEntryRow } from "./calendar/CalendarEntryRow";
 import { CalendarTodayMarker } from "./calendar/CalendarTodayMarker";
@@ -81,6 +81,10 @@ export type CalendarMemory = {
  * deadline windows; the year follows it. */
 const UNKNOWN_WINDOWS_CODE = "deadline.windows_unavailable";
 
+/** The room above the current month where the months open on it: its name
+ * then stands where the list's mark for today does, so switching faces
+ * keeps the first line in place. */
+const TODAY_AIR = 6;
 /** Where the size the person draws the list beside the months is kept. */
 const LIST_PANE_ID = "calendar.list";
 
@@ -540,7 +544,7 @@ export function FilingCalendarView({
         bring(
           "months",
           el.querySelector(`[data-month="${evaluatedOn.slice(0, 7)}"]`),
-          12,
+          TODAY_AIR,
         );
       if (had("months")) {
         if (!restore("months")) stands();
@@ -607,7 +611,7 @@ export function FilingCalendarView({
         el.querySelector(
           `.calendar-months [data-month="${evaluatedOn.slice(0, 7)}"]`,
         ),
-        12,
+        TODAY_AIR,
       ],
       ["list", el.querySelector(".calendar-list .calendar-today"), 0],
     ] as const) {
@@ -741,7 +745,7 @@ export function FilingCalendarView({
       </>
     );
   } else {
-    const { warnings, coverage, generated_at } = state.calendar;
+    const { warnings, coverage } = state.calendar;
     // The served sentence of a warning is its `text`; its `message` is a
     // locale key and never shown. A warning served without a sentence says
     // nothing here rather than its key.
@@ -776,7 +780,6 @@ export function FilingCalendarView({
       ),
     ];
     const unknownWords = [...new Set(sentences(unknown))];
-    const asOf = formatTime(locale, generated_at);
     // How the profile's returns stand, as the declarations list counts and
     // says it, so the page and the list never tell two stories: the calendar
     // shows a range of months, and a count of that range would leave out
@@ -797,12 +800,6 @@ export function FilingCalendarView({
     const nothing = months.length === 0 || unsupported;
     const observedKinds = (["filing", "message"] as const).filter((kind) =>
       state.calendar.events.some((event) => event.event_type === kind),
-    );
-    // What the page is made from, and what it is not.
-    const provenance = (
-      <p className="text-sm text-muted-foreground">
-        {t("desktop.calendar.as_of", { date: asOf })}
-      </p>
     );
     // The list is an agenda: from the mark for today, what is ahead in the
     // order it falls due, and then the rest, the most recent first.
@@ -956,7 +953,7 @@ export function FilingCalendarView({
           >
             <div className="contents @md:group-data-[head=whole]/calendar:grid @md:group-data-[head=whole]/calendar:grid-cols-[minmax(0,1fr)_auto] @md:group-data-[head=whole]/calendar:items-center @md:group-data-[head=whole]/calendar:gap-x-3 @md:group-data-[head=whole]/calendar:px-4 @md:group-data-[head=whole]/calendar:py-1.5">
               {/* The counts are also the key to the months' colours. With
-                  nothing to count, the sentence takes their place. */}
+                  nothing to count, the controls stand alone at the end. */}
               {standing.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 pt-2.5 @md:group-data-[head=whole]/calendar:p-0">
                   <ul
@@ -987,11 +984,15 @@ export function FilingCalendarView({
                       );
                     })}
                   </ul>
-                  {/* What the marks on the months' days are, where the months
-                    are shown and have any. */}
-                  {(wide || view === "months") && observedKinds.length > 0 && (
+                  {/* What the marks on the months' days are. Its room is kept
+                    while the list is the face shown, so switching faces moves
+                    nothing. */}
+                  {observedKinds.length > 0 && (
                     <ul
-                      className="calendar-key flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"
+                      className={cn(
+                        "calendar-key flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground",
+                        !wide && view === "list" && "invisible",
+                      )}
                       aria-label={t("desktop.calendar.observed")}
                     >
                       {observedKinds.map((kind) => (
@@ -1010,9 +1011,7 @@ export function FilingCalendarView({
                   )}
                 </div>
               ) : (
-                <div className="px-4 pt-2.5 @md:group-data-[head=whole]/calendar:p-0">
-                  {provenance}
-                </div>
+                <span />
               )}
               <div
                 ref={bar}
@@ -1080,11 +1079,6 @@ export function FilingCalendarView({
                 </IconButton>
               </div>
             </div>
-            {standing.length > 0 && (
-              <div className="border-b px-4 py-1.5 @md:group-data-[head=whole]/calendar:border-b-0 @md:group-data-[head=whole]/calendar:pt-0 @md:group-data-[head=whole]/calendar:pb-2">
-                {provenance}
-              </div>
-            )}
           </div>
           {notices && (
             <SidePaneNotices>

@@ -934,7 +934,6 @@
 "desktop.browser.upload.prompt": "La pàgina demana un fitxer.",
 "desktop.browser.upload.prompt_many": "La pàgina demana un o diversos fitxers.",
 "desktop.browser.waiting": "Acabant la sessió anterior del navegador…",
-"desktop.calendar.as_of": "Segons els registres locals a {date}. Aquí no s'ha consultat res a l'AEAT.",
 "desktop.calendar.coverage.applicability_undetermined": "No s'ha pogut determinar si has de presentar: {modelos}. Comprova les teves obligacions.",
 "desktop.calendar.coverage.applicable_window_missing": "Aquests models s'apliquen al teu perfil, però Cadrumo no disposa d'un termini de presentació: {modelos}. Consulta el calendari oficial.",
 "desktop.calendar.coverage.no_dates": "No hi ha dates de presentació disponibles per a aquest període.",
@@ -10965,5 +10964,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "33c24567dbc5e06465dbdaf0456d04e35bfccb0d45b56babad1d1dcd5644c0d3"
+"source_sha256": "3e296a9039fe7903c0c11d91833c08950ea13dabc5df384983b0b8f23e25671f"
 }

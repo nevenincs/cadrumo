@@ -1617,7 +1617,6 @@ desktop:
       prompt_many: The page asks for one or more files.
     waiting: Finishing the previous browser session…
   calendar:
-    as_of: From local records as of {date}. Nothing here was asked of the tax agency.
     coverage:
       applicability_undetermined: 'Whether you need to file is undetermined: {modelos}.
         Check your obligations.'

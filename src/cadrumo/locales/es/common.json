@@ -934,7 +934,6 @@
 "desktop.browser.upload.prompt": "La página pide un archivo.",
 "desktop.browser.upload.prompt_many": "La página pide uno o varios archivos.",
 "desktop.browser.waiting": "Terminando la sesión anterior del navegador…",
-"desktop.calendar.as_of": "Según los registros locales a {date}. Aquí no se ha consultado nada a la AEAT.",
 "desktop.calendar.coverage.applicability_undetermined": "No se ha podido determinar si debes presentar: {modelos}. Comprueba tus obligaciones.",
 "desktop.calendar.coverage.applicable_window_missing": "Estos modelos se aplican a tu perfil, pero Cadrumo no dispone de un plazo de presentación: {modelos}. Consulta el calendario oficial.",
 "desktop.calendar.coverage.no_dates": "No hay fechas de presentación disponibles para este periodo.",
@@ -10965,5 +10964,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "e8386a83168d965b1b738a5610714a9d896e67ab4285b073e4975128ade3b7a3"
+"source_sha256": "847065cc76dec2bd6c5104f108573c55b96136845e9950813ea31a5731a1ae1a"
 }

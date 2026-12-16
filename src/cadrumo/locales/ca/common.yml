@@ -1669,7 +1669,6 @@ desktop:
       prompt_many: La pàgina demana un o diversos fitxers.
     waiting: Acabant la sessió anterior del navegador…
   calendar:
-    as_of: Segons els registres locals a {date}. Aquí no s'ha consultat res a l'AEAT.
     coverage:
       applicability_undetermined: 'No s''ha pogut determinar si has de presentar:
         {modelos}. Comprova les teves obligacions.'
