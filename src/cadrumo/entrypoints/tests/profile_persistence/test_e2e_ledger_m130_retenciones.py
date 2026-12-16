@@ -299,7 +299,7 @@ def _persist_ledger(
         catalogue = link_invoice(catalogue, receipt.transaction_id, invoice.invoice_id)
     TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(catalogue, operation=operation)
     InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(
-        build_invoice_catalogue((*invoices, *older)),
+        build_invoice_catalogue((*invoices, *older)), operation=operation
     )
 
 
@@ -459,7 +459,9 @@ def test_an_invoice_older_than_the_filing_years_stays_readable_and_moves_no_box(
         assert Decimal(revision.casilla_values[_RETENCIONES_BOX]) == _STATED_RETENCION
         assert older.invoice_id in {
             invoice.invoice_id
-            for invoice in InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).load().values()
+            for invoice in InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects)
+            .load(operation=operation)
+            .values()
         }
 
 
@@ -680,7 +682,9 @@ def _persist_invoice_book_quarter(
     for movement, invoice in zip((*cobros, kunde), invoices, strict=True):
         catalogue = link_invoice(catalogue, movement.transaction_id, invoice.invoice_id)
     TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(catalogue, operation=operation)
-    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(build_invoice_catalogue(invoices))
+    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(
+        build_invoice_catalogue(invoices), operation=operation
+    )
 
 
 def test_an_invoice_book_quarter_credits_its_retenciones_and_pays_the_remainder(

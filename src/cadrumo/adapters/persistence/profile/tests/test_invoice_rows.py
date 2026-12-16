@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.classification.policies import SensitivityClass
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
@@ -104,8 +105,8 @@ def test_a_store_held_as_one_document_becomes_rows_holding_the_same_invoices(tmp
         _store_as_one_document(profile, original)
 
         first = InvoiceCatalogueRepository()
-        first.adopt_stored_layout()
-        loaded = first.load()
+        first.adopt_stored_layout(operation=pinned_operation_for_tests())
+        loaded = first.load(operation=pinned_operation_for_tests())
         revision = profile.repository.namespace_revision(_NAMESPACE)
 
         assert loaded == original
@@ -116,7 +117,7 @@ def test_a_store_held_as_one_document_becomes_rows_holding_the_same_invoices(tmp
         assert first.invoice_ids_with_prefix(linked.invoice_id[:12]) == (linked.invoice_id,)
 
         again = InvoiceCatalogueRepository()
-        assert again.load() == original
+        assert again.load(operation=pinned_operation_for_tests()) == original
         assert profile.repository.namespace_revision(_NAMESPACE) == revision
 
 
@@ -124,22 +125,26 @@ def test_adding_many_invoices_executes_the_same_statements_as_adding_a_few(tmp_p
     """A batch is written set-wise, lookups included: its statements do not grow with its invoices."""
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repo = InvoiceCatalogueRepository()
-        repo.save(_catalogue(_invoice(1)))
+        repo.save(_catalogue(_invoice(1)), operation=pinned_operation_for_tests())
         engine = profile.repository._engine
 
         with _statements(engine) as few:
             repo.insert_with_secure_object_writes(
-                tuple(_invoice(number, cites=(_MOVEMENT_A,)) for number in range(2, 5)), ()
+                tuple(_invoice(number, cites=(_MOVEMENT_A,)) for number in range(2, 5)),
+                (),
+                operation=pinned_operation_for_tests(),
             )
         with _statements(engine) as many:
             repo.insert_with_secure_object_writes(
-                tuple(_invoice(number, cites=(_MOVEMENT_B,)) for number in range(5, 205)), ()
+                tuple(_invoice(number, cites=(_MOVEMENT_B,)) for number in range(5, 205)),
+                (),
+                operation=pinned_operation_for_tests(),
             )
 
         assert many == few
         assert len(repo.invoice_ids_citing_transactions((_MOVEMENT_A,))[_MOVEMENT_A]) == 3
         assert len(repo.invoice_ids_citing_transactions((_MOVEMENT_B,))[_MOVEMENT_B]) == 200
-        repo.save(_catalogue(*(_invoice(number) for number in range(1, 205))))
+        repo.save(_catalogue(*(_invoice(number) for number in range(1, 205))), operation=pinned_operation_for_tests())
         assert repo.invoice_ids_citing_transactions((_MOVEMENT_A,))[_MOVEMENT_A] == ()
         assert repo.invoice_ids_citing_transactions((_MOVEMENT_B,))[_MOVEMENT_B] == ()
 
@@ -148,19 +153,21 @@ def test_adding_one_invoice_executes_the_same_statements_whatever_is_stored(tmp_
     """An addition reads and writes its own row: its statements do not grow with the invoices stored."""
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repo = InvoiceCatalogueRepository()
-        repo.save(_catalogue(_invoice(1)))
+        repo.save(_catalogue(_invoice(1)), operation=pinned_operation_for_tests())
         engine = profile.repository._engine
 
         with _statements(engine) as few:
-            repo.insert_with_secure_object_writes((_invoice(2),), ())
-        repo.insert_with_secure_object_writes(tuple(_invoice(number) for number in range(3, 60)), ())
+            repo.insert_with_secure_object_writes((_invoice(2),), (), operation=pinned_operation_for_tests())
+        repo.insert_with_secure_object_writes(
+            tuple(_invoice(number) for number in range(3, 60)), (), operation=pinned_operation_for_tests()
+        )
         with _statements(engine) as many:
-            repo.insert_with_secure_object_writes((_invoice(60),), ())
+            repo.insert_with_secure_object_writes((_invoice(60),), (), operation=pinned_operation_for_tests())
         with _statements(engine) as keyed_read:
-            found = repo.load_by_ids((_invoice(60).invoice_id,))
+            found = repo.load_by_ids((_invoice(60).invoice_id,), operation=pinned_operation_for_tests())
 
         assert few == many
-        assert len(repo.load().invoices) == 60
+        assert len(repo.load(operation=pinned_operation_for_tests()).invoices) == 60
         assert list(found.invoices) == [_invoice(60).invoice_id]
         assert keyed_read.count("SELECT") <= 3
 
@@ -169,12 +176,14 @@ def test_an_invoice_already_stored_is_not_added_again(tmp_path: Path) -> None:
     """The row is written only while absent, so a second addition of the same invoice is refused whole."""
     with isolated_runtime_profile(tmp_path=tmp_path):
         repo = InvoiceCatalogueRepository()
-        repo.insert_with_secure_object_writes((_invoice(1),), ())
+        repo.insert_with_secure_object_writes((_invoice(1),), (), operation=pinned_operation_for_tests())
 
         with pytest.raises(SecureObjectRevisionConflictError):
-            repo.insert_with_secure_object_writes((_invoice(2), _invoice(1)), ())
+            repo.insert_with_secure_object_writes(
+                (_invoice(2), _invoice(1)), (), operation=pinned_operation_for_tests()
+            )
 
-        assert list(repo.load().invoices) == [_invoice(1).invoice_id]
+        assert list(repo.load(operation=pinned_operation_for_tests()).invoices) == [_invoice(1).invoice_id]
 
 
 def test_a_row_write_is_refused_only_when_its_own_invoice_changed(tmp_path: Path) -> None:
@@ -182,24 +191,38 @@ def test_a_row_write_is_refused_only_when_its_own_invoice_changed(tmp_path: Path
     first, second = _invoice(1), _invoice(2)
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repo = InvoiceCatalogueRepository()
-        repo.save(_catalogue(first, second))
-        opened = repo.load_by_ids((first.invoice_id,)).invoices[first.invoice_id]
+        repo.save(_catalogue(first, second), operation=pinned_operation_for_tests())
+        opened = repo.load_by_ids((first.invoice_id,), operation=pinned_operation_for_tests()).invoices[
+            first.invoice_id
+        ]
         linked = opened.model_copy(update={"linked_transaction_ids": (_MOVEMENT_A,)})
 
         other = InvoiceCatalogueRepository()
-        other_opened = other.load_by_ids((second.invoice_id,)).invoices[second.invoice_id]
+        other_opened = other.load_by_ids((second.invoice_id,), operation=pinned_operation_for_tests()).invoices[
+            second.invoice_id
+        ]
         profile.repository.apply_batch(
             other.guarded_row_writes(
-                (other_opened,), (other_opened.model_copy(update={"linked_transaction_ids": (_MOVEMENT_B,)}),)
+                (other_opened,),
+                (other_opened.model_copy(update={"linked_transaction_ids": (_MOVEMENT_B,)}),),
+                operation=pinned_operation_for_tests(),
             )
         )
-        profile.repository.apply_batch(repo.guarded_row_writes((opened,), (linked,)))
-        assert repo.load_by_ids((first.invoice_id,)).invoices[first.invoice_id] == linked
+        profile.repository.apply_batch(
+            repo.guarded_row_writes((opened,), (linked,), operation=pinned_operation_for_tests())
+        )
+        assert (
+            repo.load_by_ids((first.invoice_id,), operation=pinned_operation_for_tests()).invoices[first.invoice_id]
+            == linked
+        )
 
         relinked = linked.model_copy(update={"linked_transaction_ids": (_MOVEMENT_A, _MOVEMENT_B)})
         with pytest.raises(SecureObjectRevisionConflictError):
-            repo.guarded_row_writes((opened,), (relinked,))
-        assert repo.load_by_ids((first.invoice_id,)).invoices[first.invoice_id] == linked
+            repo.guarded_row_writes((opened,), (relinked,), operation=pinned_operation_for_tests())
+        assert (
+            repo.load_by_ids((first.invoice_id,), operation=pinned_operation_for_tests()).invoices[first.invoice_id]
+            == linked
+        )
 
 
 def test_the_invoices_citing_a_movement_follow_every_write_and_removal(tmp_path: Path) -> None:
@@ -207,19 +230,30 @@ def test_the_invoices_citing_a_movement_follow_every_write_and_removal(tmp_path:
     first, second = _invoice(1, cites=(_MOVEMENT_A,)), _invoice(2, cites=(_MOVEMENT_A, _MOVEMENT_B))
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repo = InvoiceCatalogueRepository()
-        repo.save(_catalogue(first, second, _invoice(3)))
+        repo.save(_catalogue(first, second, _invoice(3)), operation=pinned_operation_for_tests())
         assert set(repo.invoice_ids_citing_transactions((_MOVEMENT_A,))[_MOVEMENT_A]) == {
             first.invoice_id,
             second.invoice_id,
         }
         assert repo.invoice_ids_citing_transactions((_MOVEMENT_B,))[_MOVEMENT_B] == (second.invoice_id,)
 
-        opened = repo.load_by_ids((second.invoice_id,)).invoices[second.invoice_id]
+        opened = repo.load_by_ids((second.invoice_id,), operation=pinned_operation_for_tests()).invoices[
+            second.invoice_id
+        ]
         unlinked = opened.model_copy(update={"linked_transaction_ids": (_MOVEMENT_B,)})
-        profile.repository.apply_batch(repo.guarded_row_writes((opened,), (unlinked,)))
+        profile.repository.apply_batch(
+            repo.guarded_row_writes((opened,), (unlinked,), operation=pinned_operation_for_tests())
+        )
         assert repo.invoice_ids_citing_transactions((_MOVEMENT_A,))[_MOVEMENT_A] == (first.invoice_id,)
 
-        repo.remove_with_secure_object_writes(repo.load_by_ids((first.invoice_id,)).invoices[first.invoice_id], ())
+        repo.remove_with_secure_object_writes(
+            repo.load_by_ids((first.invoice_id,), operation=pinned_operation_for_tests()).invoices[first.invoice_id],
+            (),
+            operation=pinned_operation_for_tests(),
+        )
         assert repo.invoice_ids_citing_transactions((_MOVEMENT_A,))[_MOVEMENT_A] == ()
         assert repo.invoice_ids_citing_transactions((_MOVEMENT_B,))[_MOVEMENT_B] == (second.invoice_id,)
-        assert set(repo.load().invoices) == {second.invoice_id, _invoice(3).invoice_id}
+        assert set(repo.load(operation=pinned_operation_for_tests()).invoices) == {
+            second.invoice_id,
+            _invoice(3).invoice_id,
+        }

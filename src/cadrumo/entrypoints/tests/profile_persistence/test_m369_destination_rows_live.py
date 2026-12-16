@@ -268,7 +268,7 @@ def _calculate(
     wu_repo = WorkUnitCatalogueRepository(objects=objects)
     cr_repo = CalculationRevisionCatalogueRepository(objects=objects)
     invoice_repo = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
-    invoice_repo.save(build_invoice_catalogue(invoices))
+    invoice_repo.save(build_invoice_catalogue(invoices), operation=operation)
     events = BucketEventHistoryRepository(objects=objects)
     work_unit = create_work_unit(
         bucket_id=_BUCKET,

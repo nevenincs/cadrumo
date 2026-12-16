@@ -33,7 +33,7 @@ from ....domain.calculations.registry.ledger_renta_income_bindings import (
     ledger_renta_withholding_derivation_partition,
     resolve_ledger_renta_income_aggregation_binding_values,
 )
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
@@ -125,6 +125,7 @@ def _invoice(
     )
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "kind": InvoiceKind.ISSUED,
             "invoice_number": number,
             "issued_at": day,

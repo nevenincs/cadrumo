@@ -46,6 +46,8 @@ from cadrumo.entrypoints.tests.profile_persistence.test_modelo_347_declarado_row
     secure_objects,
 )
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint, pytest.mark.usefixtures("authority_operation")]
 
 __all__ = ["secure_objects"]
@@ -56,9 +58,11 @@ _SIGNATURE_DATE = "firma-fecha"
 _SPANISH_DECLARADOS = ("B00015016", "B00015057")
 
 
-def _calculated_form(secure_objects: SecureObjectRepository) -> tuple[ModeloWorkForm, CalculationRevision]:
+def _calculated_form(
+    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
+) -> tuple[ModeloWorkForm, CalculationRevision]:
     invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects)
-    invoices.save(build_invoice_catalogue(_ledger().invoices))
+    invoices.save(build_invoice_catalogue(_ledger().invoices), operation=operation)
     work_units = WorkUnitCatalogueRepository(objects=secure_objects)
     unit = _work_unit(work_units)
     calculations = CalculationRevisionCatalogueRepository(objects=secure_objects)
@@ -104,9 +108,9 @@ def _invoice_ids_of(party: str) -> set[str]:
 
 
 def test_each_gap_the_invoices_leave_is_named_and_only_the_missing_one_classes_as_missing(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    form, _revision = _calculated_form(secure_objects)
+    form, _revision = _calculated_form(secure_objects, operation=authority_operation)
 
     assert all(note.casilla_id is not None for note in form.calculation_notes)
     provincia = [note for note in form.calculation_notes if note.casilla_id == _PROVINCIA]
@@ -132,7 +136,7 @@ def test_each_gap_the_invoices_leave_is_named_and_only_the_missing_one_classes_a
 
 
 def test_a_provincia_stated_for_the_counterparty_fills_its_record_and_leaves_only_the_other_named(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     stated, unstated = _SPANISH_DECLARADOS
     with bundled_indexed_authority().operation() as operation:
@@ -145,7 +149,7 @@ def test_a_provincia_stated_for_the_counterparty_fills_its_record_and_leaves_onl
             operation=operation,
         )
 
-    form, revision = _calculated_form(secure_objects)
+    form, revision = _calculated_form(secure_objects, operation=authority_operation)
 
     provincias = {record["nif"]: record["provincia-codigo"] for record in _records(revision.row_binding_values)}
     assert provincias == {stated: "08", unstated: ""}, provincias
@@ -156,9 +160,9 @@ def test_a_provincia_stated_for_the_counterparty_fills_its_record_and_leaves_onl
 
 
 def test_the_paper_signature_date_holds_no_figure_until_the_filer_signs(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    form, _revision = _calculated_form(secure_objects)
+    form, _revision = _calculated_form(secure_objects, operation=authority_operation)
 
     (signature_date,) = (
         field

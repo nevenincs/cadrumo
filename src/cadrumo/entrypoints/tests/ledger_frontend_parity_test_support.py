@@ -38,7 +38,7 @@ from ...domain.attachments.service import AttachmentBytesContent, AttachmentInge
 from ...domain.buckets.event import BucketEvent
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.invoices.catalogue import InvoiceCatalogue
-from ...domain.invoices.enums import IvaRate, PaymentStatus
+from ...domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ...domain.invoices.models import Invoice, InvoiceLine
 from ...domain.iva.schema import InvoiceKind
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -177,11 +177,12 @@ def classify_as_the_person(
     )
 
 
-def seed_invoice(profile_id: UUID, *, number: str) -> str:
+def seed_invoice(profile_id: UUID, *, number: str, operation: PinnedAuthorityOperation) -> str:
     """Store one received invoice for the row's amount beside those already stored."""
     bucket_id = str(profile_id)
     invoice = Invoice.model_validate(
         dict(
+            invoice_class=InvoiceClass.from_registry("ORDINARIA"),
             payment_status=PaymentStatus.PENDING,
             kind=InvoiceKind.RECEIVED,
             bucket_id=bucket_id,
@@ -207,8 +208,8 @@ def seed_invoice(profile_id: UUID, *, number: str) -> str:
         )
     )
     repository = InvoiceCatalogueRepository(bucket_id=bucket_id)
-    stored = dict(repository.load().invoices) if repository.exists() else {}
-    repository.save(InvoiceCatalogue(invoices={**stored, invoice.invoice_id: invoice}))
+    stored = dict(repository.load(operation=operation).invoices) if repository.exists() else {}
+    repository.save(InvoiceCatalogue(invoices={**stored, invoice.invoice_id: invoice}), operation=operation)
     return invoice.invoice_id
 
 

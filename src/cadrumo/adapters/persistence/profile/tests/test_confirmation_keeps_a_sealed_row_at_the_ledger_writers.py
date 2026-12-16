@@ -316,7 +316,7 @@ def test_an_automation_label_links_purchase_evidence_to_a_row_the_person_classif
 ) -> None:
     """A calculation then takes the row's figures from the invoice, so the row names who linked it."""
     invoice = synthetic_invoice("SYNTHETIC-1", operation=ledger.ports.operation)
-    ledger.invoices.save(build_invoice_catalogue([invoice]))
+    ledger.invoices.save(build_invoice_catalogue([invoice]), operation=pinned_operation_for_tests())
     created = create_manual_transaction(
         ManualLedgerTransactionCommand(
             bucket_id=BUCKET_ID,
@@ -356,7 +356,7 @@ def test_linking_purchase_evidence_decides_the_rows_figures_for_whoever_links_it
         synthetic_invoice("SYNTHETIC-2", operation=ledger.ports.operation),
         synthetic_invoice("SYNTHETIC-3", operation=ledger.ports.operation),
     )
-    ledger.invoices.save(build_invoice_catalogue([first, second, third]))
+    ledger.invoices.save(build_invoice_catalogue([first, second, third]), operation=pinned_operation_for_tests())
     by_automation = add_row(
         ledger,
         description="classified by an automation",

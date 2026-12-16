@@ -75,7 +75,7 @@ def read_ledger_workspace_projection(
     :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
     """
     repository = ports.transaction_repository
-    invoice_catalogue = invoices if invoices is not None else ports.invoice_repository.load()
+    invoice_catalogue = invoices if invoices is not None else ports.invoice_repository.load(operation=authority)
     events = ports.bucket_event_repository.load()
     tally_reader = ports.state_tally_reader
     tally = None if tally_reader is None else ledger_state_tally(tally_reader, None, operation=authority)

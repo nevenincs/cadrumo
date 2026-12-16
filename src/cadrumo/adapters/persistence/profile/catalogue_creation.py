@@ -82,16 +82,20 @@ _ADD_ATTEMPTS = 4
 class _InvoiceAuditRepository(Protocol):
     """Concrete co-commit operations the audit adapter needs from invoices."""
 
-    def load_revisioned(self) -> tuple[InvoiceCatalogue, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[InvoiceCatalogue, str]:
         """Return the invoice catalogue and its observed revision."""
         ...
 
-    def load_by_ids(self, invoice_ids: Iterable[str]) -> InvoiceCatalogue:
+    def load_by_ids(self, invoice_ids: Iterable[str], *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         """Return the stored invoices among ``invoice_ids``, reading only those."""
         ...
 
     def insert_with_secure_object_writes(
-        self, invoices: Sequence[Invoice], extra_writes: tuple[SecureObjectWrite, ...]
+        self,
+        invoices: Sequence[Invoice],
+        extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Commit new invoices, each written only while absent, with related secure objects."""
         ...
@@ -102,6 +106,7 @@ class _InvoiceAuditRepository(Protocol):
         *,
         expected_revision_id: str,
         extra_writes: tuple[SecureObjectWrite, ...],
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Commit the guarded invoice write with related secure objects.
 
@@ -131,15 +136,16 @@ class _EventAuditRepository(Protocol):
 class CatalogueCreationInvoiceRepositoryAdapter(CatalogueInvoiceRepositoryPort):
     """Translate the encrypted invoice repository to the creation port."""
 
-    def __init__(self, *, repository: InvoiceCatalogueRepository) -> None:
-        """Bind the encrypted invoice catalogue repository."""
+    def __init__(self, *, repository: InvoiceCatalogueRepository, operation: PinnedAuthorityOperation) -> None:
+        """Bind the encrypted invoice catalogue repository and the operation it validates under."""
         self._repository = repository
+        self._operation = operation
 
     @override
     def load(self) -> InvoiceCatalogue:
         """Load one catalogue, hiding storage-specific failure types."""
         try:
-            return self._repository.load()
+            return self._repository.load(operation=self._operation)
         except (InvoicePersistenceError, StorageError, OSError) as exc:
             raise CatalogueInvoicePersistenceError("invoice_catalogue_load") from exc
 
@@ -151,7 +157,7 @@ class CatalogueCreationInvoiceRepositoryAdapter(CatalogueInvoiceRepositoryPort):
         :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
         """
         try:
-            return self._repository.mutate(mutation)
+            return self._repository.mutate(mutation, operation=self._operation)
         except InvoiceValidationError:
             raise
         except (InvoicePersistenceError, StorageError, OSError) as exc:
@@ -169,7 +175,7 @@ class CatalogueCreationInvoiceRepositoryAdapter(CatalogueInvoiceRepositoryPort):
     def load_by_ids(self, invoice_ids: Iterable[str]) -> InvoiceCatalogue:
         """Load the named invoices only, hiding storage-specific failure types."""
         try:
-            return self._repository.load_by_ids(invoice_ids)
+            return self._repository.load_by_ids(invoice_ids, operation=self._operation)
         except (InvoicePersistenceError, StorageError, OSError) as exc:
             raise CatalogueInvoicePersistenceError("invoice_catalogue_load") from exc
 
@@ -177,7 +183,7 @@ class CatalogueCreationInvoiceRepositoryAdapter(CatalogueInvoiceRepositoryPort):
     def remove(self, opened: Invoice) -> bool:
         """Remove the invoice's own row, guarded on the row as it was opened."""
         try:
-            self._repository.remove_with_secure_object_writes(opened, ())
+            self._repository.remove_with_secure_object_writes(opened, (), operation=self._operation)
         except SecureObjectRevisionConflictError:
             return False
         except (InvoicePersistenceError, StorageError, OSError) as exc:
@@ -265,11 +271,13 @@ class CatalogueCreationAuditCommitAdapter(CatalogueInvoiceAuditCommitPort):
         *,
         invoice_repository: _InvoiceAuditRepository,
         event_repository: _EventAuditRepository,
+        operation: PinnedAuthorityOperation,
         commit: Callable[[Callable[[], None]], None] | None = None,
     ) -> None:
-        """Bind the two secure singleton catalogues that share each batch."""
+        """Bind the two secure singleton catalogues that share each batch, and the operation they validate under."""
         self._invoice_repository = invoice_repository
         self._event_repository = event_repository
+        self._operation = operation
         self._commit = commit
 
     @override
@@ -280,7 +288,7 @@ class CatalogueCreationAuditCommitAdapter(CatalogueInvoiceAuditCommitPort):
             # The event history is shared: a concurrent append refuses the batch,
             # which is then composed again from a fresh history read.
             for _ in range(_ADD_ATTEMPTS):
-                if invoice.invoice_id in self._invoice_repository.load_by_ids(stored):
+                if invoice.invoice_id in self._invoice_repository.load_by_ids(stored, operation=self._operation):
                     return False
                 event_write = self._event_write(event)
                 try:
@@ -310,12 +318,16 @@ class CatalogueCreationAuditCommitAdapter(CatalogueInvoiceAuditCommitPort):
     def _insert(self, invoice: Invoice, event_write: SecureObjectWrite) -> None:
         """Commit the row, written only while absent, with its event write."""
         if self._commit is None:
-            self._invoice_repository.insert_with_secure_object_writes((invoice,), (event_write,))
+            self._invoice_repository.insert_with_secure_object_writes(
+                (invoice,), (event_write,), operation=self._operation
+            )
             return
 
         def save() -> None:
             try:
-                self._invoice_repository.insert_with_secure_object_writes((invoice,), (event_write,))
+                self._invoice_repository.insert_with_secure_object_writes(
+                    (invoice,), (event_write,), operation=self._operation
+                )
             except SecureObjectRevisionConflictError as exc:
                 raise InvoiceIntakeCommitConflictError("prepared invoice batch lost its CAS revision") from exc
 
@@ -337,7 +349,7 @@ class CatalogueCreationAuditCommitAdapter(CatalogueInvoiceAuditCommitPort):
         last_conflict: SecureObjectRevisionConflictError | None = None
         for _attempt in range(attempts):
             try:
-                current, invoice_revision_id = self._invoice_repository.load_revisioned()
+                current, invoice_revision_id = self._invoice_repository.load_revisioned(operation=self._operation)
                 updated = mutation(current)
                 event_write = self._event_write(event)
 
@@ -374,6 +386,7 @@ class CatalogueCreationAuditCommitAdapter(CatalogueInvoiceAuditCommitPort):
                     prepared,
                     expected_revision_id=prepared_revision_id,
                     extra_writes=(prepared_event,),
+                    operation=self._operation,
                 )
             except SecureObjectRevisionConflictError as exc:
                 if self._commit is None:
@@ -436,14 +449,16 @@ class CatalogueCorrectionCommitAdapter:
         # Operation operands do not participate in the financial or source reads.
         excluding = frozenset({OPERATION_SECURE_REFERENCE_NAMESPACE.namespace})
         epoch = self.objects.content_epoch(excluding=excluding)
-        catalogue, revision = self.invoices.load_revisioned()
+        catalogue, revision = self.invoices.load_revisioned(operation=self.operation)
         # The movements are read by key after this revision is taken, and the
         # batch asserts it, so no movement can change between the plan and the
         # commit without refusing it.
         transaction_revision = self.transactions.load_revision()
         manifests = tuple(self.documents.iter_manifests())
         correction = plan(catalogue, self._read_movements, manifests)
-        invoice_rows = self.invoices.row_batch(correction.catalogue, expected_revision_id=revision)
+        invoice_rows = self.invoices.row_batch(
+            correction.catalogue, expected_revision_id=revision, operation=self.operation
+        )
         writes = (
             *invoice_rows.writes,
             *self._source_writes(correction, manifests),
@@ -527,11 +542,12 @@ class CatalogueDocumentAssociationAdapter:
     objects: SecureObjectRepository
     invoices: InvoiceCatalogueRepository
     documents: AttachmentStore
+    operation: PinnedAuthorityOperation
 
     def __call__(self, attachment_id: ContentDigest, invoice_id: str, /) -> bool:
         """Return whether the exact association already existed when committed."""
         for attempt in range(_COMMIT_RETRY_ATTEMPTS):
-            catalogue, revision = self.invoices.load_revisioned()
+            catalogue, revision = self.invoices.load_revisioned(operation=self.operation)
             invoice = catalogue.get(invoice_id)
             if invoice is None or invoice.bucket_id not in (None, self.invoices.bucket_id):
                 raise InvoiceLookupRefusedError(reason=InvoiceLookupRefusalReason.NOT_FOUND, invoice_id=invoice_id)
@@ -579,7 +595,9 @@ class CatalogueSealedRevisionReaderAdapter:
         return tuple(sealed)
 
 
-def build_catalogue_document_association(*, bucket_id: str) -> CatalogueDocumentAssociationAdapter:
+def build_catalogue_document_association(
+    *, bucket_id: str, operation: PinnedAuthorityOperation
+) -> CatalogueDocumentAssociationAdapter:
     """Bind the invoice parent and digest-keyed manifest to the same bucket store."""
     from ..storage.runtime_repository import secure_object_repository_for_bucket
 
@@ -589,26 +607,31 @@ def build_catalogue_document_association(*, bucket_id: str) -> CatalogueDocument
         objects=objects,
         invoices=InvoiceCatalogueRepository(bucket_id=bucket_id, objects=objects),
         documents=AttachmentStore(objects=objects, bucket_id=bucket_id),
+        operation=operation,
     )
 
 
 def build_catalogue_creation_ports(
     *,
     bucket_id: str,
+    operation: PinnedAuthorityOperation,
     commit: Callable[[Callable[[], None]], None] | None = None,
 ) -> CatalogueCreationPorts:
     """Bind the existing encrypted repositories and the host's rate provider for a bucket."""
     from ....application.exchange_rate_provider import exchange_rate_provider
 
-    association = build_catalogue_document_association(bucket_id=bucket_id)
+    association = build_catalogue_document_association(bucket_id=bucket_id, operation=operation)
     invoice_repository = association.invoices
     event_repository = BucketEventHistoryRepository(objects=association.objects)
     return CatalogueCreationPorts(
-        invoice_repository=CatalogueCreationInvoiceRepositoryAdapter(repository=invoice_repository),
+        invoice_repository=CatalogueCreationInvoiceRepositoryAdapter(
+            repository=invoice_repository, operation=operation
+        ),
         event_repository=CatalogueCreationEventRepositoryAdapter(repository=event_repository),
         audit_commit=CatalogueCreationAuditCommitAdapter(
             invoice_repository=invoice_repository,
             event_repository=event_repository,
+            operation=operation,
             commit=commit,
         ),
         rate_provider=CatalogueCreationRateProviderAdapter(provider=exchange_rate_provider()),
@@ -645,11 +668,14 @@ def build_catalogue_lifecycle_ports(
     documents = AttachmentStore(objects=objects, bucket_id=normalized_bucket_id)
     return CatalogueLifecyclePorts(
         read_ports=build_invoice_catalogue_read_ports(bucket_id=normalized_bucket_id),
-        invoice_repository=CatalogueCreationInvoiceRepositoryAdapter(repository=invoice_repository),
+        invoice_repository=CatalogueCreationInvoiceRepositoryAdapter(
+            repository=invoice_repository, operation=operation
+        ),
         event_repository=CatalogueCreationEventRepositoryAdapter(repository=event_repository),
         audit_commit=CatalogueCreationAuditCommitAdapter(
             invoice_repository=invoice_repository,
             event_repository=event_repository,
+            operation=operation,
         ),
         sealed_revisions=CatalogueSealedRevisionReaderAdapter(
             bucket_id=normalized_bucket_id,

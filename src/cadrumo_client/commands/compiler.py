@@ -113,10 +113,10 @@ def _parameter_default(
             raise TypeError(f"parameter default target is not callable: {factory_target.identity!r}")
         # A default factory runs while Click parses, before the command body
         # takes its own lease, and registry-declared defaults read governed
-        # facts. It reads them under the same published authority the command
-        # then uses, rather than refusing for want of a scope.
-        with bundled_indexed_authority().operation():
-            return cast(Callable[[], object], factory)()
+        # facts. It is handed the same published authority the command then
+        # uses, rather than refusing for want of one.
+        with bundled_indexed_authority().operation() as operation:
+            return factory(authority=operation)
 
     # Typer treats any literal other than Ellipsis as a supplied default and
     # refuses it beside ``default_factory``; Ellipsis is its "no literal" marker.

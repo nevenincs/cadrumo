@@ -9,6 +9,7 @@ from functools import cache
 from typing import override
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 import cadrumo.application.aggregation.modelo_bindings_iva as modelo_bindings
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
@@ -41,7 +42,7 @@ _BUCKET_ID = "28282828-2828-4828-8828-282828282828"
 
 
 class _EmptyInvoiceCatalogueReader:
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return InvoiceCatalogue()
 
 
@@ -154,6 +155,7 @@ def test_an_invoice_recargo_is_declared_though_the_ledger_carries_none(
         build_invoice_catalogue(
             (_recargo_invoice("RECARGO-1T", issued_at=date(2025, 2, 10), taxable_base=Decimal("10000.00")),),
         ),
+        operation=pinned_operation_for_tests(),
     )
 
     with bundled_indexed_authority().operation() as operation:
@@ -224,7 +226,7 @@ def test_an_issued_invoice_with_two_rates_is_one_record_the_resolution_rests_on(
     )
     tx_repo = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects)
     invoice_repo = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects)
-    invoice_repo.save(build_invoice_catalogue((invoice,)))
+    invoice_repo.save(build_invoice_catalogue((invoice,)), operation=pinned_operation_for_tests())
 
     with bundled_indexed_authority().operation() as operation:
         resolution = LedgerIvaAggregationSourceResolver(

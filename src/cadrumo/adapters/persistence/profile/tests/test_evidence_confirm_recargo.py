@@ -19,10 +19,12 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.core.config import Settings
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.iva.schema import InvoiceKind
 from .confirm_from_evidence_support import confirm_invoice_draft_from_evidence
 from .invoice_confirmation_test_support import (
@@ -62,6 +64,7 @@ def _confirm_the_recargo_document(
     secure_objects: SecureObjectRepository,
     tmp_path: Path,
     authority: InvoiceAuthorityFixture,
+    operation: PinnedAuthorityOperation,
 ):
     """Confirm the fixture with NO operator overrides at all.
 
@@ -79,7 +82,7 @@ def _confirm_the_recargo_document(
         kind=InvoiceKind.RECEIVED,
         evidence_id=record.evidence_id,
         settings=isolated_settings,
-        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=authority),
+        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=authority, operation=operation),
     )
 
 
@@ -102,6 +105,7 @@ def test_the_recargo_the_document_states_reaches_the_persisted_invoice(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     assert result.draft.recargo_amount == _PRINTED_RECARGO, "the parser did not read the recargo off the document"
@@ -130,6 +134,7 @@ def test_the_confirmed_total_reconciles_with_the_total_on_the_paper(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
     invoice = result.invoice
 
@@ -162,12 +167,14 @@ def test_re_confirming_the_same_document_is_a_guarded_no_op(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
     second = _confirm_the_recargo_document(
         isolated_settings=isolated_settings,
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     assert first.created is True

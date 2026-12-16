@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.confirmation_gate import FindingResolution, confirmation_blockers
@@ -15,6 +16,7 @@ from cadrumo.core.draft_discrepancy import DraftDiscrepancyKind
 from cadrumo.domain.invoices.enums import InvoiceClass
 from cadrumo.domain.invoices.errors import InvoiceValidationError
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.iva.schema import InvoiceKind
 from .confirm_from_evidence_support import confirm_invoice_draft_from_evidence
 from .invoice_confirmation_test_support import (
@@ -80,6 +82,7 @@ def _confirm(
     tmp_path: Path,
     invoice_class: InvoiceClass | None = None,
     authority: InvoiceAuthorityFixture,
+    operation: PinnedAuthorityOperation,
 ):
     evidence_id = _store(
         data,
@@ -93,7 +96,7 @@ def _confirm(
         counterparty_country="ES",
         evidence_id=evidence_id,
         settings=isolated_settings,
-        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=authority),
+        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=authority, operation=operation),
         resolutions=_resolutions(
             evidence_id=evidence_id,
             isolated_settings=isolated_settings,
@@ -127,6 +130,7 @@ def test_the_existing_oo_corpus_record_confirms_as_ordinary(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     assert result.invoice.invoice_class == InvoiceClass.from_registry("ORDINARIA")
@@ -144,6 +148,7 @@ def test_the_existing_or_corpus_record_confirms_as_corrective(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     assert result.invoice.invoice_class == InvoiceClass.from_registry("RECTIFICATIVA")
@@ -165,6 +170,7 @@ def test_a_record_declaring_no_class_keeps_the_corrective_reference_fallback(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     assert result.invoice.invoice_class == InvoiceClass.from_registry("RECTIFICATIVA")
@@ -198,7 +204,9 @@ def test_a_declared_ordinary_class_does_not_silently_take_the_corrective_inferen
             counterparty_country="ES",
             evidence_id=evidence_id,
             settings=isolated_settings,
-            **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=invoice_authority),
+            **invoice_confirmation_kwargs(
+                bucket_id=BUCKET_ID, authority=invoice_authority, operation=pinned_operation_for_tests()
+            ),
             resolutions=_resolutions(
                 evidence_id=evidence_id,
                 isolated_settings=isolated_settings,
@@ -221,6 +229,7 @@ def test_the_copy_of_an_ordinary_invoice_keeps_the_ordinary_domain_class(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     assert result.invoice.invoice_class == InvoiceClass.from_registry("ORDINARIA")
@@ -240,6 +249,7 @@ def test_the_copy_of_a_corrective_invoice_keeps_the_corrective_domain_class(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     assert result.invoice.invoice_class == InvoiceClass.from_registry("RECTIFICATIVA")
@@ -275,7 +285,9 @@ def test_a_summary_declaration_is_reported_without_overwriting_the_operator_clas
         counterparty_country="ES",
         evidence_id=evidence_id,
         settings=isolated_settings,
-        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=invoice_authority),
+        **invoice_confirmation_kwargs(
+            bucket_id=BUCKET_ID, authority=invoice_authority, operation=pinned_operation_for_tests()
+        ),
         resolutions=_resolutions(
             evidence_id=evidence_id,
             isolated_settings=isolated_settings,

@@ -58,7 +58,7 @@ from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.withholding_bindings import WithholdingObservation
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus, iva_rate_percentage
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus, iva_rate_percentage
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.schema import InvoiceKind, IvaCategory
@@ -105,6 +105,7 @@ def _professional_services_invoice(
     )
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": bucket_id,
             "kind": kind,
             "invoice_number": number,
@@ -208,7 +209,9 @@ def _m111_capture_profile_preparer(
 
         invoice = invoice_factory(str(profile_id))
         if save_invoice:
-            InvoiceCatalogueRepository(bucket_id=str(profile_id)).save(build_invoice_catalogue([invoice]))
+            InvoiceCatalogueRepository(bucket_id=str(profile_id)).save(
+                build_invoice_catalogue([invoice]), operation=authority_operation
+            )
         return invoice
 
     return prepare
@@ -600,6 +603,7 @@ def _producer_created_invoice(
     number: str,
     retention_rate: Decimal | None,
     retention_amount: Decimal | None,
+    operation: PinnedAuthorityOperation,
 ) -> Invoice:
     """Mint the invoice through the real application producer (#66).
 
@@ -618,7 +622,7 @@ def _producer_created_invoice(
     category) -- a separate, already-tracked gap, not
     something this test's producer is responsible for.
     """
-    catalogue_ports = build_catalogue_creation_ports(bucket_id=bucket_id)
+    catalogue_ports = build_catalogue_creation_ports(bucket_id=bucket_id, operation=operation)
     with bundled_indexed_authority().operation() as operation:
         invoice = build_catalogue_invoice(
             bucket_id=bucket_id,
@@ -666,6 +670,7 @@ def test_producer_created_invoice_routes_through_aggregate_cli_into_m111(
                 number="F-PROV-CLI-901",
                 retention_rate=Decimal("0.15"),
                 retention_amount=Decimal("150.00"),
+                operation=authority_operation,
             ),
             save_invoice=False,
         ),
@@ -744,6 +749,7 @@ def test_producer_without_retention_is_excluded_from_m111(
                 number="F-PROV-CLI-902",
                 retention_rate=None,
                 retention_amount=None,
+                operation=authority_operation,
             ),
             save_invoice=False,
         ),

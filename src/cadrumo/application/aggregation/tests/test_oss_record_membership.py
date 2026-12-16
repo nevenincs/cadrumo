@@ -43,7 +43,7 @@ class _InvoiceReader:
         self.degraded = degraded
         self.reads = 0
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         self.reads += 1
         if self.degraded:
             raise InvoiceCatalogueReadPersistenceError("synthetic-unavailable-catalogue")

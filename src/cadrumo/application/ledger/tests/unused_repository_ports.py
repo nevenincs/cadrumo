@@ -69,7 +69,7 @@ class ProfileOnlyCatalogueRepository[CatalogueT: BaseModel]:
     def save(self, catalogue: object, **_kwargs: object) -> Never:
         raise AssertionError("this unit test does not save this catalogue")
 
-    def mutate(self, mutation: object) -> CatalogueT:
+    def mutate(self, mutation: object, **_kwargs: object) -> CatalogueT:
         raise AssertionError("this unit test does not mutate this catalogue")
 
     def to_secure_object_write(self, catalogue: object, **_kwargs: object) -> Never:
@@ -92,7 +92,7 @@ class ProfileOnlyCatalogueRepository[CatalogueT: BaseModel]:
     def invoice_ids_citing_transactions(self, transaction_ids: object) -> Never:
         raise AssertionError("this unit test does not look up citing invoices")
 
-    def guarded_row_writes(self, opened: object, written: object) -> Never:
+    def guarded_row_writes(self, opened: object, written: object, **_kwargs: object) -> Never:
         raise AssertionError("this unit test does not prepare invoice row writes")
 
 

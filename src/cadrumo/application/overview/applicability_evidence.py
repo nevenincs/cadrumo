@@ -115,12 +115,12 @@ class _CatalogueReadOnce:
         self._catalogue: InvoiceCatalogue | None = None
         self._error: InvoiceSourcePersistenceError | None = None
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         if self._error is not None:
             raise self._error
         if self._catalogue is None:
             try:
-                self._catalogue = self._reader.load()
+                self._catalogue = self._reader.load(operation=operation)
             except InvoiceSourcePersistenceError as exc:
                 self._error = exc
                 raise
@@ -133,7 +133,7 @@ class _CatalogueAlreadyRead:
     def __init__(self, catalogue: InvoiceCatalogue | None) -> None:
         self._catalogue = catalogue
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         if self._catalogue is None:
             raise InvoiceSourcePersistenceError("invoice_catalogue_unbound")
         return self._catalogue

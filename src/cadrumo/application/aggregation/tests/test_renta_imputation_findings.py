@@ -410,7 +410,7 @@ def test_a_part_paid_received_invoice_under_accrual_names_the_uncovered_rest(
     invoice = received(date(LATER, 4, 1), linked=(unlinked.transaction_id,))
     row = expense_row(date(LATER, 4, 2), evidence_id=invoice.invoice_id, amount=amount, base=base)
     invoices = InMemoryInvoiceCatalogueRepository()
-    invoices.save(build_invoice_catalogue((invoice,)))
+    invoices.save(build_invoice_catalogue((invoice,)), operation=operation)
     profile = renta_imputation_criterion_profile(operation, declared((LATER, DEVENGO)))
     resolution = resolve_m100(
         ActivityAssetHistory(), rows=(row,), profile=profile, year=LATER, invoices=invoices, operation=operation

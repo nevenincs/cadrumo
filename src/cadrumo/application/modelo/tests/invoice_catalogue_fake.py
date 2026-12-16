@@ -8,6 +8,7 @@ standing in for the catalogue's own behaviour.
 
 from __future__ import annotations
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.models import Invoice
 
@@ -31,10 +32,10 @@ class InvoiceCatalogueFake:
         """Report whether a catalogue has been persisted."""
         return bool(self._catalogue.invoices)
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         """Return the held catalogue."""
         return self._catalogue
 
-    def save(self, catalogue: InvoiceCatalogue) -> None:
+    def save(self, catalogue: InvoiceCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         """Replace the held catalogue."""
         self._catalogue = catalogue

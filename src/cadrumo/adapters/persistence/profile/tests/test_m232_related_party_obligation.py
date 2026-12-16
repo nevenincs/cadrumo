@@ -586,7 +586,7 @@ def _haven_fields() -> dict[str, object]:
 
 
 class _EmptyCatalogue:
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return build_invoice_catalogue(())
 
 

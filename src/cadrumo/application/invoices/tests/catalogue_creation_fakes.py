@@ -10,13 +10,15 @@ from ....core.secure_object_write import SecureObjectWrite
 from ....domain.attachments.models import Attachment
 from ....domain.buckets.event import BucketEvent, BucketEventHistoryCatalogue
 from ....domain.buckets.event_repository import append_bucket_event
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.currency.models import EurRateLookup
 from ....domain.currency.tests.fx_lookup import eur_rate_lookup
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.models import Invoice
 from ....domain.transactions.models import TransactionCatalogue
-from ..catalogue_creation_ports import CatalogueCreationPorts
+from ..catalogue_creation_ports import CatalogueCreationPorts, CatalogueInvoiceRepositoryPort
 from ..catalogue_lifecycle_ports import InvoiceCorrection, InvoiceCorrectionCommitPort, InvoiceCorrectionPlan
+from ..catalogue_reads_ports import InvoiceCatalogueReader
 
 
 class _InMemoryInvoiceRepository:
@@ -156,6 +158,21 @@ def in_memory_catalogue_creation_ports() -> CatalogueCreationPorts:
     )
 
 
+class _BoundInvoiceReader:
+    """Read the in-memory catalogue through the reader port, as the composed lifecycle reads it."""
+
+    def __init__(self, repository: CatalogueInvoiceRepositoryPort) -> None:
+        self._repository = repository
+
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
+        return self._repository.load()
+
+
+def in_memory_invoice_reader(ports: CatalogueCreationPorts) -> InvoiceCatalogueReader:
+    """Read back the invoices held by ``ports`` through the catalogue reader port."""
+    return _BoundInvoiceReader(ports.invoice_repository)
+
+
 def in_memory_invoice_correction_commit(ports: CatalogueCreationPorts) -> InvoiceCorrectionCommitPort:
     """Run the correction policy for an in-memory catalogue with no movements or documents."""
 
@@ -170,4 +187,4 @@ def in_memory_invoice_correction_commit(ports: CatalogueCreationPorts) -> Invoic
     return commit
 
 
-__all__ = ["in_memory_catalogue_creation_ports", "in_memory_invoice_correction_commit"]
+__all__ = ["in_memory_catalogue_creation_ports", "in_memory_invoice_correction_commit", "in_memory_invoice_reader"]

@@ -148,12 +148,12 @@ class InMemoryInvoiceRepository:
             raise self._error
         return self._catalogue is not None
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         if self._error is not None:
             raise self._error
         return self._catalogue or build_invoice_catalogue(())
 
-    def save(self, catalogue: InvoiceCatalogue) -> None:
+    def save(self, catalogue: InvoiceCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         if self._error is not None:
             raise self._error
         self._catalogue = catalogue

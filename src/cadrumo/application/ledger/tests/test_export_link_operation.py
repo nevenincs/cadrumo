@@ -193,7 +193,7 @@ def test_link_single_atomic_writer_returns_full_quintet_or_truthful_failure(subj
         )
         assert projection.transaction.invoice_id == subject.invoice.invoice_id and projection.review_status is not None
         assert len(projection.bucket_event_ids) == 1 and projection.bucket_event_ids[0] in subject.events.load().events
-        invoice = subject.invoices.load().get(subject.invoice.invoice_id)
+        invoice = subject.invoices.load(operation=subject.operation).get(subject.invoice.invoice_id)
         assert invoice is not None and subject.transaction.transaction_id in invoice.linked_transaction_ids
         assert subject.repository.commits == 1 and subject.fence.entries == 1
         registration = build_ledger_link_registration(definition)
@@ -229,7 +229,7 @@ def test_link_resolves_an_invoice_prefix_to_the_one_catalogue_invoice(subject: S
     assert retained.result.outcome == "linked"
     assert retained.result.invoice_id == subject.invoice.invoice_id
     assert retained.result.projection.invoice_id == subject.invoice.invoice_id
-    stored = subject.invoices.load().get(subject.invoice.invoice_id)
+    stored = subject.invoices.load(operation=subject.operation).get(subject.invoice.invoice_id)
     assert stored is not None and subject.transaction.transaction_id in stored.linked_transaction_ids
     registration = build_ledger_link_registration(definition)
     assert registration.result_projector is not None
@@ -369,7 +369,7 @@ def test_a_transfer_or_a_row_that_takes_no_change_refuses_the_link_without_writi
     assert isinstance(retained, LedgerLinkExecutionResult)
     assert retained.result.reason == "transaction_takes_no_invoice" and retained.result.projection is None
     assert subject.repository.commits == 0 and not subject.events.load().events
-    invoice = subject.invoices.load().get(subject.invoice.invoice_id)
+    invoice = subject.invoices.load(operation=subject.operation).get(subject.invoice.invoice_id)
     assert invoice is not None and invoice.linked_transaction_ids == ()
 
 
@@ -379,8 +379,9 @@ def test_guarded_invoice_owner_recheck_refuses_changed_snapshot_before_atomic_wr
     foreign = subject.invoice.model_copy(update={"bucket_id": str(uuid4())})
     changed = InvoiceCatalogue(invoices={foreign.invoice_id: foreign})
 
-    def revised_invoice(invoice_ids: Iterable[str]) -> InvoiceCatalogue:
+    def revised_invoice(invoice_ids: Iterable[str], *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         assert not subject.fence.active
+        assert operation is subject.operation
         assert tuple(invoice_ids) == (foreign.invoice_id,)
         return changed
 

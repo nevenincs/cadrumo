@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
+from ..calculations.registry.authority import PinnedAuthorityOperation
 from .catalogue import InvoiceCatalogue
 
 
@@ -32,19 +33,23 @@ class InvoiceCatalogueRepositoryProtocol(Protocol):
         """Return whether an invoice catalogue has been persisted."""
         ...
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         """Return the persisted catalogue or an empty catalogue if absent.
+
+        Args:
+            operation: Pinned operation whose authority validates the invoices.
 
         Returns:
             The :class:`InvoiceCatalogue` loaded from storage.
         """
         ...
 
-    def save(self, catalogue: InvoiceCatalogue) -> None:
+    def save(self, catalogue: InvoiceCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         """Persist ``catalogue`` atomically under the file lock.
 
         Args:
             catalogue: The :class:`InvoiceCatalogue` to persist.
+            operation: Pinned operation whose authority validates the invoices.
         """
         ...
 

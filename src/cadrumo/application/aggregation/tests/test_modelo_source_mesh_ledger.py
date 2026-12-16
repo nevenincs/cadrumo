@@ -175,8 +175,8 @@ def test_iva_source_mesh_resolver_carries_prorrata_apportionment_provenance(
 def _resolve_invoices_alone(*invoices: Invoice, code: str = "1T") -> CalculationSourceResolution:
     """Resolve 2025 ``code`` over these invoices with no transaction ledger at all."""
     invoice_repo = InMemoryInvoiceCatalogueRepository()
-    invoice_repo.save(build_invoice_catalogue(invoices))
     with bundled_indexed_authority().operation() as operation:
+        invoice_repo.save(build_invoice_catalogue(invoices), operation=operation)
         return ledger_iva_resolver(
             transaction_repository=InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID),
             invoice_repository=invoice_repo,
@@ -315,7 +315,7 @@ def _resolve_laura_first_quarter_sale(
         operation_date=operation_date,
     )
     tx_repo.save(TransactionCatalogue.from_transactions((transaction,), authority=operation), operation=operation)
-    invoice_repo.save(build_invoice_catalogue((invoice,)))
+    invoice_repo.save(build_invoice_catalogue((invoice,)), operation=operation)
 
     with bundled_indexed_authority().operation() as operation:
         return transaction, ledger_iva_resolver(
@@ -782,7 +782,7 @@ def test_a_non_es_invoice_carrying_spanish_cuota_is_declared() -> None:
     assert resolution.binding_values["modelo-303-iva-repercutido-general-cuota"] == Decimal("2100.00")
 
 
-def test_an_exempt_intracommunity_invoice_does_not_trip_the_widened_screen() -> None:
+def test_an_exempt_intracommunity_invoice_does_not_trip_the_widened_screen(operation: PinnedAuthorityOperation) -> None:
     """Positive control: a non-ES invoice without cuota is not refused.
 
     An entrega intracomunitaria exenta is the commonest non-ES invoice there
@@ -799,7 +799,7 @@ def test_an_exempt_intracommunity_invoice_does_not_trip_the_widened_screen() -> 
         issued_at=date(2025, 2, 10),
         taxable_base=Decimal("10000.00"),
     )
-    invoice_repo.save(build_invoice_catalogue((exempt,)))
+    invoice_repo.save(build_invoice_catalogue((exempt,)), operation=operation)
 
     with bundled_indexed_authority().operation() as operation:
         resolution = ledger_iva_resolver(

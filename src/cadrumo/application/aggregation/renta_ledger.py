@@ -672,7 +672,7 @@ def aggregate_renta_ledger_expenses_from_repositories(
     # ``OUTSIDE_PERIOD`` diagnostic would never fire, so the rows linked to an
     # invoice are read by key alongside the window's own.
     require_catalogue_reads_bound_to(ports, bucket_id=bucket_id)
-    invoices = ports.invoice_reader.load()
+    invoices = ports.invoice_reader.load(operation=operation)
     transactions = (
         read_invoice_and_window_rows(
             ports.transaction_reader, invoices, start=period.start_date, end=period.end_date, operation=operation

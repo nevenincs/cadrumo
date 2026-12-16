@@ -332,7 +332,11 @@ def test_emilio_catalogue_service_invoice_feeds_m349(authority_operation: Pinned
             profile_decode_context=authority_operation.profile_decode_context(),
         )
         repository = InvoiceCatalogueRepository()
-        stored = next(invoice for invoice in repository.load().values() if invoice.invoice_number == "OUT-2024-Q1-DE-S")
+        stored = next(
+            invoice
+            for invoice in repository.load(operation=authority_operation).values()
+            if invoice.invoice_number == "OUT-2024-Q1-DE-S"
+        )
         assert stored.bucket_id is not None
         resolution = InvoiceCatalogueSourceResolver(
             ports=InvoiceSourceResolverPorts(

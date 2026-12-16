@@ -182,11 +182,11 @@ class _EmptyInvoiceRepository:
         return False
 
     @staticmethod
-    def load() -> InvoiceCatalogue:
+    def load(*, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return InvoiceCatalogue()
 
     @staticmethod
-    def save(catalogue: InvoiceCatalogue) -> None:
+    def save(catalogue: InvoiceCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         del catalogue
 
 

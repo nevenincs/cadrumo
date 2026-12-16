@@ -29,7 +29,7 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.classification import TransactionKind
 from ....domain.iva.oss import OssIossRegime
@@ -79,6 +79,7 @@ def _sale_at_nineteen_percent(year: int, slot: str, tier: IvaRateKind) -> Invoic
     )
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": BUCKET_ID,
             "kind": InvoiceKind.ISSUED,
             "invoice_number": "OSS-19",
@@ -103,7 +104,7 @@ def _resolve(
     year: int, modelo: str, period: str, invoice: Invoice, *, operation: PinnedAuthorityOperation
 ) -> CalculationSourceResolution:
     invoice_repository = InMemoryInvoiceCatalogueRepository()
-    invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
+    invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=operation)
     transaction_repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     transaction_repository.save(TransactionCatalogue.from_transactions((), authority=operation), operation=operation)
     with bundled_indexed_authority().operation() as operation:

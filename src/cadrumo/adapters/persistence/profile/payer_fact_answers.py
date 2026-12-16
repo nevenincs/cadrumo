@@ -3,6 +3,9 @@
 One object per profile, under the profile's key like the invoices it is
 computed from, holds :class:`~cadrumo.application.overview.payer_fact_answers.StoredPayerFactAnswers`.
 Nothing derived from an invoice is stored outside the encrypted payload.
+
+The object is read and written through the profile's
+:class:`~cadrumo.adapters.persistence.storage.sql.secure_objects.SecureObjectRepository`.
 """
 
 from __future__ import annotations

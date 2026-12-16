@@ -190,7 +190,7 @@ def test_repository_backed_aggregation_loads_persisted_catalogues_and_emits_casi
     tx_repo.save(
         TransactionCatalogue.from_transactions((linked,), authority=authority_operation), operation=authority_operation
     )
-    invoice_repo.save(build_invoice_catalogue((invoice,)))
+    invoice_repo.save(build_invoice_catalogue((invoice,)), operation=authority_operation)
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_ledger_expenses_from_repositories(
@@ -237,7 +237,7 @@ def test_repository_backed_aggregation_binds_default_invoice_repository_to_reque
         TransactionCatalogue.from_transactions((linked,), authority=authority_operation), operation=authority_operation
     )
     InvoiceCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects).save(
-        build_invoice_catalogue((invoice,)),
+        build_invoice_catalogue((invoice,)), operation=authority_operation
     )
 
     with bundled_indexed_authority().operation() as operation:
@@ -277,7 +277,7 @@ def test_renta_filing_aggregation_resolves_registry_bound_inputs(
         TransactionCatalogue.from_transactions((transaction,), authority=authority_operation),
         operation=authority_operation,
     )
-    invoice_repo.save(InvoiceCatalogue())
+    invoice_repo.save(InvoiceCatalogue(), operation=authority_operation)
 
     resolution = _resolve_2025_renta_expenses(secure_objects)
     binding_values = resolution.binding_values
@@ -315,7 +315,7 @@ def test_renta_filing_aggregation_routes_office_software_and_marketing_to_m100_e
         TransactionCatalogue.from_transactions(transactions, authority=authority_operation),
         operation=authority_operation,
     )
-    invoice_repo.save(InvoiceCatalogue())
+    invoice_repo.save(InvoiceCatalogue(), operation=authority_operation)
 
     resolution = _resolve_2025_renta_expenses(secure_objects)
 
@@ -335,7 +335,9 @@ def test_renta_filing_aggregation_loads_usage_ratios_for_dwelling_lease_expenses
     TransactionCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects).save(
         TransactionCatalogue.from_transactions((lease,), authority=authority_operation), operation=authority_operation
     )
-    InvoiceCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects).save(InvoiceCatalogue())
+    InvoiceCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects).save(
+        InvoiceCatalogue(), operation=authority_operation
+    )
     save_usage_ratios_with_secure_object_writes(
         UsageRatioProfile(ratios={SpendingCategory.from_registry("arrendamiento_vivienda_afecto"): Decimal("0.50")}),
         (),
@@ -392,7 +394,9 @@ def test_m100_expense_aggregation_uses_taxable_base_for_iva_bearing_business_exp
         TransactionCatalogue.from_transactions(transactions, authority=authority_operation),
         operation=authority_operation,
     )
-    InvoiceCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects).save(InvoiceCatalogue())
+    InvoiceCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects).save(
+        InvoiceCatalogue(), operation=authority_operation
+    )
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_ledger_expenses_from_repositories(
@@ -462,7 +466,9 @@ def test_m100_and_m130_expense_aggregations_reconcile_on_taxable_base_for_same_l
         TransactionCatalogue.from_transactions(transactions, authority=authority_operation),
         operation=authority_operation,
     )
-    InvoiceCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects).save(InvoiceCatalogue())
+    InvoiceCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects).save(
+        InvoiceCatalogue(), operation=authority_operation
+    )
 
     with bundled_indexed_authority().operation() as operation:
         m100_result = aggregate_renta_ledger_expenses_from_repositories(
@@ -634,7 +640,7 @@ def test_repository_backed_aggregation_admits_a_transaction_whose_invoice_date_i
     tx_repo.save(
         TransactionCatalogue.from_transactions((linked,), authority=authority_operation), operation=authority_operation
     )
-    invoice_repo.save(build_invoice_catalogue((invoice,)))
+    invoice_repo.save(build_invoice_catalogue((invoice,)), operation=authority_operation)
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_ledger_expenses_from_repositories(
@@ -779,7 +785,7 @@ def test_repository_wrapper_residence_ccaa_is_byte_identical_while_override_empt
         TransactionCatalogue.from_transactions((linked,), authority=authority_operation), operation=authority_operation
     )
     InvoiceCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects).save(
-        build_invoice_catalogue((invoice,)),
+        build_invoice_catalogue((invoice,)), operation=authority_operation
     )
 
     def _run(profile_record: UserProfileRecord | None) -> RentaLedgerExpenseAggregation:

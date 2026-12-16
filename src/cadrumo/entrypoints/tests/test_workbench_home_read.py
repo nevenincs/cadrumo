@@ -197,7 +197,7 @@ def _seed(bucket_id: str, *, operation: PinnedAuthorityOperation) -> None:
     )
     invoices = [_invoice(idx, year, bucket_id) for year in years for idx in range(_INVOICES_PER_YEAR)]
     InvoiceCatalogueRepository(bucket_id=bucket_id).save(
-        InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices})
+        InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices}), operation=operation
     )
 
 
@@ -478,7 +478,7 @@ def _live_to_fix(world: _HomeWorld) -> int:
         return ledger_movements_to_fix(
             bucket_id=bucket_id,
             ports=replace(ports, readiness_store=None),
-            invoices=ports.invoice_repository.load(),
+            invoices=ports.invoice_repository.load(operation=world.operation),
         )
 
 

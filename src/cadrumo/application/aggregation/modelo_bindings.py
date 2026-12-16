@@ -579,7 +579,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
         criteria: ImputationCriteria,
         applicability: ActivityLedgerApplicability,
         *,
-        authority: GovernedFactSource,
+        authority: PinnedAuthorityOperation,
     ) -> CalculationSourceResolution:
         declared_excess = _declared_disposal_excess(context, disposal_excess)
         binding_values = resolve_ledger_renta_income_aggregation_binding_values(
@@ -652,7 +652,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
             context,
             aggregation,
             binding_values,
-            invoices=self._ports.invoice_reader.load(),
+            invoices=self._ports.invoice_reader.load(operation=authority),
             criteria=criteria,
             authority=authority,
         )
@@ -683,7 +683,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
         applicability: ActivityLedgerApplicability,
     ) -> tuple[CalculationSourceDiagnostic, ...]:
         """Report the window, issue, unpaid-withholding, part-payment and late-payment findings."""
-        rectification_invoices = self._ports.invoice_reader.load()
+        rectification_invoices = self._ports.invoice_reader.load(operation=context.operation)
         return (
             out_of_window_summary_diagnostics(
                 aggregation.out_of_window_summary,
@@ -760,7 +760,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
         agrarian_observations = tuple(
             observation for observation in aggregation.observations if observation.transaction_id in agrarian_row_ids
         )
-        invoices = self._ports.invoice_reader.load()
+        invoices = self._ports.invoice_reader.load(operation=context.operation)
         window_start = date(context.filing_year, 1, 1)
         main = imputation_blocking_diagnostics(
             source_kind="ledger_renta_income_aggregation",

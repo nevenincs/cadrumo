@@ -722,11 +722,13 @@ def received(accrued: date, *, linked: tuple[str, ...]) -> Invoice:
     )
 
 
-def expense_ledger(accrued: date, paid: date) -> tuple[Transaction, InMemoryInvoiceCatalogueRepository]:
+def expense_ledger(
+    accrued: date, paid: date, *, operation: PinnedAuthorityOperation
+) -> tuple[Transaction, InMemoryInvoiceCatalogueRepository]:
     unlinked = expense_row(paid, evidence_id=None)
     invoice = received(accrued, linked=(unlinked.transaction_id,))
     repository = InMemoryInvoiceCatalogueRepository()
-    repository.save(build_invoice_catalogue((invoice,)))
+    repository.save(build_invoice_catalogue((invoice,)), operation=operation)
     return expense_row(paid, evidence_id=invoice.invoice_id), repository
 
 
@@ -737,7 +739,7 @@ def expense_ledger(accrued: date, paid: date) -> tuple[Transaction, InMemoryInvo
 def test_m100_expense_lands_once_in_the_year_its_criterion_names(
     operation: PinnedAuthorityOperation, criterion: str, first_year: Decimal, second_year: Decimal
 ) -> None:
-    row, invoices = expense_ledger(date(EARLIER, 4, 1), date(LATER, 1, 10))
+    row, invoices = expense_ledger(date(EARLIER, 4, 1), date(LATER, 1, 10), operation=operation)
     profile = renta_imputation_criterion_profile(operation, declared((EARLIER, criterion), (LATER, criterion)))
     history = ActivityAssetHistory()
     first = resolve_m100(history, rows=(row,), profile=profile, year=EARLIER, invoices=invoices, operation=operation)
@@ -759,7 +761,7 @@ def test_m100_expense_lands_once_in_the_year_its_criterion_names(
 def test_m130_expense_accumulates_once_from_the_quarter_its_criterion_names(
     operation: PinnedAuthorityOperation, period: str, criterion: str, expected: Decimal
 ) -> None:
-    row, invoices = expense_ledger(date(2025, 4, 1), date(2025, 7, 10))
+    row, invoices = expense_ledger(date(2025, 4, 1), date(2025, 7, 10), operation=operation)
     profile = renta_imputation_criterion_profile(operation, declared((2025, criterion)))
     resolution = resolve_m130(
         ActivityAssetHistory(), period, rows=(row,), profile=profile, invoices=invoices, operation=operation
@@ -778,7 +780,7 @@ def test_an_expense_row_with_no_invoice_under_accrual_stays_unresolved(operation
 def test_an_unset_criterion_withholds_the_expense_box(operation: PinnedAuthorityOperation) -> None:
     """Accrued in the quarter and paid after it, the expense is placed by the criterion."""
     accrued = date(2025, 4, 1)
-    row, invoices = expense_ledger(accrued, accrued.replace(month=7, day=2))
+    row, invoices = expense_ledger(accrued, accrued.replace(month=7, day=2), operation=operation)
     resolution = resolve_m130(
         ActivityAssetHistory(),
         "2T",
@@ -793,7 +795,7 @@ def test_an_unset_criterion_withholds_the_expense_box(operation: PinnedAuthority
 def test_an_unpaid_received_invoice_under_accrual_keeps_the_box_withheld(operation: PinnedAuthorityOperation) -> None:
     """It accrues, but only a ledger row carries the category that picks its box."""
     invoices = InMemoryInvoiceCatalogueRepository()
-    invoices.save(build_invoice_catalogue((received(date(2025, 4, 1), linked=()),)))
+    invoices.save(build_invoice_catalogue((received(date(2025, 4, 1), linked=()),)), operation=operation)
     profile = renta_imputation_criterion_profile(operation, declared((2025, DEVENGO)))
     resolution = resolve_m130(ActivityAssetHistory(), "2T", profile=profile, invoices=invoices, operation=operation)
     assert "unresolved_binding" in {item.reason for item in resolution.diagnostics}

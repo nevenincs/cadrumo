@@ -141,13 +141,14 @@ def seed_invoice_withholding_conformance_case(
             command=PerModeloAggregationCommand(modelo="111", period=_PERIOD),
             evidence=evidence,
         )
-    InvoiceCatalogueRepository(bucket_id=bucket_id).save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
+    InvoiceCatalogueRepository(bucket_id=bucket_id).save(
+        InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=operation
+    )
     return InvoiceWithholdingConformanceSeed(request=request, invoice_id=str(invoice.invoice_id), period=_PERIOD)
 
 
 def read_invoice_withholding_conformance_case(
-    profile_id: UUID,
-    seed: InvoiceWithholdingConformanceSeed,
+    profile_id: UUID, seed: InvoiceWithholdingConformanceSeed, *, operation: PinnedAuthorityOperation
 ) -> InvoiceWithholdingConformanceReadback:
     """Read the committed invoice, per-perceptor rows and window generation."""
     bucket_id = str(profile_id)
@@ -160,7 +161,7 @@ def read_invoice_withholding_conformance_case(
     state = build_withholding_observation_service(bucket_id=bucket_id).read_window(
         WithholdingWindowScope(modelo="111", period=seed.period)
     )
-    catalogue = InvoiceCatalogueRepository(bucket_id=bucket_id).load()
+    catalogue = InvoiceCatalogueRepository(bucket_id=bucket_id).load(operation=operation)
     return InvoiceWithholdingConformanceReadback(
         observations=tuple(observations),
         annual_observations=tuple(annual_observations),
@@ -178,7 +179,7 @@ def assert_invoice_withholding_conformance_write(
 ) -> None:
     """Compare both encrypted rows with a fresh canonical capture derivation."""
     bucket_id = str(profile_id)
-    catalogue, revision_id = InvoiceCatalogueRepository(bucket_id=bucket_id).load_revisioned()
+    catalogue, revision_id = InvoiceCatalogueRepository(bucket_id=bucket_id).load_revisioned(operation=operation)
     invoice = catalogue.invoices[seed.invoice_id]
     with validating_governed_facts(operation):
         evidence = seed.request.evidence.to_domain()

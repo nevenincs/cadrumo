@@ -195,7 +195,6 @@ def _invoice_import(
 def test_an_invoice_book_submitted_with_no_digest_is_imported_and_its_digest_returned(
     tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
-    del operation
     book = tmp_path / "invoice-book.csv"
     book.write_bytes(_INVOICE_BOOK)
     with (
@@ -222,7 +221,7 @@ def test_an_invoice_book_submitted_with_no_digest_is_imported_and_its_digest_ret
         )
         assert result.source_sha256 == sha256_hex(_INVOICE_BOOK)
         assert (result.rows, result.created, result.refused) == (2, 2, ())
-        stored = InvoiceCatalogueRepository(bucket_id=str(profile_id)).load().invoices
+        stored = InvoiceCatalogueRepository(bucket_id=str(profile_id)).load(operation=operation).invoices
         assert set(stored) == set(result.created_invoice_ids)
         # Each created invoice records the digest of the bytes it was read from.
         recorded = {invoice.provenance.source_sha256 for invoice in stored.values() if invoice.provenance is not None}
@@ -234,7 +233,6 @@ def test_an_invoice_book_is_held_to_the_digest_a_caller_supplies(
     tmp_path: Path, operation: PinnedAuthorityOperation, supplied: str
 ) -> None:
     """The matching digest imports as an import with none does; any other is refused with nothing stored."""
-    del operation
     book = tmp_path / "invoice-book.csv"
     book.write_bytes(_INVOICE_BOOK)
     matches = supplied == "the-files-own"
@@ -251,7 +249,7 @@ def test_an_invoice_book_is_held_to_the_digest_a_caller_supplies(
         observed = _invoice_import(driver, profile_id, book, digest=sha256_hex(_INVOICE_BOOK) if matches else "f" * 64)
 
         repository = InvoiceCatalogueRepository(bucket_id=str(profile_id))
-        stored = repository.load().invoices if repository.exists() else {}
+        stored = repository.load(operation=operation).invoices if repository.exists() else {}
         if not matches:
             assert observed.projection.terminal_condition is not OperationTerminalCondition.SUCCEEDED
             assert observed.projection.effect is OperationEffect.NONE

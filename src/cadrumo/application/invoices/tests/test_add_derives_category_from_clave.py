@@ -58,7 +58,7 @@ def _supply(year: int, **overrides: object) -> InvoiceAddRequest:
 
 def _prepared_category(payload: InvoiceAddRequest, operation: PinnedAuthorityOperation) -> IvaCategory | None:
     _ports, invoice, _advisory = prepare_invoice_add(
-        factory=lambda *, bucket_id: in_memory_catalogue_creation_ports(),
+        factory=lambda *, bucket_id, operation: in_memory_catalogue_creation_ports(),
         payload=payload,
         profile=str(PROFILE),
         authority_operation=operation,

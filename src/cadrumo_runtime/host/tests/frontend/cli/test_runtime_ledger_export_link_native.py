@@ -152,6 +152,8 @@ def test_native_export_filter_and_invoice_link_use_the_bound_worker(
             "100.00",
             "--iva-rate",
             "21",
+            "--iva-category",
+            "domestic_general",
         )
         assert invoice_add.exit_code == 0, invoice_add.output
         invoice_id = cast(str, unwrap_cli_result(invoice_add)["invoice_id"])
@@ -217,7 +219,9 @@ def test_native_export_filter_and_invoice_link_use_the_bound_worker(
             transaction = every_transaction(
                 TransactionCatalogueRepository(bucket_id=bucket_id), operation=authority_operation
             ).get(first_transaction_id)
-            invoice = InvoiceCatalogueRepository(bucket_id=bucket_id).load().get(invoice_id)
+            invoice = (
+                InvoiceCatalogueRepository(bucket_id=bucket_id).load(operation=authority_operation).get(invoice_id)
+            )
             assert transaction is not None and transaction.invoice_id == invoice_id
             assert invoice is not None and invoice.linked_transaction_ids == (first_transaction_id,)
             history_before_refusal = BucketEventHistoryRepository().load().events

@@ -365,7 +365,9 @@ def test_detaching_evidence_confirmed_into_an_invoice_the_movement_does_not_link
     attachment_id = _store_evidence(profile, evidence_id="1b1b1b1b1b1b1b1b", marker=b"confirmed")
     with profile.ports() as ports:
         invoice = synthetic_invoice("SYNTHETIC-CONFIRMED-1", operation=ports.operation)
-    InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=profile.objects).save(build_invoice_catalogue([invoice]))
+    InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=profile.objects).save(
+        build_invoice_catalogue([invoice]), operation=pinned_operation_for_tests()
+    )
     link_attachment_invoice(
         AttachmentStore(objects=profile.objects), attachment_id=attachment_id, invoice_id=invoice.invoice_id
     )
@@ -399,7 +401,9 @@ def test_detaching_evidence_confirmed_into_an_invoice_the_movement_does_not_link
 def test_a_catalogue_invoice_reference_has_no_document_to_keep_but_can_be_detached(profile: _Profile) -> None:
     with profile.ports() as ports:
         invoice = synthetic_invoice("SYNTHETIC-REFERENCE-1", operation=ports.operation)
-    InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=profile.objects).save(build_invoice_catalogue([invoice]))
+    InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=profile.objects).save(
+        build_invoice_catalogue([invoice]), operation=pinned_operation_for_tests()
+    )
     row = _row_with_evidence(
         profile, evidence_id=invoice.invoice_id, key="catalogue", operation=pinned_operation_for_tests()
     )

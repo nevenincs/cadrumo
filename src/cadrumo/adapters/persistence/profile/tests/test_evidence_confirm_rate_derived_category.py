@@ -93,6 +93,7 @@ def _confirm(
     secure_objects: SecureObjectRepository,
     tmp_path: Path,
     authority: InvoiceAuthorityFixture,
+    operation: PinnedAuthorityOperation,
 ):
     """Confirm *fixture* with no operator overrides at all."""
     source = tmp_path / fixture.name
@@ -105,7 +106,7 @@ def _confirm(
         kind=InvoiceKind.RECEIVED,
         evidence_id=record.evidence_id,
         settings=isolated_settings,
-        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=authority),
+        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=authority, operation=operation),
     )
 
 
@@ -128,6 +129,7 @@ def test_a_plain_rated_document_grounds_through_the_decomposition_contract(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
     verdict = decompose_invoice(result.invoice, authority=_pinned_operation())
 
@@ -160,6 +162,7 @@ def test_a_two_rate_document_leaves_the_category_undeclared(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     assert result.invoice.iva_category is None
@@ -189,6 +192,7 @@ def test_a_recargo_document_leaves_the_category_undeclared(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     assert result.invoice.recargo_amount == Decimal("5.20")

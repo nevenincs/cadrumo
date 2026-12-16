@@ -99,8 +99,12 @@ class _Profile:
         assert stored is not None
         return stored
 
-    def invoice(self, invoice_id: str) -> Invoice:
-        stored = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=self.objects).load().get(invoice_id)
+    def invoice(self, invoice_id: str, *, operation: PinnedAuthorityOperation) -> Invoice:
+        stored = (
+            InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=self.objects)
+            .load(operation=operation)
+            .get(invoice_id)
+        )
         assert stored is not None
         return stored
 
@@ -111,7 +115,9 @@ class _Profile:
         transactions = every_transaction(
             TransactionCatalogueRepository(bucket_id=_BUCKET, objects=self.objects), operation=operation
         ).transactions
-        invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=self.objects).load().invoices
+        invoices = (
+            InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=self.objects).load(operation=operation).invoices
+        )
         return dict(transactions), dict(invoices), frozenset(self.events())
 
 
@@ -121,11 +127,13 @@ def profile(tmp_path: Path) -> Generator[_Profile]:
         yield _Profile(objects=runtime.repository)
 
 
-def _seed_invoice(profile: _Profile, number: str) -> Invoice:
+def _seed_invoice(profile: _Profile, number: str, *, operation: PinnedAuthorityOperation) -> Invoice:
     repository = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=profile.objects)
     with profile.ports() as ports:
         invoice = synthetic_invoice(number, operation=ports.operation)
-    repository.save(build_invoice_catalogue([*repository.load().invoices.values(), invoice]))
+    repository.save(
+        build_invoice_catalogue([*repository.load(operation=operation).invoices.values(), invoice]), operation=operation
+    )
     return invoice
 
 
@@ -149,7 +157,7 @@ def _movement(profile: _Profile, key: str, *, operation: PinnedAuthorityOperatio
 def _linked(
     profile: _Profile, key: str, *, number: str | None = None, operation: PinnedAuthorityOperation
 ) -> tuple[str, Invoice]:
-    invoice = _seed_invoice(profile, number or f"SYNTHETIC-{key.upper()}")
+    invoice = _seed_invoice(profile, number or f"SYNTHETIC-{key.upper()}", operation=operation)
     transaction_id = _movement(profile, key, operation=operation)
     with profile.ports() as ports:
         link_manual_transaction_invoice(
@@ -180,7 +188,9 @@ def _unlink(
             invoice_id=invoice_id,
             expected_modified_at=expected_modified_at or profile.row(transaction_id, operation=operation).modified_at,
             expected_invoice_linked_transaction_ids=(
-                profile.invoice(invoice_id).linked_transaction_ids if expected_links is None else expected_links
+                profile.invoice(invoice_id, operation=operation).linked_transaction_ids
+                if expected_links is None
+                else expected_links
             ),
             actor="synthetic-person",
             source_command="aeat app ledger unlink",
@@ -220,13 +230,15 @@ def _events_of_type(profile: _Profile, event_type: BucketEventType) -> list[Buck
 def test_unlink_clears_both_sides_and_records_the_removal_beside_the_link(profile: _Profile) -> None:
     transaction_id, invoice = _linked(profile, "both-sides", operation=pinned_operation_for_tests())
     assert profile.row(transaction_id, operation=pinned_operation_for_tests()).invoice_id == invoice.invoice_id
-    assert profile.invoice(invoice.invoice_id).linked_transaction_ids == (transaction_id,)
+    assert profile.invoice(invoice.invoice_id, operation=pinned_operation_for_tests()).linked_transaction_ids == (
+        transaction_id,
+    )
     (link_event,) = _events_of_type(profile, BucketEventType.LEDGER_TRANSACTION_INVOICE_LINKED)
 
     result = _unlink(profile, transaction_id, invoice.invoice_id, operation=pinned_operation_for_tests())
 
     assert profile.row(transaction_id, operation=pinned_operation_for_tests()).invoice_id is None
-    assert profile.invoice(invoice.invoice_id).linked_transaction_ids == ()
+    assert profile.invoice(invoice.invoice_id, operation=pinned_operation_for_tests()).linked_transaction_ids == ()
     assert result.transaction.invoice_id is None
     assert result.invoice.linked_transaction_ids == ()
     (unlink_event,) = _events_of_type(profile, BucketEventType.LEDGER_TRANSACTION_INVOICE_UNLINKED)
@@ -255,7 +267,9 @@ def test_unlink_keeps_the_invoices_other_links(profile: _Profile) -> None:
 
     result = _unlink(profile, first, invoice.invoice_id, operation=pinned_operation_for_tests())
 
-    assert profile.invoice(invoice.invoice_id).linked_transaction_ids == (second,)
+    assert profile.invoice(invoice.invoice_id, operation=pinned_operation_for_tests()).linked_transaction_ids == (
+        second,
+    )
     assert profile.row(second, operation=pinned_operation_for_tests()).invoice_id == invoice.invoice_id
     assert result.invoice.linked_transaction_ids == (second,)
 
@@ -274,7 +288,9 @@ def test_a_removed_link_can_be_linked_again(profile: _Profile) -> None:
         )
 
     assert profile.row(transaction_id, operation=pinned_operation_for_tests()).invoice_id == invoice.invoice_id
-    assert profile.invoice(invoice.invoice_id).linked_transaction_ids == (transaction_id,)
+    assert profile.invoice(invoice.invoice_id, operation=pinned_operation_for_tests()).linked_transaction_ids == (
+        transaction_id,
+    )
 
 
 def test_a_repeated_unlink_finds_no_link_and_changes_nothing(profile: _Profile) -> None:
@@ -290,7 +306,7 @@ def test_a_repeated_unlink_finds_no_link_and_changes_nothing(profile: _Profile) 
 
 def test_a_movement_linked_to_another_invoice_is_refused(profile: _Profile) -> None:
     transaction_id, _invoice = _linked(profile, "other-invoice", operation=pinned_operation_for_tests())
-    unrelated = _seed_invoice(profile, "SYNTHETIC-UNRELATED")
+    unrelated = _seed_invoice(profile, "SYNTHETIC-UNRELATED", operation=pinned_operation_for_tests())
 
     refusal = _refused(profile, transaction_id, unrelated.invoice_id, operation=pinned_operation_for_tests())
 
@@ -323,7 +339,7 @@ def test_a_movement_changed_since_it_was_opened_is_refused(profile: _Profile) ->
 
 def test_an_invoice_whose_links_changed_since_it_was_opened_is_refused(profile: _Profile) -> None:
     transaction_id, invoice = _linked(profile, "stale-invoice", operation=pinned_operation_for_tests())
-    seen = profile.invoice(invoice.invoice_id).linked_transaction_ids
+    seen = profile.invoice(invoice.invoice_id, operation=pinned_operation_for_tests()).linked_transaction_ids
     other = _movement(profile, "stale-invoice-other", operation=pinned_operation_for_tests())
     with profile.ports() as ports:
         link_manual_transaction_invoice(
@@ -360,14 +376,14 @@ def test_a_link_a_finalized_calculation_sealed_is_refused_naming_the_revision(pr
 def test_a_link_held_only_by_the_movement_is_removed(profile: _Profile) -> None:
     transaction_id, invoice = _linked(profile, "movement-side", operation=pinned_operation_for_tests())
     invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=profile.objects)
-    stored = invoices.load()
+    stored = invoices.load(operation=pinned_operation_for_tests())
     one_sided = stored.invoices[invoice.invoice_id].model_copy(update={"linked_transaction_ids": ()})
-    invoices.save(build_invoice_catalogue([one_sided]))
+    invoices.save(build_invoice_catalogue([one_sided]), operation=pinned_operation_for_tests())
 
     _unlink(profile, transaction_id, invoice.invoice_id, expected_links=(), operation=pinned_operation_for_tests())
 
     assert profile.row(transaction_id, operation=pinned_operation_for_tests()).invoice_id is None
-    assert profile.invoice(invoice.invoice_id).linked_transaction_ids == ()
+    assert profile.invoice(invoice.invoice_id, operation=pinned_operation_for_tests()).linked_transaction_ids == ()
 
 
 def _paid_transaction_ids(profile: _Profile, *, operation: PinnedAuthorityOperation) -> frozenset[str]:
@@ -375,7 +391,7 @@ def _paid_transaction_ids(profile: _Profile, *, operation: PinnedAuthorityOperat
     window = every_transaction(
         TransactionCatalogueRepository(bucket_id=_BUCKET, objects=profile.objects), operation=operation
     )
-    stored = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=profile.objects).load()
+    stored = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=profile.objects).load(operation=operation)
     invoices = with_movement_side_links(tuple(stored.invoices.values()), window=window)
     with profile.ports() as ports:
         return partition_invoice_payments(
@@ -451,7 +467,11 @@ async def _execute(
             return ports
 
         recorder = _Recorder(ports.operation)
-        stored_invoice = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=profile.objects).load().get(invoice_id)
+        stored_invoice = (
+            InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=profile.objects)
+            .load(operation=operation)
+            .get(invoice_id)
+        )
         outcome = await LedgerUnlinkExecutor(ports_factory).execute(
             OperationRequest[LedgerUnlinkRequest](
                 definition_id=LEDGER_UNLINK_OPERATION_DEFINITION_ID,

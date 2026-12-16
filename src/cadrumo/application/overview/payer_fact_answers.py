@@ -116,13 +116,16 @@ class RevisionedInvoiceCatalogue(Protocol):
         """Return the store's revision without decrypting any invoice."""
         ...
 
-    def load_revisioned(self) -> tuple[InvoiceCatalogue, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[InvoiceCatalogue, str]:
         """Return the catalogue and the revision it was read at."""
         ...
 
 
 def profile_answer_digest(record: UserProfileRecord) -> str:
-    """Return the digest naming the profile record answers were computed with; any change of it changes this."""
+    """Return the digest naming the profile record answers were computed with; any change of it changes this.
+
+    ``record`` is the :class:`~cadrumo.domain.user_profile.values.UserProfileRecord` the answers are computed with.
+    """
     return content_hash_hex(record.model_dump(mode="json"))
 
 
@@ -245,7 +248,11 @@ def compute_payer_fact_answers(
     record: UserProfileRecord,
     operation: PinnedAuthorityOperation,
 ) -> StoredPayerFactAnswers:
-    """Resolve every supported filing year's payer-fact answers from the catalogue read at ``invoice_revision``."""
+    """Resolve every supported filing year's payer-fact answers from the catalogue read at ``invoice_revision``.
+
+    ``record`` is the :class:`~cadrumo.domain.user_profile.values.UserProfileRecord` the answers are computed with, and
+    the catalogue is the :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue` read at ``invoice_revision``.
+    """
     profile = ModeloWorkProfile(record=record, profile_decode_context=operation.profile_decode_context())
     return StoredPayerFactAnswers(
         logical_generation=operation.generation.logical_generation,
@@ -271,7 +278,10 @@ def stale_reason(
     record: UserProfileRecord,
     invoice_revision: str,
 ) -> str | None:
-    """Say why ``stored`` cannot answer for the current state, or ``None`` when it can."""
+    """Say why ``stored`` cannot answer for the current state, or ``None`` when it can.
+
+    ``record`` is the current :class:`~cadrumo.domain.user_profile.values.UserProfileRecord`.
+    """
     if stored is None:
         return "none stored"
     if stored.invoice_revision != invoice_revision:
@@ -290,7 +300,10 @@ def current_payer_fact_answers(
     record: UserProfileRecord,
     invoice_revision: str,
 ) -> StoredPayerFactAnswers | None:
-    """Return the stored answers when they answer for exactly this state, else ``None``, logging why."""
+    """Return the stored answers when they answer for exactly this state, else ``None``, logging why.
+
+    ``record`` is the current :class:`~cadrumo.domain.user_profile.values.UserProfileRecord`.
+    """
     stored = store.read()
     reason = stale_reason(stored, operation=operation, record=record, invoice_revision=invoice_revision)
     if reason is None:
@@ -313,6 +326,8 @@ def refresh_payer_fact_answers(
     ``going_on`` says to stop. The answers carry the revision, profile and
     generation they were computed from, so answers stored after a later write
     simply read as not current.
+
+    ``load_record`` reads the current :class:`~cadrumo.domain.user_profile.values.UserProfileRecord`.
     """
     from .applicability_evidence import loaded_invoice_source_ports
 
@@ -324,7 +339,7 @@ def refresh_payer_fact_answers(
         return False
     if not going_on():
         return False
-    catalogue, revision = invoices.load_revisioned()
+    catalogue, revision = invoices.load_revisioned(operation=operation)
     if not going_on():
         return False
     answers = compute_payer_fact_answers(

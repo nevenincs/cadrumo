@@ -37,7 +37,7 @@ def test_reset_ledger_catalogue_clears_bucket_when_unblocked_and_emits_event(
     transaction_repository, event_repository = repositories(secure_objects)
     invoice_repository = InvoiceCatalogueRepository(objects=secure_objects)
     purchase_evidence = purchase_invoice()
-    invoice_repository.save(build_invoice_catalogue((purchase_evidence,)))
+    invoice_repository.save(build_invoice_catalogue((purchase_evidence,)), operation=operation)
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
         objects=secure_objects,
@@ -82,6 +82,7 @@ def test_reset_ledger_catalogue_clears_bucket_when_unblocked_and_emits_event(
         build_invoice_catalogue(
             (purchase_evidence.model_copy(update={"linked_transaction_ids": (first.ref.transaction_id,)}),),
         ),
+        operation=operation,
     )
 
     report = reset_ledger_catalogue(
@@ -101,7 +102,7 @@ def test_reset_ledger_catalogue_clears_bucket_when_unblocked_and_emits_event(
     assert report.removed_transaction_ids == tuple(sorted((first.ref.transaction_id, second.ref.transaction_id)))
     assert report.cascaded_purchase_invoice_evidence_ids == (purchase_evidence.invoice_id,)
     assert every_transaction(transaction_repository, operation=operation).transactions == {}
-    detached = invoice_repository.load().get(purchase_evidence.invoice_id)
+    detached = invoice_repository.load(operation=operation).get(purchase_evidence.invoice_id)
     assert detached is not None
     assert detached.linked_transaction_ids == ()
     # The two creates land at distinct instants (9:30/9:31) so they sort

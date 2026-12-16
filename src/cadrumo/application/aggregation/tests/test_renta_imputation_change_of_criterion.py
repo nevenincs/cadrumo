@@ -270,7 +270,7 @@ def _expense_by_year(
 ) -> dict[int, Decimal]:
     invoice = received(accrued, linked=(expense_row(paid, evidence_id=None).transaction_id,))
     repository = InMemoryInvoiceCatalogueRepository()
-    repository.save(build_invoice_catalogue((invoice,)))
+    repository.save(build_invoice_catalogue((invoice,)), operation=operation)
     row = expense_row(paid, evidence_id=invoice.invoice_id)
     profile = renta_imputation_criterion_profile(operation, facts)
     history = ActivityAssetHistory()
@@ -306,7 +306,7 @@ def test_an_unpaid_received_invoice_of_a_cash_year_withholds_the_first_accrual_y
 ) -> None:
     """It is computed there, but only a ledger row carries the category that picks its box, so the box waits."""
     repository = InMemoryInvoiceCatalogueRepository()
-    repository.save(build_invoice_catalogue((received(date(_Y, 11, 1), linked=()),)))
+    repository.save(build_invoice_catalogue((received(date(_Y, 11, 1), linked=()),)), operation=operation)
     profile = renta_imputation_criterion_profile(operation, _cash_then_accrual())
     resolution = resolve_m100(
         ActivityAssetHistory(), profile=profile, year=_Y1, invoices=repository, operation=operation

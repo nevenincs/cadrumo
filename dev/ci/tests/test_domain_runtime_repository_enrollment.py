@@ -14,7 +14,7 @@ from cadrumo.adapters.persistence.storage.bucket.directory_layout import bucket_
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.schema import InvoiceKind
@@ -65,6 +65,7 @@ def _invoice(bucket_id: str) -> Invoice:
         )
         return Invoice.model_validate(
             {
+                "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
                 "bucket_id": bucket_id,
                 "kind": InvoiceKind.RECEIVED,
                 "invoice_number": "RUNTIME-001",
@@ -102,15 +103,17 @@ def test_transaction_repository_default_uses_runtime_created_bucket_store(
     assert bucket_paths(tmp_path / "cadrumo-storage", bucket_id).database_file.is_file()
 
 
-def test_invoice_repository_default_uses_runtime_created_bucket_store(tmp_path: Path) -> None:
+def test_invoice_repository_default_uses_runtime_created_bucket_store(
+    tmp_path: Path, governed_fact_scope: PinnedAuthorityOperation
+) -> None:
     bucket_id = "73737373-7373-4373-8373-737373737312"
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=bucket_id):
         invoice = _invoice(bucket_id)
         original = build_invoice_catalogue((invoice,))
-        InvoiceCatalogueRepository(bucket_id=bucket_id).save(original)
+        InvoiceCatalogueRepository(bucket_id=bucket_id).save(original, operation=governed_fact_scope)
 
-        loaded = InvoiceCatalogueRepository(bucket_id=bucket_id).load()
+        loaded = InvoiceCatalogueRepository(bucket_id=bucket_id).load(operation=governed_fact_scope)
 
     assert loaded == original
     assert loaded.get(invoice.invoice_id) is not None

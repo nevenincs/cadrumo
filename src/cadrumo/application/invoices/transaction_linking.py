@@ -183,7 +183,7 @@ def link_invoice_transaction_repositories(
     # The link changes one invoice: it is read and written by its key, guarded
     # on that row, so a concurrent change to it refuses before either side is
     # replaced and no other invoice is read or contended with.
-    invoice_catalogue = invoices_repo.load_by_ids((invoice_id,))
+    invoice_catalogue = invoices_repo.load_by_ids((invoice_id,), operation=operation)
     invoice = invoice_catalogue.get(invoice_id)
     if invoice is None:
         raise InvoiceLinkError(
@@ -202,7 +202,7 @@ def link_invoice_transaction_repositories(
 
     def invoice_writes(result: InvoiceTransactionLinkResult) -> tuple[SecureObjectWrite, ...]:
         return invoices_repo.guarded_row_writes(
-            tuple(invoice_catalogue.invoices.values()), tuple(result.invoices.invoices.values())
+            tuple(invoice_catalogue.invoices.values()), tuple(result.invoices.invoices.values()), operation=operation
         )
 
     # The link changes one movement: it is read and written by its key,

@@ -138,7 +138,7 @@ def test_the_linked_invoice_states_the_iva_and_recargo_the_row_does_not_carry(
     invoice = _recargo_invoice(bare)
     linked = bare.model_copy(update={"invoice_id": invoice.invoice_id})
     repository = InMemoryInvoiceCatalogueRepository()
-    repository.save(build_invoice_catalogue((invoice,)))
+    repository.save(build_invoice_catalogue((invoice,)), operation=operation)
     profile = cash_criterion_profile(YEAR, extra_facts=_iva_block("RECARGO_EQUIVALENCIA"))
 
     quarterly = resolve_m130(

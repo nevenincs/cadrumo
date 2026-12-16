@@ -43,12 +43,14 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.confirmation_block_words import served_finding_words
 from cadrumo.application.ledger.establishment_ladder import EstablishmentRung
 from cadrumo.core.config import Settings
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.iva.schema import InvoiceKind, IvaTerritorialScope
 from .confirm_from_evidence_support import confirm_invoice_draft_from_evidence
 from .invoice_confirmation_test_support import (
@@ -144,6 +146,7 @@ def _confirmed(
     tmp_path: Path,
     name: str,
     authority: InvoiceAuthorityFixture,
+    operation: PinnedAuthorityOperation,
 ):
     evidence_id = _stored(xml, settings=settings, objects=objects, tmp_path=tmp_path, name=name)
     return confirm_invoice_draft_from_evidence(
@@ -153,7 +156,7 @@ def _confirmed(
         evidence_id=evidence_id,
         counterparty_name=_SELLER_NAME,
         settings=settings,
-        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=authority),
+        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=authority, operation=operation),
     )
 
 
@@ -177,6 +180,7 @@ def test_a_confirmed_canarian_counterparty_resolves_its_territory_through_the_ve
         tmp_path=tmp_path,
         name="facturae_canarias.xml",
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     establishment = confirmation.establishment
@@ -205,6 +209,7 @@ def test_the_resolved_scope_reaches_the_criteria_as_a_declared_fact(
         tmp_path=tmp_path,
         name="facturae_declared.xml",
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     establishment = confirmation.establishment
@@ -239,6 +244,7 @@ def test_a_document_whose_paper_settles_nothing_reaches_the_review_gate(
         tmp_path=tmp_path,
         name="facturae_exhausted.xml",
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     establishment = confirmation.establishment

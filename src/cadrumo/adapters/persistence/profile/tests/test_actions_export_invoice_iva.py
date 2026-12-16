@@ -29,6 +29,7 @@ from cadrumo.domain.iva.schema import InvoiceKind, IvaCategory
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.authored_editions import latest_period_end
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import BUCKET_ID, repositories
@@ -82,7 +83,7 @@ def _invoice(
     )
 
 
-def _rows(secure_objects: SecureObjectRepository) -> dict[str, dict[str, str]]:
+def _rows(secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation) -> dict[str, dict[str, str]]:
     """Store five movements and three invoices, export them as CSV, and key the rows by description.
 
     - ``cobro E-1`` alone pays E-1, one 1,000.00 line at 21 % (cuota 210.00),
@@ -188,7 +189,9 @@ def _rows(secure_objects: SecureObjectRepository) -> dict[str, dict[str, str]]:
                 linked=(e2_e3,),
             ),
         )
-        ports.invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices}))
+        ports.invoice_repository.save(
+            InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices}), operation=operation
+        )
         with validating_governed_facts(ports.operation):
             result = export_ledger_transactions(
                 LedgerExportCommand(
@@ -200,7 +203,7 @@ def _rows(secure_objects: SecureObjectRepository) -> dict[str, dict[str, str]]:
                 transaction_repository=transaction_repository,
                 ledger_state=transaction_repository,
                 bucket_event_repository=event_repository,
-                invoices=ports.invoice_repository.load().invoices,
+                invoices=ports.invoice_repository.load(operation=ports.operation).invoices,
                 operation=ports.operation,
             )
     rows = csv.DictReader(StringIO(result.payload.decode("utf-8-sig")), delimiter=";")
@@ -220,7 +223,7 @@ def _iva(row: dict[str, str]) -> tuple[str, str, str, str, str]:
 def test_a_movement_paying_one_invoice_alone_states_that_invoices_iva(
     secure_objects: SecureObjectRepository,
 ) -> None:
-    rows = _rows(secure_objects)
+    rows = _rows(secure_objects, operation=pinned_operation_for_tests())
 
     assert _iva(rows["cobro E-1"]) == ("Tipo general", "1.000,00", f"21{_NBSP}%", "210,00", "ES")
 
@@ -228,7 +231,7 @@ def test_a_movement_paying_one_invoice_alone_states_that_invoices_iva(
 def test_a_movement_paying_several_invoices_at_one_rate_states_their_sum(
     secure_objects: SecureObjectRepository,
 ) -> None:
-    rows = _rows(secure_objects)
+    rows = _rows(secure_objects, operation=pinned_operation_for_tests())
 
     assert _iva(rows["cobro E-2 y E-3"]) == ("Tipo general", "500,00", f"21{_NBSP}%", "105,00", "ES")
 
@@ -236,7 +239,7 @@ def test_a_movement_paying_several_invoices_at_one_rate_states_their_sum(
 def test_an_invoice_paid_in_instalments_states_no_base_or_cuota_on_either_payment(
     secure_objects: SecureObjectRepository,
 ) -> None:
-    rows = _rows(secure_objects)
+    rows = _rows(secure_objects, operation=pinned_operation_for_tests())
 
     # Writing R-1's 250.00 on both payments would sum to 500.00 in the column.
     for description in ("pago R-1 primera", "pago R-1 segunda"):
@@ -246,13 +249,13 @@ def test_an_invoice_paid_in_instalments_states_no_base_or_cuota_on_either_paymen
 def test_an_invoice_at_two_rates_states_no_single_rate_base_or_cuota(
     secure_objects: SecureObjectRepository,
 ) -> None:
-    rows = _rows(secure_objects)
+    rows = _rows(secure_objects, operation=pinned_operation_for_tests())
 
     # R-2 declares no IVA category, so that cell is blank as well.
     assert _iva(rows["pago R-2"]) == ("", "", "", "", "ES")
 
 
 def test_a_movement_paying_no_invoice_keeps_its_own_iva(secure_objects: SecureObjectRepository) -> None:
-    rows = _rows(secure_objects)
+    rows = _rows(secure_objects, operation=pinned_operation_for_tests())
 
     assert _iva(rows["ticket"]) == ("Tipo general", "10,00", f"21{_NBSP}%", "2,10", "")

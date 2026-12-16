@@ -158,7 +158,7 @@ def test_undeclared_registry_tokens_are_validation_refusals(overrides: dict[str,
     monkeypatch.setattr(add_operation, "require_active_bucket_id", lambda: str(_PROFILE))
     ports = in_memory_catalogue_creation_ports()
 
-    def factory(*, bucket_id: str) -> CatalogueCreationPorts:
+    def factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> CatalogueCreationPorts:
         assert bucket_id == str(_PROFILE)
         return ports
 
@@ -201,7 +201,7 @@ def test_an_invoice_older_than_the_filing_years_is_kept_as_a_dated_record(monkey
             subject_ref=profile_operation_subject(str(_PROFILE)),
             payload=_request(taxable_base=None, iva_rate=None, lines=(line,), issued_at=floor - timedelta(days=1)),
         )
-        result = asyncio.run(InvoiceAddExecutor(lambda *, bucket_id: ports).execute(request, context))
+        result = asyncio.run(InvoiceAddExecutor(lambda *, bucket_id, operation: ports).execute(request, context))
 
     assert not isinstance(result, OperationRefusalEvidence)
     assert [invoice.issued_at for invoice in ports.invoice_repository.load().values()] == [floor - timedelta(days=1)]
@@ -227,7 +227,7 @@ def test_an_invoice_older_than_the_filing_years_reads_its_published_rate_and_is_
             subject_ref=profile_operation_subject(str(_PROFILE)),
             payload=_request(taxable_base=None, iva_rate=None, lines=(line,), issued_at=date(2020, 12, 31)),
         )
-        result = asyncio.run(InvoiceAddExecutor(lambda *, bucket_id: ports).execute(request, context))
+        result = asyncio.run(InvoiceAddExecutor(lambda *, bucket_id, operation: ports).execute(request, context))
 
     assert not isinstance(result, OperationRefusalEvidence)
     assert len(ports.invoice_repository.load()) == 1
@@ -254,7 +254,7 @@ def test_executor_refuses_foreign_active_profile_before_phase_or_factory(monkeyp
     monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(uuid4()))
     factory_calls: list[str] = []
 
-    def unused_factory(*, bucket_id: str) -> CatalogueCreationPorts:
+    def unused_factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> CatalogueCreationPorts:
         factory_calls.append(bucket_id)
         pytest.fail("foreign active profile reached invoice creation ports")
 
@@ -270,7 +270,7 @@ def test_executor_refuses_foreign_active_profile_before_phase_or_factory(monkeyp
 def test_registration_requires_profile_scoped_commit_and_secure_request_storage(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    def unused_factory(*, bucket_id: str) -> CatalogueCreationPorts:
+    def unused_factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> CatalogueCreationPorts:
         raise AssertionError(f"registration composed profile ports for {bucket_id}")
 
     definition = build_invoice_add_definition(unused_factory)
@@ -450,7 +450,7 @@ def test_executor_uses_canonical_builder_and_writer_with_commit_fenced_publicati
     ports = replace(ports, audit_commit=_ObservedCommit())
     factory_calls: list[str] = []
 
-    def factory(*, bucket_id: str) -> CatalogueCreationPorts:
+    def factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> CatalogueCreationPorts:
         factory_calls.append(bucket_id)
         return ports
 
@@ -489,7 +489,7 @@ def test_duplicate_is_a_typed_refusal_with_secure_detail_and_no_second_write(mon
     monkeypatch.setattr(add_operation, "require_active_bucket_id", lambda: str(_PROFILE))
     ports = in_memory_catalogue_creation_ports()
 
-    def factory(*, bucket_id: str) -> CatalogueCreationPorts:
+    def factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> CatalogueCreationPorts:
         assert bucket_id == str(_PROFILE)
         return ports
 
@@ -550,7 +550,7 @@ def test_invalid_invoice_is_a_typed_refusal_with_no_effect_or_write(monkeypatch)
     monkeypatch.setattr(add_operation, "require_active_bucket_id", lambda: str(_PROFILE))
     ports = in_memory_catalogue_creation_ports()
 
-    def factory(*, bucket_id: str) -> CatalogueCreationPorts:
+    def factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> CatalogueCreationPorts:
         assert bucket_id == str(_PROFILE)
         return ports
 
@@ -652,7 +652,7 @@ def _execute_add(
     monkeypatch.setattr(add_operation, "require_active_bucket_id", lambda: str(_PROFILE))
     ports = in_memory_catalogue_creation_ports()
 
-    def factory(*, bucket_id: str) -> CatalogueCreationPorts:
+    def factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> CatalogueCreationPorts:
         assert bucket_id == str(_PROFILE)
         return ports
 
@@ -747,7 +747,7 @@ def test_executor_rechecks_poisoned_lease_before_creating_ports(
     )
     factory_calls: list[str] = []
 
-    def unused_factory(*, bucket_id: str) -> CatalogueCreationPorts:
+    def unused_factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> CatalogueCreationPorts:
         factory_calls.append(bucket_id)
         pytest.fail("invalid lease reached creation-port composition")
 

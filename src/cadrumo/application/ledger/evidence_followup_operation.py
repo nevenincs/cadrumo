@@ -606,7 +606,7 @@ def _read_review_view(
     )
     if result.evidence_reference != payload.evidence_reference:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    known = known_party_names(ports.invoice_catalogue_factory(bucket_id), draft)
+    known = known_party_names(ports.invoice_catalogue_factory(bucket_id, operation=operation), draft)
     return result if known is None else result.model_copy(update={"known_party_names": known})
 
 

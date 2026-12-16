@@ -151,7 +151,11 @@ def readiness_inputs(
     record: UserProfileRecord | None,
     language: str,
 ) -> str:
-    """Return the digest naming everything but the ledger a readiness outcome is computed from."""
+    """Return the digest naming everything but the ledger a readiness outcome is computed from.
+
+    ``record`` is the :class:`~cadrumo.domain.user_profile.values.UserProfileRecord` the check read, or ``None`` when
+    the profile has none.
+    """
     return content_hash_hex(
         json.dumps(
             {

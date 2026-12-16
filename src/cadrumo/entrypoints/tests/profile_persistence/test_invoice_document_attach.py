@@ -72,7 +72,7 @@ def objects(tmp_path: Path) -> Generator[SecureObjectRepository]:
 
 
 def _seed_invoice(objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation) -> str:
-    catalogue_ports = build_catalogue_creation_ports(bucket_id=_BUCKET)
+    catalogue_ports = build_catalogue_creation_ports(bucket_id=_BUCKET, operation=operation)
     invoice = build_catalogue_invoice(
         bucket_id=_BUCKET,
         kind=InvoiceKind.RECEIVED,
@@ -106,7 +106,7 @@ def _attach(
         evidence=build_ledger_evidence_ports(bucket_id=_BUCKET),
         invoice_reader=InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects),
         attachment_store=AttachmentStore(objects=objects),
-        associate=build_catalogue_document_association(bucket_id=_BUCKET),
+        associate=build_catalogue_document_association(bucket_id=_BUCKET, operation=operation),
     )
     request = OperationRequest[InvoiceDocumentAttachRequest](
         definition_id=INVOICE_DOCUMENT_ATTACH_OPERATION_DEFINITION_ID,
@@ -233,7 +233,7 @@ def test_attach_refuses_an_invoice_rekeyed_before_commit(
 
     assert refusal.value.reason is InvoiceLookupRefusalReason.NOT_FOUND
     assert refusal.value.invoice_id == invoice_id
-    catalogue = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load()
+    catalogue = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load(operation=operation)
     assert invoice_id not in catalogue
     assert cancellation.corrected_invoice_id in catalogue
     assert tuple(store.iter_manifests()) == before_manifests
@@ -255,7 +255,7 @@ def test_figure_correction_keeps_both_document_anchors(
 
     corrected = _correct_figures(invoice_id, operation=operation)
 
-    catalogue = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load()
+    catalogue = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load(operation=operation)
     assert tuple(catalogue.invoices) == (corrected,)
     assert store.load_manifest(result.attachment_id) == original.model_copy(
         update={"linked_invoice_ids": (invoice_id, corrected)}
@@ -308,7 +308,7 @@ def test_stale_association_batch_cannot_attach_to_the_replaced_invoice(
         )
 
     assert refusal.value.reason is InvoiceLookupRefusalReason.NOT_FOUND
-    assert invoice_id not in InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load()
+    assert invoice_id not in InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load(operation=operation)
     assert AttachmentStore(objects=objects).load_manifest(evidence.attachment_id).linked_invoice_ids == ()
     assert events.effects == [OperationEffect.UNKNOWN, OperationEffect.NONE]
     assert operands.stored == []
@@ -348,7 +348,7 @@ def test_production_confirmation_and_correction_preserve_only_authorized_anchors
     old_id = _seed_invoice(objects, operation=operation)
     evidence = _kept_evidence(tmp_path)
     invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
-    candidate = invoices.load().invoices[old_id]
+    candidate = invoices.load(operation=operation).invoices[old_id]
     ports = build_invoice_evidence_operation_ports(bucket_id=_BUCKET, operation=operation)
     preparation = InvoiceConfirmationPreparation(
         settings=ports.settings,
@@ -384,7 +384,7 @@ def test_production_confirmation_and_correction_preserve_only_authorized_anchors
         with pytest.raises(InvoiceLookupRefusedError) as refusal:
             confirm()
         assert refusal.value.invoice_id == old_id
-        (corrected,) = invoices.load().invoices
+        (corrected,) = invoices.load(operation=operation).invoices
     store = AttachmentStore(objects=objects, bucket_id=_BUCKET)
     assert corrected != old_id
     assert store.read_bytes(evidence.attachment_id) == _PDF

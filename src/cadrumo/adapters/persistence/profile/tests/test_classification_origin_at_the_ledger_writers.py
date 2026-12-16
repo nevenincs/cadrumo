@@ -365,7 +365,7 @@ def test_a_link_replaces_the_invoice_a_row_already_links_under_either_label(
         synthetic_invoice("SYNTHETIC-1", operation=ledger.ports.operation),
         synthetic_invoice("SYNTHETIC-2", operation=ledger.ports.operation),
     )
-    ledger.invoices.save(build_invoice_catalogue([first, second]))
+    ledger.invoices.save(build_invoice_catalogue([first, second]), operation=pinned_operation_for_tests())
     row = add_row(ledger, description="unprocessed row to link", operation=pinned_operation_for_tests())
 
     def link(invoice: Invoice, *, linked_by: str, operation: PinnedAuthorityOperation) -> None:
@@ -384,7 +384,12 @@ def test_a_link_replaces_the_invoice_a_row_already_links_under_either_label(
     link(second, linked_by=actor, operation=pinned_operation_for_tests())
 
     assert ledger.row(row, operation=pinned_operation_for_tests()).invoice_id == second.invoice_id
-    assert row in ledger.invoices.load().invoices[second.invoice_id].linked_transaction_ids
+    assert (
+        row
+        in ledger.invoices.load(operation=pinned_operation_for_tests())
+        .invoices[second.invoice_id]
+        .linked_transaction_ids
+    )
 
 
 def test_a_derivation_on_a_persons_classification_keeps_the_person_as_its_decider_and_marks_the_figures(

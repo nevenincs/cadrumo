@@ -344,7 +344,7 @@ def build_modelo_calculation_report_for_revision(
         report_language=report_language,
         exported_at=exported_at,
         sources=calculation_report_sources(
-            revision, invoices=export_ports.invoices.load().invoices, language=report_language
+            revision, invoices=export_ports.invoices.load(operation=operation).invoices, language=report_language
         ),
         credit_resolutions=applied_report_resolutions(revision, work_unit, export_ports=export_ports),
     )

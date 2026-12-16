@@ -27,6 +27,7 @@ from contextlib import AbstractContextManager
 from contextvars import copy_context
 from dataclasses import dataclass, replace
 from datetime import date
+from functools import partial
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final, NamedTuple, Protocol
 from zoneinfo import ZoneInfo
@@ -232,7 +233,7 @@ class _LedgerCataloguesOnDemand:
         if self._invoices is None:
             self._invoices = _timed(
                 "ledger_invoices",
-                self._ports.invoice_repository.load,
+                partial(self._ports.invoice_repository.load, operation=self._ports.operation),
                 count=lambda catalogue: len(catalogue.invoices),
             )
         return self._invoices
@@ -244,7 +245,7 @@ class _HeldInvoiceSource:
 
     catalogues: _LedgerCataloguesOnDemand
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return self.catalogues.invoices()
 
 
@@ -1380,7 +1381,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
             return None
         return _timed(
             f"{phase_prefix}ledger_invoices",
-            ports.invoice_repository.load,
+            partial(ports.invoice_repository.load, operation=self.operation),
             count=lambda catalogue: len(catalogue.invoices),
         )
 

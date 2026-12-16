@@ -32,7 +32,7 @@ from pydantic import ValidationError
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
-from ....domain.invoices.enums import IvaRate
+from ....domain.invoices.enums import InvoiceClass, IvaRate
 from ....domain.invoices.models import Invoice
 from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ..modelo_bindings_invoice_iva import invoice_line_iva_observation
@@ -72,6 +72,7 @@ def _invoice(
     """
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": "29292929-2929-4929-8929-292929292929",
             "kind": InvoiceKind.ISSUED.value,
             "invoice_number": "F-2024-0044",
@@ -236,6 +237,7 @@ def test_an_ordinary_rated_line_still_routes_through_the_standard_path() -> None
     """
     rated = Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": "29292929-2929-4929-8929-292929292929",
             "kind": InvoiceKind.ISSUED.value,
             "invoice_number": "F-2024-0045",

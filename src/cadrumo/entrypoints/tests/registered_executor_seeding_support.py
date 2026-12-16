@@ -621,7 +621,7 @@ def registered_executor_seeding_prorrata_case(
     )
 
 
-def seed_conformance_invoice(profile_id: UUID) -> Invoice:
+def seed_conformance_invoice(profile_id: UUID, *, operation: PinnedAuthorityOperation) -> Invoice:
     """Persist one domain-valid invoice for registered catalogue read scenarios."""
     invoice = Invoice.model_validate(
         {
@@ -651,5 +651,7 @@ def seed_conformance_invoice(profile_id: UUID) -> Invoice:
             ),
         }
     )
-    InvoiceCatalogueRepository(bucket_id=str(profile_id)).save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
+    InvoiceCatalogueRepository(bucket_id=str(profile_id)).save(
+        InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=operation
+    )
     return invoice

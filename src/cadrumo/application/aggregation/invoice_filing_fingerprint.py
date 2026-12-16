@@ -563,7 +563,7 @@ def _current_rows(
 ) -> dict[str, str]:
     selection = _read_selection(revision, work_unit=work_unit, authority=authority)
     invoices = _invoices_in_scope(
-        ports.invoice_reader.load(),
+        ports.invoice_reader.load(operation=authority),
         selection=selection,
         work_unit=work_unit,
         linked_invoice_ids=_linked_invoice_ids(ports, contributors, operation=authority)

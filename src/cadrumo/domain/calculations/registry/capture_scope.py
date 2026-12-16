@@ -38,7 +38,10 @@ _BORRADOR_MODELO: Final = "100"
 
 
 def declares_filed_declarations_read_surface(revisions: Iterable[ModeloRevision]) -> bool:
-    """Whether a covering registry revision authorizes the declarations-register read."""
+    """Whether a covering registry revision authorizes the declarations-register read.
+
+    ``revisions`` are the covering :class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision` entries.
+    """
     return any(
         ref.surface == _FILED_DECLARATIONS_READ_SURFACE and ref.id.endswith("filed-declarations-read")
         for revision in revisions
@@ -78,6 +81,8 @@ def borrador_pdf_extraction_profile(snapshot: RegistrySnapshot) -> ExtractionPro
     ``None`` when the revision declares none, or more than one, so no draft
     can be read for it: an import refuses, and a comparison has nothing to
     compare.
+
+    ``snapshot`` is the :class:`~cadrumo.domain.calculations.registry.schema.RegistrySnapshot` of the revision read.
     """
     profiles = tuple(
         profile

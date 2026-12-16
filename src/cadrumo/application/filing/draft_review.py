@@ -231,7 +231,7 @@ def compute_current_approval_basis(
     catalogue = ports.transaction_repository.partition_by_date_range(
         filing_year.start_date, filing_year.end_date, operation=operation
     ).in_window
-    invoices = ports.invoice_repository.load()
+    invoices = ports.invoice_repository.load(operation=operation)
     prior_observations_fingerprint = (
         prior_filing_observations_fingerprint
         if prior_filing_observations_fingerprint is not None

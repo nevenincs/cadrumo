@@ -125,8 +125,12 @@ def _confirm(
     )
 
 
-def _stored_retention(runtime: OperationRuntime) -> tuple[Decimal | None, Decimal | None, Decimal]:
-    invoices = list(InvoiceCatalogueRepository(bucket_id=str(runtime.profile_id)).load().invoices.values())
+def _stored_retention(
+    runtime: OperationRuntime, *, operation: PinnedAuthorityOperation
+) -> tuple[Decimal | None, Decimal | None, Decimal]:
+    invoices = list(
+        InvoiceCatalogueRepository(bucket_id=str(runtime.profile_id)).load(operation=operation).invoices.values()
+    )
     assert len(invoices) == 1
     invoice = invoices[0]
     return (
@@ -163,7 +167,7 @@ def test_a_reading_left_alone_reaches_the_invoice(
     settled = _confirm(runtime, operation)
 
     assert settled.condition is OperationTerminalCondition.SUCCEEDED
-    assert _stored_retention(runtime) == (Decimal("0.15"), Decimal("150.00"), Decimal("1105.00"))
+    assert _stored_retention(runtime, operation=operation) == (Decimal("0.15"), Decimal("150.00"), Decimal("1105.00"))
 
 
 def test_a_person_overrides_the_reading(runtime: OperationRuntime, operation: PinnedAuthorityOperation) -> None:
@@ -171,7 +175,7 @@ def test_a_person_overrides_the_reading(runtime: OperationRuntime, operation: Pi
     settled = _confirm(runtime, operation, retention_points="7", retention_amount="70.00")
 
     assert settled.condition is OperationTerminalCondition.SUCCEEDED
-    assert _stored_retention(runtime) == (Decimal("0.07"), Decimal("70.00"), Decimal("1185.00"))
+    assert _stored_retention(runtime, operation=operation) == (Decimal("0.07"), Decimal("70.00"), Decimal("1185.00"))
 
 
 def test_a_document_with_no_retention_keeps_none_rather_than_zero(
@@ -186,7 +190,7 @@ def test_a_document_with_no_retention_keeps_none_rather_than_zero(
     settled = _confirm(runtime, operation, source=source, expected_reading=None)
 
     assert settled.condition is OperationTerminalCondition.SUCCEEDED
-    assert _stored_retention(runtime) == (None, None, Decimal("1255.00"))
+    assert _stored_retention(runtime, operation=operation) == (None, None, Decimal("1255.00"))
 
 
 def test_a_disagreeing_reading_blocks_until_answered_and_then_keeps_only_the_amount(
@@ -201,11 +205,11 @@ def test_a_disagreeing_reading_blocks_until_answered_and_then_keeps_only_the_amo
 
     blocked = _confirm(runtime, operation, source=source, expected_reading=Decimal("140.00"))
     assert blocked.condition is OperationTerminalCondition.REFUSED
-    assert not InvoiceCatalogueRepository(bucket_id=str(runtime.profile_id)).load().invoices
+    assert not InvoiceCatalogueRepository(bucket_id=str(runtime.profile_id)).load(operation=operation).invoices
 
     answered = _confirm(runtime, operation, source=source, expected_reading=Decimal("140.00"), answer_findings=True)
     assert answered.condition is OperationTerminalCondition.SUCCEEDED
-    assert _stored_retention(runtime) == (None, Decimal("140.00"), Decimal("1115.00"))
+    assert _stored_retention(runtime, operation=operation) == (None, Decimal("140.00"), Decimal("1115.00"))
 
 
 def test_reconfirming_an_invoice_that_predates_the_reading_changes_nothing_and_says_so(
@@ -214,15 +218,15 @@ def test_reconfirming_an_invoice_that_predates_the_reading_changes_nothing_and_s
     repository = InvoiceCatalogueRepository(bucket_id=str(runtime.profile_id))
     assert _confirm(runtime, operation).condition is OperationTerminalCondition.SUCCEEDED
     # An invoice as a confirmation used to leave it: no retention, whatever the page said.
-    catalogue = repository.load()
+    catalogue = repository.load(operation=operation)
     invoice = next(iter(catalogue.invoices.values()))
     older = invoice.model_copy(update={"retention_rate": None, "retention_amount": None})
-    repository.save(catalogue.model_copy(update={"invoices": {invoice.invoice_id: older}}))
+    repository.save(catalogue.model_copy(update={"invoices": {invoice.invoice_id: older}}), operation=operation)
 
     settled = _confirm(runtime, operation)
 
     assert settled.condition is OperationTerminalCondition.SUCCEEDED
-    assert _stored_retention(runtime) == (None, None, Decimal("1255.00"))
+    assert _stored_retention(runtime, operation=operation) == (None, None, Decimal("1255.00"))
     assert isinstance(settled.published, LedgerEvidenceConfirmProjection)
     report = settled.published.confirmation.retention_discrepancy
     assert report is not None
@@ -238,7 +242,7 @@ def test_reconfirming_with_a_stated_retention_still_refuses(
     settled = _confirm(runtime, operation, retention_points="7", retention_amount="70.00")
 
     assert settled.condition is OperationTerminalCondition.FAILED
-    assert _stored_retention(runtime) == (Decimal("0.15"), Decimal("150.00"), Decimal("1105.00"))
+    assert _stored_retention(runtime, operation=operation) == (Decimal("0.15"), Decimal("150.00"), Decimal("1105.00"))
 
 
 def test_reconfirming_unchanged_is_a_no_op_with_nothing_to_report(
@@ -251,7 +255,7 @@ def test_reconfirming_unchanged_is_a_no_op_with_nothing_to_report(
     assert settled.condition is OperationTerminalCondition.SUCCEEDED
     assert isinstance(settled.published, LedgerEvidenceConfirmProjection)
     assert settled.published.confirmation.retention_discrepancy is None
-    assert _stored_retention(runtime) == (Decimal("0.15"), Decimal("150.00"), Decimal("1105.00"))
+    assert _stored_retention(runtime, operation=operation) == (Decimal("0.15"), Decimal("150.00"), Decimal("1105.00"))
 
 
 @pytest.mark.parametrize(
@@ -273,7 +277,7 @@ def test_a_stated_retention_is_kept_on_either_scale(
 
     assert settled.condition is OperationTerminalCondition.SUCCEEDED
     amount = Decimal(statement["retention_amount"])
-    assert _stored_retention(runtime) == (rate, amount, Decimal("1255.00") - amount)
+    assert _stored_retention(runtime, operation=operation) == (rate, amount, Decimal("1255.00") - amount)
 
 
 @pytest.mark.parametrize(
@@ -302,7 +306,7 @@ def test_a_retention_that_disagrees_is_refused(
     assert isinstance(settled.published, OperationErrorDetailV1)
     assert settled.published.error_code == "REFUSED_INVOICE_RETENTION_FIGURES"
     assert "value_error" not in settled.published.model_dump_json()
-    assert not InvoiceCatalogueRepository(bucket_id=str(runtime.profile_id)).load().invoices
+    assert not InvoiceCatalogueRepository(bucket_id=str(runtime.profile_id)).load(operation=operation).invoices
 
 
 def test_a_retention_cannot_be_stated_on_both_scales() -> None:

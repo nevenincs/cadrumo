@@ -150,7 +150,7 @@ def test_link_and_attach_batches_write_each_row_through_the_single_actions(
 ) -> None:
     seen = _import_rows(secure_objects, tmp_path, 2, operation=operation)
     invoice = purchase_invoice()
-    InvoiceCatalogueRepository(objects=secure_objects).save(build_invoice_catalogue((invoice,)))
+    InvoiceCatalogueRepository(objects=secure_objects).save(build_invoice_catalogue((invoice,)), operation=operation)
     link = LedgerLinkBatchRequest.model_validate(
         {
             "profile_id": _PROFILE,
@@ -219,7 +219,7 @@ def test_one_thousand_row_batches_are_timed_per_form(
 ) -> None:
     seen = _import_rows(secure_objects, tmp_path, 1000, operation=operation)
     invoices = tuple(_invoice_numbered(index) for index in range(len(seen)))
-    InvoiceCatalogueRepository(objects=secure_objects).save(build_invoice_catalogue(invoices))
+    InvoiceCatalogueRepository(objects=secure_objects).save(build_invoice_catalogue(invoices), operation=operation)
     timings: dict[str, float] = {}
     with _ports(secure_objects) as ports:
         started = time.perf_counter()

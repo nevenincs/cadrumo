@@ -123,7 +123,7 @@ def read_ledger_check(
     :class:`~cadrumo.domain.user_profile.values.UserProfileRecord`.
     """
     repository = ports.transaction_reader
-    invoice_catalogue = ports.invoice_reader.load()
+    invoice_catalogue = ports.invoice_reader.load(operation=operation)
     invoices = tuple(invoice_catalogue.values())
     linked = read_movements_linked_to(repository, invoices, operation=operation)
     unregistered_on = one_stop_shop_unregistered_on(profile_record)
@@ -139,7 +139,11 @@ def read_ledger_check(
     issues: list[LedgerPreflightIssue] = []
     # The links the invoices state are checked whatever periods are read, so a ledger with no
     # period to read still reports an invoice naming a movement that is not stored.
-    links = dict.fromkeys(verify_invoice_repository_links(ports=ports, transactions=linked, invoices=invoice_catalogue))
+    links = dict.fromkeys(
+        verify_invoice_repository_links(
+            ports=ports, transactions=linked, invoices=invoice_catalogue, operation=operation
+        )
+    )
     for _label, checked_period in checked_periods:
         # The rows live only inside this call, so one year is released before the next is read.
         report, period_links = _check_period(
@@ -211,7 +215,9 @@ def _check_period(
     held = TransactionCatalogue.from_transactions(
         {**linked.transactions, **rows.transactions}.values(), authority=operation
     )
-    return report, verify_invoice_repository_links(ports=ports, transactions=held, invoices=invoice_catalogue)
+    return report, verify_invoice_repository_links(
+        ports=ports, transactions=held, invoices=invoice_catalogue, operation=operation
+    )
 
 
 __all__ = ["LedgerCheckV1", "ledger_check_years", "read_ledger_check"]

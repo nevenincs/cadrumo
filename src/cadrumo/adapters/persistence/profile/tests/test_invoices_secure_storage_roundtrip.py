@@ -16,6 +16,7 @@ from pydantic import ValidationError
 
 from .....core.storage_taxonomy import StorageCategory
 from .....core.storage_taxonomy_locations import storage_path
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.invoices.business_premises import BusinessPremisesLease, SituacionInmueble
 from .....domain.invoices.catalogue import InvoiceCatalogue
@@ -77,7 +78,7 @@ def _populated_invoice(
 
 def test_invoice_catalogue_reopens_bulk_source_provenance_from_encrypted_storage(
     tmp_path: Path,
-    operation: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Encrypted catalogue reopening preserves canonical source identity."""
     with isolated_runtime_profile(tmp_path=tmp_path):
@@ -95,9 +96,9 @@ def test_invoice_catalogue_reopens_bulk_source_provenance_from_encrypted_storage
         )
         original = InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
         repo = InvoiceCatalogueRepository()
-        repo.save(original)
+        repo.save(original, operation=operation)
 
-        loaded = repo.load().invoices[invoice.invoice_id]
+        loaded = repo.load(operation=operation).invoices[invoice.invoice_id]
 
         assert loaded.provenance == invoice.provenance
         assert loaded.provenance is not None
@@ -108,7 +109,7 @@ def test_invoice_catalogue_reopens_bulk_source_provenance_from_encrypted_storage
 
 def test_invoice_catalogue_survives_encrypted_storage_roundtrip(
     tmp_path: Path,
-    operation: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """A populated InvoiceCatalogue saved through the repository loads back equal."""
 
@@ -131,8 +132,8 @@ def test_invoice_catalogue_survives_encrypted_storage_roundtrip(
         )
 
         repo = InvoiceCatalogueRepository()
-        repo.save(original)
-        loaded = repo.load()
+        repo.save(original, operation=operation)
+        loaded = repo.load(operation=operation)
 
         assert loaded == original
         assert set(loaded.invoices) == {invoice_a.invoice_id, invoice_b.invoice_id}
@@ -154,7 +155,7 @@ def test_invoice_catalogue_survives_encrypted_storage_roundtrip(
 
 def test_previous_encrypted_invoice_shape_loads_without_a_lease_family(
     tmp_path: Path,
-    operation: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """An old encrypted invoice defaults only the newly optional nested family."""
     from sqlalchemy import select
@@ -170,7 +171,7 @@ def test_previous_encrypted_invoice_shape_loads_without_a_lease_family(
             ),
         )
         repo = InvoiceCatalogueRepository()
-        repo.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
+        repo.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=operation)
         statement = select(secure_objects_table).where(
             secure_objects_table.c.namespace == INVOICE_CATALOGUE_NAMESPACE.namespace,
         )
@@ -185,7 +186,7 @@ def test_previous_encrypted_invoice_shape_loads_without_a_lease_family(
             mutate=remove_new_optional_field,
         )
 
-        loaded = repo.load().invoices[invoice.invoice_id]
+        loaded = repo.load(operation=operation).invoices[invoice.invoice_id]
 
         assert loaded.invoice_id == invoice.invoice_id
         assert loaded.business_premises_lease is None
@@ -193,7 +194,7 @@ def test_previous_encrypted_invoice_shape_loads_without_a_lease_family(
 
 def test_encrypted_malformed_non_null_lease_family_refuses_catalogue_read(
     tmp_path: Path,
-    operation: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     from sqlalchemy import select
 
@@ -208,7 +209,7 @@ def test_encrypted_malformed_non_null_lease_family_refuses_catalogue_read(
             ),
         )
         repo = InvoiceCatalogueRepository()
-        repo.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
+        repo.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=operation)
         statement = select(secure_objects_table).where(
             secure_objects_table.c.namespace == INVOICE_CATALOGUE_NAMESPACE.namespace,
         )
@@ -224,14 +225,14 @@ def test_encrypted_malformed_non_null_lease_family_refuses_catalogue_read(
         )
 
         with pytest.raises(ValidationError):
-            repo.load()
+            repo.load(operation=operation)
 
 
 @pytest.mark.parametrize("selected", [False, True])
 def test_historical_encrypted_flat_lease_facts_survive_load_and_canonical_save(
     tmp_path: Path,
     selected: bool,
-    operation: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Read the actual old ciphertext shape without losing the recorded lease."""
     from sqlalchemy import select
@@ -253,7 +254,7 @@ def test_historical_encrypted_flat_lease_facts_survive_load_and_canonical_save(
             business_premises_lease=lease,
         )
         repo = InvoiceCatalogueRepository()
-        repo.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
+        repo.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=operation)
         statement = select(secure_objects_table).where(
             secure_objects_table.c.namespace == INVOICE_CATALOGUE_NAMESPACE.namespace,
         )
@@ -272,11 +273,11 @@ def test_historical_encrypted_flat_lease_facts_survive_load_and_canonical_save(
             row_statement=statement,
             mutate=restore_historical_flat_shape,
         )
-        loaded = repo.load()
+        loaded = repo.load(operation=operation)
         assert loaded.invoices[invoice.invoice_id].business_premises_lease == lease
         assert loaded.invoices[invoice.invoice_id].invoice_id == invoice.invoice_id
-        repo.save(loaded)
-        assert repo.load() == loaded
+        repo.save(loaded, operation=operation)
+        assert repo.load(operation=operation) == loaded
         assert not {"arrendamiento_local_negocio", "situacion_inmueble", "referencia_catastral"} & (
             loaded.invoices[invoice.invoice_id].model_dump().keys()
         )
@@ -284,7 +285,7 @@ def test_historical_encrypted_flat_lease_facts_survive_load_and_canonical_save(
 
 def test_invoice_catalogue_persists_only_to_the_secure_database_object(
     tmp_path: Path,
-    operation: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """A saved catalogue never reaches the plaintext ``financial/invoices`` directory.
 
@@ -306,15 +307,15 @@ def test_invoice_catalogue_persists_only_to_the_secure_database_object(
         invoice = _populated_invoice(invoice_number="F-2025-DORMANCY", authority=operation)
         original = InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
         repo = InvoiceCatalogueRepository()
-        repo.save(original)
+        repo.save(original, operation=operation)
 
-        assert repo.load() == original
+        assert repo.load(operation=operation) == original
         assert not storage_path(StorageCategory.INVOICES).exists()
 
 
 def test_invoice_catalogue_tampered_identity_field_surfaces_at_load(
     tmp_path: Path,
-    operation: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Anti-tautology proof: mutating an identity-bearing invoice field must surface.
 
@@ -344,7 +345,7 @@ def test_invoice_catalogue_tampered_identity_field_surfaces_at_load(
         invoice = _populated_invoice(invoice_number="F-2025-001", authority=operation)
         catalogue = InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
         repo = InvoiceCatalogueRepository()
-        repo.save(catalogue)
+        repo.save(catalogue, operation=operation)
 
         stmt = select(secure_objects_table).where(
             secure_objects_table.c.namespace == INVOICE_CATALOGUE_NAMESPACE.namespace,
@@ -360,4 +361,4 @@ def test_invoice_catalogue_tampered_identity_field_surfaces_at_load(
         mutate_encrypted_secure_object_json(profile.repository._engine, row_statement=stmt, mutate=mutate)
 
         with pytest.raises(ValidationError):
-            repo.load()
+            repo.load(operation=operation)

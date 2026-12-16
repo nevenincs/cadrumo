@@ -54,7 +54,7 @@ def _seed_transaction_and_invoice(
         bucket_event_repository=event_repository,
     ) as ports:
         purchase_evidence = purchase_invoice()
-        invoice_repository.save(build_invoice_catalogue((purchase_evidence,)))
+        invoice_repository.save(build_invoice_catalogue((purchase_evidence,)), operation=operation)
         created = create_manual_transaction(
             ManualLedgerTransactionCommand(
                 bucket_id=BUCKET_ID,

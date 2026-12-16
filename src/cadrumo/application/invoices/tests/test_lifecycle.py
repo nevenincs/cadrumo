@@ -39,7 +39,11 @@ from ..catalogue_lifecycle import (
 from ..catalogue_lifecycle_ports import CatalogueLifecyclePorts
 from ..catalogue_reads_ports import InvoiceCatalogueReadPorts
 from ..catalogue_selection import InvoiceLookupRefusalReason, InvoiceLookupRefusedError
-from .catalogue_creation_fakes import in_memory_catalogue_creation_ports, in_memory_invoice_correction_commit
+from .catalogue_creation_fakes import (
+    in_memory_catalogue_creation_ports,
+    in_memory_invoice_correction_commit,
+    in_memory_invoice_reader,
+)
 
 
 def _pinned_operation() -> PinnedAuthorityOperation:
@@ -213,7 +217,7 @@ def test_unrelated_invoice_update_preserves_the_nested_lease_and_stable_identity
     create_catalogue_invoice(invoice=original, ports=creation_ports)
     lifecycle_ports = CatalogueLifecyclePorts(
         read_ports=InvoiceCatalogueReadPorts(
-            invoice_reader=creation_ports.invoice_repository,
+            invoice_reader=in_memory_invoice_reader(creation_ports),
             transaction_reader=_FailOnUseTransactionCatalogueReader(),
         ),
         invoice_repository=creation_ports.invoice_repository,

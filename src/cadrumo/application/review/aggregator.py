@@ -41,7 +41,7 @@ def _source_review_items(
         )
     return [
         *transactions_pending(ports=ports, operation=operation),
-        *invoices_pending(ports=ports),
+        *invoices_pending(ports=ports, operation=operation),
         *drafts_pending(settings, bucket_id=bucket_id, ports=ports, operation=operation),
     ]
 

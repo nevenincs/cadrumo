@@ -447,7 +447,7 @@ def _ledger_link_batch(ctx: PayloadContext) -> PayloadResult:
     """Name one seen row and the stored invoice to link to it."""
     ports = compose_ledger_action_ports(bucket_id=str(ctx.profile_id), operation=ctx.operation)
     (row,) = _seen_rows(ctx, ports, description="conformance link batch seed", count=1)
-    invoice = seed_conformance_invoice(ctx.profile_id)
+    invoice = seed_conformance_invoice(ctx.profile_id, operation=ctx.operation)
     return ctx.request(
         ctx.profile_subject, {"profile_id": ctx.profile_id, "rows": ({**row, "invoice_id": invoice.invoice_id},)}
     )
@@ -554,7 +554,7 @@ def _ledger_check(ctx: PayloadContext) -> PayloadResult:
         }
     )
     InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).save(
-        InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
+        InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=ctx.operation
     )
     return ctx.request(
         ctx.profile_subject,
@@ -949,7 +949,7 @@ def _ledger_invoice_presented_declarations(ctx: PayloadContext) -> PayloadResult
 
 
 def _ledger_invoice_stored(ctx: PayloadContext) -> PayloadResult:
-    invoice = seed_conformance_invoice(ctx.profile_id)
+    invoice = seed_conformance_invoice(ctx.profile_id, operation=ctx.operation)
     values: dict[str, object] = {"profile_id": ctx.profile_id}
     if ctx.definition_id == INVOICE_LIST_OPERATION_DEFINITION_ID:
         values["kind"] = None

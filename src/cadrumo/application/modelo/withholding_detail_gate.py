@@ -61,7 +61,6 @@ from typing import TYPE_CHECKING, Final
 from ...core.aggregation import BindingSourceKind
 from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...domain.calculations.registry.form_codes import form_for_role
-from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.modelos.verification_report import (
     ModeloVerificationFinding,
     ModeloVerificationFindingKind,
@@ -198,7 +197,7 @@ def _contradicting_invoice_ids(
     *,
     filing_year: int,
     invoice_repository: InvoiceCatalogueRepositoryProtocol,
-    authority: GovernedFactSource,
+    authority: PinnedAuthorityOperation,
 ) -> tuple[str, ...]:
     """Return the year's received invoices whose retenedor-liability retención routes.
 
@@ -213,7 +212,7 @@ def _contradicting_invoice_ids(
     per-perceptor record declares it", never "these rows are this summary's
     percepciones".
     """
-    catalogue = invoice_repository.load()
+    catalogue = invoice_repository.load(operation=authority)
     return tuple(
         sorted(
             invoice.invoice_id

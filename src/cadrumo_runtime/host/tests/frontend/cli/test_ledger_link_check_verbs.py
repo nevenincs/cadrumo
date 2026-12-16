@@ -353,7 +353,9 @@ def test_check_reports_a_one_sided_invoice_link(
                 TransactionCatalogue.from_transactions([unlinked], authority=authority_operation),
                 operation=authority_operation,
             )
-            invoice = InvoiceCatalogueRepository(bucket_id=bucket_id).load().get(invoice_id)
+            invoice = (
+                InvoiceCatalogueRepository(bucket_id=bucket_id).load(operation=authority_operation).get(invoice_id)
+            )
             assert invoice is not None
             assert invoice.linked_transaction_ids == (transaction_id,)
 

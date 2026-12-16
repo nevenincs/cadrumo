@@ -59,7 +59,7 @@ from ...domain.buckets.event import BucketEventType
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...domain.invoices.catalogue import InvoiceCatalogue
-from ...domain.invoices.enums import IvaRate, PaymentStatus
+from ...domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ...domain.invoices.models import Invoice, InvoiceLine
 from ...domain.iva.schema import InvoiceKind
 from ...domain.transactions.enums import TransactionDirection
@@ -170,6 +170,7 @@ def bucket(tmp_path: Path, authority_operation: PinnedAuthorityOperation) -> Ite
 def _invoice(issued: date, number: str) -> Invoice:
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "kind": InvoiceKind.RECEIVED,
             "bucket_id": _BUCKET,
             "invoice_number": number,
@@ -196,10 +197,10 @@ def _invoice(issued: date, number: str) -> Invoice:
     )
 
 
-def _store_invoice(invoice: Invoice) -> None:
+def _store_invoice(invoice: Invoice, *, operation: PinnedAuthorityOperation) -> None:
     repository = InvoiceCatalogueRepository(bucket_id=_BUCKET)
-    current = repository.load()
-    repository.save(InvoiceCatalogue(invoices={**current.invoices, invoice.invoice_id: invoice}))
+    current = repository.load(operation=operation)
+    repository.save(InvoiceCatalogue(invoices={**current.invoices, invoice.invoice_id: invoice}), operation=operation)
 
 
 def _assert_kept_equal_live(ports: LedgerActionPorts) -> set[Period]:
@@ -309,7 +310,7 @@ def _adopt(bucket: _Bucket, operation: PinnedAuthorityOperation) -> None:
 
 def _link_q1(bucket: _Bucket, operation: PinnedAuthorityOperation) -> None:
     invoice = _invoice(date(_YEAR, 2, 5), "SINT-0001")
-    _store_invoice(invoice)
+    _store_invoice(invoice, operation=operation)
     link_manual_transaction_invoice(
         bucket_id=_BUCKET,
         transaction_id=bucket.q1_row,
@@ -322,8 +323,8 @@ def _link_q1(bucket: _Bucket, operation: PinnedAuthorityOperation) -> None:
 
 
 def _write_invoice(bucket: _Bucket, operation: PinnedAuthorityOperation) -> None:
-    del bucket, operation
-    _store_invoice(_invoice(date(_YEAR, 6, 1), "SINT-0002"))
+    del bucket
+    _store_invoice(_invoice(date(_YEAR, 6, 1), "SINT-0002"), operation=operation)
 
 
 def _edit_profile(bucket: _Bucket, operation: PinnedAuthorityOperation) -> None:

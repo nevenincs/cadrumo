@@ -99,7 +99,7 @@ class LedgerStagedCheckExecutor:
         ports = self._ports(bucket_id=bucket_id, operation=operation)
         if ports.transaction_repository.bucket_id != bucket_id or ports.operation is not operation:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-        return ports.invoice_repository.load()
+        return ports.invoice_repository.load(operation=operation)
 
 
 def _project_result(result: BaseModel, receipt: OperationTerminalReceipt, /) -> BaseModel:

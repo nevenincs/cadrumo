@@ -161,7 +161,7 @@ class EvidenceRecordsReader(Protocol):
 class InvoiceCatalogueFactory(Protocol):
     """Read the invoice catalogue of one active profile, for the parties it already names."""
 
-    def __call__(self, bucket_id: str, /) -> InvoiceCatalogue:
+    def __call__(self, bucket_id: str, /, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         """Return the invoice catalogue kept for ``bucket_id``."""
         ...
 

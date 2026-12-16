@@ -62,7 +62,7 @@ def with_row_subjects(
                 transaction.raw.booked_date, transaction.raw.amount
             )
     if invoice_ids:
-        catalogue = invoices.load()
+        catalogue = invoices.load(operation=operation)
         for invoice_id in invoice_ids:
             invoice = catalogue.invoices.get(invoice_id)
             if invoice is not None:

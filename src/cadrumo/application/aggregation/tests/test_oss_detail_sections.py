@@ -135,7 +135,7 @@ class Reader:
     def __init__(self, invoices: tuple[Invoice, ...]) -> None:
         self._catalogue = InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices})
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return self._catalogue
 
 

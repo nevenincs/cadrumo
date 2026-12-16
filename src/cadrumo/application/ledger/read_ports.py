@@ -66,7 +66,7 @@ class FacetMovementPageReader(Protocol):
 class LinkedInvoiceReader(InvoiceCatalogueReader, Protocol):
     """Read the invoices a page of movements is linked to, by key."""
 
-    def load_by_ids(self, invoice_ids: Iterable[str], /) -> InvoiceCatalogue:
+    def load_by_ids(self, invoice_ids: Iterable[str], /, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         """Return the stored invoices among ``invoice_ids``, reading only those."""
         ...
 

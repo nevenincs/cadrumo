@@ -31,7 +31,7 @@ from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.binding_targets import casillas_by_binding
 from .....domain.calculations.registry.schema import ModeloRevision
 from .....domain.invoices.catalogue import InvoiceCatalogue
-from .....domain.invoices.enums import IvaRate
+from .....domain.invoices.enums import InvoiceClass, IvaRate
 from .....domain.invoices.models import Invoice
 from .....domain.iva.deduction_facts import IvaDeductionClassificationProvenance
 from .....domain.iva.schema import InvoiceKind, IvaCategory
@@ -57,7 +57,7 @@ _M303_IMPORT_CUOTA_BINDING = "modelo-303-iva-soportado-importaciones-cuota"
 
 
 class _EmptyInvoiceCatalogueReader:
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return InvoiceCatalogue()
 
 
@@ -327,7 +327,7 @@ class _InvoiceCatalogueReader:
     def __init__(self, *invoices: Invoice) -> None:
         self._catalogue = InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices})
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return self._catalogue
 
 
@@ -339,6 +339,7 @@ def _zero_rated_eu_service() -> Invoice:
     """
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": _BUCKET_ID,
             "kind": InvoiceKind.ISSUED.value,
             "iva_category": IvaCategory("domestic_zero"),

@@ -352,7 +352,7 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
         unrouted: Sequence[RentaGastosEstimacionDirectaObservationProtocol],
         not_activity_row_reasons: frozenset[str],
     ) -> tuple[CalculationSourceDiagnostic, ...]:
-        diagnosed_invoices = self._ports.invoice_reader.load()
+        diagnosed_invoices = self._ports.invoice_reader.load(operation=context.operation)
         return (
             source_issue_diagnostics(
                 split.issues,
@@ -566,7 +566,7 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
                 ),
                 held_back_rows=any(issue.reason.value not in _NOT_AN_EXPENSE_ISSUES for issue in issues),
                 period=aggregation.period,
-                invoices=self._ports.invoice_reader.load(),
+                invoices=self._ports.invoice_reader.load(operation=context.operation),
                 authority=context.operation,
             ),
             source_transaction_ids=sorted_ids(ledger_observations, lambda observation: observation.transaction_id),
@@ -1136,7 +1136,7 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
         try:
             asset_history = self._activity_asset_history_repository.load()
             with source_context_operation(context) as operation:
-                invoices = self._invoice_reader.load()
+                invoices = self._invoice_reader.load(operation=context.operation)
                 aggregation = aggregate_renta_gasto_ledger_from_repositories(
                     bucket_id=context.bucket_id,
                     period=aggregation_period,

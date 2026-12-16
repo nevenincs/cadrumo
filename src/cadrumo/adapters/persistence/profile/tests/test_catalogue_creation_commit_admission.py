@@ -45,7 +45,7 @@ def test_admission_starts_after_both_cas_reads_and_event_preparation_and_ends_af
         invoices = InvoiceCatalogueRepository(bucket_id=_PROFILE, objects=profile.repository)
         stored_invoices = invoices
         events = BucketEventHistoryRepository(objects=profile.repository)
-        baseline_invoices = invoices.load()
+        baseline_invoices = invoices.load(operation=authority_operation)
         baseline_events = events.load()
         baseline_event_ids = frozenset(baseline_events.events)
         baseline_event_digest = sha256_hex(canonical_json_bytes(baseline_events.model_dump(mode="json")))
@@ -56,13 +56,15 @@ def test_admission_starts_after_both_cas_reads_and_event_preparation_and_ends_af
             assert sha256_hex(canonical_json_bytes(retained.model_dump(mode="json"))) == baseline_event_digest
 
         class InvoiceRepository:
-            def load_revisioned(self) -> tuple[InvoiceCatalogue, str]:
+            def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[InvoiceCatalogue, str]:
                 raise AssertionError("adding one invoice reads only its own row")
 
-            def load_by_ids(self, invoice_ids: Iterable[str]) -> InvoiceCatalogue:
+            def load_by_ids(
+                self, invoice_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+            ) -> InvoiceCatalogue:
                 assert not inside
                 trace.append("invoice_cas")
-                return invoices.load_by_ids(invoice_ids)
+                return invoices.load_by_ids(invoice_ids, operation=authority_operation)
 
             def save_with_secure_object_writes(
                 self,
@@ -70,11 +72,16 @@ def test_admission_starts_after_both_cas_reads_and_event_preparation_and_ends_af
                 *,
                 expected_revision_id: str,
                 extra_writes: tuple[SecureObjectWrite, ...],
+                operation: PinnedAuthorityOperation,
             ) -> None:
                 raise AssertionError("adding one invoice writes only its own row")
 
             def insert_with_secure_object_writes(
-                self, invoices: Sequence[Invoice], extra_writes: tuple[SecureObjectWrite, ...]
+                self,
+                invoices: Sequence[Invoice],
+                extra_writes: tuple[SecureObjectWrite, ...],
+                *,
+                operation: PinnedAuthorityOperation,
             ) -> None:
                 nonlocal conflicts
                 assert inside and trace[-1] == "admitted" and len(extra_writes) == 1
@@ -82,7 +89,7 @@ def test_admission_starts_after_both_cas_reads_and_event_preparation_and_ends_af
                 if conflict_once and conflicts == 0:
                     conflicts += 1
                     raise SecureObjectRevisionConflictError("synthetic CAS race before atomic dispatch")
-                stored_invoices.insert_with_secure_object_writes(invoices, extra_writes)
+                stored_invoices.insert_with_secure_object_writes(invoices, extra_writes, operation=authority_operation)
 
         class EventRepository:
             def load_revisioned(self) -> tuple[BucketEventHistoryCatalogue, str]:
@@ -107,7 +114,7 @@ def test_admission_starts_after_both_cas_reads_and_event_preparation_and_ends_af
                 current_events = events.load()
                 assert_baseline_preserved(current_events)
                 new_event_ids = current_events.events.keys() - baseline_event_ids
-                assert len(new_event_ids) == 1 and invoices.load() != baseline_invoices
+                assert len(new_event_ids) == 1 and invoices.load(operation=authority_operation) != baseline_invoices
                 assert all(
                     current_events.events[key].event_type is BucketEventType.PAYABLE_INVOICE_CREATED
                     for key in new_event_ids
@@ -115,18 +122,24 @@ def test_admission_starts_after_both_cas_reads_and_event_preparation_and_ends_af
                 trace.append("acknowledged")
             except InvoiceIntakeCommitConflictError:
                 current_events = events.load()
-                assert invoices.load() == baseline_invoices and frozenset(current_events.events) == baseline_event_ids
+                assert (
+                    invoices.load(operation=authority_operation) == baseline_invoices
+                    and frozenset(current_events.events) == baseline_event_ids
+                )
                 assert_baseline_preserved(current_events)
                 trace.append("definitive_no_write")
                 raise
             finally:
                 inside = False
 
-        ports = build_catalogue_creation_ports(bucket_id=_PROFILE)
+        ports = build_catalogue_creation_ports(bucket_id=_PROFILE, operation=authority_operation)
         ports = replace(
             ports,
             audit_commit=CatalogueCreationAuditCommitAdapter(
-                invoice_repository=InvoiceRepository(), event_repository=EventRepository(), commit=commit
+                invoice_repository=InvoiceRepository(),
+                event_repository=EventRepository(),
+                commit=commit,
+                operation=authority_operation,
             ),
             rate_provider=recorded_ecb_rate_provider(),
         )
@@ -145,7 +158,12 @@ def test_admission_starts_after_both_cas_reads_and_event_preparation_and_ends_af
             operation=authority_operation,
         )
         created = create_catalogue_invoice(invoice=invoice, ports=ports)
-        assert InvoiceCatalogueRepository(objects=profile.repository).load().get(invoice.invoice_id) == invoice
+        assert (
+            InvoiceCatalogueRepository(objects=profile.repository)
+            .load(operation=authority_operation)
+            .get(invoice.invoice_id)
+            == invoice
+        )
         reopened_events = BucketEventHistoryRepository(objects=profile.repository).load()
         assert_baseline_preserved(reopened_events)
         assert reopened_events.events.keys() - baseline_event_ids == set(created.bucket_event_ids)

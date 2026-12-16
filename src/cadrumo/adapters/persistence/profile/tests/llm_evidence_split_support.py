@@ -19,7 +19,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runti
 from cadrumo.core.iva_deduction_fact import IvaDeductionFactKind
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.categories.spending_category import SpendingCategory
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.schema import IvaCategory
@@ -101,7 +101,9 @@ def repositories(
         )
 
 
-def seed_received_invoice(objects: SecureObjectRepository, *, invoice_number: str = "P-2026-001") -> str:
+def seed_received_invoice(
+    objects: SecureObjectRepository, *, invoice_number: str = "P-2026-001", operation: PinnedAuthorityOperation
+) -> str:
     """Persist one RECEIVED purchase invoice in the bucket and return its id."""
     line = InvoiceLine(
         description="Material oficina",
@@ -113,6 +115,7 @@ def seed_received_invoice(objects: SecureObjectRepository, *, invoice_number: st
     )
     invoice = Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "kind": InvoiceKind.RECEIVED,
             "bucket_id": BUCKET,
             "invoice_number": invoice_number,
@@ -128,7 +131,7 @@ def seed_received_invoice(objects: SecureObjectRepository, *, invoice_number: st
             "payment_status": PaymentStatus.PAID,
         },
     )
-    InvoiceCatalogueRepository(objects=objects).save(build_invoice_catalogue((invoice,)))
+    InvoiceCatalogueRepository(objects=objects).save(build_invoice_catalogue((invoice,)), operation=operation)
     return invoice.invoice_id
 
 

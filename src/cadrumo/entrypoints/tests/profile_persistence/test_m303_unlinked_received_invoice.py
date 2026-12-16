@@ -170,7 +170,7 @@ def _seed_quarter(
     if wallet_decision:
         IvaWalletDecisionRepository(objects=secure_objects, operation=operation).save_decision(decision)
 
-    catalogue_ports = build_catalogue_creation_ports(bucket_id=_BUCKET)
+    catalogue_ports = build_catalogue_creation_ports(bucket_id=_BUCKET, operation=operation)
     created = create_catalogue_invoice(
         invoice=build_catalogue_invoice(
             bucket_id=_BUCKET,

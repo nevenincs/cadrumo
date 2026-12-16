@@ -74,12 +74,12 @@ class _CatalogueReader:
     def __init__(self, catalogue: InvoiceCatalogue) -> None:
         self._catalogue = catalogue
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return self._catalogue
 
 
 class _DegradedReader:
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         raise InvoiceSourcePersistenceError("invoice_catalogue_load")
 
 

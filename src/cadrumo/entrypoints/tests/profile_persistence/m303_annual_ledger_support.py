@@ -250,7 +250,7 @@ def persist_year_of_invoices(
     transactions: list[Transaction] = []
     purchase_invoices = []
     stored: StoredIvaByPeriod = {}
-    catalogue_ports = build_catalogue_creation_ports(bucket_id=BUCKET_ID)
+    catalogue_ports = build_catalogue_creation_ports(bucket_id=BUCKET_ID, operation=operation)
     for period, facts in facts_by_period.items():
         with bundled_indexed_authority().operation() as operation:
             purchase_invoice = build_catalogue_invoice(
@@ -361,7 +361,9 @@ def persist_year_of_invoices(
         }
     tx_repo = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
     tx_repo.save(TransactionCatalogue.from_transactions(tuple(transactions), authority=operation), operation=operation)
-    InvoiceCatalogueRepository(objects=secure_objects).save(build_invoice_catalogue(tuple(purchase_invoices)))
+    InvoiceCatalogueRepository(objects=secure_objects).save(
+        build_invoice_catalogue(tuple(purchase_invoices)), operation=operation
+    )
     return stored
 
 
@@ -409,7 +411,7 @@ def seed_m303_period_cuotas(
             )
         )
     if soportado and f"wallet-purchase-{year}-{quarter}" not in present:
-        catalogue_ports = build_catalogue_creation_ports(bucket_id=work_unit.bucket_id)
+        catalogue_ports = build_catalogue_creation_ports(bucket_id=work_unit.bucket_id, operation=operation)
         with bundled_indexed_authority().operation() as operation:
             purchase_invoice = build_catalogue_invoice(
                 bucket_id=work_unit.bucket_id,
@@ -446,10 +448,11 @@ def seed_m303_period_cuotas(
         invoices.save(
             build_invoice_catalogue(
                 (
-                    *invoices.load().invoices.values(),
+                    *invoices.load(operation=operation).invoices.values(),
                     purchase_invoice.model_copy(update={"linked_transaction_ids": (purchase.transaction_id,)}),
                 )
-            )
+            ),
+            operation=operation,
         )
         transactions.append(purchase)
     if transactions:

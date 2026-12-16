@@ -328,7 +328,7 @@ class ModeloInvoiceWithholdingCaptureExecutor:
             filing_year=command.period.filing_year,
             operation=operation,
         )
-        catalogue, revision_id = ports.invoice_catalogue_repository.load_revisioned()
+        catalogue, revision_id = ports.invoice_catalogue_repository.load_revisioned(operation=operation)
         try:
             invoice = resolve_catalogue_invoice(catalogue, evidence.invoice_id)
         except InvoiceLookupRefusedError:

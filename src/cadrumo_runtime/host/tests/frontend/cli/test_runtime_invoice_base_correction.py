@@ -120,7 +120,7 @@ def _seed(authority: PinnedAuthorityOperation):
         catalogue = InvoiceCatalogue(
             invoices={invoice.invoice_id: invoice for invoice in (open_invoice, filed_invoice)}
         )
-        InvoiceCatalogueRepository(bucket_id=str(profile_id)).save(catalogue)
+        InvoiceCatalogueRepository(bucket_id=str(profile_id)).save(catalogue, operation=authority)
 
         revision_id = authority.reading_snapshot("303", filing_year=_YEAR, period=_PERIOD.registry_token).revision.id
         work_unit_id = persist_work_unit(
@@ -213,7 +213,9 @@ def _stored(profile_id: UUID, authority: PinnedAuthorityOperation):
     )
     assert login.bucket_id == str(profile_id)
     try:
-        return InvoiceCatalogueRepository(bucket_id=str(profile_id)).load(), BucketEventHistoryRepository().load()
+        return InvoiceCatalogueRepository(bucket_id=str(profile_id)).load(
+            operation=authority
+        ), BucketEventHistoryRepository().load()
     finally:
         close_active_bucket_session()
 

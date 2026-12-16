@@ -76,7 +76,7 @@ def build_invoice_evidence_operation_ports(
         extraction_ports=invoice_draft_extraction_ports(
             evidence_ports=evidence_ports, consent_ledger=consent_ledger, operation=operation
         ),
-        catalogue_creation_ports=build_catalogue_creation_ports(bucket_id=normalized_bucket_id),
+        catalogue_creation_ports=build_catalogue_creation_ports(bucket_id=normalized_bucket_id, operation=operation),
         invoice_confirmation_ports=build_invoice_confirmation_ports(bucket_id=normalized_bucket_id),
         counterparty_establishment_repository=build_counterparty_establishment_repository(
             bucket_id=normalized_bucket_id

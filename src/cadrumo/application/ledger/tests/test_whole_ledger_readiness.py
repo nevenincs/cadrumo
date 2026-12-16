@@ -45,7 +45,9 @@ def _ports(operation: PinnedAuthorityOperation, catalogue: TransactionCatalogue)
 def _count(operation: PinnedAuthorityOperation, *transactions: Transaction) -> int:
     catalogue = TransactionCatalogue.from_transactions(transactions, authority=operation)
     ports = _ports(operation, catalogue)
-    return ledger_movements_to_fix(bucket_id=BUCKET_ID, ports=ports, invoices=ports.invoice_repository.load())
+    return ledger_movements_to_fix(
+        bucket_id=BUCKET_ID, ports=ports, invoices=ports.invoice_repository.load(operation=operation)
+    )
 
 
 def test_movements_to_fix_are_counted_in_every_year_the_ledger_holds(

@@ -166,7 +166,9 @@ class InvoiceDocumentAttachExecutor:
             ports = self._ports_factory(bucket_id=bucket_id, operation=context.authority_operation)
             require_exact_evidence_ports(ports.evidence, bucket_id=bucket_id)
             # Resolve the selector once and check document admission before taking the write fence.
-            invoice = resolve_catalogue_invoice(ports.invoice_reader.load(), payload.invoice_id)
+            invoice = resolve_catalogue_invoice(
+                ports.invoice_reader.load(operation=context.authority_operation), payload.invoice_id
+            )
             if payload.evidence_id is not None:
                 return ports, invoice.invoice_id, _kept_evidence_attachment(ports, bucket_id, payload.evidence_id)
             if payload.source_path is None or payload.source_directory is None:
@@ -180,7 +182,7 @@ class InvoiceDocumentAttachExecutor:
             async with context.cancellation.irreversible_section():
                 # Another writer may have rekeyed the invoice after preflight.
                 # The manifest must name the exact id resolved there.
-                catalogue = await asyncio.to_thread(ports.invoice_reader.load)
+                catalogue = await asyncio.to_thread(ports.invoice_reader.load, operation=context.authority_operation)
                 invoice = catalogue.get(invoice_id)
                 if invoice is None:
                     raise InvoiceLookupRefusedError(reason=InvoiceLookupRefusalReason.NOT_FOUND, invoice_id=invoice_id)

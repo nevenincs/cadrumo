@@ -118,7 +118,9 @@ def run_registered_executor_conformance_case(
             else None
         )
         if withholding_seed is not None:
-            withholding_before = read_invoice_withholding_conformance_case(profile_id, withholding_seed)
+            withholding_before = read_invoice_withholding_conformance_case(
+                profile_id, withholding_seed, operation=operation
+            )
             assert withholding_before.generation == 0
             assert withholding_before.observations == ()
         certificate_state_before = (
@@ -135,7 +137,7 @@ def run_registered_executor_conformance_case(
             else None
         )
         invoice_catalogue_before = (
-            InvoiceCatalogueRepository(bucket_id=str(profile_id)).load()
+            InvoiceCatalogueRepository(bucket_id=str(profile_id)).load(operation=operation)
             if case.definition_id
             in {
                 INVOICE_LIST_OPERATION_DEFINITION_ID,

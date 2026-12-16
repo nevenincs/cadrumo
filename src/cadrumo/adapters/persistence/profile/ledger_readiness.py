@@ -16,6 +16,9 @@ be told). An outcome stays current through writes that touched none of its
 period's months, and only while those records account for every step of the
 counter since the outcome was computed; any step they do not explain makes
 it stale.
+
+The outcomes are read and written through the profile's
+:class:`~cadrumo.adapters.persistence.storage.sql.secure_objects.SecureObjectRepository`.
 """
 
 from __future__ import annotations

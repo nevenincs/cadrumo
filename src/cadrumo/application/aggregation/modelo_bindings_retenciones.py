@@ -262,7 +262,7 @@ class RetencionesAggregationSourceResolver:
             or modelo not in invoice_evidence_modelos(authority=authority)
         ):
             return ReceivedInvoiceWithholding(observations=(), findings=())
-        invoices = self._invoice_catalogue.invoice_reader.load()
+        invoices = self._invoice_catalogue.invoice_reader.load(operation=authority)
         if not holds_received_retencion(invoices, bucket_id=bucket_id):
             # Without a received invoice stating a retención no movement is read, so none is decrypted.
             return ReceivedInvoiceWithholding(observations=(), findings=())

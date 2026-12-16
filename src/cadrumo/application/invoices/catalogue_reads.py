@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.invoices.service import LinkInconsistency, verify_link_consistency
 from .catalogue_reads_ports import InvoiceCatalogueReadPorts
 
@@ -23,6 +24,7 @@ def verify_invoice_repository_links(
     ports: InvoiceCatalogueReadPorts,
     transactions: TransactionCatalogue,
     invoices: InvoiceCatalogue | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[LinkInconsistency, ...]:
     """Return the one-sided invoice/transaction links among ``transactions`` and the invoices.
 
@@ -36,6 +38,6 @@ def verify_invoice_repository_links(
     Core types: :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
     """
     return verify_link_consistency(
-        invoices if invoices is not None else ports.invoice_reader.load(),
+        invoices if invoices is not None else ports.invoice_reader.load(operation=operation),
         transactions,
     )

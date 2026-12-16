@@ -38,7 +38,7 @@ def _persist_linked_transaction(
     transaction_repository, event_repository = repositories(secure_objects)
     invoice_repository = InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
     invoice = purchase_invoice()
-    invoice_repository.save(build_invoice_catalogue((invoice,)))
+    invoice_repository.save(build_invoice_catalogue((invoice,)), operation=operation)
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
         objects=secure_objects,
@@ -79,7 +79,7 @@ def test_linked_identity_change_refusal_leaves_encrypted_reciprocal_records_unch
     transaction_repository, event_repository = repositories(secure_objects)
     invoice_repository = InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
     before_transactions = every_transaction(transaction_repository, operation=authority_operation)
-    before_invoices = invoice_repository.load()
+    before_invoices = invoice_repository.load(operation=authority_operation)
     before_events: BucketEventHistoryCatalogue = event_repository.load()
     before_transaction_revision = transaction_repository.load_revision()
     before_invoice_revision = invoice_repository.load_revision()
@@ -111,7 +111,7 @@ def test_linked_identity_change_refusal_leaves_encrypted_reciprocal_records_unch
     reopened_invoices = InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
     reopened_events = BucketEventHistoryRepository(objects=secure_objects)
     assert every_transaction(reopened_transactions, operation=authority_operation) == before_transactions
-    assert reopened_invoices.load() == before_invoices
+    assert reopened_invoices.load(operation=authority_operation) == before_invoices
     assert reopened_events.load() == before_events
     assert reopened_transactions.load_revision() == before_transaction_revision
     assert reopened_invoices.load_revision() == before_invoice_revision
@@ -121,7 +121,7 @@ def test_linked_identity_change_refusal_leaves_encrypted_reciprocal_records_unch
         )
     ) is not None
     assert reopened_transaction.invoice_id == invoice_id
-    assert (reopened_invoice := reopened_invoices.load().get(invoice_id)) is not None
+    assert (reopened_invoice := reopened_invoices.load(operation=authority_operation).get(invoice_id)) is not None
     assert reopened_invoice.linked_transaction_ids == (transaction_id,)
 
 
@@ -159,7 +159,7 @@ def test_stale_opened_linked_detail_cannot_overwrite_the_concurrent_writer(
     committed_invoices = InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
     committed_events = BucketEventHistoryRepository(objects=secure_objects)
     transactions_after_concurrent = every_transaction(committed_transactions, operation=authority_operation)
-    invoices_after_concurrent = committed_invoices.load()
+    invoices_after_concurrent = committed_invoices.load(operation=authority_operation)
     events_after_concurrent: BucketEventHistoryCatalogue = committed_events.load()
     transaction_revision_after_concurrent = committed_transactions.load_revision()
     invoice_revision_after_concurrent = committed_invoices.load_revision()
@@ -193,7 +193,7 @@ def test_stale_opened_linked_detail_cannot_overwrite_the_concurrent_writer(
     reopened_invoices = InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
     reopened_events = BucketEventHistoryRepository(objects=secure_objects)
     assert every_transaction(reopened_transactions, operation=authority_operation) == transactions_after_concurrent
-    assert reopened_invoices.load() == invoices_after_concurrent
+    assert reopened_invoices.load(operation=authority_operation) == invoices_after_concurrent
     assert reopened_events.load() == events_after_concurrent
     assert reopened_transactions.load_revision() == transaction_revision_after_concurrent
     assert reopened_invoices.load_revision() == invoice_revision_after_concurrent
@@ -205,5 +205,5 @@ def test_stale_opened_linked_detail_cannot_overwrite_the_concurrent_writer(
     ) is not None
     assert reopened_transaction.notes == "concurrent operator correction"
     assert reopened_transaction.invoice_id == invoice_id
-    assert (reopened_invoice := reopened_invoices.load().get(invoice_id)) is not None
+    assert (reopened_invoice := reopened_invoices.load(operation=authority_operation).get(invoice_id)) is not None
     assert reopened_invoice.linked_transaction_ids == (transaction_id,)

@@ -58,7 +58,7 @@ def _seed(objects: SecureObjectRepository, *, operation: PinnedAuthorityOperatio
         bucket_event_repository=BucketEventHistoryRepository(objects=objects),
     ) as ports:
         invoice = synthetic_invoice("SYNTHETIC-ONE-ROW", operation=ports.operation)
-        invoices.save(build_invoice_catalogue([invoice]))
+        invoices.save(build_invoice_catalogue([invoice]), operation=operation)
         for index in range(_ROWS):
             created = create_manual_transaction(
                 ManualLedgerTransactionCommand(

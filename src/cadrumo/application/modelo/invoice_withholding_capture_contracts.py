@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, NonNegativeInt, model_validator
 from ...core.aggregation import BindingSourceKind
 from ...core.hex import Hex64Str
 from ...core.models import STRICT_FROZEN_CONFIG, STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.invoices.catalogue import InvoiceCatalogue
@@ -63,7 +64,7 @@ class InvoiceCatalogueRevisionReadPort(Protocol):
         """Return the immutable profile binding of this reader."""
         ...
 
-    def load_revisioned(self) -> tuple[InvoiceCatalogue, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[InvoiceCatalogue, str]:
         """Return the decrypted catalogue and its opaque read revision."""
         ...
 

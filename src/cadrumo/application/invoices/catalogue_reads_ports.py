@@ -33,7 +33,7 @@ class InvoiceCatalogueReadPersistenceError(CadrumoError):
 class InvoiceCatalogueReader(Protocol):
     """Read capability for the application-facing invoice catalogue projection."""
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         """Return the validated invoice catalogue for the composed bucket."""
         ...
 

@@ -35,7 +35,7 @@ class _HeldInvoices:
 
     catalogue: InvoiceCatalogue
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return self.catalogue
 
 

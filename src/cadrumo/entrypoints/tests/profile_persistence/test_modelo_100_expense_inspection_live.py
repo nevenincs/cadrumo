@@ -214,7 +214,7 @@ def _seed_sofia_ledger(
     TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).save(
         TransactionCatalogue.from_transactions(transactions, authority=operation), operation=operation
     )
-    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).save(InvoiceCatalogue())
+    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).save(InvoiceCatalogue(), operation=operation)
     return transactions
 
 

@@ -119,10 +119,10 @@ def _evidence_rows(bucket_id: str) -> LedgerEvidenceRepositoryAdapter:
     return LedgerEvidenceRepositoryAdapter(objects=secure_object_repository_for_bucket(bucket_id))
 
 
-def _invoice_catalogue(bucket_id: str, /) -> InvoiceCatalogue:
+def _invoice_catalogue(bucket_id: str, /, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
     from ..adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 
-    return InvoiceCatalogueRepository(bucket_id=_require_profile(bucket_id)).load()
+    return InvoiceCatalogueRepository(bucket_id=_require_profile(bucket_id)).load(operation=operation)
 
 
 def build_ledger_evidence_followup_operation_ports(*, settings: Settings) -> LedgerEvidenceFollowupOperationPorts:

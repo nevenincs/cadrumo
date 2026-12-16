@@ -317,8 +317,8 @@ def test_every_row_act_takes_effect_on_a_row_the_person_worked_on_whichever_fron
             assert stored_row(profile_id, row, operation).lifecycle_state is TransactionLifecycleState.ACTIVE
 
         row, _attachment = the_persons_row("to link")
-        first = seed_invoice(profile_id, number="SYNTHETIC-1")
-        second = seed_invoice(profile_id, number="SYNTHETIC-2")
+        first = seed_invoice(profile_id, number="SYNTHETIC-1", operation=operation)
+        second = seed_invoice(profile_id, number="SYNTHETIC-2", operation=operation)
         run(_link(profile_id, row, first))
         assert stored_row(profile_id, row, operation).invoice_id == first
         run(_link(profile_id, row, second))
@@ -326,7 +326,7 @@ def test_every_row_act_takes_effect_on_a_row_the_person_worked_on_whichever_fron
         run(_exclude(profile_id, row))
 
         row, _attachment = the_persons_row("to take figures from an invoice")
-        evidence = seed_invoice(profile_id, number="SYNTHETIC-3")
+        evidence = seed_invoice(profile_id, number="SYNTHETIC-3", operation=operation)
         run(_link_purchase_evidence(profile_id, row, evidence))
         linked = stored_row(profile_id, row, operation)
         assert linked.purchase_invoice_evidence_id == evidence

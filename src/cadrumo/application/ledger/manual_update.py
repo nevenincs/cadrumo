@@ -408,6 +408,7 @@ def _verify_update_references(
         invoice_repository=ports.invoice_repository,
         attachment_store=ports.attachment_store,
         evidence_records=ports.purchase_invoice_evidence_records,
+        operation=ports.operation,
     )
     verify_usage_ratio_reference(command, usage_ratio_profile=ports.usage_ratio_profile, operation=ports.operation)
     verify_rental_link_references(

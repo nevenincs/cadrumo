@@ -152,7 +152,7 @@ def unlink_manual_transaction_invoice(
     invoices_repo = resolve_invoice_repository(bucket_id=bucket_id, repository=ports.invoice_repository)
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=ports.bucket_event_repository)
     # The unlink changes one invoice: read and written by its key, guarded on that row.
-    invoices = invoices_repo.load_by_ids((invoice_id,))
+    invoices = invoices_repo.load_by_ids((invoice_id,), operation=operation)
     # The unlink changes one movement: read and written by its key, guarded on that row.
     transactions = transactions_repo.load_by_ids((transaction_id,), operation=operation)
     current = _plan(
@@ -183,7 +183,9 @@ def unlink_manual_transaction_invoice(
         },
     )
     related_writes = (
-        *invoices_repo.guarded_row_writes(tuple(invoices.invoices.values()), tuple(updated_invoices.invoices.values())),
+        *invoices_repo.guarded_row_writes(
+            tuple(invoices.invoices.values()), tuple(updated_invoices.invoices.values()), operation=operation
+        ),
         bucket_event_history_write(event_repository, (event,)),
     )
     try:
@@ -196,7 +198,7 @@ def unlink_manual_transaction_invoice(
         # The batch rolled back whole. Name what changed by re-deciding against
         # the stored state; a change the person's view still matches is a
         # concurrent write to the movement catalogue.
-        fresh_invoices = invoices_repo.load_by_ids((invoice_id,))
+        fresh_invoices = invoices_repo.load_by_ids((invoice_id,), operation=operation)
         fresh_transactions = transactions_repo.load_by_ids((transaction_id,), operation=operation)
         _plan(
             fresh_transactions,

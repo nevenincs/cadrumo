@@ -119,6 +119,7 @@ def test_approval_goes_stale_when_invoice_source_data_changes(
 
         repository.save(
             build_invoice_catalogue([_invoice("2026-0001", taxable_base=Decimal("100.00"), bucket_id=bucket_id)]),
+            operation=_authority_operation_for_test,
         )
         with bundled_indexed_authority().operation() as operation:
             ports = build_draft_review_ports(bucket_id=bucket_id, operation=operation)
@@ -138,6 +139,7 @@ def test_approval_goes_stale_when_invoice_source_data_changes(
         # invoice, so the self-loaded catalogue fingerprint must change.
         repository.save(
             build_invoice_catalogue([_invoice("2026-0001", taxable_base=Decimal("250.00"), bucket_id=bucket_id)]),
+            operation=_authority_operation_for_test,
         )
 
         reasons = approval_stale_reasons(
@@ -171,6 +173,7 @@ def test_approval_not_stale_when_invoice_source_unchanged(
 
         repository.save(
             build_invoice_catalogue([_invoice("2026-0001", taxable_base=Decimal("100.00"), bucket_id=bucket_id)]),
+            operation=_authority_operation_for_test,
         )
         with bundled_indexed_authority().operation() as operation:
             ports = build_draft_review_ports(bucket_id=bucket_id, operation=operation)

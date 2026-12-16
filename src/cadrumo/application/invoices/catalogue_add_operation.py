@@ -495,7 +495,7 @@ def prepare_invoice_add(
         )
     # The transport carries plain text; re-enter the domain owner before port creation.
     business_premises_lease = invoice_add_lease(payload, authority_operation=authority_operation)
-    ports = factory(bucket_id=profile)
+    ports = factory(bucket_id=profile, operation=authority_operation)
     if not payload.lines:
         with validating_governed_facts(authority_operation):
             require_stated_iva_rate(

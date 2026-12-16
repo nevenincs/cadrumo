@@ -281,7 +281,14 @@ def _drift_counts(report: VerificationReport) -> tuple[object, object, object] |
 
 
 def _open_draft(
-    tmp_path: Path, *, modelo: str, period: str, criterion: str, regime: str, authority: GovernedFactSource
+    tmp_path: Path,
+    *,
+    modelo: str,
+    period: str,
+    criterion: str,
+    regime: str,
+    authority: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> Iterator[_Draft]:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         seed_test_profile_record(
@@ -298,7 +305,7 @@ def _open_draft(
         _record_prior_year_renta(objects)
         invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
         invoice = _unpaid(authority=authority)
-        invoices.save(build_invoice_catalogue((invoice,)))
+        invoices.save(build_invoice_catalogue((invoice,)), operation=operation)
         with bundled_indexed_authority().operation() as operation:
             revision_id = operation.snapshot(modelo, filing_year=_YEAR, period=period).revision.id
             work_unit = create_work_unit(
@@ -324,15 +331,21 @@ def _open_draft(
 
 
 @pytest.fixture(params=_WORK, ids=lambda work: f"m{work[0]}")
-def draft(request: pytest.FixtureRequest, tmp_path: Path, operation: GovernedFactSource) -> Iterator[_Draft]:
+def draft(request: pytest.FixtureRequest, tmp_path: Path, operation: PinnedAuthorityOperation) -> Iterator[_Draft]:
     modelo, period = request.param
     yield from _open_draft(
-        tmp_path, modelo=modelo, period=period, criterion="devengo", regime="directa_normal", authority=operation
+        tmp_path,
+        modelo=modelo,
+        period=period,
+        criterion="devengo",
+        regime="directa_normal",
+        authority=operation,
+        operation=operation,
     )
 
 
 @pytest.fixture
-def cash_draft(tmp_path: Path, operation: GovernedFactSource) -> Iterator[_Draft]:
+def cash_draft(tmp_path: Path, operation: PinnedAuthorityOperation) -> Iterator[_Draft]:
     yield from _open_draft(
         tmp_path,
         modelo="130",
@@ -340,14 +353,15 @@ def cash_draft(tmp_path: Path, operation: GovernedFactSource) -> Iterator[_Draft
         criterion="cobros_y_pagos",
         regime="directa_simplificada",
         authority=operation,
+        operation=operation,
     )
 
 
-def test_editing_the_held_invoice_blocks_the_draft(draft: _Draft, operation: GovernedFactSource) -> None:
+def test_editing_the_held_invoice_blocks_the_draft(draft: _Draft, operation: PinnedAuthorityOperation) -> None:
     revision = _calculate(draft)
     assert _drift_counts(_verify(draft, revision)) is None
 
-    draft.invoices.save(build_invoice_catalogue((_corrected_base(authority=operation),)))
+    draft.invoices.save(build_invoice_catalogue((_corrected_base(authority=operation),)), operation=operation)
 
     # The total enters an invoice's identity, so a corrected base is one record out and one in.
     report = _verify(draft, revision)
@@ -384,18 +398,18 @@ def test_deleting_the_held_invoice_blocks_the_draft(draft: _Draft, operation: Pi
     assert report.granted_verificado_completo is False
 
 
-def test_a_new_accrued_invoice_blocks_the_draft(draft: _Draft, operation: GovernedFactSource) -> None:
+def test_a_new_accrued_invoice_blocks_the_draft(draft: _Draft, operation: PinnedAuthorityOperation) -> None:
     revision = _calculate(draft)
 
     added = _unpaid("V-002", on=date(_YEAR, 3, 3), authority=operation)
-    draft.invoices.save(build_invoice_catalogue((draft.invoice, added)))
+    draft.invoices.save(build_invoice_catalogue((draft.invoice, added)), operation=operation)
 
     assert _drift_counts(_verify(draft, revision)) == (0, 0, 1)
 
 
-def test_recalculating_clears_the_drift(draft: _Draft, operation: GovernedFactSource) -> None:
+def test_recalculating_clears_the_drift(draft: _Draft, operation: PinnedAuthorityOperation) -> None:
     revision = _calculate(draft)
-    draft.invoices.save(build_invoice_catalogue((_corrected_base(authority=operation),)))
+    draft.invoices.save(build_invoice_catalogue((_corrected_base(authority=operation),)), operation=operation)
     assert _drift_counts(_verify(draft, revision)) == (0, 1, 1)
 
     assert revision.casilla_values[_M130_INCOME] == Decimal("1000.00")
@@ -404,16 +418,16 @@ def test_recalculating_clears_the_drift(draft: _Draft, operation: GovernedFactSo
     assert _drift_counts(_verify(draft, recalculated)) is None
 
 
-def test_an_invoice_of_a_later_window_is_out_of_scope(draft: _Draft, operation: GovernedFactSource) -> None:
+def test_an_invoice_of_a_later_window_is_out_of_scope(draft: _Draft, operation: PinnedAuthorityOperation) -> None:
     revision = _calculate(draft)
     later_year = _unpaid("V-LATER", on=date(_YEAR + 1, 2, 2), authority=operation)
-    draft.invoices.save(build_invoice_catalogue((draft.invoice, later_year)))
+    draft.invoices.save(build_invoice_catalogue((draft.invoice, later_year)), operation=operation)
     assert _drift_counts(_verify(draft, revision)) is None
 
 
-def test_under_cash_an_unpaid_invoice_is_out_of_scope(cash_draft: _Draft, operation: GovernedFactSource) -> None:
+def test_under_cash_an_unpaid_invoice_is_out_of_scope(cash_draft: _Draft, operation: PinnedAuthorityOperation) -> None:
     revision = _calculate(cash_draft)
-    cash_draft.invoices.save(build_invoice_catalogue((_corrected_base(authority=operation),)))
+    cash_draft.invoices.save(build_invoice_catalogue((_corrected_base(authority=operation),)), operation=operation)
     assert _drift_counts(_verify(cash_draft, revision)) is None
 
 
@@ -464,7 +478,7 @@ def test_a_stored_version_one_draft_stays_readable_and_must_be_calculated_again(
     assert stored.invoice_fingerprint is not None
 
     _requires_recalculating(_verify(draft, stored))
-    draft.invoices.save(build_invoice_catalogue((_corrected_base(authority=operation),)))
+    draft.invoices.save(build_invoice_catalogue((_corrected_base(authority=operation),)), operation=operation)
     _requires_recalculating(_verify(draft, stored))
 
 
@@ -514,12 +528,18 @@ def test_a_filed_return_contradicting_the_election_leaves_no_accrual_scope_to_mi
 
 
 def test_an_oss_draft_of_an_older_version_is_narrower_under_any_criterion(
-    tmp_path: Path, operation: GovernedFactSource
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     """A version 1 OSS digest does not hold the number a correction names, so it never saw a correction move."""
     criterion, regime = "cobros_y_pagos", "directa_simplificada"
     for drafted in _open_draft(
-        tmp_path, modelo="369", period="EXT-1T", criterion=criterion, regime=regime, authority=operation
+        tmp_path,
+        modelo="369",
+        period="EXT-1T",
+        criterion=criterion,
+        regime=regime,
+        authority=operation,
+        operation=operation,
     ):
         assert _narrower(drafted, 1, criterion=criterion, regime=regime) is True
         current = CURRENT_INVOICE_FIELD_SET_VERSION
@@ -541,11 +561,11 @@ def test_recalculating_a_version_one_draft_moves_it_to_the_wider_scope(
     assert not [f for f in _verify(draft, repinned).findings if f.message_locale_key == _NARROWER_KEY]
 
 
-def test_the_annual_scope_holds_the_year_and_not_the_next(draft: _Draft, operation: GovernedFactSource) -> None:
+def test_the_annual_scope_holds_the_year_and_not_the_next(draft: _Draft, operation: PinnedAuthorityOperation) -> None:
     """Modelo 100 reads the whole year through the same scope; only a window's reach differs."""
     late = _unpaid("V-DEC", on=date(_YEAR, 12, 30), authority=operation)
     next_year = _unpaid("V-NEXT", on=date(_YEAR + 1, 1, 2), authority=operation)
-    draft.invoices.save(build_invoice_catalogue((draft.invoice, late, next_year)))
+    draft.invoices.save(build_invoice_catalogue((draft.invoice, late, next_year)), operation=operation)
     with bundled_indexed_authority().operation() as operation:
         revision = operation.snapshot("100", filing_year=_YEAR, period="0A").revision
         snapshot = capture_invoice_fingerprint(
@@ -609,21 +629,25 @@ def _received_unpaid(number: str = "C-001", *, on: date = _ACCRUED, authority: G
 
 
 def test_a_received_invoice_added_after_calculating_blocks_the_draft(
-    draft: _Draft, operation: GovernedFactSource
+    draft: _Draft, operation: PinnedAuthorityOperation
 ) -> None:
     revision = _calculate(draft)
     assert _drift_counts(_verify(draft, revision)) is None
 
-    draft.invoices.save(build_invoice_catalogue((draft.invoice, _received_unpaid(authority=operation))))
+    draft.invoices.save(
+        build_invoice_catalogue((draft.invoice, _received_unpaid(authority=operation))), operation=operation
+    )
 
     assert _drift_counts(_verify(draft, revision)) == (0, 0, 1)
 
 
 def test_under_cash_an_unpaid_received_invoice_is_out_of_scope(
-    cash_draft: _Draft, operation: GovernedFactSource
+    cash_draft: _Draft, operation: PinnedAuthorityOperation
 ) -> None:
     revision = _calculate(cash_draft)
-    cash_draft.invoices.save(build_invoice_catalogue((cash_draft.invoice, _received_unpaid(authority=operation))))
+    cash_draft.invoices.save(
+        build_invoice_catalogue((cash_draft.invoice, _received_unpaid(authority=operation))), operation=operation
+    )
     assert _drift_counts(_verify(cash_draft, revision)) is None
 
 
@@ -633,5 +657,7 @@ def test_a_draft_captured_before_the_expense_scope_must_be_calculated_again(
     """A version 2 draft cannot see a received invoice that entered its window, so it cannot prove it is current."""
     stored = _as_stored_by_the_previous_build(draft, _calculate(draft), draft.invoice, version=2, operation=operation)
 
-    draft.invoices.save(build_invoice_catalogue((draft.invoice, _received_unpaid(authority=operation))))
+    draft.invoices.save(
+        build_invoice_catalogue((draft.invoice, _received_unpaid(authority=operation))), operation=operation
+    )
     _requires_recalculating(_verify(draft, stored))

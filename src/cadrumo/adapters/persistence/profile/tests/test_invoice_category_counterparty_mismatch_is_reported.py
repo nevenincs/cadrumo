@@ -38,6 +38,7 @@ from decimal import Decimal
 from typing import override
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
@@ -98,7 +99,7 @@ class _EmptyTransactionCatalogueReader(InMemoryLedgerReads):
         return LedgerDatePartition(in_window=TransactionCatalogue(), index_complete=True)
 
 
-def _persist_contradicted_supply(secure_objects: SecureObjectRepository) -> str:
+def _persist_contradicted_supply(secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation) -> str:
     """Persist one issued invoice whose category its counterparty cannot bear.
 
     An intra-community supply billed to a Swiss counterparty. Switzerland is
@@ -138,7 +139,7 @@ def _persist_contradicted_supply(secure_objects: SecureObjectRepository) -> str:
         }
     )
     catalogue = build_invoice_catalogue((invoice,))
-    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(catalogue)
+    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(catalogue, operation=operation)
     return invoice.invoice_id
 
 
@@ -184,7 +185,7 @@ def test_the_withheld_invoice_is_collected_not_dropped(secure_objects: SecureObj
     casilla, correctly; the question this pins is whether ANYTHING downstream
     can find out that it did not.
     """
-    invoice_id = _persist_contradicted_supply(secure_objects)
+    invoice_id = _persist_contradicted_supply(secure_objects, operation=pinned_operation_for_tests())
 
     mismatches = _mismatch_diagnostics(_screen(secure_objects))
 
@@ -203,7 +204,7 @@ def test_the_advisory_names_the_invoice_and_both_candidate_fields(
     the country may be. The record cannot tell which, so the remedy names both
     rather than guessing and sending the operator to the wrong correction.
     """
-    _persist_contradicted_supply(secure_objects)
+    _persist_contradicted_supply(secure_objects, operation=pinned_operation_for_tests())
     mismatches = _mismatch_diagnostics(_screen(secure_objects))
 
     assert len(mismatches) == 1
@@ -244,7 +245,7 @@ def test_a_supportable_supply_produces_no_advisory(secure_objects: SecureObjectR
             operation=operation,
         )
     InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(
-        build_invoice_catalogue((invoice,)),
+        build_invoice_catalogue((invoice,)), operation=pinned_operation_for_tests()
     )
 
     mismatches = _mismatch_diagnostics(_screen(secure_objects))

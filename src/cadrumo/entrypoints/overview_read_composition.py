@@ -593,7 +593,7 @@ class _OverviewReadPorts:
             bucket_id=self.bucket_id,
         )
         invoice_repository = InvoiceCatalogueRepository(bucket_id=self.bucket_id)
-        invoices = invoice_repository.load()
+        invoices = invoice_repository.load(operation=operation)
         evidence = PurchaseInvoiceEvidenceService(ports=build_ledger_evidence_ports(bucket_id=self.bucket_id)).list_all(
             bucket_id=self.bucket_id
         )

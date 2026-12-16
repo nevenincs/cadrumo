@@ -366,7 +366,7 @@ class LedgerKnownValuesExecutor:
         if ports.bucket_id != bucket_id or ports.invoices.bucket_id != bucket_id:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         with validating_governed_facts(operation):
-            catalogue = ports.invoices.load_authenticated()
+            catalogue = ports.invoices.load_authenticated(operation=operation)
             if any(attributed != bucket_id for attributed in catalogue.attributed_bucket_ids()):
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             return answer(catalogue)

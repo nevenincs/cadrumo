@@ -94,7 +94,7 @@ class LedgerInvoiceDuplicateExecutor:
         ports = self._factory(bucket_id=profile, operation=operation)
         if ports.bucket_id != profile or ports.invoices.bucket_id != profile:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-        catalogue = ports.invoices.load_authenticated()
+        catalogue = ports.invoices.load_authenticated(operation=operation)
         if any(bucket_id != profile for bucket_id in catalogue.attributed_bucket_ids()):
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         stored = (catalogue.get(invoice_id, authority=operation) for invoice_id in sorted(catalogue.invoice_ids()))

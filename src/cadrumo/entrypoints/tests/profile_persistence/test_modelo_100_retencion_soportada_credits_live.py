@@ -94,7 +94,7 @@ from ....domain.calculations.registry.ids import BindingId
 from ....domain.calculations.registry.tests.authored_editions import newest_authored_edition
 from ....domain.calculations.registry.tests.registry_observations import registry_grounded_observations
 from ....domain.contribuyente.arrendamiento_record import Inquilino, InquilinoEdad
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from ....domain.iva.schema import InvoiceKind, IvaCategory
@@ -844,6 +844,7 @@ def _boundary_receipt(invoice_id: str | None, *, paid: date = _BOUNDARY_PAID) ->
 def _boundary_invoice(receipt_id: str, *, issued: date = _BOUNDARY_ISSUED) -> Invoice:
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "kind": InvoiceKind.ISSUED,
             "invoice_number": "F-BOUNDARY",
             "issued_at": issued,
@@ -888,7 +889,9 @@ def _seed_boundary_invoice(
         ),
         operation=operation,
     )
-    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(build_invoice_catalogue((invoice,)))
+    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(
+        build_invoice_catalogue((invoice,)), operation=operation
+    )
 
 
 def _seed_activity_payer(operation: PinnedAuthorityOperation, retencion: Decimal) -> None:
@@ -996,7 +999,9 @@ def _seed_rental_activity_receipt(
     TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(
         TransactionCatalogue.from_transactions((receipt,), authority=operation), operation=operation
     )
-    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(build_invoice_catalogue((invoice,)))
+    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(
+        build_invoice_catalogue((invoice,)), operation=operation
+    )
 
 
 _IN_YEAR_ISSUED = date(_YEAR, 6, 10)

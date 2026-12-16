@@ -443,7 +443,9 @@ def assert_ledger_link_batch_outcome(ctx: ExecutorOutcome) -> None:
         TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)), operation=ctx.operation
     ).get(row.transaction_id)
     assert persisted is not None and persisted.invoice_id == row.invoice_id
-    invoice = InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).load().invoices[row.invoice_id]
+    invoice = (
+        InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).load(operation=ctx.operation).invoices[row.invoice_id]
+    )
     assert row.transaction_id in invoice.linked_transaction_ids
 
 
@@ -548,7 +550,7 @@ def assert_ledger_check_outcome(ctx: ExecutorOutcome) -> None:
     assert check.checked_transaction_count == 0
     assert check.issues == ()
     assert not check.ready
-    invoices = InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).load().invoices
+    invoices = InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).load(operation=ctx.operation).invoices
     assert len(invoices) == 1
     invoice = next(iter(invoices.values()))
     assert check.link_inconsistencies == (
@@ -582,7 +584,7 @@ def assert_ledger_invoice_add_outcome(ctx: ExecutorOutcome) -> None:
     assert isinstance(created, InvoiceAddResult)
     assert created.profile_id == ctx.profile_id
     assert created.outcome == "created"
-    catalogue = InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).load()
+    catalogue = InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).load(operation=ctx.operation)
     assert len(catalogue.invoices) == 1
     assert created.invoice is not None
     invoice = catalogue.invoices[created.invoice.invoice_id]
@@ -608,7 +610,7 @@ def assert_ledger_invoice_preview_outcome(ctx: ExecutorOutcome) -> None:
         PublicDecimal(decimal="21.00"),
         PublicDecimal(decimal="121.00"),
     )
-    assert not InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).load().invoices
+    assert not InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).load(operation=ctx.operation).invoices
     assert ctx.definition.capabilities.permitted_effects == frozenset({OperationEffect.NONE, OperationEffect.UNKNOWN})
 
 
@@ -619,7 +621,7 @@ def assert_ledger_invoice_presented_declarations_outcome(ctx: ExecutorOutcome) -
     assert isinstance(answer, InvoicePresentedDeclarationsResult)
     assert answer.profile_id == ctx.profile_id
     assert answer.declarations == ()
-    assert not InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).load().invoices
+    assert not InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).load(operation=ctx.operation).invoices
     assert ctx.definition.capabilities.permitted_effects == frozenset({OperationEffect.NONE, OperationEffect.UNKNOWN})
 
 
@@ -682,7 +684,7 @@ def assert_invoice_remove_outcome(ctx: ExecutorOutcome) -> None:
             if invoice_id != ctx.payload.invoice_id
         }
     )
-    assert InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).load() == expected_catalogue
+    assert InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).load(operation=ctx.operation) == expected_catalogue
 
 
 def assert_invoice_update_outcome(ctx: ExecutorOutcome) -> None:
@@ -699,7 +701,7 @@ def assert_invoice_update_outcome(ctx: ExecutorOutcome) -> None:
     assert update.bucket_event_ids
     assert ctx.invoice_catalogue_before is not None
     original = ctx.invoice_catalogue_before.invoices[ctx.payload.invoice_id]
-    persisted = InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).load()
+    persisted = InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).load(operation=ctx.operation)
     assert set(persisted.invoices) == set(ctx.invoice_catalogue_before.invoices)
     corrected = persisted.invoices[ctx.payload.invoice_id]
     assert corrected.invoice_id == original.invoice_id
@@ -732,7 +734,10 @@ def assert_invoice_update_outcome(ctx: ExecutorOutcome) -> None:
 def assert_invoice_catalogue_unchanged(ctx: ExecutorOutcome) -> None:
     """Check the invoice catalogue is unchanged by a read."""
     assert ctx.invoice_catalogue_before is not None
-    assert InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).load() == ctx.invoice_catalogue_before
+    assert (
+        InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).load(operation=ctx.operation)
+        == ctx.invoice_catalogue_before
+    )
 
 
 def assert_ledger_preflight_outcome(ctx: ExecutorOutcome) -> None:

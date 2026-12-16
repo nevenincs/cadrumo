@@ -65,7 +65,7 @@ from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.iva.schema import InvoiceKind, IvaCategory
 from cadrumo.domain.modelos.calculation_revision_m303_handoff import FilingInstanceEvidence
@@ -277,6 +277,7 @@ def _capture_professional_withholding(*, bucket_id: str, operation: PinnedAuthor
         )
         invoice = Invoice.model_validate(
             {
+                "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
                 "kind": InvoiceKind.RECEIVED,
                 "bucket_id": bucket_id,
                 "invoice_number": "REPORT-PROF-2026-001",
@@ -314,8 +315,8 @@ def _capture_professional_withholding(*, bucket_id: str, operation: PinnedAuthor
             }
         )
         repository = InvoiceCatalogueRepository(bucket_id=bucket_id)
-        repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
-        _, source_revision_id = repository.load_revisioned()
+        repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=operation)
+        _, source_revision_id = repository.load_revisioned(operation=operation)
         cadence = load_bucket_withholding_filer_cadence(bucket_id=bucket_id, filing_year=2026, operation=operation)
         capture = build_invoice_withholding_capture(
             invoice,

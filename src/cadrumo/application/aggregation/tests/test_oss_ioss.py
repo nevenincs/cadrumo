@@ -143,7 +143,7 @@ class _OneInvoiceReader:
     def __init__(self, invoice: Invoice) -> None:
         self._catalogue = InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return self._catalogue
 
 

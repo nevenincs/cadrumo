@@ -95,7 +95,7 @@ def persist_ledger(objects: SecureObjectRepository, *, operation: PinnedAuthorit
     TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).save(
         TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation
     )
-    InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).save(InvoiceCatalogue())
+    InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).save(InvoiceCatalogue(), operation=operation)
     InventoryLedgerRepository(objects=objects).save(InventoryLedgerDocument(ledgers=(closed_no_stock_ledger(YEAR),)))
 
 
