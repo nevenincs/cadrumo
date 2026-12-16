@@ -31,6 +31,7 @@ import {
 import type { OperationNextStepV1 } from "../../../shell/ledgerDocumentContract";
 import type { InvoiceKind } from "../../../shell/ledgerInvoiceContract";
 import { useStrings, type Translate } from "../../../shell/strings";
+import { SidePaneNotices } from "../../panes/SidePaneNotices";
 import { formatTime } from "../../../shared/dateFormats";
 import { formatSize } from "../../../shared/numbers";
 import { SetupOffer } from "../../setup/SetupOffer";
@@ -554,45 +555,49 @@ export function FolderIntake({
       {applied && (
         <div className="grid gap-2">
           {applied.stopped && (
-            <Alert
-              tone={unseenCode(applied.stopped.code) ? "warning" : "danger"}
-              role="alert"
-              icon={
-                <Icon
-                  name={
-                    unseenCode(applied.stopped.code) ? "unknown" : "refused"
-                  }
-                />
-              }
-            >
-              <AlertTitle>
-                {applied.stopped.code === "unknown"
-                  ? t("desktop.ledger.documents.unknown")
-                  : applied.stopped.code === "saved_unread"
-                    ? t("desktop.ledger.apply.outcome.saved_unread")
-                    : t("desktop.ledger.documents.not_done")}
-              </AlertTitle>
-              <AlertDescription>
-                {listed(
-                  t,
-                  applied.stopped.files.map((file) => file.name),
-                )}
-              </AlertDescription>
-            </Alert>
+            <SidePaneNotices>
+              <Alert
+                tone={unseenCode(applied.stopped.code) ? "warning" : "danger"}
+                role="alert"
+                icon={
+                  <Icon
+                    name={
+                      unseenCode(applied.stopped.code) ? "unknown" : "refused"
+                    }
+                  />
+                }
+              >
+                <AlertTitle>
+                  {applied.stopped.code === "unknown"
+                    ? t("desktop.ledger.documents.unknown")
+                    : applied.stopped.code === "saved_unread"
+                      ? t("desktop.ledger.apply.outcome.saved_unread")
+                      : t("desktop.ledger.documents.not_done")}
+                </AlertTitle>
+                <AlertDescription>
+                  {listed(
+                    t,
+                    applied.stopped.files.map((file) => file.name),
+                  )}
+                </AlertDescription>
+              </Alert>
+            </SidePaneNotices>
           )}
           {applied.paused && (
-            <Alert
-              tone="warning"
-              icon={<Icon name="pause" />}
-              className="ledger-batch-paused"
-            >
-              <AlertDescription>
-                {applied.paused.action !== null
-                  ? t("desktop.ledger.documents.paused_local_ai")
-                  : t("desktop.ledger.documents.paused_unavailable")}
-                <SetupOffer action={applied.paused.action} className="mt-1" />
-              </AlertDescription>
-            </Alert>
+            <SidePaneNotices>
+              <Alert
+                tone="warning"
+                icon={<Icon name="pause" />}
+                className="ledger-batch-paused"
+              >
+                <AlertDescription>
+                  {applied.paused.action !== null
+                    ? t("desktop.ledger.documents.paused_local_ai")
+                    : t("desktop.ledger.documents.paused_unavailable")}
+                  <SetupOffer action={applied.paused.action} className="mt-1" />
+                </AlertDescription>
+              </Alert>
+            </SidePaneNotices>
           )}
           <Table
             label={t("desktop.ledger.documents.batch_results")}
@@ -705,9 +710,11 @@ export function ConsentHistory({
   ];
   const moreFailed = (pages: LedgerPages<ConsentHistoryRow>) =>
     pages.failure !== null && (
-      <p role="alert" className="text-sm text-destructive">
-        {t("desktop.ledger.documents.read_failed")}
-      </p>
+      <SidePaneNotices>
+        <p role="alert" className="text-sm text-destructive">
+          {t("desktop.ledger.documents.read_failed")}
+        </p>
+      </SidePaneNotices>
     );
   return (
     <div className="ledger-consent grid gap-4 p-3">

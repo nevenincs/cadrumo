@@ -7,6 +7,7 @@ import type { LedgerPort } from "../../../shell/ledger";
 import { translator, useStrings } from "../../../shell/strings";
 import { AssetsSection } from "./AssetsSection";
 import { ASSET_KEYS } from "./assetsWords";
+import { InlineNotices } from "../../panes/SidePaneNotices";
 import { said } from "@/dev/assetsServedWords";
 import {
   REGISTER_DEFAULT_YEAR,
@@ -381,6 +382,13 @@ const meta: Meta<Args> = {
   ),
   args: { locale: "en" },
   argTypes: { locale: { table: { disable: true } } },
+  decorators: [
+    (Story) => (
+      <InlineNotices>
+        <Story />
+      </InlineNotices>
+    ),
+  ],
   parameters: { fill: true, layout: "fullscreen" },
 };
 export default meta;

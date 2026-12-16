@@ -13,6 +13,7 @@ import type { LedgerShape } from "@/dev/ledgerFixture";
 import type { LedgerPeriod } from "../../../shell/ledgerGrammar";
 import type { Readiness } from "../../../shell/ledgerWindow";
 import { usePagePause, WritePauseContext } from "../WritePause";
+import { InlineNotices } from "../../panes/SidePaneNotices";
 import { AccountsPane } from "./AccountsPane";
 import { CapitalGoodsPane } from "./CapitalGoodsPane";
 import { CounterpartiesPane } from "./CounterpartiesPane";
@@ -91,6 +92,13 @@ const meta: Meta<Args> = {
   ),
   args: { locale: "en" },
   argTypes: { locale: { table: { disable: true } } },
+  decorators: [
+    (Story) => (
+      <InlineNotices>
+        <Story />
+      </InlineNotices>
+    ),
+  ],
   parameters: { fill: true, layout: "fullscreen" },
 };
 export default meta;

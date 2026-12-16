@@ -20,6 +20,7 @@ import type {
   LedgerRatiosValidateProjection,
 } from "../../../shell/ledgerClassificationContract";
 import { useStrings } from "../../../shell/strings";
+import { SidePaneNotices } from "../../panes/SidePaneNotices";
 import { WriteHold, type Landing } from "../WritePause";
 import { formatPercent, heldDecimal } from "../../../shared/numbers";
 import { PeriodSelector } from "../PeriodSelector";
@@ -359,9 +360,11 @@ export function RatiosPane({
       )}
       <CallLine call={validation} />
       {mismatch && (
-        <Alert tone="warning" icon={<Icon name="alert" />}>
-          {t("desktop.ledger.ratios.censo_mismatch")}
-        </Alert>
+        <SidePaneNotices>
+          <Alert tone="warning" icon={<Icon name="alert" />}>
+            {t("desktop.ledger.ratios.censo_mismatch")}
+          </Alert>
+        </SidePaneNotices>
       )}
       {eligible.read === null || list.read === null ? (
         <Reading label={t("desktop.ledger.form.reading")} />

@@ -26,6 +26,7 @@ import {
 import { readAnswer } from "../../../shell/ledgerWindow";
 import { useTextLimit } from "../../../shell/ledgerLimits";
 import { useStrings } from "../../../shell/strings";
+import { SidePaneNotices } from "../../panes/SidePaneNotices";
 import { localDay } from "../../../shared/dates";
 import { formatDay } from "../../../shared/dateFormats";
 import { formatAmount } from "../../../shared/numbers";
@@ -606,11 +607,13 @@ export function EvidenceRecords({
           </WriteHold>
         </div>
         {addFailed && (
-          <Alert tone="danger" role="alert" icon={<Icon name="refused" />}>
-            {addFailed === "unknown"
-              ? t("desktop.ledger.documents.unknown")
-              : t("desktop.ledger.documents.not_done")}
-          </Alert>
+          <SidePaneNotices>
+            <Alert tone="danger" role="alert" icon={<Icon name="refused" />}>
+              {addFailed === "unknown"
+                ? t("desktop.ledger.documents.unknown")
+                : t("desktop.ledger.documents.not_done")}
+            </Alert>
+          </SidePaneNotices>
         )}
         {records.length === 0 ? (
           <p className="px-3 py-2 text-sm text-muted-foreground">
@@ -682,9 +685,11 @@ export function EvidenceRecords({
           />
         )}
         {moreFailed && (
-          <p role="alert" className="px-3 py-1 text-sm text-destructive">
-            {t("desktop.ledger.documents.read_failed")}
-          </p>
+          <SidePaneNotices>
+            <p role="alert" className="text-sm text-destructive">
+              {t("desktop.ledger.documents.read_failed")}
+            </p>
+          </SidePaneNotices>
         )}
         {more && (
           <Button
