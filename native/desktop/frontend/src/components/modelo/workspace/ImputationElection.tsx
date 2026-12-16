@@ -11,6 +11,7 @@ import type {
   ProfileImputationStatementState,
 } from "../../../shell/profileContract";
 import type { ProfileCompanionPort } from "../../../shell/profileHousehold";
+import { SidePaneNotices } from "../../panes/SidePaneNotices";
 import { useStrings } from "../../../shell/strings";
 import type { ProfileChange } from "../../../shell/userProfile";
 
@@ -261,11 +262,13 @@ export function ImputationElection({
     if (read.phase === "failed")
       return (
         <div className="flex flex-col items-start gap-2">
-          <Alert tone="warning" icon={<Icon name="alert" />}>
-            {read.failure.code === "not_signed_in"
-              ? t("desktop.profile.signed_out")
-              : t("desktop.profile.unavailable")}
-          </Alert>
+          <SidePaneNotices>
+            <Alert tone="warning" icon={<Icon name="alert" />}>
+              {read.failure.code === "not_signed_in"
+                ? t("desktop.profile.signed_out")
+                : t("desktop.profile.unavailable")}
+            </Alert>
+          </SidePaneNotices>
           <Button size="sm" variant="outline" onClick={() => void load()}>
             {t("workspace.modelo.election.retry")}
           </Button>
@@ -305,11 +308,13 @@ export function ImputationElection({
           </span>
         </div>
         {election.criterion.state === "contradictory" && (
-          <Alert tone="warning" icon={<Icon name="alert" />}>
-            {t("workspace.modelo.election.contradictory", {
-              year: election.tax_year,
-            })}
-          </Alert>
+          <SidePaneNotices>
+            <Alert tone="warning" icon={<Icon name="alert" />}>
+              {t("workspace.modelo.election.contradictory", {
+                year: election.tax_year,
+              })}
+            </Alert>
+          </SidePaneNotices>
         )}
         <Choices
           question={election.criterion_question}
@@ -346,17 +351,26 @@ export function ImputationElection({
           </div>
         )}
         {notice?.kind === "saved" && (
-          <Alert tone="success" icon={<Icon name="check" />}>
-            {t("workspace.modelo.election.saved", { year: election.tax_year })}
-          </Alert>
+          <SidePaneNotices>
+            <Alert tone="success" icon={<Icon name="check" />}>
+              {t("workspace.modelo.election.saved", {
+                year: election.tax_year,
+              })}
+            </Alert>
+          </SidePaneNotices>
         )}
         {failure && (
-          <Alert tone="warning" role="alert" icon={<Icon name="alert" />}>
-            <span>
-              {failure.words ??
-                t(FAILURE_WORDS[failure.code] ?? "desktop.profile.unavailable")}
-            </span>
-          </Alert>
+          <SidePaneNotices>
+            <Alert tone="warning" role="alert" icon={<Icon name="alert" />}>
+              <span>
+                {failure.words ??
+                  t(
+                    FAILURE_WORDS[failure.code] ??
+                      "desktop.profile.unavailable",
+                  )}
+              </span>
+            </Alert>
+          </SidePaneNotices>
         )}
         <div className="flex flex-wrap items-center gap-2">
           <Button

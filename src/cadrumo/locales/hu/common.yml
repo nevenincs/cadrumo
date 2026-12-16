@@ -5523,6 +5523,9 @@ desktop:
       needs_you: 'Rád vár: {count}'
     panes:
       label: A nyomtatvány körüli panelek
+      page: A bevallás panelei
+      status: Állapot és üzenetek
+      status_resize: Az állapot és az üzenetek átméretezése
     prior_values:
       intro: Ha itt nincs meg az a korábbi bevallás, amelyből egy mező összeget hoz
         át, az összeget magad is megadhatod. Az ugyanazokhoz a korábbi bevallásokhoz
@@ -5556,9 +5559,6 @@ desktop:
       withdraw_kept: A nyilatkozat {box} mezője itt nem üríthető, ezért semmit sem
         vontál vissza.
       withdrawn: Nyilatkozat visszavonva
-    status:
-      less: Az üzenet összecsukása
-      more: A teljes üzenet megjelenítése
     view:
       compare: Összevetés
       credits: Levonások

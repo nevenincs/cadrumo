@@ -6,6 +6,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { Icon } from "@/components/ui/icon";
@@ -30,7 +31,12 @@ import type {
   ModeloWorkbenchFormProjectionV1,
 } from "../../../shell/modeloContract/modeloWorkForm";
 import { useStrings, type Translate } from "../../../shell/strings";
-import { FormStatusContext } from "../form/FormStatus";
+import {
+  PageSidePaneFrame,
+  SidePaneToggles,
+  usePageSidePanes,
+} from "../../panes/PageSidePanes";
+import { SidePaneNotices } from "../../panes/SidePaneNotices";
 import { calculationStart } from "./calculationEvidence";
 import { JourneySteps } from "./JourneySteps";
 import { ClippedText } from "./ClippedText";
@@ -93,6 +99,13 @@ const TAB_LEVELS: Partial<Record<WorkspaceView, ModeloFormAttention[]>> = {
  * the step says never changes the header's height. A sentence that may take
  * both rows starts on the shared line, its first line centred on it. */
 const RESULT_ROWS = "grid grid-rows-[var(--spacing-control-md)_--spacing(4)]";
+
+/** The status pane beside every view, in rem: what the declaration and its
+ * last operation say is drawn there, so nothing said moves a view. */
+const STATUS_PANE = { size: 20, min: 14, max: 30, share: 0.35, opens: 64 };
+// The least width in rem a view keeps beside the status pane: the form's
+// rail, the form and the details at their least.
+const VIEW_LEAST = 36;
 
 /**
  * The result's column of the header: the figure on the step's line with its
@@ -262,8 +275,7 @@ export function ModeloWorkspace({
   writeHeld?: boolean;
   /** An apply was refused on a prerequisite that still stands. */
   prerequisiteHeld?: boolean;
-  /** What the last operation answered: in the form view, in the form's
-   * status place; in the other views, under the tabs. */
+  /** What the last operation answered: said in the status pane. */
   notice?: ReactNode;
   slots: WorkspaceSlots;
   /** Runs a next action an operation answers: calculate, recalculate or
@@ -279,6 +291,16 @@ export function ModeloWorkspace({
   onBack(): void;
 }) {
   const t = useStrings();
+  const statusPanes = usePageSidePanes({
+    start: null,
+    end: {
+      ...STATUS_PANE,
+      preference: "modelo.workspace.status",
+      label: t("desktop.modelo.panes.status"),
+      resizeLabel: t("desktop.modelo.panes.status_resize"),
+    },
+    contentLeast: VIEW_LEAST,
+  });
   // The views share one panel, whose content follows the chosen tab.
   const panel = useId();
   // The panel is a Tab stop while it scrolls, named by the chosen tab, so
@@ -508,14 +530,17 @@ export function ModeloWorkspace({
   const banner = form.edit_closure ? (
     <>
       <span>{t("workspace.modelo.filed.read_only")}</span>
-      <Button
-        size="xs"
-        variant="outline"
-        className="ml-auto"
-        onClick={onCorrect}
-      >
-        {t("workspace.modelo.correction.title")}
-      </Button>
+      {/* The history view offers the correction itself. */}
+      {view !== "history" && (
+        <Button
+          size="xs"
+          variant="outline"
+          className="mt-1 justify-self-start"
+          onClick={onCorrect}
+        >
+          {t("workspace.modelo.correction.title")}
+        </Button>
+      )}
     </>
   ) : envelope.admission_refusal ? (
     <span>
@@ -660,103 +685,77 @@ export function ModeloWorkspace({
             className="flex-none"
           />
         )}
+        <SidePaneToggles
+          panes={statusPanes}
+          label={t("desktop.modelo.panes.page")}
+          attentionHint={t("desktop.home.panes.attention")}
+        />
       </div>
-      {/* The form view says these in the form's status place, of fixed
-          height, so they never move its boxes; the other views say them
-          under the tabs. */}
-      {banner && view !== "form" && (
-        <div
-          role="status"
-          data-workspace-banner=""
-          className="flex items-center gap-3 border-b border-border bg-muted px-6 py-2 text-sm"
-        >
-          <Icon name="lock" size="xs" className="text-muted-foreground" />
-          {banner}
-        </div>
-      )}
-      {notice && view !== "form" && (
-        // What the last operation answered can run long; it scrolls on its
-        // own so the view under it keeps its room at any window height.
-        <div
-          data-workspace-notice=""
-          className="flex max-h-1/3 shrink-0 flex-col gap-3 overflow-y-auto px-6 pt-3"
-        >
-          {notice}
-        </div>
-      )}
-      {view === "form" ? (
-        <FormStatusContext.Provider
-          value={
-            banner || notice ? (
-              <>
-                {banner && (
-                  <div
-                    role="status"
-                    data-workspace-banner=""
-                    className="flex min-h-control-sm items-center gap-3 rounded-md bg-muted px-3 text-sm"
-                  >
-                    <Icon
-                      name="lock"
-                      size="xs"
-                      className="text-muted-foreground"
-                    />
-                    {banner}
+      <PageSidePaneFrame panes={statusPanes}>
+        {(banner || notice) && (
+          <SidePaneNotices>
+            {banner && (
+              <Alert data-workspace-banner="" icon={<Icon name="lock" />}>
+                {banner}
+              </Alert>
+            )}
+            {notice && (
+              <div data-workspace-notice="" className="flex flex-col gap-2">
+                {notice}
+              </div>
+            )}
+          </SidePaneNotices>
+        )}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {view === "form" ? (
+            <FormPanes
+              panes={panes}
+              panelId={panel}
+              rail={slots.rail}
+              form={slots.form}
+              details={slots.details ?? null}
+              controls={paneControls}
+              chosen={chosen}
+              staged={
+                stagedCount > 0 && (
+                  <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-border bg-card px-6 py-3 shadow-raised">
+                    <Icon name="edit" size="sm" />
+                    <span className="text-base font-medium">
+                      {t("workspace.modelo.next.apply", {
+                        count: stagedCount,
+                      })}
+                    </span>
+                    <div className="ml-auto flex gap-2">
+                      <Button variant="ghost" onClick={onDiscardStaged}>
+                        {t("workspace.modelo.review.discard")}
+                      </Button>
+                      <Button onClick={onReview}>
+                        {t("workspace.modelo.next_button.apply")}
+                      </Button>
+                    </div>
                   </div>
-                )}
-                {notice && (
-                  <div data-workspace-notice="" className="flex flex-col gap-2">
-                    {notice}
-                  </div>
-                )}
-              </>
-            ) : null
-          }
-        >
-          <FormPanes
-            panes={panes}
-            panelId={panel}
-            rail={slots.rail}
-            form={slots.form}
-            details={slots.details ?? null}
-            controls={paneControls}
-            chosen={chosen}
-            staged={
-              stagedCount > 0 && (
-                <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-border bg-card px-6 py-3 shadow-raised">
-                  <Icon name="edit" size="sm" />
-                  <span className="text-base font-medium">
-                    {t("workspace.modelo.next.apply", { count: stagedCount })}
-                  </span>
-                  <div className="ml-auto flex gap-2">
-                    <Button variant="ghost" onClick={onDiscardStaged}>
-                      {t("workspace.modelo.review.discard")}
-                    </Button>
-                    <Button onClick={onReview}>
-                      {t("workspace.modelo.next_button.apply")}
-                    </Button>
-                  </div>
-                </div>
-              )
-            }
-          />
-        </FormStatusContext.Provider>
-      ) : (
-        <div
-          ref={setPanelEl}
-          id={panel}
-          role="tabpanel"
-          aria-labelledby={tabId(view)}
-          tabIndex={panelScrolls ? 0 : -1}
-          className="@container min-h-0 flex-1 overflow-y-auto px-6 py-6 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-        >
-          {view === "check" && slots.check}
-          {view === "credits" && slots.credits}
-          {view === "compare" && slots.compare}
-          {view === "file" && slots.filing}
-          {view === "sources" && slots.sources}
-          {view === "history" && slots.history}
+                )
+              }
+            />
+          ) : (
+            <div
+              ref={setPanelEl}
+              id={panel}
+              role="tabpanel"
+              aria-labelledby={tabId(view)}
+              tabIndex={panelScrolls ? 0 : -1}
+              className="@container min-h-0 flex-1 overflow-y-auto px-6 py-6 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            >
+              {view === "check" && slots.check}
+              {view === "credits" && slots.credits}
+              {view === "compare" && slots.compare}
+              {view === "file" && slots.filing}
+              {view === "sources" && slots.sources}
+              {view === "history" && slots.history}
+            </div>
+          )}
         </div>
-      )}
+      </PageSidePaneFrame>
       {slots.dialogs}
     </div>
   );

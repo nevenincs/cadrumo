@@ -5554,6 +5554,9 @@ desktop:
       needs_you: 'Te necesita: {count}'
     panes:
       label: Paneles alrededor del formulario
+      page: Paneles de la declaración
+      status: Estado y mensajes
+      status_resize: Cambiar el tamaño del estado y los mensajes
     prior_values:
       intro: Si aquí no consta la declaración anterior de la que una casilla arrastra
         un importe, puedes indicar tú ese importe. Los importes indicados para las
@@ -5586,9 +5589,6 @@ desktop:
       withdraw_kept: La casilla {box} de esta manifestación no se puede vaciar aquí,
         así que no se ha retirado nada.
       withdrawn: Manifestación retirada
-    status:
-      less: Plegar el mensaje
-      more: Ver el mensaje entero
     view:
       compare: Comparar
       credits: Retenciones

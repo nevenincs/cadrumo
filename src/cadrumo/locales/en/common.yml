@@ -5442,6 +5442,9 @@ desktop:
       needs_you: 'Needs you: {count}'
     panes:
       label: Panels around the form
+      page: Declaration panels
+      status: Status and messages
+      status_resize: Resize the status and messages
     prior_values:
       intro: Where no earlier return a box carries from is held here, you can state
         its figure yourself. Figures stated for the same earlier returns are withdrawn
@@ -5473,9 +5476,6 @@ desktop:
       withdraw_kept: Box {box} of this statement cannot be taken out here, so nothing
         was withdrawn.
       withdrawn: Statement withdrawn
-    status:
-      less: Fold the message
-      more: Show the whole message
     view:
       compare: Compare
       credits: Withholdings

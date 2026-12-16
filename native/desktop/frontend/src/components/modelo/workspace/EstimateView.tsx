@@ -7,6 +7,7 @@ import type { LedgerWorkStep } from "../../../shell/ledger";
 import type { ModeloFormAddressV1 } from "../../../shell/modeloContract/modeloEditWork";
 import type { ModeloProjectOperationProjection } from "../../../shell/modeloContract/modeloProject";
 import type { PublicModeloFormField } from "../../../shell/modeloContract/modeloWorkForm";
+import { SidePaneNotices } from "../../panes/SidePaneNotices";
 import { useStrings } from "../../../shell/strings";
 import {
   estimateAmount,
@@ -172,9 +173,11 @@ export function Estimate({
         </Button>
       )}
       {read.phase === "refused" && (
-        <Alert tone="warning" icon={<Icon name="alert" />}>
-          {read.words ?? t("desktop.modelo.credits.estimate.refused")}
-        </Alert>
+        <SidePaneNotices>
+          <Alert tone="warning" icon={<Icon name="alert" />}>
+            {read.words ?? t("desktop.modelo.credits.estimate.refused")}
+          </Alert>
+        </SidePaneNotices>
       )}
       {read.phase === "refused" && read.step && onStep && (
         <Button
@@ -187,9 +190,11 @@ export function Estimate({
         </Button>
       )}
       {read.phase === "failed" && (
-        <Alert tone="warning" icon={<Icon name="alert" />}>
-          {t("desktop.modelo.credits.estimate.failed")}
-        </Alert>
+        <SidePaneNotices>
+          <Alert tone="warning" icon={<Icon name="alert" />}>
+            {t("desktop.modelo.credits.estimate.failed")}
+          </Alert>
+        </SidePaneNotices>
       )}
       {read.phase === "ready" && (
         <Result

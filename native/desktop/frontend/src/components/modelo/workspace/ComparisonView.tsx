@@ -7,7 +7,6 @@ import type { ModeloWorkbenchFormProjectionV1 } from "../../../shell/modeloContr
 import { useStrings } from "../../../shell/strings";
 import type { OpenableSurface } from "../details/Details";
 import { BorradorGuide } from "../../aeatSync/BorradorGuide";
-import { InlineNotices } from "../../panes/SidePaneNotices";
 import type { FormSession } from "../form/session";
 import { BorradorComparison } from "./BorradorComparison";
 import { useBorradorComparison } from "./borradorComparisonRead";
@@ -107,20 +106,16 @@ function Borrador({
       <BorradorComparison read={read} onAsk={ask} locale={locale} />
       {page !== undefined && (
         <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5">
-          {/* The declaration has no status pane: the guide's notices stand
-              in it. */}
-          <InlineNotices>
-            <BorradorGuide
-              port={borrador}
-              profile={envelope.profile_id}
-              page={page}
-              years={[year]}
-              locale={locale}
-              titled
-              onOpenPage={onOpenLink}
-              onImported={() => void ask()}
-            />
-          </InlineNotices>
+          <BorradorGuide
+            port={borrador}
+            profile={envelope.profile_id}
+            page={page}
+            years={[year]}
+            locale={locale}
+            titled
+            onOpenPage={onOpenLink}
+            onImported={() => void ask()}
+          />
         </section>
       )}
     </>

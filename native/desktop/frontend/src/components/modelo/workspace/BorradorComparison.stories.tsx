@@ -1,4 +1,5 @@
 import { RENTA_UNIT } from "@/dev/rentaUnit";
+import { InlineNotices } from "../../panes/SidePaneNotices";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useRef, useState } from "react";
 import { expect, fn, userEvent, waitFor } from "storybook/test";
@@ -112,6 +113,14 @@ const meta: Meta = {
   title: "Pages/Declarations/Borrador comparison",
   id: "modelo-borrador-comparison",
   parameters: { fill: true, layout: "fullscreen" },
+  // A section drawn with no page frame says its notices where they stand.
+  decorators: [
+    (Story) => (
+      <InlineNotices>
+        <Story />
+      </InlineNotices>
+    ),
+  ],
 };
 export default meta;
 type Story = StoryObj;
