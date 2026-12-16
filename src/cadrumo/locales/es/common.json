@@ -992,6 +992,8 @@
 "desktop.declarations.loading": "Leyendo tus declaraciones…",
 "desktop.declarations.maximize": "Maximizar declaraciones",
 "desktop.declarations.notes.label": "Lo que ha anotado el último cálculo",
+"desktop.declarations.panes.status": "Estado y mensajes",
+"desktop.declarations.panes.status_resize": "Cambiar el tamaño del estado y los mensajes",
 "desktop.declarations.position": "Declaración {row} de {count}",
 "desktop.declarations.read_failed": "Cadrumo no ha podido leer tus declaraciones.",
 "desktop.declarations.retry": "Volver a intentarlo",
@@ -10964,5 +10966,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "29f267aa5efbbdaebc9af22ffc6f7875c24b7e38e61847c505d1e03383181a73"
+"source_sha256": "00dc24eaeccb96bb393f490cb7b2a94cfd043d1a6642512a123465f329afcdb8"
 }

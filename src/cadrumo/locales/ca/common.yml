@@ -1749,6 +1749,9 @@ desktop:
     maximize: Maximitza les declaracions
     notes:
       label: El que ha anotat l'últim càlcul
+    panes:
+      status: Estat i missatges
+      status_resize: Canvia la mida de l'estat i els missatges
     position: Declaració {row} de {count}
     read_failed: Cadrumo no ha pogut llegir les teves declaracions.
     retry: Torna-ho a provar

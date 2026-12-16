@@ -1756,6 +1756,9 @@ desktop:
     maximize: Maximizar declaraciones
     notes:
       label: Lo que ha anotado el último cálculo
+    panes:
+      status: Estado y mensajes
+      status_resize: Cambiar el tamaño del estado y los mensajes
     position: Declaración {row} de {count}
     read_failed: Cadrumo no ha podido leer tus declaraciones.
     retry: Volver a intentarlo

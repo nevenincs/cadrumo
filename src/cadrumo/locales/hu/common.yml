@@ -1731,6 +1731,9 @@ desktop:
     maximize: Bevallások teljes méretben
     notes:
       label: Amit a legutóbbi számítás feljegyzett
+    panes:
+      status: Állapot és üzenetek
+      status_resize: Az állapot és az üzenetek átméretezése
     position: '{row}/{count}. bevallás'
     read_failed: A Cadrumo nem tudta beolvasni a bevallásaidat.
     retry: Próbáld újra

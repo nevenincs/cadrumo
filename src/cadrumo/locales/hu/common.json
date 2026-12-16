@@ -992,6 +992,8 @@
 "desktop.declarations.loading": "A bevallásaid beolvasása…",
 "desktop.declarations.maximize": "Bevallások teljes méretben",
 "desktop.declarations.notes.label": "Amit a legutóbbi számítás feljegyzett",
+"desktop.declarations.panes.status": "Állapot és üzenetek",
+"desktop.declarations.panes.status_resize": "Az állapot és az üzenetek átméretezése",
 "desktop.declarations.position": "{row}/{count}. bevallás",
 "desktop.declarations.read_failed": "A Cadrumo nem tudta beolvasni a bevallásaidat.",
 "desktop.declarations.retry": "Próbáld újra",
@@ -10964,5 +10966,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "c8514f2da17b09aacaebf5bd45245225cac92d5b65af1ad96decb909825db4e9"
+"source_sha256": "5fc7e5d313fd73bb346bdebb2951641bdabdac4e2ea0fde85b62b5591b2c9ede"
 }

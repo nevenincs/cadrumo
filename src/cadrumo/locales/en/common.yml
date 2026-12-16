@@ -1692,6 +1692,9 @@ desktop:
     maximize: Maximize declarations
     notes:
       label: What the latest calculation noted
+    panes:
+      status: Status and messages
+      status_resize: Resize the status and messages
     position: Declaration {row} of {count}
     read_failed: Cadrumo could not read your declarations.
     retry: Try again

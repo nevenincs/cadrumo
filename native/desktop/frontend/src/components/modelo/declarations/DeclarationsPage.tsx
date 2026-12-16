@@ -33,6 +33,12 @@ import {
 import { cn } from "@/components/ui/cn";
 import { AeatSyncButton } from "../../aeatSync/AeatSyncButton";
 import { PaneHeader, type PaneControl } from "../../PaneHeader";
+import {
+  PageSidePaneFrame,
+  SidePaneToggles,
+  usePageSidePanes,
+} from "../../panes/PageSidePanes";
+import { SidePaneNotices } from "../../panes/SidePaneNotices";
 import { isProfileStep, type LedgerProfileStep } from "../../../shell/ledger";
 import type { ModeloPort } from "../../../shell/modelo";
 import { modeloWritesFor } from "../../../shell/modeloWriteHolds";
@@ -94,6 +100,12 @@ function useKept<K extends "view" | "sort" | "query" | "collapsed">(
     });
   return [value, set] as const;
 }
+
+// The status pane's default, least and most in rem, and the most of the page's
+// width it takes; the list keeps at least `TAB_LEAST` rem beside it. It starts
+// shown from a page 64 rem wide, until the person chooses.
+const STATUS_PANE = { size: 20, min: 14, max: 30, share: 0.35, opens: 64 };
+const TAB_LEAST = 24;
 
 type View = "todo" | "recorded" | "all";
 /** Work order is the read model's own, in its groups; the others are flat
@@ -364,6 +376,16 @@ export function DeclarationsPage({
   onProfileStep?: (step: LedgerProfileStep, back?: DeclarationReturn) => void;
 }) {
   const t = useStrings();
+  const panes = usePageSidePanes({
+    start: null,
+    end: {
+      ...STATUS_PANE,
+      preference: "declarations.status",
+      label: t("desktop.declarations.panes.status"),
+      resizeLabel: t("desktop.declarations.panes.status_resize"),
+    },
+    contentLeast: TAB_LEAST,
+  });
   const { read, reread } = useDeclarationsList(
     port,
     reader,
@@ -646,7 +668,7 @@ export function DeclarationsPage({
           </label>
         </div>
         {(list.notices.length > 0 || help) && (
-          <div className="flex flex-col gap-2 px-5 pt-3">
+          <SidePaneNotices>
             {list.notices.map((notice) => (
               <Alert
                 key={notice}
@@ -686,7 +708,7 @@ export function DeclarationsPage({
                 )}
               </Alert>
             )}
-          </div>
+          </SidePaneNotices>
         )}
         <div className="flex min-h-0 flex-1 flex-col p-3">
           <DataGrid
@@ -753,7 +775,17 @@ export function DeclarationsPage({
         title={pane.title}
         controls={pane.controls}
         onToggleMaximize={pane.onToggleMaximize}
-      />
+      >
+        <span className="flex-1" />
+        {reader !== null && (
+          <SidePaneToggles
+            panes={panes}
+            label={t("desktop.home.panes.label")}
+            attention={(list?.notices.length ?? 0) > 0}
+            attentionHint={t("desktop.home.panes.attention")}
+          />
+        )}
+      </PaneHeader>
       <section
         ref={page}
         tabIndex={-1}
@@ -761,7 +793,13 @@ export function DeclarationsPage({
         aria-busy={read.phase === "reading" || undefined}
         className="declarations-page flex min-h-0 flex-1 flex-col overflow-hidden bg-background focus-visible:-outline-offset-2"
       >
-        {body}
+        {reader === null ? (
+          body
+        ) : (
+          <PageSidePaneFrame panes={panes}>
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">{body}</div>
+          </PageSidePaneFrame>
+        )}
       </section>
       {reader !== null && list !== null && (
         <NewDeclarationDialog

@@ -205,6 +205,8 @@ _LITERAL_WORKSPACE_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.declarations.loading",
         "desktop.declarations.maximize",
         "desktop.declarations.notes.label",
+        "desktop.declarations.panes.status",
+        "desktop.declarations.panes.status_resize",
         "desktop.declarations.position",
         "desktop.declarations.read_failed",
         "desktop.declarations.retry",
