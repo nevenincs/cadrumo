@@ -79,8 +79,8 @@ def _iva_regime() -> IVARegime:
     return default_iva_regime(effective_date=_DEVENGO_DATE)
 
 
-def _tipo_renta(value: str) -> TipoRentaIrnr:
-    return require_tipo_renta_irnr(value, effective_date=_DEVENGO_DATE)
+def _tipo_renta(value: str, *, authority: GovernedFactSource) -> TipoRentaIrnr:
+    return require_tipo_renta_irnr(value, effective_date=_DEVENGO_DATE, authority=authority)
 
 
 def _resolve_m210_rate(
@@ -140,7 +140,7 @@ def test_committed_convenio_fact_rows_resolve_corrected_legal_anchors() -> None:
     with bundled_indexed_authority().operation() as operation:
         gb_general = resolve_m210_convenio_override(
             country_code="GB",
-            tipo_renta=_tipo_renta("general"),
+            tipo_renta=_tipo_renta("general", authority=operation),
             devengo_date=_DEVENGO_DATE,
             operation=operation,
         )
@@ -153,7 +153,7 @@ def test_committed_convenio_fact_rows_resolve_corrected_legal_anchors() -> None:
     with bundled_indexed_authority().operation() as operation:
         ma_interest = resolve_m210_convenio_override(
             country_code="MA",
-            tipo_renta=_tipo_renta("interest"),
+            tipo_renta=_tipo_renta("interest", authority=operation),
             devengo_date=_DEVENGO_DATE,
             operation=operation,
         )
@@ -163,7 +163,7 @@ def test_committed_convenio_fact_rows_resolve_corrected_legal_anchors() -> None:
     with bundled_indexed_authority().operation() as operation:
         ar_pension = resolve_m210_convenio_override(
             country_code="AR",
-            tipo_renta=_tipo_renta("pension"),
+            tipo_renta=_tipo_renta("pension", authority=operation),
             devengo_date=_DEVENGO_DATE,
             operation=operation,
         )

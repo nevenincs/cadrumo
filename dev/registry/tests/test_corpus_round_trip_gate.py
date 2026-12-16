@@ -16,6 +16,7 @@ from functools import cache
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
@@ -144,7 +145,7 @@ def test_fixture_exists_no_flags_fails(tmp_path: Path) -> None:
 
     validator = _validator_with_corpus(corpus_root, catalogues)
     with pytest.raises(RegistryValidationError, match="corpus_round_trip_verified"):
-        validator.validate_modelo(mutated_modelo)
+        validator.validate_modelo(mutated_modelo, authority=pinned_operation_for_tests())
 
 
 # --- (b) fixture exists + corpus_round_trip_verified=true → OK ---------------
@@ -165,7 +166,7 @@ def test_fixture_exists_round_trip_verified_passes(tmp_path: Path) -> None:
 
     validator = _validator_with_corpus(corpus_root, catalogues)
     # No exception raised: corpus_round_trip_verified + verification_source satisfies the gate
-    validator.validate_modelo(mutated_modelo)
+    validator.validate_modelo(mutated_modelo, authority=pinned_operation_for_tests())
 
 
 # --- (c) fixture exists + provisional_pending_specimen=true → OK -------------
@@ -182,7 +183,7 @@ def test_fixture_exists_provisional_flag_passes(tmp_path: Path) -> None:
 
     validator = _validator_with_corpus(corpus_root, catalogues)
     # No exception raised: provisional flag satisfies the gate
-    validator.validate_modelo(mutated_modelo)
+    validator.validate_modelo(mutated_modelo, authority=pinned_operation_for_tests())
 
 
 # --- (e) explicit injection: gates exercised against the committed synthetic fixture corpus --
@@ -228,7 +229,7 @@ def test_round_trip_gate_fires_against_the_committed_synthetic_corpus() -> None:
         missing_message="explicitly supplied corpus root was not honoured; gate would be silently disabled",
     )
     with pytest.raises(RegistryValidationError, match="corpus_round_trip_verified"):
-        validator.validate_modelo(mutated_modelo)
+        validator.validate_modelo(mutated_modelo, authority=pinned_operation_for_tests())
 
 
 def test_round_trip_gate_provisional_flag_silences_against_the_committed_synthetic_corpus() -> None:
@@ -256,7 +257,7 @@ def test_round_trip_gate_provisional_flag_silences_against_the_committed_synthet
         ),
     )
     # No exception raised: provisional flag opts out of the round-trip gate
-    validator.validate_modelo(mutated_modelo)
+    validator.validate_modelo(mutated_modelo, authority=pinned_operation_for_tests())
 
 
 def test_round_trip_gate_verified_profile_passes_against_the_committed_synthetic_corpus() -> None:
@@ -287,7 +288,7 @@ def test_round_trip_gate_verified_profile_passes_against_the_committed_synthetic
         ),
     )
     # No exception raised: verified + verification_source satisfies both gates
-    validator.validate_modelo(mutated_modelo)
+    validator.validate_modelo(mutated_modelo, authority=pinned_operation_for_tests())
 
 
 # --- (d) no fixture → this gate is dormant; specimen gate handles it ---------
@@ -310,7 +311,7 @@ def test_no_fixture_round_trip_gate_is_dormant(tmp_path: Path) -> None:
 
     validator = _validator_with_corpus(empty_corpus_root, catalogues)
     with pytest.raises(RegistryValidationError) as exc_info:
-        validator.validate_modelo(mutated_modelo)
+        validator.validate_modelo(mutated_modelo, authority=pinned_operation_for_tests())
 
     error_text = str(exc_info.value)
     # Specimen gate fires
@@ -333,7 +334,7 @@ def test_corpus_round_trip_verified_without_verification_source_fails(tmp_path: 
 
     validator = _validator_with_corpus(corpus_root, catalogues)
     with pytest.raises(RegistryValidationError, match="verification_source"):
-        validator.validate_modelo(mutated_modelo)
+        validator.validate_modelo(mutated_modelo, authority=pinned_operation_for_tests())
 
 
 @pytest.mark.parametrize(
@@ -363,7 +364,7 @@ def test_corpus_round_trip_verified_with_each_verification_source_passes(
 
     validator = _validator_with_corpus(corpus_root, catalogues)
     # No exception: any non-None verification_source satisfies the provenance gate
-    validator.validate_modelo(mutated_modelo)
+    validator.validate_modelo(mutated_modelo, authority=pinned_operation_for_tests())
 
 
 def test_verification_source_gate_fires_against_the_committed_synthetic_corpus() -> None:
@@ -387,7 +388,7 @@ def test_verification_source_gate_fires_against_the_committed_synthetic_corpus()
         missing_message="explicitly supplied corpus root was not honoured; gate would be silently disabled",
     )
     with pytest.raises(RegistryValidationError, match="verification_source"):
-        validator.validate_modelo(mutated_modelo)
+        validator.validate_modelo(mutated_modelo, authority=pinned_operation_for_tests())
 
 
 def test_corpus_round_trip_not_verified_with_no_verification_source_is_dormant(
@@ -407,7 +408,7 @@ def test_corpus_round_trip_not_verified_with_no_verification_source_is_dormant(
 
     validator = _validator_with_corpus(corpus_root, catalogues)
     with pytest.raises(RegistryValidationError) as exc_info:
-        validator.validate_modelo(mutated_modelo)
+        validator.validate_modelo(mutated_modelo, authority=pinned_operation_for_tests())
     # Round-trip gate fires (not the provenance gate)
     assert "corpus_round_trip_verified" in str(exc_info.value)
     assert "verification_source" not in str(exc_info.value)

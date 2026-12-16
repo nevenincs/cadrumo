@@ -22,6 +22,7 @@ from ....core.period import Period
 from ....core.prior_domiciliation_election import PriorDomiciliationElection
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError, RegistryValidationError
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.irnr_tipo_renta import m210_tipo_renta_code_projection
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.calculations.registry.tests.published_authority import (
@@ -78,10 +79,10 @@ def _exported_years() -> tuple[int, ...]:
     return tuple(years)
 
 
-def _codes_sharing_a_concept() -> tuple[str, str]:
+def _codes_sharing_a_concept(*, authority: GovernedFactSource) -> tuple[str, str]:
     """Two official codes the registry projects to one rate concept, read from the projection itself."""
     by_concept: dict[str, list[str]] = {}
-    for code, concept in sorted(m210_tipo_renta_code_projection().items()):
+    for code, concept in sorted(m210_tipo_renta_code_projection(authority=authority).items()):
         by_concept.setdefault(concept.value, []).append(code)
     first, second = next(codes for codes in by_concept.values() if len(codes) > 1)[:2]
     return first, second
@@ -107,8 +108,8 @@ def _work_unit(filing_year: int) -> WorkUnit:
     )
 
 
-def _revision(work_unit: WorkUnit, *, code: str | None) -> CalculationRevision:
-    concept = m210_tipo_renta_code_projection()[code].value if code is not None else "general"
+def _revision(work_unit: WorkUnit, *, code: str | None, authority: GovernedFactSource) -> CalculationRevision:
+    concept = m210_tipo_renta_code_projection(authority=authority)[code].value if code is not None else "general"
     inputs = {_TIPO_RENTA: concept, validated_casilla_id("rendimientos_integros"): "1000.00"}
     return CalculationRevision(
         calculation_revision_id=derive_calculation_revision_id(
@@ -144,7 +145,7 @@ def _draft(filing_year: int, code: str | None, operation: PinnedAuthorityOperati
     work_unit = _work_unit(filing_year)
     draft = build_revision_export_draft(
         work_unit=work_unit,
-        revision=_revision(work_unit, code=code),
+        revision=_revision(work_unit, code=code, authority=operation),
         workflow_profile=TaxpayerProfile(tax_id="12345678Z", iva_regime=IVARegime("GENERAL")),
         period=work_unit.period,
         schema_provider=_provider(filing_year),
@@ -191,7 +192,7 @@ def test_some_supported_year_exports_the_tipo_de_renta() -> None:
 def test_the_export_writes_the_official_code_the_revision_retained(
     year: int, which: int, operation: PinnedAuthorityOperation
 ) -> None:
-    code = _codes_sharing_a_concept()[which]
+    code = _codes_sharing_a_concept(authority=operation)[which]
     draft = _draft(year, code, operation)
 
     payload = _rendered(year, draft)
@@ -214,9 +215,9 @@ def test_a_revision_that_retained_no_official_code_is_refused(year: int, operati
     assert (refused.value.context or {}).get("casilla_id") == _TIPO_RENTA, year
 
 
-def test_the_codes_under_test_share_one_rate_concept() -> None:
-    first, second = _codes_sharing_a_concept()
-    projection = m210_tipo_renta_code_projection()
+def test_the_codes_under_test_share_one_rate_concept(operation: PinnedAuthorityOperation) -> None:
+    first, second = _codes_sharing_a_concept(authority=operation)
+    projection = m210_tipo_renta_code_projection(authority=operation)
     assert first != second
     assert projection[first] == projection[second]
     assert Decimal(len(first)) == Decimal(len(second))

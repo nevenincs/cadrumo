@@ -269,6 +269,7 @@ def check_perceptor_clave_scope(
     revision_binding_ids: frozenset[BindingId] = frozenset(),
     *,
     filing_year: int,
+    authority: GovernedFactSource,
 ) -> list[str]:
     """Assert the declared scope names real casillas and claves where it applies.
 
@@ -287,7 +288,7 @@ def check_perceptor_clave_scope(
     try:
         # This form is an annual summary, so its filing coordinate is the year's annual period.
         scope = resolve_perceptor_clave_scope(
-            period=Period.from_year_and_code(filing_year, StandardPeriodCode.ANNUAL.value)
+            period=Period.from_year_and_code(filing_year, StandardPeriodCode.ANNUAL.value), authority=authority
         )
     except GovernedFactNotApplicableError as error:
         return [

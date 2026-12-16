@@ -15,6 +15,7 @@ See Also:
 from __future__ import annotations
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.reference_checker import IdReferenceChecker
@@ -61,7 +62,7 @@ def test_modelo_validation_rejects_construct_without_official_source_evidence() 
         RegistryValidator(
             catalogues.model_copy(update={"sources": {REFERENCE_SOURCE_ID: layout_only_source}}),
             user_profile_schema=load_user_profile_schema(),
-        ).validate_modelo(minimal_modelo(revision))
+        ).validate_modelo(minimal_modelo(revision), authority=pinned_operation_for_tests())
 
 
 def test_a_construct_member_missing_legal_refs_is_refused_not_silently_skipped() -> None:

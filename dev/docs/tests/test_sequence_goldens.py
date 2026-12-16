@@ -332,7 +332,7 @@ def export_release_double_run(
             with pytest.MonkeyPatch.context() as patch:
                 patch.setattr(software_identity, "PACKAGE_VERSION", version)
                 with validating_governed_facts(operation):
-                    aux = software_identity.aeat_aux_version()
+                    aux = software_identity.aeat_aux_version(authority=operation)
                 transcript = execute_sequence(item.sequence, sandbox_root=root)
             runs.append((aux, transcript, (root / "workdir" / _EXPORT_FILE).read_bytes()))
     return runs[0], runs[1]

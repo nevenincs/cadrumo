@@ -499,8 +499,8 @@ def _validated_string_casilla_override(
 ) -> tuple[str, str | None]:
     """Validate one registry-declared string casilla and return its projection."""
     if casilla_def.semantic_role == "irnr_tipo_renta":
-        official_code = validated_m210_official_tipo_renta_code(raw_value, key=key)
-        return projected_m210_tipo_renta_code(official_code), official_code
+        official_code = validated_m210_official_tipo_renta_code(raw_value, key=key, authority=operation)
+        return projected_m210_tipo_renta_code(official_code, authority=operation), official_code
     declarante_selector_role = _registry_calculate_input_declaration(
         "modelo.role.declarante_selector",
         operation=operation,

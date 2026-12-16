@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from cadrumo.core.resources.bundled_data import bundled_path
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.schema import ModeloDefinition
 from cadrumo.domain.calculations.registry.schema_catalogues import RegistryCatalogues
@@ -94,7 +95,7 @@ def test_provisional_field_round_trips(provisional: bool, expected: bool) -> Non
 # --- Gate: no fixture but flag set → validates --------------------------------
 
 
-def test_no_fixture_with_flag_validates(tmp_path: Path) -> None:
+def test_no_fixture_with_flag_validates(tmp_path: Path, governed_fact_scope: ValidatedRegistryAuthority) -> None:
     """Profile with no corpus fixture but provisional_pending_specimen=True must pass."""
     modelo, catalogues = _committed_130()
     empty_corpus_root = tmp_path / "justificantes"
@@ -107,13 +108,15 @@ def test_no_fixture_with_flag_validates(tmp_path: Path) -> None:
 
     validator = _validator(catalogues, justificante_corpus_root=empty_corpus_root)
     # No exception raised: provisional flag satisfies the gate
-    validator.validate_modelo(mutated_modelo)
+    validator.validate_modelo(mutated_modelo, authority=governed_fact_scope)
 
 
 # --- Gate: fixture present, flag unset → validates ----------------------------
 
 
-def test_fixture_present_round_trip_verified_validates(tmp_path: Path) -> None:
+def test_fixture_present_round_trip_verified_validates(
+    tmp_path: Path, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
     """Profile with a corpus fixture PDF and corpus_round_trip_verified=True must pass.
 
     Having a fixture alone is no longer sufficient — the round-trip gate also
@@ -139,7 +142,7 @@ def test_fixture_present_round_trip_verified_validates(tmp_path: Path) -> None:
 
     validator = _validator(catalogues, justificante_corpus_root=corpus_root)
     # No exception raised: fixture present + corpus_round_trip_verified satisfies both gates
-    validator.validate_modelo(mutated_modelo)
+    validator.validate_modelo(mutated_modelo, authority=governed_fact_scope)
 
 
 # --- Explicit injection: the committed synthetic fixture corpus, supplied verbatim --
@@ -164,7 +167,7 @@ def test_corpus_root_resolves_when_explicitly_supplied() -> None:
     assert corpus_root.name == "justificantes"
 
 
-def test_gate_fires_no_fixture_no_flag(tmp_path: Path) -> None:
+def test_gate_fires_no_fixture_no_flag(tmp_path: Path, governed_fact_scope: ValidatedRegistryAuthority) -> None:
     """Gate must raise RegistryValidationError when no fixture exists and flag is False.
 
     Uses M130 with an injected empty corpus root so no fixture directory exists.
@@ -190,10 +193,12 @@ def test_gate_fires_no_fixture_no_flag(tmp_path: Path) -> None:
         missing_message="corpus root must be set; gate would be silent",
     )
     with pytest.raises(RegistryValidationError, match="provisional_pending_specimen"):
-        validator.validate_modelo(mutated_modelo)
+        validator.validate_modelo(mutated_modelo, authority=governed_fact_scope)
 
 
-def test_gate_silent_against_the_committed_synthetic_corpus_for_provisional_and_verified_profiles() -> None:
+def test_gate_silent_against_the_committed_synthetic_corpus_for_provisional_and_verified_profiles(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """Specimen gate exercises against the committed synthetic fixture corpus.
 
     NOTE ON COVERAGE BOUNDARY: The specimen gate fires when no corpus fixture exists
@@ -229,7 +234,7 @@ def test_gate_silent_against_the_committed_synthetic_corpus_for_provisional_and_
     profile_provisional = _committed_profile(provisional=True)
     mutated = revision.model_copy(update={"extraction_profiles": (profile_provisional,)})
     mutated_modelo = modelo.model_copy(update={"revisions": {**modelo.revisions, mutated.id: mutated}})
-    validator.validate_modelo(mutated_modelo)
+    validator.validate_modelo(mutated_modelo, authority=governed_fact_scope)
 
     # Scenario C via production wiring: verified + source satisfies both gates → no error
     profile_verified = _committed_profile(provisional=False).model_copy(
@@ -237,4 +242,4 @@ def test_gate_silent_against_the_committed_synthetic_corpus_for_provisional_and_
     )
     mutated_c = revision.model_copy(update={"extraction_profiles": (profile_verified,)})
     mutated_modelo_c = modelo.model_copy(update={"revisions": {**modelo.revisions, mutated_c.id: mutated_c}})
-    validator.validate_modelo(mutated_modelo_c)
+    validator.validate_modelo(mutated_modelo_c, authority=governed_fact_scope)

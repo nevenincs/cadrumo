@@ -157,19 +157,29 @@ def test_the_manual_route_keeps_a_typed_gross_income() -> None:
     )
 
 
-def test_the_ledger_route_without_an_official_tipo_renta_code_serves_an_operator_decision() -> None:
+def test_the_ledger_route_without_an_official_tipo_renta_code_serves_an_operator_decision(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     with pytest.raises(ModeloAggregationInputConflictError) as refused:
         validate_m210_official_tipo_renta_selection(
-            mode=M210GrossIncomeSourceMode.LEDGER, m210_official_tipo_renta_code=None, text_casilla_inputs={}
+            mode=M210GrossIncomeSourceMode.LEDGER,
+            m210_official_tipo_renta_code=None,
+            text_casilla_inputs={},
+            authority=authority_operation,
         )
 
     _assert_door(refused.value, "m210.tipo_renta.ledger_selection_missing", NoRecoveryOutcome.OPERATOR_DECISION)
 
 
-def test_an_unrecognised_official_tipo_renta_code_serves_an_operator_decision() -> None:
+def test_an_unrecognised_official_tipo_renta_code_serves_an_operator_decision(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     with pytest.raises(ModeloAggregationInputConflictError) as refused:
         validate_m210_official_tipo_renta_selection(
-            mode=M210GrossIncomeSourceMode.MANUAL, m210_official_tipo_renta_code="ZZ", text_casilla_inputs={}
+            mode=M210GrossIncomeSourceMode.MANUAL,
+            m210_official_tipo_renta_code="ZZ",
+            text_casilla_inputs={},
+            authority=authority_operation,
         )
 
     _assert_door(refused.value, "m210.tipo_renta.official_code_mismatch", NoRecoveryOutcome.OPERATOR_DECISION)

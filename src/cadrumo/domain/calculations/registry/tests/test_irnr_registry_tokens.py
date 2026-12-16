@@ -25,8 +25,8 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures(
 _EFFECTIVE_DATE = date(filing_year_envelope().horizon, 1, 1)
 
 
-def test_tipo_renta_tokens_are_published_by_the_validated_catalogue() -> None:
-    catalogue = resolve_tipo_renta_irnr_catalogue(effective_date=_EFFECTIVE_DATE)
+def test_tipo_renta_tokens_are_published_by_the_validated_catalogue(operation: PinnedAuthorityOperation) -> None:
+    catalogue = resolve_tipo_renta_irnr_catalogue(effective_date=_EFFECTIVE_DATE, authority=operation)
 
     assert catalogue.definitions
     assert catalogue.all_tokens == frozenset(definition.token for definition in catalogue.definitions)

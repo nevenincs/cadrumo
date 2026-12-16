@@ -90,10 +90,10 @@ def test_the_registry_build_refuses_a_negative_receipt_result_that_is_not_a_resu
     facts = catalogues.facts.model_copy(update={"facts": {**catalogues.facts.facts, _FACT: changed}})
     authority = CandidateFactAuthority(facts, catalogues.require_supported_filing_years())
     validator = registry_validator.RegistryValidator(catalogues.model_copy(update={"facts": facts}))
-    monkeypatch.setattr(validator, "_validate_registry_modelos", lambda _modelos: [])
+    monkeypatch.setattr(validator, "_validate_registry_modelos", lambda _modelos, *, authority: [])
     monkeypatch.setattr(registry_validator, "validate_registry_scope", lambda _modelos: ())
     monkeypatch.setattr(registry_validator, "validate_form_geometry", lambda _modelos: ())
     monkeypatch.setattr(registry_validator, "validate_household_row_owners", lambda _modelos: ())
 
     with validating_governed_facts(authority), pytest.raises(RegistryValidationError, match="not one of its result"):
-        validator.validate_registry(_worker_compiled_authority.modelos)
+        validator.validate_registry(_worker_compiled_authority.modelos, authority=authority)

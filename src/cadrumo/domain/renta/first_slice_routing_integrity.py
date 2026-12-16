@@ -36,7 +36,7 @@ from __future__ import annotations
 
 from ...core.casilla_id import CasillaId
 from ..calculations.registry.form_codes import form_for_role
-from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calculations.registry.validate_cross_domain_snapshot import register_cross_domain_snapshot_check
 
 
@@ -47,7 +47,7 @@ def check_first_slice_routing(
     revision_binding_ids: frozenset[str] = frozenset(),  # shared Protocol shape, unused here
     *,
     filing_year: int,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> list[str]:
     """Assert every casilla a revision's own first-slice bindings target exists on it.
 
@@ -58,8 +58,7 @@ def check_first_slice_routing(
     ``filing_year`` selects nothing here.
     """
     del filing_year
-    resolved_authority = require_governed_fact_authority(authority, subject="first-slice routing integrity")
-    if modelo_id != form_for_role("renta.annual", authority=resolved_authority):
+    if modelo_id != form_for_role("renta.annual", authority=authority):
         return []
     missing = renta_first_slice_binding_targets - casilla_ids
     if not missing:

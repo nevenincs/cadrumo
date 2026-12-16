@@ -390,6 +390,7 @@ def _resolved_m210_gross_income_mode(
         mode=mode,
         m210_official_tipo_renta_code=m210_official_tipo_renta_code,
         text_casilla_inputs=text_casilla_inputs or {},
+        authority=authority,
     )
     reject_manual_m210_agrupacion_rows_in_ledger_mode(
         mode=mode,

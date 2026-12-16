@@ -46,6 +46,7 @@ from .formula_runtime_ops import (
     resolve_keyed_bracket,
     resolve_scalar_parameter,
 )
+from .governed_fact_scope import GovernedFactSource
 from .ids import BindingId, ParameterId
 from .irnr_tipo_renta import (
     require_tipo_renta_irnr,
@@ -127,7 +128,7 @@ def evaluate_irnr_resolve_tipo_gravamen(expression: FormulaExpression, ctx: _Eva
             tipo_renta=tipo_renta,
             country="",
         )
-    tipo_renta_token = require_tipo_renta_irnr(tipo_renta)
+    tipo_renta_token = require_tipo_renta_irnr(tipo_renta, authority=ctx.operation)
 
     baseline_param = ctx.parameters.get(args.baseline_parameter)
     ctx.operand_refs.extend((args.baseline_parameter, args.country_binding))
@@ -135,7 +136,7 @@ def evaluate_irnr_resolve_tipo_gravamen(expression: FormulaExpression, ctx: _Eva
     country = ctx.enum_binding_values.get(args.country_binding) or ""
     override = _resolve_convenio_override(ctx, country=country, tipo_renta=tipo_renta)
 
-    if tipo_renta_token == tipo_renta_pension_token():
+    if tipo_renta_token == tipo_renta_pension_token(authority=ctx.operation):
         rate = _irnr_pension_effective_rate(args, ctx, override=override, country=country)
         if rate is None:
             _raise_m210_unresolved_outcome(
@@ -240,7 +241,7 @@ def _resolve_convenio_override(
     """
     if not country:
         return None
-    tipo_enum = require_tipo_renta_irnr(tipo_renta)
+    tipo_enum = require_tipo_renta_irnr(tipo_renta, authority=ctx.operation)
     devengo_date = ctx.date_context.get("filing_period")
     if not isinstance(devengo_date, date):
         raise RegistryValidationError("IRNR convenio override requires a filing_period devengo date")
@@ -342,7 +343,7 @@ def evaluate_m210_resolve_base_imponible(expression: FormulaExpression, ctx: _Ev
     ctx.operand_refs.append(args.tipo_casilla_id)
     ctx.operand_casilla_refs.append(args.tipo_casilla_id)
     filing_period = _m210_devengo_date(ctx)
-    tipo_renta_token = require_tipo_renta_irnr(tipo_renta, effective_date=filing_period)
+    tipo_renta_token = require_tipo_renta_irnr(tipo_renta, effective_date=filing_period, authority=ctx.operation)
     country = (ctx.enum_binding_values.get(args.country_binding) or "").upper()
     ctx.operand_refs.append(args.country_binding)
     deductible_expenses = numeric_casilla_value(args.deductible_expenses_casilla_id, ctx)
@@ -352,14 +353,12 @@ def evaluate_m210_resolve_base_imponible(expression: FormulaExpression, ctx: _Ev
             translated_message="errors.calc.m210_gastos_deducibles_negative",
             context={"casilla_id": args.deductible_expenses_casilla_id, "value": str(deductible_expenses)},
         )
-    if tipo_renta_token != tipo_renta_inmobiliaria_token(effective_date=filing_period):
+    if tipo_renta_token != tipo_renta_inmobiliaria_token(effective_date=filing_period, authority=ctx.operation):
         gross = numeric_casilla_value(args.gross_casilla_id, ctx)
         if deductible_expenses == ZERO:
             return gross
         if not m210_allows_art_24_6_expenses(
-            tipo_renta=tipo_renta_token,
-            country_code=country,
-            effective_date=filing_period,
+            tipo_renta=tipo_renta_token, country_code=country, effective_date=filing_period, authority=ctx.operation
         ):
             raise RegistryValidationError(
                 "M210 gastos_deducibles require the EU/EEA Art. 24.6 path",
@@ -490,10 +489,7 @@ def _required_binding_leaf(expression: FormulaExpression, *, op: str, index: int
 
 
 def m210_allows_art_24_6_expenses(
-    *,
-    tipo_renta: TipoRentaIrnr,
-    country_code: str,
-    effective_date: date,
+    *, tipo_renta: TipoRentaIrnr, country_code: str, effective_date: date, authority: GovernedFactSource
 ) -> bool:
     """Return whether a modelo 210 income allows the article 24.6 expense deduction.
 
@@ -501,7 +497,9 @@ def m210_allows_art_24_6_expenses(
     is read as it stood then, so a state that joined or left later is judged by
     the date of the income, not the date the program runs.
     """
-    return tipo_renta == tipo_renta_ue_residente_token(effective_date=effective_date) or is_ue_eea_country_code(
+    return tipo_renta == tipo_renta_ue_residente_token(
+        effective_date=effective_date, authority=authority
+    ) or is_ue_eea_country_code(
         country_code,
         effective_date=effective_date,
     )

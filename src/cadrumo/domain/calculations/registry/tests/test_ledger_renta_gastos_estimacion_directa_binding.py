@@ -345,15 +345,24 @@ def test_modelo_100_renta_ledger_expense_bindings_cite_year_manual(
         assert fase_heading in required_text
 
 
-def test_a_binding_target_is_checked_against_the_revision_it_belongs_to() -> None:
+def test_a_binding_target_is_checked_against_the_revision_it_belongs_to(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     revision = _reviewed_edition_snapshot().revision
     targets = renta_first_slice_binding_target_casillas(revision)
     declared = frozenset(casilla.id for casilla in revision.casillas)
 
     assert {_M100_GASTO_AMORTIZACIONES_CASILLA, "0208", "0227"} <= targets
-    assert check_first_slice_routing("100", declared, targets, filing_year=_REVIEWED_EDITION) == []
+    assert (
+        check_first_slice_routing(
+            "100", declared, targets, filing_year=_REVIEWED_EDITION, authority=authority_operation
+        )
+        == []
+    )
 
-    failures = check_first_slice_routing("100", declared - {"0227"}, targets, filing_year=_REVIEWED_EDITION)
+    failures = check_first_slice_routing(
+        "100", declared - {"0227"}, targets, filing_year=_REVIEWED_EDITION, authority=authority_operation
+    )
     assert len(failures) == 1
     assert "0227" in failures[0]
 

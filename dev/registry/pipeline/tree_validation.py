@@ -585,9 +585,8 @@ def _validate_scoped_candidate(
     # Binding validators and snapshot selection resolve governed vocabulary. They
     # must read the candidate's own compiled facts, exactly as the full authority
     # compile does, never whatever authority happens to be ambient.
-    with validating_governed_facts(
-        CandidateFactAuthority(catalogues.facts, catalogues.require_supported_filing_years())
-    ):
+    candidate = CandidateFactAuthority(catalogues.facts, catalogues.require_supported_filing_years())
+    with validating_governed_facts(candidate):
         # The witness replaces only the registry-wide scope. Every loaded modelo
         # and the compiled catalogues still pass the checks a full authority
         # compile applies, so an absent governed fact is refused on this route too.
@@ -601,7 +600,7 @@ def _validate_scoped_candidate(
             ).schema,
         )
         for loaded_modelo in loaded_modelos:
-            validator.validate_modelo(loaded_modelo)
+            validator.validate_modelo(loaded_modelo, authority=candidate)
         scope_failures = validate_registry_scope(scoped_modelos)
         if scope_failures:
             raise RegistryValidationError(

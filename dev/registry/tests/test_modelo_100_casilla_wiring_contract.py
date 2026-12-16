@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.schema_input_kind import InputKind
 from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions
@@ -16,11 +17,13 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures(
 _NEWEST_EDITION = str(authored_revisions("100")[-1].id)
 
 
-def test_every_formula_target_is_declared_as_the_matching_computed_casilla() -> None:
+def test_every_formula_target_is_declared_as_the_matching_computed_casilla(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """Formula evaluation and casilla input classification share one contract."""
     modelos_by_id, _catalogues = loaded_registry()
 
-    registry_validator().validate_registry(modelos_by_id.values())
+    registry_validator().validate_registry(modelos_by_id.values(), authority=governed_fact_scope)
 
     for modelo in modelos_by_id.values():
         for revision in modelo.revisions.values():
@@ -151,7 +154,7 @@ def test_revision_producer_inventory_keeps_relation_prefill_binding_provenance()
     raise AssertionError("bundled registry has no relation-prefill binding trace")
 
 
-def test_registry_validator_rejects_a_manual_formula_target() -> None:
+def test_registry_validator_rejects_a_manual_formula_target(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     """The load-boundary validator prevents the old M100 drift from returning."""
     modelos_by_id, _catalogues = loaded_registry()
     modelo = modelos_by_id["100"]
@@ -165,10 +168,12 @@ def test_registry_validator_rejects_a_manual_formula_target() -> None:
     broken_modelo = modelo.model_copy(update={"revisions": {**modelo.revisions, revision.id: broken_revision}})
 
     with pytest.raises(RegistryValidationError, match=r"formula .*targets casilla"):
-        registry_validator().validate_modelo(broken_modelo)
+        registry_validator().validate_modelo(broken_modelo, authority=governed_fact_scope)
 
 
-def test_registry_validator_rejects_a_formula_target_without_back_reference() -> None:
+def test_registry_validator_rejects_a_formula_target_without_back_reference(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """The formula target must also name the same formula in its casilla row."""
     modelos_by_id, _catalogues = loaded_registry()
     modelo = modelos_by_id["100"]
@@ -182,10 +187,12 @@ def test_registry_validator_rejects_a_formula_target_without_back_reference() ->
     broken_modelo = modelo.model_copy(update={"revisions": {**modelo.revisions, revision.id: broken_revision}})
 
     with pytest.raises(RegistryValidationError, match=r"whose declared formula is None"):
-        registry_validator().validate_modelo(broken_modelo)
+        registry_validator().validate_modelo(broken_modelo, authority=governed_fact_scope)
 
 
-def test_registry_validator_rejects_a_computed_casilla_without_a_formula_producer() -> None:
+def test_registry_validator_rejects_a_computed_casilla_without_a_formula_producer(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """A computed row cannot silently fall back to an input path."""
     modelos_by_id, _catalogues = loaded_registry()
     modelo = modelos_by_id["100"]
@@ -201,10 +208,12 @@ def test_registry_validator_rejects_a_computed_casilla_without_a_formula_produce
     broken_modelo = modelo.model_copy(update={"revisions": {**modelo.revisions, revision.id: broken_revision}})
 
     with pytest.raises(RegistryValidationError, match=r"computed casilla .*no formula producer declaration"):
-        registry_validator().validate_modelo(broken_modelo)
+        registry_validator().validate_modelo(broken_modelo, authority=governed_fact_scope)
 
 
-def test_registry_validator_rejects_a_noncomputed_casilla_formula_declaration() -> None:
+def test_registry_validator_rejects_a_noncomputed_casilla_formula_declaration(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """Manual rows may remain manual, but cannot carry a deterministic formula declaration."""
     modelos_by_id, _catalogues = loaded_registry()
     modelo = modelos_by_id["100"]
@@ -219,10 +228,10 @@ def test_registry_validator_rejects_a_noncomputed_casilla_formula_declaration() 
     broken_modelo = modelo.model_copy(update={"revisions": {**modelo.revisions, revision.id: broken_revision}})
 
     with pytest.raises(RegistryValidationError, match=r"formula declarations must be computed"):
-        registry_validator().validate_modelo(broken_modelo)
+        registry_validator().validate_modelo(broken_modelo, authority=governed_fact_scope)
 
 
-def test_registry_validator_rejects_duplicate_formula_targets() -> None:
+def test_registry_validator_rejects_duplicate_formula_targets(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     """Two deterministic producers cannot claim the same casilla target."""
     modelos_by_id, _catalogues = loaded_registry()
     modelo = modelos_by_id["100"]
@@ -238,4 +247,4 @@ def test_registry_validator_rejects_duplicate_formula_targets() -> None:
     broken_modelo = modelo.model_copy(update={"revisions": {**modelo.revisions, revision.id: broken_revision}})
 
     with pytest.raises(RegistryValidationError, match=r"duplicate formula target"):
-        registry_validator().validate_modelo(broken_modelo)
+        registry_validator().validate_modelo(broken_modelo, authority=governed_fact_scope)

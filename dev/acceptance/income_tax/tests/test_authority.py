@@ -10,14 +10,18 @@ from pydantic import ValidationError
 
 from cadrumo.core.declaracion_idioma import DeclaracionIdioma
 from cadrumo.core.export_layout_format import ExportLayoutFormat
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.authority_artifact import AuthorityGenerationPin
 from cadrumo.domain.calculations.registry.errors import RegistryError
+from cadrumo.domain.calculations.registry.facts.resolution import GovernedFactQuery, ResolvedGovernedFact
 from cadrumo.domain.calculations.registry.fixed_width_codec import ExportEncoding
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.schema_exports import (
     ExportLayoutDefinition,
     ExportLineEnding,
     ExportRecordDefinition,
 )
+from cadrumo.domain.calculations.registry.schema_references import TemporalSupportEnvelope
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 
 from ..authority import resolve_income_tax_authority
@@ -35,11 +39,6 @@ def _as_of() -> date:
 
 def _completed_year() -> int:
     return filing_year_envelope().horizon - 1
-
-
-@dataclass(frozen=True, slots=True)
-class _Support:
-    floor: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,16 +81,28 @@ def _fixed_width_layout(*, records: bool) -> ExportLayoutDefinition:
 
 
 class _Operation:
-    def __init__(self, *, missing_years: frozenset[int] = frozenset(), m130_records: bool = True) -> None:
+    """Synthetic coordinates over the real governed facts of the pinned authority."""
+
+    def __init__(
+        self,
+        authority: GovernedFactSource,
+        *,
+        missing_years: frozenset[int] = frozenset(),
+        m130_records: bool = True,
+    ) -> None:
+        self._authority = authority
         self._missing_years = missing_years
         self._m130_records = m130_records
+
+    def resolve_governed_fact(self, query: GovernedFactQuery) -> ResolvedGovernedFact:
+        return self._authority.resolve_governed_fact(query)
 
     @property
     def generation(self) -> AuthorityGenerationPin:
         return AuthorityGenerationPin(logical_generation="a" * 64, reader_incarnation="b" * 64)
 
-    def supported_filing_years(self) -> _Support:
-        return _Support(floor=filing_year_envelope().floor)
+    def supported_filing_years(self) -> TemporalSupportEnvelope:
+        return self._authority.supported_filing_years()
 
     def snapshot(self, modelo: str, /, *, filing_year: int, period: str) -> _Snapshot:
         if filing_year in self._missing_years:
@@ -100,9 +111,10 @@ class _Operation:
         return _Snapshot(revision=_Revision(id=f"{modelo}-{filing_year}", export_layouts=(layout,)))
 
 
-@pytest.mark.usefixtures("authority_operation")
-def test_latest_mode_keeps_the_latest_completed_year_when_runtime_aux_identity_replaces_static_layout_token() -> None:
-    report = resolve_income_tax_authority(_Operation(), as_of=_as_of())
+def test_latest_mode_keeps_the_latest_completed_year_when_runtime_aux_identity_replaces_static_layout_token(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    report = resolve_income_tax_authority(_Operation(authority_operation), as_of=_as_of())
 
     assert report.latest_completed_year == report.selected_year == _completed_year()
     assert report.support_gap_years == 0
@@ -113,9 +125,10 @@ def test_latest_mode_keeps_the_latest_completed_year_when_runtime_aux_identity_r
     assert (m100_export.admission, m100_export.refusal_code, m100_export.undeclared_fields) == ("admitted", None, ())
 
 
-@pytest.mark.usefixtures("authority_operation")
-def test_runtime_aux_contract_does_not_require_an_obsolete_static_layout_field() -> None:
-    operation = _Operation()
+def test_runtime_aux_contract_does_not_require_an_obsolete_static_layout_field(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    operation = _Operation(authority_operation)
     layout = operation.snapshot("100", filing_year=_completed_year(), period="0A").revision.export_layouts[0]
 
     assert not hasattr(layout, "aux_version")
@@ -146,9 +159,8 @@ def test_xml_layout_cannot_be_declared_without_the_official_dictionary_source() 
         )
 
 
-@pytest.mark.usefixtures("authority_operation")
-def test_fixed_width_layout_without_records_remains_blocked() -> None:
-    report = resolve_income_tax_authority(_Operation(m130_records=False), as_of=_as_of())
+def test_fixed_width_layout_without_records_remains_blocked(authority_operation: PinnedAuthorityOperation) -> None:
+    report = resolve_income_tax_authority(_Operation(authority_operation, m130_records=False), as_of=_as_of())
 
     assert report.selected_year == _completed_year()
     assert {
@@ -158,10 +170,9 @@ def test_fixed_width_layout_without_records_remains_blocked() -> None:
     } == {("blocked", "no_export_records", "application.filing.export.errors.layout_not_renderable")}
 
 
-@pytest.mark.usefixtures("authority_operation")
-def test_explicit_year_keeps_the_completed_year_gap_visible() -> None:
+def test_explicit_year_keeps_the_completed_year_gap_visible(authority_operation: PinnedAuthorityOperation) -> None:
     explicit = _completed_year() - 1
-    report = resolve_income_tax_authority(_Operation(), as_of=_as_of(), year=explicit)
+    report = resolve_income_tax_authority(_Operation(authority_operation), as_of=_as_of(), year=explicit)
 
     assert (report.selection_mode, report.requested_year, report.selected_year) == (
         "explicit_year",
@@ -171,10 +182,13 @@ def test_explicit_year_keeps_the_completed_year_gap_visible() -> None:
     assert (report.latest_completed_year, report.support_gap_years) == (_completed_year(), 1)
 
 
-@pytest.mark.usefixtures("authority_operation")
-def test_latest_mode_reports_a_missing_newest_coordinate_before_selecting_an_older_one() -> None:
+def test_latest_mode_reports_a_missing_newest_coordinate_before_selecting_an_older_one(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     newest = _completed_year()
-    report = resolve_income_tax_authority(_Operation(missing_years=frozenset({newest})), as_of=_as_of())
+    report = resolve_income_tax_authority(
+        _Operation(authority_operation, missing_years=frozenset({newest})), as_of=_as_of()
+    )
 
     assert report.selected_year == newest - 1
     assert report.support_gap_years == 1

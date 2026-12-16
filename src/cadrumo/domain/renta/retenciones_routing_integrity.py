@@ -101,6 +101,7 @@ def check_m130_retenciones_output_casilla(
     revision_binding_ids: frozenset[BindingId] = frozenset(),
     *,
     filing_year: int,
+    authority: GovernedFactSource,
 ) -> list[str]:
     """Assert a selected route output endpoint exists when its binding is declared.
 
@@ -110,7 +111,7 @@ def check_m130_retenciones_output_casilla(
     """
     try:
         with reading_dated_facts_below_support():
-            route = _registry_m130_retenciones_route(effective_date=date(filing_year, 12, 31))
+            route = _registry_m130_retenciones_route(effective_date=date(filing_year, 12, 31), authority=authority)
     except GovernedFactNotApplicableError:
         # No route is declared for that ejercicio, so there is no output endpoint to assert.
         return []

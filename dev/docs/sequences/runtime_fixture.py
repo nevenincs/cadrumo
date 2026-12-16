@@ -141,7 +141,7 @@ class _RecordedExportVersion(BaseModel):
         require_explicit_authority(authority, subject="_RecordedExportVersion")
         with pytest.MonkeyPatch.context() as selected:
             selected.setattr(software_identity, "PACKAGE_VERSION", self.package_version)
-            software_identity.aeat_aux_version()
+            software_identity.aeat_aux_version(authority=authority)
         return self
 
 

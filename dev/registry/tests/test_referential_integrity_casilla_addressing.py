@@ -5,7 +5,9 @@ from __future__ import annotations
 import pytest
 
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.schema import BindingDefinition, FormulaDefinition, ModeloRevision
 from cadrumo.domain.calculations.registry.schema_base import SourceCitation
 from cadrumo.domain.calculations.registry.schema_formula import FormulaExpression
@@ -59,13 +61,13 @@ _FORMULA_REVISION_APPLICATION_LINKS = (
 )
 
 
-def _validate_revision(revision: ModeloRevision) -> None:
+def _validate_revision(revision: ModeloRevision, *, authority: GovernedFactSource) -> None:
     RegistryValidator(minimal_catalogues(), user_profile_schema=load_user_profile_schema()).validate_modelo(
-        minimal_modelo(revision)
+        minimal_modelo(revision), authority=authority
     )
 
 
-def test_same_number_distinct_segmento_casillas_validate() -> None:
+def test_same_number_distinct_segmento_casillas_validate(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     """Two casillas sharing a number under distinct segmento values both validate.
 
     This is the multi-segment AEAT shape (e.g. Modelo 200 casilla 00562
@@ -76,10 +78,10 @@ def test_same_number_distinct_segmento_casillas_validate() -> None:
     """
     liquidacion = segmented_casilla(SEGMENTED_LIQUIDACION_CASILLA, "00562", "DP200014")
     ecpn = segmented_casilla(SEGMENTED_ECPN_CASILLA, "00562", "DP200032")
-    _validate_revision(minimal_revision(casillas=(liquidacion, ecpn)))
+    _validate_revision(minimal_revision(casillas=(liquidacion, ecpn)), authority=governed_fact_scope)
 
 
-def test_single_segment_duplicate_number_collision_fails() -> None:
+def test_single_segment_duplicate_number_collision_fails(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     """Two segmento-unset casillas sharing a number hard-fail on (None, number).
 
     The casillas carry distinct ids, so the per-kind duplicate-id check
@@ -92,10 +94,10 @@ def test_single_segment_duplicate_number_collision_fails() -> None:
     second = segmented_casilla(_BARE_REUSED_NUMBER_ALT_CASILLA, "00562", None)
     revision = minimal_revision(casillas=(first, second))
     with pytest.raises(RegistryValidationError, match=r"duplicate casilla number '00562'"):
-        _validate_revision(revision)
+        _validate_revision(revision, authority=governed_fact_scope)
 
 
-def test_same_segmento_duplicate_number_collision_fails() -> None:
+def test_same_segmento_duplicate_number_collision_fails(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     """Two casillas sharing a number within one segmento hard-fail.
 
     Within a single record segment a casilla number must still be
@@ -109,10 +111,10 @@ def test_same_segmento_duplicate_number_collision_fails() -> None:
         RegistryValidationError,
         match=r"duplicate casilla number '00562' within segmento 'DP200014'",
     ):
-        _validate_revision(revision)
+        _validate_revision(revision, authority=governed_fact_scope)
 
 
-def test_single_segment_numeric_casilla_id_reference_resolves() -> None:
+def test_single_segment_numeric_casilla_id_reference_resolves(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     """A formula may reference a numeric token only when it is the casilla id.
 
     The casilla sets ``id == number`` with ``segmento`` unset, so ``01``
@@ -145,10 +147,12 @@ def test_single_segment_numeric_casilla_id_reference_resolves() -> None:
     ).model_copy(
         update={"completeness_manifest": manifest},
     )
-    _validate_revision(revision)
+    _validate_revision(revision, authority=governed_fact_scope)
 
 
-def test_ambiguous_cross_segment_bare_number_reference_does_not_resolve() -> None:
+def test_ambiguous_cross_segment_bare_number_reference_does_not_resolve(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """A bare-number reference to a number reused across segments fails to resolve.
 
     Casilla number 00562 occurs in two record segments, so the bare
@@ -176,28 +180,28 @@ def test_ambiguous_cross_segment_bare_number_reference_does_not_resolve() -> Non
         application_links=_FORMULA_REVISION_APPLICATION_LINKS,
     )
     with pytest.raises(RegistryValidationError, match="unknown casilla '00562'"):
-        _validate_revision(revision)
+        _validate_revision(revision, authority=governed_fact_scope)
 
 
-def test_reused_number_with_bare_canonical_id_fails() -> None:
+def test_reused_number_with_bare_canonical_id_fails(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     """A reused printed number cannot leave one casilla addressable by the bare number."""
     ecpn = segmented_casilla(_BARE_REUSED_NUMBER_CASILLA, "00562", None)
     liquidacion = segmented_casilla(SEGMENTED_LIQUIDACION_CASILLA, "00562", "DP200014")
     revision = minimal_revision(casillas=(ecpn, liquidacion))
     with pytest.raises(RegistryValidationError, match=r"ambiguous bare casilla ids \['00562'\]"):
-        _validate_revision(revision)
+        _validate_revision(revision, authority=governed_fact_scope)
 
 
-def test_casilla_id_cannot_equal_another_casilla_display_token() -> None:
+def test_casilla_id_cannot_equal_another_casilla_display_token(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     """A token cannot be one casilla's id and another casilla's display metadata."""
     canonical_owner = segmented_casilla(_BARE_REUSED_NUMBER_CASILLA, "00563", None)
     display_owner = segmented_casilla(SEGMENTED_LIQUIDACION_CASILLA, "00562", "DP200014")
     revision = minimal_revision(casillas=(canonical_owner, display_owner))
     with pytest.raises(RegistryValidationError, match="casilla reference token '00562' is ambiguous"):
-        _validate_revision(revision)
+        _validate_revision(revision, authority=governed_fact_scope)
 
 
-def test_casilla_display_token_cannot_equal_binding_id() -> None:
+def test_casilla_display_token_cannot_equal_binding_id(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     """Casilla metadata tokens cannot collide with non-casilla registry ids."""
     display_owner = segmented_casilla(SEGMENTED_LIQUIDACION_CASILLA, "00562", "DP200014")
     binding = BindingDefinition(
@@ -222,7 +226,7 @@ def test_casilla_display_token_cannot_equal_binding_id() -> None:
         RegistryValidationError,
         match="casilla reference token '00562' is ambiguous; it is binding id '00562'",
     ):
-        _validate_revision(revision)
+        _validate_revision(revision, authority=governed_fact_scope)
 
 
 def test_snapshot_builder_rejects_ambiguous_selected_revision_identity() -> None:
@@ -235,7 +239,9 @@ def test_snapshot_builder_rejects_ambiguous_selected_revision_identity() -> None
         build_minimal_snapshot(revision)
 
 
-def test_bare_number_reference_does_not_resolve_when_id_is_segment_qualified() -> None:
+def test_bare_number_reference_does_not_resolve_when_id_is_segment_qualified(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """A bare number is not a reference shorthand for a segment-qualified casilla.
 
     ``CasillaDefinition.number`` is AEAT/display metadata, not a
@@ -261,10 +267,10 @@ def test_bare_number_reference_does_not_resolve_when_id_is_segment_qualified() -
         application_links=_FORMULA_REVISION_APPLICATION_LINKS,
     )
     with pytest.raises(RegistryValidationError, match="unknown casilla '00562'"):
-        _validate_revision(revision)
+        _validate_revision(revision, authority=governed_fact_scope)
 
 
-def test_duplicate_export_field_ownership_fails() -> None:
+def test_duplicate_export_field_ownership_fails(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     """An export field can be declared by exactly one casilla."""
     first = segmented_casilla(_SEGMENTED_EXPORT_FIELD_CASILLA, "00592", "DP200014").model_copy(
         update={"export_refs": ("modelo-200-page-014b-casilla-00592",)},
@@ -274,4 +280,4 @@ def test_duplicate_export_field_ownership_fails() -> None:
     )
     revision = minimal_revision(casillas=(first, second))
     with pytest.raises(RegistryValidationError, match="is declared by multiple casillas"):
-        _validate_revision(revision)
+        _validate_revision(revision, authority=governed_fact_scope)

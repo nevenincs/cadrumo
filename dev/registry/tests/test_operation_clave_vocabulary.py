@@ -171,9 +171,11 @@ def test_candidate_revision_rejects_letters_outside_its_own_governed_catalogue(
     validator = RegistryValidator(catalogues)
     authority = CandidateFactAuthority(catalogues.facts, catalogues.require_supported_filing_years())
     with validating_governed_facts(authority):
-        assert not validator._validate_revision(modelo, _with_selector_clave(revision, valid))
+        assert not validator._validate_revision(modelo, _with_selector_clave(revision, valid), authority=authority)
         for invalid in (wrong_model, "Z", "Á"):
-            failures = validator._validate_revision(modelo, _with_selector_clave(revision, invalid))
+            failures = validator._validate_revision(
+                modelo, _with_selector_clave(revision, invalid), authority=authority
+            )
             assert any("unknown operation claves" in failure and invalid in failure for failure in failures)
 
 

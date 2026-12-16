@@ -135,12 +135,11 @@ def inspect_authoring_candidate(
         profile_schema_path=profile_schema_path,
     )
     evidence_fingerprint = collect_source_evidence_fingerprints(sources_root, use_cache=False)
-    with validating_governed_facts(
-        CandidateFactAuthority(
-            components.catalogues.facts,
-            components.catalogues.require_supported_filing_years(),
-        )
-    ):
+    candidate = CandidateFactAuthority(
+        components.catalogues.facts,
+        components.catalogues.require_supported_filing_years(),
+    )
+    with validating_governed_facts(candidate):
         from .validator import RegistryValidator
 
         findings = RegistryValidator(
@@ -148,7 +147,7 @@ def inspect_authoring_candidate(
             source_root=sources_root,
             source_evidence_fingerprint=evidence_fingerprint,
             user_profile_schema=components.profile_schema,
-        ).registry_failures(components.modelos)
+        ).registry_failures(components.modelos, authority=candidate)
     return AuthoringCandidateInspection(
         components=components,
         registry_fingerprint=captured_identity.digest,
@@ -268,9 +267,8 @@ def _validated_structural_authority(
     # candidate facts in scope. Without them every ledger-IVA binding refuses
     # rather than resolving a rate kind through the artifact this compile
     # replaces.
-    with validating_governed_facts(
-        CandidateFactAuthority(catalogues.facts, catalogues.require_supported_filing_years())
-    ):
+    candidate = CandidateFactAuthority(catalogues.facts, catalogues.require_supported_filing_years())
+    with validating_governed_facts(candidate):
         # Import only after candidate facts are scoped. The validator imports
         # applicability projections whose typed module constants resolve
         # governed vocabulary; importing it at module load would bootstrap a
@@ -283,7 +281,7 @@ def _validated_structural_authority(
             source_evidence_fingerprint=source_evidence_fingerprint,
             user_profile_schema=authority.profile_schema,
             verdicts=verdicts,
-        ).validate_registry(modelos)
+        ).validate_registry(modelos, authority=candidate)
     if verdicts is not None:
         record_validated(verdicts.registry_key, subject="registry")
     return ValidatedRegistryAuthority.from_validated_components(

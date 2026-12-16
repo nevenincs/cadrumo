@@ -166,17 +166,17 @@ class CommittedRegistryValidator:
     def validate_modelo(self, modelo: ModeloDefinition) -> None:
         """Validate one modelo inside the candidate-fact scope."""
         with validating_governed_facts(self._facts):
-            self._validator.validate_modelo(modelo)
+            self._validator.validate_modelo(modelo, authority=self._facts)
 
     def validate_registry(self, modelos: Iterable[ModeloDefinition]) -> None:
         """Validate every modelo and their relations inside the candidate-fact scope."""
         with validating_governed_facts(self._facts):
-            self._validator.validate_registry(modelos)
+            self._validator.validate_registry(modelos, authority=self._facts)
 
     def registry_failures(self, modelos: Iterable[ModeloDefinition]) -> tuple[str, ...]:
         """Return candidate findings inside the candidate-fact scope."""
         with validating_governed_facts(self._facts):
-            return self._validator.registry_failures(modelos)
+            return self._validator.registry_failures(modelos, authority=self._facts)
 
 
 def committed_registry_validator(catalogues: RegistryCatalogues) -> CommittedRegistryValidator:

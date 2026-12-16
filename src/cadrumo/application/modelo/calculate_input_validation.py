@@ -18,7 +18,7 @@ from ...domain.calculations.registry.casilla_membership import (
 )
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.form_codes import form_for_role
-from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.calculations.registry.ids import (
     BindingId,
     RelationId,
@@ -272,7 +272,7 @@ def text_value(raw_value: str, *, key: str) -> str:
     return value
 
 
-def projected_m210_tipo_renta_code(official_code: str) -> str:
+def projected_m210_tipo_renta_code(official_code: str, *, authority: GovernedFactSource) -> str:
     """Project a validated Modelo 210 official ``tipo_renta`` code to its rate concept.
 
     The generic ``--casilla key=value`` surface cannot render a static Typer
@@ -296,10 +296,10 @@ def projected_m210_tipo_renta_code(official_code: str) -> str:
     per-code form-fidelity display belongs to the fetch-gated full-casilla
     schema.)
     """
-    return m210_tipo_renta_code_projection()[official_code].value
+    return m210_tipo_renta_code_projection(authority=authority)[official_code].value
 
 
-def validated_m210_official_tipo_renta_code(raw_value: str, *, key: str) -> str:
+def validated_m210_official_tipo_renta_code(raw_value: str, *, key: str, authority: GovernedFactSource) -> str:
     """Return the validated raw M210 code without collapsing its identity.
 
     The formula engine receives the conceptual rate token, while the ledger
@@ -309,8 +309,8 @@ def validated_m210_official_tipo_renta_code(raw_value: str, *, key: str) -> str:
     same ledger-selection key.
     """
     value = text_value(raw_value, key=key)
-    projection = m210_tipo_renta_code_projection()
-    fetch_gated_codes = m210_fetch_gated_tipo_renta_codes()
+    projection = m210_tipo_renta_code_projection(authority=authority)
+    fetch_gated_codes = m210_fetch_gated_tipo_renta_codes(authority=authority)
     if value in projection:
         return value
     accepted = ", ".join(sorted(projection))

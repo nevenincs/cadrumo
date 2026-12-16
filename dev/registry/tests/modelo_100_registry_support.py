@@ -17,7 +17,7 @@ from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.ccaa_catalogue import ccaa_choices
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
-from cadrumo.domain.calculations.registry.governed_fact_scope import CandidateFactAuthority
+from cadrumo.domain.calculations.registry.governed_fact_scope import CandidateFactAuthority, GovernedFactSource
 from cadrumo.domain.calculations.registry.schema import ModeloDefinition, ModeloRevision, RegistrySnapshot
 from cadrumo.domain.calculations.registry.schema_catalogues import RegistryCatalogues
 from cadrumo.domain.calculations.registry.snapshot import legal_window_covers_devengo
@@ -324,9 +324,9 @@ def modelo_100_with_revision(modelo: ModeloDefinition, revision: ModeloRevision)
     return modelo.model_copy(update={"revisions": {**modelo.revisions, revision.id: revision}})
 
 
-def assert_registry_validation_error(modelo: ModeloDefinition, *, match: str) -> None:
+def assert_registry_validation_error(modelo: ModeloDefinition, *, match: str, authority: GovernedFactSource) -> None:
     with pytest.raises(RegistryValidationError, match=match):
-        registry_validator().validate_modelo(modelo)
+        registry_validator().validate_modelo(modelo, authority=authority)
 
 
 GENERAL_BASE_ART_48_REF = "ley-35-2006:art-48"

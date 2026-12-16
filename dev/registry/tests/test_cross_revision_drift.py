@@ -19,6 +19,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.governed_fact_scope import CandidateFactAuthority, validating_governed_facts
@@ -1230,7 +1231,7 @@ def test_backend_registry_validation_accepts_committed_corpus_drift_gate(
         source_root=bundled_path(),
         user_profile_schema=load_user_profile_schema(),
         verdicts=bundled_validation_verdicts(),
-    ).validate_registry(modelos)
+    ).validate_registry(modelos, authority=pinned_operation_for_tests())
 
 
 def test_singleton_semantic_role_warning_count_does_not_regress(
@@ -1241,7 +1242,7 @@ def test_singleton_semantic_role_warning_count_does_not_regress(
         warnings.simplefilter("always")
         RegistryValidator(
             catalogues, source_root=bundled_path(), user_profile_schema=load_user_profile_schema()
-        ).validate_registry(modelos)
+        ).validate_registry(modelos, authority=pinned_operation_for_tests())
 
     singleton_warnings = [
         str(item.message)

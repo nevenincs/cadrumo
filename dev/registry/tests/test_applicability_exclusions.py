@@ -24,7 +24,7 @@ from cadrumo.domain.calculations.registry.applicability_models import (
     ModeloApplicabilityRule,
 )
 from cadrumo.domain.calculations.registry.applicability_payer_facts import PayerFactProjection, resolve_payer_fact
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.irpf_income_categories import require_irpf_income_category
 from cadrumo.domain.calculations.registry.irpf_regimes import irpf_estimation_regime_directa_simplificada_token
@@ -155,11 +155,13 @@ def _m347_exclusion_reason(exclusion_id: str) -> str:
 # ---------------------------------------------------------------------
 
 
-def test_an_exclusion_naming_an_undeclared_payer_fact_is_refused() -> None:
+def test_an_exclusion_naming_an_undeclared_payer_fact_is_refused(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     fragment = _fragment(_exclusion(payer_fact="not_a_declared_payer_fact"))
 
     with pytest.raises(RegistryValidationError, match="not_a_declared_payer_fact"):
-        hydrate_applicability_rule(Modelo("347"), fragment)
+        hydrate_applicability_rule(Modelo("347"), fragment, authority=governed_fact_scope)
 
 
 _CODED_FACTS = ("oss_enrolled", "iva_group_member", "iva_group_dominant_entity")
@@ -169,8 +171,7 @@ _CODED_FACTS = ("oss_enrolled", "iva_group_member", "iva_group_dominant_entity")
 @pytest.mark.parametrize("payer_fact", (*_CODED_FACTS, "pays_capital_income_with_retencion"))
 @pytest.mark.parametrize("declared", (True, False), ids=("yes", "no"))
 def test_an_exclusion_reading_either_answer_of_a_three_state_fact_is_accepted(
-    payer_fact: str,
-    declared: bool,
+    payer_fact: str, declared: bool, governed_fact_scope: ValidatedRegistryAuthority
 ) -> None:
     """Every coded fact and every projection over an optional field reads both answers.
 
@@ -179,23 +180,25 @@ def test_an_exclusion_reading_either_answer_of_a_three_state_fact_is_accepted(
     """
     fragment = _fragment(_exclusion(payer_fact=payer_fact, payer_fact_declared=declared))
 
-    rule = hydrate_applicability_rule(Modelo("347"), fragment)
+    rule = hydrate_applicability_rule(Modelo("347"), fragment, authority=governed_fact_scope)
 
     assert [exclusion.id for exclusion in rule.exclusions] == ["m999-excluded"]
 
 
-def test_an_exclusion_naming_an_unknown_role_selection_is_refused() -> None:
+def test_an_exclusion_naming_an_unknown_role_selection_is_refused(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     fragment = _fragment(_exclusion(declaration_role_selection="Z"))
 
     with pytest.raises(RegistryValidationError, match="'Z'"):
-        hydrate_applicability_rule(Modelo("347"), fragment)
+        hydrate_applicability_rule(Modelo("347"), fragment, authority=governed_fact_scope)
 
 
-def test_an_exclusion_naming_an_unknown_axis_token_is_refused() -> None:
+def test_an_exclusion_naming_an_unknown_axis_token_is_refused(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     fragment = _fragment(_exclusion(iva_regimes=("NOT_A_REGIME",)))
 
     with pytest.raises(RegistryValidationError, match="NOT_A_REGIME"):
-        hydrate_applicability_rule(Modelo("347"), fragment)
+        hydrate_applicability_rule(Modelo("347"), fragment, authority=governed_fact_scope)
 
 
 @pytest.mark.parametrize(
@@ -217,7 +220,9 @@ def test_exclusion_ids_are_unique_within_a_rule() -> None:
         _fragment(_exclusion(entity_types=("legal_entity",)), _exclusion(iva_regimes=("GENERAL",)))
 
 
-def test_the_section_validator_reports_an_exclusion_legal_ref_that_does_not_resolve() -> None:
+def test_the_section_validator_reports_an_exclusion_legal_ref_that_does_not_resolve(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     exclusion = _exclusion(entity_types=("legal_entity",), legal_refs=("ley-does-not-exist:art-9",))
     revision = minimal_revision().model_copy(update={"applicability": (_fragment(exclusion),)})
 
@@ -226,15 +231,19 @@ def test_the_section_validator_reports_an_exclusion_legal_ref_that_does_not_reso
         modelo="347",
         revision=revision,
         legal_refs={REFERENCE_LEGAL_ID: minimal_legal_ref()},
+        authority=governed_fact_scope,
     )
 
     assert any("exclusion m999-excluded" in failure and "ley-does-not-exist:art-9" in failure for failure in failures)
 
 
-def test_a_holding_exclusion_overrides_a_declared_yes_and_an_unanswered_one_never_reads_applicable() -> None:
+def test_a_holding_exclusion_overrides_a_declared_yes_and_an_unanswered_one_never_reads_applicable(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     rule = hydrate_applicability_rule(
         Modelo("347"),
         _fragment(_exclusion(payer_fact="bienes_extranjero_above_threshold")),
+        authority=governed_fact_scope,
     )
     base = {"third_party_transactions_above_347_threshold": True}
 
@@ -254,10 +263,13 @@ def test_a_holding_exclusion_overrides_a_declared_yes_and_an_unanswered_one_neve
     assert (ruled_out.verdict, ruled_out.reason) == (ApplicabilityVerdict.NOT_APPLICABLE, "does not apply")
 
 
-def test_an_exclusion_on_an_unanswered_income_category_set_is_undetermined() -> None:
+def test_an_exclusion_on_an_unanswered_income_category_set_is_undetermined(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     rule = hydrate_applicability_rule(
         Modelo("347"),
         _fragment(_exclusion(entity_types=("natural_person",), lacking_income_categories=("actividad_economica",))),
+        authority=governed_fact_scope,
     )
 
     with bundled_indexed_authority().operation() as operation:

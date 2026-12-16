@@ -139,10 +139,17 @@ def test_the_scope_names_only_declared_casillas_and_registry_claves(operation: P
 def test_the_snapshot_check_claims_only_revisions_carrying_perceptor_records(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    del operation  # the leased operation scopes the check's governed-fact read
     revision_bindings = frozenset({"modelo-190-perceptor-row-clave", "modelo-190-perceptor-row-subclave"})
-    assert check_perceptor_clave_scope("111", frozenset(), frozenset(), revision_bindings, filing_year=2025) == []
-    assert check_perceptor_clave_scope("190", frozenset(), frozenset(), frozenset(), filing_year=2025) == []
+    assert (
+        check_perceptor_clave_scope(
+            "111", frozenset(), frozenset(), revision_bindings, filing_year=2025, authority=operation
+        )
+        == []
+    )
+    assert (
+        check_perceptor_clave_scope("190", frozenset(), frozenset(), frozenset(), filing_year=2025, authority=operation)
+        == []
+    )
 
 
 def _revision_surface(
@@ -163,7 +170,12 @@ def test_every_revision_passes_the_check_under_its_own_year(
 ) -> None:
     """Each committed Modelo 190 revision satisfies the scope governing its own year."""
     casillas, bindings = _revision_surface(operation, filing_year)
-    assert check_perceptor_clave_scope("190", casillas, frozenset(), bindings, filing_year=filing_year) == []
+    assert (
+        check_perceptor_clave_scope(
+            "190", casillas, frozenset(), bindings, filing_year=filing_year, authority=operation
+        )
+        == []
+    )
 
 
 def test_a_revision_judged_by_a_later_edition_reports_the_casillas_it_lacks(
@@ -177,7 +189,9 @@ def test_a_revision_judged_by_a_later_edition_reports_the_casillas_it_lacks(
     surface reports exactly those five casillas.
     """
     casillas, bindings = _revision_surface(operation, 2024)
-    assert check_perceptor_clave_scope("190", casillas, frozenset(), bindings, filing_year=2025) == [
+    assert check_perceptor_clave_scope(
+        "190", casillas, frozenset(), bindings, filing_year=2025, authority=operation
+    ) == [
         f"perceptor clave scope names casilla {casilla_id!r}, which the revision does not declare"
         for casilla_id in (
             "perc.prestacion-incapacidad",
@@ -216,9 +230,14 @@ def test_a_year_without_a_scope_edition_is_refused_once_the_revision_declares_bi
         for year in range(supported.floor, supported.horizon + 1)
         if any(
             failure.startswith("no perceptor clave scope edition governs")
-            for failure in check_perceptor_clave_scope("190", casillas, frozenset(), bindings, filing_year=year)
+            for failure in check_perceptor_clave_scope(
+                "190", casillas, frozenset(), bindings, filing_year=year, authority=operation
+            )
         )
     ]
     assert ungoverned == [], f"supported filing year(s) {ungoverned} have no perceptor clave scope edition"
 
-    assert check_perceptor_clave_scope("190", casillas, frozenset(), frozenset(), filing_year=2022) == []
+    assert (
+        check_perceptor_clave_scope("190", casillas, frozenset(), frozenset(), filing_year=2022, authority=operation)
+        == []
+    )

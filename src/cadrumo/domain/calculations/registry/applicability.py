@@ -170,7 +170,7 @@ def hydrate_applicability_rule(
     modelo: Modelo,
     fragment: ApplicabilityRuleDefinition,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ModeloApplicabilityRule:
     """Hydrate a registry-authored applicability fragment into the runtime rule.
 

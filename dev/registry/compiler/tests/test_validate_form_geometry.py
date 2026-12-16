@@ -127,10 +127,10 @@ def test_an_expired_geometry_fact_is_not_treated_as_absent(
     with validating_governed_facts(authority), pytest.raises(ValidationError, match="keys must be unique"):
         validate_form_geometry(())
     validator = registry_validator.RegistryValidator(catalogues.model_copy(update={"facts": facts}))
-    monkeypatch.setattr(validator, "_validate_registry_modelos", lambda _modelos: [])
+    monkeypatch.setattr(validator, "_validate_registry_modelos", lambda _modelos, *, authority: [])
     monkeypatch.setattr(registry_validator, "validate_registry_scope", lambda _modelos: ())
     with validating_governed_facts(authority), pytest.raises(ValidationError, match="keys must be unique"):
-        validator.validate_registry(())
+        validator.validate_registry((), authority=authority)
 
 
 def test_a_prorrata_catalogue_of_another_size_is_refused(governed_fact_scope: ValidatedRegistryAuthority) -> None:

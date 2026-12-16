@@ -17,7 +17,7 @@ from cadrumo.domain.calculations.registry.deadline_coordinate import (
     deadline_window_semantic_coordinates,
 )
 from cadrumo.domain.calculations.registry.errors import RegistrySnapshotError
-from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from cadrumo.domain.calculations.registry.irnr_tipo_renta import m210_tipo_renta_code_projection
 from cadrumo.domain.calculations.registry.period_selector_overlap import period_selectors_overlap
 from cadrumo.domain.calculations.registry.revision_order import revision_windows_intersect
@@ -260,9 +260,7 @@ def validate_informative_class_invariant(modelo: ModeloDefinition) -> list[str]:
 
 
 def validate_m210_tipo_renta_code_projection_parity(
-    modelo: ModeloDefinition,
-    *,
-    projected_codes: Collection[str] | None = None,
+    modelo: ModeloDefinition, *, projected_codes: Collection[str] | None = None, authority: GovernedFactSource
 ) -> list[str]:
     """Enforce parity between the revision code set and governed-fact projection.
 
@@ -284,6 +282,7 @@ def validate_m210_tipo_renta_code_projection_parity(
             modelo is a no-op.
         projected_codes: Optional code set used for the comparison. When omitted,
             the shipped registry projection is resolved at the point of use.
+        authority: Governed-fact authority the caller holds.
     """
     failures: list[str] = []
     projected = set(projected_codes) if projected_codes is not None else None
@@ -294,7 +293,7 @@ def validate_m210_tipo_renta_code_projection_parity(
             ):
                 continue
             if projected is None:
-                projected = set(m210_tipo_renta_code_projection())
+                projected = set(m210_tipo_renta_code_projection(authority=authority))
             declared = {row.key for row in parameter.keyed_brackets}
             prefix = f"modelo {modelo.id} revision {revision.id} parameter {parameter.id!r}"
             for code in sorted(declared - projected):

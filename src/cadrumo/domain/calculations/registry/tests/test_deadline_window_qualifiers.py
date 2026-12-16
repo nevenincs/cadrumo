@@ -8,6 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from .....core.result_disposition import ResultDisposition
+from ..authority import PinnedAuthorityOperation
 from ..errors import RegistryValidationError
 from ..irnr_tipo_renta import m210_tipo_renta_code_projection
 from ..schema_deadlines import DeadlineWindowDefinition
@@ -50,8 +51,10 @@ def test_deadline_window_accepts_canonical_result_disposition_members(dispositio
     assert qualified.resultado_scope is disposition
 
 
-def test_deadline_window_preserves_official_codes_that_share_one_rate_concept() -> None:
-    projection = m210_tipo_renta_code_projection()
+def test_deadline_window_preserves_official_codes_that_share_one_rate_concept(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    projection = m210_tipo_renta_code_projection(authority=operation)
     assert projection["01"].value == "general"
     assert projection["03"].value == "general"
 

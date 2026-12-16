@@ -20,7 +20,6 @@ from cadrumo.domain.calculations.registry.schema import (
     ModeloRevision,
 )
 from cadrumo.domain.calculations.registry.schema_base import CasillaDataType
-from cadrumo.domain.calculations.registry.schema_catalogues import RegistryCatalogues
 from cadrumo.domain.calculations.registry.schema_extraction import (
     ExtractionProfileDefinition,
     ExtractionTargetDefinition,
@@ -192,7 +191,9 @@ def test_dangling_casilla_source_refs(registry_authority: ValidatedRegistryAutho
         check_all_id_references(snapshot, authority=registry_authority)
 
 
-def test_casilla_alias_and_constraints_refs_must_resolve_in_registry_validation() -> None:
+def test_casilla_alias_and_constraints_refs_must_resolve_in_registry_validation(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """Nested casilla alias and constraints refs are catalogue-checked at registry validation."""
     alias = CasillaAlias(
         localization_key=_ALTERNATE_ALIAS_KEY,
@@ -209,7 +210,7 @@ def test_casilla_alias_and_constraints_refs_must_resolve_in_registry_validation(
     )
     revision = minimal_revision(casillas=(casilla,))
 
-    failures = modelo_validation_failures(minimal_modelo(revision))
+    failures = modelo_validation_failures(minimal_modelo(revision), authority=governed_fact_scope)
 
     assert any(
         f"casilla 01 alias '{_ALTERNATE_ALIAS_KEY}' references unknown legal id '{_MISSING_LEGAL_ID}'" in failure
@@ -220,7 +221,9 @@ def test_casilla_alias_and_constraints_refs_must_resolve_in_registry_validation(
     ), f"constraint source_refs must be checked against the source catalogue; got: {failures}"
 
 
-def test_modelo_validation_rejects_casilla_sourced_only_by_executable_parity() -> None:
+def test_modelo_validation_rejects_casilla_sourced_only_by_executable_parity(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     casilla = minimal_casilla(NUMERIC_CASILLA_01).model_copy(update={"source_refs": (PARITY_SOURCE_ID,)})
     revision = minimal_revision(casillas=(casilla,))
 
@@ -230,10 +233,12 @@ def test_modelo_validation_rejects_casilla_sourced_only_by_executable_parity() -
     ):
         RegistryValidator(
             catalogues_with_executable_parity_source(), user_profile_schema=load_user_profile_schema()
-        ).validate_modelo(minimal_modelo(revision))
+        ).validate_modelo(minimal_modelo(revision), authority=governed_fact_scope)
 
 
-def test_modelo_validation_rejects_casilla_constraints_sourced_only_by_executable_parity() -> None:
+def test_modelo_validation_rejects_casilla_constraints_sourced_only_by_executable_parity(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     constraints = CasillaConstraints(
         sign="non_negative",
         legal_refs=(REFERENCE_LEGAL_ID,),
@@ -248,10 +253,12 @@ def test_modelo_validation_rejects_casilla_constraints_sourced_only_by_executabl
     ):
         RegistryValidator(
             catalogues_with_executable_parity_source(), user_profile_schema=load_user_profile_schema()
-        ).validate_modelo(minimal_modelo(revision))
+        ).validate_modelo(minimal_modelo(revision), authority=governed_fact_scope)
 
 
-def test_modelo_validation_rejects_casilla_alias_sourced_only_by_executable_parity() -> None:
+def test_modelo_validation_rejects_casilla_alias_sourced_only_by_executable_parity(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     alias = CasillaAlias(
         localization_key=_ALTERNATE_ALIAS_KEY,
         legal_refs=(REFERENCE_LEGAL_ID,),
@@ -269,7 +276,7 @@ def test_modelo_validation_rejects_casilla_alias_sourced_only_by_executable_pari
     ):
         RegistryValidator(
             catalogues_with_executable_parity_source(), user_profile_schema=load_user_profile_schema()
-        ).validate_modelo(minimal_modelo(revision))
+        ).validate_modelo(minimal_modelo(revision), authority=governed_fact_scope)
 
 
 def test_snapshot_carries_casilla_alias_and_constraints_refs() -> None:
@@ -504,7 +511,9 @@ def test_dangling_cross_reference_legal_refs(registry_authority: ValidatedRegist
     )
 
 
-def test_cross_reference_applicability_predicate_refs_must_resolve_in_registry_validation() -> None:
+def test_cross_reference_applicability_predicate_refs_must_resolve_in_registry_validation(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """Cross-reference applicability predicate refs are load-blocking catalogue references."""
     predicate = ProfilePredicateDefinition(
         field="iva.roi_enrolled",
@@ -529,7 +538,7 @@ def test_cross_reference_applicability_predicate_refs_must_resolve_in_registry_v
     )
     revision = minimal_revision(live_cross_references=(cross_ref,))
 
-    failures = modelo_validation_failures(minimal_modelo(revision))
+    failures = modelo_validation_failures(minimal_modelo(revision), authority=governed_fact_scope)
 
     assert any(
         "cross-reference test.cross-ref applicability predicate 'iva.roi_enrolled' "
@@ -643,7 +652,9 @@ def test_dangling_verification_expectation_computed_casillas() -> None:
         build_minimal_snapshot(revision)
 
 
-def test_verification_predicate_refs_must_resolve_in_registry_validation() -> None:
+def test_verification_predicate_refs_must_resolve_in_registry_validation(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """Verification predicate legal_refs are catalogue-checked at registry validation."""
     predicate = VerificationPredicateDefinition(
         id="any-nonzero:test.predicate",
@@ -653,7 +664,7 @@ def test_verification_predicate_refs_must_resolve_in_registry_validation() -> No
     )
     revision = minimal_revision().model_copy(update={"verification_predicates": (predicate,)})
 
-    failures = modelo_validation_failures(minimal_modelo(revision))
+    failures = modelo_validation_failures(minimal_modelo(revision), authority=governed_fact_scope)
 
     assert any(
         "verification predicate test.predicate references unknown legal id 'ley-35-2006:art-9999'" in failure
@@ -671,12 +682,14 @@ def test_snapshot_carries_verification_predicate_legal_refs(registry_authority: 
     )
     revision = minimal_revision().model_copy(update={"verification_predicates": (predicate,)})
     catalogues = minimal_catalogues()
-    catalogues = RegistryCatalogues(
-        legal={
-            **catalogues.legal,
-            EXTRA_LEGAL_ID: minimal_legal_ref().model_copy(update={"id": EXTRA_LEGAL_ID}),
-        },
-        sources=catalogues.sources,
+    catalogues = catalogues.model_copy(
+        update={
+            "legal": {
+                **catalogues.legal,
+                EXTRA_LEGAL_ID: minimal_legal_ref().model_copy(update={"id": EXTRA_LEGAL_ID}),
+            },
+            "sources": catalogues.sources,
+        }
     )
 
     snapshot = snapshot_for_revision(minimal_modelo(revision), catalogues, revision)

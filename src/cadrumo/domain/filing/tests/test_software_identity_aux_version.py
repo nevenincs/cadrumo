@@ -24,29 +24,31 @@ def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
 
 @pytest.mark.parametrize(("package_version", "token"), (("0.5.1", "051"), ("0.6.0", "060"), ("1.10.2", "1102")))
 def test_aeat_aux_version_derives_from_the_canonical_package_release(
-    monkeypatch: pytest.MonkeyPatch, package_version: str, token: str
+    monkeypatch: pytest.MonkeyPatch, package_version: str, token: str, _pinned_authority: PinnedAuthorityOperation
 ) -> None:
     monkeypatch.setattr(identity_module, "PACKAGE_VERSION", package_version)
 
-    assert aeat_aux_version() == token
+    assert aeat_aux_version(authority=_pinned_authority) == token
 
 
 @pytest.mark.parametrize("package_version", ("0.5.1rc1", "0.5.1+local", "0.5", "0.5.1.2"))
 def test_aeat_aux_version_refuses_non_release_package_versions(
-    monkeypatch: pytest.MonkeyPatch, package_version: str
+    monkeypatch: pytest.MonkeyPatch, package_version: str, _pinned_authority: PinnedAuthorityOperation
 ) -> None:
     monkeypatch.setattr(identity_module, "PACKAGE_VERSION", package_version)
 
     with pytest.raises(FilingExportDesignIntegrityError) as raised:
-        aeat_aux_version()
+        aeat_aux_version(authority=_pinned_authority)
 
     assert (raised.value.context or {}).get("reason") == "package_version_not_three_components"
 
 
-def test_aeat_aux_version_refuses_a_release_that_exceeds_aeat_wire_width(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_aeat_aux_version_refuses_a_release_that_exceeds_aeat_wire_width(
+    monkeypatch: pytest.MonkeyPatch, _pinned_authority: PinnedAuthorityOperation
+) -> None:
     monkeypatch.setattr(identity_module, "PACKAGE_VERSION", "0.123.4")
 
     with pytest.raises(FilingExportDesignIntegrityError) as raised:
-        aeat_aux_version()
+        aeat_aux_version(authority=_pinned_authority)
 
     assert (raised.value.context or {}).get("reason") == "package_version_exceeds_aux_width"

@@ -18,6 +18,8 @@ from cadrumo.core.tax_domain import TaxDomain
 from cadrumo.core.toml import freeze_toml
 from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
+from cadrumo.domain.calculations.registry.facts.schema import GovernedFactCatalogue
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.reference_checks import check_all_id_references
 from cadrumo.domain.calculations.registry.schema import (
     BindingDefinition,
@@ -63,6 +65,7 @@ from cadrumo.domain.calculations.registry.tests.snapshot_support import (
     fixture_authority,
 )
 
+from ..compiler.authority import compiled_bundled_authority
 from ..compiler.validator import RegistryValidator
 from .profile_schema_support import load_user_profile_schema
 
@@ -234,10 +237,46 @@ def _minimal_source_refs() -> dict[str, SourceReference]:
     }
 
 
-def _minimal_catalogues() -> RegistryCatalogues:
+# The facts every registered cross-domain snapshot check reads for any modelo,
+# so a minimal snapshot is checked under its own authority exactly as the
+# compiled registry declares them.
+_CROSS_DOMAIN_CHECK_FACT_IDS = ("modelo-role-routing", "m130-retenciones-output-routing")
+
+
+def _cross_domain_check_catalogues() -> RegistryCatalogues:
+    """Those facts, with the legal and source references they cite, from the compiled registry."""
+    compiled = compiled_bundled_authority().catalogues
+    facts = {fact_id: compiled.facts.facts[fact_id] for fact_id in _CROSS_DOMAIN_CHECK_FACT_IDS}
+    cited = _cited_reference_ids([fact.model_dump(mode="json") for fact in facts.values()])
     return RegistryCatalogues(
-        legal={_REFERENCE_LEGAL_ID: _minimal_legal_ref()},
-        sources=_minimal_source_refs(),
+        legal={ref: compiled.legal[ref] for ref in cited["legal_refs"]},
+        sources={ref: compiled.sources[ref] for ref in cited["source_refs"]},
+        facts=GovernedFactCatalogue(facts=facts),
+    )
+
+
+def _cited_reference_ids(payload: object) -> dict[str, set[str]]:
+    cited: dict[str, set[str]] = {"legal_refs": set(), "source_refs": set()}
+    pending = [payload]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, dict):
+            for key, value in item.items():
+                if key in cited and isinstance(value, list):
+                    cited[key].update(str(ref) for ref in value)
+                else:
+                    pending.append(value)
+        elif isinstance(item, list):
+            pending.extend(item)
+    return cited
+
+
+def _minimal_catalogues() -> RegistryCatalogues:
+    checks = _cross_domain_check_catalogues()
+    return RegistryCatalogues(
+        legal={**checks.legal, _REFERENCE_LEGAL_ID: _minimal_legal_ref()},
+        sources={**checks.sources, **_minimal_source_refs()},
+        facts=checks.facts,
         # The published registry-wide declaration, so fixtures follow its span.
         supported_filing_years=published_supported_filing_years(),
     )
@@ -407,10 +446,8 @@ def _build_snapshot_with_missing_legal(revision: ModeloRevision, missing_legal_i
     """
     # First build a snapshot where the bad ID is in the catalogue so construction succeeds.
     extra_legal = _minimal_legal_ref().model_copy(update={"id": missing_legal_id})
-    augmented_catalogues = RegistryCatalogues(
-        legal={_REFERENCE_LEGAL_ID: _minimal_legal_ref(), missing_legal_id: extra_legal},
-        sources=_minimal_source_refs(),
-    )
+    catalogues = _minimal_catalogues()
+    augmented_catalogues = catalogues.model_copy(update={"legal": {**catalogues.legal, missing_legal_id: extra_legal}})
     modelo = _minimal_modelo(revision)
     snapshot = _snapshot_for_revision(modelo, augmented_catalogues, revision)
     # Now remove the ref from the snapshot's legal map to simulate the gap.
@@ -421,11 +458,9 @@ def _build_snapshot_with_missing_legal(revision: ModeloRevision, missing_legal_i
 def _build_snapshot_with_missing_source(revision: ModeloRevision, missing_source_id: str) -> RegistrySnapshot:
     """Build a snapshot whose `sources` map omits a ref that the revision content references."""
     extra_source = _minimal_source_ref().model_copy(update={"id": missing_source_id})
-    sources = _minimal_source_refs()
-    sources[missing_source_id] = extra_source
-    augmented_catalogues = RegistryCatalogues(
-        legal={_REFERENCE_LEGAL_ID: _minimal_legal_ref()},
-        sources=sources,
+    catalogues = _minimal_catalogues()
+    augmented_catalogues = catalogues.model_copy(
+        update={"sources": {**catalogues.sources, missing_source_id: extra_source}}
     )
     modelo = _minimal_modelo(revision)
     snapshot = _snapshot_for_revision(modelo, augmented_catalogues, revision)
@@ -495,9 +530,11 @@ single_segment_casilla = _single_segment_casilla
 snapshot_for_revision = _snapshot_for_revision
 
 
-def modelo_validation_failures(modelo: ModeloDefinition) -> list[str]:
+def modelo_validation_failures(modelo: ModeloDefinition, *, authority: GovernedFactSource) -> list[str]:
     try:
-        RegistryValidator(minimal_catalogues(), user_profile_schema=load_user_profile_schema()).validate_modelo(modelo)
+        RegistryValidator(minimal_catalogues(), user_profile_schema=load_user_profile_schema()).validate_modelo(
+            modelo, authority=authority
+        )
     except RegistryValidationError as exc:
         return str(exc).splitlines()
     return []
@@ -511,24 +548,25 @@ def catalogues_with_executable_parity_source() -> RegistryCatalogues:
         },
     )
     catalogues = minimal_catalogues()
-    return RegistryCatalogues(
-        legal=catalogues.legal,
-        sources={**catalogues.sources, PARITY_SOURCE_ID: parity_source},
+    return catalogues.model_copy(
+        update={"legal": catalogues.legal, "sources": {**catalogues.sources, PARITY_SOURCE_ID: parity_source}}
     )
 
 
 def assert_extra_catalogue_ids_resolve(revision: ModeloRevision) -> None:
     """A snapshot over catalogues that add one legal and one source id resolves every id the revision cites."""
     catalogues = minimal_catalogues()
-    catalogues = RegistryCatalogues(
-        legal={
-            **catalogues.legal,
-            EXTRA_LEGAL_ID: minimal_legal_ref().model_copy(update={"id": EXTRA_LEGAL_ID}),
-        },
-        sources={
-            **catalogues.sources,
-            EXTRA_SOURCE_ID: minimal_source_ref().model_copy(update={"id": EXTRA_SOURCE_ID}),
-        },
+    catalogues = catalogues.model_copy(
+        update={
+            "legal": {
+                **catalogues.legal,
+                EXTRA_LEGAL_ID: minimal_legal_ref().model_copy(update={"id": EXTRA_LEGAL_ID}),
+            },
+            "sources": {
+                **catalogues.sources,
+                EXTRA_SOURCE_ID: minimal_source_ref().model_copy(update={"id": EXTRA_SOURCE_ID}),
+            },
+        }
     )
 
     modelo = minimal_modelo(revision)

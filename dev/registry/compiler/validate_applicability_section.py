@@ -28,6 +28,7 @@ from cadrumo.domain.calculations.registry.applicability import hydrate_applicabi
 from cadrumo.domain.calculations.registry.applicability_payer_facts import PayerFactLedgerSource, PayerFactProjection
 from cadrumo.domain.calculations.registry.binding_aggregation import binding_aggregation_op
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo.domain.calculations.registry.schema_references import LegalReference
 
@@ -40,6 +41,7 @@ def validate_applicability_section(
     modelo: str,
     revision: ModeloRevision,
     legal_refs: Mapping[str, LegalReference],
+    authority: GovernedFactSource,
 ) -> list[str]:
     """Return applicability-rule reference, cardinality and hydration failures.
 
@@ -59,6 +61,7 @@ def validate_applicability_section(
             ``modelo`` field.
         revision: The revision supplying the ``applicability`` family.
         legal_refs: The bundled legal-reference catalogue, keyed by id.
+        authority: Governed-fact authority the caller holds.
     """
     failures: list[str] = []
     rules = revision.applicability
@@ -74,7 +77,7 @@ def validate_applicability_section(
                 missing_refs(prefix, f"{owner} exclusion {exclusion.id}", exclusion.legal_refs, legal_refs, "legal"),
             )
         try:
-            hydrated = hydrate_applicability_rule(Modelo(modelo), rule)
+            hydrated = hydrate_applicability_rule(Modelo(modelo), rule, authority=authority)
         except RegistryValidationError as exc:
             failures.append(f"{prefix}: {owner}: {exc}")
             continue

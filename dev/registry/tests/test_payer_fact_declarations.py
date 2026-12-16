@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import date
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.modelo import Modelo
 from cadrumo.domain.calculations.registry.applicability import (
@@ -38,7 +39,7 @@ from cadrumo.domain.calculations.registry.facts.resolution import (
     ResolvedGovernedFact,
     ResolvedMappingFact,
 )
-from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from cadrumo.domain.calculations.registry.irpf_income_categories import require_irpf_income_category
 from cadrumo.domain.calculations.registry.iva_regime_vocabulary import require_iva_regime
 from cadrumo.domain.calculations.registry.m303_schema_vocabulary import (
@@ -425,20 +426,22 @@ def test_the_threshold_fact_is_answered_from_the_modelo_347_declared_record_coun
     )
 
 
-def _m347_ledger_source_failures() -> list[str]:
+def _m347_ledger_source_failures(*, authority: GovernedFactSource) -> list[str]:
     """Run the applicability section validator over every compiled 347 revision; keep the ledger findings."""
-    authority = compiled_bundled_authority()
     failures: list[str] = []
-    for revision_id, revision in authority.modelo("347").revisions.items():
+    for revision_id, revision in compiled_bundled_authority().modelo("347").revisions.items():
         failures.extend(
-            validate_applicability_section(prefix=f"347 {revision_id}", modelo="347", revision=revision, legal_refs={}),
+            validate_applicability_section(
+                prefix=f"347 {revision_id}", modelo="347", revision=revision, legal_refs={}, authority=authority
+            ),
         )
     return [failure for failure in failures if "ledger source" in failure]
 
 
 def test_the_declared_ledger_source_validates_against_the_modelo_347_revisions() -> None:
-    with validating_governed_facts(compiled_bundled_authority()):
-        assert _m347_ledger_source_failures() == []
+    compiled = compiled_bundled_authority()
+    with validating_governed_facts(compiled):
+        assert _m347_ledger_source_failures(authority=compiled) == []
 
 
 @pytest.mark.parametrize(
@@ -459,8 +462,9 @@ def test_a_ledger_source_naming_a_binding_the_revision_cannot_count_fails_valida
     value: str,
     message: str,
 ) -> None:
-    with validating_governed_facts(_OverriddenPayerFacts(f"payer_fact.{_THRESHOLD_FACT}.{key}", value)):
-        failures = _m347_ledger_source_failures()
+    overridden = _OverriddenPayerFacts(f"payer_fact.{_THRESHOLD_FACT}.{key}", value)
+    with validating_governed_facts(overridden):
+        failures = _m347_ledger_source_failures(authority=overridden)
 
     assert failures
     assert all(message in failure for failure in failures)
@@ -524,13 +528,15 @@ def test_an_exclusion_reading_the_declared_no_of_a_two_state_fact_is_refused_at_
         validating_governed_facts(override),
         pytest.raises(RegistryValidationError, match="cannot tell a declared no"),
     ):
-        hydrate_applicability_rule(Modelo("136"), _declared_no_exclusion_rule(_M136_FACT))
+        hydrate_applicability_rule(Modelo("136"), _declared_no_exclusion_rule(_M136_FACT), authority=override)
 
 
 def test_the_same_exclusion_over_the_authored_three_state_fact_hydrates() -> None:
     """The refusal above is the field's shape, not the exclusion's own declaration."""
     with validating_governed_facts(compiled_bundled_authority()):
-        rule = hydrate_applicability_rule(Modelo("136"), _declared_no_exclusion_rule(_M136_FACT))
+        rule = hydrate_applicability_rule(
+            Modelo("136"), _declared_no_exclusion_rule(_M136_FACT), authority=pinned_operation_for_tests()
+        )
 
     assert [exclusion.id for exclusion in rule.exclusions] == ["m999-excluded"]
 

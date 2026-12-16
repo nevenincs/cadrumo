@@ -9,6 +9,7 @@ from cadrumo.core.directory_scan import scan_directory
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.governed_fact_scope import (
     CandidateFactAuthority,
+    GovernedFactSource,
     validating_governed_facts,
 )
 from cadrumo.domain.calculations.registry.schema import (
@@ -87,7 +88,9 @@ def with_first_export_field(revision: ModeloRevision, field: ExportFieldDefiniti
     return revision.model_copy(update={"export_layouts": (updated_layout, *revision.export_layouts[1:])})
 
 
-def _validate_modelo(modelo: ModeloDefinition, catalogues: RegistryCatalogues) -> None:
+def _validate_modelo(
+    modelo: ModeloDefinition, catalogues: RegistryCatalogues, *, authority: GovernedFactSource
+) -> None:
     with validating_governed_facts(
         CandidateFactAuthority(catalogues.facts, catalogues.require_supported_filing_years())
     ):
@@ -95,10 +98,12 @@ def _validate_modelo(modelo: ModeloDefinition, catalogues: RegistryCatalogues) -
             catalogues,
             source_root=bundled_path(),
             user_profile_schema=load_user_profile_schema(),
-        ).validate_modelo(modelo)
+        ).validate_modelo(modelo, authority=authority)
 
 
-def validate_revision(modelo: ModeloDefinition, catalogues: RegistryCatalogues, revision: ModeloRevision) -> None:
+def validate_revision(
+    modelo: ModeloDefinition, catalogues: RegistryCatalogues, revision: ModeloRevision, *, authority: GovernedFactSource
+) -> None:
     """Validate an edited revision after regenerating its generator-owned form layout.
 
     The layout is pinned to the revision facts it was generated from, so an
@@ -108,7 +113,9 @@ def validate_revision(modelo: ModeloDefinition, catalogues: RegistryCatalogues, 
     """
     generated = generate_revision_layout(str(modelo.id), revision, sources=catalogues.sources, data_root=DATA_ROOT)
     layouts = () if generated.layout is None else (generated.layout,)
-    _validate_modelo(with_revision(modelo, revision.model_copy(update={"form_layouts": layouts})), catalogues)
+    _validate_modelo(
+        with_revision(modelo, revision.model_copy(update={"form_layouts": layouts})), catalogues, authority=authority
+    )
 
 
 def with_binding(revision: ModeloRevision, binding: BindingDefinition) -> ModeloRevision:

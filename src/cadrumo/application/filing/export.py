@@ -319,7 +319,9 @@ def _prepare_export_draft(
         producer_values=producer_values,
         prior_domiciliation_election=resolvedprior_domiciliation_election,
         renders_filing_envelope=renders_filing_envelope,
-        xml_aux_version=aeat_aux_version() if layout.format is ExportLayoutFormat.XML_DICTIONARY else None,
+        xml_aux_version=aeat_aux_version(authority=operation)
+        if layout.format is ExportLayoutFormat.XML_DICTIONARY
+        else None,
     )
 
 
@@ -702,7 +704,7 @@ def refuse_xml_export_content(
         layout,
         draft=draft,
         headers={},
-        aux_version=aeat_aux_version(),
+        aux_version=aeat_aux_version(authority=authority),
         dictionary_values=dictionary_values,
         schema_provider=schema_provider,
         authority=authority,

@@ -53,9 +53,9 @@ def test_a_declared_iva_rule_is_read_under_the_vocabulary_of_each_candidate(mode
     )
 
     with validating_governed_facts(accepting):
-        rule = hydrate_applicability_rule(Modelo(modelo), declared)
+        rule = hydrate_applicability_rule(Modelo(modelo), declared, authority=accepting)
     assert {str(token) for token in rule.applicable_iva_regimes} == {"GENERAL", "SIMPLIFICADO"}
     assert {str(token) for token in rule.required_income_categories} == {"actividad_economica"}
 
     with validating_governed_facts(narrowed), pytest.raises(RegistryValidationError):
-        hydrate_applicability_rule(Modelo(modelo), declared)
+        hydrate_applicability_rule(Modelo(modelo), declared, authority=narrowed)

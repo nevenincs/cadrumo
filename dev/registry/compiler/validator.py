@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING, Literal
 
 from cadrumo.core.aggregation import BindingSourceKind
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
-from cadrumo.domain.calculations.registry.governed_fact_scope import CandidateFactAuthority
+from cadrumo.domain.calculations.registry.governed_fact_scope import CandidateFactAuthority, GovernedFactSource
 from cadrumo.domain.calculations.registry.ids import BindingId
 from cadrumo.domain.calculations.registry.invoice_bindings import InvoiceProviderBase
 from cadrumo.domain.calculations.registry.ledger_iva_bindings import ledger_iva_revision_vocabulary_failures
@@ -155,7 +155,7 @@ class RegistryValidator:
             )
         )
 
-    def validate_modelo(self, modelo: ModeloDefinition) -> None:
+    def validate_modelo(self, modelo: ModeloDefinition, *, authority: GovernedFactSource) -> None:
         """Validate one modelo definition and raise on accumulated failures.
 
         Args:
@@ -163,8 +163,9 @@ class RegistryValidator:
                 :class:`~cadrumo.domain.calculations.registry.ModeloDefinition`
                 whose catalogue refs, revisions, user-profile contract, and
                 revision windows are validated.
+            authority: Governed-fact authority the caller holds.
         """
-        failures = self._cached_modelo_failures(modelo)
+        failures = self._cached_modelo_failures(modelo, authority=authority)
         if failures:
             raise RegistryValidationError("registry validation failed:\n" + "\n".join(f" - {f}" for f in failures))
 
@@ -186,7 +187,7 @@ class RegistryValidator:
     def _source_evidence_key(self) -> SourceEvidenceFingerprint:
         return self._source_evidence_fingerprint
 
-    def _cached_modelo_failures(self, modelo: ModeloDefinition) -> tuple[str, ...]:
+    def _cached_modelo_failures(self, modelo: ModeloDefinition, *, authority: GovernedFactSource) -> tuple[str, ...]:
         cache_key = (
             id(modelo),
             id(self._legal),
@@ -208,7 +209,7 @@ class RegistryValidator:
             and cached[4] is self._runtime
         ):
             return cached[5]
-        failures = tuple(self._validate_modelo(modelo, validate_catalogues=True))
+        failures = tuple(self._validate_modelo(modelo, validate_catalogues=True, authority=authority))
         MODELO_VALIDATION_CACHE[cache_key] = (
             modelo,
             self._legal,
@@ -334,7 +335,9 @@ class RegistryValidator:
         failures.extend(retired_fact_provider_closure_failures(self._facts, source_refs=self._sources))
         return failures
 
-    def _validate_modelo(self, modelo: ModeloDefinition, *, validate_catalogues: bool) -> list[str]:
+    def _validate_modelo(
+        self, modelo: ModeloDefinition, *, validate_catalogues: bool, authority: GovernedFactSource
+    ) -> list[str]:
         failures: list[str] = []
         if validate_catalogues:
             failures.extend(self._validate_catalogues())
@@ -347,7 +350,7 @@ class RegistryValidator:
             )
         )
         for revision in modelo.revisions.values():
-            failures.extend(self._validate_revision(modelo, revision))
+            failures.extend(self._validate_revision(modelo, revision, authority=authority))
         failures.extend(self._validate_user_profile_contract((modelo,)))
         failures.extend(validate_revision_windows(modelo))
         failures.extend(validate_deadline_window_ownership(modelo))
@@ -360,7 +363,7 @@ class RegistryValidator:
             ),
         )
         failures.extend(validate_informative_class_invariant(modelo))
-        failures.extend(validate_m210_tipo_renta_code_projection_parity(modelo))
+        failures.extend(validate_m210_tipo_renta_code_projection_parity(modelo, authority=authority))
         failures.extend(inherited_family_pairing_failures(modelo))
         return failures
 
@@ -401,14 +404,16 @@ class RegistryValidator:
             return None
         return cached[5]
 
-    def _validate_registry_modelos(self, modelo_tuple: tuple[ModeloDefinition, ...]) -> list[str]:
+    def _validate_registry_modelos(
+        self, modelo_tuple: tuple[ModeloDefinition, ...], *, authority: GovernedFactSource
+    ) -> list[str]:
         """Run catalogue and per-model checks in their established order."""
         failures: list[str] = list(self._validate_catalogues())
         for modelo in modelo_tuple:
             key = None if self._verdicts is None else self._verdicts.modelo_key(str(modelo.id))
             if key is not None and is_validated(key):
                 continue
-            modelo_failures = self._validate_modelo(modelo, validate_catalogues=False)
+            modelo_failures = self._validate_modelo(modelo, validate_catalogues=False, authority=authority)
             failures.extend(modelo_failures)
             if key is not None and not modelo_failures:
                 record_validated(key, subject=f"modelo {modelo.id}")
@@ -432,7 +437,7 @@ class RegistryValidator:
             failures,
         )
 
-    def validate_registry(self, modelos: Iterable[ModeloDefinition]) -> None:
+    def validate_registry(self, modelos: Iterable[ModeloDefinition], *, authority: GovernedFactSource) -> None:
         """Validate every modelo and the cross-model relation graph.
 
         Args:
@@ -441,14 +446,17 @@ class RegistryValidator:
                 instances to validate together before
                 :func:`cadrumo.domain.calculations.registry.validate_registry_scope.validate_registry_scope`
                 checks cross-model closure.
+            authority: Governed-fact authority the caller holds.
         """
-        failure_tuple = self.registry_failures(modelos)
+        failure_tuple = self.registry_failures(modelos, authority=authority)
         if failure_tuple:
             raise RegistryValidationError(
                 "registry validation failed:\n" + "\n".join(f" - {f}" for f in failure_tuple),
             )
 
-    def registry_failures(self, modelos: Iterable[ModeloDefinition]) -> tuple[str, ...]:
+    def registry_failures(
+        self, modelos: Iterable[ModeloDefinition], *, authority: GovernedFactSource
+    ) -> tuple[str, ...]:
         """Return candidate findings without granting authority validity."""
         modelo_tuple = tuple(modelos)
         cache_key = self._registry_cache_key(modelo_tuple)
@@ -457,7 +465,7 @@ class RegistryValidator:
             return cached_failures
 
         try:
-            failures = self._validate_registry_modelos(modelo_tuple)
+            failures = self._validate_registry_modelos(modelo_tuple, authority=authority)
             failures.extend(validate_registry_scope(modelo_tuple))
             failures.extend(validate_form_geometry(modelo_tuple))
             failures.extend(validate_household_row_owners(modelo_tuple))
@@ -485,7 +493,9 @@ class RegistryValidator:
             for issue in report.errors
         )
 
-    def _validate_revision(self, modelo: ModeloDefinition, revision: ModeloRevision) -> list[str]:
+    def _validate_revision(
+        self, modelo: ModeloDefinition, revision: ModeloRevision, *, authority: GovernedFactSource
+    ) -> list[str]:
         prefix = f"modelo {modelo.id} revision {revision.id}"
         failures = validate_revision_definition(
             modelo,
@@ -496,6 +506,7 @@ class RegistryValidator:
             source_root=self._source_root,
             justificante_corpus_root=self.justificante_corpus_root,
             support=self._support,
+            authority=authority,
         )
         for failure in validate_producer_inventory(prefix, revision):
             if failure not in failures:

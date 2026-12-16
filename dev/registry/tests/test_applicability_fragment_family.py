@@ -16,7 +16,7 @@ import pytest
 from cadrumo.core.modelo import Modelo
 from cadrumo.domain.calculations.registry.applicability import hydrate_applicability_rule, modelo_requires_iva_regime
 from cadrumo.domain.calculations.registry.applicability_models import ModeloApplicabilityRule
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.errors import RegistryLoadError, RegistryValidationError
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo.domain.calculations.registry.schema_base import schema_family_fields
@@ -128,7 +128,7 @@ def test_an_inline_applicability_table_in_the_manifest_is_a_hard_load_error(tmp_
         load_modelo_directory(target)
 
 
-def test_hydrate_applicability_rule_round_trips_every_axis() -> None:
+def test_hydrate_applicability_rule_round_trips_every_axis(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     """A validated fragment hydrates into the exact runtime rule it describes."""
     fragment = ApplicabilityRuleDefinition(
         id="m999-seed",
@@ -144,7 +144,7 @@ def test_hydrate_applicability_rule_round_trips_every_axis() -> None:
         legal_refs=(REFERENCE_LEGAL_ID,),
     )
 
-    hydrated = hydrate_applicability_rule(Modelo("100"), fragment)
+    hydrated = hydrate_applicability_rule(Modelo("100"), fragment, authority=governed_fact_scope)
 
     from cadrumo.domain.calculations.registry.applicability_payer_facts import PayerFact
 
@@ -165,7 +165,7 @@ def test_hydrate_applicability_rule_round_trips_every_axis() -> None:
     )
 
 
-def test_hydrate_applicability_rule_names_the_unknown_token() -> None:
+def test_hydrate_applicability_rule_names_the_unknown_token(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     """An unrecognised token raises a RegistryValidationError naming it, not a raw KeyError/ValueError."""
     fragment = ApplicabilityRuleDefinition(
         id="m999-bad",
@@ -176,10 +176,12 @@ def test_hydrate_applicability_rule_names_the_unknown_token() -> None:
     )
 
     with pytest.raises(RegistryValidationError, match="not_a_real_entity_type"):
-        hydrate_applicability_rule(Modelo("100"), fragment)
+        hydrate_applicability_rule(Modelo("100"), fragment, authority=governed_fact_scope)
 
 
-def test_validate_applicability_section_accumulates_without_raising() -> None:
+def test_validate_applicability_section_accumulates_without_raising(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """The validator collects both an unresolved legal ref and a bad token in one pass."""
     revision = minimal_revision().model_copy(
         update={
@@ -208,6 +210,7 @@ def test_validate_applicability_section_accumulates_without_raising() -> None:
         modelo="100",
         revision=revision,
         legal_refs=legal_refs,
+        authority=governed_fact_scope,
     )
 
     assert any("ley-does-not-exist:art-1" in failure for failure in failures)

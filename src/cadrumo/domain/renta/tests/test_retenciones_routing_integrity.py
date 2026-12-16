@@ -13,7 +13,7 @@ from datetime import date
 import pytest
 
 from ....core.modelo import Modelo
-from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...calculations.registry.binding_grade_cap_reach import capped_binding_reach, snapshot_reach_date
 from ...calculations.registry.facts.resolution import GovernedFactQuery, MappingFactQuery, ResolvedGovernedFact
 from ...calculations.registry.governed_fact_scope import GovernedFactSource
@@ -53,7 +53,7 @@ def test_retenciones_check_is_registered_with_the_registry_validator() -> None:
     assert check_m130_retenciones_output_casilla.__module__ in registered_cross_domain_check_identities()
 
 
-def test_check_fires_only_when_the_declared_binding_has_nowhere_to_report() -> None:
+def test_check_fires_only_when_the_declared_binding_has_nowhere_to_report(operation: PinnedAuthorityOperation) -> None:
     """The check's own logic, exercised directly without a real snapshot.
 
     Three conditions must hold together for a failure, and each is tested
@@ -78,7 +78,7 @@ def test_check_fires_only_when_the_declared_binding_has_nowhere_to_report() -> N
 
     # All three conditions hold -- exactly one failure, naming both halves.
     failures = check_m130_retenciones_output_casilla(
-        "130", frozenset(), unrelated_targets, declared, filing_year=_FILING_YEAR
+        "130", frozenset(), unrelated_targets, declared, filing_year=_FILING_YEAR, authority=operation
     )
     assert len(failures) == 1
     assert route.output_casilla in failures[0]
@@ -86,14 +86,16 @@ def test_check_fires_only_when_the_declared_binding_has_nowhere_to_report() -> N
 
     # The first-slice parameter is genuinely unused: same verdict either way.
     assert (
-        check_m130_retenciones_output_casilla("130", frozenset(), frozenset(), declared, filing_year=_FILING_YEAR)
+        check_m130_retenciones_output_casilla(
+            "130", frozenset(), frozenset(), declared, filing_year=_FILING_YEAR, authority=operation
+        )
         == failures
     )
 
     # Casilla present -- the binding has somewhere to report.
     assert (
         check_m130_retenciones_output_casilla(
-            "130", frozenset({"06"}), unrelated_targets, declared, filing_year=_FILING_YEAR
+            "130", frozenset({"06"}), unrelated_targets, declared, filing_year=_FILING_YEAR, authority=operation
         )
         == []
     )
@@ -101,24 +103,33 @@ def test_check_fires_only_when_the_declared_binding_has_nowhere_to_report() -> N
     # Binding absent -- no redirect runs, so casilla 06 is not required.
     assert (
         check_m130_retenciones_output_casilla(
-            "130", frozenset(), unrelated_targets, frozenset(), filing_year=_FILING_YEAR
+            "130", frozenset(), unrelated_targets, frozenset(), filing_year=_FILING_YEAR, authority=operation
         )
         == []
     )
     assert (
         check_m130_retenciones_output_casilla(
-            "130", frozenset(), unrelated_targets, frozenset({"some-other-binding"}), filing_year=_FILING_YEAR
+            "130",
+            frozenset(),
+            unrelated_targets,
+            frozenset({"some-other-binding"}),
+            filing_year=_FILING_YEAR,
+            authority=operation,
         )
         == []
     )
 
     # A non-130 modelo is outside this check's scope even when both hold.
     assert (
-        check_m130_retenciones_output_casilla("100", frozenset(), unrelated_targets, declared, filing_year=_FILING_YEAR)
+        check_m130_retenciones_output_casilla(
+            "100", frozenset(), unrelated_targets, declared, filing_year=_FILING_YEAR, authority=operation
+        )
         == []
     )
     assert (
-        check_m130_retenciones_output_casilla("303", frozenset(), unrelated_targets, declared, filing_year=_FILING_YEAR)
+        check_m130_retenciones_output_casilla(
+            "303", frozenset(), unrelated_targets, declared, filing_year=_FILING_YEAR, authority=operation
+        )
         == []
     )
 

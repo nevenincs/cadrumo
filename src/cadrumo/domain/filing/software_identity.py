@@ -23,7 +23,7 @@ from .errors import FilingExportDesignIntegrityError
 _PACKAGE_VERSION_AEAT_AUX_PATTERN = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$", re.ASCII)
 
 
-def aeat_aux_version(*, authority: GovernedFactSource | None = None) -> str:
+def aeat_aux_version(*, authority: GovernedFactSource) -> str:
     """Return the AEAT ``Aux/VERSION`` token for this installed product build.
 
     AEAT permits at most four characters in the slot.  The product version is

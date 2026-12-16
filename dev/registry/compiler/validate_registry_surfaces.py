@@ -12,6 +12,7 @@ from datetime import date
 from functools import partial
 
 from cadrumo.core.casilla_id import CasillaId
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.irnr_tipo_renta import resolve_tipo_renta_irnr_catalogue
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo.domain.calculations.registry.schema_references import LegalReference, SourceReference
@@ -395,6 +396,7 @@ def validate_deadline_window_section(
     legal_refs: Mapping[str, LegalReference],
     source_refs: Mapping[str, SourceReference],
     evidence: EvidenceValidator,
+    authority: GovernedFactSource,
 ) -> list[str]:
     """Return failures for one filing deadline-window declaration."""
     failures: list[str] = []
@@ -431,7 +433,7 @@ def validate_deadline_window_section(
         )
         if window.tipo_renta_scope is not None:
             official_codes = resolve_tipo_renta_irnr_catalogue(
-                effective_date=date(window.filing_year, 12, 31),
+                effective_date=date(window.filing_year, 12, 31), authority=authority
             ).official_codes
             unknown_codes = tuple(code for code in window.tipo_renta_scope if code not in official_codes)
             if unknown_codes:

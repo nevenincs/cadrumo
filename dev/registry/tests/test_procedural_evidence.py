@@ -6,6 +6,7 @@ from datetime import date
 from functools import cache
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.governed_fact_scope import CandidateFactAuthority, validating_governed_facts
@@ -150,6 +151,7 @@ def test_deadline_section_accepts_matching_boe_deadline_clause() -> None:
             legal_refs=catalogues.legal,
             source_refs=catalogues.sources,
             evidence=evidence,
+            authority=pinned_operation_for_tests(),
         )
         == []
     )
@@ -171,6 +173,7 @@ def test_deadline_section_rejects_matching_boe_clause_without_deadline_text() ->
         legal_refs=legal,
         source_refs=catalogues.sources,
         evidence=evidence,
+        authority=pinned_operation_for_tests(),
     )
     assert any("BOE clauses without filing deadline text" in failure for failure in failures)
 
@@ -200,6 +203,7 @@ def test_deadline_section_rejects_an_unknown_official_modelo_210_code() -> None:
             legal_refs=catalogues.legal,
             source_refs=catalogues.sources,
             evidence=_validator(),
+            authority=pinned_operation_for_tests(),
         )
 
     assert any("unknown official Modelo 210 codes ('99',)" in failure for failure in failures)

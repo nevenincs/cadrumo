@@ -76,7 +76,7 @@ def test_qualified_resolution_reuses_atomic_coordinate_scope_expansion(operation
 def test_official_codes_with_a_shared_rate_concept_remain_distinct_coordinates(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    projection = m210_tipo_renta_code_projection()
+    projection = m210_tipo_renta_code_projection(authority=operation)
     assert projection["01"] == projection["35"]
 
     arrendamiento = _window(

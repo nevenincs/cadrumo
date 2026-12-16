@@ -61,24 +61,20 @@ def _current_m210_rate_expression() -> FormulaExpression:
     return _current_m210_rate_formula().expression
 
 
-def test_art_24_6_expense_branch_uses_the_registry_declared_resident_token() -> None:
+def test_art_24_6_expense_branch_uses_the_registry_declared_resident_token(operation: PinnedAuthorityOperation) -> None:
     effective_date = date(_YEAR, 1, 1)
-    resident_token = tipo_renta_ue_residente_token(effective_date=effective_date)
+    resident_token = tipo_renta_ue_residente_token(effective_date=effective_date, authority=operation)
     other_token = next(
         token
-        for token in resolve_tipo_renta_irnr_catalogue(effective_date=effective_date).all_tokens
+        for token in resolve_tipo_renta_irnr_catalogue(effective_date=effective_date, authority=operation).all_tokens
         if token != resident_token
     )
 
     assert m210_allows_art_24_6_expenses(
-        tipo_renta=resident_token,
-        country_code="ZW",
-        effective_date=effective_date,
+        tipo_renta=resident_token, country_code="ZW", effective_date=effective_date, authority=operation
     )
     assert not m210_allows_art_24_6_expenses(
-        tipo_renta=other_token,
-        country_code="ZW",
-        effective_date=effective_date,
+        tipo_renta=other_token, country_code="ZW", effective_date=effective_date, authority=operation
     )
 
 
@@ -103,16 +99,18 @@ def test_art_24_6_expense_branch_reads_eu_eea_membership_at_the_devengo_not_the_
     devengo = date(_YEAR, 3, 1)
     other_token = next(
         token
-        for token in resolve_tipo_renta_irnr_catalogue(effective_date=devengo).all_tokens
-        if token != tipo_renta_ue_residente_token(effective_date=devengo)
+        for token in resolve_tipo_renta_irnr_catalogue(effective_date=devengo, authority=operation).all_tokens
+        if token != tipo_renta_ue_residente_token(effective_date=devengo, authority=operation)
     )
     recorder = _DateRecordingSource(operation)
     outside_the_envelope = datetime(filing_year_envelope().floor - 3, 6, 15, 12, tzinfo=UTC)
 
     with frozen_clock(outside_the_envelope), validating_governed_facts(recorder):
-        allows_eu = m210_allows_art_24_6_expenses(tipo_renta=other_token, country_code="FR", effective_date=devengo)
+        allows_eu = m210_allows_art_24_6_expenses(
+            tipo_renta=other_token, country_code="FR", effective_date=devengo, authority=recorder
+        )
         allows_third_country = m210_allows_art_24_6_expenses(
-            tipo_renta=other_token, country_code="ZW", effective_date=devengo
+            tipo_renta=other_token, country_code="ZW", effective_date=devengo, authority=recorder
         )
 
     assert allows_eu

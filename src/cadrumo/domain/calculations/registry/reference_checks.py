@@ -65,7 +65,7 @@ def _check_all_id_references(snapshot: RegistrySnapshot, *, authority: GovernedF
     check_autonomic_deduccion_enrolments(checker, revision)
     check_dependency_classification_refs(checker, revision)
     check_export_layout_refs(checker, revision)
-    check_cross_domain_snapshot_routing(checker, snapshot)
+    check_cross_domain_snapshot_routing(checker, snapshot, authority=authority)
     check_binding_selector_shapes(checker, revision, authority=authority)
 
     if checker.failures:

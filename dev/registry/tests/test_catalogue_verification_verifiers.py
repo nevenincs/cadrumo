@@ -13,6 +13,7 @@ from pydantic import ValidationError
 
 from cadrumo.core.config import Settings
 from cadrumo.core.resources.bundled_data import bundled_path
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.citation_blocklist import find_known_bad
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.schema_base import EvidenceTier, SourceCitation
@@ -840,7 +841,9 @@ def test_legal_reference_rejects_duplicate_forbidden_text_entries() -> None:
         LegalReference.model_validate(payload)
 
 
-def test_registry_validator_rejects_missing_required_text(tmp_path: Path) -> None:
+def test_registry_validator_rejects_missing_required_text(
+    tmp_path: Path, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
     """RegistryValidator must not admit a legal reference whose required_text is absent."""
     corpus_path = tmp_path / "corpus" / "normatives" / "html" / "rd-439-2007-art-110.html"
     corpus_path.parent.mkdir(parents=True)
@@ -858,7 +861,7 @@ def test_registry_validator_rejects_missing_required_text(tmp_path: Path) -> Non
     )
 
     with pytest.raises(RegistryValidationError, match="corpus text missing required text"):
-        RegistryValidator(minimal_catalogues, source_root=tmp_path).validate_registry(())
+        RegistryValidator(minimal_catalogues, source_root=tmp_path).validate_registry((), authority=governed_fact_scope)
 
 
 def test_verify_source_file_does_not_require_authored_manual_structure(tmp_path: Path) -> None:
