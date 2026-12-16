@@ -419,7 +419,7 @@ class _RetencionesRegistryCatalogue:
 def _resolved_withholding_scheme_fact(
     effective_date: date,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ResolvedMappingFact:
     """Resolve the dated withholding-scheme mapping without a Python fallback.
 
@@ -443,7 +443,7 @@ def _resolved_withholding_scheme_fact(
 def registry_work_income_retencion_treatments(
     effective_date: date,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Mapping[RetencionScheme, WorkIncomeRetencionTreatment]:
     """Resolve work-income treatment declarations from the dated fact mapping."""
     resolved = _resolved_withholding_scheme_fact(effective_date, authority=authority)

@@ -188,7 +188,7 @@ def _cached_art95_refs(authority: GovernedFactSource, *, effective_date: date) -
 def art95_refs(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[LegalRefId, ...]:
     """Return the governed activity-rate grounding, partitioned by authority generation.
 
@@ -234,7 +234,7 @@ def administrador_retencion_rate_advisory_observations(
     Returns:
         A tuple of non-blocking rate-mismatch diagnostics, in input order.
     """
-    treatments = registry_work_income_retencion_treatments(effective_date=effective_date)
+    treatments = registry_work_income_retencion_treatments(effective_date=effective_date, authority=authority)
     fixed_treatments = tuple(treatment for treatment in treatments.values() if treatment.is_fixed_rate)
     if len(fixed_treatments) != 1:
         raise ValueError("withholding treatment catalogue must declare exactly one fixed-rate scheme")
@@ -460,7 +460,7 @@ def _sectoral_rate_diagnostic(
     sectoral_hint: bool | None,
     resolver_id: str | None,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> CalculationSourceDiagnostic:
     """Build the weaker advisory for a sectoral-only rate product."""
     return CalculationSourceDiagnostic(
@@ -489,7 +489,7 @@ def _unmatched_rate_diagnostic(
     rendered_rates: str,
     resolver_id: str | None,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> CalculationSourceDiagnostic:
     """Build the strong advisory for a shortfall matching no grounded rate."""
     amount = observation.withheld_amount

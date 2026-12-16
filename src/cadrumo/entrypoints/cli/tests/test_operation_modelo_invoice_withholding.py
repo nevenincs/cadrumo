@@ -272,7 +272,7 @@ def test_bridge_rejects_a_projection_or_receipt_that_disagrees_with_the_capture(
 
 
 def test_aggregate_cli_invoice_route_uses_worker_summary_without_ambient_authority(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, _pinned_authority: PinnedAuthorityOperation
 ) -> None:
     evidence = _evidence()
     calls: list[tuple[PerModeloAggregationCommand, InvoiceWithholdingEvidenceRequest]] = []
@@ -300,6 +300,7 @@ def test_aggregate_cli_invoice_route_uses_worker_summary_without_ambient_authori
         year=2025,
         period="1T",
         received_invoice_retencion=[evidence.model_dump_json()],
+        authority=_pinned_authority,
     )
 
     assert len(calls) == 1

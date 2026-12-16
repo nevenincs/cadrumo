@@ -29,6 +29,7 @@ from ...core.aggregation import RetencionClave
 from ...core.i18n.render import tr
 from ...core.json_contract import Notice, NoticeSeverity
 from ...core.period import Period, PeriodError
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.modelos.codes import ModeloCode
 from .common import emit_envelope
 from .modelo_aux_payloads import WithholdingClaveBreakdownPayload
@@ -197,6 +198,7 @@ def _refuse_misplaced_ledger_payment_withholding(
     received_invoice_retencion: list[str] | None,
     counterpart_observation: list[str] | None,
     foreign_asset_observation: list[str] | None,
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse a ledger-payment capture outside its supported, exclusive input route.
 
@@ -206,7 +208,7 @@ def _refuse_misplaced_ledger_payment_withholding(
     """
     if not (ledger_payment_withholding is not None and ledger_payment_withholding):
         return
-    if modelo not in ledger_payment_modelos():
+    if modelo not in ledger_payment_modelos(authority=authority):
         raise typer.BadParameter(tr("cli.app.modelo.aggregate.ledger_payment_withholding_wrong_modelo", modelo=modelo))
     if any(
         (
@@ -272,7 +274,12 @@ __all__ = ["aggregate_modelo"]
 
 
 def _aggregate_invoice_evidence(
-    ctx: typer.Context, command: PerModeloAggregationCommand, modelo: str, received_invoice_retencion: list[str]
+    ctx: typer.Context,
+    command: PerModeloAggregationCommand,
+    modelo: str,
+    received_invoice_retencion: list[str],
+    *,
+    authority: GovernedFactSource,
 ) -> ModeloAggregateResult:
     invoice_withholding_requests = parse_typed_cli_observations(
         received_invoice_retencion,
@@ -280,7 +287,7 @@ def _aggregate_invoice_evidence(
         flag="--received-invoice-retencion",
     )
     invoice_evidence = next(iter(invoice_withholding_requests), None)
-    accepted_modelos = invoice_evidence_modelos()
+    accepted_modelos = invoice_evidence_modelos(authority=authority)
     if modelo not in accepted_modelos:
         raise typer.BadParameter(
             tr(
@@ -303,12 +310,14 @@ def _aggregate_invoice_evidence(
     return _invoice_capture_aggregate_result(capture.projection)
 
 
-def refuse_m123_invoice(modelo: str, received_invoice_retencion: list[str] | None) -> None:
+def refuse_m123_invoice(
+    modelo: str, received_invoice_retencion: list[str] | None, *, authority: GovernedFactSource
+) -> None:
     """Refuse received invoice retencion for modelos that take ledger payments only."""
     if (
         received_invoice_retencion is not None
         and len(received_invoice_retencion) > 0
-        and modelo in (ledger_payment_modelos() - invoice_evidence_modelos())
+        and modelo in (ledger_payment_modelos(authority=authority) - invoice_evidence_modelos(authority=authority))
     ):
         raise typer.BadParameter(tr("cli.app.modelo.aggregate.m123_ledger_payment_only"))
 
@@ -322,6 +331,8 @@ def aggregate_modelo(
     foreign_asset_observation: list[str] | None = None,
     received_invoice_retencion: list[str] | None = None,
     ledger_payment_withholding: list[str] | None = None,
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     """Delegate per-modelo aggregation execution to the backend service."""
     _refuse_misplaced_ledger_payment_withholding(
@@ -330,8 +341,9 @@ def aggregate_modelo(
         received_invoice_retencion=received_invoice_retencion,
         counterpart_observation=counterpart_observation,
         foreign_asset_observation=foreign_asset_observation,
+        authority=authority,
     )
-    refuse_m123_invoice(modelo, received_invoice_retencion)
+    refuse_m123_invoice(modelo, received_invoice_retencion, authority=authority)
 
     command = PerModeloAggregationCommand(
         modelo=modelo,
@@ -355,7 +367,9 @@ def aggregate_modelo(
     )
     notices: list[Notice] = []
     if received_invoice_retencion is not None and received_invoice_retencion:
-        aggregate_result = _aggregate_invoice_evidence(ctx, command, modelo, received_invoice_retencion)
+        aggregate_result = _aggregate_invoice_evidence(
+            ctx, command, modelo, received_invoice_retencion, authority=authority
+        )
     else:
         aggregate_projection = run_modelo_aggregate(
             ctx,

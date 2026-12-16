@@ -177,7 +177,7 @@ def _validate_envelope_filing_producer(
         raise ValueError("filing-envelope producer taxpayer must match the approved draft subject")
 
 
-def envelope_period_token(period: Period, *, authority: GovernedFactSource | None = None) -> str:
+def envelope_period_token(period: Period, *, authority: GovernedFactSource) -> str:
     """Return the two-character ``PP`` token the envelope grammar prints for ``period``.
 
     A filing period whose registry token is two characters prints itself. Every

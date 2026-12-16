@@ -77,23 +77,23 @@ def modelo_for_income_kind(income_kind: WithholdingIncomeKind) -> str | None:
 def _modelos_for(
     kinds: frozenset[WithholdingIncomeKind],
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> frozenset[str]:
     routes = _routing(authority).under("income_kind")
     return frozenset(routes[kind.value] for kind in kinds)
 
 
-def ledger_payment_modelos(*, authority: GovernedFactSource | None = None) -> frozenset[str]:
+def ledger_payment_modelos(*, authority: GovernedFactSource) -> frozenset[str]:
     """Return the periodic modelos a ledger payment can evidence."""
     return _modelos_for(LEDGER_PAID_INCOME_KINDS, authority=authority)
 
 
-def invoice_evidence_modelos(*, authority: GovernedFactSource | None = None) -> frozenset[str]:
+def invoice_evidence_modelos(*, authority: GovernedFactSource) -> frozenset[str]:
     """Return the periodic modelos a received invoice can evidence."""
     return _modelos_for(INVOICE_EVIDENCED_INCOME_KINDS, authority=authority)
 
 
-def require_invoice_evidence_modelo(value: str, *, authority: GovernedFactSource | None = None) -> str:
+def require_invoice_evidence_modelo(value: str, *, authority: GovernedFactSource) -> str:
     """Return ``value`` unless the authority's routing says a received invoice cannot evidence it."""
     if authority is not None:
         if value not in invoice_evidence_modelos(authority=authority):
@@ -104,7 +104,7 @@ def require_invoice_evidence_modelo(value: str, *, authority: GovernedFactSource
     return value
 
 
-def refuses_ledger_payment_evidence(modelo: str, *, authority: GovernedFactSource | None = None) -> bool:
+def refuses_ledger_payment_evidence(modelo: str, *, authority: GovernedFactSource) -> bool:
     """Report whether the authority's routing says a ledger payment cannot evidence ``modelo``."""
     if authority is not None:
         return modelo not in ledger_payment_modelos(authority=authority)

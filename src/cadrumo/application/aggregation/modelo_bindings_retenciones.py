@@ -251,7 +251,7 @@ class RetencionesAggregationSourceResolver:
         if (
             self._invoice_catalogue is None
             or annual_source_observations_modelo(modelo) is not None
-            or modelo not in invoice_evidence_modelos()
+            or modelo not in invoice_evidence_modelos(authority=authority)
         ):
             return ReceivedInvoiceWithholding(observations=(), findings=())
         return received_invoice_withholding(

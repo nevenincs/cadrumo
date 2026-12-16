@@ -160,11 +160,11 @@ def test_advisory_fires_once_per_divergent_administrador_row(operation: PinnedAu
 # is not a field a machine consumer can route on.
 
 
-def test_the_art95_grounding_is_read_from_the_registry_parameters() -> None:
+def test_the_art95_grounding_is_read_from_the_registry_parameters(operation: PinnedAuthorityOperation) -> None:
     """The refs come from the parameters the rate set is loaded from."""
     from ..retencion_rate_advisory import art95_refs
 
-    assert art95_refs(effective_date=_EFFECTIVE_DATE) == ("rd-439-2007:art-95",)
+    assert art95_refs(effective_date=_EFFECTIVE_DATE, authority=operation) == ("rd-439-2007:art-95",)
 
 
 def test_the_administrador_grounding_is_read_from_the_registry(operation: PinnedAuthorityOperation) -> None:
@@ -194,7 +194,7 @@ def test_every_cited_provision_exists_in_the_legal_catalogue(operation: PinnedAu
     declared = "".join(path.read_text(encoding="utf-8") for path in scan_directory(legal_root, pattern="*.toml"))
 
     for reference in (
-        *art95_refs(effective_date=_EFFECTIVE_DATE),
+        *art95_refs(effective_date=_EFFECTIVE_DATE, authority=operation),
         *administrador_refs(effective_date=_EFFECTIVE_DATE, authority=operation),
     ):
         assert f'[legal."{reference}"]' in declared, (

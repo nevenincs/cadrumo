@@ -33,16 +33,18 @@ def _software_identity() -> AeatProductSoftwareIdentity:
 
 
 @pytest.mark.parametrize("code", ["1T", "4T", "0A", "01", "12", "1P"])
-def test_a_two_character_filing_period_prints_itself(code: str) -> None:
-    assert envelope_period_token(Period.from_year_and_code(2025, code)) == code
+def test_a_two_character_filing_period_prints_itself(code: str, operation: PinnedAuthorityOperation) -> None:
+    assert envelope_period_token(Period.from_year_and_code(2025, code), authority=operation) == code
 
 
 @pytest.mark.parametrize("code", ["EXT-1T", "EXT-4T", "EVENT-3"])
-def test_a_period_with_no_two_character_representation_is_refused(code: str) -> None:
+def test_a_period_with_no_two_character_representation_is_refused(
+    code: str, operation: PinnedAuthorityOperation
+) -> None:
     period = Period.from_year_and_code(2025, code)
 
     with pytest.raises(FilingExportValidationError, match="envelope representation"):
-        envelope_period_token(period)
+        envelope_period_token(period, authority=operation)
 
 
 def test_the_declared_period_prefix_field_renders_the_period_to_its_declared_extent(

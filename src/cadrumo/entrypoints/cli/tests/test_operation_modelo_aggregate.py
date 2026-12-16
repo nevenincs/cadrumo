@@ -310,7 +310,9 @@ def test_cli_routes_regular_aggregate_through_the_profile_operation(
 
     with bundled_indexed_authority().operation() as operation:
         monkeypatch.setattr(aggregate_cli, "authority_operation", lambda _ctx: operation)
-        aggregate_cli.aggregate_modelo(cast(typer.Context, cast(object, None)), modelo="111", year=2025, period="1T")
+        aggregate_cli.aggregate_modelo(
+            cast(typer.Context, cast(object, None)), modelo="111", year=2025, period="1T", authority=operation
+        )
 
     assert len(submitted) == 1
     command, ledger_payment = submitted[0]
@@ -332,7 +334,7 @@ def test_cli_routes_regular_aggregate_through_the_profile_operation(
 
 
 def test_cli_refuses_mixed_ledger_capture_inputs_before_submitting(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, _pinned_authority: PinnedAuthorityOperation
 ) -> None:
     monkeypatch.setattr(
         aggregate_cli,
@@ -348,6 +350,7 @@ def test_cli_refuses_mixed_ledger_capture_inputs_before_submitting(
             period="1T",
             counterpart_observation=["not-json"],
             ledger_payment_withholding=["not-json"],
+            authority=_pinned_authority,
         )
 
 
@@ -375,7 +378,9 @@ def test_cli_renders_an_annual_summary_breakdown_and_names_each_absent_source(
 
     with bundled_indexed_authority().operation() as operation:
         monkeypatch.setattr(aggregate_cli, "authority_operation", lambda _ctx: operation)
-        aggregate_cli.aggregate_modelo(cast(typer.Context, cast(object, None)), modelo="190", year=2025, period="0A")
+        aggregate_cli.aggregate_modelo(
+            cast(typer.Context, cast(object, None)), modelo="190", year=2025, period="0A", authority=operation
+        )
 
     result = cast(ModeloAggregateResult, rendered["result"])
     assert [

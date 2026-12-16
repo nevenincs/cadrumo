@@ -49,10 +49,12 @@ def test_each_route_a_consumer_reads_is_the_declared_entry() -> None:
         assert modelo_for_income_kind(kind) == declared.get(f"income_kind.{kind.value}")
 
 
-def test_evidence_scopes_follow_the_routes_of_the_kinds_they_prove() -> None:
+def test_evidence_scopes_follow_the_routes_of_the_kinds_they_prove(_pinned_authority: PinnedAuthorityOperation) -> None:
     declared = _declared()
-    assert ledger_payment_modelos() == {declared[f"income_kind.{kind.value}"] for kind in LEDGER_PAID_INCOME_KINDS}
-    assert invoice_evidence_modelos() == {
+    assert ledger_payment_modelos(authority=_pinned_authority) == {
+        declared[f"income_kind.{kind.value}"] for kind in LEDGER_PAID_INCOME_KINDS
+    }
+    assert invoice_evidence_modelos(authority=_pinned_authority) == {
         declared[f"income_kind.{kind.value}"] for kind in INVOICE_EVIDENCED_INCOME_KINDS
     }
 
