@@ -373,11 +373,11 @@ def validate_rectificativa_aggregate_context(
     )
 
     raw_context = _aggregate_context_from_validation_context(validation_context)
-    if not isinstance(raw_context, CalculationRevisionAggregateContext):
+    authority = authority_from_context(validation_context)
+    if not isinstance(raw_context, CalculationRevisionAggregateContext) or authority is None:
         raise CalculationRevisionIntegrityError(
             "rectificativa calculation revision requires context-bound aggregate validation",
             translated_message="errors.integrity.calculation_revision_rectificativa_context_missing",
             context={"calculation_revision_id": revision.calculation_revision_id},
         )
-    authority = authority_from_context(validation_context)
     validate_calculation_revision_aggregate(revision, context=raw_context, authority=authority)

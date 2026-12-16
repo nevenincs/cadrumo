@@ -11,6 +11,7 @@ import pytest
 from pydantic import ValidationError
 
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.governed_fact_boundary import authority_context
 from cadrumo.domain.deadlines.models import IVARegime
 from cadrumo.domain.modelos.tests.work_unit_catalogue_support import build_work_unit_catalogue
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
@@ -273,7 +274,7 @@ def _authorities(
             "amendment_identity": identity,
             "amendment_reason": "operator explanation only",
         },
-        context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context},
+        context=authority_context(operation, extra={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context}),
     )
     return work_unit, baseline_revision, target, receipt, context, revision
 
@@ -338,6 +339,9 @@ def test_context_free_missing_and_cross_context_rectificativa_refuse(*, operatio
     payload = revision.model_dump(mode="python")
     with pytest.raises(ValidationError, match="context-bound aggregate"):
         CalculationRevision.model_validate(payload)
+    # The aggregate alone is not enough: its checks read the authority the decode context names.
+    with pytest.raises(ValidationError, match="context-bound aggregate"):
+        CalculationRevision.model_validate(payload, context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context})
 
     amendment_identity = revision.amendment_identity
     assert amendment_identity is not None
@@ -359,7 +363,7 @@ def test_context_free_missing_and_cross_context_rectificativa_refuse(*, operatio
     with pytest.raises(ValidationError, match="requires exactly one persisted motive"):
         CalculationRevision.model_validate(
             missing_payload,
-            context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context},
+            context=authority_context(operation, extra={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context}),
         )
 
     wrong_period_target = target.model_copy(update={"period": Period.from_year_and_code(2025, "2T")})
@@ -369,7 +373,7 @@ def test_context_free_missing_and_cross_context_rectificativa_refuse(*, operatio
     with pytest.raises(ValidationError, match="crosses its WorkUnit filing coordinate"):
         CalculationRevision.model_validate(
             payload,
-            context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: cross_context},
+            context=authority_context(operation, extra={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: cross_context}),
         )
 
 
@@ -436,7 +440,7 @@ def test_every_persisted_target_and_justificante_join_refusal_is_biting(*, opera
         with pytest.raises(ValidationError, match=message) as refused:
             CalculationRevision.model_validate(
                 payload,
-                context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: variant},
+                context=authority_context(operation, extra={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: variant}),
             )
         verdict = nested_terminal_precondition_verdict(refused.value)
         assert verdict is not None, message
@@ -470,7 +474,7 @@ def test_encrypted_persistence_reloads_and_revalidates_joined_authority(
                         revision.calculation_revision_id: revision,
                     }
                 },
-                context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context},
+                context=authority_context(operation, extra={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context}),
             ),
             operation=operation,
         )
@@ -532,7 +536,7 @@ def test_ledger_action_composition_revalidates_persisted_identity_from_profile(
                             revision.calculation_revision_id: revision,
                         }
                     },
-                    context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context},
+                    context=authority_context(operation, extra={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context}),
                 ),
                 operation=operation,
             )
@@ -570,7 +574,7 @@ def test_invoice_lifecycle_scan_reads_a_sealed_rectificativa_only_with_the_profi
                         revision.calculation_revision_id: revision,
                     }
                 },
-                context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context},
+                context=authority_context(operation, extra={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context}),
             ),
             operation=operation,
         )
@@ -907,7 +911,7 @@ def test_public_export_requires_injected_persisted_justificante_authority(
                         revision.calculation_revision_id: revision,
                     }
                 },
-                context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context},
+                context=authority_context(operation, extra={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context}),
             ),
             operation=operation,
         )

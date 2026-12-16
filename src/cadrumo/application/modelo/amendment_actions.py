@@ -55,6 +55,7 @@ from ...domain.buckets.event_repository import bucket_event_history_write
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.bindings import CasillaObservation
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_boundary import authority_context
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.schema import RegistrySnapshot
@@ -600,6 +601,7 @@ def amend_modelo_revision[CasillaKey](
         now=now,
         filing_instance_evidence=filing_instance_evidence,
         aggregate_context=aggregate_context,
+        authority=operation,
     )
     revisions = upsert_calculation_revision(
         revisions, amendment_draft, aggregate_context=aggregate_context, authority=operation
@@ -829,6 +831,7 @@ def _build_amendment_draft_revision(
     now: datetime,
     filing_instance_evidence: FilingInstanceEvidence | None,
     aggregate_context: CalculationRevisionAggregateContext,
+    authority: GovernedFactSource,
 ) -> CalculationRevision:
     """Build the BORRADOR an amendment is filed from, carrying the baseline forward.
 
@@ -881,7 +884,7 @@ def _build_amendment_draft_revision(
             "filing_instance_evidence": filing_instance_evidence,
             "m303_regimen_simplificado_annual_summary_handoff": None,
         },
-        context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: aggregate_context},
+        context=authority_context(authority, extra={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: aggregate_context}),
     )
 
 
