@@ -7,6 +7,7 @@ resolution rules and the structural patch contract independent of storage.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import cast
@@ -57,6 +58,12 @@ _ISSUED_AT = date(filing_year_envelope().horizon, 3, 10)
 class _FailOnUseTransactionCatalogueReader:
     def load(self) -> TransactionCatalogue:
         raise AssertionError("this invoice-only correction must not read transactions")
+
+    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+        named = set(transaction_ids)
+        return TransactionCatalogue.from_transactions(
+            transaction for transaction in self.load().values() if transaction.transaction_id in named
+        )
 
     def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
         del start, end

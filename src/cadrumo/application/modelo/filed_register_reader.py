@@ -104,6 +104,7 @@ class _PassTransactionReads:
         self._inner = inner
         self._catalogue: TransactionCatalogue | None = None
         self._partitions: dict[tuple[date, date], LedgerDatePartition] = {}
+        self._by_ids: dict[tuple[str, ...], TransactionCatalogue] = {}
 
     @property
     def bucket_id(self) -> str | None:
@@ -113,6 +114,12 @@ class _PassTransactionReads:
         if self._catalogue is None:
             self._catalogue = self._inner.load()
         return self._catalogue
+
+    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+        key = tuple(sorted(set(transaction_ids)))
+        if key not in self._by_ids:
+            self._by_ids[key] = self._inner.load_by_ids(key)
+        return self._by_ids[key]
 
     def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
         key = (start, end)
@@ -128,7 +135,6 @@ class _PassTransactionRepository(_PassTransactionReads):
         super().__init__(inner)
         self._repository = inner
         self._ranges: dict[tuple[date, date], TransactionCatalogue] = {}
-        self._by_ids: dict[tuple[str, ...], TransactionCatalogue] = {}
 
     @property
     @override
@@ -143,12 +149,6 @@ class _PassTransactionRepository(_PassTransactionReads):
         if key not in self._ranges:
             self._ranges[key] = self._repository.load_for_date_range(start, end)
         return self._ranges[key]
-
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
-        key = tuple(sorted(set(transaction_ids)))
-        if key not in self._by_ids:
-            self._by_ids[key] = self._repository.load_by_ids(key)
-        return self._by_ids[key]
 
     def save(self, catalogue: TransactionCatalogue) -> None:
         raise PermissionError("a filed-register pass only reads transactions")

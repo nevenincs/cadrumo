@@ -87,8 +87,9 @@ def read_ledger_check(
         bucket_id: The owning profile bucket.
         transactions: The live ledger to assess, the whole catalogue: the
             link check spans every row whatever the period.
-        ports: Required invoice catalogue read capability; the transaction
-            reader is not read again because ``transactions`` is the catalogue.
+        ports: Required invoice catalogue read capability, read once for both
+            the link check and the preflight; the transaction reader is not
+            read again because ``transactions`` is the catalogue.
         profile_record: The bucket's decrypted profile, or ``None`` when it has
             none; read for the criterio de caja the invoice side depends on and
             for the one-stop-shop registration an issued not-subject row's box
@@ -104,8 +105,11 @@ def read_ledger_check(
     :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`,
     :class:`~cadrumo.domain.user_profile.values.UserProfileRecord`.
     """
-    link_inconsistencies = tuple(verify_invoice_repository_links(ports=ports, transactions=transactions))
-    invoices = tuple(ports.invoice_reader.load().values())
+    invoice_catalogue = ports.invoice_reader.load()
+    link_inconsistencies = tuple(
+        verify_invoice_repository_links(ports=ports, transactions=transactions, invoices=invoice_catalogue)
+    )
+    invoices = tuple(invoice_catalogue.values())
     movements = HeldTransactionCatalogue(transactions)
 
     def enrolled(checked: Period) -> bool:

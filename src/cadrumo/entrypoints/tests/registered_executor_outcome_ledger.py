@@ -98,6 +98,15 @@ from ...application.ledger.preflight_operation import LedgerPreflightProjection,
 from ...application.ledger.remove_operation import LedgerRemoveOperationResult, LedgerRemoveRequest
 from ...application.ledger.reset_operation import LedgerResetOperationResult, LedgerResetRequest
 from ...application.ledger.review_operation import LedgerReviewProjection
+from ...application.ledger.row_batch_contracts import (
+    LEDGER_ATTACH_BATCH_OPERATION_DEFINITION_ID,
+    LEDGER_EXCLUDE_BATCH_OPERATION_DEFINITION_ID,
+    LEDGER_LINK_BATCH_OPERATION_DEFINITION_ID,
+    LedgerAttachBatchRequest,
+    LedgerExcludeBatchRequest,
+    LedgerLinkBatchRequest,
+    LedgerRowBatchResult,
+)
 from ...application.ledger.rule_trial_operation import LedgerRuleTrialRequest, LedgerRuleTrialResult
 from ...application.ledger.sealed_read_operation import LedgerSealedReadRequest, LedgerSealedReadResult
 from ...application.ledger.split_check_operation import LedgerSplitCheckRequest, LedgerSplitCheckResult
@@ -391,6 +400,48 @@ def assert_ledger_batch_update_outcome(ctx: ExecutorOutcome) -> None:
         assert persisted.category_id == category
 
 
+def _applied_row_batch(ctx: ExecutorOutcome) -> LedgerRowBatchResult:
+    result = ctx.resolve(LedgerRowBatchResult)
+    assert isinstance(result, LedgerRowBatchResult)
+    assert result.profile_id == ctx.profile_id
+    assert all(row.outcome == "applied" and row.bucket_event_count for row in result.rows)
+    return result
+
+
+def assert_ledger_exclude_batch_outcome(ctx: ExecutorOutcome) -> None:
+    """Check every named row was reviewed-excluded under the one batch operation."""
+    assert isinstance(ctx.payload, LedgerExcludeBatchRequest)
+    result = _applied_row_batch(ctx)
+    assert result.counts.applied == len(ctx.payload.rows) == 2
+    catalogue = TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load()
+    for row in ctx.payload.rows:
+        persisted = catalogue.get(row.transaction_id)
+        assert persisted is not None
+        assert persisted.business_classification is BusinessClassification.REVIEWED_EXCLUDED
+
+
+def assert_ledger_link_batch_outcome(ctx: ExecutorOutcome) -> None:
+    """Check the named row and its invoice cite each other."""
+    assert isinstance(ctx.payload, LedgerLinkBatchRequest)
+    result = _applied_row_batch(ctx)
+    assert result.counts.applied == 1
+    (row,) = ctx.payload.rows
+    persisted = TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load().get(row.transaction_id)
+    assert persisted is not None and persisted.invoice_id == row.invoice_id
+    invoice = InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).load().invoices[row.invoice_id]
+    assert row.transaction_id in invoice.linked_transaction_ids
+
+
+def assert_ledger_attach_batch_outcome(ctx: ExecutorOutcome) -> None:
+    """Check the named row cites the attachment it was given."""
+    assert isinstance(ctx.payload, LedgerAttachBatchRequest)
+    result = _applied_row_batch(ctx)
+    assert result.counts.applied == 1
+    (row,) = ctx.payload.rows
+    persisted = TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load().get(row.transaction_id)
+    assert persisted is not None and set(row.attachment_ids) <= set(persisted.attachment_ids)
+
+
 def assert_ledger_reset_outcome(ctx: ExecutorOutcome) -> None:
     """Check the ledger.reset public result and effects."""
     assert isinstance(ctx.payload, LedgerResetRequest)
@@ -400,7 +451,8 @@ def assert_ledger_reset_outcome(ctx: ExecutorOutcome) -> None:
     assert reset.report.reset is True
     assert reset.report.dry_run is False
     assert reset.report.reason == ctx.payload.reason
-    assert len(reset.report.removed_transaction_ids) == 1
+    assert len(reset.report.removed_transaction_ids) == reset.report.removed_transaction_count == 1
+    assert reset.report.receipt_truncated is False
     assert reset.report.bucket_event_ids
     assert tuple(TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load().values()) == ()
 
@@ -957,6 +1009,9 @@ LEDGER_OUTCOME_ASSERTIONS: dict[str, Callable[[ExecutorOutcome], None]] = {
     LEDGER_BATCH_UPDATE_PREVIEW_OPERATION_DEFINITION_ID: assert_ledger_batch_update_preview_outcome,
     LEDGER_BATCH_UPDATE_OPERATION_DEFINITION_ID: assert_ledger_batch_update_outcome,
     "ledger.reset": assert_ledger_reset_outcome,
+    LEDGER_EXCLUDE_BATCH_OPERATION_DEFINITION_ID: assert_ledger_exclude_batch_outcome,
+    LEDGER_LINK_BATCH_OPERATION_DEFINITION_ID: assert_ledger_link_batch_outcome,
+    LEDGER_ATTACH_BATCH_OPERATION_DEFINITION_ID: assert_ledger_attach_batch_outcome,
     "ledger.import": assert_ledger_import_outcome,
     "ledger.add": assert_ledger_add_outcome,
     "ledger.status": assert_ledger_status_outcome,

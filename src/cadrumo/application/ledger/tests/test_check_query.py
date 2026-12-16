@@ -13,7 +13,7 @@ declare a ledger ready without looking at part of it.
 
 from __future__ import annotations
 
-from collections.abc import Generator
+from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -98,6 +98,12 @@ class _UnreadTransactionReader:
 
     def load(self) -> TransactionCatalogue:
         raise AssertionError("the ledger check must check the catalogue it was given, not read it again")
+
+    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+        named = set(transaction_ids)
+        return TransactionCatalogue.from_transactions(
+            transaction for transaction in self.load().values() if transaction.transaction_id in named
+        )
 
     def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
         raise AssertionError(f"the ledger check must not read a partition ({start}..{end})")

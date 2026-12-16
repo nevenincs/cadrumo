@@ -776,6 +776,30 @@ def compose_ledger_batch_update_operation(inputs: OperationCompositionInputs) ->
     )
 
 
+def compose_ledger_row_batch_operations(inputs: OperationCompositionInputs) -> OperationGroupBuild:
+    """Compose the batch forms of ledger exclude, link and attach."""
+    from ..application.ledger.row_batch_contracts import (
+        LEDGER_ATTACH_BATCH_OPERATION_DEFINITION_ID,
+        LEDGER_EXCLUDE_BATCH_OPERATION_DEFINITION_ID,
+        LEDGER_LINK_BATCH_OPERATION_DEFINITION_ID,
+    )
+    from ..application.ledger.row_batch_operation import (
+        build_ledger_row_batch_definition,
+        build_ledger_row_batch_registration,
+    )
+
+    ports = inputs.ledger_actions()
+    definitions = tuple(
+        build_ledger_row_batch_definition(operation_id, ports, execution_caller_reader=inputs.execution_caller_reader)
+        for operation_id in (
+            LEDGER_EXCLUDE_BATCH_OPERATION_DEFINITION_ID,
+            LEDGER_LINK_BATCH_OPERATION_DEFINITION_ID,
+            LEDGER_ATTACH_BATCH_OPERATION_DEFINITION_ID,
+        )
+    )
+    return built(definitions, tuple(build_ledger_row_batch_registration(definition) for definition in definitions))
+
+
 def compose_ledger_sealed_read_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
     """Compose the one-load read of which movements a finalized declaration seals."""
     from ..application.ledger.sealed_read_operation import (

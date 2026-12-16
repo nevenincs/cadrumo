@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import gc
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
-from typing import Self
+from typing import Annotated, Self
 
 import pytest
 from pydantic import BaseModel, GetCoreSchemaHandler
@@ -192,6 +193,33 @@ class _ParentModel(BaseModel):
         return self
 
 
+class _RuledEnum(StrEnum):
+    OK = "OK"
+    NOPE = "NOPE"
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        if self.value not in _resolve_mapping(authority, "allowed-tokens"):
+            raise CoreValidationError(f"unknown enum token {self.value!r}")
+        return self
+
+
+type _ChildRows = tuple[_ChildModel, ...]
+
+
+class _WrappedParentModel(BaseModel):
+    """Governed values reached only through annotation wrappers, beside fields that hold none."""
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    note: Annotated[str, "free text"] | None = None
+    tokens: tuple[_SampleCodedEnum, ...] = ()
+    labels: Mapping[str, tuple[str, ...]] = {}
+    optional_child: Annotated[_ChildModel, "child"] | None = None
+    aliased_children: _ChildRows = ()
+    keyed_children: Mapping[str, _ChildModel] = {}
+    ruled: _RuledEnum | None = None
+
+
 def _sample_authority() -> CandidateFactAuthority:
     return _make_candidate_authority(
         facts={
@@ -245,6 +273,26 @@ def test_create_load_validate_work_outside_ambient_scope() -> None:
         )
         assert loaded_json.regime == "GENERAL"
         assert loaded_json.child.label == "ALT"
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"optional_child": _ChildModel(label="NOPE")},
+        {"aliased_children": (_ChildModel(label="OK"), _ChildModel(label="NOPE"))},
+        {"keyed_children": {"first": _ChildModel(label="NOPE")}},
+        {"ruled": _RuledEnum.NOPE},
+    ],
+    ids=["annotated-optional-model", "aliased-tuple-of-models", "mapping-of-models", "enum-with-rules"],
+)
+def test_the_walk_reaches_governed_values_behind_annotation_wrappers(fields: dict[str, object]) -> None:
+    authority = _sample_authority()
+    free: dict[str, object] = {"note": "anything", "tokens": (_SampleCodedEnum.BETA,), "labels": {"a": ("b",)}}
+
+    with outside_governed_fact_validation():
+        assert validate_governed_model(_WrappedParentModel.model_validate(free), authority=authority) is not None
+        with pytest.raises(CoreValidationError, match="unknown"):
+            validate_governed_model(_WrappedParentModel.model_validate({**free, **fields}), authority=authority)
 
 
 def test_create_and_validate_refuse_invalid_governed_fact_and_missing_authority() -> None:

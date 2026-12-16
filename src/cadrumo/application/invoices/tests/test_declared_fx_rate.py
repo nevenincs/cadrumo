@@ -11,6 +11,7 @@ through the calculation screen that refuses an unconverted one.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -151,6 +152,12 @@ class _NoSealedRevisions:
 class _UnusedTransactionReader:
     def load(self) -> TransactionCatalogue:
         raise AssertionError("an exchange-rate correction must not read transactions")
+
+    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+        named = set(transaction_ids)
+        return TransactionCatalogue.from_transactions(
+            transaction for transaction in self.load().values() if transaction.transaction_id in named
+        )
 
     def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
         raise AssertionError(f"an exchange-rate correction must not partition {start}..{end}")

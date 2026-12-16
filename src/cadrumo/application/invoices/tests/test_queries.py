@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date
 
 import pytest
@@ -79,6 +80,12 @@ class _TransactionCatalogueReader:
 
     def load(self) -> TransactionCatalogue:
         return self._catalogue
+
+    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+        named = set(transaction_ids)
+        return TransactionCatalogue.from_transactions(
+            transaction for transaction in self.load().values() if transaction.transaction_id in named
+        )
 
     def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
         return partition_by_filing_date(self._catalogue.values(), start, end)

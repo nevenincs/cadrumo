@@ -30,7 +30,8 @@ from __future__ import annotations
 
 import json
 from collections import OrderedDict
-from collections.abc import Callable, Hashable, Mapping
+from collections.abc import Callable, Hashable, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import Field, dataclass, is_dataclass, replace
 from dataclasses import fields as dataclass_fields
 from datetime import date, datetime
@@ -41,13 +42,16 @@ from threading import RLock
 from types import NoneType, UnionType
 from typing import (
     TYPE_CHECKING,
+    Annotated,
     ClassVar,
     Concatenate,
     Final,
     Literal,
     Protocol,
     Self,
+    TypeAliasType,
     TypeIs,
+    Union,
     cast,
     get_args,
     get_origin,
@@ -96,6 +100,11 @@ _SCALAR_ANNOTATION_TYPES: Final[frozenset[object]] = frozenset(
     }
 )
 _CLASS_PLAN_LIMIT: Final[int] = 1024
+_ANNOTATION_PROOF_DEPTH: Final[int] = 16
+# Containers whose items the walk would visit one by one; the annotation proves every item.
+_PROVABLE_CONTAINER_ORIGINS: Final[frozenset[object]] = frozenset(
+    {tuple, list, set, frozenset, dict, Mapping, Sequence, AbstractSet}
+)
 
 
 type GovernedDefaultsProvider = Callable[[GovernedFactSource], Mapping[str, object]]
@@ -153,12 +162,43 @@ def _pinned_operation_type() -> type[PinnedAuthorityOperation]:
 
 
 def _is_scalar_only_annotation(annotation: object) -> bool:
-    """Return True only when ``annotation`` is provably a primitive scalar (or optional scalar)."""
-    if annotation in _SCALAR_ANNOTATION_TYPES:
+    """Return True only when ``annotation`` provably holds nothing the governed walk validates.
+
+    That is a primitive scalar, an enumeration whose members fix its class and which declares no
+    governed validation, a ``Literal``, or a union, ``Annotated``, ``NewType``, type alias or
+    tuple, set, list or mapping built only of those. A model or dataclass annotation is never
+    proven: an instance may be a subclass that declares its own validation, so the walk visits it.
+    """
+    return _holds_no_governed_value(annotation, depth=0)
+
+
+def _holds_no_governed_value(annotation: object, *, depth: int) -> bool:
+    if depth > _ANNOTATION_PROOF_DEPTH:
+        return False
+    try:
+        if annotation in _SCALAR_ANNOTATION_TYPES:
+            return True
+    except TypeError:
+        return False
+    if isinstance(annotation, type):
+        return (
+            issubclass(annotation, Enum)
+            and len(annotation.__members__) > 0
+            and _extract_validate_method(annotation) is None
+        )
+    if isinstance(annotation, TypeAliasType):
+        return _holds_no_governed_value(annotation.__value__, depth=depth + 1)
+    supertype: object = getattr(annotation, "__supertype__", None)
+    if supertype is not None:
+        return _holds_no_governed_value(supertype, depth=depth + 1)
+    origin = get_origin(annotation)
+    if origin is Literal:
         return True
-    if isinstance(annotation, UnionType) or get_origin(annotation) is UnionType:
-        args = get_args(annotation)
-        return bool(args) and all(arg in _SCALAR_ANNOTATION_TYPES for arg in args)
+    args = get_args(annotation)
+    if origin is Annotated:
+        return bool(args) and _holds_no_governed_value(args[0], depth=depth + 1)
+    if origin is UnionType or origin is Union or origin in _PROVABLE_CONTAINER_ORIGINS:
+        return bool(args) and all(arg is Ellipsis or _holds_no_governed_value(arg, depth=depth + 1) for arg in args)
     return False
 
 

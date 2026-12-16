@@ -225,6 +225,7 @@ _LOCAL_WRITES: Final = (
     "ledger.allocate",
     "ledger.archive",
     "ledger.attach",
+    "ledger.attach.batch",
     "ledger.bienes_inversion.declare",
     "ledger.classify.bulk",
     "ledger.classify.iva-derive",
@@ -247,6 +248,7 @@ _LOCAL_WRITES: Final = (
     # The check decrypts the stored bytes and probes them in process; it reads no file and sends nothing.
     "ledger.evidence.verify",
     "ledger.exclude",
+    "ledger.exclude.batch",
     "ledger.export",
     "ledger.inventory.closing-authority.record",
     "ledger.inventory.closing-value.record",
@@ -266,6 +268,7 @@ _LOCAL_WRITES: Final = (
     "ledger.invoice.remove",
     "ledger.invoice.update",
     "ledger.link",
+    "ledger.link.batch",
     "ledger.merge",
     "ledger.operaciones_vinculadas.state_none",
     "ledger.operaciones_vinculadas.state_operation",

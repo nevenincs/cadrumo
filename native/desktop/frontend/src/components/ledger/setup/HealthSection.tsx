@@ -532,8 +532,8 @@ export function HealthSection({
             </span>
             <span>
               {t("desktop.ledger.health.reset_would", {
-                movements: report.removed_transaction_ids.length,
-                documents: report.cascaded_purchase_invoice_evidence_ids.length,
+                movements: report.removed_transaction_count,
+                documents: report.cascaded_purchase_invoice_evidence_count,
               })}
             </span>
             <ul className="list-disc pl-4">
@@ -554,8 +554,8 @@ export function HealthSection({
           <Alert tone="warning" icon={<Icon name="alert" />}>
             <span>
               {t("desktop.ledger.health.reset_would", {
-                movements: report.removed_transaction_ids.length,
-                documents: report.cascaded_purchase_invoice_evidence_ids.length,
+                movements: report.removed_transaction_count,
+                documents: report.cascaded_purchase_invoice_evidence_count,
               })}
             </span>
             <span>
@@ -570,7 +570,7 @@ export function HealthSection({
                   }
                 >
                   {t("desktop.ledger.health.reset_confirm", {
-                    movements: report.removed_transaction_ids.length,
+                    movements: report.removed_transaction_count,
                   })}
                 </Button>
               </WriteHold>

@@ -204,6 +204,85 @@ def restore_manual_transaction(
     )
 
 
+def reviewed_exclusion(
+    current: Transaction,
+    *,
+    bucket_id: str,
+    actor: str,
+    reason: str,
+    source_command: str,
+    now: datetime,
+    blockers: tuple[LedgerRemovalBlocker, ...],
+) -> tuple[Transaction, BucketEvent]:
+    """Return what reviewed-excluding ``current`` stores: the replaced row and its audit event.
+
+    ``actor`` and ``source_command`` are already validated; ``blockers`` are the
+    finalized declarations citing the row. Every refusal fires before anything
+    is stored, so a caller can write one row or many with the result.
+
+    Raises:
+        TransactionValidationError: when the row is not ``ACTIVE``, when it is
+            already ``REVIEWED_EXCLUDED``, or when a finalized-modelo reference
+            blocks the exclusion.
+    """
+    if not takes_changes(current.lifecycle_state):
+        raise TransactionValidationError(
+            "only active ledger transactions can be reviewed-excluded; archived, stashed, "
+            "and split-parent rows are already out of filing scope",
+            context={
+                "bucket_id": bucket_id,
+                "transaction_id": current.transaction_id,
+                "lifecycle_state": current.lifecycle_state.value,
+            },
+        )
+    if current.business_classification is BusinessClassification.REVIEWED_EXCLUDED:
+        raise TransactionValidationError(
+            "ledger transaction is already reviewed-excluded",
+            context={"bucket_id": bucket_id, "transaction_id": current.transaction_id},
+        )
+    if blockers:
+        raise_finalized_modelo_blocked(
+            operation="ledger transaction review exclusion",
+            transaction_ids=transaction_modelo_source_ids(current),
+            blockers=blockers,
+        )
+    event = build_ledger_bucket_event(
+        bucket_id=bucket_id,
+        event_type=BucketEventType.LEDGER_TRANSACTION_REVIEWED_EXCLUDED,
+        occurred_at=now,
+        actor=actor,
+        object_id=current.transaction_id,
+        payload={
+            "source_command": source_command,
+            "previous_classification": current.business_classification.value,
+            # The exclusion clears the proportion on the row, so this event is
+            # the one place a mixed row's replaced share stays stored.
+            "previous_business_pct": format_decimal(current.business_pct, none_value=""),
+            "business_classification": BusinessClassification.REVIEWED_EXCLUDED.value,
+            "reason": reason.strip(),
+            **withheld_figures_event_payload(current),
+        },
+    )
+    replacement = with_classification_origin(
+        current.model_copy(
+            update={
+                "business_classification": BusinessClassification.REVIEWED_EXCLUDED,
+                # business_pct is coupled to MIXED; a reviewed-excluded row carries no
+                # proportion, so clear it or the persisted row fails validation on load.
+                "business_pct": None,
+                "classified_by": CLASSIFIED_BY_MANUAL,
+                "modified_at": now,
+            },
+        ),
+        replaces=current,
+        written=written_classification_origin(
+            by_automation=actor_label_is_automation(actor), classified_by=CLASSIFIED_BY_MANUAL
+        ),
+        decided=True,
+    )
+    return replacement, event
+
+
 def mark_transaction_reviewed_excluded(
     *,
     bucket_id: str,
@@ -249,21 +328,6 @@ def mark_transaction_reviewed_excluded(
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository)
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=bucket_event_repository)
     current = require_transaction(repository.load_by_ids((transaction_id,)), transaction_id)
-    if not takes_changes(current.lifecycle_state):
-        raise TransactionValidationError(
-            "only active ledger transactions can be reviewed-excluded; archived, stashed, "
-            "and split-parent rows are already out of filing scope",
-            context={
-                "bucket_id": bucket_id,
-                "transaction_id": transaction_id,
-                "lifecycle_state": current.lifecycle_state.value,
-            },
-        )
-    if current.business_classification is BusinessClassification.REVIEWED_EXCLUDED:
-        raise TransactionValidationError(
-            "ledger transaction is already reviewed-excluded",
-            context={"bucket_id": bucket_id, "transaction_id": transaction_id},
-        )
     blockers = blocking_modelo_references(
         bucket_id=bucket_id,
         transaction_ids=transaction_modelo_source_ids(current),
@@ -271,45 +335,14 @@ def mark_transaction_reviewed_excluded(
         calculation_repository=calculation_repository,
         operation=operation,
     )
-    if blockers:
-        raise_finalized_modelo_blocked(
-            operation="ledger transaction review exclusion",
-            transaction_ids=transaction_modelo_source_ids(current),
-            blockers=blockers,
-        )
-    event = build_ledger_bucket_event(
+    replacement, event = reviewed_exclusion(
+        current,
         bucket_id=bucket_id,
-        event_type=BucketEventType.LEDGER_TRANSACTION_REVIEWED_EXCLUDED,
-        occurred_at=now,
         actor=trimmed_actor,
-        object_id=current.transaction_id,
-        payload={
-            "source_command": trimmed_source_command,
-            "previous_classification": current.business_classification.value,
-            # The exclusion clears the proportion on the row, so this event is
-            # the one place a mixed row's replaced share stays stored.
-            "previous_business_pct": format_decimal(current.business_pct, none_value=""),
-            "business_classification": BusinessClassification.REVIEWED_EXCLUDED.value,
-            "reason": reason.strip(),
-            **withheld_figures_event_payload(current),
-        },
-    )
-    replacement = with_classification_origin(
-        current.model_copy(
-            update={
-                "business_classification": BusinessClassification.REVIEWED_EXCLUDED,
-                # business_pct is coupled to MIXED; a reviewed-excluded row carries no
-                # proportion, so clear it or the persisted row fails validation on load.
-                "business_pct": None,
-                "classified_by": CLASSIFIED_BY_MANUAL,
-                "modified_at": now,
-            },
-        ),
-        replaces=current,
-        written=written_classification_origin(
-            by_automation=actor_label_is_automation(trimmed_actor), classified_by=CLASSIFIED_BY_MANUAL
-        ),
-        decided=True,
+        reason=reason,
+        source_command=trimmed_source_command,
+        now=now,
+        blockers=blockers,
     )
     replace_transaction_and_events(
         transaction_repository=repository,
@@ -651,15 +684,12 @@ def reset_ledger_catalogue(
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol | None = None,
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol | None = None,
     occurred_at: datetime | None = None,
-    max_receipt_items: int | None = None,
     operation: PinnedAuthorityOperation,
 ) -> LedgerCatalogueResetReport:
     """Reset one bucket's ledger catalogue after finalized-modelo checks.
 
     Returns a :class:`~cadrumo.application.ledger.models.LedgerCatalogueResetReport`.
     """
-    if max_receipt_items is not None and max_receipt_items < 1:
-        raise ValueError("max_receipt_items must be positive when provided")
     now = normalise_timestamp(occurred_at)
     trimmed_actor = require_actor(actor, operation="ledger reset")
     require_recordable_reason(reason, operation="ledger reset")
@@ -722,24 +752,6 @@ def reset_ledger_catalogue(
         occurred_at=now,
     )
     events = (*removal_events, reset_event)
-    if max_receipt_items is not None:
-        receipt_counts = {
-            "removed_transaction_ids": len(removed_ids),
-            "cascaded_purchase_invoice_evidence_ids": len(purchase_evidence_ids),
-            "cascaded_attachment_ids": len(attachment_ids),
-            "stale_draft_revision_references": len(draft_advisories),
-            "bucket_event_ids": len(events),
-        }
-        over_limit = {name: count for name, count in receipt_counts.items() if count > max_receipt_items}
-        if over_limit:
-            raise TransactionValidationError(
-                "ledger catalogue reset refused because its result exceeds the registered receipt limit",
-                context={
-                    "max_receipt_items": str(max_receipt_items),
-                    "over_limit_collections": ",".join(sorted(over_limit)),
-                    "over_limit_counts": ",".join(f"{name}:{over_limit[name]}" for name in sorted(over_limit)),
-                },
-            )
     _persist_catalogue_reset(
         repository=repository,
         event_repository=event_repository,
@@ -1016,6 +1028,7 @@ __all__ = [
     "remove_manual_transaction",
     "reset_ledger_catalogue",
     "restore_manual_transaction",
+    "reviewed_exclusion",
     "stash_manual_transaction",
 ]
 

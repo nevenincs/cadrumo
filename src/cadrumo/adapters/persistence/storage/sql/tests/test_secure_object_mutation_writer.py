@@ -48,10 +48,10 @@ def test_encryption_precedes_admission_and_sql_commit_finishes_inside_it(
     encrypted: list[bytes] = []
     original_encrypt = secure_object_writes.encrypt_secure_object_payload
 
-    def encrypt(payload: bytes, *, associated_data: bytes) -> bytes:
+    def encrypt(payload: bytes, *, associated_data: bytes, key: bytes | None = None) -> bytes:
         assert not active, "encryption and AAD preparation must precede the short writer fence"
         encrypted.append(payload)
-        return original_encrypt(payload, associated_data=associated_data)
+        return original_encrypt(payload, associated_data=associated_data, key=key)
 
     def admitted(write: Callable[[], None]) -> None:
         nonlocal active

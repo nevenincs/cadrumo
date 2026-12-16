@@ -20,10 +20,12 @@ from ...domain.filing.declared_party_name_filing import PartyNameRefusals
 from ...domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
 from ..calculations.m115_no_relevant_payments import is_m115_no_relevant_payment_period
 from ..invoices.source_resolver_ports import CounterpartyFilingNameReader, InvoiceSourcePersistenceError
+from ..ledger.protocols import InvoiceCitingMovementsReaderProtocol
 from .errors import RetencionesWindowEmptyError
 from .ledger_payment_withholding import (
     UncapturedPrizePayment,
     captured_ledger_transaction_ids,
+    settles_prize_withholding,
     uncaptured_prize_payments,
 )
 from .modelo_bindings_support import (
@@ -37,7 +39,9 @@ from .received_invoice_withholding import (
     ReceivedInvoiceWithholdingFinding,
     ReceivedInvoiceWithholdingFindingKind,
     captured_invoice_ids,
+    holds_received_retencion,
     received_invoice_withholding,
+    received_retencion_invoices,
 )
 from .retencion_observations_repository import (
     RetencionObservationPersistenceError,
@@ -74,7 +78,9 @@ if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.calculations.registry.ids import BindingId
     from ...domain.calculations.registry.schema import ModeloRevision
-    from ..invoices.catalogue_reads_ports import InvoiceCatalogueReadPorts
+    from ...domain.invoices.models import Invoice
+    from ...domain.transactions.models import TransactionCatalogue
+    from ..invoices.catalogue_reads_ports import InvoiceCatalogueReadPorts, TransactionCatalogueReader
 
 _RETENCIONES_AGGREGATORS = {
     Modelo("111").value: aggregate_retenciones_111,
@@ -241,13 +247,15 @@ class RetencionesAggregationSourceResolver:
         period: Period,
         stored: tuple[RetencionObservation, ...],
         authority: GovernedFactSource,
+        movements: _MovementsReadOnce | None = None,
     ) -> ReceivedInvoiceWithholding:
         """Read the received invoices a periodic modelo declares, beside the ``stored`` rows.
 
         The calculation and the per-modelo aggregate report both read through
         here, so the report counts and holds back exactly what the calculation
         does. Annual summaries, and a resolver composed without the invoice
-        catalogue, read no invoice.
+        catalogue, read no invoice. ``movements`` shares one ledger read with the
+        window's prize reading.
         """
         if (
             self._invoice_catalogue is None
@@ -255,9 +263,15 @@ class RetencionesAggregationSourceResolver:
             or modelo not in invoice_evidence_modelos(authority=authority)
         ):
             return ReceivedInvoiceWithholding(observations=(), findings=())
+        invoices = self._invoice_catalogue.invoice_reader.load()
+        if not holds_received_retencion(invoices, bucket_id=bucket_id):
+            # Without a received invoice stating a retención no movement is read, so none is decrypted.
+            return ReceivedInvoiceWithholding(observations=(), findings=())
         return received_invoice_withholding(
-            self._invoice_catalogue.invoice_reader.load(),
-            self._invoice_catalogue.transaction_reader.load(),
+            invoices,
+            (movements or _MovementsReadOnce(self._invoice_catalogue.transaction_reader)).paying(
+                received_retencion_invoices(invoices, bucket_id=bucket_id)
+            ),
             bucket_id=bucket_id,
             modelo=modelo,
             period=period,
@@ -266,17 +280,23 @@ class RetencionesAggregationSourceResolver:
         )
 
     def uncaptured_prize_withholding(
-        self, *, modelo: str, period: Period, stored: tuple[RetencionObservation, ...], authority: GovernedFactSource
+        self,
+        *,
+        modelo: str,
+        period: Period,
+        stored: tuple[RetencionObservation, ...],
+        authority: GovernedFactSource,
+        movements: _MovementsReadOnce | None = None,
     ) -> tuple[UncapturedPrizePayment, ...]:
         """Read the window's paid prizes that bear retención and no ``stored`` allocation declares.
 
         A resolver composed without the ledger catalogue reads no movement, so
         it reports nothing rather than reporting an absence it cannot see.
         """
-        if self._invoice_catalogue is None:
+        if self._invoice_catalogue is None or not settles_prize_withholding(modelo, authority=authority):
             return ()
         return uncaptured_prize_payments(
-            self._invoice_catalogue.transaction_reader.load(),
+            (movements or _MovementsReadOnce(self._invoice_catalogue.transaction_reader)).load(),
             modelo=modelo,
             period=period,
             captured_transaction_ids=captured_ledger_transaction_ids(stored),
@@ -301,21 +321,35 @@ class RetencionesAggregationSourceResolver:
             )
         except (RetencionObservationPersistenceError, *STORAGE_DEGRADATION_ERRORS):
             return None
-        if stored is None or stored:
+        if stored is None or stored or self._m115_attested(context):
             return None
+        # Each reading is taken only while the window can still be empty, so a held invoice spares the prize read.
+        movements = self._movements_read_once()
         invoices = self.invoice_stated_withholding(
             bucket_id=context.bucket_id,
             modelo=context.modelo,
             period=context.period,
             stored=stored,
             authority=context.operation,
+            movements=movements,
         )
-        prizes = self.uncaptured_prize_withholding(
-            modelo=context.modelo, period=context.period, stored=stored, authority=context.operation
-        )
-        if invoices.observations or invoices.findings or prizes or self._m115_attested(context):
+        if invoices.observations or invoices.findings:
+            return None
+        if self.uncaptured_prize_withholding(
+            modelo=context.modelo,
+            period=context.period,
+            stored=stored,
+            authority=context.operation,
+            movements=movements,
+        ):
             return None
         return _empty_window_refusal(context)
+
+    def _movements_read_once(self) -> _MovementsReadOnce | None:
+        """One ledger read for the invoice and prize readings of a single window."""
+        return (
+            None if self._invoice_catalogue is None else _MovementsReadOnce(self._invoice_catalogue.transaction_reader)
+        )
 
     def _m115_attested(self, context: CalculationSourceContext) -> bool:
         """Report whether ``context`` is a Modelo 115 period attested to have no relevant payment."""
@@ -345,15 +379,21 @@ class RetencionesAggregationSourceResolver:
             )
         if observations is None:
             return empty_source_resolution(self.resolver_id, self.owned_sources)
+        movements = self._movements_read_once()
         invoices = self.invoice_stated_withholding(
             bucket_id=context.bucket_id,
             modelo=context.modelo,
             period=context.period,
             stored=observations,
             authority=context.operation,
+            movements=movements,
         )
         prizes = self.uncaptured_prize_withholding(
-            modelo=context.modelo, period=context.period, stored=observations, authority=context.operation
+            modelo=context.modelo,
+            period=context.period,
+            stored=observations,
+            authority=context.operation,
+            movements=movements,
         )
         observations = (*observations, *invoices.observations)
         findings = (
@@ -440,6 +480,33 @@ class RetencionesAggregationSourceResolver:
                 ),
             ),
         )
+
+
+class _MovementsReadOnce:
+    """The ledger movements, read on first use and then shared by one window's invoice and prize readings."""
+
+    __slots__ = ("_catalogue", "_reader")
+
+    def __init__(self, reader: TransactionCatalogueReader) -> None:
+        self._reader = reader
+        self._catalogue: TransactionCatalogue | None = None
+
+    def load(self) -> TransactionCatalogue:
+        if self._catalogue is None:
+            self._catalogue = self._reader.load()
+        return self._catalogue
+
+    def paying(self, invoices: tuple[Invoice, ...]) -> TransactionCatalogue:
+        """The movements ``invoices`` name or that name them, read by key where the reader finds citing movements.
+
+        A reader without that lookup, or a ledger already read whole, gives the whole ledger, which holds them.
+        """
+        if self._catalogue is not None or not isinstance(self._reader, InvoiceCitingMovementsReaderProtocol):
+            return self.load()
+        paying = {transaction_id for invoice in invoices for transaction_id in invoice.linked_transaction_ids}
+        citing = self._reader.transaction_ids_citing_invoices(tuple(invoice.invoice_id for invoice in invoices))
+        paying.update(transaction_id for transaction_ids in citing.values() for transaction_id in transaction_ids)
+        return self._reader.load_by_ids(sorted(paying))
 
 
 def _empty_window_refusal(context: CalculationSourceContext) -> RetencionesWindowEmptyError:

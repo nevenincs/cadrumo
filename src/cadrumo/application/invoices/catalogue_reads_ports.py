@@ -7,7 +7,7 @@ Core types:
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import date
 from typing import Protocol, runtime_checkable
@@ -41,6 +41,10 @@ class TransactionCatalogueReader(Protocol):
 
     def load(self) -> TransactionCatalogue:
         """Return the validated transaction catalogue for the composed bucket."""
+        ...
+
+    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+        """Return only the named transactions; an id the bucket does not hold is omitted, as from :meth:`load`."""
         ...
 
     def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:

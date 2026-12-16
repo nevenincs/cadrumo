@@ -509,9 +509,7 @@ def _linked_invoice_ids(ports: InvoiceCatalogueReadPorts, contributors: frozense
     if not contributors:
         return frozenset[str]()
     named: set[str] = set()
-    for transaction in ports.transaction_reader.load().values():
-        if transaction.transaction_id not in contributors:
-            continue
+    for transaction in ports.transaction_reader.load_by_ids(contributors).values():
         for reference in (transaction.invoice_id, transaction.purchase_invoice_evidence_id):
             if reference is not None:
                 named.add(reference)

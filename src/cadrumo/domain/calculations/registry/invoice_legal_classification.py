@@ -25,6 +25,8 @@ from .facts.string_mapping import (
     StringMappingPolicy,
     unique_mapping_legal_refs,
 )
+from .governed_fact_boundary import cache_for_authority
+from .governed_fact_scope import require_governed_fact_authority
 from .schema_base import DateAxis
 
 _ENTRY_SUBJECT: Final = "invoice legal-classification catalogue"
@@ -607,6 +609,15 @@ def resolve_invoice_legal_classification_catalogue(
     Core types:
     :class:`~cadrumo.domain.calculations.registry.governed_fact_scope.GovernedFactSource`.
     """
+    return _scoped_catalogue(require_governed_fact_authority(authority, subject=_ENTRY_SUBJECT), effective_date)
+
+
+# Each invoice class and operation-date role an invoice decode reads asks for this catalogue; built
+# once per generation and date rather than once per question.
+@cache_for_authority(maxsize=512)
+def _scoped_catalogue(
+    authority: GovernedFactSource, effective_date: date | None
+) -> InvoiceLegalClassificationCatalogue:
     return _catalogue(_ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority))
 
 

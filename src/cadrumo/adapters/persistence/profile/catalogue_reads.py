@@ -121,6 +121,21 @@ class TransactionCatalogueReadAdapter(TransactionCatalogueReader):
             raise InvoiceCatalogueReadPersistenceError("transaction_catalogue_load") from exc
 
     @override
+    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+        """Load only the named transactions while hiding persistence implementation errors."""
+        try:
+            return self._repository.load_by_ids(transaction_ids)
+        except (TransactionPersistenceError, StorageError, OSError) as exc:
+            raise InvoiceCatalogueReadPersistenceError("transaction_catalogue_load") from exc
+
+    def transaction_ids_citing_invoices(self, invoice_ids: Sequence[str]) -> Mapping[str, tuple[str, ...]]:
+        """Return the movements citing each invoice, by key, while hiding persistence implementation errors."""
+        try:
+            return self._repository.transaction_ids_citing_invoices(invoice_ids)
+        except (TransactionPersistenceError, StorageError, OSError) as exc:
+            raise InvoiceCatalogueReadPersistenceError("transaction_catalogue_load") from exc
+
+    @override
     def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
         """Partition the catalogue while hiding persistence implementation errors."""
         try:

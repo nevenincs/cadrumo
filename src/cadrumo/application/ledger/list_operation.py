@@ -20,6 +20,7 @@ from ...core.i18n.render import tr
 from ...core.ledger_sort import LedgerSortField, LedgerSortOrder
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.categories.public_payee import DatedPublicPayees
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
 from ...domain.transactions.models import Transaction, TransactionCatalogue
@@ -118,6 +119,7 @@ def ledger_list_row(
     invoices: InvoiceLookup | None = None,
     language: OutputLanguage = DEFAULT_OUTPUT_LANGUAGE,
     operation: PinnedAuthorityOperation,
+    public_payees: DatedPublicPayees | None = None,
 ) -> LedgerTransactionReviewProjection:
     """One listed row: the canonical payload plus the list's own facts, its reason's words said in ``language``.
 
@@ -125,7 +127,9 @@ def ledger_list_row(
     declarations read it; empty when it pays none that states a retención.
     ``invoices`` finds the catalogue invoice the movement is linked to, whose
     kind decides whether its document makes it a purchase; omitted, the
-    movement is read as linked to none.
+    movement is read as linked to none. ``public_payees`` is the page's one
+    reader of the registry's public payees through ``operation``; omitted, this
+    row reads its own.
     """
     source = classification_reason_source(transaction.classification_reason)
     words = classification_reason_words(source, language)
@@ -133,7 +137,9 @@ def ledger_list_row(
     scope_words = iva_scope_words(transaction, language, operation=operation)
     lookup: InvoiceLookup = invoices if invoices is not None else dict[str, Invoice]()
     classification = linked_invoice_classification(transaction, lookup)
-    payee_offer = public_payee_classification(transaction, authority=operation)
+    payee_offer = public_payee_classification(
+        transaction, payees=public_payees if public_payees is not None else DatedPublicPayees(operation)
+    )
     return LedgerTransactionReviewProjection(
         transaction=LedgerTransactionProjection.from_payload(
             ledger_transaction_payload(transaction), language=language
@@ -315,6 +321,7 @@ class LedgerListExecutor:
             # Only what the page's own rows are linked to is read: a page costs the same whatever the ledger holds.
             invoices = listed_movement_invoices(listed, ports=ports)
             withholding = listed_movement_withholding(listed, bucket_id=bucket_id, ports=ports, invoices=invoices)
+            public_payees = DatedPublicPayees(operation)
             return LedgerListProjection(
                 profile_id=payload.profile_id,
                 items=tuple(
@@ -324,6 +331,7 @@ class LedgerListExecutor:
                         invoices=invoices,
                         language=payload.output_language,
                         operation=operation,
+                        public_payees=public_payees,
                     )
                     for item in page.results
                 ),

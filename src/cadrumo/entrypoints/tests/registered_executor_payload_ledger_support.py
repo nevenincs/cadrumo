@@ -51,6 +51,11 @@ from ...application.ledger.models import (
     ManualLedgerTransactionResult,
     SplitChildCommand,
 )
+from ...application.ledger.row_batch_contracts import (
+    LEDGER_ATTACH_BATCH_OPERATION_DEFINITION_ID,
+    LEDGER_EXCLUDE_BATCH_OPERATION_DEFINITION_ID,
+    LEDGER_LINK_BATCH_OPERATION_DEFINITION_ID,
+)
 from ...application.ledger.tests.manual_transaction_support import create_manual_transaction
 from ...application.ledger.update_contracts import LedgerUpdatePatch
 from ...application.operations.public_period import PublicPeriod
@@ -60,6 +65,8 @@ from ...core.ledger_known_values import LedgerKnownValueKind
 from ...core.ledger_sort import LedgerSortField
 from ...core.period import Period
 from ...core.time.clock import now
+from ...domain.attachments.enums import AttachmentKind, AttachmentSource
+from ...domain.attachments.service import AttachmentBytesContent, AttachmentIngestionRequest, add_attachment
 from ...domain.categories.spending_category_catalogue import spending_category_tokens
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.enums import IvaRate, PaymentStatus
@@ -403,6 +410,72 @@ def _ledger_batch_update(ctx: PayloadContext) -> PayloadResult:
     return ctx.request(
         ctx.profile_subject,
         {"profile_id": ctx.profile_id, "rows": rows, "reviewed_plan_digest": reviewed.digest},
+    )
+
+
+def _seen_rows(
+    ctx: PayloadContext, ports: LedgerActionPorts, *, description: str, count: int
+) -> tuple[dict[str, str], ...]:
+    """Seed ``count`` unclassified rows and name each with the ``modified_at`` it is seen with."""
+    seeded = tuple(
+        _seed_unprocessed_outgoing(
+            ctx,
+            ports,
+            booked_date=_days_ago(index + 1),
+            amount=f"{41 + index}.00",
+            description=f"{description} {index}",
+        )
+        for index in range(count)
+    )
+    catalogue = ports.transaction_repository.load()
+    rows: list[dict[str, str]] = []
+    for created in seeded:
+        current = catalogue.get(created.ref.transaction_id)
+        assert current is not None
+        rows.append({"transaction_id": current.transaction_id, "expected_modified_at": current.modified_at.isoformat()})
+    return tuple(rows)
+
+
+def _ledger_exclude_batch(ctx: PayloadContext) -> PayloadResult:
+    """Name two seen rows to exclude together."""
+    ports = compose_ledger_action_ports(bucket_id=str(ctx.profile_id), operation=ctx.operation)
+    rows = _seen_rows(ctx, ports, description="conformance exclude batch seed", count=2)
+    return ctx.request(
+        ctx.profile_subject, {"profile_id": ctx.profile_id, "rows": rows, "reason": "synthetic conformance exclusion"}
+    )
+
+
+def _ledger_link_batch(ctx: PayloadContext) -> PayloadResult:
+    """Name one seen row and the stored invoice to link to it."""
+    ports = compose_ledger_action_ports(bucket_id=str(ctx.profile_id), operation=ctx.operation)
+    (row,) = _seen_rows(ctx, ports, description="conformance link batch seed", count=1)
+    invoice = seed_conformance_invoice(ctx.profile_id)
+    return ctx.request(
+        ctx.profile_subject, {"profile_id": ctx.profile_id, "rows": ({**row, "invoice_id": invoice.invoice_id},)}
+    )
+
+
+def _ledger_attach_batch(ctx: PayloadContext) -> PayloadResult:
+    """Name one seen row and one stored attachment to attach to it."""
+    ports = compose_ledger_action_ports(bucket_id=str(ctx.profile_id), operation=ctx.operation)
+    (row,) = _seen_rows(ctx, ports, description="conformance attach batch seed", count=1)
+    attachment = add_attachment(
+        ports.attachment_store,
+        content=AttachmentBytesContent(data=text_pdf_bytes(("conformance attach batch",))),
+        request=AttachmentIngestionRequest(
+            kind=AttachmentKind.INVOICE_PDF,
+            source=AttachmentSource.INLINE,
+            source_reference=f"attach-batch-conformance:{ctx.profile_id}",
+            mime_type="application/pdf",
+            captured_at=now(),
+            bucket_id=str(ctx.profile_id),
+            captured_by=modelo_operation_test_support.MODELO_OPERATION_TEST_ACTOR,
+            source_command="registered attach batch conformance seed",
+        ),
+    )
+    return ctx.request(
+        ctx.profile_subject,
+        {"profile_id": ctx.profile_id, "rows": ({**row, "attachment_ids": (attachment.attachment_id,)},)},
     )
 
 
@@ -935,6 +1008,9 @@ LEDGER_BUILDERS: dict[str, PayloadBuilder] = {
     LEDGER_BATCH_UPDATE_PREVIEW_OPERATION_DEFINITION_ID: _ledger_batch_update_preview,
     LEDGER_BATCH_UPDATE_OPERATION_DEFINITION_ID: _ledger_batch_update,
     "ledger.reset": _ledger_reset,
+    LEDGER_EXCLUDE_BATCH_OPERATION_DEFINITION_ID: _ledger_exclude_batch,
+    LEDGER_LINK_BATCH_OPERATION_DEFINITION_ID: _ledger_link_batch,
+    LEDGER_ATTACH_BATCH_OPERATION_DEFINITION_ID: _ledger_attach_batch,
     "ledger.import": _ledger_import,
     "ledger.add": _ledger_add,
     "ledger.status": _ledger_status,

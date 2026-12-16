@@ -543,11 +543,13 @@ class MemoryEntriesLedger:
             report=LedgerResetReportProjection(
                 bucket_id=str(request.profile_id),
                 removed_transaction_ids=removed,
+                removed_transaction_count=len(removed),
                 reset=not request.dry_run,
                 dry_run=request.dry_run,
                 actor="operator",
                 reason=request.reason.strip(),
                 bucket_event_ids=() if request.dry_run else ("d" * 64,),
+                bucket_event_count=0 if request.dry_run else 1,
             ),
         )
 

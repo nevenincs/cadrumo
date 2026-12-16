@@ -205,10 +205,10 @@ def test_a_dated_field_coercion_resolves_only_the_facts_it_names(
                     memo=memo,
                 )
             )
-            # The IVA category catalogue is kept per edition and generation, so once an earlier read of
-            # this generation warmed it the coercion reads no fact here; the facts that catalogue reads
-            # are checked by the registry's catalogue edition tests.
-            assert _RECORDED or field == "iva_category"
+            # The IVA category and invoice legal-classification catalogues are kept per edition and
+            # generation, so once an earlier read of this generation warmed them the coercion reads no
+            # fact here; the facts those catalogues read are checked by the registry's catalogue tests.
+            assert _RECORDED or field == "iva_category" or facts == INVOICE_LEGAL_CLASSIFICATION_FACTS
             assert {query.fact_id for query in _RECORDED} <= set(facts)
 
 

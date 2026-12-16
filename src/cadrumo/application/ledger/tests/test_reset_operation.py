@@ -83,6 +83,12 @@ def _report(*, bucket_id: str = str(_PROFILE)) -> LedgerResetReportProjection:
         blocking_modelo_references=(blocker,),
         stale_draft_revision_references=(blocker,),
         bucket_event_ids=("f" * 64,),
+        removed_transaction_count=1,
+        cascaded_purchase_invoice_evidence_count=1,
+        cascaded_attachment_count=1,
+        blocking_modelo_reference_count=1,
+        stale_draft_revision_reference_count=1,
+        bucket_event_count=1,
     )
 
 
@@ -102,9 +108,24 @@ def test_registered_result_roundtrips_all_reset_findings() -> None:
 def test_registered_result_refuses_over_limit_collection_without_truncating() -> None:
     oversized = _report().model_dump(mode="python")
     oversized["removed_transaction_ids"] = ("a" * 64,) * 4097
+    oversized["removed_transaction_count"] = 4097
 
     with pytest.raises(ValidationError):
         LedgerResetReportProjection.model_validate(oversized)
+
+
+def test_registered_result_refuses_a_count_that_does_not_cover_its_list_or_a_false_truncation_flag() -> None:
+    undercounted = _report().model_dump(mode="python")
+    undercounted["removed_transaction_count"] = 0
+    with pytest.raises(ValidationError):
+        LedgerResetReportProjection.model_validate(undercounted)
+
+    unflagged = _report().model_dump(mode="python")
+    unflagged["removed_transaction_count"] = 4653
+    with pytest.raises(ValidationError):
+        LedgerResetReportProjection.model_validate(unflagged)
+
+    LedgerResetReportProjection.model_validate({**unflagged, "receipt_truncated": True})
 
 
 @pytest.mark.parametrize(

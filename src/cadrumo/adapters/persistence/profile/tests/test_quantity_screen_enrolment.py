@@ -17,7 +17,7 @@ list of things to check cannot report the thing nobody added to it.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -76,6 +76,12 @@ class _TransactionCatalogueReader:
 
     def load(self) -> TransactionCatalogue:
         return self._catalogue
+
+    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+        named = set(transaction_ids)
+        return TransactionCatalogue.from_transactions(
+            transaction for transaction in self.load().values() if transaction.transaction_id in named
+        )
 
     def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
         in_window: list[Transaction] = []

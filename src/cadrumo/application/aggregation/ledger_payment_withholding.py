@@ -554,7 +554,7 @@ def uncaptured_prize_payments(
     :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`,
     :class:`~cadrumo.core.period.Period`.
     """
-    if modelo != modelo_for_income_kind(WithholdingIncomeKind.PRIZE, authority=authority):
+    if not settles_prize_withholding(modelo, authority=authority):
         return ()
     return tuple(
         sorted(
@@ -571,6 +571,11 @@ def uncaptured_prize_payments(
             key=lambda payment: payment.transaction_id,
         )
     )
+
+
+def settles_prize_withholding(modelo: str, *, authority: GovernedFactSource) -> bool:
+    """Whether ``modelo`` is the one a paid prize's retención settles through, so its movements are read."""
+    return modelo == modelo_for_income_kind(WithholdingIncomeKind.PRIZE, authority=authority)
 
 
 def _is_withheld_prize_payment(transaction: Transaction, *, period: Period, authority: GovernedFactSource) -> bool:
@@ -600,5 +605,6 @@ __all__ = [
     "build_ledger_payment_withholding_capture",
     "captured_ledger_transaction_ids",
     "resolve_ledger_payment_transaction",
+    "settles_prize_withholding",
     "uncaptured_prize_payments",
 ]

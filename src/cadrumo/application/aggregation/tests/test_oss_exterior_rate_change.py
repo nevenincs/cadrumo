@@ -7,6 +7,7 @@ a fixed calendar date, so they follow the registry, and they compute expected
 cuotas from that fact's raw percentages instead of through ``lookup_rate``.
 """
 
+from collections.abc import Iterable
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -130,6 +131,12 @@ class _Reader:
 class _Transactions:
     def load(self) -> TransactionCatalogue:
         return TransactionCatalogue()
+
+    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+        named = set(transaction_ids)
+        return TransactionCatalogue.from_transactions(
+            transaction for transaction in self.load().values() if transaction.transaction_id in named
+        )
 
     def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
         return LedgerDatePartition(in_window=TransactionCatalogue(), index_complete=True)

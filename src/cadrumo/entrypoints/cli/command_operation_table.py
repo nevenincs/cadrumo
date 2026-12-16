@@ -538,6 +538,7 @@ OPERATIONS_WITHOUT_COMMAND: Final[tuple[str, ...]] = (
     "diagnostics.secure-objects.check",
     "diagnostics.secure-objects.quarantine",
     "diagnostics.workflow-progress.reset",
+    "ledger.attach.batch",
     "ledger.classify.job.apply",
     "ledger.classify.job.authorise",
     "ledger.classify.job.cancel",
@@ -551,8 +552,10 @@ OPERATIONS_WITHOUT_COMMAND: Final[tuple[str, ...]] = (
     "ledger.evidence.probe",
     "ledger.evidence.query",
     "ledger.evidence.review.summary",
+    "ledger.exclude.batch",
     "ledger.history.typed",
     "ledger.invoice.presented-declarations",
+    "ledger.link.batch",
     "ledger.sealed.read",
     "ledger.search",
     "ledger.update.batch",
@@ -590,6 +593,7 @@ OPERATIONS_WITHOUT_COMMAND: Final[tuple[str, ...]] = (
     "user-profile.record-groups",
     "user-profile.recovery.revoke",
     "workbench.generation",
+    "workbench.home",
 )
 """Every registered operation no command of either executable submits."""
 

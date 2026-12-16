@@ -539,6 +539,24 @@ def _compact_numeric_date(raw: str) -> date | None:
     return None
 
 
+_ISO_CALENDAR_DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def _iso_calendar_date(raw: str) -> date | None:
+    """Read a ``YYYY-MM-DD`` date, or ``None`` when ``raw`` is not one.
+
+    Of the accepted formats only ``%Y-%m-%d`` reads this shape, in either
+    convention, so reading it first gives the same date without first failing
+    every day-first format, which was most of a large statement's date reads.
+    """
+    if _ISO_CALENDAR_DATE_RE.fullmatch(raw) is None:
+        return None
+    try:
+        return date.fromisoformat(raw)
+    except ValueError:
+        return None
+
+
 def parse_date_value(value: object, *, day_first: bool = True, label: str = "date") -> date:
     """Parse a bank-statement date or date-time into a ``date``."""
     if isinstance(value, datetime):
@@ -555,6 +573,9 @@ def parse_date_value(value: object, *, day_first: bool = True, label: str = "dat
     compact_date = _compact_numeric_date(raw)
     if compact_date is not None:
         return compact_date
+    iso_date = _iso_calendar_date(raw)
+    if iso_date is not None:
+        return iso_date
     formats: Sequence[str]
     if day_first:
         formats = (

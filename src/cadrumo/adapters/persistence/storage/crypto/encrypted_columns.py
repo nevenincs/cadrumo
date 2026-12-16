@@ -87,9 +87,15 @@ def secure_object_key_digest(object_key: str | bytes, *, lookup_key: bytes | Non
     return HashedLookup.compute(object_key, sub_key=lookup_key)
 
 
-def encrypt_secure_object_payload(plaintext: bytes, *, associated_data: bytes) -> bytes:
-    """Encrypt a secure-object payload under the active DEK, bound to ``associated_data``."""
-    key = _resolve_master_key()
+def encrypt_secure_object_payload(plaintext: bytes, *, associated_data: bytes, key: bytes | None = None) -> bytes:
+    """Encrypt a secure-object payload under the active DEK, bound to ``associated_data``.
+
+    ``key`` is the DEK a caller resolved once for one storage call through
+    :class:`SecureObjectCallKeys`. Omitted, the DEK is resolved from the active
+    session for this payload alone.
+    """
+    if key is None:
+        key = _resolve_master_key()
     return encrypt_record(plaintext, key=key, associated_data=associated_data).to_wire()
 
 
@@ -108,10 +114,10 @@ def decrypt_secure_object_payload(wire: bytes, *, associated_data: bytes, key: b
 
 
 class SecureObjectCallKeys:
-    """The active session's key material, resolved once for one secure-object read call.
+    """The active session's key material, resolved once for one secure-object call.
 
-    A batch read otherwise resolves the session again for every object-key
-    digest and every payload it opens. Those per-key resolutions exist because
+    A batch read or write otherwise resolves the session again for every
+    object-key digest and every payload it opens or seals. Those per-key resolutions exist because
     SQLAlchemy column decorators cannot be handed a session; a repository call
     can. One call is one storage access under one session, so it resolves the
     session once, keeps the keys for that call only, and proves the session

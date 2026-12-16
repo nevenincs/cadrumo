@@ -2,18 +2,22 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Generator
 from contextlib import contextmanager
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
+from cadrumo.adapters.inbound.financial.ledger_import import build_ledger_import_ports
 from cadrumo.adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
 from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.action_ports import LedgerActionPorts
 from cadrumo.application.ledger.batch_update import BatchUpdatePlan, plan_batch_update, write_batch_update
 from cadrumo.application.ledger.batch_update_contracts import LedgerBatchUpdateRow, LedgerPropertySet
+from cadrumo.application.ledger.models import LedgerSourceImportCommand
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.categories.spending_category_catalogue import spending_category_tokens
@@ -23,6 +27,7 @@ from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import (
     BUCKET_ID,
     create_manual_row,
+    import_ledger_source,
     persist_verified_revision_citing_transaction,
     repositories,
 )
@@ -220,3 +225,38 @@ def test_undo_writes_the_previous_values_back_as_a_new_correction(
     # History is kept: the undo is one more recorded correction, not an erasure.
     assert len(restored) == len(after)
     assert len(_event_types(secure_objects)) > history
+
+
+@pytest.mark.perf
+def test_one_thousand_row_batch_edit_is_timed(
+    secure_objects: SecureObjectRepository, tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
+    transaction_repository, event_repository = repositories(secure_objects)
+    statement = tmp_path / "rows.csv"
+    lines = ["Date,Payee,Payment reference,Amount (EUR),Currency,Transaction ID"]
+    lines.extend(f"2026-04-15,Vendor {i},Reference {i},-{i + 1}.00,EUR,batch-edit-{i:05d}" for i in range(1000))
+    statement.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    import_ledger_source(
+        LedgerSourceImportCommand(bucket_id=BUCKET_ID, path=statement, provider="csv", actor="operator-A"),
+        ports=build_ledger_import_ports(),
+        transaction_repository=transaction_repository,
+        bucket_event_repository=event_repository,
+    )
+    properties = _business(_category(operation))
+    rows = tuple(_row(row, properties) for row in transaction_repository.load().transactions.values())
+    with _ports(secure_objects) as ports:
+        started = time.perf_counter()
+        plan = plan_batch_update(
+            bucket_id=BUCKET_ID,
+            rows=rows,
+            actor="operator-A",
+            source_command="timing",
+            ports=ports,
+            now=datetime.now(UTC),
+        )
+        planned = time.perf_counter() - started
+        started = time.perf_counter()
+        written = write_batch_update(bucket_id=BUCKET_ID, plan=plan, ports=ports)
+        wrote = time.perf_counter() - started
+    assert {row.outcome for row in plan.rows} == {"applied"} and written
+    print(f"batch edit 1000 rows: plan={planned:.2f}s write={wrote:.2f}s")

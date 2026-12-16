@@ -759,6 +759,21 @@ EXPECTATIONS: Mapping[str, RegisteredExecutorConformanceCase] = expectations_own
             "ledger.reset", OperationTerminalCondition.SUCCEEDED, OperationEffect.UPDATED, ("ledger.reset",)
         ),
         RegisteredExecutorConformanceCase(
+            "ledger.exclude.batch",
+            OperationTerminalCondition.SUCCEEDED,
+            OperationEffect.UPDATED,
+            ("ledger.exclude.batch",),
+        ),
+        RegisteredExecutorConformanceCase(
+            "ledger.link.batch", OperationTerminalCondition.SUCCEEDED, OperationEffect.UPDATED, ("ledger.link.batch",)
+        ),
+        RegisteredExecutorConformanceCase(
+            "ledger.attach.batch",
+            OperationTerminalCondition.SUCCEEDED,
+            OperationEffect.UPDATED,
+            ("ledger.attach.batch",),
+        ),
+        RegisteredExecutorConformanceCase(
             "ledger.status", OperationTerminalCondition.SUCCEEDED, OperationEffect.NONE, ("ledger.status",)
         ),
         RegisteredExecutorConformanceCase(
