@@ -64,16 +64,18 @@ function Staged({ shape, edits = 2, locale }: StagedArgs) {
     pause,
     sealedOf,
   });
-  // The changes are staged once, on the first movements read.
+  // The changes are staged once, on the first movements read. The fixture
+  // answers the staged check only for recorded questions, and this
+  // description is recorded for each of the first two movements.
   const seeded = useRef(false);
   useEffect(() => {
     if (seeded.current || !read.rows || read.rows.length === 0) return;
     seeded.current = true;
     const cells: StageCell[] = read.rows.slice(0, edits).map((row) => ({
       id: row.transaction.transaction_id,
-      field: "notes",
-      value: { kind: "set", value: "Checked against the statement" },
-      stored: row.transaction.notes,
+      field: "description",
+      value: { kind: "set", value: "Proveedor común" },
+      stored: row.transaction.description,
     }));
     editing.onStage({ type: "stage", label: "set", cells });
   }, [read.rows, edits, editing]);
