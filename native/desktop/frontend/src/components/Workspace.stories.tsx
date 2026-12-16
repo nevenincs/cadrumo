@@ -52,11 +52,8 @@ function useRailItems(chosen: string, errors = 0, messages?: Messages) {
       ? []
       : [
           {
-            ...item("calendar", "calendar", "desktop.calendar.title"),
-            divided: true,
-          },
-          {
             ...item("messages", "mail", "desktop.rail.messages"),
+            divided: true,
             ...(typeof messages === "number"
               ? messages > 0
                 ? {
@@ -146,10 +143,10 @@ export const RailViews: Story = {
   render: () => (
     <Specimen
       title="Rail with profile views"
-      note="Where the host offers the profile's views, the calendar and Messages lead the shortcuts. Messages shows what was unread at the last sync; none unread shows nothing more, while never synced and a failed read carry a hollow pin, not a zero, and say which in the tooltip and the name. Withheld by the account, it carries the same pin and the account's own reason."
+      note="Where the host offers the profile's views, Messages leads the shortcuts. Messages shows what was unread at the last sync; none unread shows nothing more, while never synced and a failed read carry a hollow pin, not a zero, and say which in the tooltip and the name. Withheld by the account, it carries the same pin and the account's own reason."
       className="items-start gap-8"
     >
-      <RailSpecimen nth={1} chosen="calendar" messages={3} />
+      <RailSpecimen nth={1} chosen="messages" messages={3} />
       <RailSpecimen nth={2} chosen="agent" messages={128} errors={3} />
       <RailSpecimen nth={3} chosen="agent" messages={0} />
       <RailSpecimen nth={4} chosen="agent" messages="never" />

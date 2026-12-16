@@ -34,14 +34,12 @@ export function railItems({
   docsVisible,
   firstPaneShown,
   profileOn,
-  aeatSyncOn,
   homeVisible,
   ledgerVisible,
   withholdingVisible,
   referenceVisible,
   operationsVisible,
   declarationsVisible,
-  calendarVisible,
   browserVisible,
   panelVisible,
   showSede,
@@ -71,14 +69,12 @@ export function railItems({
   docsVisible: boolean;
   firstPaneShown: boolean;
   profileOn: boolean;
-  aeatSyncOn: boolean;
   homeVisible: boolean;
   ledgerVisible: boolean;
   withholdingVisible: boolean;
   referenceVisible: boolean;
   operationsVisible: boolean;
   declarationsVisible: boolean;
-  calendarVisible: boolean;
   browserVisible: boolean;
   panelVisible: boolean;
   showSede: () => void;
@@ -237,38 +233,15 @@ export function railItems({
         ]
       : []),
     // Shortcuts, between the window's own toggles and the bottom panel's:
-    // the profile's views where the host offers them (the calendar and the
-    // AEAT sync open Home on their tab), then the ways out of the window.
+    // the profile's messages where the host offers its views, then the ways
+    // out of the window.
     ...(views
       ? [
-          {
-            id: "calendar",
-            icon: "calendar",
-            label: t("desktop.calendar.title"),
-            shortcut: primaryChord(byId("view.calendar")),
-            pressed: calendarVisible,
-            divided: true,
-            onClick: () => runAction("view.calendar"),
-          } satisfies RailItem,
-          // The AEAT sync is a tab of Home: its button opens Home there.
-          ...(host.aeatSync
-            ? [
-                {
-                  id: "aeat-sync",
-                  icon: "sync",
-                  label: t("desktop.aeat_sync.title"),
-                  pressed: aeatSyncOn && firstPaneShown,
-                  onClick: () => {
-                    setPage("aeat-sync");
-                    setLayout((current) => ({ ...current, maximized: null }));
-                  },
-                } satisfies RailItem,
-              ]
-            : []),
           {
             id: "messages",
             icon: "mail",
             label: t("desktop.rail.messages"),
+            divided: true,
             ...(messages.kind === "ready"
               ? messages.summary.captured_at === null
                 ? { hint: t("desktop.messages.never"), pin: "unknown" }
