@@ -106,7 +106,9 @@ def _store_invoice(profile: _Profile, *, evidence_id: str) -> str:
     return attachment.attachment_id
 
 
-def _split_purchase(profile: _Profile, *, kind: IvaDeductionFactKind | None) -> tuple[str, ...]:
+def _split_purchase(
+    profile: _Profile, *, kind: IvaDeductionFactKind | None, operation: PinnedAuthorityOperation
+) -> tuple[str, ...]:
     """Record one office-supplies purchase with ``kind`` and split it in two; return the parts' ids."""
     with ledger_ports_for_test(bucket_id=_BUCKET, objects=profile.objects) as ports:
         parent = create_manual_transaction(
@@ -121,6 +123,7 @@ def _split_purchase(profile: _Profile, *, kind: IvaDeductionFactKind | None) -> 
                 idempotency_key="split-purchase",
             ),
             ports=ports,
+            operation=operation,
         )
         result = split_transaction(
             bucket_id=_BUCKET,
@@ -135,7 +138,9 @@ def _split_purchase(profile: _Profile, *, kind: IvaDeductionFactKind | None) -> 
     return result.child_transaction_ids
 
 
-def _classify_and_attach(profile: _Profile, transaction_id: str, *, evidence_id: str) -> None:
+def _classify_and_attach(
+    profile: _Profile, transaction_id: str, *, evidence_id: str, operation: PinnedAuthorityOperation
+) -> None:
     """Classify a part as the person does after a split, then attach its invoice."""
     attachment_id = _store_invoice(profile, evidence_id=evidence_id)
     with ledger_ports_for_test(bucket_id=_BUCKET, objects=profile.objects) as ports:
@@ -167,6 +172,7 @@ def _classify_and_attach(profile: _Profile, transaction_id: str, *, evidence_id:
             attachment_ids=(attachment_id,),
             actor="synthetic-person",
             ports=ports,
+            operation=operation,
         )
 
 
@@ -190,11 +196,11 @@ def test_the_parts_of_a_split_purchase_keep_its_deduction_kind_and_its_deduction
     profile: _Profile, operation: PinnedAuthorityOperation
 ) -> None:
     kind = IvaDeductionFactKind.from_registry("domestic_current")
-    parts = _split_purchase(profile, kind=kind)
+    parts = _split_purchase(profile, kind=kind, operation=operation)
     for index, part in enumerate(parts):
-        _classify_and_attach(profile, part, evidence_id=f"evidence-part-{index}")
+        _classify_and_attach(profile, part, evidence_id=f"evidence-part-{index}", operation=operation)
 
-    stored = profile.transactions().load()
+    stored = profile.transactions().load(operation=operation)
     for part in parts:
         row = stored.get(part)
         assert row is not None
@@ -206,8 +212,8 @@ def test_the_parts_of_a_split_purchase_keep_its_deduction_kind_and_its_deduction
 def test_readiness_names_each_part_whose_purchase_stated_no_deduction_kind(
     profile: _Profile, operation: PinnedAuthorityOperation
 ) -> None:
-    parts = _split_purchase(profile, kind=None)
+    parts = _split_purchase(profile, kind=None, operation=operation)
     for index, part in enumerate(parts):
-        _classify_and_attach(profile, part, evidence_id=f"evidence-part-{index}")
+        _classify_and_attach(profile, part, evidence_id=f"evidence-part-{index}", operation=operation)
 
     assert _rows_missing_a_deduction_kind(profile, operation) == set(parts)

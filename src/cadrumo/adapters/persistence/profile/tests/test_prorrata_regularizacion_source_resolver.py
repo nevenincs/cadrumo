@@ -221,7 +221,7 @@ def _resolve(
     if register is not None:
         register_repository.save(register, operation=published_authority_operation())
     if transactions:
-        transaction_repository.save(TransactionCatalogue.from_transactions(transactions))
+        transaction_repository.save(TransactionCatalogue.from_transactions(transactions), operation=authority_operation)
     for filed_period, casilla_values in (filed or {}).items():
         _save_m303_observation(observation_repository, period=filed_period, casilla_values=casilla_values)
     snapshot = _snapshot(modelo, period)

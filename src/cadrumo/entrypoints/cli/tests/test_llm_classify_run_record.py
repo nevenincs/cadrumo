@@ -85,7 +85,7 @@ def test_suggest_llm_classification_records_one_run_on_success(profile: TestRunt
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         txn = _transaction()
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        repository.save(TransactionCatalogue.from_transactions((txn,)))
+        repository.save(TransactionCatalogue.from_transactions((txn,)), operation=_authority_operation_for_test)
         classifier = SubprocessLLMClassifier(
             name="test-provider",
             command=(sys.executable, "-c", _SUCCESS_SCRIPT),
@@ -123,7 +123,7 @@ def test_suggest_llm_classification_records_one_run_on_failure(profile: TestRunt
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         txn = _transaction()
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        repository.save(TransactionCatalogue.from_transactions((txn,)))
+        repository.save(TransactionCatalogue.from_transactions((txn,)), operation=_authority_operation_for_test)
         classifier = SubprocessLLMClassifier(
             name="test-provider",
             command=(sys.executable, "-c", _FAILURE_SCRIPT),

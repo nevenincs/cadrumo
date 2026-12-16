@@ -89,6 +89,7 @@ def allocation_profile_and_transaction(
                 ),
                 ports=ports,
                 occurred_at=datetime(2026, 4, 15, 12, tzinfo=UTC),
+                operation=authority_operation,
             )
             transaction_id = created.transaction.transaction_id
         finally:

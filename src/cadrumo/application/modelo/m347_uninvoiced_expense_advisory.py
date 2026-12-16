@@ -20,8 +20,8 @@ from decimal import Decimal
 from typing import Final
 
 from ...core.period import Period
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_for_role
-from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import LegalRefId
 from ...domain.transactions.enums import BUSINESS_BEARING_STATES, TransactionDirection, TransactionLifecycleState
 from ...domain.transactions.models import Transaction
@@ -55,7 +55,7 @@ def collect_m347_uninvoiced_expense_diagnostics(
     period_token: str,
     filing_year: int,
     transaction_repository: TransactionCatalogueRepositoryProtocol,
-    authority: GovernedFactSource,
+    authority: PinnedAuthorityOperation,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Advise that the ejercicio's uninvoiced business expenses are missing from Modelo 347.
 
@@ -73,7 +73,7 @@ def collect_m347_uninvoiced_expense_diagnostics(
     if modelo != form_for_role("third_party.annual_operations", authority=authority):
         return ()
     period = Period.from_year_and_code(filing_year, period_token)
-    catalogue = transaction_repository.load_for_date_range(period.start_date, period.end_date)
+    catalogue = transaction_repository.load_for_date_range(period.start_date, period.end_date, operation=authority)
     uninvoiced = sorted(
         transaction.transaction_id
         for transaction in catalogue.transactions.values()

@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
@@ -21,6 +22,7 @@ from cadrumo.domain.transactions.enums import BusinessClassification, Transactio
 from cadrumo.domain.transactions.errors import TransactionValidationError
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import (
     BUCKET_ID,
@@ -34,6 +36,8 @@ def _create_classified_transaction(
     secure_objects: SecureObjectRepository,
     transaction_repository: TransactionCatalogueRepository,
     event_repository: BucketEventHistoryRepository,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> ManualLedgerTransactionResult:
     """Create a BUSINESS transaction with typical tax fields set."""
     with ledger_ports_for_test(
@@ -57,6 +61,7 @@ def _create_classified_transaction(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=operation,
         )
 
 
@@ -66,7 +71,9 @@ def test_update_manual_transaction_fields_reaffirmation_noop_returns_stored_tran
     """Same-value classification patching returns the stored transaction."""
 
     transaction_repository, event_repository = repositories(secure_objects)
-    created = _create_classified_transaction(secure_objects, transaction_repository, event_repository)
+    created = _create_classified_transaction(
+        secure_objects, transaction_repository, event_repository, operation=pinned_operation_for_tests()
+    )
     event_count_before = len(list(event_repository.load().for_bucket(BUCKET_ID)))
 
     with ledger_ports_for_test(
@@ -104,7 +111,9 @@ def test_update_manual_transaction_fields_reaffirm_true_bypasses_outer_guard_but
     """Identical reaffirm patching still raises from the inner mutation guard."""
 
     transaction_repository, event_repository = repositories(secure_objects)
-    created = _create_classified_transaction(secure_objects, transaction_repository, event_repository)
+    created = _create_classified_transaction(
+        secure_objects, transaction_repository, event_repository, operation=pinned_operation_for_tests()
+    )
 
     with (
         pytest.raises(TransactionValidationError, match="must change at least one"),
@@ -139,7 +148,9 @@ def test_update_manual_transaction_fields_reaffirm_true_with_net_change_emits_ev
     """Reaffirming with a net-change patch succeeds and emits events."""
 
     transaction_repository, event_repository = repositories(secure_objects)
-    created = _create_classified_transaction(secure_objects, transaction_repository, event_repository)
+    created = _create_classified_transaction(
+        secure_objects, transaction_repository, event_repository, operation=pinned_operation_for_tests()
+    )
 
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -174,7 +185,9 @@ def test_update_manual_transaction_fields_different_classification_bypasses_noop
     """Different classification patching must bypass the no-op guard."""
 
     transaction_repository, event_repository = repositories(secure_objects)
-    created = _create_classified_transaction(secure_objects, transaction_repository, event_repository)
+    created = _create_classified_transaction(
+        secure_objects, transaction_repository, event_repository, operation=pinned_operation_for_tests()
+    )
 
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -209,7 +222,9 @@ def test_update_manual_transaction_fields_asset_link_only_patch_is_saved_not_ref
     """
 
     transaction_repository, event_repository = repositories(secure_objects)
-    created = _create_classified_transaction(secure_objects, transaction_repository, event_repository)
+    created = _create_classified_transaction(
+        secure_objects, transaction_repository, event_repository, operation=pinned_operation_for_tests()
+    )
 
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -230,6 +245,6 @@ def test_update_manual_transaction_fields_asset_link_only_patch_is_saved_not_ref
 
     assert result.bucket_event_ids != ()
     assert result.transaction.investment_asset_id == "bi-0001"
-    stored = transaction_repository.load().get(result.transaction.transaction_id)
+    stored = transaction_repository.load(operation=pinned_operation_for_tests()).get(result.transaction.transaction_id)
     assert stored is not None
     assert stored.investment_asset_id == "bi-0001"

@@ -27,6 +27,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
 from cadrumo.adapters.persistence.storage.tests.secure_sql import TestRuntimeProfile, isolated_runtime_profile
@@ -125,6 +126,7 @@ def test_apply_persists_through_the_draft_store(profile: TestRuntimeProfile, por
         bucket_id=profile.bucket_id,
         settings=profile.settings,
         ports=ports,
+        operation=pinned_operation_for_tests(),
     )
 
     stored = read_extraction_draft(
@@ -153,6 +155,7 @@ def test_reject_records_the_decline_and_writes_no_draft(profile: TestRuntimeProf
         reason="the supplier is wrong",
         settings=profile.settings,
         ports=ports,
+        operation=pinned_operation_for_tests(),
     )
 
     assert isinstance(outcome, InvoiceDraftDeclineResult)
@@ -178,6 +181,7 @@ def test_a_declined_draft_is_distinguishable_from_one_never_reviewed(
         bucket_id=profile.bucket_id,
         settings=profile.settings,
         ports=ports,
+        operation=pinned_operation_for_tests(),
     )
 
     assert isinstance(outcome, InvoiceDraftDeclineResult)
@@ -214,6 +218,7 @@ def test_a_transaction_bound_reject_still_takes_the_original_path(
             bucket_id=profile.bucket_id,
             settings=profile.settings,
             ports=ports,
+            operation=pinned_operation_for_tests(),
         )
 
     # The transaction does not exist in this bucket, so the ORIGINAL primitive

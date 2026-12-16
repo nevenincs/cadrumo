@@ -203,12 +203,12 @@ _ACTIVITY_INPUTS = {ACTIVITY_KEY_CASILLA: ACTIVITY_KEY}
 
 
 def test_the_quarters_credit_the_cumulative_activity_withholding_in_casilla_06(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     """Casilla 01 and casilla 06 follow the ledger and the invoices' retentions, whatever the modality."""
     seed_profile(_AUTONOMO)
     seed_prior_year_m100(secure_objects)
-    seed_activity_ledger(secure_objects, _INVOICES, _EXPENSES)
+    seed_activity_ledger(secure_objects, _INVOICES, _EXPENSES, operation=operation)
 
     quarters = {period: calculate_and_file_quarter(secure_objects, period) for period in _QUARTERS}
 
@@ -228,7 +228,7 @@ def test_the_quarters_credit_the_cumulative_activity_withholding_in_casilla_06(
 
 
 def test_the_quarters_of_a_normal_modality_taxpayer_pay_the_hand_derived_pago_fraccionado(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     """Estimacion directa normal: casilla 02 is the expenses alone, so each quarter follows the 20 % rule by hand.
 
@@ -244,7 +244,7 @@ def test_the_quarters_of_a_normal_modality_taxpayer_pay_the_hand_derived_pago_fr
     """
     seed_profile(_AUTONOMO_NORMAL)
     seed_prior_year_m100(secure_objects)
-    seed_activity_ledger(secure_objects, _INVOICES, _EXPENSES)
+    seed_activity_ledger(secure_objects, _INVOICES, _EXPENSES, operation=operation)
 
     quarters = {period: calculate_and_file_quarter(secure_objects, period) for period in _QUARTERS}
 
@@ -300,7 +300,7 @@ def test_employee_autonomo_files_credits_equal_to_their_oracles_and_the_fourth_q
 ) -> None:
     seed_profile(_AUTONOMO)
     seed_prior_year_m100(secure_objects)
-    seed_activity_ledger(secure_objects, _INVOICES, _EXPENSES)
+    seed_activity_ledger(secure_objects, _INVOICES, _EXPENSES, operation=operation)
     _record_employer(operation, tmp_path)
     _import_filed_quarters(secure_objects, fourth_quarter_retenciones=_D("1440.00"))
     register_refund_account(secure_objects)
@@ -335,7 +335,7 @@ def test_without_an_inventory_book_the_activity_net_income_stays_unresolved(
     """The same taxpayer with no inventory book has no casilla 0224: the book's rows are unread, not zero."""
     seed_profile(_AUTONOMO)
     seed_prior_year_m100(secure_objects)
-    seed_activity_ledger(secure_objects, _INVOICES, _EXPENSES, inventory_book=False)
+    seed_activity_ledger(secure_objects, _INVOICES, _EXPENSES, inventory_book=False, operation=operation)
     _record_employer(operation, tmp_path)
     _import_filed_quarters(secure_objects, fourth_quarter_retenciones=_D("1440.00"))
     register_refund_account(secure_objects)
@@ -350,7 +350,7 @@ def test_a_fourth_quarter_that_states_another_retention_withholds_the_filing(
 ) -> None:
     seed_profile(_AUTONOMO)
     seed_prior_year_m100(secure_objects)
-    seed_activity_ledger(secure_objects, _INVOICES, _EXPENSES)
+    seed_activity_ledger(secure_objects, _INVOICES, _EXPENSES, operation=operation)
     _record_employer(operation, tmp_path)
     _import_filed_quarters(secure_objects, fourth_quarter_retenciones=_D("1400.00"))
 
@@ -387,7 +387,7 @@ def test_a_retention_paid_after_the_quarter_defers_casilla_06_and_still_counts_i
 ) -> None:
     seed_profile(_ACTIVITY_ONLY)
     seed_prior_year_m100(secure_objects)
-    seed_activity_ledger(secure_objects, (_LATE_PAYMENT,), ())
+    seed_activity_ledger(secure_objects, (_LATE_PAYMENT,), (), operation=operation)
 
     first = calculate_and_file_quarter(secure_objects, "1T")
     second = calculate_and_file_quarter(secure_objects, "2T")
@@ -410,7 +410,7 @@ def test_a_retention_paid_after_the_year_leaves_the_fourth_quarter_but_credits_0
 ) -> None:
     seed_profile(_ACTIVITY_ONLY)
     seed_prior_year_m100(secure_objects)
-    seed_activity_ledger(secure_objects, (_YEAR_END_PAYMENT,), ())
+    seed_activity_ledger(secure_objects, (_YEAR_END_PAYMENT,), (), operation=operation)
     # The fourth quarter was filed on the income alone: 20 % of 1.000,00 and, the payment falling in the
     # next ejercicio, no withholding deducted (Reglamento del IRPF art. 110.3.a).
     for period, result in (("1T", "0.00"), ("2T", "0.00"), ("3T", "0.00"), ("4T", "200.00")):
@@ -479,7 +479,7 @@ def test_a_payer_persona_keeps_every_credit_and_still_verifies_and_exports(
 ) -> None:
     seed_profile(_AUTONOMO)
     seed_prior_year_m100(secure_objects)
-    seed_activity_ledger(secure_objects, _INVOICES, _EXPENSES)
+    seed_activity_ledger(secure_objects, _INVOICES, _EXPENSES, operation=operation)
     _record_employer(operation, tmp_path)
     _import_filed_quarters(secure_objects, fourth_quarter_retenciones=_D("1440.00"))
     _seed_payer_side_store(secure_objects)

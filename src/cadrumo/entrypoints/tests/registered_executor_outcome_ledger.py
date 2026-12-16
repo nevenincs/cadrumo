@@ -116,7 +116,7 @@ from ...core.operations import (
 from ...core.storage_taxonomy import StorageCategory
 from ...core.storage_taxonomy_locations import storage_location
 from ...domain.buckets.event import BucketEventType
-from ...domain.calculations.registry.authority import bundled_indexed_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.service import LinkInconsistency
 from ...domain.iva.schema import IvaCategory
@@ -190,7 +190,9 @@ def assert_ledger_remove_outcome(ctx: ExecutorOutcome) -> None:
     assert removal.report.dry_run is True
     assert any(
         transaction.transaction_id == ctx.payload.transaction_id
-        for transaction in TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load().values()
+        for transaction in TransactionCatalogueRepository(bucket_id=str(ctx.profile_id))
+        .load(operation=ctx.operation)
+        .values()
     )
 
 
@@ -206,7 +208,9 @@ def assert_ledger_allocate_outcome(ctx: ExecutorOutcome) -> None:
     assert allocated.transaction.business_classification == "MIXED"
     assert allocated.transaction.business_pct == "0.5"
     persisted_allocation = (
-        TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load().get(ctx.payload.transaction_id)
+        TransactionCatalogueRepository(bucket_id=str(ctx.profile_id))
+        .load(operation=ctx.operation)
+        .get(ctx.payload.transaction_id)
     )
     assert persisted_allocation is not None
     assert persisted_allocation.business_classification is BusinessClassification.MIXED
@@ -225,7 +229,9 @@ def assert_ledger_classify_single_outcome(ctx: ExecutorOutcome) -> None:
     assert classified.transaction.business_classification == "BUSINESS"
     assert classified.bucket_event_ids
     persisted_classification = (
-        TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load().get(ctx.payload.transaction_id)
+        TransactionCatalogueRepository(bucket_id=str(ctx.profile_id))
+        .load(operation=ctx.operation)
+        .get(ctx.payload.transaction_id)
     )
     assert persisted_classification is not None
     assert persisted_classification.business_classification is BusinessClassification.BUSINESS
@@ -306,7 +312,7 @@ def assert_ledger_split_manual_outcome(ctx: ExecutorOutcome) -> None:
     assert split.profile_id == ctx.profile_id
     assert split.parent_transaction_id == ctx.payload.transaction_id
     assert len(split.child_transaction_ids) == 2
-    persisted_split = TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load()
+    persisted_split = TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load(operation=ctx.operation)
     assert all(child_id in persisted_split.transactions for child_id in split.child_transaction_ids)
     # The parent stays stored and split; the result names what recombines the cohort.
     split_parent = persisted_split.transactions[split.parent_transaction_id]
@@ -323,7 +329,7 @@ def assert_ledger_merge_outcome(ctx: ExecutorOutcome) -> None:
     assert isinstance(merged, LedgerMergeOperationResult)
     assert merged.profile_id == ctx.profile_id
     assert merged.source_child_ids == tuple(sorted(ctx.payload.child_ids))
-    persisted_merge = TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load()
+    persisted_merge = TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load(operation=ctx.operation)
     assert merged.merged_transaction_id in persisted_merge.transactions
     assert all(child_id in persisted_merge.transactions for child_id in merged.source_child_ids)
 
@@ -339,7 +345,9 @@ def assert_ledger_update_outcome(ctx: ExecutorOutcome) -> None:
     assert updated.transaction.description == "updated through registered operation"
     assert updated.bucket_event_ids
     persisted_update = (
-        TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load().get(updated.transaction.transaction_id)
+        TransactionCatalogueRepository(bucket_id=str(ctx.profile_id))
+        .load(operation=ctx.operation)
+        .get(updated.transaction.transaction_id)
     )
     assert persisted_update is not None
     assert persisted_update.raw.description == "updated through registered operation"
@@ -364,7 +372,7 @@ def assert_ledger_batch_update_preview_outcome(ctx: ExecutorOutcome) -> None:
     assert preview.outcome == "previewed"
     assert [row.outcome for row in preview.rows] == ["applied", "applied"]
     assert preview.bucket_event_ids == ()
-    catalogue = TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load()
+    catalogue = TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load(operation=ctx.operation)
     for row in ctx.payload.rows:
         persisted = catalogue.get(row.transaction_id)
         assert persisted is not None
@@ -381,7 +389,7 @@ def assert_ledger_batch_update_outcome(ctx: ExecutorOutcome) -> None:
     assert applied.plan_digest == ctx.payload.reviewed_plan_digest
     assert applied.counts.applied == len(ctx.payload.rows) == 2
     assert applied.bucket_event_ids
-    catalogue = TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load()
+    catalogue = TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load(operation=ctx.operation)
     category = ctx.payload.rows[0].properties.category_id
     for row in applied.rows:
         assert row.result_transaction_id is not None
@@ -402,7 +410,10 @@ def assert_ledger_reset_outcome(ctx: ExecutorOutcome) -> None:
     assert reset.report.reason == ctx.payload.reason
     assert len(reset.report.removed_transaction_ids) == 1
     assert reset.report.bucket_event_ids
-    assert tuple(TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load().values()) == ()
+    assert (
+        tuple(TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load(operation=ctx.operation).values())
+        == ()
+    )
 
 
 def assert_ledger_import_outcome(ctx: ExecutorOutcome) -> None:
@@ -417,7 +428,10 @@ def assert_ledger_import_outcome(ctx: ExecutorOutcome) -> None:
     assert len(imported.refused_files) == 1
     assert imported.refused_files[0].file_name == "missing.csv"
     assert imported.refused_files[0].reason_code == "transaction_validation"
-    assert tuple(TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load().values()) == ()
+    assert (
+        tuple(TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load(operation=ctx.operation).values())
+        == ()
+    )
 
 
 def assert_ledger_add_outcome(ctx: ExecutorOutcome) -> None:
@@ -431,7 +445,9 @@ def assert_ledger_add_outcome(ctx: ExecutorOutcome) -> None:
     assert added.transaction.description == ctx.payload.description
     assert added.bucket_event_ids
     persisted_add = (
-        TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load().get(added.transaction.transaction_id)
+        TransactionCatalogueRepository(bucket_id=str(ctx.profile_id))
+        .load(operation=ctx.operation)
+        .get(added.transaction.transaction_id)
     )
     assert persisted_add is not None
     assert persisted_add.raw.description == ctx.payload.description
@@ -475,7 +491,7 @@ def assert_ledger_check_outcome(ctx: ExecutorOutcome) -> None:
             direction=LinkInconsistencyDirection.INVOICE_ONLY,
         ),
     )
-    assert len(TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load()) == 0
+    assert len(TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load(operation=ctx.operation)) == 0
     assert ctx.definition.capabilities.permitted_effects == frozenset({OperationEffect.NONE, OperationEffect.UNKNOWN})
 
 
@@ -483,9 +499,9 @@ def _stored_documents(ctx: ExecutorOutcome) -> InvoiceDocumentIndex:
     return InvoiceDocumentIndex.read(AttachmentStore(bucket_id=str(ctx.profile_id)))
 
 
-def _stored_movements(ctx: ExecutorOutcome) -> Mapping[str, Transaction]:
+def _stored_movements(ctx: ExecutorOutcome, *, operation: PinnedAuthorityOperation) -> Mapping[str, Transaction]:
     """The profile's movements, from which a read says what an invoice's linked movements pay."""
-    return TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load().transactions
+    return TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load(operation=operation).transactions
 
 
 def assert_ledger_invoice_add_outcome(ctx: ExecutorOutcome) -> None:
@@ -545,7 +561,10 @@ def assert_invoice_list_outcome(ctx: ExecutorOutcome) -> None:
     assert ctx.invoice_catalogue_before is not None
     assert tuple(inventory.items) == tuple(
         CatalogueInvoiceSnapshot.from_invoice(
-            invoice, documents=_stored_documents(ctx), transactions=_stored_movements(ctx), authority=ctx.operation
+            invoice,
+            documents=_stored_documents(ctx),
+            transactions=_stored_movements(ctx, operation=ctx.operation),
+            authority=ctx.operation,
         )
         for invoice in ctx.invoice_catalogue_before.values()
     )
@@ -566,7 +585,7 @@ def assert_invoice_view_outcome(ctx: ExecutorOutcome) -> None:
     assert selection.outcome.invoice == CatalogueInvoiceSnapshot.from_invoice(
         ctx.invoice_catalogue_before.invoices[ctx.payload.invoice_id],
         documents=_stored_documents(ctx),
-        transactions=_stored_movements(ctx),
+        transactions=_stored_movements(ctx, operation=ctx.operation),
         authority=ctx.operation,
     )
     assert_invoice_catalogue_unchanged(ctx)
@@ -653,7 +672,7 @@ def assert_ledger_preflight_outcome(ctx: ExecutorOutcome) -> None:
     assert preflight.period == ctx.payload.period
     assert preflight.checked_transaction_count == 1
     assert not preflight.ready
-    transactions = TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load()
+    transactions = TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load(operation=ctx.operation)
     assert len(transactions) == 2
     transaction_ids_by_description = {
         transaction.raw.description: transaction.transaction_id for transaction in transactions.values()
@@ -846,6 +865,7 @@ def assert_ledger_participation_outcome(ctx: ExecutorOutcome) -> None:
         payload=ctx.payload,
         operation_id=ctx.submitted.receipt.operation_id,
         terminal_revision=ctx.observed.projection.revision,
+        operation=ctx.operation,
     )
 
 
@@ -904,7 +924,7 @@ def assert_ledger_bulk_classify_outcome(ctx: ExecutorOutcome) -> None:
 
     assert ctx.bulk_classify_before is not None
     transactions_before, history_before = ctx.bulk_classify_before
-    transactions_after = TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load()
+    transactions_after = TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load(operation=ctx.operation)
     history_after = bucket_event_history_repository(bucket_id=str(ctx.profile_id)).load()
     assert transactions_after.transactions.keys() == transactions_before.transactions.keys()
     assert transactions_after.get(invalid_transaction_id) == transactions_before.get(invalid_transaction_id)

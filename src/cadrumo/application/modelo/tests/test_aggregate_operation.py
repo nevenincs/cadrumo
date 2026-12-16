@@ -183,7 +183,9 @@ class _TransactionRepository:
     def load_revision(self) -> str | None:
         return self.revisions.pop(0) if self.revisions else "b" * 64
 
-    def load_by_ids(self, transaction_ids: tuple[str, ...]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: tuple[str, ...], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         return self.catalogue
 
 

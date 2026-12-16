@@ -129,10 +129,14 @@ def _work_unit(snapshot: RegistrySnapshot) -> WorkUnit:
 
 
 def _resolve(
-    snapshot: RegistrySnapshot, transactions: TransactionCatalogue, invoices: InvoiceCatalogue
+    snapshot: RegistrySnapshot,
+    transactions: TransactionCatalogue,
+    invoices: InvoiceCatalogue,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> CalculationSourceResolution:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET)
-    repository.save(transactions)
+    repository.save(transactions, operation=operation)
     resolver = LedgerRentaIncomeAggregationSourceResolver(
         activity_asset_history_repository=MemoryRepository(),
         transaction_repository=repository,
@@ -269,7 +273,7 @@ def test_a_zero_over_rows_that_carry_no_retencion_is_proven_and_withholds_nothin
     operation: PinnedAuthorityOperation,
 ) -> None:
     snapshot = _snapshot(operation)
-    resolution = _resolve(snapshot, *_fully_paid())
+    resolution = _resolve(snapshot, *_fully_paid(), operation=operation)
 
     assert resolution.binding_values[_CAPPED_BINDING] == Decimal("0")
     assert resolution.value_outcomes[_CAPPED_BINDING] is BindingValueOutcome.PROVEN_ZERO
@@ -290,7 +294,7 @@ def test_a_zero_over_rows_that_carry_no_retencion_is_proven_and_withholds_nothin
 
 def test_a_zero_over_rows_whose_retencion_was_left_out_withholds(operation: PinnedAuthorityOperation) -> None:
     snapshot = _snapshot(operation)
-    resolution = _resolve(snapshot, *_short_paid())
+    resolution = _resolve(snapshot, *_short_paid(), operation=operation)
 
     assert resolution.binding_values[_CAPPED_BINDING] == Decimal("0")
     assert resolution.value_outcomes[_CAPPED_BINDING] is BindingValueOutcome.FROM_BEARING_ROWS
@@ -310,7 +314,7 @@ def test_a_declared_credit_is_calculated_shown_and_refused_at_check_export_and_r
     operation: PinnedAuthorityOperation,
 ) -> None:
     snapshot = _snapshot(operation)
-    resolution = _resolve(snapshot, *declared_pair(authority=operation))
+    resolution = _resolve(snapshot, *declared_pair(authority=operation), operation=operation)
 
     assert resolution.binding_values[_CAPPED_BINDING] == _DECLARED_CREDIT
     emitted, persisted = _calculated(operation, resolution)
@@ -333,7 +337,7 @@ def test_a_declared_credit_is_calculated_shown_and_refused_at_check_export_and_r
 def test_a_capped_value_whose_resolver_stated_no_outcome_withholds(operation: PinnedAuthorityOperation) -> None:
     """Teeth for the proven-zero pass: the same zero without the resolver's statement is refused."""
     snapshot = _snapshot(operation)
-    stated = _resolve(snapshot, *_fully_paid())
+    stated = _resolve(snapshot, *_fully_paid(), operation=operation)
     silent = stated.model_copy(update={"value_outcomes": {}})
 
     emitted, persisted = _calculated(operation, silent)
@@ -460,7 +464,7 @@ def test_a_filed_revision_carrying_a_blocking_note_is_still_refused_at_export(
 ) -> None:
     """The filed state exempts the revision from the screen only: the note it was persisted with still refuses."""
     snapshot = _snapshot(operation)
-    _, persisted = _calculated(operation, _resolve(snapshot, *declared_pair(authority=operation)))
+    _, persisted = _calculated(operation, _resolve(snapshot, *declared_pair(authority=operation), operation=operation))
     assert [issue.reason for issue in persisted if issue.reason == _REASON] == [_REASON]
     unit = _work_unit(snapshot)
 

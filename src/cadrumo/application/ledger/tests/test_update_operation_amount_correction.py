@@ -154,7 +154,7 @@ async def test_a_new_amount_with_a_base_and_iva_amount_that_agree_is_written_wit
     assert run.events.effects == [OperationEffect.UNKNOWN, OperationEffect.UPDATED]
     assert run.detail.outcome == "updated"
     assert run.detail.result is not None and run.detail.result.bucket_event_ids
-    (saved,) = run.scenario.ports.transaction_repository.load().transactions.values()
+    (saved,) = run.scenario.ports.transaction_repository.load(operation=operation).transactions.values()
     assert (saved.raw.amount, saved.taxable_base, saved.iva_amount) == (
         Decimal("850.00"),
         Decimal("702.48"),

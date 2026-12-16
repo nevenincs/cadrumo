@@ -226,7 +226,9 @@ def _seed_current_sealed_revision_in_profile(
                 taxable_base=Decimal("100"),
                 iva_amount=Decimal("21"),
             )
-        TransactionCatalogueRepository(bucket_id=bucket_id).save(TransactionCatalogue.from_transactions((sale,)))
+        TransactionCatalogueRepository(bucket_id=bucket_id).save(
+            TransactionCatalogue.from_transactions((sale,)), operation=operation
+        )
     unit = create_work_unit(
         bucket_id=bucket_id,
         modelo=modelo,

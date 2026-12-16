@@ -141,8 +141,10 @@ def _imported(secure_objects: SecureObjectRepository, operation: PinnedAuthority
     asyncio.run(LedgerImportExecutor(ports).execute(request, context))
 
 
-def _rows(secure_objects: SecureObjectRepository) -> dict[str, Transaction]:
-    catalogue = TransactionCatalogueRepository(bucket_id=str(PROFILE_ID), objects=secure_objects).load()
+def _rows(secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation) -> dict[str, Transaction]:
+    catalogue = TransactionCatalogueRepository(bucket_id=str(PROFILE_ID), objects=secure_objects).load(
+        operation=operation
+    )
     return {row.raw.counterparty or "": row for row in catalogue.transactions.values()}
 
 
@@ -181,7 +183,7 @@ def test_an_imported_tgss_debit_is_offered_its_classification_and_accepting_it_r
     year: int, secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation, tmp_path: Path
 ) -> None:
     _imported(secure_objects, operation, _statement(tmp_path / "n26.csv", year))
-    rows = _rows(secure_objects)
+    rows = _rows(secure_objects, operation=operation)
     reta, shop = rows[_TGSS], rows["Papeleria Ejemplo SL"]
 
     # Offered, never applied: the import left the debit for the person.
@@ -232,7 +234,7 @@ def test_a_stated_category_or_a_decided_classification_is_offered_nothing(
     year: int, secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation, tmp_path: Path
 ) -> None:
     _imported(secure_objects, operation, _statement(tmp_path / "n26.csv", year))
-    reta = _rows(secure_objects)[_TGSS]
+    reta = _rows(secure_objects, operation=operation)[_TGSS]
     stated = reta.model_copy(update={"category_id": "material_oficina"})
     # What a classification rule the person wrote leaves on the movement at import.
     ruled = reta.model_copy(update={"business_classification": BusinessClassification.PERSONAL})

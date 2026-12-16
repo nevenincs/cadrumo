@@ -157,6 +157,7 @@ def ledger_drift_findings(
     source_refs: tuple[str, ...] = (),
     blocking_finding_observer: _BlockingFindingObserver | None = None,
     asset_register_drift_observer: _AssetRegisterDriftObserver | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> list[ModeloVerificationFinding]:
     """Refuse a :class:`CalculationRevision` draft whose ledger rows or register state moved.
 
@@ -171,6 +172,7 @@ def ledger_drift_findings(
         current_membership=current_membership,
         source_refs=source_refs,
         blocking_finding_observer=blocking_finding_observer,
+        operation=operation,
     )
     if target.state is not CalculationRevisionState.BORRADOR or not current_membership.available:
         return findings
@@ -198,6 +200,7 @@ def _transaction_drift_findings(
     current_membership: LedgerSourceMembership,
     source_refs: tuple[str, ...],
     blocking_finding_observer: _BlockingFindingObserver | None,
+    operation: PinnedAuthorityOperation,
 ) -> list[ModeloVerificationFinding]:
     """Refuse a draft whose contributing ledger rows moved since it was calculated.
 
@@ -254,7 +257,7 @@ def _transaction_drift_findings(
         )
         _observe_drift_finding(blocking_finding_observer, finding, False, (), (), added)
         return [finding]
-    catalogue = tx_repo.load()
+    catalogue = tx_repo.load(operation=operation)
     verdict = evaluate_ledger_filing_staleness(anchor, catalogue)
     newly_dated = (
         *_operation_dated_since_older_anchor(anchor, catalogue),
@@ -342,7 +345,7 @@ def undetermined_mixed_use_contributor_finding(
     contributors = set(target.source_transaction_ids)
     rows = sum(
         1
-        for transaction in transaction_repository.load().values()
+        for transaction in transaction_repository.load(operation=operation).values()
         if transaction.transaction_id in contributors
         and transaction.direction is TransactionDirection.OUTGOING
         and transaction.lifecycle_state is TransactionLifecycleState.ACTIVE

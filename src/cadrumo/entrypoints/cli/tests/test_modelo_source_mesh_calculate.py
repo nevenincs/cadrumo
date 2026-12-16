@@ -195,6 +195,7 @@ def test_work_calculate_modelo_100_routes_autonoma_auto_ledger_expenses(
             seed_prior_m100_zero_carry(exercise)
             TransactionCatalogueRepository(bucket_id=bucket_id).save(
                 TransactionCatalogue.from_transactions((m100_activity_income_transaction(), *expense_rows)),
+                operation=authority_operation,
             )
             InvoiceCatalogueRepository(bucket_id=bucket_id).save(InvoiceCatalogue())
             InventoryLedgerRepository().save(
@@ -385,7 +386,7 @@ def test_work_calculate_modelo_115_classified_rent_row_requires_perceptor_eviden
         work_unit = create_115_work_unit(profile, year=rent.raw.booked_date.year)
         with opened_profile(profile, authority_operation) as bucket_id:
             TransactionCatalogueRepository(bucket_id=bucket_id).save(
-                TransactionCatalogue.from_transactions((rent,)),
+                TransactionCatalogue.from_transactions((rent,)), operation=authority_operation
             )
 
         calculated = cli(
@@ -578,6 +579,7 @@ def test_work_calculate_modelo_100_without_a_modelo_303_option_is_unaffected(
             seed_prior_m100_zero_carry(exercise)
             TransactionCatalogueRepository(bucket_id=bucket_id).save(
                 TransactionCatalogue.from_transactions((m100_activity_income_transaction(),)),
+                operation=authority_operation,
             )
             InvoiceCatalogueRepository(bucket_id=bucket_id).save(InvoiceCatalogue())
         imputation = cli(
@@ -608,7 +610,9 @@ def test_work_calculate_modelo_303_still_takes_the_joint_return_option(
     with operator_profile(tmp_path) as profile:
         work_unit = create_303_work_unit(profile)
         with opened_profile(profile, authority_operation) as bucket_id:
-            TransactionCatalogueRepository(bucket_id=bucket_id).save(TransactionCatalogue.from_transactions(()))
+            TransactionCatalogueRepository(bucket_id=bucket_id).save(
+                TransactionCatalogue.from_transactions(()), operation=authority_operation
+            )
             seed_zero_iva_wallet_decision()
         calculated = cli(
             profile,

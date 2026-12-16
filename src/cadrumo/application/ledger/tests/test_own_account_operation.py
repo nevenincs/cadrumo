@@ -23,7 +23,6 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction, Availabilit
 
 from ....core.operations import OperationFrontendProjection, profile_operation_subject
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -96,22 +95,28 @@ class _Catalogue:
     def bucket_id(self) -> str:
         return str(_PROFILE)
 
-    def exists(self) -> bool:
+    def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         return True
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self._catalogue
 
-    def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         raise AssertionError(f"own-account removal reads the whole catalogue, not {start}..{end}")
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         raise AssertionError(f"own-account removal reads the whole catalogue, not {list(transaction_ids)}")
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         raise AssertionError(f"own-account removal reads the whole catalogue, not {start}..{end}")
 
-    def save(self, catalogue: TransactionCatalogue) -> None:
+    def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         raise AssertionError(f"own-account actions never write the catalogue ({len(catalogue.transactions)} rows)")
 
 
@@ -132,7 +137,7 @@ def _request(action: str, **fields: object) -> LedgerOwnAccountRequest:
 
 
 def _apply(
-    register: _Register, action: str, *, authority: GovernedFactSource, **fields: object
+    register: _Register, action: str, *, authority: PinnedAuthorityOperation, **fields: object
 ) -> LedgerOwnAccountResult:
     with _transactions():
         return apply_own_account_request(
@@ -141,7 +146,7 @@ def _apply(
 
 
 def _add(
-    register: _Register, iban: str = _ES_IBAN, label: str = "synthetic account", *, authority: GovernedFactSource
+    register: _Register, iban: str = _ES_IBAN, label: str = "synthetic account", *, authority: PinnedAuthorityOperation
 ) -> LedgerOwnAccountResult:
     return _apply(register, "add", label=label, holding=OwnAccountHolding.TITULAR, iban=iban, authority=authority)
 

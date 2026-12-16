@@ -180,7 +180,9 @@ async def _prepare_rule_add(
     except (ClassificationRuleError, ValidationError, ValueError) as error:
         projection = _add_validation_projection(payload.profile_id, code="invalid_pattern", error=error)
         return await _publish_add_refusal(context, projection)
-    if await asyncio.to_thread(rule_pattern_overruns_ledger, bucket_id, payload.description_pattern):
+    if await asyncio.to_thread(
+        rule_pattern_overruns_ledger, bucket_id, payload.description_pattern, operation=context.authority_operation
+    ):
         projection = _add_validation_projection(
             payload.profile_id,
             code="pattern_overrun",
@@ -362,6 +364,7 @@ class LedgerRuleApplyExecutor:
                 reaffirm=payload.reaffirm,
                 ports=ports,
                 rule_repository=repository,
+                operation=operation,
             )
         except ClassificationRuleSearchRefusedError as error:
             await context.events.effect(OperationEffect.NONE)

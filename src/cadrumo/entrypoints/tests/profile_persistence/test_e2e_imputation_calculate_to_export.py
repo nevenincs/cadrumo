@@ -28,6 +28,7 @@ from pathlib import Path
 
 import pytest
 from defusedxml import ElementTree as DefusedElementTree
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.adapters.persistence.profile.calculation_observations import CalculationObservationRepository
@@ -307,7 +308,7 @@ def test_m130_under_accrual_places_stated_rows_by_their_quarter_through_export(
     secure_objects: SecureObjectRepository, tmp_path: Path, period: str, ingresos: str, gastos: str
 ) -> None:
     _seed_profile(DEVENGO)
-    persist_ledger(secure_objects)
+    persist_ledger(secure_objects, operation=pinned_operation_for_tests())
     _seed_official_prior_year_m100(secure_objects)
     for earlier in ("1T", "2T", "3T", "4T")[: ("1T", "2T", "3T", "4T").index(period)]:
         import_official_m130_result_observation(
@@ -346,7 +347,7 @@ def test_m100_places_stated_rows_by_the_criterion_through_export(
     marks: bool,
 ) -> None:
     _seed_profile(criterion)
-    persist_ledger(secure_objects)
+    persist_ledger(secure_objects, operation=pinned_operation_for_tests())
     seed_prior_year_m100(secure_objects)
     for period, result in OFFICIAL_M130_C19.items():
         import_official_m130_result_observation(secure_objects, period=period, c19_value=result)
@@ -398,7 +399,7 @@ def test_a_split_of_an_amount_whose_second_instalment_is_nothing_is_refused_with
 ) -> None:
     """One cent to pay leaves nothing for a second instalment: the split is refused as such, not as a failed write."""
     _seed_profile(DEVENGO)
-    persist_ledger(secure_objects)
+    persist_ledger(secure_objects, operation=pinned_operation_for_tests())
     seed_prior_year_m100(secure_objects)
     for period, payment in _PAYMENTS_LEAVING_ONE_CENT.items():
         import_official_m130_result_observation(secure_objects, period=period, c19_value=payment)
@@ -450,7 +451,7 @@ def test_m100_states_the_direct_estimation_modality_as_its_design_clave_through_
     regime. Before the clave was bound, the box reached the record empty.
     """
     _seed_profile(DEVENGO, UserProfileFact(path="irpf.estimation_regime", value=regime))
-    persist_ledger(secure_objects)
+    persist_ledger(secure_objects, operation=pinned_operation_for_tests())
     seed_prior_year_m100(secure_objects)
     for period, result in OFFICIAL_M130_C19.items():
         import_official_m130_result_observation(secure_objects, period=period, c19_value=result)

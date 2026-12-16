@@ -138,6 +138,7 @@ def seed_parent(
     amount: Decimal = Decimal("121.00"),
     evidence_id: str | None = None,
     deduction_fact_kind: IvaDeductionFactKind | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> str:
     """Persist one ACTIVE parent transaction and return its id."""
     raw = RawTransaction(
@@ -169,5 +170,5 @@ def seed_parent(
     if deduction_fact_kind is not None:
         fields["deduction_fact_kind"] = deduction_fact_kind
     tx = Transaction.model_validate(fields)
-    repository.save(TransactionCatalogue.from_transactions([tx]))
+    repository.save(TransactionCatalogue.from_transactions([tx]), operation=operation)
     return tx.transaction_id

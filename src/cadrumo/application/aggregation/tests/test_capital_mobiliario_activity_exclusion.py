@@ -96,7 +96,9 @@ def _activity_expense(row: Transaction) -> object:
     )
 
 
-def test_a_business_interest_row_linked_to_a_position_counts_once_in_the_interest_box() -> None:
+def test_a_business_interest_row_linked_to_a_position_counts_once_in_the_interest_box(
+    _pinned_authority: PinnedAuthorityOperation,
+) -> None:
     linked = _business(linked_row("i1", DEPOSIT, "intereses", "324.00"), linked=True)
     unlinked = _business(linked, linked=False)
 
@@ -105,7 +107,11 @@ def test_a_business_interest_row_linked_to_a_position_counts_once_in_the_interes
     assert not isinstance(twin, RentaIncomeLedgerAggregationIssue)
     assert _activity_income(linked) is None
 
-    resolution = resolve_savings((linked,), records=(payer_record(DEPOSIT_PAYER, integro="400.00", retencion="76.00"),))
+    resolution = resolve_savings(
+        (linked,),
+        records=(payer_record(DEPOSIT_PAYER, integro="400.00", retencion="76.00"),),
+        operation=_pinned_authority,
+    )
     assert savings_boxes(resolution)[INTEREST] == Decimal("400.00")
 
 

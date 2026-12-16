@@ -205,7 +205,7 @@ def materialise_persona(
         if scope.includes(ReplayScope.FULL):
             replay_own_accounts(persona, world.profile_id, partial(settle_operation, world))
             _replay_withholding(persona, world)
-            transactions = _imported_transactions(persona, world)
+            transactions = _imported_transactions(persona, world, operation=pinned_operation_for_tests())
             invoices = _replay_ledger(persona, world, transactions)
             replay_rentals(
                 persona,

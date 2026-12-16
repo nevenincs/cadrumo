@@ -18,6 +18,7 @@ from sqlalchemy import delete
 from .....adapters.inbound.financial.ledger_import import build_ledger_import_ports
 from .....application.ledger.actions_import import import_ledger_transactions, stored_import_keys_of_batch
 from .....application.ledger.persistence_ports import LedgerPersistenceConflictError
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.transactions.import_fingerprints import (
     derive_movement_day_key,
@@ -64,45 +65,55 @@ def _keys_of(rows: tuple[Transaction, ...]) -> tuple[list[str], list[str], list[
     )
 
 
-def test_exactly_the_stored_ids_fingerprints_and_day_keys_of_a_batch_are_found(tmp_path: Path) -> None:
+def test_exactly_the_stored_ids_fingerprints_and_day_keys_of_a_batch_are_found(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     stored_rows, absent_rows = _rows()[:6], _rows()[6:]
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         ledger = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=profile.repository)
-        ledger.adopt_stored_layout()
-        ledger.insert_with_secure_object_writes(stored_rows, ())
+        ledger.adopt_stored_layout(operation=authority_operation)
+        ledger.insert_with_secure_object_writes(stored_rows, (), operation=authority_operation)
 
         ids, fingerprints, day_keys = _keys_of(stored_rows + absent_rows)
-        found = ledger.stored_import_keys(ids, fingerprints, day_keys)
+        found = ledger.stored_import_keys(ids, fingerprints, day_keys, operation=authority_operation)
 
         held_ids, held_fingerprints, held_days = _keys_of(stored_rows)
         assert found.transaction_ids == frozenset(held_ids)
         assert found.fingerprints == frozenset(held_fingerprints)
         assert found.day_keys == frozenset(held_days)
-        empty = ledger.stored_import_keys((), (), ())
+        empty = ledger.stored_import_keys((), (), (), operation=authority_operation)
         assert (empty.transaction_ids, empty.fingerprints, empty.day_keys) == (frozenset(), frozenset(), frozenset())
 
 
-def test_rows_stored_before_they_carried_the_import_lookups_are_refused_until_adopted(tmp_path: Path) -> None:
+def test_rows_stored_before_they_carried_the_import_lookups_are_refused_until_adopted(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     rows = _rows()
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         objects = profile.repository
-        TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).insert_with_secure_object_writes(rows, ())
+        TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).insert_with_secure_object_writes(
+            rows, (), operation=authority_operation
+        )
         with objects._engine.begin() as connection:
             connection.execute(delete(secure_object_route_table))
         ledger = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=objects)
 
         with pytest.raises(ProfileStoreNeedsUpgradeError):
-            ledger.stored_import_keys(*_keys_of(rows[:1]))
-        ledger.adopt_stored_layout()
+            ledger.stored_import_keys(*_keys_of(rows[:1]), operation=authority_operation)
+        ledger.adopt_stored_layout(operation=authority_operation)
 
-        assert ledger.stored_import_keys(*_keys_of(rows[:1])).fingerprints == frozenset(_keys_of(rows[:1])[1])
+        assert ledger.stored_import_keys(*_keys_of(rows[:1]), operation=authority_operation).fingerprints == frozenset(
+            _keys_of(rows[:1])[1]
+        )
 
 
-def test_an_import_planned_against_keys_stored_meanwhile_adds_nothing(secure_objects: SecureObjectRepository) -> None:
+def test_an_import_planned_against_keys_stored_meanwhile_adds_nothing(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
     transactions, events = repositories(secure_objects)
     first = parsed_import_transaction()
     second = parsed_import_transaction(transaction_id="provider-row-2", amount=Decimal("48.40"), description="second")
-    stale = stored_import_keys_of_batch(transactions, (first, second))
+    stale = stored_import_keys_of_batch(transactions, (first, second), operation=authority_operation)
     occurred = datetime(_anchor_year(), 5, 4, 9, 30, tzinfo=UTC)
     import_ledger_transactions(
         bucket_id=BUCKET_ID,
@@ -111,6 +122,7 @@ def test_an_import_planned_against_keys_stored_meanwhile_adds_nothing(secure_obj
         transaction_repository=transactions,
         bucket_event_repository=events,
         occurred_at=occurred,
+        operation=authority_operation,
     )
     events_before = set(events.load().events)
 
@@ -123,10 +135,11 @@ def test_an_import_planned_against_keys_stored_meanwhile_adds_nothing(secure_obj
             bucket_event_repository=events,
             occurred_at=occurred,
             stored=stale,
+            operation=authority_operation,
         )
 
     assert set(events.load().events) == events_before, "the refused batch leaves no event behind"
-    fresh = stored_import_keys_of_batch(transactions, (first, second))
+    fresh = stored_import_keys_of_batch(transactions, (first, second), operation=authority_operation)
     assert len(fresh.transaction_ids) == 1, "the refused batch adds none of its rows"
 
 

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from ...core.secure_object_write import SecureObjectWrite
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.date_partition import LedgerDatePartition
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from .persistence_ports import LedgerPersistenceConflictError
@@ -33,27 +34,33 @@ class PinnedRevisionedTransactionRepository:
         """Return the pinned repository's profile bucket."""
         return self.repository.bucket_id
 
-    def exists(self) -> bool:
+    def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         """Report whether the underlying catalogue exists."""
-        return self.repository.exists()
+        return self.repository.exists(operation=operation)
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         """Return the pinned snapshot, never a fresh read."""
         return self.catalogue
 
-    def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         """Read a date window from the underlying repository."""
-        return self.repository.load_for_date_range(start, end)
+        return self.repository.load_for_date_range(start, end, operation=operation)
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         """Read named transactions from the underlying repository."""
-        return self.repository.load_by_ids(transaction_ids)
+        return self.repository.load_by_ids(transaction_ids, operation=operation)
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         """Partition the underlying catalogue around a date window."""
-        return self.repository.partition_by_date_range(start, end)
+        return self.repository.partition_by_date_range(start, end, operation=operation)
 
-    def save(self, catalogue: TransactionCatalogue) -> None:
+    def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         """Refuse an unrevisioned whole-catalogue write.
 
         Parameter types: ``catalogue`` (:class:`~cadrumo.domain.transactions.models.TransactionCatalogue`).
@@ -65,6 +72,8 @@ class PinnedRevisionedTransactionRepository:
         self,
         catalogue: TransactionCatalogue,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Refuse an unrevisioned write with secure objects.
 
@@ -78,12 +87,14 @@ class PinnedRevisionedTransactionRepository:
         current: Transaction,
         replacement: Transaction,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Refuse a single-transaction replacement outside the pinned revision."""
         _ = current, replacement, extra_writes
         raise self._unpinned_write()
 
-    def load_revisioned(self) -> tuple[TransactionCatalogue, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[TransactionCatalogue, str]:
         """Return the pinned snapshot with its revision."""
         return self.catalogue, self.revision_id
 
@@ -93,6 +104,7 @@ class PinnedRevisionedTransactionRepository:
         *,
         expected_revision_id: str,
         extra_writes: tuple[SecureObjectWrite, ...],
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Commit only against the pinned revision.
 
@@ -101,9 +113,7 @@ class PinnedRevisionedTransactionRepository:
         if expected_revision_id != self.revision_id:
             raise LedgerPersistenceConflictError(f"ledger {self.action} attempted to write against another snapshot")
         self.repository.save_if_revision_with_secure_object_writes(
-            catalogue,
-            expected_revision_id=self.revision_id,
-            extra_writes=extra_writes,
+            catalogue, expected_revision_id=self.revision_id, extra_writes=extra_writes, operation=operation
         )
 
     def _unpinned_write(self) -> LedgerPersistenceConflictError:

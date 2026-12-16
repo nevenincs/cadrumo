@@ -214,7 +214,7 @@ class LedgerSplitExecutor:
                 bucket_id=bucket_id,
                 repository=ports.transaction_repository,
             )
-            catalogue, revision_id = revisioned_repository.load_revisioned()
+            catalogue, revision_id = revisioned_repository.load_revisioned(operation=operation)
             transaction_id = resolve_transaction_id(payload.transaction_id, catalogue.transactions)
             current = catalogue.transactions[transaction_id]
             children = tuple(

@@ -140,7 +140,7 @@ def test_a_directory_submitted_directly_imports_the_rows_its_listed_files_import
         assert imported.source_digests == previewed.source_digests
         stored = compose_ledger_action_ports(
             bucket_id=str(profile_id), operation=operation
-        ).transaction_repository.load()
+        ).transaction_repository.load(operation=operation)
         assert sorted(row.raw.description for row in stored.values()) == [
             "Pago alquiler oficina",
             "Transferencia recibida CLIENTE DOS",

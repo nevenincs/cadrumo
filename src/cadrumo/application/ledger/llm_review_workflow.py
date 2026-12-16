@@ -34,6 +34,7 @@ from ...core.config import Settings, load_settings
 from ...core.identity.bucket import BucketId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.time.clock import now
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.errors import TransactionValidationError
 from ...domain.transactions.models import Transaction
 from .action_ports import LedgerActionPorts
@@ -205,6 +206,7 @@ def execute_reviewed_decision(
     occurred_at: datetime | None = None,
     settings: Settings | None = None,
     expected_current: Transaction | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> LlmReviewResult:
     """Route one reviewed LLM suggestion to its canonical persistence authority.
 
@@ -235,11 +237,11 @@ def execute_reviewed_decision(
     )
     _require_review_ports(suggestion, context)
     if decision is LlmReviewDecision.REJECT:
-        return _execute_rejection(suggestion, context)
+        return _execute_rejection(suggestion, context, operation=operation)
     if decision is LlmReviewDecision.APPLY:
-        return _execute_application(suggestion, context, decision=decision)
+        return _execute_application(suggestion, context, decision=decision, operation=operation)
     if decision is LlmReviewDecision.SPLIT:
-        return _execute_split(suggestion, context, decision=decision)
+        return _execute_split(suggestion, context, decision=decision, operation=operation)
     raise TransactionValidationError(
         f"{decision.value} is a non-persisting review terminal and cannot be executed as a durable decision",
         context={"decision": decision.value, "origin": origin.value},
@@ -274,7 +276,9 @@ def _require_action_ports(context: _ReviewExecutionContext, *, purpose: str) -> 
     return context.ports
 
 
-def _execute_rejection(suggestion: ReviewedSuggestion, context: _ReviewExecutionContext) -> LlmReviewResult:
+def _execute_rejection(
+    suggestion: ReviewedSuggestion, context: _ReviewExecutionContext, *, operation: PinnedAuthorityOperation
+) -> LlmReviewResult:
     if isinstance(suggestion, ReviewedInvoiceDraft):
         return _decline_invoice_draft(
             suggestion,
@@ -294,6 +298,7 @@ def _execute_rejection(suggestion: ReviewedSuggestion, context: _ReviewExecution
         transaction_repository=ports.transaction_repository,
         bucket_event_repository=ports.bucket_event_repository,
         occurred_at=context.occurred_at,
+        operation=operation,
     )
 
 
@@ -302,19 +307,20 @@ def _execute_application(
     context: _ReviewExecutionContext,
     *,
     decision: LlmReviewDecision,
+    operation: PinnedAuthorityOperation,
 ) -> LlmReviewResult:
     if isinstance(suggestion, ReviewedInvoiceDraft):
         return _apply_invoice_draft(suggestion, context)
     if isinstance(suggestion, LLMSaturatedSuggestion):
         return _apply_saturated_suggestion(suggestion, context)
     if isinstance(suggestion, LLMClassificationSuggestion):
-        return _apply_classification_suggestion(suggestion, context)
+        return _apply_classification_suggestion(suggestion, context, operation=operation)
     if (
         isinstance(suggestion, LLMSplitSuggestion)
         and context.origin is LlmReviewInvocationOrigin.CLASSIFY_AUTO_SPLIT
         and len(suggestion.children) == 1
     ):
-        return _apply_single_evidence_classification(suggestion, context)
+        return _apply_single_evidence_classification(suggestion, context, operation=operation)
     raise TransactionValidationError(
         "APPLY decision requires a classification or saturated suggestion, not a split proposal",
         context={"decision": decision.value, "origin": context.origin.value},
@@ -354,8 +360,7 @@ def _apply_saturated_suggestion(
 
 
 def _apply_classification_suggestion(
-    suggestion: LLMClassificationSuggestion,
-    context: _ReviewExecutionContext,
+    suggestion: LLMClassificationSuggestion, context: _ReviewExecutionContext, *, operation: PinnedAuthorityOperation
 ) -> ManualLedgerTransactionResult:
     ports = _require_action_ports(context, purpose="a classification")
     return apply_llm_classification(
@@ -368,12 +373,12 @@ def _apply_classification_suggestion(
         bucket_event_repository=ports.bucket_event_repository,
         occurred_at=context.occurred_at,
         expected_current=context.expected_current,
+        operation=operation,
     )
 
 
 def _apply_single_evidence_classification(
-    suggestion: LLMSplitSuggestion,
-    context: _ReviewExecutionContext,
+    suggestion: LLMSplitSuggestion, context: _ReviewExecutionContext, *, operation: PinnedAuthorityOperation
 ) -> ManualLedgerTransactionResult:
     ports = _require_action_ports(context, purpose="an evidence classification")
     return apply_evidence_classification(
@@ -384,6 +389,7 @@ def _apply_single_evidence_classification(
         ports=ports,
         occurred_at=context.occurred_at,
         expected_current=context.expected_current,
+        operation=operation,
     )
 
 
@@ -392,6 +398,7 @@ def _execute_split(
     context: _ReviewExecutionContext,
     *,
     decision: LlmReviewDecision,
+    operation: PinnedAuthorityOperation,
 ) -> LlmReviewResult:
     if not isinstance(suggestion, LLMSplitSuggestion):
         raise TransactionValidationError(
@@ -406,6 +413,7 @@ def _execute_split(
         ports=_require_action_ports(context, purpose="an evidence split"),
         occurred_at=context.occurred_at,
         expected_current=context.expected_current,
+        operation=operation,
     )
 
 

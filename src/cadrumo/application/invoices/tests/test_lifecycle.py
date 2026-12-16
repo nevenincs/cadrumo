@@ -55,10 +55,12 @@ _ISSUED_AT = date(filing_year_envelope().horizon, 3, 10)
 
 
 class _FailOnUseTransactionCatalogueReader:
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         raise AssertionError("this invoice-only correction must not read transactions")
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         del start, end
         raise AssertionError("this invoice-only correction must not partition transactions")
 

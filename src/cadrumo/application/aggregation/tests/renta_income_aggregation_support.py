@@ -12,6 +12,7 @@ from cadrumo.domain.calculations.registry.tests.published_authority import (
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.modelo import Modelo
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.authored_editions import newest_authored_editions
 from ....domain.invoices.catalogue import InvoiceCatalogue
@@ -46,10 +47,12 @@ class _TransactionCatalogueReader:
     def __init__(self, catalogue: TransactionCatalogue) -> None:
         self._catalogue = catalogue
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self._catalogue
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         """Mirror the public date-partition contract over an in-memory catalogue."""
         in_window: list[Transaction] = []
         out_of_window: list[OutOfWindowTransactionIndexEntry] = []

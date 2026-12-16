@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING
+from functools import partial
+from typing import TYPE_CHECKING, Protocol
 
 from pydantic import BaseModel, TypeAdapter
 
@@ -248,6 +249,14 @@ class OperationComposedServices:
         )
 
 
+class ProfileStoreAdoption(Protocol):
+    """Bring the opened profile's stored records to the current layout under one pinned authority."""
+
+    def __call__(self, *, operation: PinnedAuthorityOperation) -> None:
+        """Adopt the active profile's stores, decoding what they hold under ``operation``."""
+        ...
+
+
 def compose_operation_services(
     *,
     registry: OperationRegistry,
@@ -267,7 +276,7 @@ def compose_operation_services(
     execution_authority: OperationExecutionAuthority | None = None,
     ephemeral: OperationEphemeralRouting | None = None,
     session_reads_end: Callable[[], None] | None = None,
-    profile_store_adoption: Callable[[], None] | None = None,
+    profile_store_adoption: ProfileStoreAdoption | None = None,
     fixed_clock_instant: datetime | None = None,
 ) -> OperationComposedServices:
     """Bind one immutable registry to real runtime adapters and safe services.
@@ -351,7 +360,9 @@ def compose_operation_services(
         _inventory=inventory,
         _ephemeral=ephemeral,
         _session_reads_end=session_reads_end,
-        _profile_store_adoption=profile_store_adoption,
+        _profile_store_adoption=(
+            None if profile_store_adoption is None else partial(profile_store_adoption, operation=authority_operation)
+        ),
     )
 
 

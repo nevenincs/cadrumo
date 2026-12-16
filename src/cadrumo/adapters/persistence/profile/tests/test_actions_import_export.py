@@ -6,6 +6,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.inbound.financial.ledger_import import build_ledger_import_ports
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
@@ -44,12 +45,14 @@ def test_import_ledger_source_owns_provider_validation_ingest_and_persistence(
     dry_run = import_ledger_source(
         LedgerSourceImportCommand(path=statement, provider="csv", dry_run=True, verify=True, source=statement),
         ports=build_ledger_import_ports(),
+        operation=pinned_operation_for_tests(),
     )
     persisted = import_ledger_source(
         LedgerSourceImportCommand(bucket_id=BUCKET_ID, path=statement, provider="csv", actor="operator-A"),
         ports=build_ledger_import_ports(),
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
+        operation=pinned_operation_for_tests(),
     )
 
     assert dry_run.dry_run is True
@@ -69,11 +72,13 @@ def test_import_ledger_source_owns_provider_validation_ingest_and_persistence(
     assert dry_run.diagnostics
     assert len(persisted.imported_transaction_refs) == 2
     assert len(persisted.bucket_event_ids) == 2
-    assert len(transaction_repository.load().transactions) == 2
+    assert len(transaction_repository.load(operation=pinned_operation_for_tests()).transactions) == 2
     # The signed CSV columns map to magnitudes + authoritative direction at the
     # parse boundary: the +121.00 row is INCOMING, the -48.40 row is OUTGOING,
     # and both amounts are stored as non-negative magnitudes.
-    stored = sorted(transaction_repository.load().values(), key=lambda tx: tx.raw.amount)
+    stored = sorted(
+        transaction_repository.load(operation=pinned_operation_for_tests()).values(), key=lambda tx: tx.raw.amount
+    )
     assert [tx.raw.amount for tx in stored] == [Decimal("48.40"), Decimal("121.00")]
     assert stored[0].direction is TransactionDirection.OUTGOING
     assert stored[1].direction is TransactionDirection.INCOMING
@@ -106,9 +111,10 @@ def test_prepared_ledger_source_persists_pinned_rows_after_source_is_removed(
         prepared,
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
+        operation=pinned_operation_for_tests(),
     )
 
-    stored = tuple(transaction_repository.load().values())
+    stored = tuple(transaction_repository.load(operation=pinned_operation_for_tests()).values())
     assert result.imported == 1
     assert len(stored) == 1
     assert stored[0].raw.counterparty == "Original Merchant"
@@ -132,9 +138,10 @@ def test_import_outgoing_magnitude_row_stores_positive_with_outgoing_direction(
         ports=build_ledger_import_ports(),
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
+        operation=pinned_operation_for_tests(),
     )
     assert result.summary.imported == 1
-    (stored,) = transaction_repository.load().values()
+    (stored,) = transaction_repository.load(operation=pinned_operation_for_tests()).values()
     assert stored.raw.amount == Decimal("48.40")
     assert stored.direction is TransactionDirection.OUTGOING
 
@@ -162,8 +169,9 @@ def test_import_internal_transfer_row_stores_magnitude_with_transfer_direction(
         ports=build_ledger_import_ports(),
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
+        operation=pinned_operation_for_tests(),
     )
     assert result.summary.imported == 1
-    (stored,) = transaction_repository.load().values()
+    (stored,) = transaction_repository.load(operation=pinned_operation_for_tests()).values()
     assert stored.raw.amount == Decimal("5000.00")
     assert stored.direction is TransactionDirection.INTERNAL_TRANSFER

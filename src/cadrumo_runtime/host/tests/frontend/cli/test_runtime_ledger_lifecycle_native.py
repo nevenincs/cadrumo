@@ -154,11 +154,12 @@ def _apply_transition(
     prior_state: TransactionLifecycleState,
     next_state: TransactionLifecycleState,
     reason: str,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Run one lifecycle verb and check the transaction, its event and the full result it returned."""
     assert _reauthenticate(session.profile, authority_operation=session.authority_operation) == session.bucket_id
     ports = compose_ledger_action_ports(bucket_id=session.bucket_id, operation=session.authority_operation)
-    before_transaction = ports.transaction_repository.load().get(transaction_id)
+    before_transaction = ports.transaction_repository.load(operation=operation).get(transaction_id)
     assert before_transaction is not None
     assert before_transaction.lifecycle_state is prior_state
     before_history = ports.bucket_event_repository.load()
@@ -180,7 +181,7 @@ def _apply_transition(
 
     assert _reauthenticate(session.profile, authority_operation=session.authority_operation) == session.bucket_id
     ports = compose_ledger_action_ports(bucket_id=session.bucket_id, operation=session.authority_operation)
-    after_transaction = ports.transaction_repository.load().get(transaction_id)
+    after_transaction = ports.transaction_repository.load(operation=operation).get(transaction_id)
     assert after_transaction is not None
     assert after_transaction.lifecycle_state is next_state
     if verb == "exclude":
@@ -232,7 +233,9 @@ def _apply_transition(
         assert view_payload["transaction"] == payload["transaction"]
 
 
-def _finalized_revision_blocks_archive(session: _Session, transaction_id: str) -> None:
+def _finalized_revision_blocks_archive(
+    session: _Session, transaction_id: str, *, operation: PinnedAuthorityOperation
+) -> None:
     """A finalized revision citing the transaction refuses archiving with its reference and writes nothing."""
     assert _reauthenticate(session.profile, authority_operation=session.authority_operation) == session.bucket_id
     ports = compose_ledger_action_ports(bucket_id=session.bucket_id, operation=session.authority_operation)
@@ -254,7 +257,7 @@ def _finalized_revision_blocks_archive(session: _Session, transaction_id: str) -
     assert len(blockers) == 1
     blocker = blockers[0]
     assert blocker.calculation_revision_id == finalized_revision_id
-    before_blocked_transaction = ports.transaction_repository.load().get(transaction_id)
+    before_blocked_transaction = ports.transaction_repository.load(operation=operation).get(transaction_id)
     assert before_blocked_transaction is not None
     history_before_block = ports.bucket_event_repository.load()
 
@@ -294,7 +297,7 @@ def _finalized_revision_blocks_archive(session: _Session, transaction_id: str) -
 
     assert _reauthenticate(session.profile, authority_operation=session.authority_operation) == session.bucket_id
     ports = compose_ledger_action_ports(bucket_id=session.bucket_id, operation=session.authority_operation)
-    after_blocked_transaction = ports.transaction_repository.load().get(transaction_id)
+    after_blocked_transaction = ports.transaction_repository.load(operation=operation).get(transaction_id)
     assert after_blocked_transaction == before_blocked_transaction
     _assert_no_lifecycle_write(
         history_before_block,
@@ -341,7 +344,7 @@ def test_native_lifecycle_commands_preserve_full_results_history_and_blocker_ref
 
         assert _reauthenticate(profile, authority_operation=authority_operation) == bucket_id
         ports = compose_ledger_action_ports(bucket_id=bucket_id, operation=authority_operation)
-        transaction = ports.transaction_repository.load().get(transaction_id)
+        transaction = ports.transaction_repository.load(operation=authority_operation).get(transaction_id)
         assert transaction is not None
         created_event_ids = tuple(cast("list[str]", created_payload["bucket_event_ids"]))
         assert len(created_event_ids) == 1
@@ -407,8 +410,9 @@ def test_native_lifecycle_commands_preserve_full_results_history_and_blocker_ref
                 prior_state=prior_state,
                 next_state=next_state,
                 reason=reason,
+                operation=authority_operation,
             )
-        _finalized_revision_blocks_archive(session, transaction_id)
+        _finalized_revision_blocks_archive(session, transaction_id, operation=authority_operation)
 
         returned_definitions = {
             observation.definition_id

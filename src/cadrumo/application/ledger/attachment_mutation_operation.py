@@ -266,7 +266,7 @@ class _LedgerAttachmentExecutor:
         require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
         try:
             transaction_id, catalogue = await asyncio.to_thread(
-                open_stored_transaction, payload.transaction_id, ports.transaction_repository
+                open_stored_transaction, payload.transaction_id, ports.transaction_repository, operation=operation
             )
         except TransactionIdPrefixError as error:
             refused = _validation_result(payload.profile_id, self._operation_id, error, payload.output_language)
@@ -308,6 +308,7 @@ class _LedgerAttachmentExecutor:
                         bucket_id=bucket_id,
                         transaction_id=prepared.transaction_id,
                         actor=actor,
+                        operation=operation,
                     )
                 except (
                     TransactionValidationError,
@@ -365,6 +366,7 @@ class _LedgerAttachmentExecutor:
         bucket_id: str,
         transaction_id: str,
         actor: str,
+        operation: PinnedAuthorityOperation,
     ) -> ManualLedgerTransactionResult:
         if self._operation_id == LEDGER_ATTACH_OPERATION_DEFINITION_ID:
             if not isinstance(payload, LedgerAttachRequest):
@@ -377,6 +379,7 @@ class _LedgerAttachmentExecutor:
                 actor=actor,
                 source_command="aeat app ledger attach",
                 ports=ports,
+                operation=operation,
             )
         if not isinstance(payload, LedgerDetachRequest):
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
@@ -387,6 +390,7 @@ class _LedgerAttachmentExecutor:
             actor=actor,
             source_command="aeat app ledger detach",
             ports=ports,
+            operation=operation,
         )
 
 

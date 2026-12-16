@@ -1007,6 +1007,7 @@ def _persist_staged_imports(
     ports: LedgerImportOperationPorts,
     staged: list[_StagedImport],
     refusals: list[LedgerImportFileRefusal],
+    operation: PinnedAuthorityOperation,
 ) -> LedgerImportExecutionResult:
     """Persist staged imports in order and append persistence refusals afterward."""
     files: list[_LedgerImportExecutionFile] = []
@@ -1028,6 +1029,7 @@ def _persist_staged_imports(
                 transaction_repository=ports.transaction_repository,
                 bucket_event_repository=ports.bucket_event_repository,
                 currency_normalizer=ports.currency_normalizer,
+                operation=operation,
             )
         except LedgerImportInvalidRowsError as exc:
             # A row read as a movement but the ledger does not hold it as one.
@@ -1084,6 +1086,7 @@ async def _publish_staged_imports(
         ports=ports,
         staged=staged,
         refusals=refusals,
+        operation=context.authority_operation,
     )
     reference = await context.operands.put(execution, written_at=now())
     await context.events.effect(OperationEffect.NONE)
@@ -1109,6 +1112,7 @@ async def _commit_staged_imports(
             ports=ports,
             staged=staged,
             refusals=refusals,
+            operation=context.authority_operation,
         )
         effect = (
             OperationEffect.UPDATED

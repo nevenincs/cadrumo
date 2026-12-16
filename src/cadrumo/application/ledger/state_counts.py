@@ -17,6 +17,7 @@ from typing import Protocol
 
 from ...core.identity.transaction_ids import PERIOD_ISSUE_ANCHOR
 from ...core.period import Period
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.enums import TransactionLifecycleState
 from ...domain.transactions.state_tally import TransactionStateTally, tallied_count
 from ..review.filter import LedgerReviewStatus
@@ -28,11 +29,15 @@ _LOG = logging.getLogger(__name__)
 class TransactionStateTallyReader(Protocol):
     """A store that counts its rows by plain state."""
 
-    def state_tally(self, start: date | None = None, end: date | None = None) -> TransactionStateTally | None:
+    def state_tally(
+        self, start: date | None = None, end: date | None = None, *, operation: PinnedAuthorityOperation
+    ) -> TransactionStateTally | None:
         """Return the rows filed in ``[start, end]`` counted by state; ``None`` when the tally is incomplete."""
         ...
 
-    def tallied_filing_years(self, lifecycle_state: TransactionLifecycleState) -> tuple[int, ...] | None:
+    def tallied_filing_years(
+        self, lifecycle_state: TransactionLifecycleState, *, operation: PinnedAuthorityOperation
+    ) -> tuple[int, ...] | None:
         """Return the filing years of the rows in ``lifecycle_state``, ascending.
 
         ``None`` when the tally is incomplete.
@@ -48,7 +53,9 @@ class LedgerEntryCounts:
     to_classify: int
 
 
-def ledger_state_tally(reader: TransactionStateTallyReader, period: Period | None) -> TransactionStateTally | None:
+def ledger_state_tally(
+    reader: TransactionStateTallyReader, period: Period | None, *, operation: PinnedAuthorityOperation
+) -> TransactionStateTally | None:
     """Return the rows of ``period`` (filed in it) or of the whole ledger counted by state, decrypting none.
 
     ``None`` when the store's tally does not hold every row yet; the caller
@@ -56,19 +63,25 @@ def ledger_state_tally(reader: TransactionStateTallyReader, period: Period | Non
     """
     if period is not None and not period.has_date_span():
         raise ValueError(f"period {period} has no calendar date span to count rows by")
-    tally = reader.state_tally() if period is None else reader.state_tally(period.start_date, period.end_date)
+    tally = (
+        reader.state_tally(operation=operation)
+        if period is None
+        else reader.state_tally(period.start_date, period.end_date, operation=operation)
+    )
     if tally is None:
         _LOG.info("ledger counts read from decoded rows: the store's state tally is not complete yet")
     return tally
 
 
-def read_ledger_entry_counts(reader: TransactionStateTallyReader) -> LedgerEntryCounts | None:
+def read_ledger_entry_counts(
+    reader: TransactionStateTallyReader, *, operation: PinnedAuthorityOperation
+) -> LedgerEntryCounts | None:
     """Return the whole ledger's entry and to-classify counts from the plain tally; ``None`` when it is incomplete.
 
     Entries are every stored movement; to classify are the active ones the
     review still has pending, as the Ledger workspace counts them.
     """
-    tally = ledger_state_tally(reader, None)
+    tally = ledger_state_tally(reader, None, operation=operation)
     return None if tally is None else ledger_entry_counts(tally)
 
 

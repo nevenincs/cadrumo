@@ -307,6 +307,7 @@ def test_a_document_attached_to_a_ledger_movement_leaves_the_queue_and_one_still
             idempotency_key=f"attached-evidence-{bucket_id}",
         ),
         ports=ports,
+        operation=operation,
     )
 
     attach_manual_transaction_evidence(
@@ -315,6 +316,7 @@ def test_a_document_attached_to_a_ledger_movement_leaves_the_queue_and_one_still
         purchase_invoice_evidence_id=attached.evidence_id,
         actor="operator",
         ports=ports,
+        operation=operation,
     )
 
     assert [row.evidence_reference for row in _queue(runtime).items] == [waiting.evidence_id]

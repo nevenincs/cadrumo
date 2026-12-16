@@ -388,7 +388,9 @@ def preflight_ledger_tax_readiness(
             "transaction repository bucket_id does not match the ledger preflight bucket",
             context={"bucket_id": bucket_id, "repository_bucket_id": repository.bucket_id},
         )
-    transactions = catalogue if catalogue is not None else load_period_preflight_catalogue(repository, period)
+    transactions = (
+        catalogue if catalogue is not None else load_period_preflight_catalogue(repository, period, operation=operation)
+    )
     censo_ratio_mismatch_detail = None
     missing_home_office_afectacion_detail = None
     invoices = tuple(invoice_reader.load().values())
@@ -431,8 +433,7 @@ def preflight_ledger_tax_readiness(
 
 
 def load_period_preflight_catalogue(
-    repository: TransactionCatalogueRepositoryProtocol,
-    period: Period,
+    repository: TransactionCatalogueRepositoryProtocol, period: Period, *, operation: PinnedAuthorityOperation
 ) -> TransactionCatalogue:
     """Read only the stored rows a preflight of ``period`` can inspect.
 
@@ -449,8 +450,8 @@ def load_period_preflight_catalogue(
     and the preflight reports it as unsupported.
     """
     if not period.has_date_span():
-        return repository.load()
-    return repository.partition_by_date_range(period.start_date, period.end_date).in_window
+        return repository.load(operation=operation)
+    return repository.partition_by_date_range(period.start_date, period.end_date, operation=operation).in_window
 
 
 def preflight_transaction_catalogue(
@@ -548,7 +549,9 @@ class HeldTransactionCatalogue:
         """Hold ``catalogue``; every by-id read is answered from it."""
         self._catalogue = catalogue
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         """Return the held movements among ``transaction_ids``."""
         return TransactionCatalogue.from_transactions(
             transaction

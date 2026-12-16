@@ -204,11 +204,16 @@ def _canonical_binding_bytes(values: Mapping[BindingId, Decimal]) -> bytes:
     ).encode()
 
 
-def test_repository_aggregation_refuses_an_implicit_prorrata_store(tmp_path: Path) -> None:
+def test_repository_aggregation_refuses_an_implicit_prorrata_store(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """A caller must name the encrypted register it expects to consume."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         tx_repo = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        tx_repo.save(TransactionCatalogue.from_transactions((fully_taxable_purchase_row("missing-prorrata-owner"),)))
+        tx_repo.save(
+            TransactionCatalogue.from_transactions((fully_taxable_purchase_row("missing-prorrata-owner"),)),
+            operation=authority_operation,
+        )
 
         with pytest.raises(TypeError, match="prorrata_register_repository"):
             cast(Any, iva_ledger.aggregate_iva_ledger_observations_from_repositories)(
@@ -229,7 +234,10 @@ def test_non_prorrata_register_keeps_fully_taxable_deducible_aggregation_byte_id
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         objects = profile.repository
         tx_repo = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects)
-        tx_repo.save(TransactionCatalogue.from_transactions((fully_taxable_purchase_row("purchase-full"),)))
+        tx_repo.save(
+            TransactionCatalogue.from_transactions((fully_taxable_purchase_row("purchase-full"),)),
+            operation=authority_operation,
+        )
 
         baseline = aggregate_iva_ledger_observations_from_repositories(
             bucket_id=_BUCKET_ID,
@@ -297,6 +305,7 @@ def test_general_prorrata_register_reduces_deducible_cuota_without_reducing_base
                     fully_taxable_purchase_row("purchase-prorrata"),
                 ),
             ),
+            operation=authority_operation,
         )
 
         baseline = aggregate_iva_ledger_observations_from_repositories(
@@ -400,6 +409,7 @@ def test_general_regime_apportionment_is_byte_identical_to_pre_especial(
                     fully_taxable_purchase_row("purchase-general"),
                 ),
             ),
+            operation=authority_operation,
         )
         _seed_register(objects, regime=ProrrataRegisterRegime.from_registry("general"), percentage=Decimal("80"))
         aggregation = aggregate_iva_ledger_observations_from_repositories(
@@ -453,6 +463,7 @@ def test_especial_regime_routes_each_input_by_art_106_classification(
                     _classified_purchase("buy-common", InputClassification.from_registry("common")),
                 ),
             ),
+            operation=authority_operation,
         )
         _seed_register(objects, regime=ProrrataRegisterRegime.from_registry("especial"), percentage=Decimal("80"))
         aggregation = aggregate_iva_ledger_observations_from_repositories(
@@ -504,6 +515,7 @@ def test_especial_all_common_reduces_to_general_byte_identical(
                     _classified_purchase("buy-common-b", InputClassification.from_registry("common")),
                 ),
             ),
+            operation=authority_operation,
         )
         _seed_register(objects, regime=ProrrataRegisterRegime.from_registry("especial"), percentage=Decimal("80"))
         especial = aggregate_iva_ledger_observations_from_repositories(
@@ -568,6 +580,7 @@ def test_especial_refuses_an_unclassified_deducible_input(
                     fully_taxable_purchase_row("buy-unclassified"),
                 ),
             ),
+            operation=authority_operation,
         )
         _seed_register(objects, regime=ProrrataRegisterRegime.from_registry("especial"), percentage=Decimal("80"))
         aggregation = aggregate_iva_ledger_observations_from_repositories(
@@ -655,6 +668,7 @@ def test_single_sector_all_inputs_equals_whole_entity_general_byte_identical(
                     _sectored_purchase("buy-1sec-b", "comercio"),
                 ),
             ),
+            operation=authority_operation,
         )
         ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=objects).save(
             ProrrataRegister(
@@ -697,6 +711,7 @@ def test_single_sector_all_inputs_equals_whole_entity_general_byte_identical(
                     _sectored_purchase("buy-1sec-b", None),
                 ),
             ),
+            operation=authority_operation,
         )
         ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=objects).save(
             ProrrataRegister(entries=(_sector_entry(None, Decimal("80")),)),
@@ -752,6 +767,7 @@ def test_each_input_routes_to_its_own_sector_percentage(
                     _sectored_purchase("buy-common", None),
                 ),
             ),
+            operation=authority_operation,
         )
         ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=objects).save(
             ProrrataRegister(
@@ -916,6 +932,7 @@ def test_especial_settlement_applies_the_definitive_percentage_to_the_common_sli
                     _classified_purchase("buy-common", InputClassification.from_registry("common")),
                 ),
             ),
+            operation=authority_operation,
         )
         _seed_register(objects, regime=ProrrataRegisterRegime.from_registry("especial"), percentage=Decimal("80"))
         aggregation = aggregate_iva_ledger_observations_from_repositories(
@@ -963,6 +980,7 @@ def test_sectorized_settlement_applies_each_sector_definitive_and_refuses_a_part
                     _sectored_purchase("buy-common", None),
                 ),
             ),
+            operation=authority_operation,
         )
         ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=objects).save(
             ProrrataRegister(

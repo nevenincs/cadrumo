@@ -158,7 +158,7 @@ def resolve(
 ) -> CalculationSourceResolution:
     transactions = TransactionCatalogue.from_transactions(rows)
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(transactions)
+    repository.save(transactions, operation=operation)
     resolver = LedgerRentaIncomeAggregationSourceResolver(
         activity_asset_history_repository=MemoryRepository(),
         transaction_repository=repository,

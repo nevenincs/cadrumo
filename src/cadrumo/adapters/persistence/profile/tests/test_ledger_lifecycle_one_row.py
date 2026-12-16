@@ -67,7 +67,7 @@ def _seed(repository: TransactionCatalogueRepository, *, operation: PinnedAuthor
         )
         for index in range(_SEEDED)
     )
-    repository.insert_with_secure_object_writes(rows, ())
+    repository.insert_with_secure_object_writes(rows, (), operation=operation)
     return [row.transaction_id for row in rows]
 
 
@@ -84,7 +84,7 @@ def test_each_transition_writes_its_own_row_and_reads_no_other(
 ) -> None:
     transactions, events = repositories(secure_objects)
     seeded = _seed(transactions, operation=operation)
-    others = transactions.load_by_ids(seeded[4:]).transactions
+    others = transactions.load_by_ids(seeded[4:], operation=operation).transactions
     work_units = WorkUnitCatalogueRepository(objects=secure_objects)
     calculations = CalculationRevisionCatalogueRepository(objects=secure_objects)
     _refuse_whole_ledger_reads(transactions, monkeypatch)
@@ -101,7 +101,12 @@ def test_each_transition_writes_its_own_row_and_reads_no_other(
             bucket_id=BUCKET_ID, transaction_id=seeded[0], actor="synthetic-person", reason="duplicado", ports=ports
         )
         restored = restore_manual_transaction(
-            bucket_id=BUCKET_ID, transaction_id=seeded[0], actor="synthetic-person", reason="era correcto", ports=ports
+            bucket_id=BUCKET_ID,
+            transaction_id=seeded[0],
+            actor="synthetic-person",
+            reason="era correcto",
+            ports=ports,
+            operation=operation,
         )
         stashed = stash_manual_transaction(
             bucket_id=BUCKET_ID, transaction_id=seeded[1], actor="synthetic-person", reason="pendiente", ports=ports
@@ -122,7 +127,7 @@ def test_each_transition_writes_its_own_row_and_reads_no_other(
                 bucket_id=BUCKET_ID, transaction_id="0" * 64, actor="synthetic-person", reason="no existe", ports=ports
             )
 
-    stored = transactions.load_by_ids(seeded[:4]).transactions
+    stored = transactions.load_by_ids(seeded[:4], operation=operation).transactions
     assert archived.bucket_event_ids and restored.bucket_event_ids and stashed.bucket_event_ids
     assert stored[seeded[0]].lifecycle_state is TransactionLifecycleState.ACTIVE
     assert [entry.state for entry in stored[seeded[0]].lifecycle_lineage] == [
@@ -133,6 +138,6 @@ def test_each_transition_writes_its_own_row_and_reads_no_other(
     assert stored[seeded[2]].business_classification is BusinessClassification.REVIEWED_EXCLUDED
     assert excluded.bucket_event_ids
     assert stored[seeded[3]].lifecycle_lineage == ()
-    assert transactions.load_by_ids(seeded[4:]).transactions == others
+    assert transactions.load_by_ids(seeded[4:], operation=operation).transactions == others
     recorded = events.load().events
     assert {*archived.bucket_event_ids, *restored.bucket_event_ids, *stashed.bucket_event_ids} <= set(recorded)

@@ -25,6 +25,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.aggregation.ledger_filing_snapshot import (
     compute_ledger_filing_snapshot,
@@ -50,6 +51,7 @@ from cadrumo.domain.transactions.errors import TransactionValidationError
 from cadrumo.domain.transactions.models import Transaction
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .classification_origin_support import (
     AUTOMATION,
     BUCKET_ID,
@@ -105,7 +107,9 @@ def _stored_apart_from_the_restatement(row: Transaction) -> object:
     return json.loads(row.model_dump_json(exclude=_RECORDED_BY_A_RESTATEMENT))
 
 
-def _sealed_row_automation_classified(ledger: Ledger) -> tuple[str, LedgerFilingSnapshot]:
+def _sealed_row_automation_classified(
+    ledger: Ledger, *, operation: PinnedAuthorityOperation
+) -> tuple[str, LedgerFilingSnapshot]:
     """Store an automation's business row whose figures carry trailing zeros, and seal a revision over it."""
     created = create_manual_transaction(
         ManualLedgerTransactionCommand(
@@ -121,19 +125,20 @@ def _sealed_row_automation_classified(ledger: Ledger) -> tuple[str, LedgerFiling
             actor=AUTOMATION,
         ),
         ports=ledger.ports,
+        operation=operation,
     )
     row = created.ref.transaction_id
-    assert _written_forms(ledger.row(row)) == _STORED_TEXT
-    assert ledger.row(row).classification_origin is ClassificationOrigin.AUTOMATION
+    assert _written_forms(ledger.row(row, operation=operation)) == _STORED_TEXT
+    assert ledger.row(row, operation=operation).classification_origin is ClassificationOrigin.AUTOMATION
     persist_verified_revision_citing_transaction(
         ledger.objects, transaction_id=row, bucket_id=BUCKET_ID, operation=ledger.ports.operation
     )
     snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=(row,),
-        catalogue=ledger.transactions.load(),
+        catalogue=ledger.transactions.load(operation=operation),
         captured_at=datetime(2025, 2, 1, tzinfo=UTC),
     )
-    assert evaluate_ledger_filing_staleness(snapshot, ledger.transactions.load()).is_stale is False
+    assert evaluate_ledger_filing_staleness(snapshot, ledger.transactions.load(operation=operation)).is_stale is False
     return row, snapshot
 
 
@@ -175,38 +180,48 @@ def _bulk(
 def test_a_person_confirming_a_sealed_row_in_canonical_text_takes_it_and_moves_nothing_the_revision_sealed(
     ledger: Ledger, restated: dict[str, object]
 ) -> None:
-    row, snapshot = _sealed_row_automation_classified(ledger)
-    before = ledger.row(row)
+    row, snapshot = _sealed_row_automation_classified(ledger, operation=pinned_operation_for_tests())
+    before = ledger.row(row, operation=pinned_operation_for_tests())
     events_before = set(ledger.events.load().events)
 
     _confirm(ledger, row, restated)
 
-    after = ledger.row(row)
+    after = ledger.row(row, operation=pinned_operation_for_tests())
     assert after.classification_origin is ClassificationOrigin.PERSON
     assert _written_forms(after) == _STORED_TEXT
     assert _stored_apart_from_the_restatement(after) == _stored_apart_from_the_restatement(before)
     assert after.transaction_id == before.transaction_id
     assert row_fingerprint(after) == row_fingerprint(before)
-    assert evaluate_ledger_filing_staleness(snapshot, ledger.transactions.load()).is_stale is False
+    assert (
+        evaluate_ledger_filing_staleness(
+            snapshot, ledger.transactions.load(operation=pinned_operation_for_tests())
+        ).is_stale
+        is False
+    )
     recorded = [event for event_id, event in ledger.events.load().events.items() if event_id not in events_before]
     assert {event.actor for event in recorded} == {PERSON}
     assert BucketEventType.LEDGER_TRANSACTION_CLASSIFIED in {event.event_type for event in recorded}
 
 
 def test_a_bulk_confirmation_of_a_sealed_row_is_admitted_as_a_single_one_is(ledger: Ledger) -> None:
-    row, snapshot = _sealed_row_automation_classified(ledger)
-    before = ledger.row(row)
+    row, snapshot = _sealed_row_automation_classified(ledger, operation=pinned_operation_for_tests())
+    before = ledger.row(row, operation=pinned_operation_for_tests())
 
     result = _bulk(
         ledger, row, BusinessClassification.BUSINESS, columns=",taxable_base,iva_rate,iva_amount", cells=",500,0.21,105"
     )
 
     assert (result.applied, result.skipped, result.failures) == (1, 0, ())
-    after = ledger.row(row)
+    after = ledger.row(row, operation=pinned_operation_for_tests())
     assert after.classification_origin is ClassificationOrigin.PERSON
     assert _written_forms(after) == _STORED_TEXT
     assert _stored_apart_from_the_restatement(after) == _stored_apart_from_the_restatement(before)
-    assert evaluate_ledger_filing_staleness(snapshot, ledger.transactions.load()).is_stale is False
+    assert (
+        evaluate_ledger_filing_staleness(
+            snapshot, ledger.transactions.load(operation=pinned_operation_for_tests())
+        ).is_stale
+        is False
+    )
 
 
 @pytest.mark.parametrize(
@@ -222,34 +237,39 @@ def test_a_bulk_confirmation_of_a_sealed_row_is_admitted_as_a_single_one_is(ledg
 def test_a_write_that_changes_a_value_of_a_sealed_row_is_refused_and_stores_nothing(
     ledger: Ledger, change: dict[str, object]
 ) -> None:
-    row, snapshot = _sealed_row_automation_classified(ledger)
-    before = ledger.stored()
+    row, snapshot = _sealed_row_automation_classified(ledger, operation=pinned_operation_for_tests())
+    before = ledger.stored(operation=pinned_operation_for_tests())
 
     with pytest.raises(TransactionValidationError) as refused:
         _confirm(ledger, row, change)
 
     # The refusal names the finalized revision that cites the row.
     assert "calculation_revision_id" in (refused.value.context or {})
-    assert ledger.stored() == before
-    assert evaluate_ledger_filing_staleness(snapshot, ledger.transactions.load()).is_stale is False
+    assert ledger.stored(operation=pinned_operation_for_tests()) == before
+    assert (
+        evaluate_ledger_filing_staleness(
+            snapshot, ledger.transactions.load(operation=pinned_operation_for_tests())
+        ).is_stale
+        is False
+    )
 
 
 def test_a_bulk_row_that_changes_a_value_of_a_sealed_row_is_refused_as_a_single_write_is(ledger: Ledger) -> None:
-    row, _snapshot = _sealed_row_automation_classified(ledger)
-    before = ledger.stored()
+    row, _snapshot = _sealed_row_automation_classified(ledger, operation=pinned_operation_for_tests())
+    before = ledger.stored(operation=pinned_operation_for_tests())
 
     result = _bulk(ledger, row, BusinessClassification.PERSONAL)
 
     assert (result.applied, result.skipped) == (0, 0)
     assert len(result.failures) == 1
-    assert ledger.stored() == before
+    assert ledger.stored(operation=pinned_operation_for_tests()) == before
 
 
 def test_a_person_restating_their_own_sealed_row_in_canonical_text_writes_nothing(ledger: Ledger) -> None:
     """Nothing is theirs to take, so the stored forms are not touched and no event is recorded."""
-    row, snapshot = _sealed_row_automation_classified(ledger)
+    row, snapshot = _sealed_row_automation_classified(ledger, operation=pinned_operation_for_tests())
     _confirm(ledger, row, {})
-    before = ledger.stored()
+    before = ledger.stored(operation=pinned_operation_for_tests())
 
     assert _bulk(ledger, row, BusinessClassification.BUSINESS, columns=",taxable_base", cells=",500").skipped == 1
     update_manual_transaction_fields(
@@ -263,18 +283,26 @@ def test_a_person_restating_their_own_sealed_row_in_canonical_text_writes_nothin
         ports=ledger.ports,
     )
 
-    assert ledger.stored() == before
-    assert _written_forms(ledger.row(row)) == _STORED_TEXT
-    assert evaluate_ledger_filing_staleness(snapshot, ledger.transactions.load()).is_stale is False
+    assert ledger.stored(operation=pinned_operation_for_tests()) == before
+    assert _written_forms(ledger.row(row, operation=pinned_operation_for_tests())) == _STORED_TEXT
+    assert (
+        evaluate_ledger_filing_staleness(
+            snapshot, ledger.transactions.load(operation=pinned_operation_for_tests())
+        ).is_stale
+        is False
+    )
 
 
-def _link_purchase_evidence(ledger: Ledger, row: str, evidence_id: str, *, actor: str) -> None:
+def _link_purchase_evidence(
+    ledger: Ledger, row: str, evidence_id: str, *, actor: str, operation: PinnedAuthorityOperation
+) -> None:
     attach_manual_transaction_evidence(
         bucket_id=BUCKET_ID,
         transaction_id=row,
         purchase_invoice_evidence_id=evidence_id,
         actor=actor,
         ports=ledger.ports,
+        operation=operation,
     )
 
 
@@ -296,16 +324,25 @@ def test_an_automation_label_links_purchase_evidence_to_a_row_the_person_classif
             actor=PERSON,
         ),
         ports=ledger.ports,
+        operation=pinned_operation_for_tests(),
     )
     row = created.ref.transaction_id
 
-    attach_attachment(ledger, row, store_attachment(ledger, b"supplementary"), actor=AUTOMATION)
-    assert ledger.row(row).classification_origin is ClassificationOrigin.PERSON
+    attach_attachment(
+        ledger,
+        row,
+        store_attachment(ledger, b"supplementary"),
+        actor=AUTOMATION,
+        operation=pinned_operation_for_tests(),
+    )
+    assert ledger.row(row, operation=pinned_operation_for_tests()).classification_origin is ClassificationOrigin.PERSON
 
-    _link_purchase_evidence(ledger, row, invoice.invoice_id, actor=AUTOMATION)
+    _link_purchase_evidence(ledger, row, invoice.invoice_id, actor=AUTOMATION, operation=pinned_operation_for_tests())
 
-    assert ledger.row(row).purchase_invoice_evidence_id == invoice.invoice_id
-    assert ledger.row(row).classification_origin is ClassificationOrigin.AUTOMATION
+    assert ledger.row(row, operation=pinned_operation_for_tests()).purchase_invoice_evidence_id == invoice.invoice_id
+    assert (
+        ledger.row(row, operation=pinned_operation_for_tests()).classification_origin is ClassificationOrigin.AUTOMATION
+    )
 
 
 def test_linking_purchase_evidence_decides_the_rows_figures_for_whoever_links_it(ledger: Ledger) -> None:
@@ -321,15 +358,32 @@ def test_linking_purchase_evidence_decides_the_rows_figures_for_whoever_links_it
         description="classified by an automation",
         actor=AUTOMATION,
         classification=BusinessClassification.BUSINESS,
+        operation=pinned_operation_for_tests(),
     )
-    by_rule = add_row_classified_by_a_rule(ledger, description="classified by a rule")
-    unprocessed = add_row(ledger, description="unprocessed")
+    by_rule = add_row_classified_by_a_rule(
+        ledger, description="classified by a rule", operation=pinned_operation_for_tests()
+    )
+    unprocessed = add_row(ledger, description="unprocessed", operation=pinned_operation_for_tests())
 
-    _link_purchase_evidence(ledger, by_automation, first.invoice_id, actor=PERSON)
-    _link_purchase_evidence(ledger, by_rule, second.invoice_id, actor=AUTOMATION)
-    _link_purchase_evidence(ledger, unprocessed, third.invoice_id, actor=AUTOMATION)
+    _link_purchase_evidence(
+        ledger, by_automation, first.invoice_id, actor=PERSON, operation=pinned_operation_for_tests()
+    )
+    _link_purchase_evidence(
+        ledger, by_rule, second.invoice_id, actor=AUTOMATION, operation=pinned_operation_for_tests()
+    )
+    _link_purchase_evidence(
+        ledger, unprocessed, third.invoice_id, actor=AUTOMATION, operation=pinned_operation_for_tests()
+    )
 
-    assert ledger.row(by_automation).classification_origin is ClassificationOrigin.PERSON
-    assert ledger.row(by_rule).classification_origin is ClassificationOrigin.AUTOMATION
-    assert ledger.row(unprocessed).classification_origin is None
-    assert ledger.row(unprocessed).purchase_invoice_evidence_id == third.invoice_id
+    assert (
+        ledger.row(by_automation, operation=pinned_operation_for_tests()).classification_origin
+        is ClassificationOrigin.PERSON
+    )
+    assert (
+        ledger.row(by_rule, operation=pinned_operation_for_tests()).classification_origin
+        is ClassificationOrigin.AUTOMATION
+    )
+    assert ledger.row(unprocessed, operation=pinned_operation_for_tests()).classification_origin is None
+    assert (
+        ledger.row(unprocessed, operation=pinned_operation_for_tests()).purchase_invoice_evidence_id == third.invoice_id
+    )

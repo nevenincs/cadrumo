@@ -124,7 +124,9 @@ def _calculate(
         retencion="76.00",
         importe_integro="400.00",
     )
-    _store(objects).save(TransactionCatalogue.from_transactions((_first(), _second(), _groceries())))
+    _store(objects).save(
+        TransactionCatalogue.from_transactions((_first(), _second(), _groceries())), operation=operation
+    )
     register_refund_account(objects)
     return calculate_annual(objects)
 
@@ -144,11 +146,11 @@ def _drift_keys(revision: CalculationRevision) -> list[str]:
     ]
 
 
-def _replace(objects: SecureObjectRepository, row: Transaction) -> None:
+def _replace(objects: SecureObjectRepository, row: Transaction, *, operation: PinnedAuthorityOperation) -> None:
     store = _store(objects)
-    rows = {item.transaction_id: item for item in store.load().values()}
+    rows = {item.transaction_id: item for item in store.load(operation=operation).values()}
     rows[row.transaction_id] = row
-    store.save(TransactionCatalogue.from_transactions(tuple(rows.values())))
+    store.save(TransactionCatalogue.from_transactions(tuple(rows.values())), operation=operation)
 
 
 def _edit_amount(
@@ -171,13 +173,11 @@ def _change_a_linked_amount(objects: SecureObjectRepository, operation: PinnedAu
 
 
 def _unlink_a_row(objects: SecureObjectRepository, operation: PinnedAuthorityOperation) -> None:
-    del operation
-    _replace(objects, _revalidated(_second(), posicion_ref=None, concepto_capital_mobiliario=None))
+    _replace(objects, _revalidated(_second(), posicion_ref=None, concepto_capital_mobiliario=None), operation=operation)
 
 
 def _link_a_new_row(objects: SecureObjectRepository, operation: PinnedAuthorityOperation) -> None:
-    del operation
-    _replace(objects, _interest_row("deposit-interest-bonus", "10.00", on=date(YEAR, 9, 30)))
+    _replace(objects, _interest_row("deposit-interest-bonus", "10.00", on=date(YEAR, 9, 30)), operation=operation)
 
 
 @pytest.fixture

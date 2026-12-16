@@ -15,6 +15,7 @@ from cadrumo.domain.calculations.registry.authority import bundled_indexed_autho
 
 from ....core.aggregation import BindingSourceKind
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.schema import ModeloRevision
 from ....domain.calculations.registry.schema_input_kind import InputKind
 from ....domain.contribuyente.inventory.records import (
@@ -85,10 +86,12 @@ class _Books:
         return self._document
 
 
-def _resolve(revision: ModeloRevision, year: int) -> CalculationSourceResolution:
+def _resolve(
+    revision: ModeloRevision, year: int, *, operation: PinnedAuthorityOperation
+) -> CalculationSourceResolution:
     row = _purchase_row(year)
     transactions = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    transactions.save(TransactionCatalogue.from_transactions([row]))
+    transactions.save(TransactionCatalogue.from_transactions([row]), operation=operation)
     with bundled_indexed_authority().operation() as operation:
         return LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
             ports=InvoiceCatalogueReadPorts(
@@ -117,16 +120,20 @@ def _box_0183(revision: ModeloRevision, resolution: CalculationSourceResolution)
 
 
 @pytest.mark.parametrize("supported_m100_year", filing_years())
-def test_a_claimed_row_leaves_0183_where_the_edition_binds_the_book(supported_m100_year: int) -> None:
+def test_a_claimed_row_leaves_0183_where_the_edition_binds_the_book(
+    supported_m100_year: int, operation: PinnedAuthorityOperation
+) -> None:
     revision = m100_revision(supported_m100_year)
 
     assert revision_carries_inventory_purchases(revision)
-    assert _box_0183(revision, _resolve(revision, supported_m100_year)) == Decimal("0.00")
+    assert _box_0183(revision, _resolve(revision, supported_m100_year, operation=operation)) == Decimal("0.00")
 
 
 @pytest.mark.parametrize("supported_m100_year", filing_years())
-def test_a_claimed_row_stays_in_0183_where_the_edition_gives_the_book_no_casilla(supported_m100_year: int) -> None:
+def test_a_claimed_row_stays_in_0183_where_the_edition_gives_the_book_no_casilla(
+    supported_m100_year: int, operation: PinnedAuthorityOperation
+) -> None:
     revision = _without_inventory_bindings(m100_revision(supported_m100_year))
 
     assert not revision_carries_inventory_purchases(revision)
-    assert _box_0183(revision, _resolve(revision, supported_m100_year)) == Decimal("1000.00")
+    assert _box_0183(revision, _resolve(revision, supported_m100_year, operation=operation)) == Decimal("1000.00")

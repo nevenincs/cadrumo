@@ -148,12 +148,20 @@ def bucket(tmp_path: Path, authority_operation: PinnedAuthorityOperation) -> Ite
     """A real bucket with movements in two quarters and the next year, every period kept."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         q1 = create_manual_transaction(
-            _manual(date(_YEAR, 2, 10), "40.00", "first quarter"), ports=_ports(authority_operation)
+            _manual(date(_YEAR, 2, 10), "40.00", "first quarter"),
+            ports=_ports(authority_operation),
+            operation=authority_operation,
         )
         q4 = create_manual_transaction(
-            _manual(date(_YEAR, 11, 10), "100.00", "fourth quarter"), ports=_ports(authority_operation)
+            _manual(date(_YEAR, 11, 10), "100.00", "fourth quarter"),
+            ports=_ports(authority_operation),
+            operation=authority_operation,
         )
-        create_manual_transaction(_manual(date(_NEXT, 3, 1), "25.00", "next year"), ports=_ports(authority_operation))
+        create_manual_transaction(
+            _manual(date(_NEXT, 3, 1), "25.00", "next year"),
+            ports=_ports(authority_operation),
+            operation=authority_operation,
+        )
         _keep_every_period(authority_operation)
         yield _Bucket(profile=profile, q1_row=q1.ref.transaction_id, q4_row=q4.ref.transaction_id)
 
@@ -244,7 +252,9 @@ type _Write = Callable[[_Bucket, PinnedAuthorityOperation], None]
 
 def _create_in_q2(bucket: _Bucket, operation: PinnedAuthorityOperation) -> None:
     del bucket
-    create_manual_transaction(_manual(date(_YEAR, 5, 20), "60.00", "second quarter"), ports=_ports(operation))
+    create_manual_transaction(
+        _manual(date(_YEAR, 5, 20), "60.00", "second quarter"), ports=_ports(operation), operation=operation
+    )
 
 
 def _edit_q4(bucket: _Bucket, operation: PinnedAuthorityOperation) -> None:
@@ -286,14 +296,14 @@ def _move_q1_to_q4(bucket: _Bucket, operation: PinnedAuthorityOperation) -> None
 
 
 def _save_catalogue(bucket: _Bucket, operation: PinnedAuthorityOperation) -> None:
-    del bucket, operation
+    del bucket
     repository = TransactionCatalogueRepository(bucket_id=_BUCKET)
-    repository.save(repository.load())
+    repository.save(repository.load(operation=operation), operation=operation)
 
 
 def _adopt(bucket: _Bucket, operation: PinnedAuthorityOperation) -> None:
-    del bucket, operation
-    TransactionCatalogueRepository(bucket_id=_BUCKET).adopt_stored_layout()
+    del bucket
+    TransactionCatalogueRepository(bucket_id=_BUCKET).adopt_stored_layout(operation=operation)
 
 
 def _link_q1(bucket: _Bucket, operation: PinnedAuthorityOperation) -> None:
@@ -306,6 +316,7 @@ def _link_q1(bucket: _Bucket, operation: PinnedAuthorityOperation) -> None:
         actor=_ACTOR,
         ports=_ports(operation),
         occurred_at=datetime(_NEXT, 2, 6, 10, 0, tzinfo=UTC),
+        operation=operation,
     )
 
 
@@ -413,10 +424,18 @@ def test_the_refresh_keeps_every_year_the_ledger_holds_movements_in_though_none_
 ) -> None:
     """The refresh a sign-in starts keeps each tallied year's outcome, so Home's count needs no live check."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET):
-        create_manual_transaction(_manual(date(_YEAR, 2, 10), "40.00", "first"), ports=_ports(authority_operation))
-        create_manual_transaction(_manual(date(_NEXT, 3, 1), "25.00", "next year"), ports=_ports(authority_operation))
+        create_manual_transaction(
+            _manual(date(_YEAR, 2, 10), "40.00", "first"),
+            ports=_ports(authority_operation),
+            operation=authority_operation,
+        )
+        create_manual_transaction(
+            _manual(date(_NEXT, 3, 1), "25.00", "next year"),
+            ports=_ports(authority_operation),
+            operation=authority_operation,
+        )
         ports = _ports(authority_operation)
-        tallied = tallied_readiness_periods(ports)
+        tallied = tallied_readiness_periods(ports, operation=authority_operation)
         assert tallied is not None, "the store's tally must be complete"
         next_annual = Period.from_year_and_code(_NEXT, "0A")
         assert set(tallied) == {_ANNUAL, next_annual}

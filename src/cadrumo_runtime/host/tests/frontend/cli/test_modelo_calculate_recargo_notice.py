@@ -100,7 +100,9 @@ _OPERATIONS = frozenset(
 )
 
 
-def _seed_m130_income(bucket_id: str, *, filing_year: int, source_key: str) -> None:
+def _seed_m130_income(
+    bucket_id: str, *, filing_year: int, source_key: str, operation: PinnedAuthorityOperation
+) -> None:
     """Store one real actividad-economica income row for source-bound M130 casilla 01."""
     value_date = date(filing_year, 2, 15)
     # Transactions validate against registry facts, as they do under a CLI invocation's lease.
@@ -140,7 +142,9 @@ def _seed_m130_income(bucket_id: str, *, filing_year: int, source_key: str) -> N
                 "classified_by": "manual",
             },
         )
-    TransactionCatalogueRepository(bucket_id=bucket_id).save(TransactionCatalogue.from_transactions((income,)))
+    TransactionCatalogueRepository(bucket_id=bucket_id).save(
+        TransactionCatalogue.from_transactions((income,)), operation=operation
+    )
 
 
 @contextmanager
@@ -271,7 +275,9 @@ def test_calculate_overdue_period_surfaces_unassessed_preview_with_legal_context
     with _m130_session(
         tmp_path,
         authority_operation,
-        lambda bucket_id: _seed_m130_income(bucket_id, filing_year=filing_year, source_key="recargo-overdue"),
+        lambda bucket_id: _seed_m130_income(
+            bucket_id, filing_year=filing_year, source_key="recargo-overdue", operation=authority_operation
+        ),
         invoke_cli=run_cadrumo_cli,
     ) as session:
         work_unit_id = _create_m130_work_unit(session, filing_year=filing_year, period=period)
@@ -335,7 +341,9 @@ def test_calculate_in_time_period_carries_no_unassessed_preview_notice(
     with _m130_session(
         tmp_path,
         authority_operation,
-        lambda bucket_id: _seed_m130_income(bucket_id, filing_year=filing_year, source_key="recargo-in-time"),
+        lambda bucket_id: _seed_m130_income(
+            bucket_id, filing_year=filing_year, source_key="recargo-in-time", operation=authority_operation
+        ),
         invoke_cli=run_cadrumo_cli,
     ) as session:
         work_unit_id = _create_m130_work_unit(session, filing_year=filing_year, period=period)

@@ -184,15 +184,18 @@ def _anchor_sealed_under(contributor: Transaction, version: int) -> LedgerFiling
     )
 
 
-def _gate(draft: tuple[WorkUnit, CalculationRevision], live: Transaction) -> list[ModeloVerificationFinding]:
+def _gate(
+    draft: tuple[WorkUnit, CalculationRevision], live: Transaction, *, operation: PinnedAuthorityOperation
+) -> list[ModeloVerificationFinding]:
     work_unit, revision = draft
     repository = InMemoryTransactionCatalogueRepository(bucket_id=_BUCKET)
-    repository.save(TransactionCatalogue.from_transactions([live]))
+    repository.save(TransactionCatalogue.from_transactions([live]), operation=operation)
     return ledger_drift_findings(
         target=revision,
         work_unit=work_unit,
         transaction_repository=repository,
         current_membership=LedgerSourceMembership(observed_transaction_ids=(live.transaction_id,)),
+        operation=operation,
     )
 
 
@@ -206,17 +209,19 @@ _ADMISSION_EDITS = pytest.mark.parametrize(
 )
 
 
-def test_an_unedited_contributor_leaves_the_draft_current() -> None:
+def test_an_unedited_contributor_leaves_the_draft_current(operation: PinnedAuthorityOperation) -> None:
     purchase = _purchase()
-    assert _gate(_draft(purchase, _current_anchor(purchase)), purchase) == []
+    assert _gate(_draft(purchase, _current_anchor(purchase)), purchase, operation=operation) == []
 
 
 @_ADMISSION_EDITS
-def test_an_admission_fact_edit_after_calculation_blocks_a_v3_anchored_draft(update: dict[str, object]) -> None:
+def test_an_admission_fact_edit_after_calculation_blocks_a_v3_anchored_draft(
+    update: dict[str, object], operation: PinnedAuthorityOperation
+) -> None:
     before = _purchase()
     after = before.model_copy(update=update)
 
-    (finding,) = _gate(_draft(before, _current_anchor(before)), after)
+    (finding,) = _gate(_draft(before, _current_anchor(before)), after, operation=operation)
 
     assert finding.kind is ModeloVerificationFindingKind.STALE_CALCULATION
     assert finding.message_locale_key == _DRIFT_KEY
@@ -228,18 +233,22 @@ def test_an_admission_fact_edit_after_calculation_blocks_a_v3_anchored_draft(upd
 
 
 @_ADMISSION_EDITS
-def test_a_v2_anchored_draft_is_still_compared_under_v2(update: dict[str, object]) -> None:
+def test_a_v2_anchored_draft_is_still_compared_under_v2(
+    update: dict[str, object], operation: PinnedAuthorityOperation
+) -> None:
     """No rehash and no false drift: the V2 anchor cannot see the V3 facts, by design."""
     before = _purchase()
     after = before.model_copy(update=update)
-    assert _gate(_draft(before, _anchor_sealed_under_v2(before)), after) == []
+    assert _gate(_draft(before, _anchor_sealed_under_v2(before)), after, operation=operation) == []
 
 
 _STATED_ACCRUAL = date(_YEAR, 3, 30)
 
 
 @pytest.mark.parametrize("version", [2, 5, 6])
-def test_an_accrual_date_written_after_an_older_anchor_is_reported_by_the_gate_only(version: int) -> None:
+def test_an_accrual_date_written_after_an_older_anchor_is_reported_by_the_gate_only(
+    version: int, operation: PinnedAuthorityOperation
+) -> None:
     """The older field set stays quiet on its own; the gate names the row it could not see."""
     before = _purchase()
     after = before.model_copy(update={"accrual_date": _STATED_ACCRUAL})
@@ -247,24 +256,26 @@ def test_an_accrual_date_written_after_an_older_anchor_is_reported_by_the_gate_o
 
     assert evaluate_ledger_filing_staleness(anchor, TransactionCatalogue.from_transactions([after])).is_stale is False
 
-    (finding,) = _gate(_draft(before, anchor), after)
+    (finding,) = _gate(_draft(before, anchor), after, operation=operation)
     assert finding.kind is ModeloVerificationFindingKind.STALE_CALCULATION
     assert finding.message_locale_key == _DRIFT_KEY
     assert finding.severity is ModeloVerificationFindingSeverity.BLOCKING
     assert finding.message_facts["changed_count"] == 1
 
 
-def test_a_v6_anchored_row_without_an_accrual_date_stays_current() -> None:
+def test_a_v6_anchored_row_without_an_accrual_date_stays_current(operation: PinnedAuthorityOperation) -> None:
     before = _purchase()
-    assert _gate(_draft(before, _anchor_sealed_under(before, 6)), before) == []
+    assert _gate(_draft(before, _anchor_sealed_under(before, 6)), before, operation=operation) == []
 
 
-def test_an_accrual_date_stated_before_a_current_anchor_is_not_drift_and_a_change_is() -> None:
+def test_an_accrual_date_stated_before_a_current_anchor_is_not_drift_and_a_change_is(
+    operation: PinnedAuthorityOperation,
+) -> None:
     stated = _purchase().model_copy(update={"accrual_date": _STATED_ACCRUAL})
     draft = _draft(stated, _current_anchor(stated))
-    assert _gate(draft, stated) == []
+    assert _gate(draft, stated, operation=operation) == []
 
-    (finding,) = _gate(draft, stated.model_copy(update={"accrual_date": date(_YEAR, 4, 2)}))
+    (finding,) = _gate(draft, stated.model_copy(update={"accrual_date": date(_YEAR, 4, 2)}), operation=operation)
     assert finding.message_facts["changed_count"] == 1
 
 
@@ -273,7 +284,7 @@ def _undetermined_finding(
 ) -> ModeloVerificationFinding | None:
     work_unit, revision = draft
     repository = InMemoryTransactionCatalogueRepository(bucket_id=_BUCKET)
-    repository.save(TransactionCatalogue.from_transactions([live]))
+    repository.save(TransactionCatalogue.from_transactions([live]), operation=operation)
     return undetermined_mixed_use_contributor_finding(
         target=revision,
         work_unit=work_unit,
@@ -297,7 +308,7 @@ def test_a_stored_draft_that_counted_an_uncategorized_mixed_row_warns_and_stays_
 ) -> None:
     row = _uncategorized_mixed(_purchase())
     draft = _draft(row, _current_anchor(row))
-    assert _gate(draft, row) == []
+    assert _gate(draft, row, operation=operation) == []
     finding = _undetermined_finding(draft, row, operation)
     assert finding is not None
     assert finding.severity is ModeloVerificationFindingSeverity.WARNING

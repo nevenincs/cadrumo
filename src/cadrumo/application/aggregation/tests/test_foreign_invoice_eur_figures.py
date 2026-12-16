@@ -181,6 +181,7 @@ def _m100(
     invoice: Invoice | None = None,
     *,
     profile: ModeloWorkProfile | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> CalculationSourceResolution:
     transactions = TransactionCatalogue.from_transactions(rows)
     invoices: InvoiceCatalogue = build_invoice_catalogue(() if invoice is None else (invoice,))
@@ -188,7 +189,7 @@ def _m100(
         for row in rows:
             transactions = link_invoice(transactions, row.transaction_id, invoice.invoice_id)
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(transactions)
+    repository.save(transactions, operation=operation)
     with bundled_indexed_authority().operation() as operation:
         return LedgerRentaIncomeAggregationSourceResolver(
             activity_asset_history_repository=MemoryRepository(),
@@ -221,9 +222,9 @@ def test_inferred_retencion_on_a_converted_row_is_a_eur_figure() -> None:
     assert inference.derivation is LedgerWithholdingDerivation.INFERRED_FROM_DECLARED_CUOTA
 
 
-def test_the_rate_advisory_reads_eur_over_eur_and_the_credit_stays_out() -> None:
+def test_the_rate_advisory_reads_eur_over_eur_and_the_credit_stays_out(operation: PinnedAuthorityOperation) -> None:
     """75,00 on a 500,00 base is the 15 % professional rate; the native 150,00 read as 30 % and raised a false finding."""
-    resolution = _m100((_row("1060.00", eur="530.00", base="1000.00", iva="210.00"),))
+    resolution = _m100((_row("1060.00", eur="530.00", base="1000.00", iva="210.00"),), operation=operation)
     reasons = {diagnostic.reason for diagnostic in resolution.diagnostics}
 
     assert resolution.binding_values[_M100_CREDIT] == Decimal("0")
@@ -294,71 +295,73 @@ def test_a_late_retencion_with_no_eur_value_names_its_own_currency() -> None:
     assert "150.00 EUR" not in message
 
 
-def test_a_part_payment_in_the_invoice_currency_shares_out_its_eur_figures() -> None:
+def test_a_part_payment_in_the_invoice_currency_shares_out_its_eur_figures(operation: PinnedAuthorityOperation) -> None:
     """USD 530,00 of 1.060,00 is half: 250,00 of the 500,00 base and 37,50 of retención, out of the credit."""
     row = _row("530.00", eur="290.00")
 
-    resolution = _m100((row,), _invoice(row))
+    resolution = _m100((row,), _invoice(row), operation=operation)
 
     assert resolution.binding_values[_M100_INCOME] == Decimal("250.00")
     assert resolution.binding_values[_M100_CREDIT] == Decimal("0")
     assert "37.50 EUR" in _messages(resolution)
 
 
-def test_a_euro_part_payment_of_a_foreign_invoice_shares_by_eur_value() -> None:
+def test_a_euro_part_payment_of_a_foreign_invoice_shares_by_eur_value(operation: PinnedAuthorityOperation) -> None:
     """EUR 265,00 of the 530,00 EUR left to be paid is also half."""
     row = _row("265.00", currency="EUR")
 
-    assert _m100((row,), _invoice(row)).binding_values[_M100_INCOME] == Decimal("250.00")
+    assert _m100((row,), _invoice(row), operation=operation).binding_values[_M100_INCOME] == Decimal("250.00")
 
 
-def test_two_foreign_part_payments_declare_the_whole_eur_base() -> None:
+def test_two_foreign_part_payments_declare_the_whole_eur_base(operation: PinnedAuthorityOperation) -> None:
     first = _row("530.00", eur="290.00", provider_id="cobro-1")
     second = _row("530.00", eur="280.00", provider_id="cobro-2")
 
-    resolution = _m100((first, second), _invoice(first, second))
+    resolution = _m100((first, second), _invoice(first, second), operation=operation)
 
     assert resolution.binding_values[_M100_INCOME] == Decimal("500.00")
 
 
-def test_a_part_payment_of_an_unrated_invoice_declares_only_the_cash_with_a_finding() -> None:
+def test_a_part_payment_of_an_unrated_invoice_declares_only_the_cash_with_a_finding(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """No rate means no EUR figure to share out, so the movement's own 290,00 EUR stands."""
     row = _row("530.00", eur="290.00")
 
-    resolution = _m100((row,), _invoice(row, fx_rate=None))
+    resolution = _m100((row,), _invoice(row, fx_rate=None), operation=operation)
 
     assert resolution.binding_values[_M100_INCOME] == Decimal("290.00")
     assert "unusable_sales_invoice_evidence" in {diagnostic.reason for diagnostic in resolution.diagnostics}
 
 
-def test_under_accrual_a_part_paid_foreign_invoice_counts_wholly_in_eur() -> None:
+def test_under_accrual_a_part_paid_foreign_invoice_counts_wholly_in_eur(operation: PinnedAuthorityOperation) -> None:
     """The 250,00 share and the 250,00 left unpaid are the invoice's whole 500,00 EUR base."""
     row = _row("530.00", eur="290.00")
 
-    resolution = _m100((row,), _invoice(row), profile=_accrual_profile())
+    resolution = _m100((row,), _invoice(row), profile=_accrual_profile(), operation=operation)
 
     assert resolution.binding_values[_M100_INCOME] == Decimal("500.00")
 
 
-def test_under_accrual_an_unpaid_foreign_invoice_counts_in_eur() -> None:
-    resolution = _m100((), _invoice(), profile=_accrual_profile())
+def test_under_accrual_an_unpaid_foreign_invoice_counts_in_eur(operation: PinnedAuthorityOperation) -> None:
+    resolution = _m100((), _invoice(), profile=_accrual_profile(), operation=operation)
 
     assert resolution.binding_values[_M100_INCOME] == Decimal("500.00")
 
 
-def test_under_accrual_an_unrated_unpaid_invoice_stays_unresolved() -> None:
+def test_under_accrual_an_unrated_unpaid_invoice_stays_unresolved(operation: PinnedAuthorityOperation) -> None:
     """Silence would read as an income box complete at zero; the box is held until the rate is stamped."""
-    resolution = _m100((), _invoice(fx_rate=None), profile=_accrual_profile())
+    resolution = _m100((), _invoice(fx_rate=None), profile=_accrual_profile(), operation=operation)
 
     assert resolution.binding_values[_M100_INCOME] == Decimal("0")
     assert "unresolved_binding" in {diagnostic.reason for diagnostic in resolution.diagnostics}
     assert "eur_value_unknown" in _messages(resolution)
 
 
-def test_under_accrual_an_unrated_invoice_its_receipt_settles_is_not_held() -> None:
+def test_under_accrual_an_unrated_invoice_its_receipt_settles_is_not_held(operation: PinnedAuthorityOperation) -> None:
     row = _row("1060.00", eur="636.00")
 
-    resolution = _m100((row,), _invoice(row, fx_rate=None), profile=_accrual_profile())
+    resolution = _m100((row,), _invoice(row, fx_rate=None), profile=_accrual_profile(), operation=operation)
 
     assert resolution.binding_values[_M100_INCOME] == Decimal("636.00")
     assert "eur_value_unknown" not in _messages(resolution)
@@ -488,7 +491,7 @@ def test_rows_with_no_eur_value_leave_the_coverage_unknown() -> None:
     assert "not known" in gap
 
 
-def test_the_durable_expense_question_quotes_the_row_in_eur() -> None:
+def test_the_durable_expense_question_quotes_the_row_in_eur(operation: PinnedAuthorityOperation) -> None:
     """The note prints this figure as money, so USD 200,00 worth 100,00 EUR reads 100,00."""
     row = _row(
         "200.00",
@@ -498,7 +501,7 @@ def test_the_durable_expense_question_quotes_the_row_in_eur() -> None:
         category_id="material_oficina",
     )
     ledger = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    ledger.save(TransactionCatalogue.from_transactions((row,)))
+    ledger.save(TransactionCatalogue.from_transactions((row,)), operation=operation)
 
     findings = possibly_durable_expense_findings(
         (row.transaction_id,),

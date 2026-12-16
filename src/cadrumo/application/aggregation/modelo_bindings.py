@@ -351,7 +351,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
                     income_family_diagnostics = income_family_not_computed_diagnostics(
                         context,
                         self._ports.transaction_reader.partition_by_date_range(
-                            aggregation_period.start_date, aggregation_period.end_date
+                            aggregation_period.start_date, aggregation_period.end_date, operation=context.operation
                         ).in_window.values(),
                         authority=operation,
                         resolver_id=self.resolver_id,
@@ -529,7 +529,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
             return {}
         restated = instalment_basis_observations(
             aggregation.observations,
-            self._ports.transaction_reader.load(),
+            self._ports.transaction_reader.load(operation=context.operation),
             cut_off=context.period.end_date,
         )
         values = resolve_ledger_renta_income_aggregation_binding_values(context.revision, restated)
@@ -700,7 +700,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
             + _rental_tag_missing_diagnostics(context, aggregation, resolver_id=self.resolver_id)
             + rectificativa_netting_diagnostics(aggregation.rectificativa_corrections, resolver_id=self.resolver_id)
             + rectification_diagnostics(
-                self._ports.transaction_reader.load(),
+                self._ports.transaction_reader.load(operation=context.operation),
                 self._ports.invoice_reader.load(),
                 bucket_id=context.bucket_id,
                 year=context.filing_year,
@@ -805,7 +805,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
         """While the year's criterion is undeclared, name the issued invoices it would place differently."""
         if criteria.declared(context.filing_year) is not None:
             return ()
-        transactions = self._ports.transaction_reader.load()
+        transactions = self._ports.transaction_reader.load(operation=context.operation)
 
         def receipts(invoice: Invoice) -> tuple[Transaction, ...]:
             return tuple(
@@ -827,7 +827,9 @@ class LedgerRentaIncomeAggregationSourceResolver:
         with source_context_operation(context) as operation:
             codes = agrarian_instalment_activity_codes(effective_date=context.period.end_date, authority=operation)
         return frozenset(
-            row.transaction_id for row in self._ports.transaction_reader.load().values() if row.tipo_actividad in codes
+            row.transaction_id
+            for row in self._ports.transaction_reader.load(operation=context.operation).values()
+            if row.tipo_actividad in codes
         )
 
     def _advisory_diagnostics(

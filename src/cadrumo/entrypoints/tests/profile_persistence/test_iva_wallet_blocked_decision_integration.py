@@ -8,6 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.calculation_observations import (
     CalculationObservationRepository,
@@ -153,6 +154,7 @@ def _assert_blocked_wallet_decision_refuses_real_modelo_303_calculation(
     snapshot: RegistrySnapshot,
     decision: IvaCompensationReconciliationDecision,
     expected_divergence: str,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     with bundled_indexed_authority().operation() as operation:
         work_unit, work_repo, calc_repo, _event_repo = work_unit_repositories_with_modelo_303_work_unit(
@@ -171,7 +173,7 @@ def _assert_blocked_wallet_decision_refuses_real_modelo_303_calculation(
     # refusal the operator actually receives.
     expected_reason_key = _BLOCKED_REASON_KEY_BY_DIVERGENCE[expected_divergence]
     with pytest.raises(ModeloIvaWalletReconciliationBlocked) as blocked:
-        seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA)
+        seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA, operation=operation)
         _calculate_modelo_revision(
             work_unit.work_unit_id,
             actor="operator",
@@ -269,7 +271,7 @@ def test_unpersisted_wallet_decision_cannot_feed_modelo_303_engine(
             )
 
         with pytest.raises(ModeloIvaWalletReconciliationBlocked) as exc_info:
-            seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA)
+            seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA, operation=operation)
             _calculate_modelo_revision(
                 work_unit.work_unit_id,
                 actor="operator",
@@ -331,6 +333,7 @@ def test_blocked_wallet_divergence_refuses_real_modelo_303_calculation_before_pe
             snapshot=snapshot,
             decision=decision,
             expected_divergence=expected_divergence,
+            operation=pinned_operation_for_tests(),
         )
 
 
@@ -376,7 +379,7 @@ def test_persisted_blocked_wallet_decision_is_replayed_by_modelo_303_calculation
             ModeloIvaWalletReconciliationBlocked,
             match="application\\.iva_wallet\\.decision_reason\\.wallet_local_recurrence_divergence",
         ):
-            seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA)
+            seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA, operation=operation)
             _calculate_modelo_revision(
                 work_unit.work_unit_id,
                 actor="operator",

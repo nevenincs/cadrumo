@@ -247,7 +247,7 @@ class LedgerSplitCheckExecutor:
 
         def answer() -> LedgerSplitCheckResult:
             repository = transaction_catalogue_repository(bucket_id=bucket_id)
-            catalogue = repository.load_by_ids((payload.transaction_id,))
+            catalogue = repository.load_by_ids((payload.transaction_id,), operation=context.authority_operation)
             parent = catalogue.transactions.get(payload.transaction_id)
             return check_split(payload.profile_id, parent, payload.parts)
 

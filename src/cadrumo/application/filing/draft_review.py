@@ -223,7 +223,7 @@ def compute_current_approval_basis(
     Returns:
         A freshly computed :class:`ModeloApprovalBasis`.
     """
-    catalogue = ports.transaction_repository.load()
+    catalogue = ports.transaction_repository.load(operation=operation)
     invoices = ports.invoice_repository.load()
     prior_observations_fingerprint = (
         prior_filing_observations_fingerprint

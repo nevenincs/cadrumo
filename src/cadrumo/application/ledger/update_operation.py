@@ -126,7 +126,9 @@ def _prepare_update(
 ) -> tuple[LedgerActionPorts, TransactionCatalogue, str, ManualLedgerTransactionPatch]:
     ports = ports_factory(bucket_id=bucket_id, operation=operation)
     require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
-    transaction_id, catalogue = open_stored_transaction(payload.transaction_id, ports.transaction_repository)
+    transaction_id, catalogue = open_stored_transaction(
+        payload.transaction_id, ports.transaction_repository, operation=operation
+    )
     patch_values = manual_patch_values(payload, operation=operation)
     patch = ManualLedgerTransactionPatch.model_validate(patch_values)
     return ports, catalogue, transaction_id, patch

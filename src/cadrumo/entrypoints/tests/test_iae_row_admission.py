@@ -29,7 +29,6 @@ from ...application.user_profile.section_rows import (
 )
 from ...core.config import override_settings
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.contribuyente.iae_local_facts import (
     IAE_ELEMENTO_TRIBUTARIO_SECTION,
     IAE_LOCAL_SECTION,
@@ -46,7 +45,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
 _ACTIVITIES = "activities"
 
 
-def _ledger_without_links(*, profile_id: str) -> RentalLedgerReferences:
+def _ledger_without_links(*, profile_id: str, operation: PinnedAuthorityOperation) -> RentalLedgerReferences:
     return RentalLedgerReferences(leases={}, properties={})
 
 
@@ -85,7 +84,7 @@ class _World:
             authority=self.operation,
         ).changed
 
-    def remove(self, section: str, row: int | str, *, authority: GovernedFactSource) -> None:
+    def remove(self, section: str, row: int | str, *, authority: PinnedAuthorityOperation) -> None:
         decode = self.operation.profile_decode_context()
         remove_profile_repeatable_section_row(
             profile_id=self.profile_id,

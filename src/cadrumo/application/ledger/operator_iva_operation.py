@@ -97,7 +97,7 @@ class LedgerOperatorIvaExecutor:
                 def prepare() -> tuple[str, Transaction, IvaCategory]:
                     with validating_governed_facts(context.authority_operation):
                         transaction_id, catalogue = open_stored_transaction(
-                            payload.transaction_id, ports.transaction_repository
+                            payload.transaction_id, ports.transaction_repository, operation=context.authority_operation
                         )
                         baseline = catalogue.transactions[transaction_id]
                         category = require_iva_category(

@@ -14,12 +14,13 @@ from pathlib import Path
 from typing import override
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.ledger.action_ports import LedgerActionPorts
 from .....application.ledger.manual_update import update_manual_transaction, update_manual_transaction_fields
 from .....application.ledger.models import ManualLedgerTransactionCommand, ManualLedgerTransactionPatch
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
-from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
 from .....domain.transactions.models import TransactionCatalogue
@@ -47,9 +48,9 @@ class _CountingTransactionRepository(TransactionCatalogueRepository):
     loads = 0
 
     @override
-    def load(self, *, authority: GovernedFactSource | None = None) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         self.loads += 1
-        return super().load(authority=authority)
+        return super().load(operation=operation)
 
 
 type _Counted = tuple[_CountingTransactionRepository, str, LedgerActionPorts]
@@ -73,7 +74,9 @@ def _seed_command() -> ManualLedgerTransactionCommand:
     )
 
 
-def _seed(profile: TestRuntimeProfile, repository: TransactionCatalogueRepository) -> str:
+def _seed(
+    profile: TestRuntimeProfile, repository: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation
+) -> str:
     with ledger_ports_for_test(
         bucket_id=_BUCKET,
         objects=profile.repository,
@@ -86,6 +89,7 @@ def _seed(profile: TestRuntimeProfile, repository: TransactionCatalogueRepositor
             _seed_command(),
             ports=ports,
             occurred_at=datetime(_anchor_year(), 2, 11, 8, 0, tzinfo=UTC),
+            operation=operation,
         )
     return created.ref.transaction_id
 
@@ -93,7 +97,7 @@ def _seed(profile: TestRuntimeProfile, repository: TransactionCatalogueRepositor
 @pytest.fixture
 def counted(profile: TestRuntimeProfile) -> Iterator[_Counted]:
     repository = _CountingTransactionRepository(bucket_id=_BUCKET, objects=profile.repository)
-    transaction_id = _seed(profile, repository)
+    transaction_id = _seed(profile, repository, operation=pinned_operation_for_tests())
     with ledger_ports_for_test(
         bucket_id=_BUCKET,
         objects=profile.repository,

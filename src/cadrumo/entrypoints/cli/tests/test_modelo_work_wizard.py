@@ -273,7 +273,7 @@ def _assert_encrypted_calculation_matches_cli(
     assert all(Decimal(str(public_values[key])) == persisted_values[key] for key in public_values)
 
     if expect_ledger_sources:
-        transactions = TransactionCatalogueRepository(bucket_id=bucket_id).load().transactions
+        transactions = TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=operation).transactions
         assert len(revision.source_transaction_ids) == 2
         assert set(revision.source_transaction_ids) <= set(transactions)
 

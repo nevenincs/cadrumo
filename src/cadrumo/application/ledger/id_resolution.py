@@ -39,6 +39,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from ...core.hashing import HEX_ALPHABET
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.errors import TransactionIdPrefixError
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
@@ -93,7 +94,9 @@ def resolve_transaction_id(prefix: str, transaction_ids: Iterable[str]) -> str:
     return _resolve_normalised_transaction_id(prefix, normalized, transaction_ids)
 
 
-def resolve_stored_transaction_id(prefix: str, repository: TransactionCatalogueRepositoryProtocol) -> str:
+def resolve_stored_transaction_id(
+    prefix: str, repository: TransactionCatalogueRepositoryProtocol, *, operation: PinnedAuthorityOperation
+) -> str:
     """Resolve ``prefix`` to the one stored transaction id it names, as :func:`resolve_transaction_id` does.
 
     A repository that keeps an id index answers from it, reading no
@@ -106,13 +109,13 @@ def resolve_stored_transaction_id(prefix: str, repository: TransactionCatalogueR
     normalized = normalise_transaction_id_prefix(prefix)
     if isinstance(repository, TransactionRowWriterProtocol):
         return _resolve_normalised_transaction_id(
-            prefix, normalized, repository.transaction_ids_with_prefix(normalized)
+            prefix, normalized, repository.transaction_ids_with_prefix(normalized, operation=operation)
         )
-    return _resolve_normalised_transaction_id(prefix, normalized, repository.load().transactions)
+    return _resolve_normalised_transaction_id(prefix, normalized, repository.load(operation=operation).transactions)
 
 
 def open_stored_transaction(
-    prefix: str, repository: TransactionCatalogueRepositoryProtocol
+    prefix: str, repository: TransactionCatalogueRepositoryProtocol, *, operation: PinnedAuthorityOperation
 ) -> tuple[str, TransactionCatalogue]:
     """Resolve ``prefix`` as :func:`resolve_stored_transaction_id` does and read the one row it names.
 
@@ -122,8 +125,8 @@ def open_stored_transaction(
     Raises:
         TransactionIdPrefixError: As :func:`resolve_transaction_id`.
     """
-    transaction_id = resolve_stored_transaction_id(prefix, repository)
-    return transaction_id, repository.load_by_ids((transaction_id,))
+    transaction_id = resolve_stored_transaction_id(prefix, repository, operation=operation)
+    return transaction_id, repository.load_by_ids((transaction_id,), operation=operation)
 
 
 def normalise_transaction_id_prefix(prefix: str) -> str:
@@ -257,8 +260,7 @@ def resolve_lineage_transaction_id(prefix: str, catalogue: TransactionCatalogue)
 
 
 def resolve_lineage_transaction(
-    prefix: str,
-    repository: TransactionCatalogueRepositoryProtocol,
+    prefix: str, repository: TransactionCatalogueRepositoryProtocol, *, operation: PinnedAuthorityOperation
 ) -> tuple[str, TransactionCatalogue]:
     """Resolve ``prefix`` as :func:`resolve_lineage_transaction_id` does, reading as little as it can.
 
@@ -273,6 +275,7 @@ def resolve_lineage_transaction(
     Args:
         prefix: A user-supplied prefix or full id. Lowercase hex.
         repository: The active bucket's transaction catalogue port.
+        operation: The pinned authority operation the caller holds.
 
     Returns:
         The resolved live id and a catalogue holding that row: the row alone
@@ -284,28 +287,28 @@ def resolve_lineage_transaction(
     """
     normalized = normalise_transaction_id_prefix(prefix)
     if len(normalized) == _FULL_ID_LENGTH:
-        addressed = repository.load_by_ids((normalized,))
+        addressed = repository.load_by_ids((normalized,), operation=operation)
         if normalized in addressed:
             return normalized, addressed
     if isinstance(repository, TransactionRowWriterProtocol):
-        resolved = _resolve_stored_lineage_transaction_id(prefix, normalized, repository)
-        return resolved, repository.load_by_ids((resolved,))
-    catalogue = repository.load()
+        resolved = _resolve_stored_lineage_transaction_id(prefix, normalized, repository, operation=operation)
+        return resolved, repository.load_by_ids((resolved,), operation=operation)
+    catalogue = repository.load(operation=operation)
     return resolve_lineage_transaction_id(prefix, catalogue), catalogue
 
 
 def _resolve_stored_lineage_transaction_id(
-    prefix: str, normalized: str, repository: TransactionRowWriterProtocol
+    prefix: str, normalized: str, repository: TransactionRowWriterProtocol, *, operation: PinnedAuthorityOperation
 ) -> str:
     """Resolve as :func:`resolve_lineage_transaction_id` does, from the repository's id and lineage indexes."""
     try:
         return _resolve_normalised_transaction_id(
-            prefix, normalized, repository.transaction_ids_with_prefix(normalized)
+            prefix, normalized, repository.transaction_ids_with_prefix(normalized, operation=operation)
         )
     except TransactionIdPrefixError as live_error:
         if live_error.translated_message != "application.ledger.errors.transaction_id_prefix_no_match":
             raise
-        heirs = repository.transaction_ids_superseding_prefix(normalized)
+        heirs = repository.transaction_ids_superseding_prefix(normalized, operation=operation)
         if not heirs:
             raise
         heir, *others = heirs

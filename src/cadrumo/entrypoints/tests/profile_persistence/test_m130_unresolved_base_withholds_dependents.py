@@ -64,6 +64,8 @@ from cadrumo.entrypoints.tests.profile_persistence.test_verify_accrued_invoice_d
     _record_prior_year_renta,
 )
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint, pytest.mark.usefixtures("authority_operation")]
 
 _SUPPLIER = "B00015024"
@@ -173,6 +175,7 @@ def _calculate(
     expense_row: bool,
     row_states_base: bool = True,
     authority: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> _Quarter:
     facts = _facts(criterion or "devengo", "directa_simplificada")
     if criterion is None:
@@ -205,7 +208,7 @@ def _calculate(
                 update={"linked_transaction_ids": (row.transaction_id,), "payment_status": PaymentStatus.PAID}
             )
             TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects).save(
-                TransactionCatalogue.from_transactions((row,))
+                TransactionCatalogue.from_transactions((row,)), operation=operation
             )
         InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).save(
             build_invoice_catalogue((_issued(authority=authority), received))
@@ -236,10 +239,15 @@ def _calculate(
 
 
 @pytest.fixture(params=[True, False], ids=["movement-states-base", "base-from-linked-invoice"])
-def placed(request: pytest.FixtureRequest, tmp_path: Path, operation: GovernedFactSource) -> Iterator[_Quarter]:
+def placed(request: pytest.FixtureRequest, tmp_path: Path, operation: PinnedAuthorityOperation) -> Iterator[_Quarter]:
     """The received invoice's payment either states its base, or only links the invoice that states it."""
     yield _calculate(
-        tmp_path, criterion="devengo", expense_row=True, row_states_base=request.param, authority=operation
+        tmp_path,
+        criterion="devengo",
+        expense_row=True,
+        row_states_base=request.param,
+        authority=operation,
+        operation=operation,
     )
 
 
@@ -255,9 +263,9 @@ def test_a_quarter_with_every_row_placed_carries_the_simplified_provision(placed
 
 
 def test_an_unplaced_expense_leaves_every_box_worked_from_it_unworked(
-    tmp_path: Path, operation: GovernedFactSource
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
-    quarter = _calculate(tmp_path, criterion="devengo", expense_row=False, authority=operation)
+    quarter = _calculate(tmp_path, criterion="devengo", expense_row=False, authority=operation, operation=operation)
 
     assert quarter.flagged_bindings() == {_EXPENSE_BINDING: "gastos-deducibles-previos"}
     assert quarter.box("01") == Decimal("2000.00")
@@ -270,9 +278,9 @@ def test_an_unplaced_expense_leaves_every_box_worked_from_it_unworked(
 
 
 def test_an_undeclared_criterion_withholds_income_but_not_the_agrarian_boxes(
-    tmp_path: Path, operation: GovernedFactSource
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
-    quarter = _calculate(tmp_path, criterion=None, expense_row=True, authority=operation)
+    quarter = _calculate(tmp_path, criterion=None, expense_row=True, authority=operation, operation=operation)
 
     flagged = quarter.flagged_bindings()
     assert flagged[_INCOME_BINDING] == "01"

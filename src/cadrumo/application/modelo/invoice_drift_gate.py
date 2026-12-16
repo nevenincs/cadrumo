@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.modelos.calculation_revision import CalculationRevisionState
 from ...domain.modelos.invoice_fingerprint import InvoiceFingerprintVerdict
 from ...domain.modelos.verification_report import (
@@ -76,7 +76,7 @@ def invoice_drift_findings(
     blocking_finding_observer: _InvoiceDriftObserver | None = None,
     narrower_scope_observer: Callable[[ModeloVerificationFinding], None] | None = None,
     filings: ImputationFilingHistory | None = None,
-    authority: GovernedFactSource,
+    authority: PinnedAuthorityOperation,
 ) -> list[ModeloVerificationFinding]:
     """Compare a draft's stored invoice fingerprint with the catalogue.
 

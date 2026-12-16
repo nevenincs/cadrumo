@@ -296,7 +296,7 @@ def run_projection(
                 ledger = ports.transaction_repository
                 if not isinstance(ledger, TransactionCatalogueRepository):
                     raise AssertionError("the calculation ports do not hold the profile's ledger repository")
-                ledger.save(TransactionCatalogue.from_transactions(ledger_rows))
+                ledger.save(TransactionCatalogue.from_transactions(ledger_rows), operation=projection_operation)
             return project_modelo_100_from_m130(
                 year=year,
                 ccaa=ccaa,

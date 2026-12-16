@@ -110,12 +110,11 @@ def prepare_review_read_conformance_case(
     output_language: OutputLanguage = OutputLanguage.EN,
 ) -> ReviewReadConformanceCase:
     """Persist one real encrypted pending transaction and assemble each read result."""
-    del operation  # This fixture writes a transaction; operation pinning is exercised by the worker reader.
     bucket_id = str(profile_id)
     repository = TransactionCatalogueRepository(bucket_id=bucket_id)
     source = _transaction()
-    repository.save(TransactionCatalogue.from_transactions((source,)))
-    persisted = repository.load().get(source.transaction_id)
+    repository.save(TransactionCatalogue.from_transactions((source,)), operation=operation)
+    persisted = repository.load(operation=operation).get(source.transaction_id)
     if persisted is None:
         raise AssertionError("encrypted transaction fixture did not survive canonical repository readback")
 

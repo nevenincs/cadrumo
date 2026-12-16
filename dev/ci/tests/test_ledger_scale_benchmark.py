@@ -82,6 +82,7 @@ from pathlib import Path
 from typing import override
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
@@ -266,7 +267,7 @@ def _synthetic_transaction(idx: int, *, booked: date) -> Transaction:
     return classified_business_transaction(_raw(idx, booked=booked), direction=direction)
 
 
-def _seed_scale_ledger(objects: SecureObjectRepository) -> None:
+def _seed_scale_ledger(objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation) -> None:
     """Persist ``_TOTAL_TRANSACTIONS`` synthetic rows across ``_FILING_YEARS`` years.
 
     The seed is setup cost, not a timed operation. This mirrors a real
@@ -281,7 +282,7 @@ def _seed_scale_ledger(objects: SecureObjectRepository) -> None:
         for booked in dates_across_year(year, _TRANSACTIONS_PER_YEAR):
             transactions.append(_synthetic_transaction(idx, booked=booked))
             idx += 1
-    tx_repo.save(TransactionCatalogue.from_transactions(transactions))
+    tx_repo.save(TransactionCatalogue.from_transactions(transactions), operation=operation)
 
 
 def _seed_prior_year_m130_minoracion(objects: SecureObjectRepository) -> None:
@@ -386,7 +387,7 @@ def scale_bucket(authority_operation: PinnedAuthorityOperation) -> Iterator[Secu
         tempfile.TemporaryDirectory(prefix="cadrumo-scale-bench-") as tmp_dir,
         isolated_runtime_profile(tmp_path=Path(tmp_dir), bucket_id=_BUCKET_ID) as profile,
     ):
-        _seed_scale_ledger(profile.repository)
+        _seed_scale_ledger(profile.repository, operation=authority_operation)
         _seed_prior_year_m130_minoracion(profile.repository)
         _seed_taxpayer_profile()
         yield profile.repository
@@ -394,7 +395,9 @@ def scale_bucket(authority_operation: PinnedAuthorityOperation) -> Iterator[Secu
 
 def test_scale_fixture_seeds_the_documented_volume(scale_bucket: SecureObjectRepository) -> None:
     """Sanity check: the seeded ledger really holds 30k rows across 10 years."""
-    catalogue = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=scale_bucket).load()
+    catalogue = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=scale_bucket).load(
+        operation=pinned_operation_for_tests()
+    )
     assert len(catalogue) == _TOTAL_TRANSACTIONS, (
         f"expected {_TOTAL_TRANSACTIONS} seeded transactions, found {len(catalogue)}"
     )
@@ -416,7 +419,7 @@ def test_ledger_read_reports_full_catalogue_latency(scale_bucket: SecureObjectRe
     samples: list[float] = []
     for _ in range(_DIAGNOSTIC_SAMPLE_COUNT):
         started = time.perf_counter()
-        catalogue = repo.load()
+        catalogue = repo.load(operation=pinned_operation_for_tests())
         samples.append(time.perf_counter() - started)
         assert len(catalogue) == _TOTAL_TRANSACTIONS
 
@@ -493,7 +496,7 @@ def test_single_transaction_save_reports_write_path_latency(
     encrypted SQLite bucket.
     """
     repo = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=scale_bucket)
-    original_catalogue = repo.load()
+    original_catalogue = repo.load(operation=authority_operation)
     target_id = min(original_catalogue.transactions)
     target = original_catalogue.transactions[target_id]
     target_filing_date = target.raw.value_date or target.raw.booked_date
@@ -536,14 +539,16 @@ def test_single_transaction_save_reports_write_path_latency(
             updated_catalogue = TransactionCatalogue.model_validate({"transactions": updated_transactions})
 
             started = time.perf_counter()
-            repo.save(updated_catalogue)
+            repo.save(updated_catalogue, operation=authority_operation)
             save_samples.append(time.perf_counter() - started)
             current_catalogue = updated_catalogue
 
-        loaded_target_window = repo.load_for_date_range(target_filing_date, target_filing_date)
+        loaded_target_window = repo.load_for_date_range(
+            target_filing_date, target_filing_date, operation=authority_operation
+        )
         assert loaded_target_window.transactions[target_id].group_label == f"write-bench-{_DIAGNOSTIC_SAMPLE_COUNT - 1}"
     finally:
-        repo.save(original_catalogue)
+        repo.save(original_catalogue, operation=authority_operation)
 
     namespace_p95 = p95(namespace_hash_samples)
     governed_row_encode_p95 = p95(governed_row_encode_samples)
@@ -639,7 +644,9 @@ def quarterly_iva_samples(
             if sample_index < _DIAGNOSTIC_SAMPLE_COUNT:
                 wall_started = time.perf_counter()
                 cpu_started = time.process_time()
-                full_scan_result = aggregate_iva_ledger_observations(tx_repo.load(), period=period)
+                full_scan_result = aggregate_iva_ledger_observations(
+                    tx_repo.load(operation=authority_operation), period=period
+                )
                 full_scan_cpu.append(time.process_time() - cpu_started)
                 full_scan_wall.append(time.perf_counter() - wall_started)
                 assert isinstance(full_scan_result.observations, tuple)
@@ -874,7 +881,7 @@ def test_modelo_130_calculate_p95_cpu_within_budget_and_full_scan_control(
     # draft anchor: decrypting/validating all 30k rows must still break the
     # accepted CPU ceiling, or this gate no longer detects that regression.
     full_scan_cpu_started = time.process_time()
-    full_scan_catalogue = tx_repo.load()
+    full_scan_catalogue = tx_repo.load(operation=authority_operation)
     full_scan_cpu = time.process_time() - full_scan_cpu_started
     assert len(full_scan_catalogue.transactions) == _TOTAL_TRANSACTIONS
     print(

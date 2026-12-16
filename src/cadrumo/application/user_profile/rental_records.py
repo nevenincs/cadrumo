@@ -92,7 +92,7 @@ class RentalLedgerReferences:
 class RentalLedgerReferenceReader(Protocol):
     """Read the rental references of one profile's ledger without writing it."""
 
-    def __call__(self, *, profile_id: str) -> RentalLedgerReferences:
+    def __call__(self, *, profile_id: str, operation: PinnedAuthorityOperation) -> RentalLedgerReferences:
         """Return every lease and property reference a ledger row of ``profile_id`` carries."""
         ...
 
@@ -316,7 +316,9 @@ def _admit_arrendamiento(
     return arrendamiento_row_values(record)
 
 
-def unreadable_rental_ledger_references(*, profile_id: str) -> RentalLedgerReferences:
+def unreadable_rental_ledger_references(
+    *, profile_id: str, operation: PinnedAuthorityOperation
+) -> RentalLedgerReferences:
     """Refuse a rental row removal in a composition that gave the profile no read of the ledger."""
     raise UserProfileValidationError(
         translated_message=_LEDGER_UNREADABLE_LOCALE_KEY, context={"profile_id": profile_id}

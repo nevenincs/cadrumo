@@ -78,18 +78,27 @@ class Repository(InMemoryTransactionRepository):
         self.commits = 0
         self.attempts = 0
 
-    def load_revisioned(self) -> tuple[TransactionCatalogue, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[TransactionCatalogue, str]:
         assert not self.fence.active
         return self._catalogue, self.revision
 
     @override
     def save_with_secure_object_writes(
-        self, catalogue: TransactionCatalogue, extra_writes: tuple[SecureObjectWrite, ...]
+        self,
+        catalogue: TransactionCatalogue,
+        extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         raise AssertionError("export/link must never enter an unguarded writer")
 
     def save_if_revision_with_secure_object_writes(
-        self, catalogue: TransactionCatalogue, *, expected_revision_id: str, extra_writes: tuple[SecureObjectWrite, ...]
+        self,
+        catalogue: TransactionCatalogue,
+        *,
+        expected_revision_id: str,
+        extra_writes: tuple[SecureObjectWrite, ...],
+        operation: PinnedAuthorityOperation,
     ) -> None:
         assert self.fence.active and extra_writes
         self.attempts += 1

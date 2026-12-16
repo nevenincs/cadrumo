@@ -269,7 +269,7 @@ def _resolve(year: int) -> CalculationSourceResolution:
         profile_decode_context=operation.profile_decode_context(),
     )
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(_rows(year))
+    repository.save(_rows(year), operation=operation)
     with bundled_indexed_authority().operation() as operation:
         return RentaInmuebleSourceResolver(
             transaction_repository=repository,
@@ -343,7 +343,7 @@ def test_the_hand_derivation_holds_for_a_year_of_365_days() -> None:
 
 
 @pytest.mark.parametrize("year", filing_year_envelope().years)
-def test_three_let_properties_reach_their_hand_derived_boxes(year: int) -> None:
+def test_three_let_properties_reach_their_hand_derived_boxes(year: int, operation: PinnedAuthorityOperation) -> None:
     revision = m100_revision(year)
     resolution = _resolve(year)
     values = resolution.row_binding_values

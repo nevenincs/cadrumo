@@ -88,7 +88,7 @@ def _readiness(
     operation: PinnedAuthorityOperation,
 ) -> tuple[LedgerReadinessIssueV1, ...]:
     """Run the preflight over the repository's rows and join its issues to those rows."""
-    catalogue = repository.load()
+    catalogue = repository.load(operation=operation)
     report = preflight_ledger_tax_readiness(
         bucket_id=_BUCKET,
         period=_PERIOD,
@@ -146,7 +146,7 @@ def test_an_issue_whose_row_left_the_catalogue_is_joined_with_its_facts_unset(
 ) -> None:
     """A report joined against rows that no longer hold its transaction keeps the issue."""
     with _stored(_transaction(provider_id="a")) as repository:
-        catalogue = repository.load()
+        catalogue = repository.load(operation=authority_operation)
         report = preflight_ledger_tax_readiness(
             bucket_id=_BUCKET,
             period=_PERIOD,

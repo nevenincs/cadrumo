@@ -102,12 +102,12 @@ def _payroll_profile_preparer(
                 authority=authority_operation,
             )
         assert ready.setup_state is ProfileSetupState.COMPLETE
-        return _seed_payroll_payment(str(profile_id))
+        return _seed_payroll_payment(str(profile_id), operation=authority_operation)
 
     return prepare
 
 
-def _seed_payroll_payment(bucket_id: str) -> Transaction:
+def _seed_payroll_payment(bucket_id: str, *, operation: PinnedAuthorityOperation) -> Transaction:
     """Store the bank payment of the net salary through the canonical repository."""
     transaction = Transaction.model_validate(
         {
@@ -117,7 +117,9 @@ def _seed_payroll_payment(bucket_id: str) -> Transaction:
             "group_label": None,
         }
     )
-    TransactionCatalogueRepository(bucket_id=bucket_id).save(TransactionCatalogue.from_transactions([transaction]))
+    TransactionCatalogueRepository(bucket_id=bucket_id).save(
+        TransactionCatalogue.from_transactions([transaction]), operation=operation
+    )
     return transaction
 
 

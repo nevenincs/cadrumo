@@ -71,7 +71,9 @@ def _transaction(*, provider_id: str, amount: Decimal, statement_reference: str 
 
 def _listed(tmp_path: Path, operation: PinnedAuthorityOperation, rows: list[Transaction]) -> LedgerListProjection:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
-        TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(TransactionCatalogue.from_transactions(rows))
+        TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(
+            TransactionCatalogue.from_transactions(rows), operation=operation
+        )
         page = query_ledger_transaction_list(
             LedgerTransactionListQuery(
                 spec=LedgerReviewFilterSpec.from_strings([]),
@@ -80,6 +82,7 @@ def _listed(tmp_path: Path, operation: PinnedAuthorityOperation, rows: list[Tran
             ),
             bucket_id=profile.bucket_id,
             ports=compose_ledger_action_ports(bucket_id=profile.bucket_id, operation=operation),
+            operation=operation,
         )
         return project_ledger_list(
             tuple(ledger_list_row(item.transaction, operation=operation) for item in page.results),

@@ -30,13 +30,14 @@ def test_read_composition_and_history_reuse_real_encrypted_catalogue(
         profile = cProfile.Profile()
         with profile:
             ports = compose_ledger_read_ports(bucket_id=_BUCKET, operation=authority_operation)
-            catalogue = ports.transaction_repository.load()
+            catalogue = ports.transaction_repository.load(operation=authority_operation)
             history = read_ledger_history(
                 LedgerHistoryQuery(transaction_id="a" * 64),
                 bucket_id=_BUCKET,
                 transaction_repository=ports.transaction_repository,
                 bucket_event_repository=ports.bucket_event_repository,
                 transaction_catalogue=catalogue,
+                operation=authority_operation,
             )
         calls = profile.getstats()
         assert sum(row.callcount for row in calls if row.code is TransactionCatalogueRepository.load.__code__) == 1
@@ -53,6 +54,7 @@ def test_read_composition_and_history_reuse_real_encrypted_catalogue(
             LedgerTransactionListQuery(spec=LedgerReviewFilterSpec.from_strings(())),
             bucket_id=_BUCKET,
             ports=ports,
+            operation=authority_operation,
         )
         assert page.total == 0
         assert page.results == ()

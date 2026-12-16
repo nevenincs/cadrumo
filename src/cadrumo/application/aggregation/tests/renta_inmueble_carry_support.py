@@ -143,7 +143,8 @@ def resolve_carry(
                     booked=date(year, 6, 30),
                 ),
             )
-        )
+        ),
+        operation=operation,
     )
     with bundled_indexed_authority().operation() as operation:
         return RentaInmuebleSourceResolver(

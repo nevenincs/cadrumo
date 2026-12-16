@@ -16,6 +16,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ....core.config import override_settings
 from ....core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.contribuyente.inventory.corrections import (
     INVENTORY_CORRECTION_REFUSAL_REASONS,
     inventory_refusal_key,
@@ -275,7 +276,7 @@ def test_create_projection_accepts_only_receipt_correlated_typed_refusal() -> No
 
 
 def test_inventory_registry_binds_all_five_closed_secure_request_and_result_schemas() -> None:
-    def ports_factory(*, bucket_id: str):
+    def ports_factory(*, bucket_id: str, operation: PinnedAuthorityOperation):
         raise AssertionError(f"ports should be bound only inside the profile worker: {bucket_id}")
 
     definitions = (
@@ -306,7 +307,7 @@ def test_inventory_registry_binds_all_five_closed_secure_request_and_result_sche
 
 
 def test_inventory_registry_binds_the_inspect_and_every_ledger_change_operation() -> None:
-    def ports_factory(*, bucket_id: str):
+    def ports_factory(*, bucket_id: str, operation: PinnedAuthorityOperation):
         raise AssertionError(f"ports should be bound only inside the profile worker: {bucket_id}")
 
     changes = build_inventory_ledger_change_definitions(ports_factory)
@@ -428,7 +429,7 @@ def test_profile_mismatch_refuses_before_phase_or_service_factory(
 
     factory_bucket_ids: list[str] = []
 
-    def unused_factory(*, bucket_id: str) -> InventoryServicePorts:
+    def unused_factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> InventoryServicePorts:
         factory_bucket_ids.append(bucket_id)
         raise AssertionError("profile mismatch must be refused before service construction")
 
@@ -468,7 +469,7 @@ def test_unclassified_validation_error_keeps_mutation_effect_unknown() -> None:
 
     context = _Context()
 
-    def unused_factory(*, bucket_id: str) -> InventoryServicePorts:
+    def unused_factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> InventoryServicePorts:
         raise AssertionError(f"the fake mutation does not resolve inventory ports: {bucket_id}")
 
     executor = InventoryOperationExecutor(unused_factory, definition_id="ledger.inventory.create")
@@ -497,7 +498,7 @@ def test_unclassified_validation_error_keeps_mutation_effect_unknown() -> None:
 def test_only_known_service_input_validation_settles_as_none_effect_refusal() -> None:
     context = _Context()
 
-    def unused_factory(*, bucket_id: str) -> InventoryServicePorts:
+    def unused_factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> InventoryServicePorts:
         raise AssertionError(f"the fake mutation does not resolve inventory ports: {bucket_id}")
 
     executor = InventoryOperationExecutor(unused_factory, definition_id="ledger.inventory.create")

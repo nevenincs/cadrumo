@@ -94,7 +94,7 @@ def _deposit_facts() -> tuple[UserProfileFact, ...]:
     )
 
 
-def _seed_interest_row(objects: SecureObjectRepository) -> None:
+def _seed_interest_row(objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation) -> None:
     base = savings_row(provider_id="deposit-interest")
     row = savings_row(
         provider_id="deposit-interest",
@@ -107,7 +107,7 @@ def _seed_interest_row(objects: SecureObjectRepository) -> None:
         classified_by="manual",
     )
     TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).save(
-        TransactionCatalogue.from_transactions((row,))
+        TransactionCatalogue.from_transactions((row,)), operation=operation
     )
 
 
@@ -133,7 +133,7 @@ def _calculate(
             retencion="76.00",
             importe_integro="400.00",
         )
-        _seed_interest_row(objects)
+        _seed_interest_row(objects, operation=operation)
     register_refund_account(objects)
     return calculate_annual(objects)
 

@@ -244,28 +244,28 @@ class EmptyTransactionCatalogueRepository:
         return self._bucket_id
 
     @staticmethod
-    def exists() -> bool:
+    def exists(*, operation: PinnedAuthorityOperation) -> bool:
         return False
 
     @staticmethod
-    def load() -> TransactionCatalogue:
+    def load(*, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue()
 
     @staticmethod
-    def load_for_date_range(start: date, end: date) -> TransactionCatalogue:
+    def load_for_date_range(start: date, end: date, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         del start, end
         return TransactionCatalogue()
 
     @staticmethod
-    def load_by_ids(transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         del transaction_ids
         return TransactionCatalogue()
 
     @staticmethod
-    def partition_by_date_range(start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(start: date, end: date, *, operation: PinnedAuthorityOperation) -> LedgerDatePartition:
         del start, end
         return LedgerDatePartition(in_window=TransactionCatalogue(), index_complete=True)
 
     @staticmethod
-    def save(catalogue: TransactionCatalogue) -> None:
+    def save(catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         del catalogue

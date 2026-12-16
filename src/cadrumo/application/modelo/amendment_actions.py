@@ -689,6 +689,7 @@ def _finalize_amendment(
         work_unit=work_unit,
         transaction_repository=ports.transaction_repository,
         now=now,
+        operation=operation,
     )
     verified_amendment = _verified_amendment_revision(
         amendment_draft,
@@ -945,6 +946,7 @@ def amendment_ledger_anchor(
     work_unit: WorkUnit,
     transaction_repository: TransactionCatalogueRepositoryProtocol,
     now: datetime,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[LedgerFilingSnapshot, LedgerFilingEvidence] | tuple[None, None]:
     """Capture the ledger facts an amendment is verified against, at amend time.
 
@@ -968,7 +970,7 @@ def amendment_ledger_anchor(
     """
     if not amendment_draft.source_transaction_ids:
         return (None, None)
-    catalogue = transaction_repository.load()
+    catalogue = transaction_repository.load(operation=operation)
     snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=amendment_draft.source_transaction_ids,
         catalogue=catalogue,

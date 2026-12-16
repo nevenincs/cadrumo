@@ -68,9 +68,9 @@ def _listed(
     """List every movement the way the ledger list operation does, from encrypted stores."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         stored = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        stored.save(movements)
+        stored.save(movements, operation=authority_operation)
         # The profile worker adopts the stored layout at admission, before any read.
-        stored.adopt_stored_layout()
+        stored.adopt_stored_layout(operation=authority_operation)
         InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository).save(invoices)
         ports = LedgerReadPorts(
             operation=authority_operation,
@@ -82,6 +82,7 @@ def _listed(
             LedgerTransactionListQuery(spec=LedgerReviewFilterSpec.from_strings(())),
             bucket_id=_BUCKET_ID,
             ports=ports,
+            operation=authority_operation,
         )
         listed: tuple[Transaction, ...] = tuple(item.transaction for item in page.results)
         withholding = listed_movement_withholding(

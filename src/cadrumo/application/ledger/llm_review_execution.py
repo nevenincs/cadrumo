@@ -146,6 +146,7 @@ def apply_reviewed_classification(
             actor=actor,
             ports=ports,
             expected_current=baseline,
+            operation=operation,
         )
 
 
@@ -287,6 +288,7 @@ async def _commit_reviewed_decision(
                     ports=ports.ledger,
                     settings=ports.settings,
                     expected_current=baseline,
+                    operation=context.authority_operation,
                 )
 
         try:
@@ -365,7 +367,7 @@ class LedgerLlmReviewExecutor:
         def acquire() -> LedgerLlmReviewedOperand:
             with validating_governed_facts(context.authority_operation):
                 transaction_id, catalogue = open_stored_transaction(
-                    payload.transaction_id, ports.ledger.transaction_repository
+                    payload.transaction_id, ports.ledger.transaction_repository, operation=context.authority_operation
                 )
                 baseline = catalogue.transactions[transaction_id]
                 suggest = (

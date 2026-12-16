@@ -17,6 +17,7 @@ from cadrumo.adapters.persistence.profile.transactions import TransactionCatalog
 from cadrumo.application.workflow.profile_bucket_scan import read_profile_bucket
 from cadrumo.core.config_support import LLMProvider, RetiredLLMProvider
 from cadrumo.core.i18n.render import tr
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.transactions.classification_origin import ClassificationOrigin
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
@@ -118,7 +119,7 @@ def _raw(provider_id: str, amount: Decimal) -> RawTransaction:
     )
 
 
-def seed_ledger_llm_classified_transactions(bucket_id: str) -> None:
+def seed_ledger_llm_classified_transactions(bucket_id: str, *, operation: PinnedAuthorityOperation) -> None:
     """Persist two LLM-classified transactions: one low, one high confidence."""
     high = Transaction.model_validate(
         {
@@ -155,7 +156,7 @@ def seed_ledger_llm_classified_transactions(bucket_id: str) -> None:
         origin=ClassificationOrigin.PERSON,
         confidence=Decimal("0.30"),
     )
-    TransactionCatalogueRepository(bucket_id=bucket_id).save(catalogue)
+    TransactionCatalogueRepository(bucket_id=bucket_id).save(catalogue, operation=operation)
 
 
 def _assert_usage_and_cost_section(payload: dict[str, Any]) -> None:
@@ -197,11 +198,13 @@ def _assert_confidence_section(payload: dict[str, Any]) -> None:
 
 
 def test_llm_diagnostics_reports_seeded_usage_and_confidence(
-    diagnostics_native_profile: NativeCliProfileFixture,
+    diagnostics_native_profile: NativeCliProfileFixture, authority_operation: PinnedAuthorityOperation
 ) -> None:
     """The registered worker reports both encrypted stores, including unpriced cost."""
     seed_ledger_llm_usage_records()
-    seed_ledger_llm_classified_transactions(_registered_bucket_id(diagnostics_native_profile))
+    seed_ledger_llm_classified_transactions(
+        _registered_bucket_id(diagnostics_native_profile), operation=authority_operation
+    )
 
     result = _invoke(["--format", "json", "app", "ledger", "llm-diagnostics"])
     assert result.exit_code == 0, result.output
@@ -215,11 +218,13 @@ def test_llm_diagnostics_reports_seeded_usage_and_confidence(
 
 
 def test_llm_diagnostics_usage_window_and_threshold_keep_confidence_independent(
-    diagnostics_native_profile: NativeCliProfileFixture,
+    diagnostics_native_profile: NativeCliProfileFixture, authority_operation: PinnedAuthorityOperation
 ) -> None:
     """Date bounds filter usage while the caller's threshold folds all classifications."""
     seed_ledger_llm_usage_records()
-    seed_ledger_llm_classified_transactions(_registered_bucket_id(diagnostics_native_profile))
+    seed_ledger_llm_classified_transactions(
+        _registered_bucket_id(diagnostics_native_profile), operation=authority_operation
+    )
 
     result = _invoke(
         [
@@ -254,11 +259,13 @@ def test_llm_diagnostics_usage_window_and_threshold_keep_confidence_independent(
 
 
 def test_llm_diagnostics_reversed_usage_window_keeps_confidence(
-    diagnostics_native_profile: NativeCliProfileFixture,
+    diagnostics_native_profile: NativeCliProfileFixture, authority_operation: PinnedAuthorityOperation
 ) -> None:
     """Reversed dates preserve the empty usage window and unbounded confidence scan."""
     seed_ledger_llm_usage_records()
-    seed_ledger_llm_classified_transactions(_registered_bucket_id(diagnostics_native_profile))
+    seed_ledger_llm_classified_transactions(
+        _registered_bucket_id(diagnostics_native_profile), operation=authority_operation
+    )
     result = _invoke(
         [
             "--format",

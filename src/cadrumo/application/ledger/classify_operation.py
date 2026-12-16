@@ -90,7 +90,9 @@ class LedgerClassifyExecutor:
             operation: PinnedAuthorityOperation = context.authority_operation
             ports = self._ports_factory(bucket_id=bucket_id, operation=operation)
             require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
-            transaction_id, catalogue = open_stored_transaction(payload.transaction_id, ports.transaction_repository)
+            transaction_id, catalogue = open_stored_transaction(
+                payload.transaction_id, ports.transaction_repository, operation=operation
+            )
             current = catalogue.transactions[transaction_id]
             patch = build_manual_classification_patch(
                 payload,

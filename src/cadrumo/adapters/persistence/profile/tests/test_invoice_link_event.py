@@ -19,6 +19,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
@@ -40,6 +41,7 @@ from cadrumo.domain.transactions.enums import TransactionDirection
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .issued_invoice_support import paid_servicios_invoice
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -56,7 +58,7 @@ def test_link_appends_exactly_one_invoice_linked_event(tmp_path: Path) -> None:
     kind -- identifiers and outcome only, never invoice content.
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        invoice, transaction = _seed(profile.bucket_id)
+        invoice, transaction = _seed(profile.bucket_id, operation=pinned_operation_for_tests())
         events = BucketEventHistoryRepository(objects=profile.repository)
         # The profile capsule emits its own bucket-created lifecycle event, so
         # this asserts the DELTA this verb appends rather than an empty log.
@@ -74,6 +76,7 @@ def test_link_appends_exactly_one_invoice_linked_event(tmp_path: Path) -> None:
                 actor="operator",
                 ports=ports,
                 occurred_at=_NOW,
+                operation=pinned_operation_for_tests(),
             )
 
         appended = tuple(event for key, event in events.load().events.items() if key not in baseline)
@@ -103,7 +106,7 @@ def test_refused_link_appends_no_event(tmp_path: Path) -> None:
     refusal cannot leave an audit entry for a link that never happened.
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        _invoice_unused, transaction = _seed(profile.bucket_id)
+        _invoice_unused, transaction = _seed(profile.bucket_id, operation=pinned_operation_for_tests())
         events = BucketEventHistoryRepository(objects=profile.repository)
         baseline = set(events.load().events)
 
@@ -122,6 +125,7 @@ def test_refused_link_appends_no_event(tmp_path: Path) -> None:
                 actor="operator",
                 ports=ports,
                 occurred_at=_NOW,
+                operation=pinned_operation_for_tests(),
             )
 
         assert set(events.load().events) == baseline
@@ -135,7 +139,7 @@ def test_event_rolls_back_with_the_catalogues_on_a_mid_batch_failure(tmp_path: P
     together. Without this, a crash could record a linkage that never landed.
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        invoice, transaction = _seed(profile.bucket_id)
+        invoice, transaction = _seed(profile.bucket_id, operation=pinned_operation_for_tests())
         invoices_repo = InvoiceCatalogueRepository(bucket_id=profile.bucket_id)
         transactions_repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
         events = BucketEventHistoryRepository(objects=profile.repository)
@@ -143,7 +147,7 @@ def test_event_rolls_back_with_the_catalogues_on_a_mid_batch_failure(tmp_path: P
         events.save(events.load())  # give the history row a revision to stale against
         result = link_invoice_transaction_catalogues(
             invoices_repo.load(),
-            transactions_repo.load(),
+            transactions_repo.load(operation=pinned_operation_for_tests()),
             invoice_id=invoice.invoice_id,
             transaction_id=transaction.transaction_id,
         )
@@ -160,12 +164,15 @@ def test_event_rolls_back_with_the_catalogues_on_a_mid_batch_failure(tmp_path: P
                 invoice_repository=invoices_repo,
                 transaction_repository=transactions_repo,
                 extra_writes=(conflicting_event_write,),
+                operation=pinned_operation_for_tests(),
             )
 
         assert result.invoices.get(invoice.invoice_id) is not None  # the link was computed
         stored_invoice = InvoiceCatalogueRepository(bucket_id=profile.bucket_id).load().get(invoice.invoice_id)
         stored_transaction = (
-            TransactionCatalogueRepository(bucket_id=profile.bucket_id).load().get(transaction.transaction_id)
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id)
+            .load(operation=pinned_operation_for_tests())
+            .get(transaction.transaction_id)
         )
         assert stored_invoice is not None
         assert stored_transaction is not None
@@ -180,6 +187,8 @@ def _link(
     events: BucketEventHistoryRepository,
     invoice: Invoice,
     transaction: Transaction,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     with ledger_ports_for_test(bucket_id=profile_bucket_id, objects=objects, bucket_event_repository=events) as ports:
         link_manual_transaction_invoice(
@@ -189,6 +198,7 @@ def _link(
             actor="operator",
             ports=ports,
             occurred_at=_NOW,
+            operation=operation,
         )
 
 
@@ -198,13 +208,19 @@ def test_link_gives_a_movement_without_counterparty_the_invoice_counterparty(tmp
     The history records that the counterparty came from the invoice, never the name itself.
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        invoice, transaction = _seed(profile.bucket_id, counterparty=None)
+        invoice, transaction = _seed(profile.bucket_id, counterparty=None, operation=pinned_operation_for_tests())
         events = BucketEventHistoryRepository(objects=profile.repository)
         baseline = set(events.load().events)
 
-        _link(profile.bucket_id, profile.repository, events, invoice, transaction)
+        _link(
+            profile.bucket_id, profile.repository, events, invoice, transaction, operation=pinned_operation_for_tests()
+        )
 
-        stored = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load().get(transaction.transaction_id)
+        stored = (
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id)
+            .load(operation=pinned_operation_for_tests())
+            .get(transaction.transaction_id)
+        )
         assert stored is not None
         assert stored.invoice_id == invoice.invoice_id
         assert invoice.counterparty_name
@@ -218,14 +234,22 @@ def test_link_gives_a_movement_without_counterparty_the_invoice_counterparty(tmp
 def test_link_keeps_the_counterparty_a_movement_already_names(tmp_path: Path) -> None:
     """The link never overrules a counterparty the source or the person stated."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        invoice, transaction = _seed(profile.bucket_id, counterparty="Otro nombre")
+        invoice, transaction = _seed(
+            profile.bucket_id, counterparty="Otro nombre", operation=pinned_operation_for_tests()
+        )
         events = BucketEventHistoryRepository(objects=profile.repository)
         baseline = set(events.load().events)
         assert invoice.counterparty_name != "Otro nombre"
 
-        _link(profile.bucket_id, profile.repository, events, invoice, transaction)
+        _link(
+            profile.bucket_id, profile.repository, events, invoice, transaction, operation=pinned_operation_for_tests()
+        )
 
-        stored = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load().get(transaction.transaction_id)
+        stored = (
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id)
+            .load(operation=pinned_operation_for_tests())
+            .get(transaction.transaction_id)
+        )
         assert stored is not None
         assert stored.invoice_id == invoice.invoice_id
         assert stored.raw.counterparty == "Otro nombre"
@@ -233,12 +257,16 @@ def test_link_keeps_the_counterparty_a_movement_already_names(tmp_path: Path) ->
         assert "counterparty_source" not in event.payload
 
 
-def _seed(bucket_id: str, *, counterparty: str | None = "Cliente SL") -> tuple[Invoice, Transaction]:
+def _seed(
+    bucket_id: str, *, counterparty: str | None = "Cliente SL", operation: PinnedAuthorityOperation
+) -> tuple[Invoice, Transaction]:
     """Persist one unlinked invoice and one unlinked transaction."""
     invoice = _invoice()
     transaction = _transaction(counterparty=counterparty)
     InvoiceCatalogueRepository(bucket_id=bucket_id).save(build_invoice_catalogue([invoice]))
-    TransactionCatalogueRepository(bucket_id=bucket_id).save(TransactionCatalogue.from_transactions([transaction]))
+    TransactionCatalogueRepository(bucket_id=bucket_id).save(
+        TransactionCatalogue.from_transactions([transaction]), operation=operation
+    )
     return invoice, transaction
 
 

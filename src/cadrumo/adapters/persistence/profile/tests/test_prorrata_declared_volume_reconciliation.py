@@ -91,7 +91,7 @@ def test_annual_volume_comparison_preserves_authority_and_marks_incomplete_evide
             _sale("prior-year-sale", authority=operation, year=2025),
             fully_taxable_purchase_row("purchase-not-turnover"),
         )
-        transactions.save(TransactionCatalogue.from_transactions(rows))
+        transactions.save(TransactionCatalogue.from_transactions(rows), operation=operation)
         aggregation = aggregate_iva_ledger_observations_from_repositories(
             bucket_id=_BUCKET,
             period=Period.from_year_and_code(2026, "0A"),

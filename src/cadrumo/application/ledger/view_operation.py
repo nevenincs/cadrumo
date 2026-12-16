@@ -86,9 +86,11 @@ class LedgerViewExecutor:
             ports = self._ports(bucket_id=bucket_id, operation=operation)
             if ports.transaction_repository.bucket_id != bucket_id or ports.operation is not operation:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            selected, catalogue = resolve_lineage_transaction(payload.transaction_prefix, ports.transaction_repository)
+            selected, catalogue = resolve_lineage_transaction(
+                payload.transaction_prefix, ports.transaction_repository, operation=operation
+            )
             result = get_manual_transaction(
-                bucket_id=bucket_id, transaction_id=selected, ports=ports, catalogue=catalogue
+                bucket_id=bucket_id, transaction_id=selected, ports=ports, catalogue=catalogue, operation=operation
             )
             canonical = ledger_transaction_result_payload(result)
             if canonical.bucket_id != bucket_id or canonical.transaction_id != selected:
@@ -99,6 +101,7 @@ class LedgerViewExecutor:
                 transaction_repository=ports.transaction_repository,
                 bucket_event_repository=ports.bucket_event_repository,
                 transaction_catalogue=catalogue,
+                operation=operation,
             )
             decisions = tuple(event for event in history.events if event.event_type in LLM_DECISION_EVENT_TYPES)
             rejection = None

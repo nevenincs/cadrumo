@@ -23,10 +23,7 @@ from ....domain.bienes_inversion.register import (
 )
 from ....domain.calculations.registry.errors import RegistryValidationError
 from ....domain.calculations.registry.governed_fact_boundary import validate_governed_model
-from ....domain.calculations.registry.governed_fact_scope import (
-    GovernedFactSource,
-    require_governed_fact_authority,
-)
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.transactions.date_partition import (
     LedgerDatePartition,
     OutOfWindowTransactionSummary,
@@ -235,17 +232,14 @@ class TransactionCatalogueRepository:
         self._row_layout_required = False
         self._seen_unindexed = False
 
-    def _resolve_authority(self, authority: GovernedFactSource | None) -> GovernedFactSource:
-        return require_governed_fact_authority(authority, subject="TransactionCatalogueRepository")
-
     @property
     def bucket_id(self) -> str:
         """Return the profile bucket id this repository is bound to."""
         return self._bucket_id
 
-    def exists(self) -> bool:
+    def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         """Return whether this bucket holds any persisted transactions."""
-        self.require_row_layout()
+        self.require_row_layout(operation=operation)
         with self._objects.guarded_session_scope() as session:
             return bucket_holds_transactions(session, self._bucket_id)
 
@@ -281,7 +275,7 @@ class TransactionCatalogueRepository:
         )
 
     @translating_transaction_storage_failures
-    def load_revisioned(self) -> tuple[TransactionCatalogue, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[TransactionCatalogue, str]:
         """Return a catalogue whose entire decode is bracketed by one revision.
 
         The write counter only advances, so equal revisions before and after
@@ -292,15 +286,15 @@ class TransactionCatalogueRepository:
         from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
 
         for _attempt in range(3):
-            self.require_row_layout()
+            self.require_row_layout(operation=operation)
             before = self.load_revision()
-            catalogue = self.load()
+            catalogue = self.load(operation=operation)
             if before == self.load_revision():
                 return catalogue, before
         raise LedgerPersistenceConflictError("transaction catalogue changed while loading its snapshot")
 
     @translating_transaction_storage_failures
-    def load(self, *, authority: GovernedFactSource | None = None) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         """Return the persisted catalogue, assembled from this bucket's rows.
 
         Each row is decoded as an authenticated stored row: the store decrypted
@@ -326,28 +320,28 @@ class TransactionCatalogueRepository:
             StoredTransactionDriftError: If a row payload fails pydantic schema
                 validation on deserialization.
         """
-        return self._load_catalogue(authenticated=True, authority=authority)
+        return self._load_catalogue(authenticated=True, operation=operation)
 
     @translating_transaction_storage_failures
-    def load_fully_validated(self, *, authority: GovernedFactSource | None = None) -> TransactionCatalogue:
+    def load_fully_validated(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         """Return the persisted catalogue with every admission check re-run on every row.
 
         The explicit re-validation read: unlike :meth:`load`, it also re-derives
         each row's id from its raw record, so a stored row that no longer
         satisfies admission is refused here as schema drift.
         """
-        return self._load_catalogue(authenticated=False, authority=authority)
+        return self._load_catalogue(authenticated=False, operation=operation)
 
     def _load_catalogue(
         self,
         *,
         authenticated: bool,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> TransactionCatalogue:
         """Assemble this bucket's catalogue, decoding rows as authenticated or in full."""
         from ..storage.crypto.encrypted_columns import secure_object_key_digest
 
-        index_ids = self._load_index_ids()
+        index_ids = self._load_index_ids(operation=operation)
         if not index_ids:
             return TransactionCatalogue.from_transactions([])
         transaction_keys = {
@@ -369,7 +363,6 @@ class TransactionCatalogueRepository:
                 refuse_legacy=self._refuse_targeted_implicit_migration,
             )
         }
-        selected_authority = self._resolve_authority(authority)
         transactions: list[Transaction] = []
         for transaction_id, object_key in transaction_keys.items():
             record = records_by_digest.get(secure_object_key_digest(object_key))
@@ -379,7 +372,7 @@ class TransactionCatalogueRepository:
                 record.payload,
                 transaction_id,
                 authenticated=authenticated,
-                authority=selected_authority,
+                authority=operation,
             )
             self._assert_transaction_row_identity(transaction, expected_transaction_id=transaction_id)
             # Write-path cache: memoize the stored envelope's payload hash against this exact
@@ -558,7 +551,7 @@ class TransactionCatalogueRepository:
         self,
         catalogue: TransactionCatalogue,
         *,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Persist ``catalogue`` as per-transaction encrypted rows.
 
@@ -567,16 +560,16 @@ class TransactionCatalogueRepository:
 
         Args:
             catalogue: The :class:`TransactionCatalogue` to persist.
-            authority: Optional explicit governed-fact source.
+            operation: The pinned authority the rows are validated and encoded under.
         """
-        self._commit_catalogue(catalogue, (), expected_revision_id=None, authority=authority)
+        self._commit_catalogue(catalogue, (), expected_revision_id=None, operation=operation)
 
     def save_with_secure_object_writes(
         self,
         catalogue: TransactionCatalogue,
         extra_writes: tuple[SecureObjectWrite, ...],
         *,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Persist ``catalogue`` plus related secure objects in one unit of work.
 
@@ -588,9 +581,9 @@ class TransactionCatalogueRepository:
         Args:
             catalogue: The :class:`TransactionCatalogue` to persist.
             extra_writes: Additional secure object writes to commit atomically.
-            authority: Optional explicit governed-fact source.
+            operation: The pinned authority the rows are validated and encoded under.
         """
-        self._commit_catalogue(catalogue, extra_writes, expected_revision_id=None, authority=authority)
+        self._commit_catalogue(catalogue, extra_writes, expected_revision_id=None, operation=operation)
 
     @translating_transaction_storage_failures
     def save_if_revision_with_secure_object_writes(
@@ -599,7 +592,7 @@ class TransactionCatalogueRepository:
         *,
         expected_revision_id: str,
         extra_writes: tuple[SecureObjectWrite, ...],
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Persist a full catalogue only while no transaction row changed since it was loaded.
 
@@ -618,7 +611,7 @@ class TransactionCatalogueRepository:
             catalogue,
             extra_writes,
             expected_revision_id=expected_revision_id,
-            authority=authority,
+            operation=operation,
         )
 
     def _commit_catalogue(
@@ -627,13 +620,13 @@ class TransactionCatalogueRepository:
         extra_writes: tuple[SecureObjectWrite, ...],
         *,
         expected_revision_id: str | None,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Commit the catalogue diff, its index rows and ``extra_writes`` in one transaction."""
-        self._ensure_row_layout()
+        self._ensure_row_layout(operation=operation)
         writes, deletions, drops, update_index, written, removed_ids = self._reconcile(
             catalogue,
-            authority=authority,
+            operation=operation,
         )
         assertions = () if expected_revision_id is None else (self._catalogue_revision_assertion(expected_revision_id),)
         self._apply_keeping_month_totals(
@@ -655,16 +648,20 @@ class TransactionCatalogueRepository:
         )
 
     @translating_transaction_storage_failures
-    def find_by_provider_transaction_id(self, provider_transaction_id: str) -> Transaction | None:
+    def find_by_provider_transaction_id(
+        self, provider_transaction_id: str, *, operation: PinnedAuthorityOperation
+    ) -> Transaction | None:
         """Return the stored transaction carrying ``provider_transaction_id``, by one index probe.
 
         The probe reads the keyed provider-id digest and decrypts only the rows
         it names; the decrypted row's own provider id decides the match.
         """
-        self.require_row_layout()
+        self.require_row_layout(operation=operation)
         with self._objects.guarded_session_scope() as session:
             candidate_ids = transaction_ids_for_provider_id(session, self._bucket_id, provider_transaction_id)
-        for transaction in self._load_transactions_by_ids(candidate_ids, read_context="provider id read"):
+        for transaction in self._load_transactions_by_ids(
+            candidate_ids, read_context="provider id read", operation=operation
+        ):
             if transaction.raw.provider_transaction_id == provider_transaction_id:
                 return transaction
         return None
@@ -677,6 +674,7 @@ class TransactionCatalogueRepository:
         *,
         absent_provider_transaction_ids: tuple[str, ...] = (),
         absent_import_fingerprints: tuple[str, ...] = (),
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Add new transactions and related secure objects in one transaction, without reading the ledger.
 
@@ -697,7 +695,7 @@ class TransactionCatalogueRepository:
 
         if not transactions:
             raise LedgerStorageError("a ledger insert requires at least one transaction")
-        self._ensure_row_layout()
+        self._ensure_row_layout(operation=operation)
         transaction_ids = [transaction.transaction_id for transaction in transactions]
         if len(set(transaction_ids)) != len(transaction_ids):
             raise LedgerPersistenceConflictError("a ledger insert names one transaction twice")
@@ -706,7 +704,7 @@ class TransactionCatalogueRepository:
                 bucket_id=self._bucket_id,
                 transaction=transaction,
                 written_at=transaction.modified_at,
-                payload=self._serialise_transaction(transaction, validate=True),
+                payload=self._serialise_transaction(transaction, operation=operation, validate=True),
                 expected_revision_id=ABSENT_SECURE_OBJECT_REVISION_ID,
             )
             for transaction in transactions
@@ -748,6 +746,8 @@ class TransactionCatalogueRepository:
         current: Transaction,
         replacement: Transaction,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Atomically replace one opened row without rewriting other catalogue members.
 
@@ -757,13 +757,15 @@ class TransactionCatalogueRepository:
         rolls the whole transaction and its audit event back.
         """
         require_transaction_edit_link_identity(current, replacement)
-        self._replace_opened_row(current, replacement, extra_writes)
+        self._replace_opened_row(current, replacement, extra_writes, operation=operation)
 
     def replace_link_if_current_with_secure_object_writes(
         self,
         current: Transaction,
         replacement: Transaction,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Atomically replace one opened row whose invoice association changes.
 
@@ -773,19 +775,21 @@ class TransactionCatalogueRepository:
         """
         if replacement.transaction_id != current.transaction_id:
             raise TransactionValidationError("an invoice association change cannot change the transaction identity")
-        self._replace_opened_row(current, replacement, extra_writes)
+        self._replace_opened_row(current, replacement, extra_writes, operation=operation)
 
     def _replace_opened_row(
         self,
         current: Transaction,
         replacement: Transaction,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
         from ....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID
 
-        self._ensure_row_layout()
-        stored_row, old_revision = self._opened_stored_row(current)
+        self._ensure_row_layout(operation=operation)
+        stored_row, old_revision = self._opened_stored_row(current, operation=operation)
         old_id = current.transaction_id
         new_id = replacement.transaction_id
         writes: list[SecureObjectWrite] = [
@@ -793,7 +797,7 @@ class TransactionCatalogueRepository:
                 bucket_id=self._bucket_id,
                 transaction=replacement,
                 written_at=replacement.modified_at,
-                payload=self._serialise_transaction(replacement, validate=True),
+                payload=self._serialise_transaction(replacement, operation=operation, validate=True),
                 expected_revision_id=(old_revision if old_id == new_id else ABSENT_SECURE_OBJECT_REVISION_ID),
             )
         ]
@@ -824,13 +828,15 @@ class TransactionCatalogueRepository:
         except IntegrityError as exc:
             raise LedgerPersistenceConflictError("transaction membership changed during edit") from exc
 
-    def transaction_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
+    def transaction_ids_with_prefix(self, prefix: str, *, operation: PinnedAuthorityOperation) -> tuple[str, ...]:
         """Return, in order, the stored transaction ids that start with ``prefix``, read from the id index."""
-        self.require_row_layout()
+        self.require_row_layout(operation=operation)
         with self._objects.guarded_session_scope() as session:
             return indexed_ids_with_prefix(session, self._bucket_id, prefix)
 
-    def transaction_ids_citing_invoices(self, invoice_ids: Sequence[str]) -> Mapping[str, tuple[str, ...]]:
+    def transaction_ids_citing_invoices(
+        self, invoice_ids: Sequence[str], *, operation: PinnedAuthorityOperation
+    ) -> Mapping[str, tuple[str, ...]]:
         """Return, for each of ``invoice_ids``, the ordered stored ids of the transactions that cite it.
 
         Answered by keyed lookup, the same number of reads whatever the number
@@ -839,12 +845,14 @@ class TransactionCatalogueRepository:
         rows were written before rows carried the lookup is refused until its
         store is upgraded.
         """
-        self._require_lookups_built(invoice_citations_built_lookup(self._bucket_id))
+        self._require_lookups_built(invoice_citations_built_lookup(self._bucket_id), operation=operation)
         lookups = {invoice_citation_lookup(self._bucket_id, invoice_id): invoice_id for invoice_id in invoice_ids}
         found = self._objects.routed_values_many(_NAMESPACE, tuple(lookups))
         return {invoice_id: found[lookup] for lookup, invoice_id in lookups.items()}
 
-    def evidence_references_held(self, references: Collection[str]) -> frozenset[str]:
+    def evidence_references_held(
+        self, references: Collection[str], *, operation: PinnedAuthorityOperation
+    ) -> frozenset[str]:
         """Return the ones among ``references`` that a stored movement holds as its evidence or an attachment.
 
         Answered by keyed lookup, one read for whether the bucket's rows carry
@@ -852,14 +860,19 @@ class TransactionCatalogueRepository:
         slice. A bucket whose rows were written before rows carried the lookup
         is refused until its store is upgraded.
         """
-        self._require_lookups_built(evidence_references_built_lookup(self._bucket_id))
+        self._require_lookups_built(evidence_references_built_lookup(self._bucket_id), operation=operation)
         lookups = {evidence_reference_lookup(self._bucket_id, reference): reference for reference in references}
         found = self._objects.routed_values_many(_NAMESPACE, tuple(lookups))
         held = [reference for lookup, reference in lookups.items() if found[lookup]]
         return frozenset[str](held)
 
     def stored_import_keys(
-        self, transaction_ids: Collection[str], fingerprints: Collection[str], day_keys: Collection[str]
+        self,
+        transaction_ids: Collection[str],
+        fingerprints: Collection[str],
+        day_keys: Collection[str],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> StoredImportKeys:
         """Return the ones among an import batch's keys that a stored movement carries.
 
@@ -871,7 +884,7 @@ class TransactionCatalogueRepository:
         the number of stored rows. A bucket whose rows were written before rows
         carried them is refused until its store is upgraded.
         """
-        self._require_lookups_built(import_keys_built_lookup(self._bucket_id))
+        self._require_lookups_built(import_keys_built_lookup(self._bucket_id), operation=operation)
         by_fingerprint = {import_fingerprint_lookup(self._bucket_id, key): key for key in fingerprints}
         by_day = {movement_day_lookup(self._bucket_id, key): key for key in day_keys}
         found = self._objects.routed_values_many(_NAMESPACE, (*by_fingerprint, *by_day))
@@ -883,21 +896,23 @@ class TransactionCatalogueRepository:
             day_keys=frozenset(key for lookup, key in by_day.items() if found[lookup]),
         )
 
-    def _require_lookups_built(self, built: str) -> None:
+    def _require_lookups_built(self, built: str, *, operation: PinnedAuthorityOperation) -> None:
         """Refuse a bucket holding rows written before rows carried the lookup ``built`` records."""
-        self.require_row_layout()
+        self.require_row_layout(operation=operation)
         if not self._objects.routed_values(_NAMESPACE, built):
             with self._objects.guarded_session_scope() as session:
                 if bucket_holds_transactions(session, self._bucket_id):
                     raise ProfileStoreNeedsUpgradeError(store="ledger")
 
-    def transaction_ids_superseding_prefix(self, prefix: str) -> tuple[str, ...]:
+    def transaction_ids_superseding_prefix(
+        self, prefix: str, *, operation: PinnedAuthorityOperation
+    ) -> tuple[str, ...]:
         """Return, in order, the stored ids that carry a superseded id starting with ``prefix``.
 
         Answered from the lineage table. A bucket whose rows were written
         before that table existed has them read into it once, here.
         """
-        self.require_row_layout()
+        self.require_row_layout(operation=operation)
         with self._objects.guarded_session_scope() as session:
             built = lineage_index_built(session, self._bucket_id)
             if not built and bucket_holds_transactions(session, self._bucket_id):
@@ -909,6 +924,8 @@ class TransactionCatalogueRepository:
         self,
         current: Transaction,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Atomically remove one opened row and commit its related objects, touching no other row.
 
@@ -918,8 +935,8 @@ class TransactionCatalogueRepository:
         """
         from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
 
-        self._ensure_row_layout()
-        _stored_row, revision = self._opened_stored_row(current)
+        self._ensure_row_layout(operation=operation)
+        _stored_row, revision = self._opened_stored_row(current, operation=operation)
         transaction_id = current.transaction_id
 
         def unindex(session: Connection) -> None:
@@ -944,6 +961,8 @@ class TransactionCatalogueRepository:
         opened: Sequence[Transaction],
         written: Sequence[Transaction],
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Atomically make the stored rows of ``opened`` those of ``written``, touching no other row.
 
@@ -957,12 +976,12 @@ class TransactionCatalogueRepository:
         from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
         from ....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID, SecureObjectRevisionAssertion
 
-        self._ensure_row_layout()
+        self._ensure_row_layout(operation=operation)
         opened_rows = {row.transaction_id: row for row in opened}
         written_rows = {row.transaction_id: row for row in written}
         if len(opened_rows) != len(opened) or len(written_rows) != len(written):
             raise ValueError("a row may be opened or written once in one unit")
-        stored = self._opened_stored_rows(opened_rows)
+        stored = self._opened_stored_rows(opened_rows, operation=operation)
         writes: list[SecureObjectWrite] = []
         assertions: list[SecureObjectRevisionAssertion] = []
         drops: dict[str, FigureDrop] = {}
@@ -998,7 +1017,7 @@ class TransactionCatalogueRepository:
                     bucket_id=self._bucket_id,
                     transaction=row,
                     written_at=row.modified_at,
-                    payload=self._serialise_transaction(row, validate=True),
+                    payload=self._serialise_transaction(row, operation=operation, validate=True),
                     expected_revision_id=expected_revision,
                 )
             )
@@ -1041,13 +1060,12 @@ class TransactionCatalogueRepository:
         self,
         opened: Mapping[str, Transaction],
         *,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> dict[str, tuple[Transaction, str]]:
         """Return, by id, the stored row and revision of each opened row, refusing any changed or absent."""
         from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
         from ..storage.envelope.contract import Envelope
 
-        selected = self._resolve_authority(authority)
         stored: dict[str, tuple[Transaction, str]] = {}
         transaction_ids = sorted(opened)
         for start in range(0, len(transaction_ids), OBJECT_KEY_SELECT_CHUNK):
@@ -1064,7 +1082,7 @@ class TransactionCatalogueRepository:
                 stored_row = validate_stored_transaction_json(
                     Envelope[Transaction],
                     record.payload,
-                    authority=selected,
+                    authority=operation,
                 ).payload
                 stored[stored_row.transaction_id] = (stored_row, str(record.revision_id))
         for transaction_id, row in opened.items():
@@ -1079,13 +1097,12 @@ class TransactionCatalogueRepository:
         self,
         current: Transaction,
         *,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> tuple[Transaction, str]:
         """Return the stored row ``current`` was opened from and its revision, refusing a changed or absent row."""
         from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
         from ..storage.envelope.contract import Envelope
 
-        selected = self._resolve_authority(authority)
         records = tuple(
             self._objects.load_many_current(
                 TRANSACTION_CATALOGUE_NAMESPACE.namespace,
@@ -1100,7 +1117,7 @@ class TransactionCatalogueRepository:
         stored_row = validate_stored_transaction_json(
             Envelope[Transaction],
             records[0].payload,
-            authority=selected,
+            authority=operation,
         ).payload
         stored = withhold_figures_without_business(stored_row)
         if stored != current:
@@ -1108,21 +1125,28 @@ class TransactionCatalogueRepository:
         return stored_row, str(records[0].revision_id)
 
     def prepare_invoice_correction(
-        self, current: Transaction, *, corrected_invoice_id: str, occurred_at: datetime
+        self,
+        current: Transaction,
+        *,
+        corrected_invoice_id: str,
+        occurred_at: datetime,
+        operation: PinnedAuthorityOperation,
     ) -> SecureObjectWrite:
         """Prepare an exact movement pointer change without touching membership or date routing."""
-        stored, revision = self._opened_stored_row(current)
+        stored, revision = self._opened_stored_row(current, operation=operation)
         corrected = stored.model_copy(update={"invoice_id": corrected_invoice_id, "modified_at": occurred_at})
         return transaction_row_write(
             bucket_id=self._bucket_id,
             transaction=corrected,
             written_at=occurred_at,
-            payload=self._serialise_transaction(corrected, validate=True),
+            payload=self._serialise_transaction(corrected, operation=operation, validate=True),
             expected_revision_id=revision,
         )
 
     @translating_transaction_storage_failures
-    def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         """Return the persisted catalogue filtered to ``[start, end]`` inclusive.
 
         Selects the transaction ids whose filing date (``value_date`` or
@@ -1132,15 +1156,18 @@ class TransactionCatalogueRepository:
         Args:
             start: Inclusive lower bound of the filing-date window.
             end: Inclusive upper bound of the filing-date window.
+            operation: The pinned authority the rows are decoded under.
 
         Returns:
             The :class:`TransactionCatalogue` containing only transactions
             whose filing date falls within ``[start, end]``.
         """
-        self.require_row_layout()
+        self.require_row_layout(operation=operation)
         with self._objects.guarded_session_scope() as session:
             candidate_ids = indexed_ids_in_filing_window(session, self._bucket_id, start, end)
-        transactions = self._load_transactions_by_ids(candidate_ids, read_context="date-range read")
+        transactions = self._load_transactions_by_ids(
+            candidate_ids, read_context="date-range read", operation=operation
+        )
         _log.debug(
             "loaded transaction catalogue via date index bucket_id=%s window=%s..%s entries=%d",
             self._bucket_id,
@@ -1152,7 +1179,14 @@ class TransactionCatalogueRepository:
 
     @translating_transaction_storage_failures
     def load_date_page(
-        self, start: date, end: date, *, descending: bool, after: tuple[date, str] | None, limit: int
+        self,
+        start: date,
+        end: date,
+        *,
+        descending: bool,
+        after: tuple[date, str] | None,
+        limit: int,
+        operation: PinnedAuthorityOperation,
     ) -> tuple[tuple[Transaction, ...], int] | None:
         """Read up to ``limit`` rows of a filing-date window after ``after``, and the window's row count.
 
@@ -1161,7 +1195,7 @@ class TransactionCatalogueRepository:
         caller reads the catalogue instead of serving a page the index
         misplaced.
         """
-        self.require_row_layout()
+        self.require_row_layout(operation=operation)
         with self._objects.guarded_session_scope() as session:
             selected, total = filing_date_page(
                 session, self._bucket_id, start, end, descending=descending, after=after, limit=limit
@@ -1169,7 +1203,7 @@ class TransactionCatalogueRepository:
         found = {
             row.transaction_id: row
             for row in self._load_transactions_by_ids(
-                (identity for identity, _ in selected), read_context="ledger page"
+                (identity for identity, _ in selected), read_context="ledger page", operation=operation
             )
         }
         if any(
@@ -1190,6 +1224,7 @@ class TransactionCatalogueRepository:
         after: tuple[date, str] | None,
         limit: int,
         among: frozenset[str] | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> tuple[tuple[Transaction, ...], int] | None:
         """Read up to ``limit`` rows of a filing-date window that carry every one of ``facets``, and their count.
 
@@ -1203,7 +1238,7 @@ class TransactionCatalogueRepository:
             ProfileStoreNeedsUpgradeError: The bucket's rows have not been read into the facet rows.
             ValueError: Neither a facet nor ``among`` narrows the page.
         """
-        self.require_row_layout()
+        self.require_row_layout(operation=operation)
         with self._objects.guarded_session_scope() as session:
             if (
                 facets
@@ -1230,7 +1265,7 @@ class TransactionCatalogueRepository:
         found = {
             row.transaction_id: row
             for row in self._load_transactions_by_ids(
-                (identity for identity, _ in selected), read_context="ledger page"
+                (identity for identity, _ in selected), read_context="ledger page", operation=operation
             )
         }
         for identity, filing_date in selected:
@@ -1243,7 +1278,9 @@ class TransactionCatalogueRepository:
         return tuple(found[identity] for identity, _ in selected), total
 
     @translating_transaction_storage_failures
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         """Return only the securely addressed transaction rows.
 
         This is the targeted counterpart to :meth:`load`: callers that already
@@ -1254,7 +1291,9 @@ class TransactionCatalogueRepository:
         as they would be from a full-catalogue lookup.
         """
         selected_ids = tuple(sorted(set(transaction_ids)))
-        transactions = self._load_transactions_by_ids(selected_ids, read_context="targeted id read")
+        transactions = self._load_transactions_by_ids(
+            selected_ids, read_context="targeted id read", operation=operation
+        )
         _log.debug(
             "loaded transaction catalogue via targeted ids bucket_id=%s entries=%d",
             self._bucket_id,
@@ -1262,7 +1301,9 @@ class TransactionCatalogueRepository:
         )
         return catalogue_from_loaded_transactions(transactions)
 
-    def _partition_from_complete_index(self, start: date, end: date) -> LedgerDatePartition:
+    def _partition_from_complete_index(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         """Partition through the bucket's index rows and a targeted decrypt.
 
         The index rows are the bucket's membership, so the partition query only
@@ -1312,7 +1353,7 @@ class TransactionCatalogueRepository:
                     projected_rows.append((str(transaction_id), filing_date))
                 out_of_window_rows = tuple(projected_rows)
 
-        transactions = self._load_transactions_by_ids(in_window_ids, read_context="partition read")
+        transactions = self._load_transactions_by_ids(in_window_ids, read_context="partition read", operation=operation)
         out_of_window_summary = (
             None
             if not out_count
@@ -1339,7 +1380,9 @@ class TransactionCatalogueRepository:
         )
 
     @translating_transaction_storage_failures
-    def state_tally(self, start: date | None = None, end: date | None = None) -> TransactionStateTally | None:
+    def state_tally(
+        self, start: date | None = None, end: date | None = None, *, operation: PinnedAuthorityOperation
+    ) -> TransactionStateTally | None:
         """Count the stored rows by their plain states, filed in ``[start, end]`` when given, decrypting none.
 
         Each key is a row's lifecycle, review status, classification and
@@ -1347,20 +1390,22 @@ class TransactionCatalogueRepository:
         stored row (a store not yet upgraded), so the caller counts decoded
         rows instead of a short tally.
         """
-        self.require_row_layout()
+        self.require_row_layout(operation=operation)
         with self._objects.guarded_session_scope() as session:
             if not self._tally_is_whole(session):
                 return None
             return tally_counts(session, self._bucket_id, start, end)
 
     @translating_transaction_storage_failures
-    def tallied_filing_years(self, lifecycle_state: TransactionLifecycleState) -> tuple[int, ...] | None:
+    def tallied_filing_years(
+        self, lifecycle_state: TransactionLifecycleState, *, operation: PinnedAuthorityOperation
+    ) -> tuple[int, ...] | None:
         """Return the filing years of the stored rows in ``lifecycle_state``, ascending, decrypting none.
 
         ``None`` when the plain tally does not hold every stored row, as
         :meth:`state_tally` answers, so the caller reads the decoded rows.
         """
-        self.require_row_layout()
+        self.require_row_layout(operation=operation)
         with self._objects.guarded_session_scope() as session:
             if not self._tally_is_whole(session):
                 return None
@@ -1375,7 +1420,9 @@ class TransactionCatalogueRepository:
         return tallied_row_count(session, self._bucket_id) == indexed_transaction_count(session, self._bucket_id)
 
     @translating_transaction_storage_failures
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         """Split this bucket's catalogue into an in-window half and an out-of-window remainder.
 
         Only the in-window transactions are decrypted; out-of-window ids are
@@ -1395,14 +1442,17 @@ class TransactionCatalogueRepository:
         Args:
             start: Inclusive lower bound of the observation-date window.
             end: Inclusive upper bound of the observation-date window.
+            operation: The pinned authority the in-window rows are decoded under.
 
         Returns:
             The :class:`~domain.transactions.date_partition.LedgerDatePartition` for ``[start, end]``.
         """
-        self.require_row_layout()
-        return self._partition_from_complete_index(start, end)
+        self.require_row_layout(operation=operation)
+        return self._partition_from_complete_index(start, end, operation=operation)
 
-    def _load_transactions_by_ids(self, transaction_ids: Iterable[str], *, read_context: str) -> list[Transaction]:
+    def _load_transactions_by_ids(
+        self, transaction_ids: Iterable[str], *, read_context: str, operation: PinnedAuthorityOperation
+    ) -> list[Transaction]:
         """Load selected transaction rows through one targeted secure-object batch."""
         from ..storage.crypto.encrypted_columns import secure_object_key_digest
 
@@ -1428,7 +1478,7 @@ class TransactionCatalogueRepository:
             transaction_id = transaction_id_by_digest.get(bytes(record.object_key))
             if transaction_id is None:
                 continue
-            envelope = self._decode_targeted_row(record.payload, read_context=read_context)
+            envelope = self._decode_targeted_row(record.payload, read_context=read_context, operation=operation)
             transaction = withhold_figures_without_business(envelope.payload)
             self._assert_transaction_row_identity(transaction, expected_transaction_id=transaction_id)
             # As for a catalogue read: an untouched row saved back is recognised
@@ -1447,18 +1497,17 @@ class TransactionCatalogueRepository:
         payload: bytes,
         *,
         read_context: str,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> Envelope[Transaction]:
         from ..storage.envelope.contract import Envelope
         from ..storage.schema_lineage import inner_envelope_version_is_current
 
-        selected = self._resolve_authority(authority)
         try:
             # Validate in full when the authenticated inner envelope names another schema version.
             envelope = validate_authenticated_stored_transaction_json(
                 Envelope[Transaction],
                 payload,
-                authority=selected,
+                authority=operation,
             )
             if not inner_envelope_version_is_current(
                 envelope.schema_version, TRANSACTION_CATALOGUE_NAMESPACE.schema_version
@@ -1466,7 +1515,7 @@ class TransactionCatalogueRepository:
                 envelope = validate_stored_transaction_json(
                     Envelope[Transaction],
                     payload,
-                    authority=selected,
+                    authority=operation,
                 )
         except (
             ValidationError,
@@ -1544,7 +1593,7 @@ class TransactionCatalogueRepository:
         self,
         catalogue: TransactionCatalogue,
         *,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> tuple[
         tuple[SecureObjectWrite, ...],
         tuple[SecureObjectDeletion, ...],
@@ -1580,9 +1629,9 @@ class TransactionCatalogueRepository:
         a reader sees it, the stored bytes are kept; otherwise the write drops
         those figures, and the drop is returned so the batch records it.
         """
-        current_ids = self._load_index_ids()
+        current_ids = self._load_index_ids(operation=operation)
         removed_ids = current_ids - set(catalogue.transactions)
-        writes, drops, written = self._changed_row_writes(catalogue, current_ids, authority=authority)
+        writes, drops, written = self._changed_row_writes(catalogue, current_ids, operation=operation)
         deletions = tuple(
             transaction_row_deletion(bucket_id=self._bucket_id, transaction_id=transaction_id)
             for transaction_id in sorted(removed_ids)
@@ -1601,7 +1650,7 @@ class TransactionCatalogueRepository:
         catalogue: TransactionCatalogue,
         current_ids: set[str],
         *,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> list[tuple[str, Transaction, bytes, bool]]:
         """Return each row new to the bucket or whose serialised payload differs, and whether it is stored."""
         from ..storage.crypto.encrypted_columns import secure_object_key_digest
@@ -1621,7 +1670,7 @@ class TransactionCatalogueRepository:
             if member and cached_hash is not None and stored_hashes.get(digest) == cached_hash:
                 continue
             # Compared only: an unchanged stored row is never revalidated here.
-            payload = self._serialise_transaction(transaction, authority=authority, validate=False)
+            payload = self._serialise_transaction(transaction, operation=operation, validate=False)
             if member and cached_hash is None and stored_hashes.get(digest) == sha256_hex(payload):
                 continue
             changed.append((transaction_id, transaction, payload, digest in stored_hashes))
@@ -1632,11 +1681,10 @@ class TransactionCatalogueRepository:
         catalogue: TransactionCatalogue,
         current_ids: set[str],
         *,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> tuple[list[SecureObjectWrite], dict[str, FigureDrop], list[Transaction]]:
         """Return the row writes of the changed rows, the figures they stop storing, and the rows written."""
-        selected = self._resolve_authority(authority)
-        changed = self._changed_rows(catalogue, current_ids, authority=selected)
+        changed = self._changed_rows(catalogue, current_ids, operation=operation)
         holding = stored_rows_holding_figures(
             self._objects,
             bucket_id=self._bucket_id,
@@ -1644,7 +1692,7 @@ class TransactionCatalogueRepository:
                 transaction_id for transaction_id, _transaction, _payload, is_stored in changed if is_stored
             ),
             refuse_legacy=self._refuse_targeted_implicit_migration,
-            authority=selected,
+            authority=operation,
         )
         writes: list[SecureObjectWrite] = []
         drops: dict[str, FigureDrop] = {}
@@ -1661,7 +1709,7 @@ class TransactionCatalogueRepository:
                     bucket_id=self._bucket_id,
                     transaction=transaction,
                     written_at=transaction.modified_at,
-                    payload=self._serialise_transaction(transaction, authority=selected, validate=True),
+                    payload=self._serialise_transaction(transaction, operation=operation, validate=True),
                 ),
             )
             written.append(transaction)
@@ -1692,13 +1740,13 @@ class TransactionCatalogueRepository:
         weakref.finalize(transaction, cache.pop, key, None)
         cache[key] = payload_hash
 
-    def _load_index_ids(self) -> set[str]:
+    def _load_index_ids(self, *, operation: PinnedAuthorityOperation) -> set[str]:
         """Return the transaction ids this bucket holds."""
-        self.require_row_layout()
+        self.require_row_layout(operation=operation)
         with self._objects.guarded_session_scope() as session:
             return indexed_transaction_ids(session, self._bucket_id)
 
-    def _ensure_row_layout(self) -> None:
+    def _ensure_row_layout(self, *, operation: PinnedAuthorityOperation) -> None:
         """Give a bucket whose stored rows have no index entries its index, once.
 
         A bucket that already has index rows needs nothing, which one index
@@ -1720,9 +1768,9 @@ class TransactionCatalogueRepository:
             )
         if stored:
             if self._objects.exists(_NAMESPACE, transaction_index_object_key(self._bucket_id)):
-                self._adopt_membership_list()
+                self._adopt_membership_list(operation=operation)
             else:
-                self._index_unlisted_rows()
+                self._index_unlisted_rows(operation=operation)
         self._seen_unindexed = not indexed
         self._row_layout_ready = True
 
@@ -1852,14 +1900,16 @@ class TransactionCatalogueRepository:
             )
 
     @translating_transaction_storage_failures
-    def month_totals(self, start: date | None = None, end: date | None = None) -> MonthTotals | None:
+    def month_totals(
+        self, start: date | None = None, end: date | None = None, *, operation: PinnedAuthorityOperation
+    ) -> MonthTotals | None:
         """Return the money totals and fingerprints of the rows filed in ``[start, end]``, decrypting no row.
 
         Both bounds must fall on month edges, or both be ``None`` for the whole
         ledger. ``None`` when the month objects do not hold exactly the rows the
         index files in those months, so the caller reads the rows instead.
         """
-        self.require_row_layout()
+        self.require_row_layout(operation=operation)
         if not self._month_totals.is_held():
             return None
         with self._objects.guarded_session_scope() as session:
@@ -1900,7 +1950,7 @@ class TransactionCatalogueRepository:
                 routes=(SecureObjectRoute(lookup_key=built, value="built"),),
             )
 
-    def adopt_stored_layout(self) -> None:
+    def adopt_stored_layout(self, *, operation: PinnedAuthorityOperation) -> None:
         """Bring this bucket's stored rows to the current layout: their index, lineage, facets and keyed lookups.
 
         Each part is one transaction that commits only when it reproduces the
@@ -1908,7 +1958,7 @@ class TransactionCatalogueRepository:
         adopted costs a probe per part and a run cut short is resumed by the
         next one.
         """
-        self._ensure_row_layout()
+        self._ensure_row_layout(operation=operation)
         with self._objects.guarded_session_scope() as session:
             lineage_built = lineage_index_built(session, self._bucket_id)
             facets_built = facet_index_built(session, self._bucket_id)
@@ -1928,7 +1978,7 @@ class TransactionCatalogueRepository:
         if lineage_built and lookups_built and facets_built and tally_built and months_held:
             return
         rows_revision = self._objects.namespace_revision(_NAMESPACE)
-        transactions = tuple(self._load_catalogue(authenticated=False).values())
+        transactions = tuple(self._load_catalogue(authenticated=False, operation=operation).values())
         if not months_held:
             self._hold_months(transactions, rows_revision)
         if not facets_built:
@@ -1971,7 +2021,7 @@ class TransactionCatalogueRepository:
             )
         self._mark_row_lookups_built(session)
 
-    def require_row_layout(self) -> None:
+    def require_row_layout(self, *, operation: PinnedAuthorityOperation) -> None:
         """Refuse a bucket whose stored rows await adoption; a read never adopts them itself."""
         if self._row_layout_ready or self._row_layout_required:
             return
@@ -1985,12 +2035,13 @@ class TransactionCatalogueRepository:
                 is not None
             )
         if stored and (
-            self._objects.exists(_NAMESPACE, transaction_index_object_key(self._bucket_id)) or self._unlisted_rows()
+            self._objects.exists(_NAMESPACE, transaction_index_object_key(self._bucket_id))
+            or self._unlisted_rows(operation=operation)
         ):
             raise ProfileStoreNeedsUpgradeError(store="ledger")
         self._row_layout_required = True
 
-    def _unlisted_rows(self) -> list[Transaction]:
+    def _unlisted_rows(self, *, operation: PinnedAuthorityOperation) -> list[Transaction]:
         """Return this bucket's stored transaction rows, found by decrypting every row of the namespace."""
         from ..storage.crypto.encrypted_columns import secure_object_key_digest
         from ..storage.sql.secure_object_records import SecureObjectRecord
@@ -2007,7 +2058,9 @@ class TransactionCatalogueRepository:
                     context={"repository": "transaction_catalogue", "operation": "index_unlisted_rows"},
                 )
             try:
-                transaction = self._decode_targeted_row(item.payload, read_context="index rebuild").payload
+                transaction = self._decode_targeted_row(
+                    item.payload, read_context="index rebuild", operation=operation
+                ).payload
             except StoredTransactionDriftError:
                 # A membership list of another bucket sharing this store is not a transaction row.
                 continue
@@ -2016,7 +2069,7 @@ class TransactionCatalogueRepository:
                 transactions.append(transaction)
         return transactions
 
-    def _index_unlisted_rows(self) -> None:
+    def _index_unlisted_rows(self, *, operation: PinnedAuthorityOperation) -> None:
         """Write the index of a bucket whose transaction rows are stored without one.
 
         Every row of the namespace is decrypted once; a row belongs to this
@@ -2025,7 +2078,7 @@ class TransactionCatalogueRepository:
         presented with part of its rows missing. The index is written in one
         transaction that first requires the bucket to be still unindexed.
         """
-        transactions = self._unlisted_rows()
+        transactions = self._unlisted_rows(operation=operation)
         if not transactions:
             return
         expected_digest = membership_digest(transaction.transaction_id for transaction in transactions)
@@ -2052,7 +2105,7 @@ class TransactionCatalogueRepository:
             len(transactions),
         )
 
-    def _adopt_membership_list(self) -> None:
+    def _adopt_membership_list(self, *, operation: PinnedAuthorityOperation) -> None:
         """Replace the bucket's encrypted membership list with index rows, in one transaction.
 
         The rows the list names are decrypted once to derive their index
@@ -2071,7 +2124,9 @@ class TransactionCatalogueRepository:
         listed_ids = self._membership_list_ids(require_current=True)
         if listed_ids is None:
             return
-        transactions = tuple(self._load_transactions_by_ids(listed_ids, read_context="membership adoption"))
+        transactions = tuple(
+            self._load_transactions_by_ids(listed_ids, read_context="membership adoption", operation=operation)
+        )
         expected_count = len(transactions)
         expected_digest = membership_digest(transaction.transaction_id for transaction in transactions)
 
@@ -2141,7 +2196,7 @@ class TransactionCatalogueRepository:
         self,
         transaction: Transaction,
         *,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
         validate: bool,
     ) -> bytes:
         """Serialise one transaction into stable encrypted-row envelope bytes.
@@ -2150,7 +2205,7 @@ class TransactionCatalogueRepository:
         ``now()``), so an unchanged transaction serialises to identical bytes —
         and an identical ``payload_hash`` — letting the diff skip rewriting it.
 
-        ``validate`` runs the row's governed rules under ``authority`` and encodes
+        ``validate`` runs the row's governed rules under ``operation`` and encodes
         the validated copy, so a row about to be written is refused before any
         byte is stored. Only the diff's comparison of a stored row passes false.
 
@@ -2160,20 +2215,19 @@ class TransactionCatalogueRepository:
         # The write boundary: a row built through its constructor was refused
         # already, and a copied row is refused here before any byte is written.
         require_no_figures_without_business(transaction)
-        selected = self._resolve_authority(authority)
         ready = transaction
         if validate:
             from ....application.ledger.persistence_ports import LedgerWriteRefusedBeforeWriteError
 
             try:
-                ready = validate_governed_model(transaction, authority=selected)
+                ready = validate_governed_model(transaction, authority=operation)
             except (TransactionValidationError, RegistryValidationError, ValueError) as error:
                 raise LedgerWriteRefusedBeforeWriteError(error) from error
         return encode_governed_envelope_payload(
             ready,
             classification=TRANSACTION_CATALOGUE_NAMESPACE.sensitivity,
             schema_version=TRANSACTION_CATALOGUE_NAMESPACE.schema_version,
-            authority=selected,
+            authority=operation,
             written_at=transaction.modified_at,
         )
 

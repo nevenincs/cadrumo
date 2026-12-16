@@ -93,7 +93,7 @@ class _InMemoryRepository:
     def __init__(self, transactions: dict[str, Transaction]) -> None:
         self._catalogue = _InMemoryCatalogue(transactions)
 
-    def load(self) -> _InMemoryCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> _InMemoryCatalogue:
         return self._catalogue
 
 

@@ -23,7 +23,7 @@ from textual.widgets import DataTable
 
 from .....application.ledger.workspace import LedgerWorkspaceArea
 from .....core.config import override_settings
-from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ... import ledger as ledger_package
 from ...tests.settling import settle
 from ..actividad_asset import ActivityAssetScreen
@@ -213,7 +213,7 @@ def _tool_builders() -> dict[type[LedgerWorkspaceScreen], _Build]:
     return builders
 
 
-def _builders(*, authority: GovernedFactSource) -> dict[type[LedgerWorkspaceScreen], _Build]:
+def _builders(*, authority: PinnedAuthorityOperation) -> dict[type[LedgerWorkspaceScreen], _Build]:
     records = _records()
     builders: dict[type[LedgerWorkspaceScreen], _Build] = {
         LedgerOverviewScreen: lambda: LedgerOverviewScreen(ledger_controller(ledger_projection())),

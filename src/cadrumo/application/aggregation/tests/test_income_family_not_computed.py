@@ -138,10 +138,12 @@ def _context(
         )
 
 
-def _resolve(*rows: Transaction, context: CalculationSourceContext) -> CalculationSourceResolution:
+def _resolve(
+    *rows: Transaction, context: CalculationSourceContext, operation: PinnedAuthorityOperation
+) -> CalculationSourceResolution:
     transactions = TransactionCatalogue.from_transactions(rows)
     repository = InMemoryTransactionCatalogueRepository(bucket_id=_BUCKET)
-    repository.save(transactions)
+    repository.save(transactions, operation=operation)
     resolver = LedgerRentaIncomeAggregationSourceResolver(
         activity_asset_history_repository=MemoryRepository(),
         transaction_repository=repository,
@@ -159,8 +161,10 @@ def _family(diagnostic: CalculationSourceDiagnostic) -> str:
     return diagnostic.source_ref.removeprefix("income-family:")
 
 
-def test_a_capital_row_in_the_window_raises_one_blocking_finding_with_its_count() -> None:
-    resolution = _resolve(_row("interest-1", category=_CAPITAL), context=_context())
+def test_a_capital_row_in_the_window_raises_one_blocking_finding_with_its_count(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    resolution = _resolve(_row("interest-1", category=_CAPITAL), context=_context(), operation=operation)
 
     (finding,) = _findings(resolution)
     assert _family(finding) == _CAPITAL
@@ -171,34 +175,43 @@ def test_a_capital_row_in_the_window_raises_one_blocking_finding_with_its_count(
     assert gate_refuses(_REASON, finding.binding_source)
 
 
-def test_the_count_is_the_number_of_rows_of_the_family() -> None:
+def test_the_count_is_the_number_of_rows_of_the_family(operation: PinnedAuthorityOperation) -> None:
     resolution = _resolve(
         _row("interest-1", category=_CAPITAL),
         _row("interest-2", category=_CAPITAL, value_date=date(_YEAR, 9, 1)),
         _row("interest-3", category=_CAPITAL, value_date=date(_YEAR, 12, 31)),
         context=_context(),
+        operation=operation,
     )
 
     (finding,) = _findings(resolution)
     assert "3 ledger row(s)" in finding.message
 
 
-def test_an_outgoing_gain_row_raises_the_finding_for_its_family() -> None:
-    resolution = _resolve(_row("loss-1", category=_GAINS, direction=TransactionDirection.OUTGOING), context=_context())
+def test_an_outgoing_gain_row_raises_the_finding_for_its_family(operation: PinnedAuthorityOperation) -> None:
+    resolution = _resolve(
+        _row("loss-1", category=_GAINS, direction=TransactionDirection.OUTGOING),
+        context=_context(),
+        operation=operation,
+    )
 
     (finding,) = _findings(resolution)
     assert _family(finding) == _GAINS
     assert "1 ledger row(s)" in finding.message
 
 
-def test_each_family_raises_its_own_finding() -> None:
-    resolution = _resolve(_row("interest-1", category=_CAPITAL), _row("gain-1", category=_GAINS), context=_context())
+def test_each_family_raises_its_own_finding(operation: PinnedAuthorityOperation) -> None:
+    resolution = _resolve(
+        _row("interest-1", category=_CAPITAL), _row("gain-1", category=_GAINS), context=_context(), operation=operation
+    )
 
     assert sorted(_family(finding) for finding in _findings(resolution)) == sorted([_CAPITAL, _GAINS])
 
 
-def test_a_declared_category_with_no_rows_raises_the_finding_with_count_zero() -> None:
-    resolution = _resolve(context=_context(declared=_CAPITAL))
+def test_a_declared_category_with_no_rows_raises_the_finding_with_count_zero(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    resolution = _resolve(context=_context(declared=_CAPITAL), operation=operation)
 
     (finding,) = _findings(resolution)
     assert _family(finding) == _CAPITAL
@@ -206,30 +219,34 @@ def test_a_declared_category_with_no_rows_raises_the_finding_with_count_zero() -
     assert "the profile declares it" in finding.message
 
 
-def test_a_declaration_and_rows_of_the_same_family_raise_one_finding() -> None:
-    resolution = _resolve(_row("interest-1", category=_CAPITAL), context=_context(declared=f"trabajo,{_CAPITAL}"))
+def test_a_declaration_and_rows_of_the_same_family_raise_one_finding(operation: PinnedAuthorityOperation) -> None:
+    resolution = _resolve(
+        _row("interest-1", category=_CAPITAL), context=_context(declared=f"trabajo,{_CAPITAL}"), operation=operation
+    )
 
     (finding,) = _findings(resolution)
     assert "1 ledger row(s)" in finding.message
     assert "the profile declares it" in finding.message
 
 
-def test_a_computed_family_row_and_declaration_raise_nothing() -> None:
-    resolution = _resolve(_row("pay-1", category="trabajo"), context=_context(declared="trabajo"))
+def test_a_computed_family_row_and_declaration_raise_nothing(operation: PinnedAuthorityOperation) -> None:
+    resolution = _resolve(_row("pay-1", category="trabajo"), context=_context(declared="trabajo"), operation=operation)
 
     assert _findings(resolution) == []
 
 
-def test_a_row_outside_the_filing_window_raises_nothing() -> None:
+def test_a_row_outside_the_filing_window_raises_nothing(operation: PinnedAuthorityOperation) -> None:
     resolution = _resolve(
-        _row("old-interest", category=_CAPITAL, value_date=date(_YEAR - 1, 6, 15)), context=_context()
+        _row("old-interest", category=_CAPITAL, value_date=date(_YEAR - 1, 6, 15)),
+        context=_context(),
+        operation=operation,
     )
 
     assert _findings(resolution) == []
 
 
 def test_the_finding_persists_and_the_gate_refuses_on_it(operation: PinnedAuthorityOperation) -> None:
-    resolution = _resolve(_row("interest-1", category=_CAPITAL), context=_context())
+    resolution = _resolve(_row("interest-1", category=_CAPITAL), context=_context(), operation=operation)
     snapshot = operation.snapshot("100", filing_year=_YEAR, period="0A")
 
     issues = unrouted_source_issues(resolution.diagnostics, snapshot_printed_boxes(operation, snapshot))
@@ -243,9 +260,11 @@ def test_the_finding_is_on_the_blocking_level_of_the_scale() -> None:
     assert CALCULATION_NOTE_ATTENTION[_REASON].name == "BLOCKS"
 
 
-def test_the_quarterly_instalment_modelo_raises_nothing() -> None:
+def test_the_quarterly_instalment_modelo_raises_nothing(operation: PinnedAuthorityOperation) -> None:
     resolution = _resolve(
-        _row("interest-1", category=_CAPITAL), context=_context(modelo="130", period_code="2T", declared=_CAPITAL)
+        _row("interest-1", category=_CAPITAL),
+        context=_context(modelo="130", period_code="2T", declared=_CAPITAL),
+        operation=operation,
     )
 
     assert _findings(resolution) == []
@@ -310,19 +329,24 @@ def _entered(*rows: Transaction, families: tuple[str, ...] = (_CAPITAL,)) -> dic
     return income_family_row_digests(rows, families, effective_date=date(_YEAR, 12, 31), authority=authority)
 
 
-def test_figures_entered_against_the_rows_present_clear_the_finding() -> None:
+def test_figures_entered_against_the_rows_present_clear_the_finding(operation: PinnedAuthorityOperation) -> None:
     rows = (_row("interest-1", category=_CAPITAL), _row("interest-2", category=_CAPITAL))
 
-    resolution = _resolve(*rows, context=_context(entered=_entered(*rows)))
+    resolution = _resolve(*rows, context=_context(entered=_entered(*rows)), operation=operation)
 
     assert _findings(resolution) == []
 
 
-def test_a_row_added_after_the_entry_raises_the_finding_again_saying_the_rows_changed() -> None:
+def test_a_row_added_after_the_entry_raises_the_finding_again_saying_the_rows_changed(
+    operation: PinnedAuthorityOperation,
+) -> None:
     entered = _entered(_row("interest-1", category=_CAPITAL))
 
     resolution = _resolve(
-        _row("interest-1", category=_CAPITAL), _row("interest-2", category=_CAPITAL), context=_context(entered=entered)
+        _row("interest-1", category=_CAPITAL),
+        _row("interest-2", category=_CAPITAL),
+        context=_context(entered=entered),
+        operation=operation,
     )
 
     (finding,) = _findings(resolution)
@@ -334,11 +358,14 @@ def test_a_row_added_after_the_entry_raises_the_finding_again_saying_the_rows_ch
     assert gate_refuses(finding.reason, finding.binding_source)
 
 
-def test_a_row_reclassified_away_after_the_entry_raises_the_finding_again() -> None:
+def test_a_row_reclassified_away_after_the_entry_raises_the_finding_again(operation: PinnedAuthorityOperation) -> None:
     entered = _entered(_row("interest-1", category=_CAPITAL), _row("interest-2", category=_CAPITAL))
 
     resolution = _resolve(
-        _row("interest-1", category=_CAPITAL), _row("interest-2", category="trabajo"), context=_context(entered=entered)
+        _row("interest-1", category=_CAPITAL),
+        _row("interest-2", category="trabajo"),
+        context=_context(entered=entered),
+        operation=operation,
     )
 
     (finding,) = _findings(resolution)
@@ -347,24 +374,26 @@ def test_a_row_reclassified_away_after_the_entry_raises_the_finding_again() -> N
     )
 
 
-def test_a_finding_never_entered_keeps_its_first_words_and_no_fact() -> None:
-    resolution = _resolve(_row("interest-1", category=_CAPITAL), context=_context())
+def test_a_finding_never_entered_keeps_its_first_words_and_no_fact(operation: PinnedAuthorityOperation) -> None:
+    resolution = _resolve(_row("interest-1", category=_CAPITAL), context=_context(), operation=operation)
 
     (finding,) = _findings(resolution)
     assert finding.fact is None
     assert "changed" not in finding.message
 
 
-def test_an_entry_for_one_family_leaves_the_other_family_raised() -> None:
+def test_an_entry_for_one_family_leaves_the_other_family_raised(operation: PinnedAuthorityOperation) -> None:
     rows = (_row("interest-1", category=_CAPITAL), _row("gain-1", category=_GAINS))
 
-    resolution = _resolve(*rows, context=_context(entered=_entered(*rows, families=(_CAPITAL,))))
+    resolution = _resolve(*rows, context=_context(entered=_entered(*rows, families=(_CAPITAL,))), operation=operation)
 
     assert [_family(finding) for finding in _findings(resolution)] == [_GAINS]
 
 
-def test_a_declared_family_with_no_rows_is_cleared_by_an_entry_made_while_it_had_none() -> None:
-    resolution = _resolve(context=_context(declared=_CAPITAL, entered=_entered()))
+def test_a_declared_family_with_no_rows_is_cleared_by_an_entry_made_while_it_had_none(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    resolution = _resolve(context=_context(declared=_CAPITAL, entered=_entered()), operation=operation)
 
     assert _findings(resolution) == []
 
@@ -482,41 +511,50 @@ def _capital_findings(resolution: CalculationSourceResolution) -> list[Calculati
     return [item for item in _findings(resolution) if _family(item) == _CAPITAL]
 
 
-def test_a_row_linked_to_a_position_under_a_computed_concept_raises_nothing() -> None:
-    resolution = _resolve(_linked("interest-1"), context=_context(positions={"0": DEPOSIT_POSITION}))
+def test_a_row_linked_to_a_position_under_a_computed_concept_raises_nothing(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    resolution = _resolve(
+        _linked("interest-1"), context=_context(positions={"0": DEPOSIT_POSITION}), operation=operation
+    )
 
     assert _capital_findings(resolution) == []
 
 
-def test_an_unlinked_business_capital_row_still_raises_beside_a_linked_one() -> None:
+def test_an_unlinked_business_capital_row_still_raises_beside_a_linked_one(operation: PinnedAuthorityOperation) -> None:
     resolution = _resolve(
         _linked("interest-1"),
         _row("interest-2", category=_CAPITAL),
         context=_context(positions={"0": DEPOSIT_POSITION}),
+        operation=operation,
     )
 
     (finding,) = _capital_findings(resolution)
     assert "1 ledger row(s)" in finding.message
 
 
-def test_a_declared_capital_family_without_a_position_still_raises() -> None:
-    resolution = _resolve(context=_context(declared=_CAPITAL))
+def test_a_declared_capital_family_without_a_position_still_raises(operation: PinnedAuthorityOperation) -> None:
+    resolution = _resolve(context=_context(declared=_CAPITAL), operation=operation)
 
     assert len(_capital_findings(resolution)) == 1
 
 
-def test_a_declared_capital_family_with_a_position_in_the_ejercicio_raises_nothing() -> None:
-    resolution = _resolve(context=_context(declared=_CAPITAL, positions={"0": DEPOSIT_POSITION}))
+def test_a_declared_capital_family_with_a_position_in_the_ejercicio_raises_nothing(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    resolution = _resolve(context=_context(declared=_CAPITAL, positions={"0": DEPOSIT_POSITION}), operation=operation)
 
     assert _capital_findings(resolution) == []
 
 
-def test_a_position_closed_before_the_ejercicio_does_not_answer_for_the_declared_family() -> None:
+def test_a_position_closed_before_the_ejercicio_does_not_answer_for_the_declared_family(
+    operation: PinnedAuthorityOperation,
+) -> None:
     closed = SavingsPosition(
         "deposito", "B00000001", "Banco Sintetico", since=date(_YEAR - 3, 1, 1), until=date(_YEAR - 1, 12, 31)
     )
 
-    resolution = _resolve(context=_context(declared=_CAPITAL, positions={"0": closed}))
+    resolution = _resolve(context=_context(declared=_CAPITAL, positions={"0": closed}), operation=operation)
 
     assert len(_capital_findings(resolution)) == 1
 

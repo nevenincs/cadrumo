@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.actions_lifecycle import (
@@ -49,6 +50,7 @@ def test_restore_stashed_transaction_returns_it_to_active_with_event_and_lineage
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
         stash_manual_transaction(
             bucket_id=BUCKET_ID,
@@ -71,6 +73,7 @@ def test_restore_stashed_transaction_returns_it_to_active_with_event_and_lineage
             reason="stashed by mistake",
             ports=ports,
             occurred_at=datetime(2026, 5, 3, 9, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
         restored_summary = summarize_manual_transactions(
@@ -78,7 +81,7 @@ def test_restore_stashed_transaction_returns_it_to_active_with_event_and_lineage
             ports=ports,
         )
 
-    persisted = transaction_repository.load().get(created.ref.transaction_id)
+    persisted = transaction_repository.load(operation=pinned_operation_for_tests()).get(created.ref.transaction_id)
     assert persisted is not None
     assert persisted.lifecycle_state is TransactionLifecycleState.ACTIVE
     assert persisted.lifecycle_lineage[-1].previous_state is TransactionLifecycleState.STASHED
@@ -119,6 +122,7 @@ def test_restore_archived_transaction_returns_it_to_active(secure_objects: Secur
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
         archive_manual_transaction(
             bucket_id=BUCKET_ID,
@@ -136,9 +140,10 @@ def test_restore_archived_transaction_returns_it_to_active(secure_objects: Secur
             reason="archived by mistake",
             ports=ports,
             occurred_at=datetime(2026, 5, 3, 9, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
-    persisted = transaction_repository.load().get(created.ref.transaction_id)
+    persisted = transaction_repository.load(operation=pinned_operation_for_tests()).get(created.ref.transaction_id)
     assert persisted is not None
     assert persisted.lifecycle_state is TransactionLifecycleState.ACTIVE
     assert persisted.lifecycle_lineage[-1].previous_state is TransactionLifecycleState.ARCHIVED

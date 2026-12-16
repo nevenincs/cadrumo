@@ -213,7 +213,7 @@ def _calculate(
     transactions = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects)
     invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects)
     invoices.save(linked.invoices)
-    transactions.save(linked.transactions)
+    transactions.save(linked.transactions, operation=operation)
     snapshot = published_authority_operation().snapshot("130", filing_year=year, period=_QUARTER)
     unit = create_work_unit(
         bucket_id=_BUCKET,

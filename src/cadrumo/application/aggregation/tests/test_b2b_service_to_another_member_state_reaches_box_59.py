@@ -111,11 +111,11 @@ def _service_invoice(on: date, category: IvaCategory, operation: PinnedAuthority
     )
 
 
-def _resolve(year: int, invoice: Invoice) -> CalculationSourceResolution:
+def _resolve(year: int, invoice: Invoice, *, operation: PinnedAuthorityOperation) -> CalculationSourceResolution:
     invoice_repository = InMemoryInvoiceCatalogueRepository()
     invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
     transaction_repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    transaction_repository.save(TransactionCatalogue.from_transactions(()))
+    transaction_repository.save(TransactionCatalogue.from_transactions(()), operation=operation)
     with bundled_indexed_authority().operation() as operation:
         return ledger_iva_resolver(
             transaction_repository=transaction_repository,
@@ -139,7 +139,7 @@ def test_the_service_is_an_intra_community_supply_declared_in_box_59(
 ) -> None:
     on = date(year, 5, 12)
     category = _classified_category(on, operation)
-    resolution = _resolve(year, _service_invoice(on, category, operation))
+    resolution = _resolve(year, _service_invoice(on, category, operation), operation=operation)
 
     assert category == IvaCategory("intra_community_service_supply")
     assert resolution.binding_values.get(_BOX_59, Decimal("0")) == _BASE, resolution.binding_values

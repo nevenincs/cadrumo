@@ -246,8 +246,10 @@ def profile(tmp_path: Path) -> Iterator[None]:
         yield
 
 
-def _save_movements(rows: Iterable[Transaction]) -> None:
-    TransactionCatalogueRepository(bucket_id=_BUCKET).save(TransactionCatalogue.from_transactions(rows))
+def _save_movements(rows: Iterable[Transaction], *, operation: PinnedAuthorityOperation) -> None:
+    TransactionCatalogueRepository(bucket_id=_BUCKET).save(
+        TransactionCatalogue.from_transactions(rows), operation=operation
+    )
 
 
 def _save_invoices(*rows: Invoice) -> None:
@@ -272,7 +274,8 @@ def test_each_kind_counts_its_own_distinct_values_across_the_whole_history(
                 group_label="Grupo del padre",
                 lifecycle_state=TransactionLifecycleState.SPLIT,
             ),
-        )
+        ),
+        operation=authority_operation,
     )
 
     result = _read(
@@ -304,7 +307,8 @@ def test_a_movement_name_joins_the_only_tax_id_it_can_mean(authority_operation: 
         (
             _movement("named", booked=date(2027, 5, 1), counterparty="GESTORIA NUNEZ SL"),
             _movement("nobody", booked=date(2027, 7, 1), counterparty="Sin Factura SA"),
-        )
+        ),
+        operation=authority_operation,
     )
 
     result = _read(authority_operation, LedgerKnownValueKind.COUNTERPARTY)
@@ -322,7 +326,10 @@ def test_a_name_under_two_tax_ids_gives_a_movement_neither(authority_operation: 
         _invoice("A-1", name="Comercial Duero SL", tax_id="B00015016", issued=date(2026, 1, 10)),
         _invoice("A-2", name="comercial duero sl", tax_id="B00010157", issued=date(2026, 2, 10)),
     )
-    _save_movements((_movement("ambiguous", booked=date(2027, 5, 1), counterparty="Comercial Duero SL"),))
+    _save_movements(
+        (_movement("ambiguous", booked=date(2027, 5, 1), counterparty="Comercial Duero SL"),),
+        operation=authority_operation,
+    )
 
     result = _read(authority_operation, LedgerKnownValueKind.COUNTERPARTY)
 
@@ -348,7 +355,8 @@ def test_the_cap_keeps_the_newest_and_says_so_only_when_something_was_cut(
         (
             *rows,
             _movement("no-group", booked=date(2010, 1, 1), description="Una sola"),
-        )
+        ),
+        operation=authority_operation,
     )
     at_the_cap = _read(authority_operation, LedgerKnownValueKind.GROUP_LABEL)
     assert len(at_the_cap.group_labels) == KNOWN_VALUES_PER_KIND
@@ -358,7 +366,8 @@ def test_the_cap_keeps_the_newest_and_says_so_only_when_something_was_cut(
         (
             *rows,
             _movement("past-the-cap", booked=date(2010, 1, 1), group_label="la mas antigua"),
-        )
+        ),
+        operation=authority_operation,
     )
     past_the_cap = _read(authority_operation, LedgerKnownValueKind.GROUP_LABEL, LedgerKnownValueKind.DESCRIPTION)
     assert len(past_the_cap.group_labels) == KNOWN_VALUES_PER_KIND
@@ -376,7 +385,8 @@ def test_a_text_too_long_to_return_is_said_rather_than_silently_dropped(
         (
             _movement("fits", description=at_the_bound),
             _movement("long", description="y" * (KNOWN_VALUE_MAX_LENGTH + 1)),
-        )
+        ),
+        operation=authority_operation,
     )
 
     result = _read(authority_operation, LedgerKnownValueKind.DESCRIPTION)
@@ -402,7 +412,8 @@ def test_m210_values_and_asset_references_come_from_their_own_stated_fields(
         (
             _movement("m210", booked=date(2027, 8, 1), m210_income_classification=classification),
             _movement("plain", booked=date(2027, 9, 1), description="ignored here"),
-        )
+        ),
+        operation=authority_operation,
     )
     assets = ActividadAssetHistoryRepository(bucket_id=_BUCKET)
     assets.append_revision(_revision("asset-a", reference="EXP-2024/17", in_service=date(2024, 3, 1)))
@@ -434,7 +445,8 @@ def test_ledger_years_are_those_of_movements_and_of_invoices_alike(
             _movement("late", booked=date(_Y4, 6, 1)),
             _movement("early", booked=date(_Y0, 2, 1)),
             _movement("valued-later", booked=date(_Y2, 12, 30), value_date=date(_Y3, 1, 2)),
-        )
+        ),
+        operation=authority_operation,
     )
     _save_invoices(
         _invoice("Y-1", name="Proveedor Uno SL", tax_id="B00015016", issued=date(_Y1, 11, 15)),

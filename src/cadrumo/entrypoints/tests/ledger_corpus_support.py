@@ -101,8 +101,8 @@ def load_active_catalogue() -> TransactionCatalogue:
 
     bucket_id = resolve_active_bucket_id()
     assert bucket_id is not None
-    with bundled_indexed_authority().operation():
-        return TransactionCatalogueRepository(bucket_id=bucket_id).load()
+    with bundled_indexed_authority().operation() as operation:
+        return TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=operation)
 
 
 def write_corpus_xlsx_mirror(csv_path: Path, out: Path) -> None:

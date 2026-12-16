@@ -5,7 +5,9 @@ from __future__ import annotations
 from typing import Any, cast
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..persistence_ports import LedgerPersistenceConflictError
 from ..pinned_transaction_repository import PinnedRevisionedTransactionRepository
 
@@ -19,7 +21,12 @@ class _RecordingRepository:
         self.commits: list[tuple[object, str, tuple[object, ...]]] = []
 
     def save_if_revision_with_secure_object_writes(
-        self, catalogue: object, *, expected_revision_id: str, extra_writes: tuple[object, ...]
+        self,
+        catalogue: object,
+        *,
+        expected_revision_id: str,
+        extra_writes: tuple[object, ...],
+        operation: PinnedAuthorityOperation,
     ) -> None:
         self.commits.append((catalogue, expected_revision_id, extra_writes))
 
@@ -33,25 +40,25 @@ def _pinned(repository: _RecordingRepository, catalogue: object) -> PinnedRevisi
     )
 
 
-def test_reads_return_the_pinned_snapshot_and_revision() -> None:
+def test_reads_return_the_pinned_snapshot_and_revision(operation: PinnedAuthorityOperation) -> None:
     catalogue = object()
     pinned = _pinned(_RecordingRepository(), catalogue)
 
-    assert pinned.load() is catalogue
-    assert pinned.load_revisioned() == (catalogue, "rev-1")
+    assert pinned.load(operation=operation) is catalogue
+    assert pinned.load_revisioned(operation=operation) == (catalogue, "rev-1")
     assert pinned.bucket_id == _RecordingRepository.bucket_id
 
 
-def test_every_unrevisioned_write_refuses_and_names_the_action() -> None:
+def test_every_unrevisioned_write_refuses_and_names_the_action(operation: PinnedAuthorityOperation) -> None:
     repository = _RecordingRepository()
     pinned = _pinned(repository, object())
     catalogue = cast(Any, object())
     transaction = cast(Any, object())
 
     for write in (
-        lambda: pinned.save(catalogue),
-        lambda: pinned.save_with_secure_object_writes(catalogue, ()),
-        lambda: pinned.replace_if_current_with_secure_object_writes(transaction, transaction, ()),
+        lambda: pinned.save(catalogue, operation=operation),
+        lambda: pinned.save_with_secure_object_writes(catalogue, (), operation=operation),
+        lambda: pinned.replace_if_current_with_secure_object_writes(transaction, transaction, (), operation=operation),
     ):
         with pytest.raises(LedgerPersistenceConflictError, match="ledger split requires the pinned catalogue revision"):
             write()
@@ -64,7 +71,7 @@ def test_a_write_against_another_revision_refuses_without_committing() -> None:
 
     with pytest.raises(LedgerPersistenceConflictError, match="ledger split attempted to write against another"):
         pinned.save_if_revision_with_secure_object_writes(
-            cast(Any, object()), expected_revision_id="rev-2", extra_writes=()
+            cast(Any, object()), expected_revision_id="rev-2", extra_writes=(), operation=pinned_operation_for_tests()
         )
     assert repository.commits == []
 
@@ -76,7 +83,10 @@ def test_a_write_against_the_pinned_revision_commits_through_the_repository() ->
     writes = (object(),)
 
     pinned.save_if_revision_with_secure_object_writes(
-        cast(Any, replacement), expected_revision_id="rev-1", extra_writes=cast(Any, writes)
+        cast(Any, replacement),
+        expected_revision_id="rev-1",
+        extra_writes=cast(Any, writes),
+        operation=pinned_operation_for_tests(),
     )
 
     assert repository.commits == [(replacement, "rev-1", writes)]

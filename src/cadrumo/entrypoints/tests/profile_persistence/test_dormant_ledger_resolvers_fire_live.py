@@ -200,7 +200,7 @@ def test_m130_casilla_01_folds_seeded_ledger_income_on_live_calculate(
         _income_transaction(pid, value_date=value_date, amount=amount)
         for pid, (value_date, amount) in _M130_INCOME_BY_ID.items()
     )
-    tx_repo.save(TransactionCatalogue.from_transactions(transactions))
+    tx_repo.save(TransactionCatalogue.from_transactions(transactions), operation=operation)
 
     _seed_prior_year_m100_net_income(m130_objects)
 
@@ -283,7 +283,7 @@ def test_m130_casilla_06_withholds_a_reconstructed_retencion_and_reports_it_on_l
         iva_amount=Decimal("420.00"),
         irpf_category="actividad_economica",
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((tx,)))
+    tx_repo.save(TransactionCatalogue.from_transactions((tx,)), operation=operation)
 
     _seed_prior_year_m100_net_income(m130_objects)
 

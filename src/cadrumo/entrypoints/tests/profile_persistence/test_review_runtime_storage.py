@@ -113,7 +113,7 @@ def test_approval_stale_reasons_reloads_transaction_catalogue_from_runtime_defau
         ):
             ports = build_draft_review_ports(bucket_id=profile.bucket_id, operation=operation)
             TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(
-                TransactionCatalogue.from_transactions((review_runtime_transaction("initial"),)),
+                TransactionCatalogue.from_transactions((review_runtime_transaction("initial"),)), operation=operation
             )
             approved = approve_draft(
                 draft,
@@ -125,7 +125,7 @@ def test_approval_stale_reasons_reloads_transaction_catalogue_from_runtime_defau
             )
 
             TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(
-                TransactionCatalogue.from_transactions((review_runtime_transaction("changed"),)),
+                TransactionCatalogue.from_transactions((review_runtime_transaction("changed"),)), operation=operation
             )
             reasons = approval_stale_reasons(
                 approved,

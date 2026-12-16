@@ -69,7 +69,9 @@ class StateProjectionPersistenceAdapter:
         self._require_bucket(bucket_id)
         try:
             inspect_bucket_storage_runtime(bucket_id).require_ready()
-            transactions = TransactionCatalogueRepository(bucket_id=bucket_id, objects=self._objects).load()
+            transactions = TransactionCatalogueRepository(bucket_id=bucket_id, objects=self._objects).load(
+                operation=self._operation
+            )
             invoices = InvoiceCatalogueRepository(bucket_id=bucket_id, objects=self._objects).load()
             drafts = tuple(ModeloDraftRepository(bucket_id=bucket_id, objects=self._objects).iter_drafts())
             work_units = WorkUnitCatalogueRepository(bucket_id=bucket_id, objects=self._objects).load()

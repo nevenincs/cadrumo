@@ -27,7 +27,7 @@ import pytest
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.tests.modelo_100_registry_support import M100_NO_LET_PROPERTY_BINDINGS
 from ....domain.calculations.registry.tests.scenarios import (
     RegistryCalculationScenario,
@@ -128,10 +128,12 @@ def _casilla(code: str) -> CasillaId:
     return validated_casilla_id(code, surface=code)
 
 
-def test_the_expense_box_of_modelo_130_counts_the_linked_invoice_once() -> None:
+def test_the_expense_box_of_modelo_130_counts_the_linked_invoice_once(operation: PinnedAuthorityOperation) -> None:
     row, invoice = _linked_expense()
 
-    resolution = resolve_m130(ActivityAssetHistory(), "4T", rows=(row, _others()), invoices=_invoices(invoice))
+    resolution = resolve_m130(
+        ActivityAssetHistory(), "4T", rows=(row, _others()), invoices=_invoices(invoice), operation=operation
+    )
 
     assert (
         resolution.binding_values[m130_binding_id(ledger_source_mesh_revision("130", "2019-y-siguientes"))]
@@ -139,9 +141,13 @@ def test_the_expense_box_of_modelo_130_counts_the_linked_invoice_once() -> None:
     )
 
 
-def test_the_annual_chain_counts_the_linked_invoice_once_to_the_rendimiento_neto() -> None:
+def test_the_annual_chain_counts_the_linked_invoice_once_to_the_rendimiento_neto(
+    operation: PinnedAuthorityOperation,
+) -> None:
     row, invoice = _linked_expense()
-    resolution = resolve_m100(ActivityAssetHistory(), rows=(row, _others()), invoices=_invoices(invoice))
+    resolution = resolve_m100(
+        ActivityAssetHistory(), rows=(row, _others()), invoices=_invoices(invoice), operation=operation
+    )
     revision = ledger_source_mesh_revision("100", str(_YEAR))
     expense_inputs = {
         _casilla(str(getattr(binding.provider, "target_casilla_id", None))): resolution.binding_values[binding.id]

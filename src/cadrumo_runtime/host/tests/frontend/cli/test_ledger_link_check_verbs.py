@@ -314,11 +314,11 @@ def test_check_reports_a_one_sided_invoice_link(
         bucket_id = str(session.profile_id)
         with password_profile_session(session.profile_id, authority_operation):
             transactions_repo = TransactionCatalogueRepository(bucket_id=bucket_id)
-            catalogue = transactions_repo.load()
+            catalogue = transactions_repo.load(operation=authority_operation)
             linked_transaction = catalogue.get(transaction_id)
             assert linked_transaction is not None
             unlinked = linked_transaction.model_copy(update={"invoice_id": None})
-            transactions_repo.save(TransactionCatalogue.from_transactions([unlinked]))
+            transactions_repo.save(TransactionCatalogue.from_transactions([unlinked]), operation=authority_operation)
             invoice = InvoiceCatalogueRepository(bucket_id=bucket_id).load().get(invoice_id)
             assert invoice is not None
             assert invoice.linked_transaction_ids == (transaction_id,)

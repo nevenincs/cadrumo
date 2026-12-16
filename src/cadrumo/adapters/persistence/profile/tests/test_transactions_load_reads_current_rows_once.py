@@ -81,14 +81,16 @@ def _count(monkeypatch: pytest.MonkeyPatch, name: str) -> list[str]:
     return calls
 
 
-def test_loading_current_rows_runs_no_migration_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_loading_current_rows_runs_no_migration_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _authority_operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         saved = TransactionCatalogue.from_transactions([_transaction("row-1"), _transaction("row-2")])
-        TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(saved)
+        TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(saved, operation=_authority_operation)
         migrations = _count(monkeypatch, "migrate_targets_atomically")
         version_scans = _count(monkeypatch, "peek_many_schema_versions")
 
-        loaded = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load()
+        loaded = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
 
     assert migrations == []
     assert version_scans == []
@@ -97,7 +99,10 @@ def test_loading_current_rows_runs_no_migration_read(tmp_path: Path, monkeypatch
 
 @pytest.mark.parametrize("fully_validated", (False, True))
 def test_catalogue_order_does_not_depend_on_index_set_iteration(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fully_validated: bool
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    fully_validated: bool,
+    _authority_operation: PinnedAuthorityOperation,
 ) -> None:
     """The same encrypted rows retain their canonical order across index permutations."""
 
@@ -113,24 +118,30 @@ def test_catalogue_order_does_not_depend_on_index_set_iteration(
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         saved = TransactionCatalogue.from_transactions([_transaction(f"row-{index}") for index in range(3)])
         repository = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
-        repository.save(saved)
+        repository.save(saved, operation=_authority_operation)
         expected = tuple(sorted(saved.transactions))
         observed: list[tuple[str, ...]] = []
         for order in (expected, tuple(reversed(expected))):
             index_ids = IndexIds(order)
-            monkeypatch.setattr(repository, "_load_index_ids", lambda selected=index_ids: selected)
-            loaded = repository.load_fully_validated() if fully_validated else repository.load()
+            monkeypatch.setattr(repository, "_load_index_ids", lambda selected=index_ids, *, operation: selected)
+            loaded = (
+                repository.load_fully_validated(operation=_authority_operation)
+                if fully_validated
+                else repository.load(operation=_authority_operation)
+            )
             observed.append(tuple(loaded.transactions))
 
     assert observed == [expected, expected]
 
 
-def test_one_stale_row_still_refuses_the_whole_read(tmp_path: Path) -> None:
+def test_one_stale_row_still_refuses_the_whole_read(
+    tmp_path: Path, _authority_operation: PinnedAuthorityOperation
+) -> None:
     """TEETH: a row below the current schema is never read as if it were current."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         stale = _transaction("row-stale")
         TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(
-            TransactionCatalogue.from_transactions([_transaction("row-current"), stale]),
+            TransactionCatalogue.from_transactions([_transaction("row-current"), stale]), operation=_authority_operation
         )
         stored_key = secure_object_key_digest(transaction_object_key(profile.bucket_id, stale.transaction_id))
         with session_scope(profile.repository.engine) as session:
@@ -144,16 +155,17 @@ def test_one_stale_row_still_refuses_the_whole_read(tmp_path: Path) -> None:
             )
 
         with pytest.raises(LedgerStorageError, match="explicit IVA authority migration before read"):
-            TransactionCatalogueRepository(bucket_id=profile.bucket_id).load()
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
 
 
 def test_the_explicit_revalidation_read_proves_every_stored_row(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _authority_operation: PinnedAuthorityOperation
 ) -> None:
     """An ordinary read trusts the store's binding for each row's id; the explicit re-validation re-derives it."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(
             TransactionCatalogue.from_transactions([_transaction(f"row-{index}") for index in range(3)]),
+            operation=_authority_operation,
         )
         derivations: list[str] = []
         derive = transaction_models.derive_transaction_id
@@ -163,20 +175,22 @@ def test_the_explicit_revalidation_read_proves_every_stored_row(
             return derive(*args, **kwargs)
 
         monkeypatch.setattr(transaction_models, "derive_transaction_id", counting)
-        TransactionCatalogueRepository(bucket_id=profile.bucket_id).load()
+        TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
         ordinary = len(derivations)
-        TransactionCatalogueRepository(bucket_id=profile.bucket_id).load_fully_validated()
+        TransactionCatalogueRepository(bucket_id=profile.bucket_id).load_fully_validated(operation=_authority_operation)
 
     assert ordinary == 0
     assert len(derivations) >= 3
 
 
-def test_a_tampered_stored_row_is_refused_by_the_explicit_revalidation(tmp_path: Path) -> None:
+def test_a_tampered_stored_row_is_refused_by_the_explicit_revalidation(
+    tmp_path: Path, _authority_operation: PinnedAuthorityOperation
+) -> None:
     """TEETH: a stored row whose body no longer derives its id fails the explicit re-validation read."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         target = _transaction("row-tampered")
         TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(
-            TransactionCatalogue.from_transactions([_transaction("row-intact"), target]),
+            TransactionCatalogue.from_transactions([_transaction("row-intact"), target]), operation=_authority_operation
         )
         object_key = transaction_object_key(profile.bucket_id, target.transaction_id)
         record = profile.repository.load(
@@ -198,4 +212,6 @@ def test_a_tampered_stored_row_is_refused_by_the_explicit_revalidation(tmp_path:
         )
 
         with pytest.raises(StoredTransactionDriftError):
-            TransactionCatalogueRepository(bucket_id=profile.bucket_id).load_fully_validated()
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id).load_fully_validated(
+                operation=_authority_operation
+            )

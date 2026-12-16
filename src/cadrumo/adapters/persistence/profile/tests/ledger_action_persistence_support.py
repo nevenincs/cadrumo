@@ -99,6 +99,7 @@ def create_manual_row(
     amount: _Decimal | None = None,
     booked_date: _date | None = None,
     occurred_at: _datetime | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[TransactionCatalogueRepository, BucketEventHistoryRepository, ManualLedgerTransactionResult]:
     # Import lazily because ``ledger_action_create_support`` imports this module
     # for the shared repository and invoice fixtures.
@@ -125,6 +126,7 @@ def create_manual_row(
             ),
             ports=ports,
             occurred_at=resolved_occurred_at,
+            operation=operation,
         )
     return transaction_repository, event_repository, created
 
@@ -322,6 +324,7 @@ def import_ledger_source(
     transaction_repository: TransactionCatalogueCoCommitWriterProtocol | None = None,
     bucket_event_repository: BucketEventHistoryCoCommitWriterProtocol | None = None,
     currency_normalizer: CurrencyNormalizationService | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> LedgerSourceImportResult:
     """Import one source through the prepare and persist boundaries the registered operation uses."""
     return persist_prepared_ledger_source_import(
@@ -329,4 +332,5 @@ def import_ledger_source(
         transaction_repository=transaction_repository,
         bucket_event_repository=bucket_event_repository,
         currency_normalizer=currency_normalizer,
+        operation=operation,
     )

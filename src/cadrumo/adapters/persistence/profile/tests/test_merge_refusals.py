@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.actions_split_merge import merge_transactions, split_transaction
@@ -42,6 +43,7 @@ def test_merge_refuses_partial_cohort(secure_objects: SecureObjectRepository) ->
             parent_command,
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -80,7 +82,9 @@ def test_merge_refuses_partial_cohort(secure_objects: SecureObjectRepository) ->
 
 def test_merge_refuses_duplicate_child_ids(secure_objects: SecureObjectRepository) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
-    _parent_result, split = split_setup(secure_objects, transaction_repository, event_repository)
+    _parent_result, split = split_setup(
+        secure_objects, transaction_repository, event_repository, operation=pinned_operation_for_tests()
+    )
     duplicate = (split.child_transaction_ids[0], split.child_transaction_ids[0])
 
     with (
@@ -102,7 +106,9 @@ def test_merge_refuses_duplicate_child_ids(secure_objects: SecureObjectRepositor
 
 def test_merge_refuses_cross_group(secure_objects: SecureObjectRepository) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
-    _parent_a, split_a = split_setup(secure_objects, transaction_repository, event_repository)
+    _parent_a, split_a = split_setup(
+        secure_objects, transaction_repository, event_repository, operation=pinned_operation_for_tests()
+    )
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
         objects=secure_objects,
@@ -121,6 +127,7 @@ def test_merge_refuses_cross_group(secure_objects: SecureObjectRepository) -> No
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 9, 9, 30, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -157,7 +164,9 @@ def test_merge_refuses_cross_group(secure_objects: SecureObjectRepository) -> No
 
 def test_merge_refuses_single_child(secure_objects: SecureObjectRepository) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
-    _parent_result, split = split_setup(secure_objects, transaction_repository, event_repository)
+    _parent_result, split = split_setup(
+        secure_objects, transaction_repository, event_repository, operation=pinned_operation_for_tests()
+    )
     with (
         pytest.raises(TransactionValidationError, match="at least two child"),
         ledger_ports_for_test(

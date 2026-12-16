@@ -6,6 +6,8 @@ from collections.abc import Iterable
 from datetime import date
 from typing import TYPE_CHECKING
 
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+
 if TYPE_CHECKING:
     from ...domain.transactions.date_partition import LedgerDatePartition
     from ...domain.transactions.models import TransactionCatalogue
@@ -35,26 +37,30 @@ class MemoizedTransactionCatalogueRepository:
         """Return the wrapped repository's bound bucket id."""
         return self._repository.bucket_id
 
-    def exists(self) -> bool:
+    def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         """Delegate the repository's cheap index-only existence read."""
-        return self._repository.exists()
+        return self._repository.exists(operation=operation)
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         """Load the full catalogue from storage at most once."""
         if self._catalogue is None:
-            self._catalogue = self._repository.load()
+            self._catalogue = self._repository.load(operation=operation)
         return self._catalogue
 
-    def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         """Load an exact date-window catalogue at most once."""
         key = (start, end)
         cached = self._date_range_catalogues.get(key)
         if cached is None:
-            cached = self._repository.load_for_date_range(start, end)
+            cached = self._repository.load_for_date_range(start, end, operation=operation)
             self._date_range_catalogues[key] = cached
         return cached
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         """Load one canonical contributor-id set at most once."""
         key = tuple(sorted(set(transaction_ids)))
         cached = self._id_catalogues.get(key)
@@ -81,22 +87,24 @@ class MemoizedTransactionCatalogueRepository:
                         )
                     break
             if cached is None:
-                cached = self._repository.load_by_ids(key)
+                cached = self._repository.load_by_ids(key, operation=operation)
             self._id_catalogues[key] = cached
         return cached
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         """Load an exact date-window partition at most once."""
         key = (start, end)
         cached = self._partition_catalogues.get(key)
         if cached is None:
-            cached = self._repository.partition_by_date_range(start, end)
+            cached = self._repository.partition_by_date_range(start, end, operation=operation)
             self._partition_catalogues[key] = cached
         return cached
 
-    def save(self, catalogue: TransactionCatalogue) -> None:
+    def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         """Delegate a :class:`TransactionCatalogue` write to the authority repository."""
-        self._repository.save(catalogue)
+        self._repository.save(catalogue, operation=operation)
         self._catalogue = None
         self._date_range_catalogues.clear()
         self._id_catalogues.clear()

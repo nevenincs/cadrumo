@@ -208,7 +208,7 @@ def test_over_budget_file_is_refused_before_persist_and_later_small_file_fits(
             source=SimpleNamespace(statement_account=None, parsed_rows=_parsed_rows(counts[name], "a" * 64)),
         )
 
-    def persist(staged, *, transaction_repository, bucket_event_repository, currency_normalizer):
+    def persist(staged, *, transaction_repository, bucket_event_repository, currency_normalizer, operation):
         del bucket_event_repository, currency_normalizer
         assert cancellation.active
         assert transaction_repository is repository
@@ -267,7 +267,7 @@ def test_a_file_whose_parsed_bytes_differ_from_the_preview_digest_is_refused_bef
             source=SimpleNamespace(statement_account=None, parsed_rows=_parsed_rows(2, digests[command.path.name])),
         )
 
-    def persist(staged, *, transaction_repository, bucket_event_repository, currency_normalizer):
+    def persist(staged, *, transaction_repository, bucket_event_repository, currency_normalizer, operation):
         del transaction_repository, bucket_event_repository, currency_normalizer
         persisted_paths.append(staged.command.path.name)
         return _source_result(bucket_id=str(_PROFILE), rows=2)
@@ -345,7 +345,7 @@ def test_each_source_is_staged_under_the_session_label_for_automation_and_the_pr
             command=command, source=SimpleNamespace(statement_account=None, parsed_rows=_parsed_rows(1, "a" * 64))
         )
 
-    def persist(staged, *, transaction_repository, bucket_event_repository, currency_normalizer):
+    def persist(staged, *, transaction_repository, bucket_event_repository, currency_normalizer, operation):
         del staged, transaction_repository, bucket_event_repository, currency_normalizer
         return _source_result(bucket_id=str(_PROFILE), rows=1)
 
@@ -399,7 +399,7 @@ def _imported_once(operation: PinnedAuthorityOperation, monkeypatch: pytest.Monk
             command=command, source=SimpleNamespace(statement_account=None, parsed_rows=_parsed_rows(rows, "a" * 64))
         )
 
-    def persist(staged, *, transaction_repository, bucket_event_repository, currency_normalizer):
+    def persist(staged, *, transaction_repository, bucket_event_repository, currency_normalizer, operation):
         del staged, transaction_repository, bucket_event_repository, currency_normalizer
         return LedgerSourceImportResult(
             rows=rows,

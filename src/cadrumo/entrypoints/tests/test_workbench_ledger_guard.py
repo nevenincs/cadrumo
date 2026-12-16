@@ -159,7 +159,9 @@ def test_a_quiet_capture_decodes_each_ledger_catalogue_once(
     tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
-        TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(TransactionCatalogue.from_transactions((_row("a"),)))
+        TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(
+            TransactionCatalogue.from_transactions((_row("a"),)), operation=operation
+        )
         door = _door(operation)
         captured: list[WorkbenchGenerationInputsV1] = []
         calculation_store = cast(_Store[CalculationRevisionCatalogue], door.calculation_repository)
@@ -178,7 +180,9 @@ def test_the_counter_detects_the_second_decode_without_revisions(
     tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
-        TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(TransactionCatalogue.from_transactions((_row("a"),)))
+        TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(
+            TransactionCatalogue.from_transactions((_row("a"),)), operation=operation
+        )
         door = _door(operation, withhold_revisions=True)
         calculation_store = cast(_Store[CalculationRevisionCatalogue], door.calculation_repository)
         counts = _calls((_TRANSACTION_LOAD, _INVOICE_LOAD), door.read_workbench_generation_inputs)
@@ -193,7 +197,7 @@ def test_a_ledger_write_during_capture_refuses_the_generation(
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID)
-        repository.save(TransactionCatalogue.from_transactions((_row("a"),)))
+        repository.save(TransactionCatalogue.from_transactions((_row("a"),)), operation=operation)
         reads = 0
 
         def session_then_write() -> HomeAccountSession:
@@ -203,7 +207,7 @@ def test_a_ledger_write_during_capture_refuses_the_generation(
             reads += 1
             if reads == 2:
                 TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(
-                    TransactionCatalogue.from_transactions((_row("a"), _row("b")))
+                    TransactionCatalogue.from_transactions((_row("a"), _row("b"))), operation=operation
                 )
             return HomeAccountSession(
                 posture=HomeSessionPosture.ACTIVE,

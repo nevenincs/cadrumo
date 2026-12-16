@@ -387,7 +387,7 @@ class LedgerSearchExecutor:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             return project_ledger_search(
                 payload,
-                transactions=ports.transaction_repository.load().transactions.values(),
+                transactions=ports.transaction_repository.load(operation=operation).transactions.values(),
                 invoices=(
                     invoice
                     for invoice in ports.invoice_repository.load().values()

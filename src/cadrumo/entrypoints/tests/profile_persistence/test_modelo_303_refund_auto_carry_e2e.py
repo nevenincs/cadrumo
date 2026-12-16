@@ -246,7 +246,7 @@ def _file_negative_2t_period(*, redeme_enrolled: bool, period: str = _REFUND_PER
             calculation_repository=calc_repo,
             bucket_event_repository=event_repo,
         ) as _calculation_ports_266:
-            seed_m303_period_cuotas(work_unit.work_unit_id, soportado=M303_LEDGER_CUOTA)
+            seed_m303_period_cuotas(work_unit.work_unit_id, soportado=M303_LEDGER_CUOTA, operation=operation)
             revision = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
                 work_unit.work_unit_id,
                 actor="operator",

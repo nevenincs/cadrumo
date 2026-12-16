@@ -161,6 +161,7 @@ def test_first_activity_2026_m303_calculates_linked_invoices_without_joint_retur
             }
         },
         authority=operation,
+        operation=operation,
     )
     invoice_ports = build_catalogue_creation_ports(bucket_id=BUCKET_ID)
     issued = build_catalogue_invoice(
@@ -187,9 +188,10 @@ def test_first_activity_2026_m303_calculates_linked_invoices_without_joint_retur
                 transaction.model_copy(update={"invoice_id": issued.invoice_id})
                 if transaction.direction is TransactionDirection.INCOMING
                 else transaction
-                for transaction in ledger.load().transactions.values()
+                for transaction in ledger.load(operation=operation).transactions.values()
             )
-        )
+        ),
+        operation=operation,
     )
     period = Period.from_year_and_code(2026, "1T")
     snapshot = operation.snapshot("303", filing_year=2026, period="1T")
@@ -262,7 +264,7 @@ def test_calculation_persists_the_selected_precedence_value_and_its_disagreement
 ) -> None:
     """An allowed higher-tier value wins, but its contested filing figure still withholds filing after reload."""
     store_profile(secure_objects)
-    persist_year_of_invoices(secure_objects, authority=operation)
+    persist_year_of_invoices(secure_objects, authority=operation, operation=operation)
     work, _revision = calculate_m303_quarter_revision(secure_objects, period="1T", operation=operation)
     calculation = calculate_modelo_revision_with_trusted_mesh_sources(
         work.work_unit_id,
@@ -314,7 +316,7 @@ def test_persisted_m303_ledger_revision_verifies_and_exports(
 ) -> None:
     """Persona-like persisted ledger input verifies under the live revision and exports its fichero."""
     store_profile(secure_objects)
-    stored = persist_year_of_invoices(secure_objects, authority=operation)
+    stored = persist_year_of_invoices(secure_objects, authority=operation, operation=operation)
     wu_repo = WorkUnitCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
     cr_repo = CalculationRevisionCatalogueRepository(objects=secure_objects)
     filing_repo = ModeloRecordCatalogueRepository(objects=secure_objects)
@@ -395,7 +397,11 @@ def test_irene_sl_local_m303_files_support_m390_verify_and_annual_export(
     """
     store_irene_sl_profile(secure_objects)
     stored = persist_year_of_invoices(
-        secure_objects, filing_year=IRENE_YEAR, facts_by_period=IRENE_QUARTER_FACTS, authority=operation
+        secure_objects,
+        filing_year=IRENE_YEAR,
+        facts_by_period=IRENE_QUARTER_FACTS,
+        authority=operation,
+        operation=operation,
     )
     workflow_profile = ireneworkflow_profile()
     wu_repo = WorkUnitCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
@@ -543,7 +549,7 @@ def test_ledger_drives_m303_quarters_and_folds_into_m390_annual(
 ) -> None:
     """The full yearly IVA cadence: persisted ledger → 4×M303 → M390 reconciliation."""
     store_profile(secure_objects)
-    stored = persist_year_of_invoices(secure_objects, authority=operation)
+    stored = persist_year_of_invoices(secure_objects, authority=operation, operation=operation)
 
     computed: ComputedM303CasillasByPeriod = {}
     for period in QUARTER_ORDER:
@@ -606,7 +612,7 @@ def test_m390_refuses_zero_reconciliation_when_m303_calculated_but_observations_
 ) -> None:
     """Laura regression: calculated nonzero 303 quarters must not become zero M390 reconciliation slots."""
     store_profile(secure_objects)
-    persist_year_of_invoices(secure_objects, authority=operation)
+    persist_year_of_invoices(secure_objects, authority=operation, operation=operation)
 
     computed: ComputedM303CasillasByPeriod = {}
     revision_ids: dict[str, str] = {}
@@ -666,7 +672,7 @@ def test_m390_refusal_names_a_verified_unfiled_quarter_apart_from_unverified_one
     the filing.
     """
     store_profile(secure_objects)
-    persist_year_of_invoices(secure_objects, authority=operation)
+    persist_year_of_invoices(secure_objects, authority=operation, operation=operation)
     wu_repo = WorkUnitCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
     cr_repo = CalculationRevisionCatalogueRepository(objects=secure_objects)
     units = {}

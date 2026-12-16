@@ -181,7 +181,7 @@ def _recargo_sale(
 
 
 def _persist_two_quarters_of_recargo_sales(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
 ) -> RecargoAmountsByPeriod:
     """Persist both quarters' general + reduced recargo sales once upfront.
 
@@ -211,7 +211,7 @@ def _persist_two_quarters_of_recargo_sales(
             assert sale.recargo_amount is not None
             stored[period][tier] = sale.recargo_amount
     tx_repo = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects)
-    tx_repo.save(TransactionCatalogue.from_transactions(tuple(transactions)))
+    tx_repo.save(TransactionCatalogue.from_transactions(tuple(transactions)), operation=operation)
     return stored
 
 
@@ -296,7 +296,7 @@ def test_ledger_recargo_sales_populate_m303_recargo_casillas_per_quarter(
 ) -> None:
     """Recargo repercutido sales fold into each quarter's M303 recargo cuotas, period-scoped."""
     seed_ready_profile(bucket_id=_BUCKET_ID, at=_T0)
-    stored = _persist_two_quarters_of_recargo_sales(secure_objects)
+    stored = _persist_two_quarters_of_recargo_sales(secure_objects, operation=operation)
 
     computed: RecargoAmountsByPeriod = {}
     for period in ("1T", "2T"):

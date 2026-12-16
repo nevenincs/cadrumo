@@ -224,7 +224,7 @@ def test_finalized_modelo_blocks_destructive_ledger_edit(
     objects = secure_objects
     tx = _txn(taxable_base=Decimal("100.00"))
     TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).save(
-        TransactionCatalogue.from_transactions((tx,)),
+        TransactionCatalogue.from_transactions((tx,)), operation=operation
     )
     snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=(tx.transaction_id,),

@@ -156,12 +156,14 @@ def _seed_filer(*, criterion: str, family: tuple[UserProfileFact, ...] = ()) -> 
     )
 
 
-def _calculate(objects: SecureObjectRepository, *, activity_key: str | None) -> CalculationRevision:
+def _calculate(
+    objects: SecureObjectRepository, *, activity_key: str | None, operation: PinnedAuthorityOperation
+) -> CalculationRevision:
     # The filer's result is a refund, so the export's account page needs the designated account.
     register_refund_account(objects)
     # The activity states it held no existencias, so the stock variation and purchase casillas read zero.
     InventoryLedgerRepository(objects=objects).save(InventoryLedgerDocument(ledgers=(closed_no_stock_ledger(YEAR),)))
-    persist_ledger(objects)
+    persist_ledger(objects, operation=operation)
     seed_prior_year_m100(objects)
     for period, result in OFFICIAL_M130_C19.items():
         import_official_m130_result_observation(objects, period=period, c19_value=result)
@@ -204,10 +206,10 @@ def _family_facts(*, minor_children: bool, authority: GovernedFactSource) -> tup
 
 @pytest.mark.parametrize("criterion", [DEVENGO, CASH])
 def test_a_direct_estimation_export_stating_its_activity_key_is_valid(
-    secure_objects: SecureObjectRepository, tmp_path: Path, criterion: str
+    secure_objects: SecureObjectRepository, tmp_path: Path, criterion: str, operation: PinnedAuthorityOperation
 ) -> None:
     _seed_filer(criterion=criterion)
-    revision = _calculate(secure_objects, activity_key=_ACTIVITY_KEY)
+    revision = _calculate(secure_objects, activity_key=_ACTIVITY_KEY, operation=operation)
 
     payload = verify_and_export(revision, secure_objects, tmp_path / "modelo-100.xml")
 
@@ -223,11 +225,13 @@ def test_a_direct_estimation_export_stating_its_activity_key_is_valid(
 
 
 def test_the_oracle_read_the_real_schema_and_fails_on_a_planted_missing_element(
-    secure_objects: SecureObjectRepository, tmp_path: Path
+    secure_objects: SecureObjectRepository, tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     _seed_filer(criterion=DEVENGO)
     payload = verify_and_export(
-        _calculate(secure_objects, activity_key=_ACTIVITY_KEY), secure_objects, tmp_path / "modelo-100.xml"
+        _calculate(secure_objects, activity_key=_ACTIVITY_KEY, operation=operation),
+        secure_objects,
+        tmp_path / "modelo-100.xml",
     )
     document = etree.fromstring(payload)
     block = document.find(_ACTIVITY_BLOCK)
@@ -313,10 +317,10 @@ def _export(
 
 
 def test_income_with_no_stated_activity_key_blocks_verification_and_the_export_refuses_the_same_box(
-    secure_objects: SecureObjectRepository, tmp_path: Path
+    secure_objects: SecureObjectRepository, tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     _seed_filer(criterion=DEVENGO)
-    revision = _calculate(secure_objects, activity_key=None)
+    revision = _calculate(secure_objects, activity_key=None, operation=operation)
     output = tmp_path / "modelo-100.xml"
 
     (finding,) = _refused_by_verification(revision)
@@ -334,10 +338,10 @@ def test_income_with_no_stated_activity_key_blocks_verification_and_the_export_r
 
 
 def test_an_export_archive_payload_is_refused_before_it_is_handed_over(
-    secure_objects: SecureObjectRepository, tmp_path: Path
+    secure_objects: SecureObjectRepository, tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     _seed_filer(criterion=DEVENGO)
-    revision = _calculate(secure_objects, activity_key=None)
+    revision = _calculate(secure_objects, activity_key=None, operation=operation)
     _sealed(revision, secure_objects)
     consumer = _CollectingPayloadConsumer()
 
@@ -352,10 +356,10 @@ def test_an_export_archive_payload_is_refused_before_it_is_handed_over(
 
 
 def test_a_complete_return_reaches_the_export_archive_consumer(
-    secure_objects: SecureObjectRepository, tmp_path: Path
+    secure_objects: SecureObjectRepository, tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     _seed_filer(criterion=DEVENGO)
-    revision = _calculate(secure_objects, activity_key=_ACTIVITY_KEY)
+    revision = _calculate(secure_objects, activity_key=_ACTIVITY_KEY, operation=operation)
     _sealed(revision, secure_objects)
     consumer = _CollectingPayloadConsumer()
 
@@ -370,7 +374,7 @@ def test_a_claimed_descendant_minimum_with_no_identifying_row_blocks_verificatio
     secure_objects: SecureObjectRepository, tmp_path: Path, minor_children: bool, operation: PinnedAuthorityOperation
 ) -> None:
     _seed_filer(criterion=DEVENGO, family=_family_facts(minor_children=minor_children, authority=operation))
-    revision = _calculate(secure_objects, activity_key=_ACTIVITY_KEY)
+    revision = _calculate(secure_objects, activity_key=_ACTIVITY_KEY, operation=operation)
     assert Decimal(revision.casilla_values[_box("MDES")]) > 0
     output = tmp_path / "modelo-100.xml"
 

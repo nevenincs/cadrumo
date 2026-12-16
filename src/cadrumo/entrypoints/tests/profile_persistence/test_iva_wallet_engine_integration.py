@@ -141,7 +141,9 @@ def test_wallet_capture_decision_feeds_real_modelo_303_engine_from_prior_filing_
             calculation_repository=calc_repo,
             bucket_event_repository=event_repo,
         ) as _calculation_ports_121:
-            seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA)
+            seed_m303_period_cuotas(
+                work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA, operation=_authority_operation_for_test
+            )
             revision = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
                 work_unit.work_unit_id,
                 actor="operator",
@@ -200,7 +202,7 @@ def test_no_seed_303_calculate_with_prior_filed_history_stays_safely_blocked(
                 bucket_event_repository=event_repo,
             ) as _calculation_ports_173,
         ):
-            seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA)
+            seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA, operation=operation)
             calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
                 work_unit.work_unit_id,
                 actor="operator",
@@ -275,7 +277,9 @@ def test_missing_wallet_filed_history_decision_blocks_real_modelo_303_engine(
                 bucket_event_repository=event_repo,
             ) as _calculation_ports_237,
         ):
-            seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA)
+            seed_m303_period_cuotas(
+                work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA, operation=_authority_operation_for_test
+            )
             calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
                 work_unit.work_unit_id,
                 actor="operator",
@@ -318,7 +322,7 @@ def test_a_filed_envelope_replaces_the_calculation_grade_carry_of_a_calculated_p
             calculation_repository=calc_repo,
             bucket_event_repository=event_repo,
         ) as _calculation_ports_278:
-            seed_m303_period_cuotas(work_unit_1t.work_unit_id, repercutido=Decimal("84.00"))
+            seed_m303_period_cuotas(work_unit_1t.work_unit_id, repercutido=Decimal("84.00"), operation=operation)
             revision_1t = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
                 work_unit_1t.work_unit_id,
                 actor="operator",
@@ -344,7 +348,7 @@ def test_a_filed_envelope_replaces_the_calculation_grade_carry_of_a_calculated_p
             calculation_repository=calc_repo,
             bucket_event_repository=event_repo,
         ) as _calculation_ports_300:
-            seed_m303_period_cuotas(work_unit_2t.work_unit_id, repercutido=M303_LEDGER_CUOTA)
+            seed_m303_period_cuotas(work_unit_2t.work_unit_id, repercutido=M303_LEDGER_CUOTA, operation=operation)
             calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
                 work_unit_2t.work_unit_id,
                 actor="operator",
@@ -384,7 +388,7 @@ def test_a_filed_envelope_replaces_the_calculation_grade_carry_of_a_calculated_p
             calculation_repository=calc_repo,
             bucket_event_repository=event_repo,
         ) as _calculation_ports_327:
-            seed_m303_period_cuotas(work_unit_2t.work_unit_id, repercutido=M303_LEDGER_CUOTA)
+            seed_m303_period_cuotas(work_unit_2t.work_unit_id, repercutido=M303_LEDGER_CUOTA, operation=operation)
             revision_2t = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
                 work_unit_2t.work_unit_id,
                 actor="operator",
@@ -469,7 +473,9 @@ def test_wallet_capture_decision_feeds_real_modelo_303_engine_from_prior_year_hi
             calculation_repository=calc_repo,
             bucket_event_repository=event_repo,
         ) as _calculation_ports_403:
-            seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA)
+            seed_m303_period_cuotas(
+                work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA, operation=_authority_operation_for_test
+            )
             revision = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
                 work_unit.work_unit_id,
                 actor="operator",
@@ -506,7 +512,7 @@ def _calculate_credit_1t(
         calculation_repository=calc_repo,
         bucket_event_repository=event_repo,
     ) as _calculation_ports_435:
-        seed_m303_period_cuotas(work_unit.work_unit_id, soportado=M303_LEDGER_CUOTA)
+        seed_m303_period_cuotas(work_unit.work_unit_id, soportado=M303_LEDGER_CUOTA, operation=operation)
         revision = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
             work_unit.work_unit_id,
             actor="operator",
@@ -634,7 +640,7 @@ def test_refunded_filed_envelope_feeds_zero_to_wallet_and_never_reappears(
             calculation_repository=calc_repo,
             bucket_event_repository=event_repo,
         ) as _calculation_ports_525:
-            seed_m303_period_cuotas(work_unit_2t.work_unit_id, repercutido=M303_LEDGER_CUOTA)
+            seed_m303_period_cuotas(work_unit_2t.work_unit_id, repercutido=M303_LEDGER_CUOTA, operation=operation)
             revision_2t = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
                 work_unit_2t.work_unit_id,
                 actor="operator",
@@ -671,7 +677,7 @@ def test_refunded_filed_envelope_feeds_zero_to_wallet_and_never_reappears(
             calculation_repository=calc_repo,
             bucket_event_repository=event_repo,
         ) as _calculation_ports_555:
-            seed_m303_period_cuotas(work_unit_3t.work_unit_id, repercutido=M303_LEDGER_CUOTA)
+            seed_m303_period_cuotas(work_unit_3t.work_unit_id, repercutido=M303_LEDGER_CUOTA, operation=operation)
             revision_3t = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
                 work_unit_3t.work_unit_id,
                 actor="operator",
@@ -1039,7 +1045,7 @@ def _calculate_and_verify_2t(
         calculation_repository=calc_repo,
         bucket_event_repository=event_repo,
     ) as ports:
-        seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA)
+        seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA, operation=operation)
         revision = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
             work_unit.work_unit_id,
             actor="operator",

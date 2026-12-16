@@ -188,7 +188,9 @@ def _expense_transaction(
     )
 
 
-def _seed_sofia_ledger(objects: SecureObjectRepository) -> tuple[Transaction, ...]:
+def _seed_sofia_ledger(
+    objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
+) -> tuple[Transaction, ...]:
     transactions = (
         _expense_transaction(
             "sofia-autonomos-ss",
@@ -210,7 +212,7 @@ def _seed_sofia_ledger(objects: SecureObjectRepository) -> tuple[Transaction, ..
         ),
     )
     TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).save(
-        TransactionCatalogue.from_transactions(transactions),
+        TransactionCatalogue.from_transactions(transactions), operation=operation
     )
     InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).save(InvoiceCatalogue())
     return transactions
@@ -253,7 +255,7 @@ def test_sofia_m100_work_create_and_calculate_exposes_0186_and_0199(
 ) -> None:
     """Work create must not treat the M100 modalidad selector as export layout."""
     _seed_sofia_profile(secure_objects)
-    transactions = _seed_sofia_ledger(secure_objects)
+    transactions = _seed_sofia_ledger(secure_objects, operation=operation)
     _seed_prior_year_m100_zero_carry(secure_objects)
 
     # This was Sofia's blocker: resolving/creating the annual M100 work raised the

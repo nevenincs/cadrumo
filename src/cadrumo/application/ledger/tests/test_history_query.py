@@ -27,6 +27,7 @@ from ....domain.buckets.event import (
     bucket_event_order_key,
     derive_bucket_event_id,
 )
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.lineage_models import TransactionEditLineageEntry
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -148,31 +149,32 @@ def _stored(*transactions: Transaction) -> Generator[TransactionCatalogueCoCommi
     )
 
 
-def test_the_anchor_set_is_the_transaction_itself_when_it_has_no_lineage() -> None:
+def test_the_anchor_set_is_the_transaction_itself_when_it_has_no_lineage(operation: PinnedAuthorityOperation) -> None:
     """The baseline: one identity, one anchor."""
     transaction = _transaction(provider_id="a")
     with _stored(transaction) as repository:
         anchors = ledger_history_object_ids(
-            transaction_id=transaction.transaction_id,
-            transaction_repository=repository,
+            transaction_id=transaction.transaction_id, transaction_repository=repository, operation=operation
         )
 
     assert anchors == (transaction.transaction_id,)
 
 
-def test_an_unknown_id_still_anchors_on_itself() -> None:
+def test_an_unknown_id_still_anchors_on_itself(operation: PinnedAuthorityOperation) -> None:
     """A superseded id must resolve to a chain, never to an empty answer.
 
     The catalogue no longer holds the old identity after an edit, so returning
     nothing here is what would make an operator's written-down id look invalid.
     """
     with _stored(_transaction(provider_id="a")) as repository:
-        anchors = ledger_history_object_ids(transaction_id=_PRIOR, transaction_repository=repository)
+        anchors = ledger_history_object_ids(
+            transaction_id=_PRIOR, transaction_repository=repository, operation=operation
+        )
 
     assert anchors == (_PRIOR,)
 
 
-def test_split_siblings_are_excluded_unless_the_caller_opts_in() -> None:
+def test_split_siblings_are_excluded_unless_the_caller_opts_in(operation: PinnedAuthorityOperation) -> None:
     """Siblings share a parent; they are not earlier names for this row."""
     transaction = _transaction(provider_id="a")
     with _stored(transaction) as repository:
@@ -180,18 +182,20 @@ def test_split_siblings_are_excluded_unless_the_caller_opts_in() -> None:
             transaction_id=transaction.transaction_id,
             transaction_repository=repository,
             include_split_siblings=False,
+            operation=operation,
         )
         with_siblings = ledger_history_object_ids(
             transaction_id=transaction.transaction_id,
             transaction_repository=repository,
             include_split_siblings=True,
+            operation=operation,
         )
 
     # This row has no split lineage, so opting in must not invent anchors.
     assert without == with_siblings == (transaction.transaction_id,)
 
 
-def test_a_history_read_reports_its_anchors_and_ends_with_its_only_page() -> None:
+def test_a_history_read_reports_its_anchors_and_ends_with_its_only_page(operation: PinnedAuthorityOperation) -> None:
     """A row without events answers one empty page that names no next page."""
     transaction = _transaction(provider_id="a")
     with _stored(transaction) as repository:
@@ -200,6 +204,7 @@ def test_a_history_read_reports_its_anchors_and_ends_with_its_only_page() -> Non
             bucket_id=_BUCKET,
             transaction_repository=repository,
             bucket_event_repository=_EmptyBucketEventHistory(),
+            operation=operation,
         )
 
     assert history.bucket_id == _BUCKET
@@ -209,7 +214,7 @@ def test_a_history_read_reports_its_anchors_and_ends_with_its_only_page() -> Non
     assert history.next_before is None
 
 
-def test_the_assembled_chain_is_ordered_by_occurrence() -> None:
+def test_the_assembled_chain_is_ordered_by_occurrence(operation: PinnedAuthorityOperation) -> None:
     """Ordering is the contract; a caller renders the chain as given."""
     transaction = _transaction(provider_id="a")
     with _stored(transaction) as repository:
@@ -218,13 +223,14 @@ def test_the_assembled_chain_is_ordered_by_occurrence() -> None:
             bucket_id=_BUCKET,
             transaction_repository=repository,
             bucket_event_repository=_EmptyBucketEventHistory(),
+            operation=operation,
         )
 
     occurred = [event.occurred_at for event in history.events]
     assert occurred == sorted(occurred)
 
 
-def test_merged_history_uses_event_id_to_order_same_instant_lineage_events() -> None:
+def test_merged_history_uses_event_id_to_order_same_instant_lineage_events(operation: PinnedAuthorityOperation) -> None:
     """Anchor collection order cannot decide ties between lineage identities."""
     transaction = _transaction(provider_id="a")
     current_event = _transaction_event(transaction.transaction_id)
@@ -259,18 +265,21 @@ def test_merged_history_uses_event_id_to_order_same_instant_lineage_events() -> 
             bucket_id=_BUCKET,
             transaction_repository=transaction_repository,
             bucket_event_repository=event_repository,
+            operation=operation,
         )
         newest = read_ledger_history(
             LedgerHistoryQuery(transaction_id=transaction.transaction_id, limit=1),
             bucket_id=_BUCKET,
             transaction_repository=transaction_repository,
             bucket_event_repository=event_repository,
+            operation=operation,
         )
         older = read_ledger_history(
             LedgerHistoryQuery(transaction_id=transaction.transaction_id, limit=1, before=newest.next_before),
             bucket_id=_BUCKET,
             transaction_repository=transaction_repository,
             bucket_event_repository=event_repository,
+            operation=operation,
         )
 
     assert history.object_ids == (transaction.transaction_id, previous_id)

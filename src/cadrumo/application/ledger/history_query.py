@@ -23,6 +23,7 @@ from pydantic import BaseModel, PositiveInt
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType, bucket_event_order_key
 from ...domain.buckets.protocols import BucketEventKeyedReaderProtocol, BucketEventPage, BucketEventSelection
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from .actions_common import resolve_bucket_event_repository, resolve_transaction_repository
 
 if TYPE_CHECKING:
@@ -106,6 +107,7 @@ def ledger_history_object_ids(
     transaction_repository: TransactionCatalogueRepositoryProtocol,
     include_split_siblings: bool = False,
     catalogue: TransactionCatalogue | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[str, ...]:
     """Return the :class:`TransactionCatalogue` event anchors for ``transaction_id``.
 
@@ -125,7 +127,7 @@ def ledger_history_object_ids(
     catalogue is loaded.
     """
     if catalogue is None:
-        catalogue = transaction_repository.load()
+        catalogue = transaction_repository.load(operation=operation)
     transaction = catalogue.get(transaction_id)
     object_ids: list[str] = [transaction_id]
     if transaction is not None:
@@ -147,6 +149,7 @@ def read_ledger_history(
     transaction_repository: TransactionCatalogueCoCommitWriterProtocol,
     bucket_event_repository: BucketEventHistoryCoCommitWriterProtocol,
     transaction_catalogue: TransactionCatalogue | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> LedgerHistoryV1:
     """Read one page of a transaction's event chain, newest recorded first.
 
@@ -160,6 +163,7 @@ def read_ledger_history(
         bucket_event_repository: Explicit bucket-scoped event-history port.
         transaction_catalogue: The :class:`TransactionCatalogue` already read for prefix resolution, if
             any. It must hold the query's transaction: that row alone, or the whole catalogue.
+        operation: The pinned authority operation the caller holds.
 
     Returns:
         The page, with the anchor ids it came from and the position of the next page.
@@ -171,6 +175,7 @@ def read_ledger_history(
         transaction_repository=tx_repo,
         include_split_siblings=query.include_split_siblings,
         catalogue=transaction_catalogue,
+        operation=operation,
     )
     anchored = frozenset(object_ids)
 
@@ -208,6 +213,7 @@ def read_whole_ledger_history(
     transaction_repository: TransactionCatalogueCoCommitWriterProtocol,
     bucket_event_repository: BucketEventHistoryCoCommitWriterProtocol,
     transaction_catalogue: TransactionCatalogue | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> LedgerHistoryV1:
     """Read every event of one transaction's chain, page after page, in order of occurrence.
 
@@ -225,6 +231,7 @@ def read_whole_ledger_history(
             transaction_repository=transaction_repository,
             bucket_event_repository=bucket_event_repository,
             transaction_catalogue=transaction_catalogue,
+            operation=operation,
         )
         events.extend(read.events)
         if read.next_before is None:

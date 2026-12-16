@@ -250,6 +250,7 @@ def test_two_sectors_apportion_at_own_percentage_with_common_use_split(
                     _purchase("buy-common", sector_id=None),
                 ),
             ),
+            operation=authority_operation,
         )
         ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=objects).save(
             register_2026, operation=authority_operation

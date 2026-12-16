@@ -170,7 +170,7 @@ def _deducible_cuota(objects: SecureObjectRepository, *, operation: PinnedAuthor
 
     revision = published_authority_operation().revision_with_export_layouts("303", "2022")
     tx_repo = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects)
-    tx_repo.save(TransactionCatalogue.from_transactions(_txns()))
+    tx_repo.save(TransactionCatalogue.from_transactions(_txns()), operation=operation)
     aggregation = aggregate_iva_ledger_observations_from_repositories(
         bucket_id=_BUCKET_ID,
         period=_PERIOD,
@@ -246,6 +246,7 @@ def test_each_art106_regla_isolated(
         tx_repo = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects)
         tx_repo.save(
             TransactionCatalogue.from_transactions((_classified_purchase("solo", classification),)),
+            operation=authority_operation,
         )
         aggregation = aggregate_iva_ledger_observations_from_repositories(
             bucket_id=_BUCKET_ID,

@@ -217,7 +217,9 @@ def ports(world: _World) -> LedgerActionPorts:
     return compose_ledger_action_ports(bucket_id=world.profile_id, operation=world.operation)
 
 
-def _ledger_row(world: _World, ports: LedgerActionPorts, **fields: object) -> Transaction:
+def _ledger_row(
+    world: _World, ports: LedgerActionPorts, *, operation: PinnedAuthorityOperation, **fields: object
+) -> Transaction:
     values: dict[str, object] = {
         "bucket_id": world.profile_id,
         "booked_date": date(_YEAR, 5, 2),
@@ -228,7 +230,9 @@ def _ledger_row(world: _World, ports: LedgerActionPorts, **fields: object) -> Tr
         "irpf_category": RENTAL_LINK_IRPF_CATEGORY,
         **fields,
     }
-    return create_manual_transaction(ManualLedgerTransactionCommand.model_validate(values), ports=ports).transaction
+    return create_manual_transaction(
+        ManualLedgerTransactionCommand.model_validate(values), ports=ports, operation=operation
+    ).transaction
 
 
 def _read(world: _World, **request: object) -> ProfileRecordGroupsResult:
@@ -246,7 +250,7 @@ def _read(world: _World, **request: object) -> ProfileRecordGroupsResult:
 def test_a_property_is_served_with_its_lease_its_accessory_and_the_ledger_rows_naming_any_of_them(
     world: _World, ports: LedgerActionPorts
 ) -> None:
-    rent = _ledger_row(world, ports, arrendamiento_ref=str(world.lease))
+    rent = _ledger_row(world, ports, arrendamiento_ref=str(world.lease), operation=pinned_operation_for_tests())
     expense = _ledger_row(
         world,
         ports,
@@ -256,6 +260,7 @@ def test_a_property_is_served_with_its_lease_its_accessory_and_the_ledger_rows_n
         description="cuota",
         inmueble_ref=str(world.accessory),
         gasto_capital_inmobiliario=require_gasto_capital_inmobiliario("comunidad", authority=world.operation),
+        operation=pinned_operation_for_tests(),
     )
 
     page = _read(world, output_language=OutputLanguage.EN)
@@ -318,7 +323,7 @@ def test_every_word_is_served_in_the_language_asked_for(world: _World) -> None:
 def test_a_continuation_is_pinned_and_refused_once_the_linked_ledger_rows_move(
     world: _World, ports: LedgerActionPorts
 ) -> None:
-    _ledger_row(world, ports, arrendamiento_ref=str(world.lease))
+    _ledger_row(world, ports, arrendamiento_ref=str(world.lease), operation=pinned_operation_for_tests())
     first = _read(world, limit=1)
     assert first.outcome == "page" and len(first.items) == 1 and first.next_cursor == 1
     pin = {
@@ -330,7 +335,13 @@ def test_a_continuation_is_pinned_and_refused_once_the_linked_ledger_rows_move(
     second = _read(world, cursor=1, limit=1, **pin)
     assert second.outcome == "page" and isinstance(second.items[0], ProfileRecordMemberItem)
 
-    _ledger_row(world, ports, arrendamiento_ref=str(world.lease), description="second rent")
+    _ledger_row(
+        world,
+        ports,
+        arrendamiento_ref=str(world.lease),
+        description="second rent",
+        operation=pinned_operation_for_tests(),
+    )
     stale = _read(world, cursor=1, limit=1, **pin)
     assert stale.outcome == "refused" and stale.refusal_code is ProfileRecordGroupsRefusalCode.STALE_REVISION
     assert stale.items == ()
@@ -380,7 +391,7 @@ def test_each_stored_row_carries_its_edit_and_remove_doors_routed_to_the_registe
 def test_every_item_says_what_kind_of_thing_it_is_in_the_language_asked_for(
     world: _World, ports: LedgerActionPorts
 ) -> None:
-    _ledger_row(world, ports, arrendamiento_ref=str(world.lease))
+    _ledger_row(world, ports, arrendamiento_ref=str(world.lease), operation=pinned_operation_for_tests())
     for language in OutputLanguage:
         page = _read(world, output_language=language)
         kinds: set[str] = set()
@@ -405,7 +416,7 @@ def test_a_stale_continuation_is_refused_with_served_words_in_the_language_asked
         "expected_content_digest": first.content_digest,
         "expected_ledger_digest": first.ledger_digest,
     }
-    _ledger_row(world, ports, arrendamiento_ref=str(world.lease))
+    _ledger_row(world, ports, arrendamiento_ref=str(world.lease), operation=pinned_operation_for_tests())
     for language in OutputLanguage:
         stale = _read(world, cursor=1, limit=1, output_language=language, **pin)
         assert stale.refusal_code is ProfileRecordGroupsRefusalCode.STALE_REVISION
@@ -420,7 +431,13 @@ def test_a_page_that_starts_inside_a_groups_ledger_rows_states_their_place_and_t
     world: _World, ports: LedgerActionPorts
 ) -> None:
     for day in (2, 3, 4):
-        _ledger_row(world, ports, booked_date=date(_YEAR, 5, day), arrendamiento_ref=str(world.lease))
+        _ledger_row(
+            world,
+            ports,
+            booked_date=date(_YEAR, 5, day),
+            arrendamiento_ref=str(world.lease),
+            operation=pinned_operation_for_tests(),
+        )
     whole = _read(world)
     head = whole.items[0]
     assert isinstance(head, ProfileRecordGroupItem) and head.ledger_row_count == 3

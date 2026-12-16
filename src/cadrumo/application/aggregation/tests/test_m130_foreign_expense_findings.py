@@ -166,7 +166,12 @@ def test_an_expense_box_held_by_unplaced_movements_names_each_movement_and_why(
         clear_output_language_cache()
         try:
             resolution = resolve_m130(
-                ActivityAssetHistory(), "1T", rows=rows, year=year, profile=_accrual_profile(year)
+                ActivityAssetHistory(),
+                "1T",
+                rows=rows,
+                year=year,
+                profile=_accrual_profile(year),
+                operation=authority_operation,
             )
         finally:
             clear_output_language_cache()
@@ -217,7 +222,14 @@ def test_a_stated_accrual_date_places_the_movement_and_the_box_resolves(
         operation=authority_operation,
     )
 
-    resolution = resolve_m130(ActivityAssetHistory(), "1T", rows=(row,), year=year, profile=_accrual_profile(year))
+    resolution = resolve_m130(
+        ActivityAssetHistory(),
+        "1T",
+        rows=(row,),
+        year=year,
+        profile=_accrual_profile(year),
+        operation=authority_operation,
+    )
 
     assert resolution.binding_values[_EXPENSES_BINDING] == Decimal("100.00")
     assert not [d for d in resolution.diagnostics if d.source_ref == f"transaction:{row.transaction_id}"]
@@ -233,7 +245,7 @@ def test_a_foreign_payment_outside_iva_counts_at_its_euro_value_and_preflight_as
     expected = (amount * _RATE).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     resolution = resolve_m130(
-        ActivityAssetHistory(), "1T", rows=(row,), year=year, profile=cash_criterion_profile(year)
+        ActivityAssetHistory(), "1T", rows=(row,), year=year, profile=cash_criterion_profile(year), operation=operation
     )
 
     assert resolution.binding_values[_EXPENSES_BINDING] == expected
@@ -272,7 +284,13 @@ def test_the_annual_expense_boxes_name_the_unplaced_movements_too(
     with override_settings(cadrumo_output_language=OutputLanguage.ES.value):
         clear_output_language_cache()
         try:
-            resolution = resolve_m100(ActivityAssetHistory(), rows=rows, year=year, profile=_accrual_profile(year))
+            resolution = resolve_m100(
+                ActivityAssetHistory(),
+                rows=rows,
+                year=year,
+                profile=_accrual_profile(year),
+                operation=authority_operation,
+            )
         finally:
             clear_output_language_cache()
 
@@ -342,13 +360,23 @@ def _reporter_ledger(year: int, *, operation: PinnedAuthorityOperation) -> tuple
 
 
 def _resolve_in_spanish(
-    rows: tuple[Transaction, ...], year: int, invoices: InMemoryInvoiceCatalogueRepository
+    rows: tuple[Transaction, ...],
+    year: int,
+    invoices: InMemoryInvoiceCatalogueRepository,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> CalculationSourceResolution:
     with override_settings(cadrumo_output_language=OutputLanguage.ES.value):
         clear_output_language_cache()
         try:
             return resolve_m130(
-                ActivityAssetHistory(), "1T", rows=rows, year=year, profile=_accrual_profile(year), invoices=invoices
+                ActivityAssetHistory(),
+                "1T",
+                rows=rows,
+                year=year,
+                profile=_accrual_profile(year),
+                invoices=invoices,
+                operation=operation,
             )
         finally:
             clear_output_language_cache()
@@ -363,7 +391,7 @@ def test_a_received_invoice_no_movement_names_is_what_holds_a_fully_dated_expens
     invoices.save(build_invoice_catalogue((unpaid,)))
     rows = _reporter_ledger(year, operation=authority_operation)
 
-    resolution = _resolve_in_spanish(rows, year, invoices)
+    resolution = _resolve_in_spanish(rows, year, invoices, operation=authority_operation)
 
     # Every dated movement is placed, the USD ones at their stamped rate; none has a note of its own.
     assert not [d for d in resolution.diagnostics if (d.source_ref or "").startswith("transaction:")]
@@ -398,7 +426,9 @@ def test_a_box_held_by_an_invoice_and_a_movement_counts_both(
     invoices.save(build_invoice_catalogue((unpaid,)))
     undated = _expense(year, "licencia", Decimal("40.00"), "EUR", operation=authority_operation)
 
-    resolution = _resolve_in_spanish((*_reporter_ledger(year, operation=authority_operation), undated), year, invoices)
+    resolution = _resolve_in_spanish(
+        (*_reporter_ledger(year, operation=authority_operation), undated), year, invoices, operation=authority_operation
+    )
 
     (box_note,) = [
         d for d in resolution.diagnostics if d.reason == "unresolved_binding" and d.binding_id == _EXPENSES_BINDING

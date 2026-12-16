@@ -81,39 +81,49 @@ def test_every_supported_year_binds_interest_dividends_and_expenses(year: int) -
     assert bound == {INTEREST: "gross", DIVIDENDS: "gross", EXPENSES: "expenses"}
 
 
-def test_no_linked_row_is_a_proven_zero_in_every_box() -> None:
-    resolution = resolve_savings(())
+def test_no_linked_row_is_a_proven_zero_in_every_box(_pinned_authority: PinnedAuthorityOperation) -> None:
+    resolution = resolve_savings((), operation=_pinned_authority)
 
     assert savings_boxes(resolution) == {INTEREST: Decimal(0), DIVIDENDS: Decimal(0), EXPENSES: Decimal(0)}
     assert resolution.unresolved_binding_ids == ()
     assert resolution.diagnostics == ()
 
 
-def test_deposit_interest_rebuilds_the_gross_from_the_certified_withholding() -> None:
+def test_deposit_interest_rebuilds_the_gross_from_the_certified_withholding(
+    _pinned_authority: PinnedAuthorityOperation,
+) -> None:
     rows = (linked_row("i1", DEPOSIT, "intereses", "200.00"), linked_row("i2", DEPOSIT, "intereses", "124.00"))
 
-    resolution = resolve_savings(rows, records=(payer_record(DEPOSIT_PAYER, integro="400.00", retencion="76.00"),))
+    resolution = resolve_savings(
+        rows, records=(payer_record(DEPOSIT_PAYER, integro="400.00", retencion="76.00"),), operation=_pinned_authority
+    )
 
     assert savings_boxes(resolution) == {INTEREST: Decimal("400.00"), DIVIDENDS: Decimal(0), EXPENSES: Decimal(0)}
     assert resolution.unresolved_binding_ids == ()
     assert set(resolution.source_transaction_ids) == {str(row.transaction_id) for row in rows}
 
 
-def test_cent_interest_keeps_the_certified_cents() -> None:
+def test_cent_interest_keeps_the_certified_cents(_pinned_authority: PinnedAuthorityOperation) -> None:
     rows = (linked_row("i1", DEPOSIT, "intereses", "29.97"),)
 
-    resolution = resolve_savings(rows, records=(payer_record(DEPOSIT_PAYER, integro="37.00", retencion="7.03"),))
+    resolution = resolve_savings(
+        rows, records=(payer_record(DEPOSIT_PAYER, integro="37.00", retencion="7.03"),), operation=_pinned_authority
+    )
 
     assert savings_boxes(resolution)[INTEREST] == Decimal("37.00")
 
 
-def test_dividends_with_custody_expense_fill_the_dividend_and_expense_boxes() -> None:
+def test_dividends_with_custody_expense_fill_the_dividend_and_expense_boxes(
+    _pinned_authority: PinnedAuthorityOperation,
+) -> None:
     rows = (
         linked_row("d1", SHARES, "dividendos", "1216.62"),
         linked_row("g1", SHARES, "gasto_administracion_deposito", "90.00", direction=TransactionDirection.OUTGOING),
     )
 
-    resolution = resolve_savings(rows, records=(payer_record(BROKER_PAYER, integro="1502.00", retencion="285.38"),))
+    resolution = resolve_savings(
+        rows, records=(payer_record(BROKER_PAYER, integro="1502.00", retencion="285.38"),), operation=_pinned_authority
+    )
 
     assert savings_boxes(resolution) == {
         INTEREST: Decimal(0),
@@ -122,7 +132,7 @@ def test_dividends_with_custody_expense_fill_the_dividend_and_expense_boxes() ->
     }
 
 
-def test_one_payer_on_two_positions_splits_by_the_governed_rate() -> None:
+def test_one_payer_on_two_positions_splits_by_the_governed_rate(_pinned_authority: PinnedAuthorityOperation) -> None:
     positions = {
         DEPOSIT: DEPOSIT_POSITION,
         SHARES: SavingsPosition("valores_negociables", DEPOSIT_PAYER, "Banco Sintetico"),
@@ -130,7 +140,10 @@ def test_one_payer_on_two_positions_splits_by_the_governed_rate() -> None:
     rows = (linked_row("i1", DEPOSIT, "intereses", "324.00"), linked_row("d1", SHARES, "dividendos", "810.00"))
 
     resolution = resolve_savings(
-        rows, positions=positions, records=(payer_record(DEPOSIT_PAYER, integro="1400.00", retencion="266.00"),)
+        rows,
+        positions=positions,
+        records=(payer_record(DEPOSIT_PAYER, integro="1400.00", retencion="266.00"),),
+        operation=_pinned_authority,
     )
 
     assert savings_boxes(resolution) == {
@@ -140,7 +153,7 @@ def test_one_payer_on_two_positions_splits_by_the_governed_rate() -> None:
     }
 
 
-def test_a_half_share_takes_half_the_cash_and_half_the_expense() -> None:
+def test_a_half_share_takes_half_the_cash_and_half_the_expense(_pinned_authority: PinnedAuthorityOperation) -> None:
     positions = {SHARES: SavingsPosition("valores_negociables", BROKER_PAYER, "Broker Sintetico", share="50")}
     rows = (
         linked_row("d1", SHARES, "dividendos", "1620.00"),
@@ -148,7 +161,10 @@ def test_a_half_share_takes_half_the_cash_and_half_the_expense() -> None:
     )
 
     resolution = resolve_savings(
-        rows, positions=positions, records=(payer_record(BROKER_PAYER, integro="1000.00", retencion="190.00"),)
+        rows,
+        positions=positions,
+        records=(payer_record(BROKER_PAYER, integro="1000.00", retencion="190.00"),),
+        operation=_pinned_authority,
     )
 
     assert savings_boxes(resolution) == {
@@ -158,15 +174,17 @@ def test_a_half_share_takes_half_the_cash_and_half_the_expense() -> None:
     }
 
 
-def test_an_attested_absence_takes_the_net_cash_as_gross() -> None:
-    resolution = resolve_savings((linked_row("i1", DEPOSIT, "intereses", "12.40"),), attested=True)
+def test_an_attested_absence_takes_the_net_cash_as_gross(_pinned_authority: PinnedAuthorityOperation) -> None:
+    resolution = resolve_savings(
+        (linked_row("i1", DEPOSIT, "intereses", "12.40"),), attested=True, operation=_pinned_authority
+    )
 
     assert savings_boxes(resolution)[INTEREST] == Decimal("12.40")
     assert resolution.unresolved_binding_ids == ()
 
 
-def test_rows_without_payer_evidence_leave_their_box_open() -> None:
-    resolution = resolve_savings((linked_row("i1", DEPOSIT, "intereses", "324.00"),))
+def test_rows_without_payer_evidence_leave_their_box_open(_pinned_authority: PinnedAuthorityOperation) -> None:
+    resolution = resolve_savings((linked_row("i1", DEPOSIT, "intereses", "324.00"),), operation=_pinned_authority)
 
     boxes = savings_boxes(resolution)
     assert boxes[INTEREST] is None
@@ -176,10 +194,13 @@ def test_rows_without_payer_evidence_leave_their_box_open() -> None:
     assert (("payer", "Banco Sintetico"),) in _note_values(resolution)
 
 
-def test_a_certificate_that_disagrees_with_the_rows_names_both_figures() -> None:
+def test_a_certificate_that_disagrees_with_the_rows_names_both_figures(
+    _pinned_authority: PinnedAuthorityOperation,
+) -> None:
     resolution = resolve_savings(
         (linked_row("i1", DEPOSIT, "intereses", "324.00"),),
         records=(payer_record(DEPOSIT_PAYER, integro="410.00", retencion="76.00"),),
+        operation=_pinned_authority,
     )
 
     assert savings_boxes(resolution)[INTEREST] is None
@@ -189,22 +210,30 @@ def test_a_certificate_that_disagrees_with_the_rows_names_both_figures() -> None
     )
 
 
-def test_a_foreign_position_is_not_computed() -> None:
+def test_a_foreign_position_is_not_computed(_pinned_authority: PinnedAuthorityOperation) -> None:
     positions = {DEPOSIT: SavingsPosition("deposito", DEPOSIT_PAYER, "Banco Sintetico", country="PT")}
 
     resolution = resolve_savings(
-        (linked_row("i1", DEPOSIT, "intereses", "324.00"),), positions=positions, attested=True
+        (linked_row("i1", DEPOSIT, "intereses", "324.00"),),
+        positions=positions,
+        attested=True,
+        operation=_pinned_authority,
     )
 
     assert savings_boxes(resolution)[INTEREST] is None
     assert _notes(resolution)[INTEREST] == {CalculationNoteSentence.CAPITAL_MOBILIARIO_FOREIGN_SOURCE}
 
 
-def test_a_row_dated_before_the_position_is_held_leaves_every_box_open() -> None:
+def test_a_row_dated_before_the_position_is_held_leaves_every_box_open(
+    _pinned_authority: PinnedAuthorityOperation,
+) -> None:
     positions = {DEPOSIT: SavingsPosition("deposito", DEPOSIT_PAYER, "Banco Sintetico", since=date(YEAR, 9, 1))}
 
     resolution = resolve_savings(
-        (linked_row("i1", DEPOSIT, "intereses", "324.00"),), positions=positions, attested=True
+        (linked_row("i1", DEPOSIT, "intereses", "324.00"),),
+        positions=positions,
+        attested=True,
+        operation=_pinned_authority,
     )
 
     assert set(savings_boxes(resolution).values()) == {None}
@@ -213,18 +242,21 @@ def test_a_row_dated_before_the_position_is_held_leaves_every_box_open() -> None
     }
 
 
-def test_a_custody_expense_on_a_deposit_is_not_readable() -> None:
+def test_a_custody_expense_on_a_deposit_is_not_readable(_pinned_authority: PinnedAuthorityOperation) -> None:
     resolution = resolve_savings(
         (linked_row("g1", DEPOSIT, "gasto_administracion_deposito", "9.00", direction=TransactionDirection.OUTGOING),),
         attested=True,
+        operation=_pinned_authority,
     )
 
     assert savings_boxes(resolution)[INTEREST] is None
     assert _notes(resolution)[INTEREST] == {CalculationNoteSentence.CAPITAL_MOBILIARIO_ROW_NOT_READABLE}
 
 
-def test_a_payer_record_no_linked_row_shows_leaves_every_box_open() -> None:
-    resolution = resolve_savings((), records=(payer_record(DEPOSIT_PAYER, integro="400.00", retencion="76.00"),))
+def test_a_payer_record_no_linked_row_shows_leaves_every_box_open(_pinned_authority: PinnedAuthorityOperation) -> None:
+    resolution = resolve_savings(
+        (), records=(payer_record(DEPOSIT_PAYER, integro="400.00", retencion="76.00"),), operation=_pinned_authority
+    )
 
     assert set(savings_boxes(resolution).values()) == {None}
     assert {sentence for notes in _notes(resolution).values() for sentence in notes} == {
@@ -232,19 +264,22 @@ def test_a_payer_record_no_linked_row_shows_leaves_every_box_open() -> None:
     }
 
 
-def test_income_in_kind_leaves_its_payers_box_open() -> None:
+def test_income_in_kind_leaves_its_payers_box_open(_pinned_authority: PinnedAuthorityOperation) -> None:
     resolution = resolve_savings(
         (linked_row("i1", DEPOSIT, "intereses", "324.00"),),
         records=(payer_record(DEPOSIT_PAYER, integro="400.00", retencion="76.00", especie="50.00"),),
+        operation=_pinned_authority,
     )
 
     assert savings_boxes(resolution)[INTEREST] is None
     assert _notes(resolution)[INTEREST] == {CalculationNoteSentence.CAPITAL_MOBILIARIO_INCOME_IN_KIND}
 
 
-def test_reading_the_positions_records_their_section_and_not_the_whole_profile() -> None:
+def test_reading_the_positions_records_their_section_and_not_the_whole_profile(
+    _pinned_authority: PinnedAuthorityOperation,
+) -> None:
     with recording_profile_reads() as recorder:
-        resolve_savings(())
+        resolve_savings((), operation=_pinned_authority)
     facts = cash_criterion_profile(YEAR, extra_facts=position_facts({DEPOSIT: DEPOSIT_POSITION})).record.facts
 
     prefixes = {entry.selector for entry in recorder.entries(facts) if entry.scope is ProfileReadScope.PREFIX}

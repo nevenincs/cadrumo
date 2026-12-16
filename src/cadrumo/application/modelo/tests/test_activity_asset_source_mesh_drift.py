@@ -8,6 +8,7 @@ from decimal import Decimal
 import pytest
 
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import newest_authored_edition
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.modelos.calculation_revision import (
@@ -77,13 +78,14 @@ def _drift_work_unit(modelo: str, period_code: str, revision_id: str) -> WorkUni
 
 
 def _calculated_draft(
-    history: ActivityAssetHistory,
-    *,
-    modelo: str,
-    period_code: str,
+    history: ActivityAssetHistory, *, modelo: str, period_code: str, operation: PinnedAuthorityOperation
 ) -> tuple[WorkUnit, CalculationRevision]:
     """Calculate through the real resolver and persist what its provenance says."""
-    resolution = resolve_m100(history) if modelo == "100" else resolve_m130(history, period_code)
+    resolution = (
+        resolve_m100(history, operation=operation)
+        if modelo == "100"
+        else resolve_m130(history, period_code, operation=operation)
+    )
     snapshot = published_snapshot(modelo, filing_year=_YEAR, period=period_code)
     work_unit = _drift_work_unit(modelo, period_code, snapshot.revision.id)
     provenance = calculation_source_provenance_refs(resolution.provenance)
@@ -117,6 +119,7 @@ def _asset_drift(
     *,
     modelo: str,
     period_code: str,
+    operation: PinnedAuthorityOperation,
 ) -> list[ModeloVerificationFinding]:
     """Run the verify-time gate against the register as it stands in ``history``."""
     work_unit, revision = draft
@@ -127,6 +130,7 @@ def _asset_drift(
         work_unit=work_unit,
         transaction_repository=tx_repo,
         current_membership=membership,
+        operation=operation,
     )
 
 
@@ -136,34 +140,37 @@ def _asset_facts(findings: list[ModeloVerificationFinding]) -> dict[str, object]
     return dict(finding.message_facts)
 
 
-def test_a_claim_recorded_after_the_year_was_calculated_makes_it_stale() -> None:
+def test_a_claim_recorded_after_the_year_was_calculated_makes_it_stale(operation: PinnedAuthorityOperation) -> None:
     """The draft rested on no claim; the register now yields one, so the figure is out of date."""
     asset = machine_asset("a" * 64)
     before = ActivityAssetHistory(revisions=(asset,))
     after = ActivityAssetHistory(revisions=(asset,), claims=(machine_claim(asset),))
-    draft = _calculated_draft(before, modelo="100", period_code="0A")
+    draft = _calculated_draft(before, modelo="100", period_code="0A", operation=operation)
     assert draft[1].activity_asset_consumption.claim_ids == ()
 
-    facts = _asset_facts(_asset_drift(draft, after, modelo="100", period_code="0A"))
+    facts = _asset_facts(_asset_drift(draft, after, modelo="100", period_code="0A", operation=operation))
 
     assert (facts["claims_added"], facts["claims_removed"], facts["schedules_changed"]) == (1, 0, 0)
 
 
-def test_an_identical_register_read_leaves_the_calculated_year_current() -> None:
+def test_an_identical_register_read_leaves_the_calculated_year_current(operation: PinnedAuthorityOperation) -> None:
     asset = machine_asset("a" * 64)
     history = ActivityAssetHistory(revisions=(asset,), claims=(machine_claim(asset),))
-    draft = _calculated_draft(history, modelo="100", period_code="0A")
+    draft = _calculated_draft(history, modelo="100", period_code="0A", operation=operation)
     assert draft[1].activity_asset_consumption.claim_ids == (machine_claim(asset).claim_id,)
 
-    assert _asset_drift(draft, history, modelo="100", period_code="0A") == []
+    assert _asset_drift(draft, history, modelo="100", period_code="0A", operation=operation) == []
 
 
-def test_superseding_a_consumed_claim_makes_the_year_stale() -> None:
+def test_superseding_a_consumed_claim_makes_the_year_stale(operation: PinnedAuthorityOperation) -> None:
     asset = machine_asset("a" * 64)
     original = machine_claim(asset)
     replacement = original.model_copy(update={"amount": Decimal("100.00"), "supersedes_claim_id": original.claim_id})
     draft = _calculated_draft(
-        ActivityAssetHistory(revisions=(asset,), claims=(original,)), modelo="100", period_code="0A"
+        ActivityAssetHistory(revisions=(asset,), claims=(original,)),
+        modelo="100",
+        period_code="0A",
+        operation=operation,
     )
 
     facts = _asset_facts(
@@ -172,33 +179,53 @@ def test_superseding_a_consumed_claim_makes_the_year_stale() -> None:
             ActivityAssetHistory(revisions=(asset,), claims=(original, replacement)),
             modelo="100",
             period_code="0A",
+            operation=operation,
         ),
     )
 
     assert (facts["claims_added"], facts["claims_removed"]) == (1, 1)
 
 
-def test_modelo_130_goes_stale_when_the_schedule_fingerprint_it_consumed_changes() -> None:
+def test_modelo_130_goes_stale_when_the_schedule_fingerprint_it_consumed_changes(
+    operation: PinnedAuthorityOperation,
+) -> None:
     original = register_asset("furniture", transaction_id="c" * 64)
     moved = register_asset("furniture", transaction_id="c" * 64, in_service=date(_YEAR, 1, 15))
-    draft = _calculated_draft(ActivityAssetHistory(revisions=(original,)), modelo="130", period_code="1T")
+    draft = _calculated_draft(
+        ActivityAssetHistory(revisions=(original,)), modelo="130", period_code="1T", operation=operation
+    )
     (recorded,) = draft[1].activity_asset_consumption.schedule_fingerprints
 
-    assert _asset_drift(draft, ActivityAssetHistory(revisions=(original,)), modelo="130", period_code="1T") == []
-    facts = _asset_facts(_asset_drift(draft, ActivityAssetHistory(revisions=(moved,)), modelo="130", period_code="1T"))
+    assert (
+        _asset_drift(
+            draft, ActivityAssetHistory(revisions=(original,)), modelo="130", period_code="1T", operation=operation
+        )
+        == []
+    )
+    facts = _asset_facts(
+        _asset_drift(
+            draft, ActivityAssetHistory(revisions=(moved,)), modelo="130", period_code="1T", operation=operation
+        )
+    )
 
     assert facts["schedules_changed"] == 1
-    reread = _calculated_draft(ActivityAssetHistory(revisions=(moved,)), modelo="130", period_code="1T")
+    reread = _calculated_draft(
+        ActivityAssetHistory(revisions=(moved,)), modelo="130", period_code="1T", operation=operation
+    )
     assert recorded not in reread[1].activity_asset_consumption.schedule_fingerprints
 
 
-def test_the_consumers_of_a_claim_are_this_buckets_revisions_that_recorded_it() -> None:
+def test_the_consumers_of_a_claim_are_this_buckets_revisions_that_recorded_it(
+    operation: PinnedAuthorityOperation,
+) -> None:
     asset = machine_asset("a" * 64)
     claim = machine_claim(asset)
     consuming_unit, consuming = _calculated_draft(
-        ActivityAssetHistory(revisions=(asset,), claims=(claim,)), modelo="100", period_code="0A"
+        ActivityAssetHistory(revisions=(asset,), claims=(claim,)), modelo="100", period_code="0A", operation=operation
     )
-    _, unrelated = _calculated_draft(ActivityAssetHistory(revisions=(asset,)), modelo="100", period_code="0A")
+    _, unrelated = _calculated_draft(
+        ActivityAssetHistory(revisions=(asset,)), modelo="100", period_code="0A", operation=operation
+    )
     catalogue = WorkUnitCatalogue(work_units={consuming_unit.work_unit_id: consuming_unit})
 
     found = calculation_revisions_consuming_claim(
@@ -266,16 +293,18 @@ def _constant_asset() -> ActivityAssetRevision:
     )
 
 
-def test_a_prior_year_claim_that_moves_a_constant_percentage_box_makes_the_modelo_130_stale() -> None:
+def test_a_prior_year_claim_that_moves_a_constant_percentage_box_makes_the_modelo_130_stale(
+    operation: PinnedAuthorityOperation,
+) -> None:
     asset = _constant_asset()
     before = ActivityAssetHistory(revisions=(asset,))
     after = ActivityAssetHistory(revisions=(asset,), claims=(_prior_year_claim(asset, "3000.00"),))
-    draft = _calculated_draft(before, modelo="130", period_code="4T")
+    draft = _calculated_draft(before, modelo="130", period_code="4T", operation=operation)
 
     # 30% of the 12,000.00 pending, then of the 9,000.00 left by the prior-year claim.
-    assert m130_box(resolve_m130(before, "4T")) == Decimal("3600.00")
-    assert m130_box(resolve_m130(after, "4T")) == Decimal("2700.00")
-    facts = _asset_facts(_asset_drift(draft, after, modelo="130", period_code="4T"))
+    assert m130_box(resolve_m130(before, "4T", operation=operation)) == Decimal("3600.00")
+    assert m130_box(resolve_m130(after, "4T", operation=operation)) == Decimal("2700.00")
+    facts = _asset_facts(_asset_drift(draft, after, modelo="130", period_code="4T", operation=operation))
 
     assert facts["schedules_changed"] == 1
     assert (facts["claims_added"], facts["claims_removed"]) == (0, 0)
@@ -284,25 +313,27 @@ def test_a_prior_year_claim_that_moves_a_constant_percentage_box_makes_the_model
     assert verdict.register_change_count == 2
 
 
-def test_a_prior_year_claim_leaves_a_linear_modelo_130_current_while_its_figure_holds() -> None:
+def test_a_prior_year_claim_leaves_a_linear_modelo_130_current_while_its_figure_holds(
+    operation: PinnedAuthorityOperation,
+) -> None:
     asset = register_asset("furniture", transaction_id="c" * 64, in_service=date(_YEAR - 1, 1, 1))
     before = ActivityAssetHistory(revisions=(asset,))
     # 12,000.00 at 10% charges 1,200.00 a year, and 3,000.00 claimed in the prior year leaves that figure whole.
     after = ActivityAssetHistory(revisions=(asset,), claims=(_prior_year_claim(asset, "3000.00"),))
-    draft = _calculated_draft(before, modelo="130", period_code="4T")
+    draft = _calculated_draft(before, modelo="130", period_code="4T", operation=operation)
 
-    assert _asset_drift(draft, after, modelo="130", period_code="4T") == []
+    assert _asset_drift(draft, after, modelo="130", period_code="4T", operation=operation) == []
     assert _filed_stale(draft, after, period_code="4T") == ()
 
 
-def test_a_prior_year_claim_that_caps_a_linear_modelo_130_makes_it_stale() -> None:
+def test_a_prior_year_claim_that_caps_a_linear_modelo_130_makes_it_stale(operation: PinnedAuthorityOperation) -> None:
     asset = register_asset("furniture", transaction_id="c" * 64, in_service=date(_YEAR - 1, 1, 1))
     before = ActivityAssetHistory(revisions=(asset,))
     # Only 1,000.00 of the 12,000.00 remains, below the 1,200.00 a year charges.
     after = ActivityAssetHistory(revisions=(asset,), claims=(_prior_year_claim(asset, "11000.00"),))
-    draft = _calculated_draft(before, modelo="130", period_code="4T")
+    draft = _calculated_draft(before, modelo="130", period_code="4T", operation=operation)
 
-    facts = _asset_facts(_asset_drift(draft, after, modelo="130", period_code="4T"))
+    facts = _asset_facts(_asset_drift(draft, after, modelo="130", period_code="4T", operation=operation))
 
     assert facts["schedules_changed"] == 1
     assert _filed_stale(draft, after, period_code="4T")
@@ -317,21 +348,27 @@ def _sale_on(day: date) -> ActivityAssetDisposal:
     )
 
 
-def test_a_later_baja_with_the_same_figure_leaves_the_modelo_130_current() -> None:
+def test_a_later_baja_with_the_same_figure_leaves_the_modelo_130_current(operation: PinnedAuthorityOperation) -> None:
     asset = register_asset("furniture", transaction_id="c" * 64)
-    draft = _calculated_draft(ActivityAssetHistory(revisions=(asset,)), modelo="130", period_code="1T")
+    draft = _calculated_draft(
+        ActivityAssetHistory(revisions=(asset,)), modelo="130", period_code="1T", operation=operation
+    )
     disposed = ActivityAssetHistory(revisions=(asset, asset.with_disposal(_sale_on(date(_YEAR + 1, 6, 30)))))
 
-    assert _asset_drift(draft, disposed, modelo="130", period_code="1T") == []
+    assert _asset_drift(draft, disposed, modelo="130", period_code="1T", operation=operation) == []
     assert _filed_stale(draft, disposed, period_code="1T") == ()
 
 
-def test_a_baja_inside_the_period_moves_the_figure_and_makes_the_modelo_130_stale() -> None:
+def test_a_baja_inside_the_period_moves_the_figure_and_makes_the_modelo_130_stale(
+    operation: PinnedAuthorityOperation,
+) -> None:
     asset = register_asset("furniture", transaction_id="c" * 64)
-    draft = _calculated_draft(ActivityAssetHistory(revisions=(asset,)), modelo="130", period_code="1T")
+    draft = _calculated_draft(
+        ActivityAssetHistory(revisions=(asset,)), modelo="130", period_code="1T", operation=operation
+    )
     disposed = ActivityAssetHistory(revisions=(asset, asset.with_disposal(_sale_on(date(_YEAR, 2, 15)))))
 
-    facts = _asset_facts(_asset_drift(draft, disposed, modelo="130", period_code="1T"))
+    facts = _asset_facts(_asset_drift(draft, disposed, modelo="130", period_code="1T", operation=operation))
 
     assert facts["schedules_changed"] == 1
     assert facts["disposals_changed"] == 1

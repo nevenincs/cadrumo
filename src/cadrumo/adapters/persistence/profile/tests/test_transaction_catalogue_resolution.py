@@ -8,6 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.workflow.active_profile import require_active_profile_bucket_id
 from .....core.errors.hierarchy import NoActiveProfileError
@@ -88,11 +89,11 @@ def test_transaction_catalogue_repository_routes_by_selected_profile_bucket(
             return TransactionCatalogueRepository(bucket_id=bucket_id, objects=objects)
 
         factory(require_active_profile_bucket_id()).save(
-            TransactionCatalogue.from_transactions((first_transaction,)),
+            TransactionCatalogue.from_transactions((first_transaction,)), operation=pinned_operation_for_tests()
         )
-        first_catalogue = factory(require_active_profile_bucket_id()).load()
+        first_catalogue = factory(require_active_profile_bucket_id()).load(operation=pinned_operation_for_tests())
         with runtime.switch_to_secondary():
-            second_catalogue = factory(require_active_profile_bucket_id()).load()
+            second_catalogue = factory(require_active_profile_bucket_id()).load(operation=pinned_operation_for_tests())
 
     assert tuple(first_catalogue.transactions) == (first_transaction.transaction_id,)
     assert second_catalogue.transactions == {}

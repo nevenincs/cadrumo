@@ -21,6 +21,7 @@ from decimal import Decimal
 
 import pytest
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.renta_inmueble_bindings import RentaInmuebleOriginPart
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.modelos.calculation_revision_operator_layer import RowCarryAttestation
@@ -40,7 +41,9 @@ _CARRIED = RentaInmuebleOriginPart.CARRIED
 _LAW_WINDOW = 4
 
 
-def _resolve(year: int, *statements: RowCarryAttestation) -> CalculationSourceResolution:
+def _resolve(
+    year: int, *statements: RowCarryAttestation, operation: PinnedAuthorityOperation
+) -> CalculationSourceResolution:
     """Resolve the property first let, and let under its lease, since the first year of the carry window."""
     start = date(year - _LAW_WINDOW, 1, 1)
     return resolve_carry(year, *statements, arrendado_desde=start, lease_start=start)
@@ -71,7 +74,9 @@ def test_the_registry_window_is_the_four_years_the_law_states(year: int) -> None
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_origins_apply_oldest_first_within_the_income_and_the_newest_carries_the_rest(year: int) -> None:
+def test_origins_apply_oldest_first_within_the_income_and_the_newest_carries_the_rest(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
     revision = m100_revision(year)
     resolution = _resolve(
         year,
@@ -79,6 +84,7 @@ def test_origins_apply_oldest_first_within_the_income_and_the_newest_carries_the
         stated(year, 3, "2100"),
         stated(year, 2, "4000"),
         stated(year, 1, "2500"),
+        operation=operation,
     )
     values = dict(resolution.row_binding_values)
 
@@ -107,7 +113,9 @@ def test_origins_apply_oldest_first_within_the_income_and_the_newest_carries_the
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_what_the_oldest_origin_cannot_apply_expires_and_the_others_carry_whole(year: int) -> None:
+def test_what_the_oldest_origin_cannot_apply_expires_and_the_others_carry_whole(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
     revision = m100_revision(year)
     resolution = _resolve(
         year,
@@ -115,6 +123,7 @@ def test_what_the_oldest_origin_cannot_apply_expires_and_the_others_carry_whole(
         stated(year, 3, "500"),
         stated(year, 2, None),
         stated(year, 1, "300"),
+        operation=operation,
     )
     values = dict(resolution.row_binding_values)
 
@@ -134,9 +143,9 @@ def test_what_the_oldest_origin_cannot_apply_expires_and_the_others_carry_whole(
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_a_property_carrying_nothing_fills_no_annex_box(year: int) -> None:
+def test_a_property_carrying_nothing_fills_no_annex_box(year: int, operation: PinnedAuthorityOperation) -> None:
     revision = m100_revision(year)
-    resolution = _resolve(year, *(stated(year, back, None) for back in range(1, _LAW_WINDOW + 1)))
+    resolution = _resolve(year, *(stated(year, back, None) for back in range(1, _LAW_WINDOW + 1)), operation=operation)
     values = dict(resolution.row_binding_values)
 
     assert _boxes(year, resolution) == {}

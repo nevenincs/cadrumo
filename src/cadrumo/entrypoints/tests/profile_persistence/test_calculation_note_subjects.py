@@ -267,7 +267,8 @@ def _calculated_lines(
                 **{t.transaction_id: t for t in transactions.values()},
                 **{t.transaction_id: t for t in unlinked},
             }
-        )
+        ),
+        operation=operation,
     )
     period = Period.from_year_and_code(year, _QUARTER)
     decision = _opening_balance(period, year) if modelo == "303" else None

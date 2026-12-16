@@ -134,7 +134,7 @@ class LedgerReviewExecutor:
             ports = self._ports(bucket_id=bucket_id, operation=operation)
             if ports.transaction_repository.bucket_id != bucket_id or ports.operation is not operation:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            catalogue = ports.transaction_repository.load()
+            catalogue = ports.transaction_repository.load(operation=operation)
             selected = (
                 resolve_lineage_transaction_id(payload.transaction_prefix, catalogue)
                 if payload.transaction_prefix is not None
@@ -144,6 +144,7 @@ class LedgerReviewExecutor:
                 ledger_review_query_for_spec(payload.filter_spec(), bucket_id=bucket_id, transaction_id=selected),
                 ports=ports,
                 catalogue=catalogue,
+                operation=operation,
             )
             if result.bucket_id != bucket_id:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)

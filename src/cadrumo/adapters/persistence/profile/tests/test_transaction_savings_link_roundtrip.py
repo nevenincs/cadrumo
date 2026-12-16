@@ -24,7 +24,9 @@ def _authority_operation() -> Iterator[PinnedAuthorityOperation]:
         yield operation
 
 
-def test_savings_links_round_trip_through_the_store(tmp_path: Path) -> None:
+def test_savings_links_round_trip_through_the_store(
+    tmp_path: Path, _authority_operation: PinnedAuthorityOperation
+) -> None:
     rows = (
         savings_row(provider_id="interest", posicion_ref="deposito-1", concepto_capital_mobiliario="intereses"),
         savings_row(provider_id="dividend", posicion_ref="valores-1", concepto_capital_mobiliario="dividendos"),
@@ -32,10 +34,14 @@ def test_savings_links_round_trip_through_the_store(tmp_path: Path) -> None:
     )
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repository = TransactionCatalogueRepository(bucket_id=profile.bucket_id, objects=profile.repository)
-        repository.save(TransactionCatalogue.from_transactions(rows))
+        repository.save(TransactionCatalogue.from_transactions(rows), operation=_authority_operation)
 
-        authenticated = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository).load()
-        full = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository).load_fully_validated()
+        authenticated = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository).load(
+            operation=_authority_operation
+        )
+        full = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository).load_fully_validated(
+            operation=_authority_operation
+        )
 
     for loaded in (authenticated, full):
         by_id = {row.transaction_id: row for row in loaded.transactions.values()}

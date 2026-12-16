@@ -139,7 +139,7 @@ def test_grounded_first_period_zero_decision_feeds_real_modelo_303_engine_and_li
         work_unit, work_repo, calc_repo, event_repo = work_unit_repositories_with_modelo_303_work_unit(
             snapshot, operation=operation
         )
-        seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA)
+        seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA, operation=operation)
         revision = _calculate_modelo_revision(
             work_unit.work_unit_id,
             actor="operator",
@@ -268,7 +268,7 @@ def test_wallet_only_decision_feeds_real_modelo_303_engine_and_lifecycle_gate(
         work_unit, work_repo, calc_repo, event_repo = work_unit_repositories_with_modelo_303_work_unit(
             snapshot, operation=operation
         )
-        seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA)
+        seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA, operation=operation)
         revision = _calculate_modelo_revision(
             work_unit.work_unit_id,
             actor="operator",
@@ -361,7 +361,7 @@ def test_backdated_lifecycle_clock_refuses_before_wallet_decision_persistence(
                 local_recurrence=None,
                 prefill_report=BindingPrefillReport(prefilled=(), binding_values={}),
             )
-            seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA)
+            seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA, operation=operation)
             revision = _calculate_modelo_revision(
                 work_unit.work_unit_id,
                 actor="operator",
@@ -408,7 +408,7 @@ def test_backdated_lifecycle_clock_refuses_before_wallet_decision_persistence(
 
         with pytest.raises(ModeloLifecycleClockPrecedesError) as exc_info:
             if action == "calculate":
-                seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA)
+                seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA, operation=operation)
                 _calculate_modelo_revision(
                     work_unit.work_unit_id,
                     actor="operator",

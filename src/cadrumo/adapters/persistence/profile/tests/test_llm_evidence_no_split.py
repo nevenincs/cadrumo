@@ -58,7 +58,7 @@ def test_single_child_suggestion_does_not_recommend_split(
     operation: PinnedAuthorityOperation,
 ) -> None:
     repository, _events, _objects = repositories
-    tx_id = seed_parent(repository, amount=Decimal("121.00"))
+    tx_id = seed_parent(repository, amount=Decimal("121.00"), operation=operation)
 
     suggestion = _suggest_single_line_split(repository, tx_id)
 
@@ -74,7 +74,7 @@ def test_apply_evidence_split_refuses_a_no_split_verdict(
     operation: PinnedAuthorityOperation,
 ) -> None:
     repository, events, objects = repositories
-    tx_id = seed_parent(repository, amount=Decimal("121.00"))
+    tx_id = seed_parent(repository, amount=Decimal("121.00"), operation=operation)
     suggestion = _suggest_single_line_split(repository, tx_id)
     with (
         ledger_ports_for_test(
@@ -91,6 +91,7 @@ def test_apply_evidence_split_refuses_a_no_split_verdict(
             source_command="aeat app ledger split --llm --apply",
             ports=ports,
             occurred_at=NOW,
+            operation=operation,
         )
 
 
@@ -100,7 +101,7 @@ def test_apply_evidence_classification_writes_in_place_from_the_lone_child(
     operation: PinnedAuthorityOperation,
 ) -> None:
     repository, events, objects = repositories
-    tx_id = seed_parent(repository, amount=Decimal("121.00"))
+    tx_id = seed_parent(repository, amount=Decimal("121.00"), operation=operation)
     suggestion = _suggest_single_line_split(repository, tx_id)
 
     with ledger_ports_for_test(
@@ -115,9 +116,10 @@ def test_apply_evidence_classification_writes_in_place_from_the_lone_child(
             source_command="aeat app ledger classify --read-evidence --auto-split --apply",
             ports=ports,
             occurred_at=NOW,
+            operation=operation,
         )
 
-    catalogue = repository.load()
+    catalogue = repository.load(operation=operation)
     parent = catalogue.get(tx_id)
     assert parent is not None
     assert parent.lifecycle_state is TransactionLifecycleState.ACTIVE
@@ -136,7 +138,7 @@ def test_apply_evidence_classification_refuses_a_multi_child_split(
     operation: PinnedAuthorityOperation,
 ) -> None:
     repository, events, objects = repositories
-    tx_id = seed_parent(repository, amount=Decimal("121.00"))
+    tx_id = seed_parent(repository, amount=Decimal("121.00"), operation=operation)
     with bundled_indexed_authority().operation() as operation:
         suggestion = suggest_evidence_split(
             bucket_id=BUCKET,
@@ -162,6 +164,7 @@ def test_apply_evidence_classification_refuses_a_multi_child_split(
             bucket_id=BUCKET,
             source_command="aeat app ledger classify --read-evidence --auto-split --apply",
             ports=ports,
+            operation=operation,
         )
 
 
@@ -172,8 +175,8 @@ def test_no_split_reviewed_classification_refuses_stale_parent_and_preserves_enc
 ) -> None:
     """The lone-child apply cannot replace a row edited after evidence review."""
     repository, events, objects = repositories
-    tx_id = seed_parent(repository, amount=Decimal("121.00"))
-    reviewed = repository.load().get(tx_id)
+    tx_id = seed_parent(repository, amount=Decimal("121.00"), operation=operation)
+    reviewed = repository.load(operation=operation).get(tx_id)
     assert reviewed is not None
     suggestion = suggest_evidence_split(
         bucket_id=BUCKET,
@@ -186,7 +189,7 @@ def test_no_split_reviewed_classification_refuses_stale_parent_and_preserves_enc
         ports=NO_EVIDENCE_LLM_PORTS,
     )
     newer = reviewed.model_copy(update={"notes": "newer evidence-review row"})
-    repository.save(TransactionCatalogue.from_transactions([newer]))
+    repository.save(TransactionCatalogue.from_transactions([newer]), operation=operation)
     before_events = events.load()
     with (
         ledger_ports_for_test(
@@ -204,8 +207,9 @@ def test_no_split_reviewed_classification_refuses_stale_parent_and_preserves_enc
             ports=ports,
             occurred_at=NOW,
             expected_current=reviewed,
+            operation=operation,
         )
-    stored = repository.load()
+    stored = repository.load(operation=operation)
     assert stored.get(tx_id) == newer
     assert tuple(stored.values()) == (newer,)
     assert newer.lifecycle_state is TransactionLifecycleState.ACTIVE

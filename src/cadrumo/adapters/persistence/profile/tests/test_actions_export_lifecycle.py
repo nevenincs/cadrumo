@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.actions_export import export_ledger_transactions
@@ -52,6 +53,7 @@ def test_export_ledger_transactions_excludes_inactive_rows_by_default(secure_obj
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
         inactive = create_manual_transaction(
             ManualLedgerTransactionCommand(
@@ -64,6 +66,7 @@ def test_export_ledger_transactions_excludes_inactive_rows_by_default(secure_obj
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 31, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
         stash_manual_transaction(
             bucket_id=BUCKET_ID,

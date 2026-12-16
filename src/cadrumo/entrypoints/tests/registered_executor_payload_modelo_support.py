@@ -432,6 +432,7 @@ def _overview_pipeline(ctx: PayloadContext) -> PayloadResult:
             ),
             ports=ports,
             occurred_at=now(),
+            operation=ctx.operation,
         )
     return ctx.request(
         ctx.profile_subject,

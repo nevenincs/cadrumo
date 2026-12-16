@@ -15,7 +15,7 @@ class ProfileOnlyCatalogueRepository[CatalogueT: BaseModel]:
     def __init__(self, bucket_id: str) -> None:
         self.bucket_id = bucket_id
 
-    def exists(self) -> bool:
+    def exists(self, **_kwargs: object) -> bool:
         raise AssertionError("this unit test does not access this catalogue")
 
     def stored_catalogue_is_known_override_free(self) -> bool:
@@ -27,13 +27,13 @@ class ProfileOnlyCatalogueRepository[CatalogueT: BaseModel]:
     def load_revisioned(self, **_kwargs: object) -> tuple[CatalogueT, str]:
         raise AssertionError("this unit test does not read this catalogue revision")
 
-    def load_by_ids(self, transaction_ids: object) -> CatalogueT:
+    def load_by_ids(self, transaction_ids: object, **_kwargs: object) -> CatalogueT:
         raise AssertionError("this unit test does not read transaction identities")
 
-    def load_for_date_range(self, start: object, end: object) -> CatalogueT:
+    def load_for_date_range(self, start: object, end: object, **_kwargs: object) -> CatalogueT:
         raise AssertionError("this unit test does not read a date window")
 
-    def partition_by_date_range(self, start: object, end: object) -> LedgerDatePartition:
+    def partition_by_date_range(self, start: object, end: object, **_kwargs: object) -> LedgerDatePartition:
         raise AssertionError("this unit test does not partition transactions")
 
     def save(self, catalogue: object, **_kwargs: object) -> Never:
@@ -52,7 +52,7 @@ class ProfileOnlyCatalogueRepository[CatalogueT: BaseModel]:
         raise AssertionError("this unit test does not co-commit this catalogue")
 
     def replace_if_current_with_secure_object_writes(
-        self, current: object, replacement: object, extra_writes: object
+        self, current: object, replacement: object, extra_writes: object, **_kwargs: object
     ) -> Never:
         raise AssertionError("this unit test does not replace a transaction")
 

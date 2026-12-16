@@ -18,6 +18,7 @@ from cadrumo.domain.renta.actividad_asset.lifecycle import (
 from cadrumo.domain.transactions.enums import TransactionDirection
 from cadrumo.domain.transactions.models import Transaction
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...aggregation.tests.ledger_source_mesh_support import (
     machine_acquisition_transaction,
     reasons,
@@ -150,7 +151,9 @@ def test_further_rows_cross_the_operation_boundary_unchanged() -> None:
     assert restored.revision_id == asset.revision_id
 
 
-def test_a_second_instalment_in_an_amortizable_category_is_withheld_and_blocks_neither_return() -> None:
+def test_a_second_instalment_in_an_amortizable_category_is_withheld_and_blocks_neither_return(
+    operation: PinnedAuthorityOperation,
+) -> None:
     first = machine_acquisition_transaction("hardware_amortizable", provider_id="first-instalment")
     second = machine_acquisition_transaction("hardware_amortizable", provider_id="second-instalment")
     asset = register_asset("press", transaction_id=first.transaction_id, basis=Decimal("1000.00"))
@@ -158,17 +161,20 @@ def test_a_second_instalment_in_an_amortizable_category_is_withheld_and_blocks_n
         revisions=(asset.model_copy(update={"further_acquisitions": (_further(second),)}),),
     )
 
-    for resolution in (resolve_m100(history, rows=(first, second)), resolve_m130(history, "2T", rows=(first, second))):
+    for resolution in (
+        resolve_m100(history, rows=(first, second), operation=operation),
+        resolve_m130(history, "2T", rows=(first, second), operation=operation),
+    ):
         assert _UNREGISTERED not in reasons(resolution)
         assert reasons(resolution).count(_WITHHELD) == 2
 
 
-def test_the_same_instalment_with_no_owner_is_still_named() -> None:
+def test_the_same_instalment_with_no_owner_is_still_named(operation: PinnedAuthorityOperation) -> None:
     first = machine_acquisition_transaction("hardware_amortizable", provider_id="first-instalment")
     second = machine_acquisition_transaction("hardware_amortizable", provider_id="second-instalment")
     asset = register_asset("press", transaction_id=first.transaction_id, basis=Decimal("1000.00"))
 
-    resolution = resolve_m100(ActivityAssetHistory(revisions=(asset,)), rows=(first, second))
+    resolution = resolve_m100(ActivityAssetHistory(revisions=(asset,)), rows=(first, second), operation=operation)
 
     assert reasons(resolution).count(_UNREGISTERED) == 1
 
@@ -215,10 +221,15 @@ def test_the_later_payment_of_an_element_outside_the_ledger_must_still_be_a_paym
         require_acquisition_in_ledger(element, ledger)
 
 
-def test_the_later_payment_of_an_element_outside_the_ledger_is_withheld_from_the_expense_routes() -> None:
+def test_the_later_payment_of_an_element_outside_the_ledger_is_withheld_from_the_expense_routes(
+    operation: PinnedAuthorityOperation,
+) -> None:
     later = machine_acquisition_transaction("hardware_amortizable", provider_id="later-instalment")
     history = ActivityAssetHistory(revisions=(_outside_the_ledger_with(later),))
 
-    for resolution in (resolve_m100(history, rows=(later,)), resolve_m130(history, "2T", rows=(later,))):
+    for resolution in (
+        resolve_m100(history, rows=(later,), operation=operation),
+        resolve_m130(history, "2T", rows=(later,), operation=operation),
+    ):
         assert _UNREGISTERED not in reasons(resolution)
         assert _WITHHELD in reasons(resolution)

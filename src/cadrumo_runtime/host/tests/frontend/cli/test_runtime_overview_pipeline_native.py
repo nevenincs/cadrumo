@@ -104,6 +104,7 @@ def _seed_profile(
             ),
             ports=ports,
             occurred_at=datetime.combine(booked_date, datetime.min.time(), tzinfo=UTC),
+            operation=operation,
         )
         transaction_ids.append(created.transaction.transaction_id)
     return tuple(transaction_ids)

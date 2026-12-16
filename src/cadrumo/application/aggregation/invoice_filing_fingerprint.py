@@ -58,6 +58,7 @@ from ...core.aggregation import LEDGER_BINDING_SOURCE_KINDS, BindingSourceKind
 from ...core.hashing import canonical_json_bytes, sha256_hex
 from ...core.period import Period
 from ...core.type_guards import is_object_collection
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ledger_iva_screen_bindings import invoice_ledger_screen_binding_ids
@@ -505,11 +506,13 @@ def invoice_row_fingerprint(
     return sha256_hex(canonical_json_bytes(payload))
 
 
-def _linked_invoice_ids(ports: InvoiceCatalogueReadPorts, contributors: frozenset[str]) -> frozenset[str]:
+def _linked_invoice_ids(
+    ports: InvoiceCatalogueReadPorts, contributors: frozenset[str], *, operation: PinnedAuthorityOperation
+) -> frozenset[str]:
     if not contributors:
         return frozenset[str]()
     named: set[str] = set()
-    for transaction in ports.transaction_reader.load().values():
+    for transaction in ports.transaction_reader.load(operation=operation).values():
         if transaction.transaction_id not in contributors:
             continue
         for reference in (transaction.invoice_id, transaction.purchase_invoice_evidence_id):
@@ -529,7 +532,7 @@ def _accrued_kinds(selection: _InvoiceReadSelection, *, field_set_version: int) 
 
 
 def _paying_movements_by_invoice(
-    ports: InvoiceCatalogueReadPorts, invoices: Sequence[Invoice]
+    ports: InvoiceCatalogueReadPorts, invoices: Sequence[Invoice], *, operation: PinnedAuthorityOperation
 ) -> dict[str, tuple[Transaction, ...]]:
     """Return the movements that pay each invoice, linked from either record, as the IVA screen reads a link."""
     paying: dict[str, list[Transaction]] = {invoice.invoice_id: [] for invoice in invoices}
@@ -539,7 +542,7 @@ def _paying_movements_by_invoice(
     for invoice in invoices:
         for transaction_id in invoice.linked_transaction_ids:
             named_by_invoice.setdefault(transaction_id, set()).add(invoice.invoice_id)
-    for movement in ports.transaction_reader.load().values():
+    for movement in ports.transaction_reader.load(operation=operation).values():
         paid = set(named_by_invoice.get(movement.transaction_id, ()))
         if movement.invoice_id in paying:
             paid.add(movement.invoice_id)
@@ -556,21 +559,23 @@ def _current_rows(
     ports: InvoiceCatalogueReadPorts,
     field_set_version: int,
     criteria: ImputationCriteria,
-    authority: GovernedFactSource,
+    authority: PinnedAuthorityOperation,
 ) -> dict[str, str]:
     selection = _read_selection(revision, work_unit=work_unit, authority=authority)
     invoices = _invoices_in_scope(
         ports.invoice_reader.load(),
         selection=selection,
         work_unit=work_unit,
-        linked_invoice_ids=_linked_invoice_ids(ports, contributors) if selection.linked else frozenset(),
+        linked_invoice_ids=_linked_invoice_ids(ports, contributors, operation=authority)
+        if selection.linked
+        else frozenset(),
         contributors=contributors,
         accrued_kinds=_accrued_kinds(selection, field_set_version=field_set_version),
         criteria=criteria,
         authority=authority,
     )
     paying = (
-        _paying_movements_by_invoice(ports, invoices)
+        _paying_movements_by_invoice(ports, invoices, operation=authority)
         if selection.iva_screen and field_set_version >= _PAYING_MOVEMENT_FACTS_VERSION
         else {}
     )
@@ -593,7 +598,7 @@ def capture_invoice_fingerprint(
     ports: InvoiceCatalogueReadPorts,
     captured_at: datetime,
     criteria: ImputationCriteria,
-    authority: GovernedFactSource,
+    authority: PinnedAuthorityOperation,
 ) -> InvoiceFingerprintSnapshot | None:
     """Fingerprint the in-scope invoices, or return ``None`` when the modelo reads none.
 
@@ -629,7 +634,7 @@ def evaluate_invoice_fingerprint(
     contributors: frozenset[str],
     ports: InvoiceCatalogueReadPorts,
     criteria: ImputationCriteria,
-    authority: GovernedFactSource,
+    authority: PinnedAuthorityOperation,
 ) -> InvoiceFingerprintVerdict:
     """Compare a stored fingerprint with the catalogue, under the stored version's fields and scope.
 

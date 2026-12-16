@@ -106,9 +106,10 @@ def _income(
     period: str,
     *,
     rows: tuple[Transaction, ...] = (),
+    operation: PinnedAuthorityOperation,
 ) -> CalculationSourceResolution:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(TransactionCatalogue.from_transactions(rows))
+    repository.save(TransactionCatalogue.from_transactions(rows), operation=operation)
     with bundled_indexed_authority().operation() as operation:
         return LedgerRentaIncomeAggregationSourceResolver(
             ports=catalogue_read_ports(invoices=InvoiceCatalogue(), transactions=TransactionCatalogue()),
@@ -147,8 +148,8 @@ def _boxes(resolution: CalculationSourceResolution) -> dict[str, Decimal]:
     }
 
 
-def test_a_sale_gain_enters_its_box_and_states_clave_5_on_the_row() -> None:
-    resolution = resolve_m100(disposed_asset_history())
+def test_a_sale_gain_enters_its_box_and_states_clave_5_on_the_row(operation: PinnedAuthorityOperation) -> None:
+    resolution = resolve_m100(disposed_asset_history(), operation=operation)
 
     # No claim: reduction is the minimum 12,000 x 5% x 181 / 365 = 297.53, all of it gain.
     assert _boxes(resolution) == {"1654": Decimal("297.53")}
@@ -159,8 +160,8 @@ def test_a_sale_gain_enters_its_box_and_states_clave_5_on_the_row() -> None:
     assert not any("clave" in note for note in _findings(resolution))
 
 
-def test_the_stated_clave_is_not_reported_as_a_missing_box() -> None:
-    resolution = resolve_m100(disposed_asset_history())
+def test_the_stated_clave_is_not_reported_as_a_missing_box(operation: PinnedAuthorityOperation) -> None:
+    resolution = resolve_m100(disposed_asset_history(), operation=operation)
 
     checked = apply_expected_missing_binding_diagnostics(ledger_source_mesh_revision("100", "2025"), resolution)
 
@@ -170,8 +171,8 @@ def test_the_stated_clave_is_not_reported_as_a_missing_box() -> None:
     }
 
 
-def test_a_year_with_no_element_row_states_no_clave_and_owes_none() -> None:
-    resolution = resolve_m100(ActivityAssetHistory())
+def test_a_year_with_no_element_row_states_no_clave_and_owes_none(operation: PinnedAuthorityOperation) -> None:
+    resolution = resolve_m100(ActivityAssetHistory(), operation=operation)
 
     assert not resolution.enum_binding_values
     assert "unresolved_binding" not in reasons(resolution)
@@ -180,19 +181,25 @@ def test_a_year_with_no_element_row_states_no_clave_and_owes_none() -> None:
     }
 
 
-def test_a_sale_loss_enters_the_loss_box_as_a_magnitude() -> None:
+def test_a_sale_loss_enters_the_loss_box_as_a_magnitude(operation: PinnedAuthorityOperation) -> None:
     # 10,000.00 less the net value 11,702.47.
-    assert _boxes(resolve_m100(disposed_asset_history(proceeds="10000.00"))) == {"1639": Decimal("1702.47")}
+    assert _boxes(resolve_m100(disposed_asset_history(proceeds="10000.00"), operation=operation)) == {
+        "1639": Decimal("1702.47")
+    }
 
 
-def test_a_theft_with_compensation_goes_to_the_no_transmission_box() -> None:
-    resolution = resolve_m100(disposed_asset_history(reason=ActivityAssetDisposalReason.THEFT, proceeds="12000.00"))
+def test_a_theft_with_compensation_goes_to_the_no_transmission_box(operation: PinnedAuthorityOperation) -> None:
+    resolution = resolve_m100(
+        disposed_asset_history(reason=ActivityAssetDisposalReason.THEFT, proceeds="12000.00"), operation=operation
+    )
 
     assert _boxes(resolution) == {"0304": Decimal("297.53")}
 
 
-def test_a_withdrawal_reaches_no_box() -> None:
-    resolution = resolve_m100(disposed_asset_history(reason=ActivityAssetDisposalReason.WITHDRAWAL, proceeds="0.00"))
+def test_a_withdrawal_reaches_no_box(operation: PinnedAuthorityOperation) -> None:
+    resolution = resolve_m100(
+        disposed_asset_history(reason=ActivityAssetDisposalReason.WITHDRAWAL, proceeds="0.00"), operation=operation
+    )
 
     assert _boxes(resolution) == {}
     assert _blocks(resolution) == set()
@@ -218,16 +225,16 @@ def test_each_supported_edition_binds_every_route() -> None:
         assert casilla.binding == "renta-activity-asset-disposal-element-type-1626"
 
 
-def test_the_calculation_consumes_the_baja_revision() -> None:
+def test_the_calculation_consumes_the_baja_revision(operation: PinnedAuthorityOperation) -> None:
     history = disposed_asset_history()
     expected = f"activity-asset-disposal:{history.revisions[-1].revision_id}"
 
-    assert expected in {item.source_ref for item in resolve_m100(history).provenance}
-    assert expected in {item.source_ref for item in resolve_m130(history, "2T").provenance}
-    assert expected not in {item.source_ref for item in resolve_m130(history, "1T").provenance}
+    assert expected in {item.source_ref for item in resolve_m100(history, operation=operation).provenance}
+    assert expected in {item.source_ref for item in resolve_m130(history, "2T", operation=operation).provenance}
+    assert expected not in {item.source_ref for item in resolve_m130(history, "1T", operation=operation).provenance}
 
 
-def test_a_later_year_has_no_zero_row_from_a_baja_claim() -> None:
+def test_a_later_year_has_no_zero_row_from_a_baja_claim(operation: PinnedAuthorityOperation) -> None:
     asset = register_asset("furniture", transaction_id=_TRANSACTION)
     baja = ActivityAssetDisposal(
         disposal_date=date(2024, 12, 31),
@@ -239,37 +246,41 @@ def test_a_later_year_has_no_zero_row_from_a_baja_claim() -> None:
     del asset
     history = ActivityAssetHistory(revisions=(earlier,)).apply_correction(earlier.with_disposal(baja), ())
 
-    resolution = resolve_m100(history)
+    resolution = resolve_m100(history, operation=operation)
 
     assert not [item for item in resolution.provenance if item.source_ref.startswith("activity-asset-claim:")]
     assert _blocks(resolution) == set()
 
 
 @pytest.mark.parametrize(("period", "expected"), [("1T", "0"), ("2T", "3204.93"), ("3T", "3204.93")])
-def test_the_excess_enters_casilla_01_from_the_quarter_of_the_transmission(period: str, expected: str) -> None:
+def test_the_excess_enters_casilla_01_from_the_quarter_of_the_transmission(
+    period: str, expected: str, operation: PinnedAuthorityOperation
+) -> None:
     # 5,000.00 less 1,200.00 and 595.07.
-    assert _income_box(_income(_excess_history(), period)) == Decimal(expected)
+    assert _income_box(_income(_excess_history(), period, operation=operation)) == Decimal(expected)
 
 
-def test_the_excess_enters_box_0179_of_modelo_100_and_stays_out_of_casilla_02() -> None:
+def test_the_excess_enters_box_0179_of_modelo_100_and_stays_out_of_casilla_02(
+    operation: PinnedAuthorityOperation,
+) -> None:
     history = _excess_history()
 
-    assert _boxes(resolve_m100(history))["0179"] == Decimal("3204.93")
-    assert Decimal("3204.93") not in resolve_m130(history, "2T").binding_values.values()
+    assert _boxes(resolve_m100(history, operation=operation))["0179"] == Decimal("3204.93")
+    assert Decimal("3204.93") not in resolve_m130(history, "2T", operation=operation).binding_values.values()
 
 
-def test_no_attestation_means_no_excess() -> None:
+def test_no_attestation_means_no_excess(operation: PinnedAuthorityOperation) -> None:
     history = disposed_asset_history(in_service=date(2024, 1, 1), prior_claim="5000.00")
 
-    assert _income_box(_income(history, "2T")) == Decimal("0")
+    assert _income_box(_income(history, "2T", operation=operation)) == Decimal("0")
 
 
-def test_an_agrarian_excess_is_a_finding_and_reaches_no_box() -> None:
+def test_an_agrarian_excess_is_a_finding_and_reaches_no_box(operation: PinnedAuthorityOperation) -> None:
     row = renta_acquisition_row("farm-machine", activity="B01")
     history = _excess_history(transaction_id=row.transaction_id)
-    instalment = resolve_m130(history, "2T", rows=(row,))
+    instalment = resolve_m130(history, "2T", rows=(row,), operation=operation)
 
-    assert _income_box(_income(history, "2T", rows=(row,))) == Decimal("0")
+    assert _income_box(_income(history, "2T", rows=(row,), operation=operation)) == Decimal("0")
     assert any("agrarian" in note for note in _findings(instalment))
     # Agrarian apartado II is a share of income only (2 % of the quarter's volume of ingresos,
     # RIRPF art. 110.1.c), so the excess has no box to reach and nothing here refuses the calculation.
@@ -309,7 +320,9 @@ def _consumption(resolution: CalculationSourceResolution) -> ActivityAssetConsum
     return ActivityAssetConsumption.from_source_refs(row.source_ref for row in resolution.provenance)
 
 
-def test_a_claim_of_an_earlier_year_moves_the_baja_and_the_calculation_records_that() -> None:
+def test_a_claim_of_an_earlier_year_moves_the_baja_and_the_calculation_records_that(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """12,000.00 from 2024 at 10 %, minimum 5 %, sold on 30 June 2025 for 12,000.00.
 
     With no claim the minimum runs 12,000.00 x 5 % x (1 + 181 / 365) = 897.53, so the gain is
@@ -319,7 +332,7 @@ def test_a_claim_of_an_earlier_year_moves_the_baja_and_the_calculation_records_t
     unclaimed = disposed_asset_history(in_service=date(2024, 1, 1))
     claimed = disposed_asset_history(in_service=date(2024, 1, 1), prior_claim="1200.00")
 
-    before, after = resolve_m100(unclaimed), resolve_m100(claimed)
+    before, after = resolve_m100(unclaimed, operation=operation), resolve_m100(claimed, operation=operation)
 
     assert _boxes(before)["1654"] == Decimal("897.53")
     assert _boxes(after)["1654"] == Decimal("1200.00")
@@ -331,13 +344,15 @@ def test_a_claim_of_an_earlier_year_moves_the_baja_and_the_calculation_records_t
     assert current.disposals_changed_from(current) == 0
 
 
-def test_the_digest_stands_while_nothing_behind_the_baja_moved() -> None:
+def test_the_digest_stands_while_nothing_behind_the_baja_moved(operation: PinnedAuthorityOperation) -> None:
     history = disposed_asset_history(in_service=date(2024, 1, 1))
 
-    assert _consumption(resolve_m100(history)) == _consumption(resolve_m100(history))
+    assert _consumption(resolve_m100(history, operation=operation)) == _consumption(
+        resolve_m100(history, operation=operation)
+    )
 
 
-def test_a_modelo_130_excess_records_the_figures_it_rests_on() -> None:
+def test_a_modelo_130_excess_records_the_figures_it_rests_on(operation: PinnedAuthorityOperation) -> None:
     """A 2024 claim of 4,000.00 gives 4,000.00 - 1,795.07 = 2,204.93 of excess; 5,000.00 gives 3,204.93."""
 
     def history(prior_claim: str) -> ActivityAssetHistory:
@@ -347,13 +362,13 @@ def test_a_modelo_130_excess_records_the_figures_it_rests_on() -> None:
             prior_claim=prior_claim,
         )
 
-    recorded = _consumption(resolve_m130(history("4000.00"), "4T"))
-    current = _consumption(resolve_m130(history("5000.00"), "4T"))
+    recorded = _consumption(resolve_m130(history("4000.00"), "4T", operation=operation))
+    current = _consumption(resolve_m130(history("5000.00"), "4T", operation=operation))
 
     assert recorded.disposal_revision_ids == current.disposal_revision_ids
     assert current.disposals_changed_from(recorded) == 1
-    assert _income_box(_income(history("4000.00"), "4T")) == Decimal("2204.93")
-    assert _income_box(_income(history("5000.00"), "4T")) == Decimal("3204.93")
+    assert _income_box(_income(history("4000.00"), "4T", operation=operation)) == Decimal("2204.93")
+    assert _income_box(_income(history("5000.00"), "4T", operation=operation)) == Decimal("3204.93")
 
 
 def _two_sales(*, second_proceeds: str) -> ActivityAssetHistory:
@@ -389,9 +404,9 @@ def _shared_row_notes(resolution: CalculationSourceResolution) -> list[str]:
     ]
 
 
-def test_a_gain_and_a_loss_each_take_a_row_of_their_own() -> None:
+def test_a_gain_and_a_loss_each_take_a_row_of_their_own(operation: PinnedAuthorityOperation) -> None:
     # Net value 12,000 - 297.53 = 11,702.47: 12,000 gains 297.53 and 10,000 loses 1,702.47.
-    resolution = resolve_m100(_two_sales(second_proceeds="10000.00"))
+    resolution = resolve_m100(_two_sales(second_proceeds="10000.00"), operation=operation)
 
     assert _boxes(resolution) == {"1654": Decimal("297.53"), "1639": Decimal("1702.47")}
     assert _row_values(resolution, "1654") == {1: Decimal("297.53")}
@@ -405,23 +420,23 @@ def test_a_gain_and_a_loss_each_take_a_row_of_their_own() -> None:
     assert _blocks(resolution) == set()
 
 
-def test_two_gains_keep_their_sum_for_the_forms_total_and_each_has_its_row() -> None:
-    resolution = resolve_m100(_two_sales(second_proceeds="12000.00"))
+def test_two_gains_keep_their_sum_for_the_forms_total_and_each_has_its_row(operation: PinnedAuthorityOperation) -> None:
+    resolution = resolve_m100(_two_sales(second_proceeds="12000.00"), operation=operation)
 
     assert _boxes(resolution) == {"1654": Decimal("595.06")}
     assert _row_values(resolution, "1654") == {1: Decimal("297.53"), 2: Decimal("297.53")}
     assert _shared_row_notes(resolution) == []
 
 
-def test_one_sale_has_its_row() -> None:
-    resolution = resolve_m100(disposed_asset_history())
+def test_one_sale_has_its_row(operation: PinnedAuthorityOperation) -> None:
+    resolution = resolve_m100(disposed_asset_history(), operation=operation)
     assert _row_values(resolution, "1633")
     assert _shared_row_notes(resolution) == []
 
 
-def test_the_row_states_the_value_of_transmission_net_of_costs() -> None:
+def test_the_row_states_the_value_of_transmission_net_of_costs(operation: PinnedAuthorityOperation) -> None:
     # 12,000 less 100 of costs is 11,900; the net value is 11,702.47, so the gain is 197.53.
-    resolution = resolve_m100(disposed_asset_history(costs="100.00"))
+    resolution = resolve_m100(disposed_asset_history(costs="100.00"), operation=operation)
 
     assert _row_values(resolution, "1633") == {1: Decimal("11900.00")}
     assert _row_values(resolution, "1637") == {1: Decimal("11702.47")}
@@ -468,9 +483,13 @@ def test_the_row_fingerprint_moves_with_the_costs_and_the_date_of_the_sale(
     assert baseline == _fingerprint(revision, calculation)
 
 
-def test_the_row_states_the_day_of_the_acquisition_row_and_an_onerous_transfer() -> None:
+def test_the_row_states_the_day_of_the_acquisition_row_and_an_onerous_transfer(
+    operation: PinnedAuthorityOperation,
+) -> None:
     row = renta_acquisition_row("acquired", activity=None)
-    resolution = resolve_m100(disposed_asset_history(transaction_id=row.transaction_id), rows=(row,))
+    resolution = resolve_m100(
+        disposed_asset_history(transaction_id=row.transaction_id), rows=(row,), operation=operation
+    )
 
     assert _row_values(resolution, "1632") == {1: "2025-04-05"}
     assert _row_values(resolution, "1612") == {1: True}
@@ -478,23 +497,25 @@ def test_the_row_states_the_day_of_the_acquisition_row_and_an_onerous_transfer()
     assert _row_values(resolution, "1638") == {}
 
 
-def test_a_loss_states_its_difference_and_no_gain() -> None:
-    resolution = resolve_m100(disposed_asset_history(proceeds="10000.00"))
+def test_a_loss_states_its_difference_and_no_gain(operation: PinnedAuthorityOperation) -> None:
+    resolution = resolve_m100(disposed_asset_history(proceeds="10000.00"), operation=operation)
 
     assert _row_values(resolution, "1638") == _row_values(resolution, "1639") == {1: Decimal("1702.47")}
     assert _row_values(resolution, "1640") == {}
 
 
-def test_an_acquisition_row_the_ledger_does_not_hold_leaves_the_date_off_the_row() -> None:
-    resolution = resolve_m100(disposed_asset_history())
+def test_an_acquisition_row_the_ledger_does_not_hold_leaves_the_date_off_the_row(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    resolution = resolve_m100(disposed_asset_history(), operation=operation)
 
     assert _row_values(resolution, "1632") == {}
     assert _row_values(resolution, "1633")
 
 
-def test_a_sale_with_no_gain_or_loss_is_a_note_and_takes_no_row() -> None:
+def test_a_sale_with_no_gain_or_loss_is_a_note_and_takes_no_row(operation: PinnedAuthorityOperation) -> None:
     # 12,000 less 297.53 of charge is a net value of 11,702.47; a sale at that figure neither gains nor loses.
-    resolution = resolve_m100(disposed_asset_history(proceeds="11702.47"))
+    resolution = resolve_m100(disposed_asset_history(proceeds="11702.47"), operation=operation)
 
     notes = [
         item.fact

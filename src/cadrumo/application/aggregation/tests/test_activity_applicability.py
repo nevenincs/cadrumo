@@ -20,6 +20,7 @@ from cadrumo.domain.calculations.registry.authority import bundled_indexed_autho
 from cadrumo.domain.calculations.registry.tests.authored_editions import newest_authored_edition
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -93,10 +94,10 @@ def _declared(categories: str | None) -> tuple[UserProfileFact, ...]:
     return () if categories is None else (UserProfileFact(path=IRPF_INCOME_CATEGORIES_PROFILE_PATH, value=categories),)
 
 
-def _income(categories: str | None) -> CalculationSourceResolution:
+def _income(categories: str | None, *, operation: PinnedAuthorityOperation) -> CalculationSourceResolution:
     transactions = TransactionCatalogue.from_transactions(_rows())
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(transactions)
+    repository.save(transactions, operation=operation)
     resolver = LedgerRentaIncomeAggregationSourceResolver(
         activity_asset_history_repository=MemoryRepository(),
         transaction_repository=repository,
@@ -116,12 +117,13 @@ def _income(categories: str | None) -> CalculationSourceResolution:
         )
 
 
-def _expenses(categories: str | None) -> CalculationSourceResolution:
+def _expenses(categories: str | None, *, operation: PinnedAuthorityOperation) -> CalculationSourceResolution:
     return resolve_m100(
         ActivityAssetHistory(),
         rows=_rows(),
         profile=cash_criterion_profile(_YEAR, extra_facts=_declared(categories)),
         year=_YEAR,
+        operation=operation,
     )
 
 
@@ -133,9 +135,9 @@ def _rejections(resolution: CalculationSourceResolution, words: str) -> list[str
     ]
 
 
-def test_a_filer_without_an_activity_has_no_missing_activity_income_rows() -> None:
-    stated = _income(_NO_ACTIVITY)
-    unknown = _income(None)
+def test_a_filer_without_an_activity_has_no_missing_activity_income_rows(operation: PinnedAuthorityOperation) -> None:
+    stated = _income(_NO_ACTIVITY, operation=operation)
+    unknown = _income(None, operation=operation)
 
     assert _rejections(stated, _INCOME_REJECTION) == []
     assert len(_rejections(unknown, _INCOME_REJECTION)) == _ROW_COUNT
@@ -145,9 +147,9 @@ def test_a_filer_without_an_activity_has_no_missing_activity_income_rows() -> No
     assert unknown.inapplicable_binding_ids == ()
 
 
-def test_a_filer_without_an_activity_has_no_missing_activity_expense_rows() -> None:
-    stated = _expenses(_NO_ACTIVITY)
-    unknown = _expenses(None)
+def test_a_filer_without_an_activity_has_no_missing_activity_expense_rows(operation: PinnedAuthorityOperation) -> None:
+    stated = _expenses(_NO_ACTIVITY, operation=operation)
+    unknown = _expenses(None, operation=operation)
 
     assert _rejections(stated, _EXPENSE_REJECTION) == []
     assert len(_rejections(unknown, _EXPENSE_REJECTION)) == _ROW_COUNT

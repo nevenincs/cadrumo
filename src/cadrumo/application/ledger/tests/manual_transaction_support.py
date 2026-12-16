@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.currency.service import CurrencyNormalizationService
 from ..action_ports import LedgerActionPorts
 from ..actions_manual import commit_manual_transaction, prepare_manual_transaction
@@ -17,6 +18,7 @@ def create_manual_transaction(
     occurred_at: datetime | None = None,
     currency_normalizer: CurrencyNormalizationService | None = None,
     require_revision_guard: bool = False,
+    operation: PinnedAuthorityOperation,
 ) -> ManualLedgerTransactionResult:
     """Persist one manual ledger transaction in the command's bucket.
 
@@ -32,4 +34,4 @@ def create_manual_transaction(
     )
     if isinstance(prepared, ManualLedgerTransactionResult):
         return prepared
-    return commit_manual_transaction(prepared, ports=ports)
+    return commit_manual_transaction(prepared, ports=ports, operation=operation)

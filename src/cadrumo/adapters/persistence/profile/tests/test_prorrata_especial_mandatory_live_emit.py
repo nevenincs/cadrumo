@@ -138,9 +138,11 @@ def _purchase(
     )
 
 
-def _save_txns(profile: TestRuntimeProfile, txns: tuple[Transaction, ...]) -> None:
+def _save_txns(
+    profile: TestRuntimeProfile, txns: tuple[Transaction, ...], *, operation: PinnedAuthorityOperation
+) -> None:
     repo = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=profile.repository)
-    repo.save(TransactionCatalogue.from_transactions(txns))
+    repo.save(TransactionCatalogue.from_transactions(txns), operation=operation)
 
 
 def _service(*, operation: PinnedAuthorityOperation) -> ProrrataRegisterService:
@@ -213,6 +215,7 @@ def _seed_general_that_over_deducts(profile: TestRuntimeProfile, operation: Pinn
                 classification=InputClassification.from_registry("exclusively_non_deductible"),
             ),
         ),
+        operation=operation,
     )
     _declare(ProrrataRegisterRegime.from_registry("general"), operation=operation, percentage=_GENERAL_PCT)
 
@@ -269,6 +272,7 @@ def test_fires_confirmatorily_for_especial_bucket_with_breach(
                     classification=InputClassification.from_registry("exclusively_non_deductible"),
                 ),
             ),
+            operation=operation,
         )
         _declare(ProrrataRegisterRegime.from_registry("especial"), operation=operation, percentage=_GENERAL_PCT)
         especial = _especial_diagnostics(_collect())
@@ -301,6 +305,7 @@ def test_prompt_for_general_bucket_with_unclassified_row(
                 ),
                 _purchase("buy-unclassified", cuota=Decimal("210.00"), classification=None),
             ),
+            operation=operation,
         )
         _declare(ProrrataRegisterRegime.from_registry("general"), operation=operation, percentage=_GENERAL_PCT)
         especial = _especial_diagnostics(_collect())
@@ -336,6 +341,7 @@ def test_prompt_for_especial_bucket_with_unclassified_row(
                 ),
                 _purchase("buy-unclassified", cuota=Decimal("210.00"), classification=None),
             ),
+            operation=operation,
         )
         _declare(ProrrataRegisterRegime.from_registry("especial"), operation=operation, percentage=_GENERAL_PCT)
         especial = _especial_diagnostics(_collect())
@@ -361,7 +367,9 @@ def test_silent_mid_year_period(tmp_path: Path, *, operation: PinnedAuthorityOpe
     assert especial == []
 
 
-def test_silent_when_no_register_apportionment_resolves(tmp_path: Path) -> None:
+def test_silent_when_no_register_apportionment_resolves(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """No prorrata register entry -> no apportionment resolves -> prorrata inapplicable."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         _save_txns(
@@ -371,6 +379,7 @@ def test_silent_when_no_register_apportionment_resolves(tmp_path: Path) -> None:
                     "buy-common", cuota=Decimal("210.00"), classification=InputClassification.from_registry("common")
                 ),
             ),
+            operation=authority_operation,
         )
         # No _declare(...) call: the register is empty.
         especial = _especial_diagnostics(_collect())
@@ -391,6 +400,7 @@ def test_silent_when_spread_within_ten_percent(tmp_path: Path, *, operation: Pin
                     "buy-common-b", cuota=Decimal("210.00"), classification=InputClassification.from_registry("common")
                 ),
             ),
+            operation=operation,
         )
         _declare(ProrrataRegisterRegime.from_registry("general"), operation=operation, percentage=_GENERAL_PCT)
         especial = _especial_diagnostics(_collect())
@@ -417,6 +427,7 @@ def test_silent_for_sectorized_register(tmp_path: Path, *, operation: PinnedAuth
                     sector_id="sector-a",
                 ),
             ),
+            operation=operation,
         )
         service = _service(operation=operation)
         service.declare_sector(

@@ -62,7 +62,9 @@ if TYPE_CHECKING:
 class TransactionCatalogueByIdReader(Protocol):
     """Read named movements of one bucket by id."""
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         """Return the stored movements among ``transaction_ids``."""
         ...
 
@@ -308,7 +310,9 @@ def linked_movements_for_period(
     )
     if not outside:
         return TransactionCatalogue.from_transactions(in_window)
-    return TransactionCatalogue.from_transactions((*in_window, *repository.load_by_ids(outside).values()))
+    return TransactionCatalogue.from_transactions(
+        (*in_window, *repository.load_by_ids(outside, operation=operation).values())
+    )
 
 
 def with_movement_side_links(invoices: Sequence[Invoice], *, window: TransactionCatalogue) -> tuple[Invoice, ...]:

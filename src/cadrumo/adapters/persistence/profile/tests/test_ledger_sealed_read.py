@@ -34,7 +34,7 @@ _OPEN = 5
 def test_two_hundred_sealed_movements_are_answered_in_one_read_as_the_batch_guard_refuses_them(
     secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    rows = _rows(secure_objects, _SEALED + _OPEN)
+    rows = _rows(secure_objects, _SEALED + _OPEN, operation=operation)
     sealed_ids = [row.transaction_id for row in rows[:_SEALED]]
     open_ids = [row.transaction_id for row in rows[_SEALED:]]
     # The expectation is what this test sealed, not what the read derives.
@@ -64,7 +64,7 @@ def test_two_hundred_sealed_movements_are_answered_in_one_read_as_the_batch_guar
 
     # The batch edit refuses exactly the movements the read calls sealed.
     properties = LedgerPropertySet(fields=("group_label",), group_label="synthetic group")
-    stored = repositories(secure_objects)[0].load().transactions
+    stored = repositories(secure_objects)[0].load(operation=operation).transactions
     probe = (sealed_ids[0], sealed_ids[-1], *open_ids[:2])
     newest = max(row.modified_at for row in stored.values())
     with _ports(secure_objects) as ports:

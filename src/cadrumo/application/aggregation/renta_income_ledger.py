@@ -145,7 +145,7 @@ def aggregate_renta_income_ledger_from_repositories(
     ports: InvoiceCatalogueReadPorts,
     criteria: ImputationCriteria | None = None,
     excluded_activity_codes: frozenset[TipoActividad] = frozenset(),
-    authority: GovernedFactSource,
+    authority: PinnedAuthorityOperation,
 ) -> RentaIncomeLedgerAggregation:
     """Load the transaction catalogue and aggregate a cumulative income window.
 
@@ -158,7 +158,7 @@ def aggregate_renta_income_ledger_from_repositories(
     invoices = _load_income_invoices(ports=ports)
     if criteria is not None:
         window = cumulative_year_to_date_window(period)
-        whole_catalogue = ports.transaction_reader.load()
+        whole_catalogue = ports.transaction_reader.load(operation=authority)
         touching = rows_touching_window(
             whole_catalogue,
             invoices,
@@ -186,7 +186,7 @@ def aggregate_renta_income_ledger_from_repositories(
     # out-of-window remainder comes from the plaintext date index and is
     # reported uniformly as ``OUTSIDE_PERIOD``.
     window = cumulative_year_to_date_window(period)
-    partition = ports.transaction_reader.partition_by_date_range(window.start, window.end)
+    partition = ports.transaction_reader.partition_by_date_range(window.start, window.end, operation=authority)
     result = aggregate_renta_income_ledger(
         partition.in_window,
         invoices,
@@ -404,7 +404,7 @@ def aggregate_renta_m100_income_ledger_from_repositories(
     ports: InvoiceCatalogueReadPorts,
     criteria: ImputationCriteria | None = None,
     rental: RentalActivityScreen | None = None,
-    authority: GovernedFactSource,
+    authority: PinnedAuthorityOperation,
 ) -> RentaIncomeLedgerAggregation:
     """Load the catalogue and aggregate an annual activity-income window.
 
@@ -419,7 +419,7 @@ def aggregate_renta_m100_income_ledger_from_repositories(
     # the unfiltered load so the aggregation's own period validation still
     # raises the same error.
     if criteria is not None:
-        whole_catalogue = ports.transaction_reader.load()
+        whole_catalogue = ports.transaction_reader.load(operation=authority)
         touching = rows_touching_window(
             whole_catalogue,
             invoices,
@@ -445,7 +445,7 @@ def aggregate_renta_m100_income_ledger_from_repositories(
         ).model_copy(update={"out_of_window_summary": rows_left_out_summary(whole_catalogue, touching)})
     if period.kind is not PeriodKind.ANNUAL:
         return aggregate_renta_m100_income_ledger(
-            ports.transaction_reader.load(),
+            ports.transaction_reader.load(operation=authority),
             invoices,
             bucket_id=bucket_id,
             period=period,
@@ -457,7 +457,9 @@ def aggregate_renta_m100_income_ledger_from_repositories(
             rental=rental,
             authority=authority,
         )
-    partition = ports.transaction_reader.partition_by_date_range(period.start_date, period.end_date)
+    partition = ports.transaction_reader.partition_by_date_range(
+        period.start_date, period.end_date, operation=authority
+    )
     result = aggregate_renta_m100_income_ledger(
         partition.in_window,
         invoices,
@@ -616,7 +618,7 @@ def payment_dated_renta_m100_income_observations(
     employment_category_matcher: Callable[[Transaction], bool],
     ports: InvoiceCatalogueReadPorts,
     rental: RentalActivityScreen | None = None,
-    authority: GovernedFactSource,
+    authority: PinnedAuthorityOperation,
 ) -> tuple[RentaIncomeObservation, ...]:
     """Return the ejercicio's activity receipts placed on the date the payer paid them.
 
@@ -631,7 +633,9 @@ def payment_dated_renta_m100_income_observations(
             context={"period": str(period)},
         )
     require_catalogue_reads_bound_to(ports, bucket_id=bucket_id)
-    paid = ports.transaction_reader.partition_by_date_range(period.start_date, period.end_date).in_window
+    paid = ports.transaction_reader.partition_by_date_range(
+        period.start_date, period.end_date, operation=authority
+    ).in_window
     projected = _project_income_onto_casilla(
         paid,
         invoices=_invoices_linked_from_either_side(_load_income_invoices(ports=ports), window=paid),
@@ -768,7 +772,7 @@ def aggregate_renta_m131_agrario_income_ledger_from_repositories(
     require_catalogue_reads_bound_to(ports, bucket_id=bucket_id)
     invoices = _load_income_invoices(ports=ports)
     return aggregate_renta_m131_agrario_income_ledger(
-        ports.transaction_reader.load(),
+        ports.transaction_reader.load(operation=operation),
         invoices,
         bucket_id=bucket_id,
         period=period,

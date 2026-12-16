@@ -73,7 +73,7 @@ def export_ledger_transactions(
         bucket_id=command.bucket_id, repository=transaction_repository
     )
     event_repository = resolve_bucket_event_repository(bucket_id=command.bucket_id, repository=bucket_event_repository)
-    catalogue, catalogue_revision = repository.load_revisioned()
+    catalogue, catalogue_revision = repository.load_revisioned(operation=operation)
     rows = _ledger_export_rows(
         catalogue,
         bucket_id=command.bucket_id,
@@ -138,6 +138,7 @@ def export_ledger_transactions(
         catalogue=catalogue,
         events=(event,),
         expected_catalogue_revision=catalogue_revision,
+        operation=operation,
     )
     return LedgerExportResult(
         bucket_id=command.bucket_id,

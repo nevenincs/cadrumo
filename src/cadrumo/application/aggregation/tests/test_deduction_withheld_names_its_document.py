@@ -110,16 +110,16 @@ def _row(year: int, category: str, kind: str, rate: str, cuota: str, gross: str,
     )
 
 
-def _repository(row: Transaction) -> InMemoryTransactionCatalogueRepository:
+def _repository(row: Transaction, *, operation: PinnedAuthorityOperation) -> InMemoryTransactionCatalogueRepository:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(TransactionCatalogue.from_transactions((row,)))
+    repository.save(TransactionCatalogue.from_transactions((row,)), operation=operation)
     return repository
 
 
 def _resolve(year: int, row: Transaction) -> CalculationSourceResolution:
     with bundled_indexed_authority().operation() as operation:
         return ledger_iva_resolver(
-            transaction_repository=_repository(row),
+            transaction_repository=_repository(row, operation=operation),
             invoice_repository=empty_invoice_repository(),
             prorrata_register_repository=empty_prorrata_repository(),
         ).resolve(

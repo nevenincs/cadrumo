@@ -520,7 +520,7 @@ _SOFIA_Q2_UNWITHHELD_INCOME = Decimal("187.00")
 
 def _seed_sofia_q1_invoiced_receipt(authority: GovernedFactSource) -> None:
     """Book Q1's receipt with its linked issued invoice, which states the retención."""
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation:
         rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(2026, 1, 1), authority=authority)
         assert rate is not None
         receipt = Transaction.model_validate(
@@ -589,7 +589,7 @@ def _seed_sofia_q1_invoiced_receipt(authority: GovernedFactSource) -> None:
             catalogue = link_invoice(
                 TransactionCatalogue.from_transactions((receipt,)), receipt.transaction_id, invoice.invoice_id
             )
-            TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(catalogue)
+            TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(catalogue, operation=operation)
             InvoiceCatalogueRepository(bucket_id=_BUCKET_ID).save(build_invoice_catalogue((invoice,)))
 
 

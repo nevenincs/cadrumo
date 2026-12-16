@@ -233,8 +233,10 @@ class LedgerAllocateExecutor:
             return OperationRefusalEvidence(refusal_code=LEDGER_RULE_VALIDATION_REFUSAL_CODE, detail_ref=detail_ref)
         ports, patch = prepared
 
-        def allocate() -> ManualLedgerTransactionResult:
-            transaction_id, catalogue = open_stored_transaction(payload.transaction_id, ports.transaction_repository)
+        def allocate(*, operation: PinnedAuthorityOperation) -> ManualLedgerTransactionResult:
+            transaction_id, catalogue = open_stored_transaction(
+                payload.transaction_id, ports.transaction_repository, operation=operation
+            )
             current = catalogue.transactions[transaction_id]
             return update_manual_transaction_fields(
                 bucket_id=bucket_id,
@@ -251,7 +253,7 @@ class LedgerAllocateExecutor:
             async with context.cancellation.irreversible_section():
                 await context.events.effect(OperationEffect.UNKNOWN)
                 try:
-                    result = await asyncio.to_thread(allocate)
+                    result = await asyncio.to_thread(allocate, operation=context.authority_operation)
                 except LedgerWriteRefusedBeforeWriteError:
                     # The repository refused a row before storing any byte of the one co-commit.
                     await context.events.effect(OperationEffect.NONE)

@@ -29,6 +29,7 @@ from ...core.country_code import CountryCodeAlpha2
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.modelo import Modelo
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.transactions.own_accounts import (
     OwnAccountDesignation,
@@ -223,8 +224,8 @@ def _updated_details(current: OwnBankAccount, payload: LedgerOwnAccountRequest) 
     return _details(merged)
 
 
-def _require_unreferenced(bucket_id: str, own_account_id: str) -> None:
-    catalogue = transaction_catalogue_repository(bucket_id=bucket_id).load()
+def _require_unreferenced(bucket_id: str, own_account_id: str, *, operation: PinnedAuthorityOperation) -> None:
+    catalogue = transaction_catalogue_repository(bucket_id=bucket_id).load(operation=operation)
     if any(transaction.own_account_id == own_account_id for transaction in catalogue.transactions.values()):
         raise OwnAccountRegisterValidationError(
             f"own account {own_account_id!r} is referenced by ledger transactions; close it instead",
@@ -245,7 +246,9 @@ def _modelo(payload: LedgerOwnAccountRequest) -> Modelo | None:
     return None if payload.modelo is None else Modelo(payload.modelo)
 
 
-def _change_for(payload: LedgerOwnAccountRequest, *, bucket_id: str) -> _RegisterChange:
+def _change_for(
+    payload: LedgerOwnAccountRequest, *, bucket_id: str, operation: PinnedAuthorityOperation
+) -> _RegisterChange:
     """Return the register change ``payload`` asks for; it is re-applied on a concurrent write."""
     if payload.action == "add":
         details = _details(_requested_details(payload))
@@ -272,7 +275,7 @@ def _change_for(payload: LedgerOwnAccountRequest, *, bucket_id: str) -> _Registe
 
     def remove(current: OwnAccountRegister) -> OwnAccountRegister:
         current.account(account_id)
-        _require_unreferenced(bucket_id, account_id)
+        _require_unreferenced(bucket_id, account_id, operation=operation)
         return current.without_account(account_id)
 
     return remove
@@ -311,7 +314,7 @@ def apply_own_account_request(
     *,
     bucket_id: str,
     repository: OwnAccountRepositoryProtocol,
-    authority: GovernedFactSource,
+    authority: PinnedAuthorityOperation,
 ) -> LedgerOwnAccountResult:
     """Read or apply the declared action against the bucket's register and project the masked result."""
     if payload.action in _READ_ACTIONS:
@@ -319,7 +322,7 @@ def apply_own_account_request(
             payload, repository.load(), own_account_id=payload.own_account_id, changed=False, authority=authority
         )
     before = repository.load()
-    after = repository.mutate(_change_for(payload, bucket_id=bucket_id))
+    after = repository.mutate(_change_for(payload, bucket_id=bucket_id, operation=authority))
     own_account_id = payload.own_account_id
     if payload.action == "add":
         own_account_id = after.accounts[-1].own_account_id

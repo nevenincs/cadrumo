@@ -55,6 +55,7 @@ from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransa
 from cadrumo.domain.user_profile.tests.imputation_criterion_facts import cash_criterion_facts
 from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .published_authority_support import published_authority_operation
 
 
@@ -74,10 +75,12 @@ class _TransactionCatalogueReader:
     def __init__(self, catalogue: TransactionCatalogue) -> None:
         self._catalogue = catalogue
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self._catalogue
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         in_window: list[Transaction] = []
         out_of_window: list[OutOfWindowTransactionIndexEntry] = []
         for transaction in self._catalogue.values():
@@ -240,8 +243,8 @@ def _iva_sale() -> Transaction:
 
 
 def _resolve_iva(repository: TransactionCatalogueRepository) -> CalculationSourceResolution:
-    repository.save(TransactionCatalogue.from_transactions((_iva_sale(),)))
     with bundled_indexed_authority().operation() as operation:
+        repository.save(TransactionCatalogue.from_transactions((_iva_sale(),)), operation=operation)
         return LedgerIvaAggregationSourceResolver(
             transaction_repository=repository,
             invoice_catalogue_read_ports=_catalogue_read_ports(
@@ -299,14 +302,14 @@ def _cash_criterion_profile(year: int) -> ModeloWorkProfile:
 
 
 def _resolve_renta(repository: TransactionCatalogueRepository) -> CalculationSourceResolution:
-    repository.save(TransactionCatalogue.from_transactions((_renta_net_paid_invoice(),)))
     with bundled_indexed_authority().operation() as operation:
+        repository.save(TransactionCatalogue.from_transactions((_renta_net_paid_invoice(),)), operation=operation)
         return LedgerRentaIncomeAggregationSourceResolver(
             activity_asset_history_repository=ActividadAssetHistoryRepository(bucket_id=_BUCKET_ID),
             transaction_repository=repository,
             ports=_catalogue_read_ports(
                 invoices=InvoiceCatalogue(),
-                transactions=repository.load(),
+                transactions=repository.load(operation=operation),
             ),
         ).resolve(
             CalculationSourceContext(

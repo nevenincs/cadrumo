@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import delete, event
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from ...storage.sql.secure_objects import SecureObjectRepository
@@ -58,10 +59,12 @@ def _rows() -> tuple[Transaction, ...]:
     return tuple(rows)
 
 
-def _admitted_ledger(objects: SecureObjectRepository) -> TransactionCatalogueRepository:
+def _admitted_ledger(
+    objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
+) -> TransactionCatalogueRepository:
     """The ledger of a profile as its worker serves it: its stored layout adopted before its first operation."""
     ledger = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
-    ledger.adopt_stored_layout()
+    ledger.adopt_stored_layout(operation=operation)
     return ledger
 
 
@@ -80,59 +83,67 @@ def _statements(objects: SecureObjectRepository) -> Generator[list[str]]:
 
 
 def test_exactly_the_references_a_stored_movement_holds_are_found_in_the_same_statements_for_one_or_many(
-    tmp_path: Path,
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         objects = profile.repository
-        ledger = _admitted_ledger(objects)
-        ledger.save(TransactionCatalogue.from_transactions(_rows()))
+        ledger = _admitted_ledger(objects, operation=authority_operation)
+        ledger.save(TransactionCatalogue.from_transactions(_rows()), operation=authority_operation)
         held = {_attachment(index) for index in range(0, _ROWS, 2)} | {
             _attachment(1000 + index) for index in range(0, _ROWS, 2)
         }
         never_held = {_attachment(index) for index in range(1, _ROWS, 2)}
 
-        ledger.evidence_references_held((_attachment(0),))
+        ledger.evidence_references_held((_attachment(0),), operation=authority_operation)
         with _statements(objects) as one:
-            assert ledger.evidence_references_held((_attachment(0),)) == {_attachment(0)}
+            assert ledger.evidence_references_held((_attachment(0),), operation=authority_operation) == {_attachment(0)}
         with _statements(objects) as many:
-            assert ledger.evidence_references_held(held | never_held) == held
+            assert ledger.evidence_references_held(held | never_held, operation=authority_operation) == held
 
         assert len(many) == len(one)
-        assert ledger.evidence_references_held(()) == frozenset()
+        assert ledger.evidence_references_held((), operation=authority_operation) == frozenset()
 
 
-def test_a_row_stored_again_without_its_attachment_no_longer_holds_it(tmp_path: Path) -> None:
+def test_a_row_stored_again_without_its_attachment_no_longer_holds_it(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
-        ledger = _admitted_ledger(profile.repository)
+        ledger = _admitted_ledger(profile.repository, operation=authority_operation)
         rows = _rows()
-        ledger.save(TransactionCatalogue.from_transactions(rows))
+        ledger.save(TransactionCatalogue.from_transactions(rows), operation=authority_operation)
         kept = Transaction.model_validate({**rows[0].model_dump(), "attachment_ids": (_attachment(0),)})
 
-        ledger.save(TransactionCatalogue.from_transactions((kept, *rows[1:])))
+        ledger.save(TransactionCatalogue.from_transactions((kept, *rows[1:])), operation=authority_operation)
 
-        assert ledger.evidence_references_held((_attachment(0), _attachment(1000))) == {_attachment(0)}
+        assert ledger.evidence_references_held((_attachment(0), _attachment(1000)), operation=authority_operation) == {
+            _attachment(0)
+        }
 
 
-def test_rows_stored_before_they_carried_the_lookup_are_refused_until_adopted_and_then_found(tmp_path: Path) -> None:
+def test_rows_stored_before_they_carried_the_lookup_are_refused_until_adopted_and_then_found(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         objects = profile.repository
         TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects).save(
-            TransactionCatalogue.from_transactions(_rows())
+            TransactionCatalogue.from_transactions(_rows()), operation=authority_operation
         )
         with objects._engine.begin() as connection:
             connection.execute(delete(secure_object_route_table))
         ledger = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
 
         with pytest.raises(ProfileStoreNeedsUpgradeError):
-            ledger.evidence_references_held((_attachment(0),))
-        ledger.adopt_stored_layout()
+            ledger.evidence_references_held((_attachment(0),), operation=authority_operation)
+        ledger.adopt_stored_layout(operation=authority_operation)
         with _statements(objects) as again:
-            ledger.adopt_stored_layout()
+            ledger.adopt_stored_layout(operation=authority_operation)
 
-        assert ledger.evidence_references_held((_attachment(0), _attachment(1), _attachment(1038))) == {
+        assert ledger.evidence_references_held(
+            (_attachment(0), _attachment(1), _attachment(1038)), operation=authority_operation
+        ) == {
             _attachment(0),
             _attachment(1038),
         }
-        assert ledger.transaction_ids_citing_invoices(("0" * 64,)) == {"0" * 64: ()}
+        assert ledger.transaction_ids_citing_invoices(("0" * 64,), operation=authority_operation) == {"0" * 64: ()}
         assert "INSERT" not in again
         assert "DELETE" not in again

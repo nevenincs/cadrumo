@@ -18,6 +18,7 @@ Core types:
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from functools import partial
 from typing import TYPE_CHECKING, override
 
 if TYPE_CHECKING:
@@ -517,7 +518,7 @@ def build_modelo_iva_wallet_seed_ports(
     )
 
 
-def build_inventory_service_ports(*, bucket_id: str) -> InventoryServicePorts:
+def build_inventory_service_ports(*, bucket_id: str, operation: PinnedAuthorityOperation) -> InventoryServicePorts:
     """Compose the encrypted inventory repository and bucket-event sink."""
     from ..adapters.persistence.profile.actividad_asset import ActividadAssetHistoryRepository
     from ..adapters.persistence.profile.buckets import BucketEventHistoryRepository
@@ -541,7 +542,10 @@ def build_inventory_service_ports(*, bucket_id: str) -> InventoryServicePorts:
         """Read the bucket's ledger and asset register when a claim is checked, not before."""
         requested_objects = secure_object_repository_for_bucket(requested_bucket_id)
         return InventoryClaimLedgerReads(
-            transactions=TransactionCatalogueRepository(bucket_id=requested_bucket_id, objects=requested_objects).load,
+            transactions=partial(
+                TransactionCatalogueRepository(bucket_id=requested_bucket_id, objects=requested_objects).load,
+                operation=operation,
+            ),
             asset_revisions=lambda: (
                 ActividadAssetHistoryRepository(bucket_id=requested_bucket_id, objects=requested_objects)
                 .load()

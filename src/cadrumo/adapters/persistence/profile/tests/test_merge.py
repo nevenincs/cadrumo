@@ -18,6 +18,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
@@ -25,14 +26,19 @@ from cadrumo.application.ledger.actions_split_merge import merge_transactions
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.transactions.enums import SplitRole, TransactionLifecycleState
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .merge_test_support import BUCKET_ID, repositories, split_setup
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
 
-def test_merge_archives_parent_and_children_and_persists_fresh_merged(secure_objects: SecureObjectRepository) -> None:
+def test_merge_archives_parent_and_children_and_persists_fresh_merged(
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
-    parent_result, split = split_setup(secure_objects, transaction_repository, event_repository)
+    parent_result, split = split_setup(
+        secure_objects, transaction_repository, event_repository, operation=pinned_operation_for_tests()
+    )
 
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -49,7 +55,7 @@ def test_merge_archives_parent_and_children_and_persists_fresh_merged(secure_obj
             occurred_at=datetime(2026, 5, 5, 9, 0, tzinfo=UTC),
         )
 
-    catalogue = transaction_repository.load()
+    catalogue = transaction_repository.load(operation=operation)
     archived_parent = catalogue.get(parent_result.ref.transaction_id)
     assert archived_parent is not None
     assert archived_parent.lifecycle_state is TransactionLifecycleState.ARCHIVED
@@ -71,7 +77,9 @@ def test_merge_archives_parent_and_children_and_persists_fresh_merged(secure_obj
 
 def test_merged_transaction_id_differs_from_original_parent_id(secure_objects: SecureObjectRepository) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
-    parent_result, split = split_setup(secure_objects, transaction_repository, event_repository)
+    parent_result, split = split_setup(
+        secure_objects, transaction_repository, event_repository, operation=pinned_operation_for_tests()
+    )
 
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -89,15 +97,19 @@ def test_merged_transaction_id_differs_from_original_parent_id(secure_objects: S
     assert merge.parent_transaction_id == parent_result.ref.transaction_id
 
 
-def test_merge_amount_round_trips_parent_amount(secure_objects: SecureObjectRepository) -> None:
+def test_merge_amount_round_trips_parent_amount(
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
     """Identity passthrough: merged_transaction.raw.amount equals the
     original parent amount because the merge synthesises the merged
     row from the parent's raw fields. This is not a tautological
     arithmetic check — it asserts the backend preserves the operator-
     supplied amount across split+merge, not that any formula matches."""
     transaction_repository, event_repository = repositories(secure_objects)
-    parent_result, split = split_setup(secure_objects, transaction_repository, event_repository)
-    _parent = transaction_repository.load().get(parent_result.ref.transaction_id)
+    parent_result, split = split_setup(
+        secure_objects, transaction_repository, event_repository, operation=pinned_operation_for_tests()
+    )
+    _parent = transaction_repository.load(operation=operation).get(parent_result.ref.transaction_id)
     assert _parent is not None, "parent transaction must be present after split"
     original_amount = _parent.raw.amount
 
@@ -118,7 +130,9 @@ def test_merge_amount_round_trips_parent_amount(secure_objects: SecureObjectRepo
 
 def test_merge_emits_single_event_anchored_on_parent(secure_objects: SecureObjectRepository) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
-    parent_result, split = split_setup(secure_objects, transaction_repository, event_repository)
+    parent_result, split = split_setup(
+        secure_objects, transaction_repository, event_repository, operation=pinned_operation_for_tests()
+    )
 
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -150,7 +164,9 @@ def test_split_then_merge_chain_is_addressable_via_event_for_object(secure_objec
     in chronological order, proving the audit chain is reconstructable
     via the existing event-store query helper."""
     transaction_repository, event_repository = repositories(secure_objects)
-    parent_result, split = split_setup(secure_objects, transaction_repository, event_repository)
+    parent_result, split = split_setup(
+        secure_objects, transaction_repository, event_repository, operation=pinned_operation_for_tests()
+    )
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
         objects=secure_objects,

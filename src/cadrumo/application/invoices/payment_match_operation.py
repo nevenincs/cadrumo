@@ -231,7 +231,7 @@ def _load_profile_records(
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
     stored = (catalogue.get(invoice_id, authority=operation) for invoice_id in sorted(catalogue.invoice_ids()))
     invoices = tuple(invoice for invoice in stored if invoice is not None)
-    transactions = tuple(transaction_catalogue_repository(bucket_id=profile).load().values())
+    transactions = tuple(transaction_catalogue_repository(bucket_id=profile).load(operation=operation).values())
     return invoices, transactions
 
 

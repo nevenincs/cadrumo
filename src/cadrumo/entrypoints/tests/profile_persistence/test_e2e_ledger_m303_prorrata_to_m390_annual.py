@@ -110,7 +110,11 @@ def _prorrata_draft(secure_objects: SecureObjectRepository, operation: PinnedAut
     store_profile(secure_objects)
     save_general_prorrata_register(secure_objects, operation=operation)
     persist_year_of_invoices(
-        secure_objects, facts_by_period=PRORRATA_QUARTER_FACTS, received_rate_percent=Decimal("10"), authority=operation
+        secure_objects,
+        facts_by_period=PRORRATA_QUARTER_FACTS,
+        received_rate_percent=Decimal("10"),
+        authority=operation,
+        operation=operation,
     )
     _, calculation = calculate_m303_quarter(secure_objects, period="1T", operation=operation)
     return calculation.revision
@@ -201,7 +205,11 @@ def test_general_prorrata_settles_in_the_fourth_quarter_and_folds_into_m390(
     store_profile(secure_objects)
     save_general_prorrata_register(secure_objects, operation=operation)
     persist_year_of_invoices(
-        secure_objects, facts_by_period=PRORRATA_QUARTER_FACTS, received_rate_percent=Decimal("10"), authority=operation
+        secure_objects,
+        facts_by_period=PRORRATA_QUARTER_FACTS,
+        received_rate_percent=Decimal("10"),
+        authority=operation,
+        operation=operation,
     )
 
     filed: dict[str, CalculationRevision] = {}
@@ -245,7 +253,11 @@ def test_settlement_quarter_without_filed_earlier_quarter_leaves_casilla_44_unre
     store_profile(secure_objects)
     save_general_prorrata_register(secure_objects, operation=operation)
     persist_year_of_invoices(
-        secure_objects, facts_by_period=PRORRATA_QUARTER_FACTS, received_rate_percent=Decimal("10"), authority=operation
+        secure_objects,
+        facts_by_period=PRORRATA_QUARTER_FACTS,
+        received_rate_percent=Decimal("10"),
+        authority=operation,
+        operation=operation,
     )
     for period in ("2T", "3T"):
         calculate_and_file_m303_quarter(secure_objects, period=period, operation=operation)
@@ -299,7 +311,11 @@ def test_a_revision_saved_with_the_unresolved_44_as_zero_still_loads_unchanged(
     store_profile(secure_objects)
     save_general_prorrata_register(secure_objects, operation=operation)
     persist_year_of_invoices(
-        secure_objects, facts_by_period=PRORRATA_QUARTER_FACTS, received_rate_percent=Decimal("10"), authority=operation
+        secure_objects,
+        facts_by_period=PRORRATA_QUARTER_FACTS,
+        received_rate_percent=Decimal("10"),
+        authority=operation,
+        operation=operation,
     )
     for period in ("2T", "3T"):
         calculate_and_file_m303_quarter(secure_objects, period=period, operation=operation)
@@ -395,7 +411,11 @@ def test_a_register_prorrata_percentage_is_a_governed_source_and_raises_no_tier_
     store_profile(secure_objects)
     save_general_prorrata_register(secure_objects, operation=operation)
     persist_year_of_invoices(
-        secure_objects, facts_by_period=PRORRATA_QUARTER_FACTS, received_rate_percent=Decimal("10"), authority=operation
+        secure_objects,
+        facts_by_period=PRORRATA_QUARTER_FACTS,
+        received_rate_percent=Decimal("10"),
+        authority=operation,
+        operation=operation,
     )
 
     settled: BucketAggregationCalculationResult | None = None
@@ -447,7 +467,11 @@ def test_an_operator_value_over_an_unresolved_regularisation_raises_no_tier_dive
     store_profile(secure_objects)
     save_general_prorrata_register(secure_objects, operation=operation)
     persist_year_of_invoices(
-        secure_objects, facts_by_period=PRORRATA_QUARTER_FACTS, received_rate_percent=Decimal("10"), authority=operation
+        secure_objects,
+        facts_by_period=PRORRATA_QUARTER_FACTS,
+        received_rate_percent=Decimal("10"),
+        authority=operation,
+        operation=operation,
     )
     for period in ("2T", "3T"):
         calculate_and_file_m303_quarter(secure_objects, period=period, operation=operation)

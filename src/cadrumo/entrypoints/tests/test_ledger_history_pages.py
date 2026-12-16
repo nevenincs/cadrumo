@@ -73,6 +73,7 @@ def movement(tmp_path: Path, authority_operation: PinnedAuthorityOperation) -> G
             ),
             ports=compose_ledger_action_ports(bucket_id=_BUCKET, operation=authority_operation),
             occurred_at=_AT,
+            operation=authority_operation,
         )
         adopt_event_history(_BUCKET)
         yield created.ref.transaction_id

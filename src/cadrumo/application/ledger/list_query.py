@@ -29,6 +29,7 @@ from pydantic import BaseModel, NonNegativeInt, PositiveInt
 from ...core.ledger_sort import LedgerSortField, LedgerSortOrder
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.buckets.event import BucketEventObjectType, BucketEventType
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.facets import TransactionFacet
 from ..operations.page_contract import PAGE_LIMIT_DEFAULT, PageCursorRefusedError, PageSortKey
 from ..review.filter import LedgerReviewFilterKey, LedgerReviewFilterSpec
@@ -370,10 +371,7 @@ def _position_of(transaction: Transaction, query: LedgerTransactionListQuery) ->
 
 
 def _listing_catalogue(
-    query: LedgerTransactionListQuery,
-    *,
-    bucket_id: str,
-    ports: LedgerReadPorts,
+    query: LedgerTransactionListQuery, *, bucket_id: str, ports: LedgerReadPorts, operation: PinnedAuthorityOperation
 ) -> TransactionCatalogue:
     """Read only the stored rows this listing's filters can select.
 
@@ -393,8 +391,8 @@ def _listing_catalogue(
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
     period = query.spec.period
     if period is None or not period.has_date_span():
-        return repository.load()
-    return repository.partition_by_date_range(period.start_date, period.end_date).in_window
+        return repository.load(operation=operation)
+    return repository.partition_by_date_range(period.start_date, period.end_date, operation=operation).in_window
 
 
 #: The filter clauses an index answers: the period's own, and those a keyed facet records.
@@ -432,7 +430,7 @@ def _selected_facets(query: LedgerTransactionListQuery) -> tuple[tuple[Transacti
 
 
 def _dated_page(
-    query: LedgerTransactionListQuery, bucket_id: str, ports: LedgerReadPorts
+    query: LedgerTransactionListQuery, bucket_id: str, ports: LedgerReadPorts, *, operation: PinnedAuthorityOperation
 ) -> LedgerTransactionListPageV1 | None:
     """Serve a date-ordered page from the ledger's indexes, or ``None`` for a selection they cannot place.
 
@@ -471,10 +469,19 @@ def _dated_page(
         if not isinstance(repository, FacetMovementPageReader):
             return None
         page = repository.load_facet_page(
-            start, end, facets=facets, descending=descending, after=after, limit=limit, among=among
+            start,
+            end,
+            facets=facets,
+            descending=descending,
+            after=after,
+            limit=limit,
+            among=among,
+            operation=operation,
         )
     elif isinstance(repository, DatedMovementPageReader):
-        page = repository.load_date_page(start, end, descending=descending, after=after, limit=limit)
+        page = repository.load_date_page(
+            start, end, descending=descending, after=after, limit=limit, operation=operation
+        )
     else:
         return None
     if page is None:
@@ -490,10 +497,7 @@ def _dated_page(
 
 
 def query_ledger_transaction_list(
-    query: LedgerTransactionListQuery,
-    *,
-    bucket_id: str,
-    ports: LedgerReadPorts,
+    query: LedgerTransactionListQuery, *, bucket_id: str, ports: LedgerReadPorts, operation: PinnedAuthorityOperation
 ) -> LedgerTransactionListPageV1:
     """Select, order, and page one window over a bucket's stored transactions.
 
@@ -506,6 +510,7 @@ def query_ledger_transaction_list(
         query: The operator's selection intent.
         bucket_id: The owning profile bucket.
         ports: The canonical bucket-scoped ledger action capabilities.
+        operation: The pinned authority operation the caller holds.
 
     Returns:
         The selected window, how many rows the selection holds, and the
@@ -516,13 +521,13 @@ def query_ledger_transaction_list(
             order, or names a row the listing no longer holds.
 
     """
-    dated = _dated_page(query, bucket_id, ports)
+    dated = _dated_page(query, bucket_id, ports, operation=operation)
     if dated is not None:
         return dated
     # One read serves both the listing and the review filter; loading twice
     # decrypted and validated every stored row a second time per filtered list.
-    catalogue = _listing_catalogue(query, bucket_id=bucket_id, ports=ports)
-    results = list_manual_transactions(bucket_id=bucket_id, ports=ports, catalogue=catalogue)
+    catalogue = _listing_catalogue(query, bucket_id=bucket_id, ports=ports, operation=operation)
+    results = list_manual_transactions(bucket_id=bucket_id, ports=ports, catalogue=catalogue, operation=operation)
     results = _filter_by_review_spec(
         results,
         query=query,

@@ -80,9 +80,9 @@ def _purchase(year: int, rate: str, compensation: str) -> Transaction:
     )
 
 
-def _resolve(year: int, row: Transaction) -> CalculationSourceResolution:
+def _resolve(year: int, row: Transaction, *, operation: PinnedAuthorityOperation) -> CalculationSourceResolution:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(TransactionCatalogue.from_transactions((row,)))
+    repository.save(TransactionCatalogue.from_transactions((row,)), operation=operation)
     with bundled_indexed_authority().operation() as operation:
         return ledger_iva_resolver(
             transaction_repository=repository,
@@ -123,7 +123,7 @@ def test_a_dated_percentage_puts_the_compensation_in_casilla_42(
 ) -> None:
     row = _purchase(year, rate, compensation)
 
-    resolution = _resolve(year, row)
+    resolution = _resolve(year, row, operation=operation)
 
     assert resolution.binding_values.get(_CASILLA_42) == Decimal(compensation), resolution.binding_values
     assert row.transaction_id in resolution.source_transaction_ids
@@ -134,7 +134,7 @@ def test_a_dated_percentage_puts_the_compensation_in_casilla_42(
 def test_a_rate_the_law_does_not_date_is_refused(year: int, *, operation: PinnedAuthorityOperation) -> None:
     row = _purchase(year, "0.11", "22.00")
 
-    resolution = _resolve(year, row)
+    resolution = _resolve(year, row, operation=operation)
 
     assert resolution.binding_values.get(_CASILLA_42, Decimal("0")) == Decimal("0"), resolution.binding_values
     assert IvaLedgerAggregationIssueReason.UNSUPPORTED_IVA_RATE in _issues(year, row, operation)
@@ -146,7 +146,7 @@ def test_a_compensation_that_disagrees_with_its_percentage_is_refused(
 ) -> None:
     row = _purchase(year, "0.12", "21.00")
 
-    resolution = _resolve(year, row)
+    resolution = _resolve(year, row, operation=operation)
 
     assert resolution.binding_values.get(_CASILLA_42, Decimal("0")) == Decimal("0"), resolution.binding_values
     assert _issues(year, row, operation)

@@ -170,7 +170,7 @@ class LedgerMergeExecutor:
                 bucket_id=bucket_id,
                 repository=ports.transaction_repository,
             )
-            catalogue, revision_id = revisioned_repository.load_revisioned()
+            catalogue, revision_id = revisioned_repository.load_revisioned(operation=operation)
             child_ids = tuple(resolve_transaction_id(prefix, catalogue.transactions) for prefix in payload.child_ids)
             _preflight_result(profile_id=payload.profile_id, child_ids=child_ids)
             pinned_repository = PinnedRevisionedTransactionRepository(

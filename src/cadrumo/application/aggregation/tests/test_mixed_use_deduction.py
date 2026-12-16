@@ -282,9 +282,11 @@ def test_an_unknown_category_is_a_typed_finding_in_both_renta_pipelines(
     assert "gastos_sin_catalogo" in gasto.issues[0].detail
 
 
-def test_an_unknown_category_blocks_the_payment_and_the_annual_declaration_through_the_source_mesh() -> None:
+def test_an_unknown_category_blocks_the_payment_and_the_annual_declaration_through_the_source_mesh(
+    operation: PinnedAuthorityOperation,
+) -> None:
     row = _row("gastos_sin_catalogo", classification=_BUSINESS)
-    for resolution in (_gasto_resolution(row), resolve_m100(ActivityAssetHistory(), rows=(row,))):
+    for resolution in (_gasto_resolution(row), resolve_m100(ActivityAssetHistory(), rows=(row,), operation=operation)):
         held_back = [d for d in resolution.diagnostics if d.reason == "source_domain_not_ready"]
         assert [d.source_ref for d in held_back] == [f"transaction:{row.transaction_id}"]
         assert "gastos_sin_catalogo" in held_back[0].message
@@ -308,9 +310,9 @@ def test_the_undetermined_iva_row_asks_the_operator_for_a_fact() -> None:
     )
 
 
-def _repository(row: Transaction) -> InMemoryTransactionCatalogueRepository:
+def _repository(row: Transaction, *, operation: PinnedAuthorityOperation) -> InMemoryTransactionCatalogueRepository:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(TransactionCatalogue.from_transactions((row,)))
+    repository.save(TransactionCatalogue.from_transactions((row,)), operation=operation)
     return repository
 
 
@@ -318,7 +320,7 @@ def test_the_iva_refusal_blocks_through_the_source_mesh_without_any_preflight() 
     row = _row(None)
     with bundled_indexed_authority().operation() as operation:
         resolution = ledger_iva_resolver(
-            transaction_repository=_repository(row),
+            transaction_repository=_repository(row, operation=operation),
             invoice_repository=empty_invoice_repository(),
             prorrata_register_repository=empty_prorrata_repository(),
         ).resolve(
@@ -340,7 +342,7 @@ def test_the_iva_refusal_blocks_through_the_source_mesh_without_any_preflight() 
 def _gasto_resolution(row: Transaction, *, profile: ModeloWorkProfile | None = None):
     with bundled_indexed_authority().operation() as operation:
         return LedgerRentaGastosPagoFraccionadoAggregationSourceResolver(
-            transaction_repository=_repository(row),
+            transaction_repository=_repository(row, operation=operation),
             invoice_reader=empty_invoice_repository(),
             prorrata_register_repository=empty_prorrata_repository(),
             usage_ratio_profile_loader=no_stored_usage_ratios,

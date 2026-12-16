@@ -175,6 +175,7 @@ def _draft_ledger_anchor(
     source_transaction_ids: tuple[str, ...],
     transaction_repository: TransactionCatalogueRepositoryProtocol,
     captured_at: datetime,
+    operation: PinnedAuthorityOperation,
 ) -> LedgerFilingSnapshot | None:
     """Return the ledger snapshot this calculation consumed, or ``None``.
 
@@ -201,7 +202,7 @@ def _draft_ledger_anchor(
 
     return compute_ledger_filing_snapshot(
         source_transaction_ids=source_transaction_ids,
-        catalogue=transaction_repository.load_by_ids(source_transaction_ids),
+        catalogue=transaction_repository.load_by_ids(source_transaction_ids, operation=operation),
         captured_at=captured_at,
     )
 
@@ -252,6 +253,7 @@ def _draft_anchors(
     transaction_repository: TransactionCatalogueRepositoryProtocol | None,
     profile: ModeloWorkProfile,
     captured_at: datetime,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[LedgerFilingSnapshot | None, InvoiceFingerprintSnapshot | None]:
     """Pin the ledger rows and invoices a draft was computed from, so verify can detect that they moved."""
     ledger_filing_snapshot = _draft_ledger_anchor(
@@ -261,6 +263,7 @@ def _draft_anchors(
         if transaction_repository is not None
         else ports.transaction_repository,
         captured_at=captured_at,
+        operation=operation,
     )
     invoice_fingerprint = _draft_invoice_fingerprint(
         work_unit=work_unit,
@@ -516,6 +519,7 @@ def _persist_trusted_evaluation(
         transaction_repository=transaction_repository,
         profile=prepared.profile,
         captured_at=now,
+        operation=ports.operation,
     )
     precedence_diagnostics = (
         *channels.precedence_diagnostics,

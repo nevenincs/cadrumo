@@ -286,7 +286,7 @@ def test_verify_link_consistency_detects_one_sided_links() -> None:
     assert any(item.transaction_id == transaction.transaction_id for item in inconsistencies)
 
 
-def test_link_bidirectional_updates_both_catalogues() -> None:
+def test_link_bidirectional_updates_both_catalogues(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """The happy path writes both catalogues with the link in place."""
     invoice = _invoice()
     transaction = _transaction(
@@ -295,7 +295,9 @@ def test_link_bidirectional_updates_both_catalogues() -> None:
         counterparty="Cliente SL",
     )
     InvoiceCatalogueRepository().save(build_invoice_catalogue([invoice]))
-    TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(TransactionCatalogue.from_transactions([transaction]))
+    TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(
+        TransactionCatalogue.from_transactions([transaction]), operation=governed_fact_scope
+    )
 
     result = link_invoice_transaction_repositories(
         bucket_id=_BUCKET_ID,
@@ -303,6 +305,7 @@ def test_link_bidirectional_updates_both_catalogues() -> None:
         transaction_id=transaction.transaction_id,
         invoice_repository=InvoiceCatalogueRepository(),
         transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET_ID),
+        operation=governed_fact_scope,
     )
     updated_invoices = result.invoices
     updated_transactions = result.transactions
@@ -315,5 +318,5 @@ def test_link_bidirectional_updates_both_catalogues() -> None:
     assert updated_transaction.invoice_id == invoice.invoice_id
 
     # Catalogues persisted in the secure backend agree with the returned values.
-    reloaded = TransactionCatalogueRepository(bucket_id=_BUCKET_ID).load()
+    reloaded = TransactionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=governed_fact_scope)
     assert reloaded.get(transaction.transaction_id) == updated_transaction

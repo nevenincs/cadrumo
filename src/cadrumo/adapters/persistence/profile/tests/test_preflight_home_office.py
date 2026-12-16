@@ -121,6 +121,7 @@ def test_declaring_vivienda_office_facts_clears_the_missing_censo_refusal(
                     ),
                 ),
             ),
+            operation=operation,
         )
 
         before = preflight_ledger_tax_readiness(
@@ -173,6 +174,7 @@ def test_preflight_flags_home_office_ratio_without_applied_censo(
                     ),
                 ),
             ),
+            operation=operation,
         )
 
         report = preflight_ledger_tax_readiness(
@@ -211,6 +213,7 @@ def test_preflight_accepts_home_office_ratio_after_matching_censo_apply(
                     ),
                 ),
             ),
+            operation=operation,
         )
 
         report = preflight_ledger_tax_readiness(
@@ -252,6 +255,7 @@ def test_preflight_flags_home_office_ratio_that_disagrees_with_applied_censo(
                     ),
                 ),
             ),
+            operation=operation,
         )
 
         report = preflight_ledger_tax_readiness(
@@ -325,6 +329,7 @@ def test_preflight_flags_a_home_office_category_with_no_usage_ratio_id(
                     ),
                 ),
             ),
+            operation=operation,
         )
 
         report = preflight_ledger_tax_readiness(
@@ -378,6 +383,7 @@ def test_preflight_stays_silent_for_a_non_home_office_category(
                     ),
                 ),
             ),
+            operation=operation,
         )
 
         report = preflight_ledger_tax_readiness(
@@ -433,6 +439,7 @@ def test_preflight_with_home_office_rows_decrypts_the_profile_once(
                     ),
                 ),
             ),
+            operation=operation,
         )
         reports: list[object] = []
 

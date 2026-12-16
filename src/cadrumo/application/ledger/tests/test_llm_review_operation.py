@@ -186,11 +186,11 @@ class _Repository:
         self.catalogue = TransactionCatalogue.from_transactions((baseline,))
         self.loads = 0
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         self.loads += 1
         return self.catalogue
 
-    def load_by_ids(self, _transaction_ids: object) -> TransactionCatalogue:
+    def load_by_ids(self, _transaction_ids: object, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self.catalogue
 
 

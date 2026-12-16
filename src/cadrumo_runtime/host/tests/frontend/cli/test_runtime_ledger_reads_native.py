@@ -248,7 +248,7 @@ def _read_encrypted_oracle(
     )
     try:
         ports = compose_ledger_action_ports(bucket_id=bucket_id, operation=authority_operation)
-        catalogue = TransactionCatalogueRepository(bucket_id=bucket_id).load()
+        catalogue = TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=authority_operation)
         stored = catalogue.get(transaction_id)
         assert stored is not None
         assert stored.transaction_id == transaction_id
@@ -279,7 +279,9 @@ def _read_encrypted_oracle(
             work_units=ports.work_unit_repository.load(),
             transactions=catalogue,
         )
-        manual = get_manual_transaction(bucket_id=bucket_id, transaction_id=transaction_id, ports=ports)
+        manual = get_manual_transaction(
+            bucket_id=bucket_id, transaction_id=transaction_id, ports=ports, operation=authority_operation
+        )
         canonical_view = ledger_transaction_result_payload(manual).model_dump(mode="json")
         # The in-process CLI names the link fields in the active output language, as ledger view does.
         canonical_view["transaction"] = LedgerTransactionProjection.from_payload(

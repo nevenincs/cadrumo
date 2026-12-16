@@ -267,7 +267,9 @@ def _selected_history(
     position = page_position(
         PageRequest(limit=payload.limit, cursor=payload.cursor), operation=definition_id, profile_id=payload.profile_id
     )
-    selected, catalogue = resolve_lineage_transaction(payload.transaction_prefix, ports.transaction_repository)
+    selected, catalogue = resolve_lineage_transaction(
+        payload.transaction_prefix, ports.transaction_repository, operation=operation
+    )
     chain: PageSortKey = (selected, int(payload.include_split_siblings))
     before: int | None = None
     if position.after is not None:
@@ -286,6 +288,7 @@ def _selected_history(
         transaction_repository=ports.transaction_repository,
         bucket_event_repository=ports.bucket_event_repository,
         transaction_catalogue=catalogue,
+        operation=operation,
     )
     next_cursor = (
         None

@@ -16,6 +16,7 @@ from typing import override
 
 import pytest
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.transactions.date_partition import LedgerDatePartition, OutOfWindowTransactionIndexEntry
 from ....domain.transactions.models import TransactionCatalogue
@@ -51,15 +52,17 @@ class _InMemoryTransactionCatalogueRepository(TransactionCatalogueRepositoryProt
         return _BUCKET_ID
 
     @override
-    def exists(self) -> bool:
+    def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         return bool(self.memoized_catalogue.transactions)
 
     @override
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self.memoized_catalogue
 
     @override
-    def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         return TransactionCatalogue.from_transactions(
             transaction
             for transaction in self.memoized_catalogue.values()
@@ -67,7 +70,9 @@ class _InMemoryTransactionCatalogueRepository(TransactionCatalogueRepositoryProt
         )
 
     @override
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         self.load_by_ids_calls += 1
         requested = tuple(sorted(set(transaction_ids)))
         return TransactionCatalogue.from_transactions(
@@ -77,7 +82,9 @@ class _InMemoryTransactionCatalogueRepository(TransactionCatalogueRepositoryProt
         )
 
     @override
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         in_window = tuple(
             transaction
             for transaction in self.memoized_catalogue.values()
@@ -98,7 +105,7 @@ class _InMemoryTransactionCatalogueRepository(TransactionCatalogueRepositoryProt
         )
 
     @override
-    def save(self, catalogue: TransactionCatalogue) -> None:
+    def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         self.memoized_catalogue = catalogue
 
 
@@ -108,79 +115,85 @@ def repository() -> _InMemoryTransactionCatalogueRepository:
 
 
 def test_load_cache_keeps_initial_catalogue_after_repository_changes(
-    repository: _InMemoryTransactionCatalogueRepository,
+    repository: _InMemoryTransactionCatalogueRepository, operation: PinnedAuthorityOperation
 ) -> None:
     first_transaction = memoized_transaction("provider-row-1", date(_YEAR, 1, 15))
     added_transaction = memoized_transaction("provider-row-2", date(_YEAR, 2, 15))
-    repository.save(memoized_catalogue(first_transaction))
+    repository.save(memoized_catalogue(first_transaction), operation=operation)
     memoized = MemoizedTransactionCatalogueRepository(repository)
 
-    first_load = memoized.load()
-    repository.save(memoized_catalogue(first_transaction, added_transaction))
-    repeated_load = memoized.load()
+    first_load = memoized.load(operation=operation)
+    repository.save(memoized_catalogue(first_transaction, added_transaction), operation=operation)
+    repeated_load = memoized.load(operation=operation)
 
     assert repeated_load is first_load
     assert memoized_transaction_ids(repeated_load) == {first_transaction.transaction_id}
-    assert memoized_transaction_ids(repository.load()) == {
+    assert memoized_transaction_ids(repository.load(operation=operation)) == {
         first_transaction.transaction_id,
         added_transaction.transaction_id,
     }
 
 
 def test_date_range_cache_is_keyed_by_exact_window(
-    repository: _InMemoryTransactionCatalogueRepository,
+    repository: _InMemoryTransactionCatalogueRepository, operation: PinnedAuthorityOperation
 ) -> None:
     january_transaction = memoized_transaction("provider-row-1", date(_YEAR, 1, 15))
     added_january_transaction = memoized_transaction("provider-row-2", date(_YEAR, 1, 25))
     april_transaction = memoized_transaction("provider-row-3", date(_YEAR, 4, 10))
-    repository.save(memoized_catalogue(january_transaction, april_transaction))
+    repository.save(memoized_catalogue(january_transaction, april_transaction), operation=operation)
     memoized = MemoizedTransactionCatalogueRepository(repository)
     january_window = _month_window(1)
 
-    first_january_load = memoized.load_for_date_range(*january_window)
-    repository.save(memoized_catalogue(january_transaction, added_january_transaction, april_transaction))
-    repeated_january_load = memoized.load_for_date_range(*january_window)
-    april_load = memoized.load_for_date_range(*_month_window(4))
+    first_january_load = memoized.load_for_date_range(*january_window, operation=operation)
+    repository.save(
+        memoized_catalogue(january_transaction, added_january_transaction, april_transaction), operation=operation
+    )
+    repeated_january_load = memoized.load_for_date_range(*january_window, operation=operation)
+    april_load = memoized.load_for_date_range(*_month_window(4), operation=operation)
 
     assert repeated_january_load is first_january_load
     assert memoized_transaction_ids(repeated_january_load) == {january_transaction.transaction_id}
     assert memoized_transaction_ids(april_load) == {april_transaction.transaction_id}
-    assert memoized_transaction_ids(repository.load_for_date_range(*january_window)) == {
+    assert memoized_transaction_ids(repository.load_for_date_range(*january_window, operation=operation)) == {
         january_transaction.transaction_id,
         added_january_transaction.transaction_id,
     }
 
 
 def test_full_load_and_date_range_caches_are_independent(
-    repository: _InMemoryTransactionCatalogueRepository,
+    repository: _InMemoryTransactionCatalogueRepository, operation: PinnedAuthorityOperation
 ) -> None:
     january_transaction = memoized_transaction("provider-row-1", date(_YEAR, 1, 15))
     february_transaction = memoized_transaction("provider-row-2", date(_YEAR, 2, 15))
-    repository.save(memoized_catalogue(january_transaction))
+    repository.save(memoized_catalogue(january_transaction), operation=operation)
     memoized = MemoizedTransactionCatalogueRepository(repository)
 
-    full_load = memoized.load()
-    repository.save(memoized_catalogue(january_transaction, february_transaction))
-    february_load = memoized.load_for_date_range(*_month_window(2))
+    full_load = memoized.load(operation=operation)
+    repository.save(memoized_catalogue(january_transaction, february_transaction), operation=operation)
+    february_load = memoized.load_for_date_range(*_month_window(2), operation=operation)
 
-    assert memoized.load() is full_load
+    assert memoized.load(operation=operation) is full_load
     assert memoized_transaction_ids(full_load) == {january_transaction.transaction_id}
     assert memoized_transaction_ids(february_load) == {february_transaction.transaction_id}
 
 
 def test_targeted_id_cache_is_canonical_and_independent(
-    repository: _InMemoryTransactionCatalogueRepository,
+    repository: _InMemoryTransactionCatalogueRepository, operation: PinnedAuthorityOperation
 ) -> None:
     first_transaction = memoized_transaction("provider-row-1", date(_YEAR, 1, 15))
     second_transaction = memoized_transaction("provider-row-2", date(_YEAR, 2, 15))
     added_transaction = memoized_transaction("provider-row-3", date(_YEAR, 3, 15))
-    repository.save(memoized_catalogue(first_transaction, second_transaction))
+    repository.save(memoized_catalogue(first_transaction, second_transaction), operation=operation)
     memoized = MemoizedTransactionCatalogueRepository(repository)
 
-    first = memoized.load_by_ids((second_transaction.transaction_id, first_transaction.transaction_id))
-    repository.save(memoized_catalogue(first_transaction, second_transaction, added_transaction))
-    repeated = memoized.load_by_ids((first_transaction.transaction_id, second_transaction.transaction_id))
-    added = memoized.load_by_ids((added_transaction.transaction_id,))
+    first = memoized.load_by_ids(
+        (second_transaction.transaction_id, first_transaction.transaction_id), operation=operation
+    )
+    repository.save(memoized_catalogue(first_transaction, second_transaction, added_transaction), operation=operation)
+    repeated = memoized.load_by_ids(
+        (first_transaction.transaction_id, second_transaction.transaction_id), operation=operation
+    )
+    added = memoized.load_by_ids((added_transaction.transaction_id,), operation=operation)
 
     assert repeated is first
     assert memoized_transaction_ids(repeated) == {first_transaction.transaction_id, second_transaction.transaction_id}
@@ -188,17 +201,17 @@ def test_targeted_id_cache_is_canonical_and_independent(
 
 
 def test_targeted_id_read_reuses_an_already_decrypted_partition(
-    repository: _InMemoryTransactionCatalogueRepository,
+    repository: _InMemoryTransactionCatalogueRepository, operation: PinnedAuthorityOperation
 ) -> None:
     january_transaction = memoized_transaction("provider-row-1", date(_YEAR, 1, 15))
     february_transaction = memoized_transaction("provider-row-2", date(_YEAR, 2, 15))
-    repository.save(memoized_catalogue(january_transaction, february_transaction))
+    repository.save(memoized_catalogue(january_transaction, february_transaction), operation=operation)
     memoized = MemoizedTransactionCatalogueRepository(repository)
 
-    partition = memoized.partition_by_date_range(date(_YEAR, 1, 1), date(_YEAR, 3, 31))
-    full_partition_read = memoized.load_by_ids(tuple(partition.in_window.transactions))
-    repository.save(memoized_catalogue(february_transaction))
-    targeted = memoized.load_by_ids((january_transaction.transaction_id,))
+    partition = memoized.partition_by_date_range(date(_YEAR, 1, 1), date(_YEAR, 3, 31), operation=operation)
+    full_partition_read = memoized.load_by_ids(tuple(partition.in_window.transactions), operation=operation)
+    repository.save(memoized_catalogue(february_transaction), operation=operation)
+    targeted = memoized.load_by_ids((january_transaction.transaction_id,), operation=operation)
 
     assert full_partition_read is partition.in_window
     assert targeted.get(january_transaction.transaction_id) is partition.in_window.get(
@@ -206,28 +219,33 @@ def test_targeted_id_read_reuses_an_already_decrypted_partition(
     )
     assert memoized_transaction_ids(targeted) == {january_transaction.transaction_id}
     assert repository.load_by_ids_calls == 0
-    assert memoized_transaction_ids(repository.load_by_ids((january_transaction.transaction_id,))) == set()
+    assert (
+        memoized_transaction_ids(repository.load_by_ids((january_transaction.transaction_id,), operation=operation))
+        == set()
+    )
 
 
 def test_partition_cache_is_keyed_by_exact_window(
-    repository: _InMemoryTransactionCatalogueRepository,
+    repository: _InMemoryTransactionCatalogueRepository, operation: PinnedAuthorityOperation
 ) -> None:
     january_transaction = memoized_transaction("provider-row-1", date(_YEAR, 1, 15))
     added_january_transaction = memoized_transaction("provider-row-2", date(_YEAR, 1, 25))
     april_transaction = memoized_transaction("provider-row-3", date(_YEAR, 4, 10))
-    repository.save(memoized_catalogue(january_transaction, april_transaction))
+    repository.save(memoized_catalogue(january_transaction, april_transaction), operation=operation)
     memoized = MemoizedTransactionCatalogueRepository(repository)
     january_window = _month_window(1)
 
-    first_january_partition = memoized.partition_by_date_range(*january_window)
-    repository.save(memoized_catalogue(january_transaction, added_january_transaction, april_transaction))
-    repeated_january_partition = memoized.partition_by_date_range(*january_window)
-    april_partition = memoized.partition_by_date_range(*_month_window(4))
+    first_january_partition = memoized.partition_by_date_range(*january_window, operation=operation)
+    repository.save(
+        memoized_catalogue(january_transaction, added_january_transaction, april_transaction), operation=operation
+    )
+    repeated_january_partition = memoized.partition_by_date_range(*january_window, operation=operation)
+    april_partition = memoized.partition_by_date_range(*_month_window(4), operation=operation)
 
     assert repeated_january_partition is first_january_partition
     assert memoized_transaction_ids(repeated_january_partition.in_window) == {january_transaction.transaction_id}
     assert memoized_transaction_ids(april_partition.in_window) == {april_transaction.transaction_id}
-    live_january_partition = repository.partition_by_date_range(*january_window)
+    live_january_partition = repository.partition_by_date_range(*january_window, operation=operation)
     assert memoized_transaction_ids(live_january_partition.in_window) == {
         january_transaction.transaction_id,
         added_january_transaction.transaction_id,
@@ -235,32 +253,44 @@ def test_partition_cache_is_keyed_by_exact_window(
 
 
 def test_exists_save_and_bucket_id_delegate_to_repository(
-    repository: _InMemoryTransactionCatalogueRepository,
+    repository: _InMemoryTransactionCatalogueRepository, operation: PinnedAuthorityOperation
 ) -> None:
     memoized = MemoizedTransactionCatalogueRepository(repository)
     first_transaction = memoized_transaction("provider-row-1", date(_YEAR, 1, 15))
     replacement_transaction = memoized_transaction("provider-row-2", date(_YEAR, 3, 15))
 
     assert memoized.bucket_id == _BUCKET_ID
-    assert memoized.exists() is False
+    assert memoized.exists(operation=operation) is False
 
-    repository.save(memoized_catalogue(first_transaction))
-    assert memoized.exists() is True
+    repository.save(memoized_catalogue(first_transaction), operation=operation)
+    assert memoized.exists(operation=operation) is True
 
     march_window = _month_window(3)
-    assert memoized_transaction_ids(memoized.load()) == {first_transaction.transaction_id}
-    assert memoized_transaction_ids(memoized.load_for_date_range(*march_window)) == set()
-    assert memoized_transaction_ids(memoized.partition_by_date_range(*march_window).in_window) == set()
-    assert memoized_transaction_ids(memoized.load_by_ids((first_transaction.transaction_id,))) == {
+    assert memoized_transaction_ids(memoized.load(operation=operation)) == {first_transaction.transaction_id}
+    assert memoized_transaction_ids(memoized.load_for_date_range(*march_window, operation=operation)) == set()
+    assert (
+        memoized_transaction_ids(memoized.partition_by_date_range(*march_window, operation=operation).in_window)
+        == set()
+    )
+    assert memoized_transaction_ids(memoized.load_by_ids((first_transaction.transaction_id,), operation=operation)) == {
         first_transaction.transaction_id,
     }
 
-    memoized.save(memoized_catalogue(replacement_transaction))
+    memoized.save(memoized_catalogue(replacement_transaction), operation=operation)
 
     expected = {replacement_transaction.transaction_id}
-    assert memoized_transaction_ids(memoized.load()) == expected
-    assert memoized_transaction_ids(memoized.load_for_date_range(*march_window)) == expected
-    assert memoized_transaction_ids(memoized.partition_by_date_range(*march_window).in_window) == expected
-    assert memoized_transaction_ids(memoized.load_by_ids((replacement_transaction.transaction_id,))) == expected
-    assert memoized_transaction_ids(memoized.load_by_ids((first_transaction.transaction_id,))) == set()
-    assert memoized_transaction_ids(repository.load()) == expected
+    assert memoized_transaction_ids(memoized.load(operation=operation)) == expected
+    assert memoized_transaction_ids(memoized.load_for_date_range(*march_window, operation=operation)) == expected
+    assert (
+        memoized_transaction_ids(memoized.partition_by_date_range(*march_window, operation=operation).in_window)
+        == expected
+    )
+    assert (
+        memoized_transaction_ids(memoized.load_by_ids((replacement_transaction.transaction_id,), operation=operation))
+        == expected
+    )
+    assert (
+        memoized_transaction_ids(memoized.load_by_ids((first_transaction.transaction_id,), operation=operation))
+        == set()
+    )
+    assert memoized_transaction_ids(repository.load(operation=operation)) == expected

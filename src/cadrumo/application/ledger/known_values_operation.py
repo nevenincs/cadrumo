@@ -314,7 +314,7 @@ class LedgerKnownValuesExecutor:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         return tuple(
             row
-            for row in ports.transaction_repository.load().values()
+            for row in ports.transaction_repository.load(operation=operation).values()
             # A split parent's text lives on in its children.
             if row.lifecycle_state is not TransactionLifecycleState.SPLIT
         )

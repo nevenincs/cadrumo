@@ -23,6 +23,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ....adapters.persistence.profile.transactions import TransactionCatalogueRepository
@@ -51,6 +52,7 @@ from ....application.modelo.work_form_service import load_modelo_work_form
 from ....core.absence_attestation_family import AbsenceAttestationFamily
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.external_constants import OutputLanguage
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from ....domain.calculations.registry.ids import BindingId
 from ....domain.calculations.registry.renta_inmueble_bindings import (
@@ -127,7 +129,9 @@ def _facts(year: int, *, let_years_before: int | None = _LET_YEARS_BEFORE) -> tu
     )
 
 
-def _calculated(renta: SeededOperatorWork, year: int, *, let: bool = True) -> CalculationRevision:
+def _calculated(
+    renta: SeededOperatorWork, year: int, *, let: bool = True, operation: PinnedAuthorityOperation
+) -> CalculationRevision:
     ledger = renta.ports.transaction_repository
     assert isinstance(ledger, TransactionCatalogueRepository)
     # Rent is the filer's own income, not an activity's: the ledger classifies it personal.
@@ -143,7 +147,8 @@ def _calculated(renta: SeededOperatorWork, year: int, *, let: bool = True) -> Ca
                 for month in range(1, 13)
                 if let
             )
-        )
+        ),
+        operation=operation,
     )
     # The negative bases and savings balances pending from earlier years are other carries; stating them opens
     # the calculation.
@@ -207,7 +212,7 @@ def test_a_filer_states_each_origin_year_s_carry_on_its_row_and_the_revision_kee
         openings = _openings(renta)
         total = _column(renta, RentaInmuebleRowField.GASTOS_PENDIENTES_ANTERIORES)
         net = _column(renta, RentaInmuebleRowField.RENDIMIENTO_NETO)
-        head = _calculated(renta, year)
+        head = _calculated(renta, year, operation=pinned_operation_for_tests())
         # Nothing states the carry yet: the row stands, its net yield waits, and a note says why.
         assert _pending_noted(head)
         assert _row_value(head, net) is None
@@ -269,7 +274,7 @@ def test_a_row_statement_names_a_calculated_row_of_a_row_stated_carry_and_never_
     ):
         opening = _openings(renta)[0]
         total = _column(renta, RentaInmuebleRowField.GASTOS_PENDIENTES_ANTERIORES)
-        before = _calculated(renta, year)
+        before = _calculated(renta, year, operation=pinned_operation_for_tests())
         refused = (
             # A row the calculation did not emit.
             _state(opening, ModeloEditBindingIntentKind.ATTEST_NO_AMOUNT, row="inmueble:9"),
@@ -321,7 +326,7 @@ def test_the_form_serves_one_nothing_pending_door_per_let_property_and_staging_i
         assert _row_doors(renta) == ()
         # The door asks of the origin years the letting reaches, which are the ones the calculation notes.
         asked = _openings(renta)
-        _calculated(renta, year)
+        _calculated(renta, year, operation=pinned_operation_for_tests())
 
         (door,) = _row_doors(renta)
         assert door.row_identity == _ROW
@@ -360,7 +365,7 @@ def test_a_row_door_leaves_out_the_origin_years_the_filer_already_stated(tmp_pat
     ):
         asked = _openings(renta)
         newest = asked[0]
-        _calculated(renta, year)
+        _calculated(renta, year, operation=pinned_operation_for_tests())
         stated = renta.apply(
             binding=(_state(newest, ModeloEditBindingIntentKind.ATTEST_PRIOR_VALUE, value=Decimal("300")),)
         )
@@ -461,7 +466,7 @@ def test_a_property_let_before_the_ejercicio_blocks_on_each_unstated_origin_year
         ) as renta,
     ):
         openings = _openings(renta)
-        head = _calculated(renta, year)
+        head = _calculated(renta, year, operation=pinned_operation_for_tests())
         # Each origin year the letting reaches is one note naming its opening column and box.
         assert _named_columns(head, RentaInmuebleCause.PENDING_EXPENSES_UNSTATED) == _boxes(renta, openings)
         notes = _carry_notes(head, RentaInmuebleCause.PENDING_EXPENSES_UNSTATED)
@@ -493,7 +498,7 @@ def test_a_property_first_let_in_the_ejercicio_raises_no_carry_note(tmp_path: Pa
             tmp_path, modelo="100", filing_year=year, period_code="0A", extra_facts=_facts(year, let_years_before=0)
         ) as renta,
     ):
-        head = _calculated(renta, year)
+        head = _calculated(renta, year, operation=pinned_operation_for_tests())
         assert _no_carry_note(head)
         assert _row_value(head, _column(renta, RentaInmuebleRowField.RENDIMIENTO_NETO)) is not None
         # Every origin year resolves to nothing pending, so the property's row asks for no statement.
@@ -508,7 +513,7 @@ def test_a_property_never_let_raises_no_carry_note(tmp_path: Path, year: int) ->
             tmp_path, modelo="100", filing_year=year, period_code="0A", extra_facts=_facts(year, let_years_before=None)
         ) as renta,
     ):
-        assert _no_carry_note(_calculated(renta, year, let=False))
+        assert _no_carry_note(_calculated(renta, year, let=False, operation=pinned_operation_for_tests()))
 
 
 @pytest.mark.parametrize("year", _renta_years())
@@ -524,7 +529,7 @@ def test_a_stored_total_amount_asks_for_each_origin_year_and_its_withdrawal_stay
         openings = _openings(renta)
         total = _column(renta, RentaInmuebleRowField.GASTOS_PENDIENTES_ANTERIORES)
         net = _column(renta, RentaInmuebleRowField.RENDIMIENTO_NETO)
-        _calculated(renta, year)
+        _calculated(renta, year, operation=pinned_operation_for_tests())
         legacy = RowCarryAttestation(binding_id=total, source_row_identity=_ROW, amount="500")
         stored = _with_stored_statement(renta, legacy)
         # The total is never split by guess: nothing of it is applied, and each origin year asks for its part.
@@ -571,7 +576,7 @@ def test_a_stored_total_of_nothing_answers_every_origin_year_and_is_restated_on_
     ):
         every = _every_opening(renta)
         total = _column(renta, RentaInmuebleRowField.GASTOS_PENDIENTES_ANTERIORES)
-        _calculated(renta, year)
+        _calculated(renta, year, operation=pinned_operation_for_tests())
         nothing = RowCarryAttestation(binding_id=total, source_row_identity=_ROW, amount=ATTESTED_ZERO, absent=True)
         stored = _with_stored_statement(renta, nothing)
         assert _no_carry_note(stored)

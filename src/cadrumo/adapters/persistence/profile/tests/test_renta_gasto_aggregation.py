@@ -13,6 +13,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.aggregation.tests.renta_gasto_aggregation_support import (
     gasto_transaction,
@@ -30,7 +31,7 @@ from .....application.invoices.catalogue_reads_ports import InvoiceCatalogueRead
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from .....core.period import Period
 from .....core.prorrata_register import ProrrataProvisionalProvenance, ProrrataRegisterRegime
-from .....domain.calculations.registry.authority import bundled_indexed_authority
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .....domain.prorrata_register.register import ProrrataRegisterEntry
 from .....domain.transactions.enums import TransactionDirection
 from .....domain.transactions.models import TransactionCatalogue
@@ -66,7 +67,9 @@ def _prior_m303_snapshot_ref():
     return published_authority_operation().snapshot("303", filing_year=2024, period="4T").snapshot_ref
 
 
-def _save_priced_gasto_row(secure_objects: SecureObjectRepository, provider_id: str) -> None:
+def _save_priced_gasto_row(
+    secure_objects: SecureObjectRepository, provider_id: str, *, operation: PinnedAuthorityOperation
+) -> None:
     """Save one 2025-02-01 gasto of 1000.00 base plus 210.00 IVA under ``provider_id``."""
     row = gasto_transaction(
         provider_id,
@@ -76,7 +79,7 @@ def _save_priced_gasto_row(secure_objects: SecureObjectRepository, provider_id: 
         iva_amount=Decimal("210.00"),
     )
     TransactionCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects).save(
-        TransactionCatalogue.from_transactions((row,)),
+        TransactionCatalogue.from_transactions((row,)), operation=operation
     )
 
 
@@ -112,7 +115,7 @@ def test_repository_backed_aggregation_emits_casilla_02_sum(
     q2_only = gasto_transaction("q2-only", value_date=date(2025, 5, 10), taxable_base=q2_base)
 
     tx_repo = TransactionCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects)
-    tx_repo.save(TransactionCatalogue.from_transactions((q1_a, q1_b, q2_only)))
+    tx_repo.save(TransactionCatalogue.from_transactions((q1_a, q1_b, q2_only)), operation=pinned_operation_for_tests())
 
     with bundled_indexed_authority().operation() as operation:
         result_q1 = aggregate_renta_gasto_ledger_from_repositories(
@@ -172,7 +175,10 @@ def test_repository_backed_aggregation_summarizes_previously_silent_out_of_windo
         direction=TransactionDirection.INCOMING,
     )
     tx_repo = TransactionCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects)
-    tx_repo.save(TransactionCatalogue.from_transactions((in_window, wrong_direction_out_of_window)))
+    tx_repo.save(
+        TransactionCatalogue.from_transactions((in_window, wrong_direction_out_of_window)),
+        operation=pinned_operation_for_tests(),
+    )
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_gasto_ledger_from_repositories(
@@ -212,7 +218,7 @@ def test_repository_backed_aggregation_partition_matches_full_scan(
     )
     catalogue = TransactionCatalogue.from_transactions((q1_row, q3_row, wrong_direction_q3_row))
     tx_repo = TransactionCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects)
-    tx_repo.save(catalogue)
+    tx_repo.save(catalogue, operation=pinned_operation_for_tests())
 
     with bundled_indexed_authority().operation() as operation:
         partitioned = aggregate_renta_gasto_ledger_from_repositories(
@@ -276,7 +282,7 @@ def test_repository_wrapper_exento_iva_regime_joins_the_full_iva_to_the_quarterl
         iva_amount=Decimal("1600.00"),
     )
     TransactionCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects).save(
-        TransactionCatalogue.from_transactions((row,)),
+        TransactionCatalogue.from_transactions((row,)), operation=pinned_operation_for_tests()
     )
 
     def _run(profile_record: UserProfileRecord | None) -> Decimal:
@@ -319,7 +325,7 @@ def test_repository_wrapper_general_prorrata_register_joins_the_non_deductible_s
     secure_objects: SecureObjectRepository,
 ) -> None:
     """A GENERAL-prorrata register entry joins the non-recoverable IVA share into M130."""
-    _save_priced_gasto_row(secure_objects, "row-prorrata")
+    _save_priced_gasto_row(secure_objects, "row-prorrata", operation=pinned_operation_for_tests())
     _save_general_prorrata_entry(secure_objects)
 
     with bundled_indexed_authority().operation() as operation:
@@ -346,7 +352,7 @@ def test_repository_wrapper_ninguna_prorrata_regime_is_byte_identical_to_absent_
     secure_objects: SecureObjectRepository,
 ) -> None:
     """A NINGUNA regime entry changes nothing for M130 either."""
-    _save_priced_gasto_row(secure_objects, "row-ninguna")
+    _save_priced_gasto_row(secure_objects, "row-ninguna", operation=pinned_operation_for_tests())
     ProrrataRegisterRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects).upsert_entry(
         ProrrataRegisterEntry(
             ejercicio=2025,
@@ -381,7 +387,7 @@ def test_m130_and_m100_resolve_the_same_iva_deduction_ratio_for_the_same_ejercic
     secure_objects: SecureObjectRepository,
 ) -> None:
     """M130 and M100 resolve one shared IVA deduction ratio through real repositories."""
-    _save_priced_gasto_row(secure_objects, "row-shared")
+    _save_priced_gasto_row(secure_objects, "row-shared", operation=pinned_operation_for_tests())
     _save_general_prorrata_entry(secure_objects)
 
     with bundled_indexed_authority().operation() as operation:

@@ -17,6 +17,7 @@ from uuid import UUID
 import pytest
 from openpyxl import load_workbook
 from pydantic import BaseModel
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.secure_objects_fixture import secure_objects
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
@@ -87,7 +88,7 @@ def test_m100_review_workbook_is_saved_with_the_hand_derived_result(
     secure_objects: SecureObjectRepository, tmp_path: Path
 ) -> None:
     _seed_taxpayer_profile()
-    persist_autonoma_style_ledger(secure_objects)
+    persist_autonoma_style_ledger(secure_objects, operation=pinned_operation_for_tests())
     seed_prior_year_m100(secure_objects)
     seed_payer_certificate(
         operation=published_authority_operation(),

@@ -23,6 +23,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import BaseModel
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo_client.contracts.model_runs import ModelRunRefusalCode, ModelRunTaskKind
 
@@ -109,10 +110,10 @@ class _Queue:
             objects=secure_object_repository_for_bucket(bucket_id), bucket_id=bucket_id
         )
 
-    def catalogue(self) -> TransactionCatalogue:
+    def catalogue(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return compose_ledger_action_ports(
             bucket_id=str(self.profile_id), operation=self.operation
-        ).transaction_repository.load()
+        ).transaction_repository.load(operation=operation)
 
     def settle(self, definition_id: str, payload: BaseModel, result_type: type[BaseModel]) -> SettledOperation:
         return self.runtime.settle(definition_id, payload, result_type)
@@ -156,6 +157,7 @@ def _seed(runtime: OperationRuntime, operation: PinnedAuthorityOperation) -> tup
             ),
             ports=ports,
             occurred_at=now(),
+            operation=operation,
         )
         seeded.append(created.ref.transaction_id)
     return tuple(seeded)
@@ -256,7 +258,7 @@ def _settled_job(queue: _Queue) -> ClassificationJob:
 def test_a_single_movement_enqueue_stores_a_queued_job_on_the_reading_lane_and_writes_no_ledger_fact(
     queue: _Queue,
 ) -> None:
-    catalogue_before = queue.catalogue()
+    catalogue_before = queue.catalogue(operation=pinned_operation_for_tests())
 
     result = queue.enqueue(queue.single(queue.movements[0]))
 
@@ -284,7 +286,7 @@ def test_a_single_movement_enqueue_stores_a_queued_job_on_the_reading_lane_and_w
     assert queue.runtime.service.lookups == [ModelRole.TEXT_EXTRACTION]
     assert queue.runtime.service.lookup_task_kinds == [ModelRunTaskKind.CLASSIFICATION]
     assert queue.runtime.service.runs == [], "an enqueue ran a model"
-    assert queue.catalogue() == catalogue_before, "an enqueue wrote a ledger fact"
+    assert queue.catalogue(operation=pinned_operation_for_tests()) == catalogue_before, "an enqueue wrote a ledger fact"
     _private_text_absent(result)
 
 
@@ -664,14 +666,14 @@ def test_retrying_a_job_this_profile_does_not_hold_is_refused_as_unknown(queue: 
 
 def test_dismissing_a_settled_job_puts_it_away_without_touching_its_proposals_or_the_ledger(queue: _Queue) -> None:
     job = _settled_job(queue)
-    catalogue_before = queue.catalogue()
+    catalogue_before = queue.catalogue(operation=pinned_operation_for_tests())
 
     result = _changed(_change(queue, LEDGER_CLASSIFY_JOB_DISMISS_DEFINITION_ID, LedgerClassifyJobDismissRequest, job))
 
     assert (result.outcome, result.job.status) == ("dismissed", ClassificationJobStatus.DISMISSED)
     stored = queue.jobs().get(job.job_id)
     assert stored.items == job.items
-    assert queue.catalogue() == catalogue_before
+    assert queue.catalogue(operation=pinned_operation_for_tests()) == catalogue_before
 
 
 def test_dismissing_a_job_that_has_not_finished_is_refused_for_its_state(queue: _Queue) -> None:

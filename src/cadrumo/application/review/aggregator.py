@@ -36,10 +36,10 @@ def _source_review_items(
     """Collect the source-owned items before queue-level filters are applied."""
     if confidence_below is not None:
         return list(
-            transactions_low_confidence(ports=ports, threshold=confidence_below),
+            transactions_low_confidence(ports=ports, threshold=confidence_below, operation=operation),
         )
     return [
-        *transactions_pending(ports=ports),
+        *transactions_pending(ports=ports, operation=operation),
         *invoices_pending(ports=ports),
         *drafts_pending(settings, bucket_id=bucket_id, ports=ports, operation=operation),
     ]

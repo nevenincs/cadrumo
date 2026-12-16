@@ -283,7 +283,7 @@ def plan_batch_update(
     )
     named = {row.transaction_id for row in rows}
     while True:
-        opened = repository.load_by_ids(named)
+        opened = repository.load_by_ids(named, operation=ports.operation)
         working = opened
         results: list[LedgerBatchRowResult] = []
         events: list[BucketEvent] = []
@@ -304,7 +304,7 @@ def plan_batch_update(
         # An edit that gives a row a new identity is judged against whatever is
         # stored under it, so such a row joins the rows the plan is decided against.
         renamed = set(working.transactions) - set(opened.transactions)
-        taken = set(repository.load_by_ids(renamed).transactions) if renamed else set[str]()
+        taken = set(repository.load_by_ids(renamed, operation=ports.operation).transactions) if renamed else set[str]()
         if not taken:
             break
         named |= taken
@@ -324,7 +324,9 @@ def require_reviewed_plan(plan: BatchUpdatePlan, reviewed_digest: str) -> None:
         raise LedgerBatchPlanChangedError(plan)
 
 
-def write_batch_update(*, bucket_id: str, plan: BatchUpdatePlan, ports: LedgerActionPorts) -> tuple[str, ...]:
+def write_batch_update(
+    *, bucket_id: str, plan: BatchUpdatePlan, ports: LedgerActionPorts, operation: PinnedAuthorityOperation
+) -> tuple[str, ...]:
     """Store the planned rows and their events as one unit guarded on the rows read; return the event ids."""
     if not plan.events:
         return ()
@@ -336,6 +338,7 @@ def write_batch_update(*, bucket_id: str, plan: BatchUpdatePlan, ports: LedgerAc
         opened=plan.opened,
         written=plan.written,
         events=plan.events,
+        operation=operation,
     )
     return tuple(event.event_id for event in plan.events)
 

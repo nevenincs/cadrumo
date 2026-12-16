@@ -182,7 +182,7 @@ def _stored_movements(storage_root: Path, profile_id: str) -> dict[str, Business
                 profile_decode_context=operation.profile_decode_context(),
             )
             ports = compose_ledger_action_ports(bucket_id=profile_id, operation=operation)
-            stored = ports.transaction_repository.load()
+            stored = ports.transaction_repository.load(operation=operation)
         finally:
             close_active_bucket_session()
             reset_test_profile_session()

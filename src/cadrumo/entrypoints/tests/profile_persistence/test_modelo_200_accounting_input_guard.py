@@ -123,7 +123,9 @@ def _transaction(
     )
 
 
-def _seed_reviewed_business_ledger(tx_repo: TransactionCatalogueRepository) -> None:
+def _seed_reviewed_business_ledger(
+    tx_repo: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation
+) -> None:
     tx_repo.save(
         TransactionCatalogue.from_transactions(
             (
@@ -150,6 +152,7 @@ def _seed_reviewed_business_ledger(tx_repo: TransactionCatalogueRepository) -> N
                 ),
             ),
         ),
+        operation=operation,
     )
 
 
@@ -192,7 +195,7 @@ def _calculate_m200(
     event_repo = BucketEventHistoryRepository(objects=secure_objects)
     tx_repo = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects)
     invoice_repo = InvoiceCatalogueRepository(objects=secure_objects)
-    _seed_reviewed_business_ledger(tx_repo)
+    _seed_reviewed_business_ledger(tx_repo, operation=operation)
     work_unit = _create_m200_work_unit(wu_repo, operation=operation)
     with calculation_ports_for_test(
         bucket_id=_BUCKET_ID,

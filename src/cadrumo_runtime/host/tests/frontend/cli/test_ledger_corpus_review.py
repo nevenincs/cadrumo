@@ -73,6 +73,7 @@ def _corpus_profile(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Native
                         transaction_repository=repositories.transaction_repository,
                         bucket_event_repository=repositories.bucket_event_repository,
                         currency_normalizer=normalizer,
+                        operation=operation,
                     )
                     assert result.imported > 0, name
         finally:

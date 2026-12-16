@@ -181,7 +181,9 @@ def derive_art109_activity_income_coverage_for_work_unit(
     repository = transaction_repository
     if repository.bucket_id != work_unit.bucket_id:
         return _insufficient("repository_bucket_mismatch")
-    return derive_art109_activity_income_coverage(repository.load(), period=period, operation=operation)
+    return derive_art109_activity_income_coverage(
+        repository.load(operation=operation), period=period, operation=operation
+    )
 
 
 def art_109_retained_income_threshold(

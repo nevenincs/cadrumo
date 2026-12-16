@@ -140,10 +140,12 @@ def m130_2026_q1_revision() -> ModeloRevision:
     )
 
 
-def _income_resolver(transactions: TransactionCatalogue) -> LedgerRentaIncomeAggregationSourceResolver:
+def _income_resolver(
+    transactions: TransactionCatalogue, *, operation: PinnedAuthorityOperation
+) -> LedgerRentaIncomeAggregationSourceResolver:
     """Build the resolver with the application-owned inward read fakes."""
     repository = InMemoryTransactionCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID)
-    repository.save(transactions)
+    repository.save(transactions, operation=operation)
     return LedgerRentaIncomeAggregationSourceResolver(
         activity_asset_history_repository=MemoryRepository(),
         transaction_repository=repository,
@@ -410,7 +412,9 @@ def test_a_mixed_classified_activity_receipt_is_undivided_at_the_binding(operati
     )
 
 
-def test_income_source_resolver_projects_withheld_amount_to_m130_casilla_06() -> None:
+def test_income_source_resolver_projects_withheld_amount_to_m130_casilla_06(
+    operation: PinnedAuthorityOperation,
+) -> None:
     tx = actividad_transaction(
         "ae-net-paid-resolver",
         value_date=date(2026, 3, 15),
@@ -431,7 +435,7 @@ def test_income_source_resolver_projects_withheld_amount_to_m130_casilla_06() ->
             operation=operation,
         )
 
-    resolution = _income_resolver(transactions).resolve(context)
+    resolution = _income_resolver(transactions, operation=operation).resolve(context)
 
     # The retención is reconstructed from the bank shortfall, so the credit
     # leaves it out and says so. Casilla 06 carries the excluded state as a zero
@@ -451,7 +455,9 @@ def test_income_source_resolver_projects_withheld_amount_to_m130_casilla_06() ->
     assert resolution.value_outcomes[M130_RETENCIONES_BINDING] is BindingValueOutcome.FROM_BEARING_ROWS
 
 
-def test_a_revision_without_the_retenciones_binding_surfaces_the_lost_credit() -> None:
+def test_a_revision_without_the_retenciones_binding_surfaces_the_lost_credit(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The dropped retención reaches the operator, and no other screen reports it.
 
     Same substrate as the test above -- a net-paid professional invoice carrying
@@ -481,7 +487,7 @@ def test_a_revision_without_the_retenciones_binding_surfaces_the_lost_credit() -
             operation=operation,
         )
 
-    resolution = _income_resolver(transactions).resolve(context)
+    resolution = _income_resolver(transactions, operation=operation).resolve(context)
 
     advisories = [
         diagnostic for diagnostic in resolution.diagnostics if diagnostic.reason == "unrouted_declarable_quantity"
@@ -506,7 +512,7 @@ def test_a_revision_without_the_retenciones_binding_surfaces_the_lost_credit() -
     # Silence control: with the binding present the retención is drawn and the
     # advisory must not fire, or it would fire on every correct M130 filing.
     with bundled_indexed_authority().operation() as operation:
-        complete = _income_resolver(transactions).resolve(
+        complete = _income_resolver(transactions, operation=operation).resolve(
             CalculationSourceContext(
                 bucket_id=SECURE_OBJECTS_BUCKET_ID,
                 modelo="130",
@@ -651,7 +657,7 @@ def _ungrounded_diagnostics(
     )
 
 
-def test_cash_fallback_income_raises_the_ungrounded_substrate_advisory() -> None:
+def test_cash_fallback_income_raises_the_ungrounded_substrate_advisory(operation: PinnedAuthorityOperation) -> None:
     """A row with no declared base must SAY so, not just quietly contribute cash.
 
     This is the safety net for the defect the whole campaign turns on: no inbound
@@ -684,7 +690,7 @@ def test_cash_fallback_income_raises_the_ungrounded_substrate_advisory() -> None
             operation=operation,
         )
 
-    resolution = _income_resolver(transactions).resolve(context)
+    resolution = _income_resolver(transactions, operation=operation).resolve(context)
 
     advisories = _ungrounded_diagnostics(resolution)
     assert len(advisories) == 1, "a base-less income row must raise exactly one ungrounded-substrate advisory"
@@ -695,7 +701,7 @@ def test_cash_fallback_income_raises_the_ungrounded_substrate_advisory() -> None
     assert resolution.binding_values[_M130_INGRESOS_BINDING] == Decimal("1700.00")
 
 
-def test_substrate_declared_income_raises_no_ungrounded_advisory() -> None:
+def test_substrate_declared_income_raises_no_ungrounded_advisory(operation: PinnedAuthorityOperation) -> None:
     """The control: an advisory that always fires is indistinguishable from a broken one.
 
     A tagged invoice declares its base, so the income measure is grounded and the
@@ -724,7 +730,7 @@ def test_substrate_declared_income_raises_no_ungrounded_advisory() -> None:
             operation=operation,
         )
 
-    resolution = _income_resolver(transactions).resolve(context)
+    resolution = _income_resolver(transactions, operation=operation).resolve(context)
 
     assert _ungrounded_diagnostics(resolution) == (), (
         "a row declaring its taxable_base is grounded and must raise no ungrounded-substrate advisory"
@@ -732,7 +738,7 @@ def test_substrate_declared_income_raises_no_ungrounded_advisory() -> None:
     assert resolution.binding_values[_M130_INGRESOS_BINDING] == Decimal("2000.00")
 
 
-def test_many_ungrounded_rows_raise_one_advisory_not_one_each() -> None:
+def test_many_ungrounded_rows_raise_one_advisory_not_one_each(operation: PinnedAuthorityOperation) -> None:
     """Three base-less rows must produce ONE advisory carrying their summed cash.
 
     The projection is deliberately per-aggregation rather than per-row, because an
@@ -761,7 +767,7 @@ def test_many_ungrounded_rows_raise_one_advisory_not_one_each() -> None:
             operation=operation,
         )
 
-    resolution = _income_resolver(transactions).resolve(context)
+    resolution = _income_resolver(transactions, operation=operation).resolve(context)
 
     advisories = _ungrounded_diagnostics(resolution)
     assert len(advisories) == 1, "three ungrounded rows must fold into one advisory, not three"

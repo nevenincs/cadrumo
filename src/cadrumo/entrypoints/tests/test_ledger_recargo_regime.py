@@ -12,6 +12,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ...application.ledger.classify_requests import (
     LEDGER_CLASSIFY_OPERATION_DEFINITION_ID,
@@ -39,7 +40,7 @@ def test_a_general_regime_profile_cannot_classify_a_purchase_with_recargo(tmp_pa
         def stored() -> tuple[Decimal | None, Decimal | None, Decimal | None]:
             row = (
                 compose_ledger_action_ports(bucket_id=str(world.profile_id), operation=world.operation)
-                .transaction_repository.load()
+                .transaction_repository.load(operation=pinned_operation_for_tests())
                 .transactions[transaction_id]
             )
             return row.taxable_base, row.iva_amount, row.recargo_amount

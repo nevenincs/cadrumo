@@ -109,7 +109,7 @@ def raise_if_m349_intracom_ledger_rows_need_operator_rows(
     transaction_ids = tuple(
         sorted(
             transaction.transaction_id
-            for transaction in transaction_repository.load().transactions.values()
+            for transaction in transaction_repository.load(operation=operation).transactions.values()
             if is_active_guarded_transaction_in_period(transaction, work_unit.period, categories)
         ),
     )

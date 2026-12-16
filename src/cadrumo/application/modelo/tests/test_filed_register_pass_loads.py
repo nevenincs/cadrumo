@@ -85,26 +85,30 @@ class _CountingHistory(StaticActivityAssetHistoryRepository):
 class _CountingTransactions(InMemoryTransactionCatalogueRepository):
     """The ledger store, counting each distinct read a pass makes of it."""
 
-    def __init__(self, catalogue: TransactionCatalogue) -> None:
+    def __init__(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         super().__init__(bucket_id=BUCKET_ID)
-        self.save(catalogue)
+        self.save(catalogue, operation=operation)
         self.reads: list[tuple[object, ...]] = []
 
     @override
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         self.reads.append(("load",))
-        return super().load()
+        return super().load(operation=operation)
 
     @override
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         ids = tuple(sorted(set(transaction_ids)))
         self.reads.append(("load_by_ids", ids))
-        return super().load_by_ids(ids)
+        return super().load_by_ids(ids, operation=operation)
 
     @override
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         self.reads.append(("partition", start, end))
-        return super().partition_by_date_range(start, end)
+        return super().partition_by_date_range(start, end, operation=operation)
 
 
 def _seal(operation: PinnedAuthorityOperation, history: ActivityAssetHistory, rows: tuple[Transaction, ...]):
@@ -127,7 +131,9 @@ def _seal(operation: PinnedAuthorityOperation, history: ActivityAssetHistory, ro
             created_at=_AT,
             updated_at=_AT,
         )
-        provenance = calculation_source_provenance_refs(resolve_m100(history, rows=rows, year=year).provenance)
+        provenance = calculation_source_provenance_refs(
+            resolve_m100(history, rows=rows, year=year, operation=operation).provenance
+        )
         draft = empty_borrador_revision(unit, snapshot.snapshot_ref, provenance, at=_AT)
         units[unit.work_unit_id] = unit
         filed = draft.model_copy(update={"state": CalculationRevisionState.PRESENTADO})
@@ -177,7 +183,7 @@ def world(operation: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(reader_module, "load_modelo_work_profile", lambda **_: profile)
     units, sealed = _seal(operation, register, purchases)
     history = _CountingHistory(register)
-    transactions = _CountingTransactions(TransactionCatalogue.from_transactions(purchases))
+    transactions = _CountingTransactions(TransactionCatalogue.from_transactions(purchases), operation=operation)
     return units, sealed, history, transactions, operation
 
 

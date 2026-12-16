@@ -112,6 +112,7 @@ async def test_attach_then_classify_projects_deduction_and_preserves_invoice_aut
         purchase_invoice_evidence_id=evidence.evidence_id,
         ports=ports,
         occurred_at=_AT,
+        operation=operation,
     )
     assert attached.transaction.purchase_invoice_evidence_id == evidence.evidence_id
     assert attached.transaction.attachment_ids == (), "purchase reference is independent of supplementary blobs"
@@ -149,7 +150,7 @@ async def test_attach_then_classify_projects_deduction_and_preserves_invoice_aut
         context,
     )
 
-    stored = repository.load().transactions[attached.transaction.transaction_id]
+    stored = repository.load(operation=operation).transactions[attached.transaction.transaction_id]
     assert stored.deduction_fact_kind is not None
     assert stored.deduction_fact_kind.value == "domestic_current"
     assert stored.purchase_invoice_evidence_id == evidence.evidence_id

@@ -54,7 +54,7 @@ def test_reject_split_suggestion_records_kind_split(
 ) -> None:
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         repository, events, _objects = repositories
-        tx_id = seed_parent(repository)
+        tx_id = seed_parent(repository, operation=_authority_operation_for_test)
         suggestion = suggest_evidence_split(
             bucket_id=BUCKET,
             transaction_id=tx_id,
@@ -74,6 +74,7 @@ def test_reject_split_suggestion_records_kind_split(
             transaction_repository=repository,
             bucket_event_repository=events,
             occurred_at=NOW,
+            operation=_authority_operation_for_test,
         )
 
         assert result.suggestion_kind == "split"
@@ -84,7 +85,7 @@ def test_reject_split_suggestion_records_kind_split(
         payload = recorded[0].payload
         assert payload["suggestion_kind"] == "split"
         assert payload["child_count"] == "2"
-        txn = repository.load().get(tx_id)
+        txn = repository.load(operation=_authority_operation_for_test).get(tx_id)
         assert txn is not None
         assert txn.lifecycle_state is TransactionLifecycleState.ACTIVE
 
@@ -96,7 +97,7 @@ def test_reject_non_active_transaction_raises(
 ) -> None:
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         repository, events, _objects = repositories
-        tx_id = seed_parent(repository, amount=Decimal("121.00"))
+        tx_id = seed_parent(repository, amount=Decimal("121.00"), operation=_authority_operation_for_test)
         suggestion = suggest_evidence_split(
             bucket_id=BUCKET,
             transaction_id=tx_id,
@@ -118,6 +119,7 @@ def test_reject_non_active_transaction_raises(
                 bucket_id=BUCKET,
                 source_command="aeat app ledger split --llm --apply",
                 ports=ports,
+                operation=_authority_operation_for_test,
             )
 
         with pytest.raises(TransactionValidationError, match="active"):
@@ -127,4 +129,5 @@ def test_reject_non_active_transaction_raises(
                 source_command="aeat app ledger classify --llm --reject",
                 transaction_repository=repository,
                 bucket_event_repository=events,
+                operation=_authority_operation_for_test,
             )

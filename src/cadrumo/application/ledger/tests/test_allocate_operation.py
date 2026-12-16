@@ -165,7 +165,7 @@ async def test_executor_loads_and_resolves_the_current_catalogue_inside_commit(
             return current_catalogue
 
         @override
-        def load_by_ids(self, transaction_ids: object) -> TransactionCatalogue:
+        def load_by_ids(self, transaction_ids: object, **_kwargs: object) -> TransactionCatalogue:
             assert in_commit
             return current_catalogue
 

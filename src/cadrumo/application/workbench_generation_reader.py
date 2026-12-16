@@ -27,6 +27,7 @@ from contextlib import AbstractContextManager
 from contextvars import copy_context
 from dataclasses import dataclass, replace
 from datetime import date
+from functools import partial
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final, NamedTuple, Protocol
 from zoneinfo import ZoneInfo
@@ -234,7 +235,7 @@ class _LedgerCataloguesOnDemand:
         if self._transactions is None:
             self._transactions = _timed(
                 "ledger_transactions",
-                self._ports.transaction_repository.load,
+                partial(self._ports.transaction_repository.load, operation=self._ports.operation),
                 count=lambda catalogue: len(catalogue.transactions),
             )
         return self._transactions
@@ -745,7 +746,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         from .ledger.workspace_reader import ledger_evidence_pending_review
 
         tally_reader = ports.state_tally_reader
-        counted = None if tally_reader is None else read_ledger_entry_counts(tally_reader)
+        counted = None if tally_reader is None else read_ledger_entry_counts(tally_reader, operation=self.operation)
         if counted is None:
             counted = ledger_entry_counts(tally_transaction_states(catalogues.transactions().values()))
         return HomeLedgerCounts(
@@ -1144,7 +1145,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
                             operation=self.operation,
                         ),
                         going_on=going_on,
-                        also=tallied_readiness_periods(ports) or (),
+                        also=tallied_readiness_periods(ports, operation=self.operation) or (),
                     )
                 )
         except Exception as error:
@@ -1399,7 +1400,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         return (
             _timed(
                 f"{phase_prefix}ledger_transactions",
-                ports.transaction_repository.load,
+                partial(ports.transaction_repository.load, operation=self.operation),
                 count=lambda catalogue: len(catalogue.transactions),
             ),
             _timed(
@@ -1472,7 +1473,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
                 and memory is not None
                 and memory.keeps_stored_answers_refresh()
                 and ports.readiness_store is not None
-                and tallied_readiness_periods(ports) is not None
+                and tallied_readiness_periods(ports, operation=self.operation) is not None
             ):
                 _LOGGER.info("Home's count of movements to fix being prepared: a kept readiness outcome is not current")
                 memory.refresh_stored_answers()

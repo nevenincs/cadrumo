@@ -80,7 +80,7 @@ def seed_m130_income_transaction(
     """
 
     # Transactions validate against registry facts, as they do under a CLI invocation's lease.
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation:
         bucket_id = bucket_id if bucket_id is not None else resolve_active_bucket_id()
         assert bucket_id is not None, "test profile must install an active bucket pointer"
         if criterion_declared:
@@ -125,10 +125,10 @@ def seed_m130_income_transaction(
             },
         )
         with open_test_profile_session(bucket_id):
-            existing = TransactionCatalogueRepository(bucket_id=bucket_id).load()
+            existing = TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=operation)
             transactions = (*tuple(existing.transactions.values()), income)
             TransactionCatalogueRepository(bucket_id=bucket_id).save(
-                TransactionCatalogue.from_transactions(transactions),
+                TransactionCatalogue.from_transactions(transactions), operation=operation
             )
 
 
@@ -151,7 +151,7 @@ def seed_m130_expense_transaction(
     """
 
     # Transactions validate against registry facts, as they do under a CLI invocation's lease.
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation:
         bucket_id = bucket_id if bucket_id is not None else resolve_active_bucket_id()
         assert bucket_id is not None, "test profile must install an active bucket pointer"
         if criterion_declared:
@@ -194,10 +194,10 @@ def seed_m130_expense_transaction(
             },
         )
         with open_test_profile_session(bucket_id):
-            existing = TransactionCatalogueRepository(bucket_id=bucket_id).load()
+            existing = TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=operation)
             transactions = (*tuple(existing.transactions.values()), expense)
             TransactionCatalogueRepository(bucket_id=bucket_id).save(
-                TransactionCatalogue.from_transactions(transactions),
+                TransactionCatalogue.from_transactions(transactions), operation=operation
             )
 
 

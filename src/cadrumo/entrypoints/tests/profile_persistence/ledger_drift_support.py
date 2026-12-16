@@ -218,7 +218,7 @@ def calculate_irene_revision(
     if held_back_purchase:
         purchase = purchase.model_copy(update={"deduction_fact_kind": None, "deduction_provenance": None})
     seeded = rows if rows is not None else (() if empty else (sale, purchase))
-    tx_repo.save(TransactionCatalogue.from_transactions(seeded))
+    tx_repo.save(TransactionCatalogue.from_transactions(seeded), operation=operation)
     snapshot = published_authority_operation().snapshot("303", filing_year=_YEAR, period=period)
     work_unit = create_work_unit(
         bucket_id=BUCKET_ID,

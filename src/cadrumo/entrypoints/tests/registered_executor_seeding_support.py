@@ -258,6 +258,7 @@ def _seeded_ledger_track_with_finalized_participation(profile_id: UUID, *, opera
         ),
         ports=ledger_ports,
         occurred_at=now(),
+        operation=operation,
     )
     transaction_id = created.ref.transaction_id
     # The wallet decision goes through the production reconciliation: the AEAT

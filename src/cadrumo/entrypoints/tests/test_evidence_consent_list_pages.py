@@ -85,15 +85,15 @@ def operation() -> Iterator[PinnedAuthorityOperation]:
 
 
 @contextmanager
-def _profile(tmp_path: Path) -> Generator[TestRuntimeProfile]:
+def _profile(tmp_path: Path, *, operation: PinnedAuthorityOperation) -> Generator[TestRuntimeProfile]:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
-        TransactionCatalogueRepository(bucket_id=_BUCKET).adopt_stored_layout()
+        TransactionCatalogueRepository(bucket_id=_BUCKET).adopt_stored_layout(operation=operation)
         yield profile
 
 
 @pytest.fixture
-def profile(tmp_path: Path) -> Generator[TestRuntimeProfile]:
-    with _profile(tmp_path / "profile") as resolved:
+def profile(tmp_path: Path, operation: PinnedAuthorityOperation) -> Generator[TestRuntimeProfile]:
+    with _profile(tmp_path / "profile", operation=operation) as resolved:
         yield resolved
 
 
@@ -409,7 +409,7 @@ async def test_a_page_costs_the_same_statements_whatever_the_history_holds(
 ) -> None:
     measured: list[tuple[int, int]] = []
     for name, rows in (("few", 2), ("many", 20_000)):
-        with _profile(tmp_path / name) as profile:
+        with _profile(tmp_path / name, operation=operation) as profile:
             if part is _DISPATCHES:
                 _dispatches(profile, range(1, rows + 1))
             else:

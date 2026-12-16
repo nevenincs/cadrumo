@@ -94,7 +94,7 @@ def run_registered_executor_conformance_case(
         subject_ref, payload, secret = submission.subject_ref, submission.payload, submission.secret
         bulk_classify_before = (
             (
-                TransactionCatalogueRepository(bucket_id=str(profile_id)).load(),
+                TransactionCatalogueRepository(bucket_id=str(profile_id)).load(operation=operation),
                 bucket_event_history_repository(bucket_id=str(profile_id)).load(),
             )
             if case.definition_id == LEDGER_BULK_CLASSIFY_OPERATION_DEFINITION_ID
@@ -151,7 +151,9 @@ def run_registered_executor_conformance_case(
         )
         asset_before = asset_repository.load() if asset_repository is not None else None
         inventory_repository = (
-            build_inventory_service_ports(bucket_id=str(profile_id)).inventory_repository_factory(str(profile_id))
+            build_inventory_service_ports(bucket_id=str(profile_id), operation=operation).inventory_repository_factory(
+                str(profile_id)
+            )
             if case.definition_id.startswith("ledger.inventory.")
             else None
         )
@@ -177,7 +179,7 @@ def run_registered_executor_conformance_case(
         if case.definition_id == "overview.pipeline":
             overview_bundle = build_verification_repository_bundle(str(profile_id), operation=operation)
             overview_catalogues_before = (
-                overview_bundle.transaction.load(),
+                overview_bundle.transaction.load(operation=operation),
                 overview_bundle.work_unit.load(),
                 overview_bundle.calculation.load(operation=operation),
                 overview_bundle.filing.load(operation=operation),

@@ -71,18 +71,18 @@ def test_it_owns_no_row_and_needs_no_reconciliation() -> None:
     assert require_acquisition_in_ledger(element, MemoryLedger()) is None
 
 
-def test_a_claim_reaches_modelo_100_and_the_instalment_with_no_row() -> None:
+def test_a_claim_reaches_modelo_100_and_the_instalment_with_no_row(operation: PinnedAuthorityOperation) -> None:
     element = _element()
     history = ActivityAssetHistory(revisions=(element,), claims=(register_claim(element, amount=Decimal("1200.00")),))
 
-    annual = resolve_m100(history)
+    annual = resolve_m100(history, operation=operation)
 
     assert Decimal("1200.00") in annual.binding_values.values()
     assert set(reasons(annual)) & GATE_REFUSED_REASONS == set()
-    assert set(reasons(resolve_m130(history, "4T"))) & GATE_REFUSED_REASONS == set()
+    assert set(reasons(resolve_m130(history, "4T", operation=operation))) & GATE_REFUSED_REASONS == set()
 
 
-def test_a_baja_routes_its_gain_with_no_row() -> None:
+def test_a_baja_routes_its_gain_with_no_row(operation: PinnedAuthorityOperation) -> None:
     element = _element()
     baja = ActivityAssetDisposal(
         disposal_date=date(2025, 6, 30),
@@ -91,7 +91,9 @@ def test_a_baja_routes_its_gain_with_no_row() -> None:
         transmission_costs=Decimal("0.00"),
     )
 
-    resolution = resolve_m100(ActivityAssetHistory(revisions=(element, element.with_disposal(baja))))
+    resolution = resolve_m100(
+        ActivityAssetHistory(revisions=(element, element.with_disposal(baja))), operation=operation
+    )
 
     # The minimum 12,000 x 5% x 181 / 365 = 297.53 is all gain.
     gains = [
@@ -126,22 +128,24 @@ def test_another_shape_cannot_declare_an_activity() -> None:
     _assert_lineage_refusal(caught.value, "primary_purchase_lineage_shape")
 
 
-def test_an_agrarian_element_stays_out_of_the_instalment_and_in_the_annual_return() -> None:
+def test_an_agrarian_element_stays_out_of_the_instalment_and_in_the_annual_return(
+    operation: PinnedAuthorityOperation,
+) -> None:
     agrarian = _element(declared_activity=TipoActividad.B01_AGRICOLA)
     other = _element()
     claims = (register_claim(agrarian, amount=Decimal("1200.00")),)
     agrarian_history = ActivityAssetHistory(revisions=(agrarian,), claims=claims)
     other_history = ActivityAssetHistory(revisions=(other,), claims=(register_claim(other, amount=Decimal("1200.00")),))
 
-    excluded = resolve_m130(agrarian_history, "4T")
-    counted = resolve_m130(other_history, "4T")
+    excluded = resolve_m130(agrarian_history, "4T", operation=operation)
+    counted = resolve_m130(other_history, "4T", operation=operation)
 
     assert "activity_asset_agrarian_excluded" in reasons(excluded)
     assert sum(excluded.binding_values.values(), Decimal("0")) == Decimal("0")
     assert "activity_asset_agrarian_excluded" not in reasons(counted)
     # 12,000 x 10% for the year, the same element counted once its activity is not agrarian.
     assert sum(counted.binding_values.values(), Decimal("0")) == Decimal("1200.00")
-    assert Decimal("1200.00") in resolve_m100(agrarian_history).binding_values.values()
+    assert Decimal("1200.00") in resolve_m100(agrarian_history, operation=operation).binding_values.values()
 
 
 def test_it_is_refused_with_a_date_after_service() -> None:

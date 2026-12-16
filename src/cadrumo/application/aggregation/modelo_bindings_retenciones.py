@@ -240,7 +240,7 @@ class RetencionesAggregationSourceResolver:
         modelo: str,
         period: Period,
         stored: tuple[RetencionObservation, ...],
-        authority: GovernedFactSource,
+        authority: PinnedAuthorityOperation,
     ) -> ReceivedInvoiceWithholding:
         """Read the received invoices a periodic modelo declares, beside the ``stored`` rows.
 
@@ -257,7 +257,7 @@ class RetencionesAggregationSourceResolver:
             return ReceivedInvoiceWithholding(observations=(), findings=())
         return received_invoice_withholding(
             self._invoice_catalogue.invoice_reader.load(),
-            self._invoice_catalogue.transaction_reader.load(),
+            self._invoice_catalogue.transaction_reader.load(operation=authority),
             bucket_id=bucket_id,
             modelo=modelo,
             period=period,
@@ -266,7 +266,12 @@ class RetencionesAggregationSourceResolver:
         )
 
     def uncaptured_prize_withholding(
-        self, *, modelo: str, period: Period, stored: tuple[RetencionObservation, ...], authority: GovernedFactSource
+        self,
+        *,
+        modelo: str,
+        period: Period,
+        stored: tuple[RetencionObservation, ...],
+        authority: PinnedAuthorityOperation,
     ) -> tuple[UncapturedPrizePayment, ...]:
         """Read the window's paid prizes that bear retención and no ``stored`` allocation declares.
 
@@ -276,7 +281,7 @@ class RetencionesAggregationSourceResolver:
         if self._invoice_catalogue is None:
             return ()
         return uncaptured_prize_payments(
-            self._invoice_catalogue.transaction_reader.load(),
+            self._invoice_catalogue.transaction_reader.load(operation=authority),
             modelo=modelo,
             period=period,
             captured_transaction_ids=captured_ledger_transaction_ids(stored),

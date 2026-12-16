@@ -13,6 +13,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.aggregation.invoice_iva_source import InvoiceIvaFindingReason
 from .....application.aggregation.iva_ledger import aggregate_iva_ledger_observations_from_repositories
@@ -102,6 +103,7 @@ def test_a_manual_purchase_linked_to_its_received_invoice_is_declared_once(
             ),
             ports=ports,
             occurred_at=datetime(year, day.month, 6, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
     transaction_id = created.ref.transaction_id
     with ledger_ports_for_test(bucket_id=_BUCKET, objects=objects) as ports:
@@ -112,6 +114,7 @@ def test_a_manual_purchase_linked_to_its_received_invoice_is_declared_once(
             actor="operator",
             ports=ports,
             occurred_at=datetime(year, day.month, 7, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
     with ledger_ports_for_test(bucket_id=_BUCKET, objects=objects) as ports:
         link_manual_transaction_invoice(
@@ -120,6 +123,7 @@ def test_a_manual_purchase_linked_to_its_received_invoice_is_declared_once(
             invoice_id=invoice.invoice_id,
             ports=ports,
             occurred_at=datetime(year, day.month, 8, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
         aggregation = aggregate_iva_ledger_observations_from_repositories(
             bucket_id=_BUCKET,
@@ -132,7 +136,11 @@ def test_a_manual_purchase_linked_to_its_received_invoice_is_declared_once(
             operation=ports.operation,
         )
 
-    stored = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects).load().get(transaction_id)
+    stored = (
+        TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
+        .load(operation=pinned_operation_for_tests())
+        .get(transaction_id)
+    )
     assert stored is not None
     (observation,) = aggregation.observations
     assert observation.ledger_id == f"invoice:{invoice.invoice_id}:0"
@@ -224,6 +232,7 @@ def test_a_linked_classification_the_invoice_refutes_is_reported_by_name(
             ),
             ports=ports,
             occurred_at=datetime(year, day.month, 6, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
     transaction_id = created.ref.transaction_id
     with ledger_ports_for_test(bucket_id=_BUCKET, objects=objects) as ports:
@@ -234,6 +243,7 @@ def test_a_linked_classification_the_invoice_refutes_is_reported_by_name(
             actor="operator",
             ports=ports,
             occurred_at=datetime(year, day.month, 7, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
     with ledger_ports_for_test(bucket_id=_BUCKET, objects=objects) as ports:
         link_manual_transaction_invoice(
@@ -242,6 +252,7 @@ def test_a_linked_classification_the_invoice_refutes_is_reported_by_name(
             invoice_id=invoice.invoice_id,
             ports=ports,
             occurred_at=datetime(year, day.month, 8, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
         aggregation = aggregate_iva_ledger_observations_from_repositories(
             bucket_id=_BUCKET,
@@ -254,7 +265,11 @@ def test_a_linked_classification_the_invoice_refutes_is_reported_by_name(
             operation=ports.operation,
         )
 
-    stored = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects).load().get(transaction_id)
+    stored = (
+        TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
+        .load(operation=pinned_operation_for_tests())
+        .get(transaction_id)
+    )
     assert stored is not None
     assert stored.deduction_provenance is not None
     assert [finding.reason for finding in aggregation.invoice_findings] == [

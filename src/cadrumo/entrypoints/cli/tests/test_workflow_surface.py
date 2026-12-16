@@ -558,8 +558,8 @@ def test_ledger_import_persists_transactions_as_ciphertext_envelope(encrypted_us
     assert not (storage_path(StorageCategory.FINANCIAL_TRANSACTIONS) / "transactions.envelope.json").exists()
     _assert_secure_database_payload(bucket_id, canary, transaction_ref)
 
-    with open_test_profile_session(bucket_id), bundled_indexed_authority().operation():
-        catalogue = TransactionCatalogueRepository(bucket_id=bucket_id).load()
+    with open_test_profile_session(bucket_id), bundled_indexed_authority().operation() as operation:
+        catalogue = TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=operation)
         [stored] = list(catalogue.transactions.values())
         assert stored.raw.counterparty == canary
         assert stored.raw.provider_transaction_id == transaction_ref

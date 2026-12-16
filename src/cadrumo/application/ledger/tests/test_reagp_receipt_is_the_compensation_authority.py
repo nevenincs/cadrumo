@@ -120,6 +120,7 @@ async def test_the_attached_receipt_is_the_authority_of_a_reagp_compensation(
         purchase_invoice_evidence_id=receipt.evidence_id,
         ports=ports,
         occurred_at=_AT,
+        operation=operation,
     )
 
     @asynccontextmanager
@@ -154,7 +155,7 @@ async def test_the_attached_receipt_is_the_authority_of_a_reagp_compensation(
         context,
     )
 
-    stored = repository.load().transactions[attached.transaction.transaction_id]
+    stored = repository.load(operation=operation).transactions[attached.transaction.transaction_id]
     assert stored.deduction_fact_kind is not None
     assert stored.deduction_fact_kind.value == "reagp_compensation"
     assert stored.purchase_invoice_evidence_id == receipt.evidence_id

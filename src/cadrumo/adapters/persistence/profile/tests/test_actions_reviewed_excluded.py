@@ -49,6 +49,7 @@ def _create_manual_transaction(secure_objects: SecureObjectRepository, command: 
         return create_manual_transaction(
             command,
             ports=ports,
+            operation=ports.operation,
             **kwargs,
         )
 
@@ -79,8 +80,8 @@ def _archive_manual_transaction(secure_objects: SecureObjectRepository, **kwargs
 
 def _load_transactions(transaction_repository: Any) -> Any:
     """Read the stored catalogue back under the pinned authority stored rows decode against."""
-    with bundled_indexed_authority().operation():
-        return transaction_repository.load()
+    with bundled_indexed_authority().operation() as operation:
+        return transaction_repository.load(operation=operation)
 
 
 def _mark_reviewed_excluded(secure_objects: SecureObjectRepository, **kwargs: Any) -> Any:

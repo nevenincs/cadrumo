@@ -170,7 +170,11 @@ def _stored_transaction(transaction_id: str) -> Any:
                 profile_decode_context=operation.profile_decode_context(),
             )
             assert login.bucket_id == bucket_id
-            return TransactionCatalogueRepository(bucket_id=bucket_id).load().transactions[transaction_id]
+            return (
+                TransactionCatalogueRepository(bucket_id=bucket_id)
+                .load(operation=operation)
+                .transactions[transaction_id]
+            )
     finally:
         close_active_bucket_session()
 

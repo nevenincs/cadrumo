@@ -132,10 +132,10 @@ def _boundary_ledger() -> tuple[TransactionCatalogue, InvoiceCatalogue]:
 
 
 def _resolve(
-    transactions: TransactionCatalogue, invoices: InvoiceCatalogue, *, year: int
+    transactions: TransactionCatalogue, invoices: InvoiceCatalogue, *, year: int, operation: PinnedAuthorityOperation
 ) -> CalculationSourceResolution:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=_BUCKET)
-    repository.save(transactions)
+    repository.save(transactions, operation=operation)
     resolver = LedgerRentaIncomeAggregationSourceResolver(
         activity_asset_history_repository=MemoryRepository(),
         transaction_repository=repository,
@@ -154,11 +154,11 @@ def _resolve(
         )
 
 
-def test_an_unset_criterion_places_no_income_and_names_the_gap() -> None:
+def test_an_unset_criterion_places_no_income_and_names_the_gap(operation: PinnedAuthorityOperation) -> None:
     """With no criterion declared the invoice is in neither ejercicio, and both years say the box is unresolved."""
     transactions, invoices = _boundary_ledger()
-    earlier = _resolve(transactions, invoices, year=_EARLIER)
-    later = _resolve(transactions, invoices, year=_LATER)
+    earlier = _resolve(transactions, invoices, year=_EARLIER, operation=operation)
+    later = _resolve(transactions, invoices, year=_LATER, operation=operation)
     assert earlier.binding_values[_INCOME_0171] == Decimal("0")
     assert later.binding_values[_INCOME_0171] == Decimal("0")
     for resolution in (earlier, later):
@@ -167,16 +167,18 @@ def test_an_unset_criterion_places_no_income_and_names_the_gap() -> None:
         }
 
 
-def test_a_zero_beside_an_invoice_accruing_in_the_year_is_not_proven() -> None:
+def test_a_zero_beside_an_invoice_accruing_in_the_year_is_not_proven(operation: PinnedAuthorityOperation) -> None:
     """The earlier year reads zero only because the money arrived later, for income and its withholding alike."""
     transactions, invoices = _boundary_ledger()
-    earlier = _resolve(transactions, invoices, year=_EARLIER)
+    earlier = _resolve(transactions, invoices, year=_EARLIER, operation=operation)
     assert earlier.value_outcomes[_INCOME_0171] is BindingValueOutcome.FROM_BEARING_ROWS
     assert earlier.value_outcomes[_CREDIT_0599] is BindingValueOutcome.FROM_BEARING_ROWS
 
 
-def test_a_year_with_no_row_and_no_accruing_invoice_proves_its_zeros() -> None:
-    resolution = _resolve(TransactionCatalogue.from_transactions(()), build_invoice_catalogue(()), year=_LATER)
+def test_a_year_with_no_row_and_no_accruing_invoice_proves_its_zeros(operation: PinnedAuthorityOperation) -> None:
+    resolution = _resolve(
+        TransactionCatalogue.from_transactions(()), build_invoice_catalogue(()), year=_LATER, operation=operation
+    )
     assert resolution.binding_values[_INCOME_0171] == Decimal("0")
     assert resolution.value_outcomes[_INCOME_0171] is BindingValueOutcome.PROVEN_ZERO
     assert resolution.value_outcomes[_CREDIT_0599] is BindingValueOutcome.PROVEN_ZERO

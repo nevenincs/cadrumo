@@ -15,6 +15,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import TestRuntimePro
 from cadrumo.application.inventory.errors import InventoryServiceInputError
 from cadrumo.application.inventory.service import InventoryMovementCommand, InventoryService
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.contribuyente.inventory.corrections import inventory_refusal_key
 from .....domain.contribuyente.inventory.records import (
     InventoryAcquisitionCost,
@@ -89,10 +90,10 @@ def _ledger_row(provider_id: str, *, base: Decimal = _BASE) -> Transaction:
     )
 
 
-def _book_rows(profile: TestRuntimeProfile, *rows: Transaction) -> None:
+def _book_rows(profile: TestRuntimeProfile, *rows: Transaction, operation: PinnedAuthorityOperation) -> None:
     objects = secure_object_repository_for_bucket(profile.bucket_id, profile.settings)
     TransactionCatalogueRepository(bucket_id=profile.bucket_id, objects=objects).save(
-        TransactionCatalogue.from_transactions(list(rows))
+        TransactionCatalogue.from_transactions(list(rows)), operation=operation
     )
 
 
@@ -112,11 +113,13 @@ def _create(svc: InventoryService, bucket: str) -> None:
     svc.create(bucket_id=bucket, actividad_id="A1", year=YEAR, valuation_method="fifo", opening_stock=Decimal("100.00"))
 
 
-def test_a_claimed_recargo_purchase_round_trips_through_secure_storage(secure_engine: TestRuntimeProfile) -> None:
-    svc = make_svc(secure_engine)
+def test_a_claimed_recargo_purchase_round_trips_through_secure_storage(
+    secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
+) -> None:
+    svc = make_svc(secure_engine, operation=operation)
     bucket = secure_engine.bucket_id
     row = _ledger_row("row-1")
-    _book_rows(secure_engine, row)
+    _book_rows(secure_engine, row, operation=operation)
     _create(svc, bucket)
 
     svc.movement_add(
@@ -144,12 +147,16 @@ def test_a_claimed_recargo_purchase_round_trips_through_secure_storage(secure_en
     ],
 )
 def test_a_claim_that_does_not_match_the_ledger_is_refused_and_writes_nothing(
-    secure_engine: TestRuntimeProfile, row_base: Decimal, claim_other_row: bool, reason: str
+    secure_engine: TestRuntimeProfile,
+    row_base: Decimal,
+    claim_other_row: bool,
+    reason: str,
+    operation: PinnedAuthorityOperation,
 ) -> None:
-    svc = make_svc(secure_engine)
+    svc = make_svc(secure_engine, operation=operation)
     bucket = secure_engine.bucket_id
     row = _ledger_row("row-1", base=row_base)
-    _book_rows(secure_engine, row)
+    _book_rows(secure_engine, row, operation=operation)
     _create(svc, bucket)
     claim = _ledger_row("row-not-booked").transaction_id if claim_other_row else row.transaction_id
 
@@ -160,11 +167,13 @@ def test_a_claim_that_does_not_match_the_ledger_is_refused_and_writes_nothing(
     assert svc.show(bucket_id=bucket, actividad_id="A1", year=YEAR).period_movements == ()
 
 
-def test_a_purchase_states_its_ledger_row_after_the_closing_authority(secure_engine: TestRuntimeProfile) -> None:
-    svc = make_svc(secure_engine)
+def test_a_purchase_states_its_ledger_row_after_the_closing_authority(
+    secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
+) -> None:
+    svc = make_svc(secure_engine, operation=operation)
     bucket = secure_engine.bucket_id
     row = _ledger_row("row-1")
-    _book_rows(secure_engine, row)
+    _book_rows(secure_engine, row, operation=operation)
     _create(svc, bucket)
     svc.movement_add(bucket_id=bucket, actividad_id="A1", year=YEAR, movement=_purchase("BUY-1", claim=None))
     svc.closing_authority_record(bucket_id=bucket, actividad_id="A1", year=YEAR, authority_record=authority_record())

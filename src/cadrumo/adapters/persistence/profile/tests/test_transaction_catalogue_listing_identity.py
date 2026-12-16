@@ -121,9 +121,11 @@ def test_full_load_and_manual_listing_equal_the_fully_validated_oracle(
     assert len(seeded) == _ROWS
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository).save(seeded)
+        TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository).save(
+            seeded, operation=authority_operation
+        )
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        loaded = repository.load()
+        loaded = repository.load(operation=authority_operation)
         oracle = _oracle_catalogue(profile.repository, list(loaded.transactions))
         ports = LedgerReadPorts(
             operation=authority_operation,
@@ -131,8 +133,10 @@ def test_full_load_and_manual_listing_equal_the_fully_validated_oracle(
             bucket_event_repository=BucketEventHistoryRepository(objects=profile.repository),
             invoice_repository=InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository),
         )
-        listed = list_manual_transactions(bucket_id=_BUCKET_ID, ports=ports)
-        listed_from_held_catalogue = list_manual_transactions(bucket_id=_BUCKET_ID, ports=ports, catalogue=loaded)
+        listed = list_manual_transactions(bucket_id=_BUCKET_ID, ports=ports, operation=authority_operation)
+        listed_from_held_catalogue = list_manual_transactions(
+            bucket_id=_BUCKET_ID, ports=ports, catalogue=loaded, operation=authority_operation
+        )
 
     # The load: same members as the seed and the oracle, each field for field,
     # under the immutable catalogue mapping.

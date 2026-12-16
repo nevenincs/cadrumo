@@ -68,7 +68,9 @@ class _SourceCapture:
     current_revision: Callable[[], str | None]
 
 
-def _source_capture(objects: SecureObjectRepository, source_kind: _SourceKind) -> _SourceCapture:
+def _source_capture(
+    objects: SecureObjectRepository, source_kind: _SourceKind, *, operation: PinnedAuthorityOperation
+) -> _SourceCapture:
     if source_kind is BindingSourceKind.PAYABLE_INVOICE:
         invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects)
         invoice = received_professional_invoice(authority=_pinned_operation())
@@ -92,8 +94,8 @@ def _source_capture(objects: SecureObjectRepository, source_kind: _SourceKind) -
     else:
         transactions = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects)
         transaction = payroll_payment()
-        transactions.save(TransactionCatalogue.from_transactions((transaction,)))
-        loaded_transactions, revision_id = transactions.load_revisioned()
+        transactions.save(TransactionCatalogue.from_transactions((transaction,)), operation=operation)
+        loaded_transactions, revision_id = transactions.load_revisioned(operation=operation)
         transaction = loaded_transactions.transactions[transaction.transaction_id]
         capture = build_ledger_payment_withholding_capture(
             transaction,
@@ -106,7 +108,8 @@ def _source_capture(objects: SecureObjectRepository, source_kind: _SourceKind) -
 
         def edit_transaction() -> None:
             transactions.save(
-                TransactionCatalogue.from_transactions((transaction.model_copy(update={"group_label": "corrected"}),))
+                TransactionCatalogue.from_transactions((transaction.model_copy(update={"group_label": "corrected"}),)),
+                operation=operation,
             )
 
         repository = transactions
@@ -133,11 +136,11 @@ def _workflow(
 
 @_SOURCE_KINDS
 def test_source_guarded_capture_reopens_both_projections_and_replays_after_source_edit(
-    tmp_path: Path, source_kind: _SourceKind
+    tmp_path: Path, source_kind: _SourceKind, authority_operation: PinnedAuthorityOperation
 ) -> None:
     """Admission control neither advances the source nor changes the command's replay identity."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        source = _source_capture(profile.repository, source_kind)
+        source = _source_capture(profile.repository, source_kind, operation=authority_operation)
         producer, _ = _workflow(profile.repository, source)
         result = producer.capture(
             source.command,
@@ -183,11 +186,14 @@ def test_source_guarded_capture_reopens_both_projections_and_replays_after_sourc
 
 @_SOURCE_KINDS
 def test_source_edit_after_assertion_preparation_refuses_every_withholding_write(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source_kind: _SourceKind
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    source_kind: _SourceKind,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
     """A late real source edit aborts projections, head, history, replay key and liability guard together."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        source = _source_capture(profile.repository, source_kind)
+        source = _source_capture(profile.repository, source_kind, operation=authority_operation)
         producer, workflow = _workflow(profile.repository, source)
         before = workflow.load_window(source.scope)
         original_apply_batch = profile.repository.apply_batch

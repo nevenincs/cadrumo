@@ -73,7 +73,9 @@ class LedgerParticipationExecutor:
             ports = self._ports(bucket_id=bucket_id, operation=operation)
             if ports.transaction_repository.bucket_id != bucket_id or ports.operation is not operation:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            selected, _catalogue = resolve_lineage_transaction(payload.transaction_prefix, ports.transaction_repository)
+            selected, _catalogue = resolve_lineage_transaction(
+                payload.transaction_prefix, ports.transaction_repository, operation=operation
+            )
             participation_repository = self._participation(bucket_id=bucket_id)
             if participation_repository.bucket_id != bucket_id:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)

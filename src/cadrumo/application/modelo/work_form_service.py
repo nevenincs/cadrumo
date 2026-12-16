@@ -622,7 +622,7 @@ def _read_form(
         ),
         filed_findings=_filed_findings(head, review.work_unit_id, work_unit_repository, operation=operation),
         last_export=_last_export(bucket_events, bucket_id, review.work_unit_id, head, export_cited_values),
-        verification_out_of_date=_verification_out_of_date(review, head, transactions),
+        verification_out_of_date=_verification_out_of_date(review, head, transactions, operation=operation),
         sources_arrived=_calculation_sources_arrived(
             head, snapshot, review, bucket_id=bucket_id, observations=observations, operation=operation
         ),
@@ -856,12 +856,14 @@ def _verification_out_of_date(
     review: ModeloWorkReview,
     head: CalculationRevision | None,
     transactions: TransactionCatalogueRepositoryProtocol | None,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> bool:
     """Whether the movements or the calculation the last check read have changed since it read them."""
     recorded = review.verification_sources_digest
     if recorded is None or head is None or transactions is None:
         return False
-    return verification_sources_digest(head, transactions.load()) != recorded
+    return verification_sources_digest(head, transactions.load(operation=operation)) != recorded
 
 
 @dataclass(frozen=True, slots=True)

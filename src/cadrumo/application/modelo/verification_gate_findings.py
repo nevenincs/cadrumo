@@ -179,7 +179,7 @@ def cuota_less_without_base_findings(
     """
     if not target.source_transaction_ids:
         return []
-    catalogue = transaction_repository.load()
+    catalogue = transaction_repository.load(operation=operation)
     registry_source_refs = optional_observation_refs(target.observations, "source_refs")
 
     findings: list[ModeloVerificationFinding] = []
@@ -247,7 +247,7 @@ def missing_evidence_findings(
     """
     if not target.source_transaction_ids:
         return []
-    catalogue = transaction_repository.load()
+    catalogue = transaction_repository.load(operation=operation)
     transactions = [
         transaction
         for transaction_id in target.source_transaction_ids
@@ -405,7 +405,7 @@ def invoice_source_document_findings(
     catalogue = invoice_repository.load()
     declared = tuple(invoice for row in fingerprint.rows if (invoice := catalogue.get(row.invoice_id)) is not None)
     documented = documented_invoice_ids(attachment_store)
-    window = transaction_repository.load()
+    window = transaction_repository.load(operation=operation)
     received = _when(deducts, lambda: invoices_missing_source_document(declared, documented=documented, window=window))
     issued = _when(
         accrues, lambda: issued_invoices_missing_source_document(declared, documented=documented, window=window)
@@ -421,7 +421,7 @@ def rectification_evidence_is_recordable(
     invoice_repository: InvoiceCatalogueRepositoryProtocol,
     transaction_repository: TransactionCatalogueRepositoryProtocol,
     attachment_store: AttachmentStoreProtocol,
-    authority: GovernedFactSource,
+    authority: PinnedAuthorityOperation,
 ) -> bool:
     """Whether the records hold a factura rectificativa grounding ``rectification_evidence``.
 
@@ -434,7 +434,7 @@ def rectification_evidence_is_recordable(
         rectification_evidence_grounding_invoices(
             tuple(invoice_repository.load().invoices.values()),
             documented=documented_invoice_ids(attachment_store),
-            window=transaction_repository.load(),
+            window=transaction_repository.load(operation=authority),
             authority=authority,
         )
     )
@@ -690,6 +690,7 @@ def _ledger_snapshot_findings(
                 provenance=ActionEvidenceProvenance.PERSISTED_STATE,
             ),
         ),
+        operation=operation,
     )
     undetermined_mixed_use = undetermined_mixed_use_contributor_finding(
         target=target,

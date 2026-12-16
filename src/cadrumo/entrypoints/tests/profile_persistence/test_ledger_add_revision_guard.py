@@ -121,18 +121,15 @@ def test_guarded_manual_add_is_stored_beside_a_concurrent_unrelated_row(
             nonlocal raced
             if not raced:
                 raced = True
-                transactions.save(TransactionCatalogue.from_transactions((concurrent,)))
+                transactions.save(TransactionCatalogue.from_transactions((concurrent,)), operation=operation)
             original_apply_batch(writes, deletions, **guards)
 
         monkeypatch.setattr(profile.repository, "apply_batch", add_row_before_commit)
         created = create_manual_transaction(
-            add_command,
-            ports=ports,
-            occurred_at=_NOW,
-            require_revision_guard=True,
+            add_command, ports=ports, occurred_at=_NOW, require_revision_guard=True, operation=operation
         )
 
-        saved = transactions.load()
+        saved = transactions.load(operation=operation)
         stored_events = events.load()
 
     assert raced

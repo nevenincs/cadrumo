@@ -87,6 +87,7 @@ def seed_row(
         ),
         ports=compose_ledger_action_ports(bucket_id=str(profile_id), operation=operation),
         occurred_at=now(),
+        operation=operation,
     )
     return created.ref.transaction_id
 
@@ -104,7 +105,7 @@ def seed_row_a_rule_classified(profile_id: UUID, operation: PinnedAuthorityOpera
     )
     (match,) = (
         row
-        for row in plan_classification_rules(bucket_id=bucket_id, ports=ports).matches
+        for row in plan_classification_rules(bucket_id=bucket_id, ports=ports, operation=operation).matches
         if row.transaction_id == transaction_id
     )
     applied = apply_classification_rule_match(
@@ -152,6 +153,7 @@ def attach_as_the_person(
         source_command="aeat app ledger attach",
         ports=compose_ledger_action_ports(bucket_id=bucket_id, operation=operation),
         occurred_at=now(),
+        operation=operation,
     )
 
 
@@ -212,7 +214,7 @@ def seed_invoice(profile_id: UUID, *, number: str) -> str:
 def stored_row(profile_id: UUID, transaction_id: str, operation: PinnedAuthorityOperation) -> Transaction:
     stored = (
         compose_ledger_action_ports(bucket_id=str(profile_id), operation=operation)
-        .transaction_repository.load()
+        .transaction_repository.load(operation=operation)
         .get(transaction_id)
     )
     assert stored is not None
@@ -228,7 +230,7 @@ def stored_state(
 ) -> tuple[dict[str, Transaction], dict[str, BucketEvent]]:
     """Every stored row and every stored event: what an act that does not take effect leaves as it was."""
     ports = compose_ledger_action_ports(bucket_id=str(profile_id), operation=operation)
-    return dict(ports.transaction_repository.load().transactions), stored_events(profile_id)
+    return dict(ports.transaction_repository.load(operation=operation).transactions), stored_events(profile_id)
 
 
 def declared_subject(

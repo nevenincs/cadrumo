@@ -24,6 +24,7 @@ from cadrumo.domain.modelos.codes import ModeloCode
 from cadrumo.domain.modelos.verification_report import ModeloVerificationFinding
 from cadrumo.domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...aggregation.ledger_membership import LedgerSourceMembership
 from ..ledger_drift_gate import ledger_drift_findings
 from .advisory_diagnostic_repositories import EmptyTransactionCatalogueRepository
@@ -79,7 +80,9 @@ def _draft(*source_refs: str) -> tuple[WorkUnit, CalculationRevision]:
     return work_unit, revision
 
 
-def _gate(draft: tuple[WorkUnit, CalculationRevision], *current_refs: str) -> list[ModeloVerificationFinding]:
+def _gate(
+    draft: tuple[WorkUnit, CalculationRevision], *current_refs: str, operation: PinnedAuthorityOperation
+) -> list[ModeloVerificationFinding]:
     work_unit, revision = draft
     return ledger_drift_findings(
         target=revision,
@@ -88,6 +91,7 @@ def _gate(draft: tuple[WorkUnit, CalculationRevision], *current_refs: str) -> li
         current_membership=LedgerSourceMembership(
             activity_asset_consumption=ActivityAssetConsumption.from_source_refs(current_refs),
         ),
+        operation=operation,
     )
 
 
@@ -98,26 +102,36 @@ def _facts(findings: list[ModeloVerificationFinding]) -> tuple[object, object, o
     return facts["claims_added"], facts["claims_removed"], facts["schedules_changed"]
 
 
-def test_a_late_baja_is_drift_even_when_it_changes_no_claim() -> None:
+def test_a_late_baja_is_drift_even_when_it_changes_no_claim(operation: PinnedAuthorityOperation) -> None:
     disposal = "activity-asset-disposal:" + "d" * 64
     draft = _draft(f"activity-asset-claim:{_C1}")
 
-    (finding,) = _gate(draft, f"activity-asset-claim:{_C1}", disposal)
+    (finding,) = _gate(draft, f"activity-asset-claim:{_C1}", disposal, operation=operation)
 
     assert finding.message_facts["disposals_changed"] == 1
     assert _facts([finding]) == (0, 0, 0)
-    assert _gate(_draft(f"activity-asset-claim:{_C1}", disposal), f"activity-asset-claim:{_C1}", disposal) == []
+    assert (
+        _gate(
+            _draft(f"activity-asset-claim:{_C1}", disposal),
+            f"activity-asset-claim:{_C1}",
+            disposal,
+            operation=operation,
+        )
+        == []
+    )
 
 
-def test_a_baja_whose_figures_moved_is_drift_though_its_revision_and_claims_stand() -> None:
+def test_a_baja_whose_figures_moved_is_drift_though_its_revision_and_claims_stand(
+    operation: PinnedAuthorityOperation,
+) -> None:
     disposal = "activity-asset-disposal:" + "d" * 64
     draft = _draft(disposal, "activity-asset-disposal-figures:" + "a" * 64)
 
-    (finding,) = _gate(draft, disposal, "activity-asset-disposal-figures:" + "b" * 64)
+    (finding,) = _gate(draft, disposal, "activity-asset-disposal-figures:" + "b" * 64, operation=operation)
 
     assert finding.message_facts["disposals_changed"] == 1
     assert _facts([finding]) == (0, 0, 0)
-    assert _gate(draft, disposal, "activity-asset-disposal-figures:" + "a" * 64) == []
+    assert _gate(draft, disposal, "activity-asset-disposal-figures:" + "a" * 64, operation=operation) == []
 
 
 def test_the_revision_records_the_claims_and_schedules_it_consumed() -> None:
@@ -132,35 +146,41 @@ def test_the_revision_records_the_claims_and_schedules_it_consumed() -> None:
     assert revision.activity_asset_consumption.schedule_fingerprints == (_F1,)
 
 
-def test_an_identical_re_read_leaves_the_draft_current() -> None:
+def test_an_identical_re_read_leaves_the_draft_current(operation: PinnedAuthorityOperation) -> None:
     refs = (f"activity-asset-claim:{_C1}", f"activity-asset-schedule:{_F1}")
 
-    assert _gate(_draft(*refs), *reversed(refs)) == []
+    assert _gate(_draft(*refs), *reversed(refs), operation=operation) == []
 
 
-def test_a_claim_recorded_after_calculation_makes_the_draft_stale() -> None:
+def test_a_claim_recorded_after_calculation_makes_the_draft_stale(operation: PinnedAuthorityOperation) -> None:
     draft = _draft(f"activity-asset-claim:{_C1}")
 
-    assert _facts(_gate(draft, f"activity-asset-claim:{_C1}", f"activity-asset-claim:{_C2}")) == (1, 0, 0)
+    assert _facts(_gate(draft, f"activity-asset-claim:{_C1}", f"activity-asset-claim:{_C2}", operation=operation)) == (
+        1,
+        0,
+        0,
+    )
 
 
-def test_a_claim_first_recorded_on_a_draft_that_consumed_none_makes_it_stale() -> None:
-    assert _facts(_gate(_draft(), f"activity-asset-claim:{_C1}")) == (1, 0, 0)
+def test_a_claim_first_recorded_on_a_draft_that_consumed_none_makes_it_stale(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    assert _facts(_gate(_draft(), f"activity-asset-claim:{_C1}", operation=operation)) == (1, 0, 0)
 
 
-def test_superseding_a_consumed_claim_makes_the_draft_stale() -> None:
+def test_superseding_a_consumed_claim_makes_the_draft_stale(operation: PinnedAuthorityOperation) -> None:
     draft = _draft(f"activity-asset-claim:{_C1}")
 
-    assert _facts(_gate(draft, f"activity-asset-claim:{_C2}")) == (1, 1, 0)
+    assert _facts(_gate(draft, f"activity-asset-claim:{_C2}", operation=operation)) == (1, 1, 0)
 
 
-def test_a_changed_schedule_fingerprint_makes_the_draft_stale() -> None:
+def test_a_changed_schedule_fingerprint_makes_the_draft_stale(operation: PinnedAuthorityOperation) -> None:
     draft = _draft(f"activity-asset-schedule:{_F1}")
 
-    assert _facts(_gate(draft, f"activity-asset-schedule:{_F2}")) == (0, 0, 1)
+    assert _facts(_gate(draft, f"activity-asset-schedule:{_F2}", operation=operation)) == (0, 0, 1)
 
 
-def test_unrelated_provenance_neither_hides_nor_causes_drift() -> None:
+def test_unrelated_provenance_neither_hides_nor_causes_drift(operation: PinnedAuthorityOperation) -> None:
     draft = _draft(f"activity-asset-claim:{_C1}", "transaction:" + "9" * 64)
 
-    assert _gate(draft, f"activity-asset-claim:{_C1}", "invoice:" + "8" * 64) == []
+    assert _gate(draft, f"activity-asset-claim:{_C1}", "invoice:" + "8" * 64, operation=operation) == []

@@ -45,6 +45,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import BaseModel
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from cadrumo.adapters.persistence.profile.ledger_classification_rules import LedgerClassificationRuleRepository
@@ -264,14 +265,16 @@ def _synthetic_transaction(idx: int, *, booked: date) -> Transaction:
     return classified_business_transaction(raw, direction=direction, taxable_base=base, iva_amount=iva)
 
 
-def _seed_transactions(bucket_id: str) -> None:
+def _seed_transactions(bucket_id: str, *, operation: PinnedAuthorityOperation) -> None:
     transactions: list[Transaction] = []
     idx = 0
     for year in range(_FIRST_YEAR, _LAST_YEAR + 1):
         for booked in dates_across_year(year, _TRANSACTIONS_PER_YEAR):
             transactions.append(_synthetic_transaction(idx, booked=booked))
             idx += 1
-    TransactionCatalogueRepository(bucket_id=bucket_id).save(TransactionCatalogue.from_transactions(transactions))
+    TransactionCatalogueRepository(bucket_id=bucket_id).save(
+        TransactionCatalogue.from_transactions(transactions), operation=operation
+    )
 
 
 def _seed_selected_entry(bucket_id: str, operation: PinnedAuthorityOperation) -> str:
@@ -288,6 +291,7 @@ def _seed_selected_entry(bucket_id: str, operation: PinnedAuthorityOperation) ->
         ),
         ports=compose_ledger_action_ports(bucket_id=bucket_id, operation=operation),
         occurred_at=now(),
+        operation=operation,
     )
     return created.ref.transaction_id
 
@@ -373,7 +377,7 @@ def _seed_registers(profile_id: UUID, operation: PinnedAuthorityOperation) -> No
         repository_factory=build_prorrata_register_repository,
         operation=operation,
     )
-    inventory = InventoryService(ports=build_inventory_service_ports(bucket_id=bucket_id))
+    inventory = InventoryService(ports=build_inventory_service_ports(bucket_id=bucket_id, operation=operation))
     for year in _SUPPORTED_YEARS:
         inventory.create(
             bucket_id=bucket_id,
@@ -838,7 +842,7 @@ def ledger_tui_world(tmp_path: Path) -> Generator[LedgerTuiWorld]:
     ):
         bucket_id = str(profile_id)
         upsert_test_profile_facts(profile_id, (*persona_profile_facts(_PROFILE_PERSONA_ID), *_HOME_OFFICE_FACTS))
-        _seed_transactions(bucket_id)
+        _seed_transactions(bucket_id, operation=operation)
         selected = _seed_selected_entry(bucket_id, operation)
         invoice_id = _seed_invoices(bucket_id)
         documents = tmp_path / "documents"
@@ -875,7 +879,9 @@ def world() -> Iterator[LedgerTuiWorld]:
 
 def test_seeded_profile_holds_the_documented_volume(world: LedgerTuiWorld) -> None:
     """The ledger really holds 30,000 seeded rows over ten years plus the selected entry."""
-    catalogue = TransactionCatalogueRepository(bucket_id=str(world.profile_id)).load()
+    catalogue = TransactionCatalogueRepository(bucket_id=str(world.profile_id)).load(
+        operation=pinned_operation_for_tests()
+    )
     assert len(catalogue) == _TOTAL_TRANSACTIONS + 1
     years = {transaction.raw.booked_date.year for transaction in catalogue.values()}
     assert years == set(range(_FIRST_YEAR, _LAST_YEAR + 1))

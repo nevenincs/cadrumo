@@ -12,6 +12,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.period import Period
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.transactions.dates import transaction_filing_date
 from ...domain.transactions.models import TransactionCatalogue
@@ -216,10 +217,14 @@ class LedgerStatusExecutor:
             # a date span is refused before the catalogue is decrypted.
             require_summary_period_span(period)
             tally = (
-                ledger_state_tally(ports.state_tally_reader, period) if ports.state_tally_reader is not None else None
+                ledger_state_tally(ports.state_tally_reader, period, operation=operation)
+                if ports.state_tally_reader is not None
+                else None
             )
-            money = read_month_totals(ports.month_totals_reader, period)
-            ledger_fingerprints = money if period is None else read_month_totals(ports.month_totals_reader, None)
+            money = read_month_totals(ports.month_totals_reader, period, operation=operation)
+            ledger_fingerprints = (
+                money if period is None else read_month_totals(ports.month_totals_reader, None, operation=operation)
+            )
             # A period decrypts at most its own date partition: its preflight,
             # readiness facts, counts and totals all inspect that one snapshot.
             # A kept readiness report spares the partition when the plain tally
@@ -232,14 +237,16 @@ class LedgerStatusExecutor:
                 transactions = (
                     TransactionCatalogue()
                     if tally is not None and money is not None
-                    else ports.transaction_repository.load()
+                    else ports.transaction_repository.load(operation=operation)
                 )
             else:
                 partition: list[TransactionCatalogue] = []
 
                 def period_rows() -> TransactionCatalogue:
                     if not partition:
-                        partition.append(load_period_preflight_catalogue(ports.transaction_repository, period))
+                        partition.append(
+                            load_period_preflight_catalogue(ports.transaction_repository, period, operation=operation)
+                        )
                     return partition[0]
 
                 preflight, kept = readiness_report(
@@ -258,7 +265,7 @@ class LedgerStatusExecutor:
                     ),
                 )
                 transactions = (
-                    ports.transaction_repository.load_by_ids(flagged_transaction_ids(preflight))
+                    ports.transaction_repository.load_by_ids(flagged_transaction_ids(preflight), operation=operation)
                     if kept and tally is not None and money is not None
                     else period_rows()
                 )
@@ -285,6 +292,7 @@ class LedgerStatusExecutor:
                     revisions,
                     ports.transaction_repository,
                     earlier_field_sets_only=ledger_fingerprints is not None,
+                    operation=operation,
                 ),
                 fingerprints=None if ledger_fingerprints is None else ledger_fingerprints.fingerprints,
                 register_reader=filed_register_reader(
@@ -320,6 +328,7 @@ def _with_snapshot_rows(
     repository: TransactionCatalogueRepositoryProtocol,
     *,
     earlier_field_sets_only: bool,
+    operation: PinnedAuthorityOperation,
 ) -> TransactionCatalogue:
     """Add, read by id, the rows the filings' ledger snapshots name that the snapshot does not hold.
 
@@ -341,7 +350,9 @@ def _with_snapshot_rows(
     missing = sorted(named.difference(transaction.transaction_id for transaction in transactions.values()))
     if not missing:
         return transactions
-    return TransactionCatalogue.from_transactions((*transactions.values(), *repository.load_by_ids(missing).values()))
+    return TransactionCatalogue.from_transactions(
+        (*transactions.values(), *repository.load_by_ids(missing, operation=operation).values())
+    )
 
 
 def build_ledger_status_definition(

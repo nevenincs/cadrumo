@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from datetime import date
 from typing import override
 
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.date_partition import (
     LedgerDatePartition,
     OutOfWindowTransactionIndexEntry,
@@ -52,15 +53,17 @@ class CatalogueTransactionRepository(TransactionCatalogueRepositoryProtocol):
         return self._bucket_id
 
     @override
-    def exists(self) -> bool:
+    def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         return bool(self._catalogue.transactions)
 
     @override
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self._catalogue
 
     @override
-    def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         return TransactionCatalogue.from_transactions(
             transaction
             for transaction in self._catalogue.transactions.values()
@@ -68,7 +71,9 @@ class CatalogueTransactionRepository(TransactionCatalogueRepositoryProtocol):
         )
 
     @override
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         requested = frozenset(transaction_ids)
         return TransactionCatalogue.from_transactions(
             transaction
@@ -77,9 +82,11 @@ class CatalogueTransactionRepository(TransactionCatalogueRepositoryProtocol):
         )
 
     @override
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         return partition_by_filing_date(self._catalogue.transactions.values(), start, end)
 
     @override
-    def save(self, catalogue: TransactionCatalogue) -> None:
+    def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         self._catalogue = catalogue

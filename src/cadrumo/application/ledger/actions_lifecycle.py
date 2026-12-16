@@ -134,6 +134,7 @@ def restore_manual_transaction(
     source_command: str = "aeat app ledger restore",
     ports: LedgerActionPorts,
     occurred_at: datetime | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ManualLedgerTransactionResult:
     """Restore one stashed or archived ledger transaction to active.
 
@@ -169,7 +170,7 @@ def restore_manual_transaction(
         TransactionNotFoundError: when no transaction matches ``transaction_id``.
     """
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-    current = require_transaction(repository.load_by_ids((transaction_id,)), transaction_id)
+    current = require_transaction(repository.load_by_ids((transaction_id,), operation=operation), transaction_id)
     if current.lifecycle_state is TransactionLifecycleState.ACTIVE:
         raise TransactionValidationError(
             "ledger transaction is already active; restore applies only to a stashed or archived row",
@@ -190,7 +191,7 @@ def restore_manual_transaction(
         )
     if current.split_lineage is not None:
         # A merge cohort is found by its split group, which only the rows themselves carry.
-        _require_no_double_count_with_merge(repository.load(), current, bucket_id=bucket_id)
+        _require_no_double_count_with_merge(repository.load(operation=operation), current, bucket_id=bucket_id)
     return _transition_manual_transaction_lifecycle(
         bucket_id=bucket_id,
         transaction_id=transaction_id,
@@ -248,7 +249,7 @@ def mark_transaction_reviewed_excluded(
     trimmed_source_command = require_source_command(source_command, operation="ledger review exclusion")
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository)
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=bucket_event_repository)
-    current = require_transaction(repository.load_by_ids((transaction_id,)), transaction_id)
+    current = require_transaction(repository.load_by_ids((transaction_id,), operation=operation), transaction_id)
     if not takes_changes(current.lifecycle_state):
         raise TransactionValidationError(
             "only active ledger transactions can be reviewed-excluded; archived, stashed, "
@@ -317,6 +318,7 @@ def mark_transaction_reviewed_excluded(
         current=current,
         replacement=replacement,
         events=(event,),
+        operation=operation,
     )
     return build_manual_ledger_result(bucket_id, replacement, (event.event_id,))
 
@@ -349,7 +351,7 @@ def remove_manual_transaction(
     trimmed_source_command = require_source_command(source_command, operation="ledger removal")
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository)
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=bucket_event_repository)
-    current = open_transaction(repository, transaction_id)
+    current = open_transaction(repository, transaction_id, operation=operation)
     guard_ids = transaction_modelo_source_ids(current)
     blockers = blocking_modelo_references(
         bucket_id=bucket_id,
@@ -435,6 +437,7 @@ def remove_manual_transaction(
         current=current,
         events=events,
         related_writes=invoice_writes,
+        operation=operation,
     )
     return LedgerTransactionRemovalReport(
         bucket_id=bucket_id,
@@ -552,6 +555,7 @@ def _persist_catalogue_reset(
     invoice_catalogue: InvoiceCatalogue,
     updated_invoice_catalogue: InvoiceCatalogue | None,
     events: tuple[BucketEvent, ...],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Persist the reset through the matching atomic catalogue writer."""
     if invoices is None or updated_invoice_catalogue is None:
@@ -560,6 +564,7 @@ def _persist_catalogue_reset(
             event_repository=event_repository,
             catalogue=TransactionCatalogue(),
             events=events,
+            operation=operation,
         )
     else:
         save_transaction_catalogue_invoices_and_events(
@@ -570,6 +575,7 @@ def _persist_catalogue_reset(
             opened_invoices=invoice_catalogue,
             invoice_catalogue=updated_invoice_catalogue,
             events=events,
+            operation=operation,
         )
 
 
@@ -666,7 +672,7 @@ def reset_ledger_catalogue(
     trimmed_source_command = require_source_command(source_command, operation="ledger reset")
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository)
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=bucket_event_repository)
-    catalogue = repository.load()
+    catalogue = repository.load(operation=operation)
     removed_ids = tuple(sorted(catalogue.transactions))
     guard_ids = catalogue_modelo_source_ids(catalogue)
     blockers = blocking_modelo_references(
@@ -747,6 +753,7 @@ def reset_ledger_catalogue(
         invoice_catalogue=invoice_catalogue,
         updated_invoice_catalogue=updated_invoice_catalogue,
         events=events,
+        operation=operation,
     )
     return _catalogue_reset_report(
         bucket_id=bucket_id,
@@ -830,7 +837,7 @@ def _transition_manual_transaction_lifecycle(
     trimmed_source_command = require_source_command(source_command, operation="ledger lifecycle")
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=ports.bucket_event_repository)
-    current = require_transaction(repository.load_by_ids((transaction_id,)), transaction_id)
+    current = require_transaction(repository.load_by_ids((transaction_id,), operation=ports.operation), transaction_id)
     if current.lifecycle_state is state:
         raise TransactionValidationError(
             f"ledger transaction is already {state.value.lower()}",
@@ -901,6 +908,7 @@ def _transition_manual_transaction_lifecycle(
         current=current,
         replacement=replacement,
         events=(event,),
+        operation=ports.operation,
     )
     return build_manual_ledger_result(bucket_id, replacement, (event.event_id,))
 

@@ -14,6 +14,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.ledger.actions_manual import link_manual_transaction_invoice
 from .....application.ledger.invoice_unlink import unlink_manual_transaction_invoice
@@ -21,6 +22,7 @@ from .....application.ledger.manual_update import update_manual_transaction_fiel
 from .....application.ledger.models import ManualLedgerTransactionCommand, ManualLedgerTransactionPatch
 from .....application.ledger.persistence_ports import LedgerPersistenceConflictError
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.invoices.models import Invoice
 from .....domain.invoices.tests.catalogue_support import build_invoice_catalogue
@@ -45,7 +47,7 @@ def objects(tmp_path: Path) -> Generator[SecureObjectRepository]:
         yield runtime.repository
 
 
-def _seed(objects: SecureObjectRepository) -> tuple[list[str], Invoice]:
+def _seed(objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation) -> tuple[list[str], Invoice]:
     invoices = InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=objects)
     transactions = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=objects)
     ids: list[str] = []
@@ -68,6 +70,7 @@ def _seed(objects: SecureObjectRepository) -> tuple[list[str], Invoice]:
                     idempotency_key=f"one-row-{index}",
                 ),
                 ports=ports,
+                operation=operation,
             )
             ids.append(created.ref.transaction_id)
     return ids, invoice
@@ -84,9 +87,9 @@ def _refuse_whole_ledger_reads(repository: TransactionCatalogueRepository, monke
 def test_link_then_unlink_touch_only_the_named_movement(
     objects: SecureObjectRepository, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    ids, invoice = _seed(objects)
+    ids, invoice = _seed(objects, operation=pinned_operation_for_tests())
     transactions = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=objects)
-    untouched = transactions.load_by_ids(ids[1:]).transactions
+    untouched = transactions.load_by_ids(ids[1:], operation=pinned_operation_for_tests()).transactions
     _refuse_whole_ledger_reads(transactions, monkeypatch)
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -102,8 +105,9 @@ def test_link_then_unlink_touch_only_the_named_movement(
             actor="synthetic-person",
             ports=ports,
             occurred_at=_AT,
+            operation=pinned_operation_for_tests(),
         )
-        stored = transactions.load_by_ids((ids[0],)).transactions[ids[0]]
+        stored = transactions.load_by_ids((ids[0],), operation=pinned_operation_for_tests()).transactions[ids[0]]
         assert stored.invoice_id == invoice.invoice_id
         assert linked.invoice.linked_transaction_ids == (ids[0],)
 
@@ -117,20 +121,24 @@ def test_link_then_unlink_touch_only_the_named_movement(
             source_command="aeat app ledger unlink",
             ports=ports,
             occurred_at=_AT + timedelta(days=1),
+            operation=pinned_operation_for_tests(),
         )
 
     assert unlinked.transaction.invoice_id is None
     assert unlinked.invoice.linked_transaction_ids == ()
-    assert transactions.load_by_ids((ids[0],)).transactions[ids[0]].invoice_id is None
-    assert transactions.load_by_ids(ids[1:]).transactions == untouched
+    assert (
+        transactions.load_by_ids((ids[0],), operation=pinned_operation_for_tests()).transactions[ids[0]].invoice_id
+        is None
+    )
+    assert transactions.load_by_ids(ids[1:], operation=pinned_operation_for_tests()).transactions == untouched
 
 
 def test_a_change_to_another_movement_does_not_refuse_the_link_and_a_change_to_the_linked_one_does(
     objects: SecureObjectRepository,
 ) -> None:
-    ids, invoice = _seed(objects)
+    ids, invoice = _seed(objects, operation=pinned_operation_for_tests())
     transactions = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=objects)
-    opened = transactions.load_by_ids((ids[0],)).transactions[ids[0]]
+    opened = transactions.load_by_ids((ids[0],), operation=pinned_operation_for_tests()).transactions[ids[0]]
     invoices = InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=objects)
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -151,8 +159,14 @@ def test_a_change_to_another_movement_does_not_refuse_the_link_and_a_change_to_t
             relinked = opened.model_copy(update={"invoice_id": invoice.invoice_id})
             if edited == ids[5]:
                 # Another movement changed: the opened one is still the stored one.
-                transactions.replace_link_if_current_with_secure_object_writes(opened, relinked, ())
-                opened = transactions.load_by_ids((ids[0],)).transactions[ids[0]]
+                transactions.replace_link_if_current_with_secure_object_writes(
+                    opened, relinked, (), operation=pinned_operation_for_tests()
+                )
+                opened = transactions.load_by_ids((ids[0],), operation=pinned_operation_for_tests()).transactions[
+                    ids[0]
+                ]
             else:
                 with pytest.raises(LedgerPersistenceConflictError):
-                    transactions.replace_link_if_current_with_secure_object_writes(opened, relinked, ())
+                    transactions.replace_link_if_current_with_secure_object_writes(
+                        opened, relinked, (), operation=pinned_operation_for_tests()
+                    )

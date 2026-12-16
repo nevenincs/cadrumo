@@ -19,6 +19,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Final
 
 from ...core.irnr import M210PayerMode
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.transactions.classification_effects import takes_m210_income
 from ...domain.transactions.enums import TransactionDirection
@@ -79,6 +80,7 @@ def _require_incoming_m210_transaction(
     bucket_id: str,
     transaction_id: str,
     transaction_repository: TransactionCatalogueRepositoryProtocol | None,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Refuse a missing or outgoing row before building its M210 declaration."""
     repository = require_repository(transaction_repository, reason="the M210 classification path")
@@ -87,7 +89,7 @@ def _require_incoming_m210_transaction(
             "transaction repository bucket_id does not match the M210 classification bucket",
             context={"bucket_id": bucket_id, "repository_bucket_id": repository.bucket_id},
         )
-    transaction = repository.load_by_ids((transaction_id,)).get(transaction_id)
+    transaction = repository.load_by_ids((transaction_id,), operation=operation).get(transaction_id)
     if transaction is None or not takes_m210_income(transaction.direction):
         raise TransactionValidationError(
             "Modelo 210 declares non-resident income, so only an incoming transaction carries it",
@@ -110,7 +112,7 @@ def resolve_m210_income_classification(
     payer_id: str | None = None,
     asset_or_right_id: str | None = None,
     transaction_repository: TransactionCatalogueRepositoryProtocol | None = None,
-    authority: GovernedFactSource,
+    authority: PinnedAuthorityOperation,
 ) -> M210IncomeClassification | None:
     """Build the explicit M210 classification the operator asked for, if any.
 
@@ -148,6 +150,7 @@ def resolve_m210_income_classification(
         bucket_id=bucket_id,
         transaction_id=transaction_id,
         transaction_repository=transaction_repository,
+        operation=authority,
     )
     tipo_renta_code, gross_income_amount, applicable_rate, payer_mode = answers
 

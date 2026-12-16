@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
 from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
@@ -52,6 +53,7 @@ def test_update_manual_transaction_refuses_finalized_modelo_reference(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=operation,
         )
     persist_verified_revision_citing_transaction(
         secure_objects,
@@ -84,7 +86,7 @@ def test_update_manual_transaction_refuses_finalized_modelo_reference(
             occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
         )
 
-    assert tuple(transaction_repository.load().transactions) == (created.ref.transaction_id,)
+    assert tuple(transaction_repository.load(operation=operation).transactions) == (created.ref.transaction_id,)
     assert [event.event_type for event in event_repository.load().for_bucket(BUCKET_ID)] == [
         BucketEventType.LEDGER_TRANSACTION_CREATED,
     ]
@@ -112,6 +114,7 @@ def test_update_manual_transaction_rejects_usage_ratio_drift_without_event_or_sa
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
     profile = UsageRatioProfile(ratios={category: Decimal("0.60")})
 
@@ -142,7 +145,7 @@ def test_update_manual_transaction_rejects_usage_ratio_drift_without_event_or_sa
             occurred_at=datetime(2026, 5, 2, 10, 0, tzinfo=UTC),
         )
 
-    reloaded = transaction_repository.load()
+    reloaded = transaction_repository.load(operation=pinned_operation_for_tests())
     assert tuple(reloaded.transactions) == (created.ref.transaction_id,)
     events = event_repository.load().for_bucket(BUCKET_ID)
     assert [event.event_type for event in events] == [BucketEventType.LEDGER_TRANSACTION_CREATED]
@@ -167,6 +170,7 @@ def test_update_manual_transaction_rejects_provenance_only_correction(secure_obj
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
     with (
@@ -221,6 +225,7 @@ def test_update_manual_transaction_accepts_a_home_office_degree_of_use_bound_to_
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
     with ledger_ports_for_test(

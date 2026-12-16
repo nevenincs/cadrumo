@@ -372,7 +372,7 @@ def _seed_linked_quarter(
             invoices, transactions = linked.invoices, linked.transactions
             movement_by_invoice[invoice.invoice_number] = movement.transaction_id
     invoice_repo.save(invoices)
-    tx_repo.save(transactions)
+    tx_repo.save(transactions, operation=operation)
 
     snapshot = published_authority_operation().snapshot("303", filing_year=_YEAR, period="1T")
     work_unit = create_work_unit(
@@ -726,7 +726,7 @@ def test_a_blocked_calculate_settles_refused_and_reports_no_effect(
     assert not quarter.calculations.load(operation=operation).revisions
 
 
-def _with_unclassified_movement(quarter: _Quarter) -> str:
+def _with_unclassified_movement(quarter: _Quarter, *, operation: PinnedAuthorityOperation) -> str:
     """Add one 1T card payment nobody has classified yet, as APP-QA D44 recorded; return its id."""
     movement = Transaction.model_validate(
         {
@@ -753,11 +753,12 @@ def _with_unclassified_movement(quarter: _Quarter) -> str:
             "source_jurisdiction": "ES",
         },
     )
-    held = quarter.transactions.load()
+    held = quarter.transactions.load(operation=operation)
     quarter.transactions.save(
         TransactionCatalogue.model_validate(
             {**{t.transaction_id: t for t in held.values()}, movement.transaction_id: movement},
-        )
+        ),
+        operation=operation,
     )
     return movement.transaction_id
 
@@ -826,7 +827,7 @@ def test_a_blocked_ledger_settles_the_calculate_operation_refused_with_the_door_
     """
     if blocking == "unclassified_movement":
         quarter = _seed_linked_quarter(secure_objects, operation=operation)
-        held = _with_unclassified_movement(quarter)
+        held = _with_unclassified_movement(quarter, operation=operation)
     else:
         quarter = _seed_linked_quarter(secure_objects, operation=operation, received=(*_RECEIVED, _EQUIPMENT))
         held = quarter.movement_by_invoice[_EQUIPMENT[0]]

@@ -21,6 +21,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import BaseModel
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
@@ -96,13 +97,21 @@ class _Profile:
         ) as ports:
             yield ports
 
-    def row(self, transaction_id: str) -> Transaction:
-        stored = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=self.objects).load().get(transaction_id)
+    def row(self, transaction_id: str, *, operation: PinnedAuthorityOperation) -> Transaction:
+        stored = (
+            TransactionCatalogueRepository(bucket_id=_BUCKET, objects=self.objects)
+            .load(operation=operation)
+            .get(transaction_id)
+        )
         assert stored is not None
         return stored
 
-    def stored(self) -> tuple[dict[str, Transaction], frozenset[str]]:
-        transactions = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=self.objects).load().transactions
+    def stored(self, *, operation: PinnedAuthorityOperation) -> tuple[dict[str, Transaction], frozenset[str]]:
+        transactions = (
+            TransactionCatalogueRepository(bucket_id=_BUCKET, objects=self.objects)
+            .load(operation=operation)
+            .transactions
+        )
         return dict(transactions), frozenset(BucketEventHistoryRepository(objects=self.objects).load().events)
 
     def evidence_ids(self) -> set[str]:
@@ -147,7 +156,9 @@ def _store_evidence(profile: _Profile, *, evidence_id: str, marker: bytes) -> st
     return attachment.attachment_id
 
 
-def _row_with_evidence(profile: _Profile, *, evidence_id: str | None, key: str) -> str:
+def _row_with_evidence(
+    profile: _Profile, *, evidence_id: str | None, key: str, operation: PinnedAuthorityOperation
+) -> str:
     with profile.ports() as ports:
         created = create_manual_transaction(
             ManualLedgerTransactionCommand(
@@ -159,6 +170,7 @@ def _row_with_evidence(profile: _Profile, *, evidence_id: str | None, key: str) 
                 idempotency_key=key,
             ),
             ports=ports,
+            operation=operation,
         )
         transaction_id = created.ref.transaction_id
         if evidence_id is not None:
@@ -168,6 +180,7 @@ def _row_with_evidence(profile: _Profile, *, evidence_id: str | None, key: str) 
                 purchase_invoice_evidence_id=evidence_id,
                 actor="synthetic-person",
                 ports=ports,
+                operation=operation,
             )
     return transaction_id
 
@@ -179,13 +192,14 @@ def _release(
     disposition: PurchaseEvidenceDisposition,
     expected_evidence_id: str,
     expected_modified_at: datetime | None = None,
+    operation: PinnedAuthorityOperation,
 ):
     with profile.ports() as ports:
         return release_manual_transaction_purchase_evidence(
             bucket_id=_BUCKET,
             transaction_id=transaction_id,
             expected_purchase_invoice_evidence_id=expected_evidence_id,
-            expected_modified_at=expected_modified_at or profile.row(transaction_id).modified_at,
+            expected_modified_at=expected_modified_at or profile.row(transaction_id, operation=operation).modified_at,
             disposition=disposition,
             actor="synthetic-person",
             source_command="aeat app ledger evidence release",
@@ -205,8 +219,9 @@ def _refused(
     disposition: PurchaseEvidenceDisposition,
     expected_evidence_id: str,
     expected_modified_at: datetime | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> PurchaseEvidenceReleaseRefusedError:
-    before = profile.stored()
+    before = profile.stored(operation=operation)
     with pytest.raises(PurchaseEvidenceReleaseRefusedError) as refused:
         _release(
             profile,
@@ -214,18 +229,27 @@ def _refused(
             disposition=disposition,
             expected_evidence_id=expected_evidence_id,
             expected_modified_at=expected_modified_at,
+            operation=operation,
         )
-    assert profile.stored() == before
+    assert profile.stored(operation=operation) == before
     return refused.value
 
 
 def test_detach_clears_the_slot_keeps_the_evidence_and_journals_the_detachment(profile: _Profile) -> None:
     attachment_id = _store_evidence(profile, evidence_id="a1a1a1a1a1a1a1a1", marker=b"detach")
-    row = _row_with_evidence(profile, evidence_id="a1a1a1a1a1a1a1a1", key="detach")
+    row = _row_with_evidence(
+        profile, evidence_id="a1a1a1a1a1a1a1a1", key="detach", operation=pinned_operation_for_tests()
+    )
 
-    result = _release(profile, row, disposition="detach", expected_evidence_id="a1a1a1a1a1a1a1a1")
+    result = _release(
+        profile,
+        row,
+        disposition="detach",
+        expected_evidence_id="a1a1a1a1a1a1a1a1",
+        operation=pinned_operation_for_tests(),
+    )
 
-    stored = profile.row(row)
+    stored = profile.row(row, operation=pinned_operation_for_tests())
     assert stored.purchase_invoice_evidence_id is None
     assert attachment_id not in stored.attachment_ids
     assert "a1a1a1a1a1a1a1a1" in profile.evidence_ids()
@@ -239,11 +263,19 @@ def test_detach_clears_the_slot_keeps_the_evidence_and_journals_the_detachment(p
 
 def test_keep_as_document_moves_the_document_to_the_movements_attachments(profile: _Profile) -> None:
     attachment_id = _store_evidence(profile, evidence_id="b2b2b2b2b2b2b2b2", marker=b"rekind")
-    row = _row_with_evidence(profile, evidence_id="b2b2b2b2b2b2b2b2", key="rekind")
+    row = _row_with_evidence(
+        profile, evidence_id="b2b2b2b2b2b2b2b2", key="rekind", operation=pinned_operation_for_tests()
+    )
 
-    result = _release(profile, row, disposition="keep_as_document", expected_evidence_id="b2b2b2b2b2b2b2b2")
+    result = _release(
+        profile,
+        row,
+        disposition="keep_as_document",
+        expected_evidence_id="b2b2b2b2b2b2b2b2",
+        operation=pinned_operation_for_tests(),
+    )
 
-    stored = profile.row(row)
+    stored = profile.row(row, operation=pinned_operation_for_tests())
     assert stored.purchase_invoice_evidence_id is None
     assert stored.attachment_ids == (attachment_id,)
     assert "b2b2b2b2b2b2b2b2" in profile.evidence_ids()
@@ -253,9 +285,15 @@ def test_keep_as_document_moves_the_document_to_the_movements_attachments(profil
 
 
 def test_a_movement_without_purchase_evidence_is_refused(profile: _Profile) -> None:
-    row = _row_with_evidence(profile, evidence_id=None, key="bare")
+    row = _row_with_evidence(profile, evidence_id=None, key="bare", operation=pinned_operation_for_tests())
 
-    refusal = _refused(profile, row, disposition="detach", expected_evidence_id="c3c3c3c3c3c3c3c3")
+    refusal = _refused(
+        profile,
+        row,
+        disposition="detach",
+        expected_evidence_id="c3c3c3c3c3c3c3c3",
+        operation=pinned_operation_for_tests(),
+    )
 
     assert refusal.cause is PurchaseEvidenceReleaseCause.NO_LINKED_PURCHASE_EVIDENCE
     assert refusal.next_step is PurchaseEvidenceReleaseNextStep.REOPEN_TRANSACTION
@@ -263,17 +301,27 @@ def test_a_movement_without_purchase_evidence_is_refused(profile: _Profile) -> N
 
 def test_other_evidence_than_the_person_saw_is_refused(profile: _Profile) -> None:
     _store_evidence(profile, evidence_id="d4d4d4d4d4d4d4d4", marker=b"seen")
-    row = _row_with_evidence(profile, evidence_id="d4d4d4d4d4d4d4d4", key="seen")
+    row = _row_with_evidence(
+        profile, evidence_id="d4d4d4d4d4d4d4d4", key="seen", operation=pinned_operation_for_tests()
+    )
 
-    refusal = _refused(profile, row, disposition="detach", expected_evidence_id="e5e5e5e5e5e5e5e5")
+    refusal = _refused(
+        profile,
+        row,
+        disposition="detach",
+        expected_evidence_id="e5e5e5e5e5e5e5e5",
+        operation=pinned_operation_for_tests(),
+    )
 
     assert refusal.cause is PurchaseEvidenceReleaseCause.NO_LINKED_PURCHASE_EVIDENCE
 
 
 def test_a_movement_changed_since_it_was_opened_is_refused(profile: _Profile) -> None:
     _store_evidence(profile, evidence_id="f6f6f6f6f6f6f6f6", marker=b"stale")
-    row = _row_with_evidence(profile, evidence_id="f6f6f6f6f6f6f6f6", key="stale")
-    opened_at = profile.row(row).modified_at - timedelta(seconds=1)
+    row = _row_with_evidence(
+        profile, evidence_id="f6f6f6f6f6f6f6f6", key="stale", operation=pinned_operation_for_tests()
+    )
+    opened_at = profile.row(row, operation=pinned_operation_for_tests()).modified_at - timedelta(seconds=1)
 
     refusal = _refused(
         profile,
@@ -281,6 +329,7 @@ def test_a_movement_changed_since_it_was_opened_is_refused(profile: _Profile) ->
         disposition="detach",
         expected_evidence_id="f6f6f6f6f6f6f6f6",
         expected_modified_at=opened_at,
+        operation=pinned_operation_for_tests(),
     )
 
     assert refusal.cause is PurchaseEvidenceReleaseCause.TRANSACTION_CHANGED
@@ -292,13 +341,21 @@ def test_a_movement_a_finalized_calculation_cites_is_refused_naming_the_revision
     profile: _Profile, disposition: PurchaseEvidenceDisposition
 ) -> None:
     _store_evidence(profile, evidence_id="0a0a0a0a0a0a0a0a", marker=b"sealed")
-    row = _row_with_evidence(profile, evidence_id="0a0a0a0a0a0a0a0a", key=f"sealed-{disposition}")
+    row = _row_with_evidence(
+        profile, evidence_id="0a0a0a0a0a0a0a0a", key=f"sealed-{disposition}", operation=pinned_operation_for_tests()
+    )
     with profile.ports() as ports:
         persist_verified_revision_citing_transaction(
             profile.objects, transaction_id=row, bucket_id=_BUCKET, operation=ports.operation
         )
 
-    refusal = _refused(profile, row, disposition=disposition, expected_evidence_id="0a0a0a0a0a0a0a0a")
+    refusal = _refused(
+        profile,
+        row,
+        disposition=disposition,
+        expected_evidence_id="0a0a0a0a0a0a0a0a",
+        operation=pinned_operation_for_tests(),
+    )
 
     assert refusal.cause is PurchaseEvidenceReleaseCause.FINALIZED_CALCULATION_REFERENCE
     assert refusal.next_step is PurchaseEvidenceReleaseNextStep.REOPEN_FINALIZED_CALCULATION
@@ -315,31 +372,59 @@ def test_detaching_evidence_confirmed_into_an_invoice_the_movement_does_not_link
     link_attachment_invoice(
         AttachmentStore(objects=profile.objects), attachment_id=attachment_id, invoice_id=invoice.invoice_id
     )
-    row = _row_with_evidence(profile, evidence_id="1b1b1b1b1b1b1b1b", key="confirmed")
+    row = _row_with_evidence(
+        profile, evidence_id="1b1b1b1b1b1b1b1b", key="confirmed", operation=pinned_operation_for_tests()
+    )
 
-    refusal = _refused(profile, row, disposition="detach", expected_evidence_id="1b1b1b1b1b1b1b1b")
+    refusal = _refused(
+        profile,
+        row,
+        disposition="detach",
+        expected_evidence_id="1b1b1b1b1b1b1b1b",
+        operation=pinned_operation_for_tests(),
+    )
 
     assert refusal.cause is PurchaseEvidenceReleaseCause.EVIDENCE_CONFIRMED_INTO_INVOICE
     assert refusal.next_step is PurchaseEvidenceReleaseNextStep.LINK_MOVEMENT_TO_INVOICE
     assert refusal.invoice_ids == (invoice.invoice_id,)
 
     # Kept as an ordinary document it still leads to the invoice, so that is admitted.
-    _release(profile, row, disposition="keep_as_document", expected_evidence_id="1b1b1b1b1b1b1b1b")
-    assert profile.row(row).attachment_ids == (attachment_id,)
+    _release(
+        profile,
+        row,
+        disposition="keep_as_document",
+        expected_evidence_id="1b1b1b1b1b1b1b1b",
+        operation=pinned_operation_for_tests(),
+    )
+    assert profile.row(row, operation=pinned_operation_for_tests()).attachment_ids == (attachment_id,)
 
 
 def test_a_catalogue_invoice_reference_has_no_document_to_keep_but_can_be_detached(profile: _Profile) -> None:
     with profile.ports() as ports:
         invoice = synthetic_invoice("SYNTHETIC-REFERENCE-1", operation=ports.operation)
     InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=profile.objects).save(build_invoice_catalogue([invoice]))
-    row = _row_with_evidence(profile, evidence_id=invoice.invoice_id, key="catalogue")
+    row = _row_with_evidence(
+        profile, evidence_id=invoice.invoice_id, key="catalogue", operation=pinned_operation_for_tests()
+    )
 
-    refusal = _refused(profile, row, disposition="keep_as_document", expected_evidence_id=invoice.invoice_id)
+    refusal = _refused(
+        profile,
+        row,
+        disposition="keep_as_document",
+        expected_evidence_id=invoice.invoice_id,
+        operation=pinned_operation_for_tests(),
+    )
     assert refusal.cause is PurchaseEvidenceReleaseCause.REFERENCE_HAS_NO_STORED_DOCUMENT
     assert refusal.next_step is PurchaseEvidenceReleaseNextStep.DETACH_INSTEAD
 
-    _release(profile, row, disposition="detach", expected_evidence_id=invoice.invoice_id)
-    assert profile.row(row).purchase_invoice_evidence_id is None
+    _release(
+        profile,
+        row,
+        disposition="detach",
+        expected_evidence_id=invoice.invoice_id,
+        operation=pinned_operation_for_tests(),
+    )
+    assert profile.row(row, operation=pinned_operation_for_tests()).purchase_invoice_evidence_id is None
 
 
 class _Recorder:
@@ -387,7 +472,12 @@ class _Recorder:
 
 
 async def _execute(
-    profile: _Profile, transaction_id: str, *, expected_evidence_id: str, disposition: PurchaseEvidenceDisposition
+    profile: _Profile,
+    transaction_id: str,
+    *,
+    expected_evidence_id: str,
+    disposition: PurchaseEvidenceDisposition,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[str | OperationRefusalEvidence, LedgerPurchaseEvidenceReleaseExecutionResult, _Recorder]:
     with profile.ports() as ports:
 
@@ -404,7 +494,7 @@ async def _execute(
                     profile_id=_PROFILE,
                     transaction_id=transaction_id[:12],
                     expected_purchase_invoice_evidence_id=expected_evidence_id,
-                    expected_modified_at=profile.row(transaction_id).modified_at.isoformat(),
+                    expected_modified_at=profile.row(transaction_id, operation=operation).modified_at.isoformat(),
                     disposition=disposition,
                 ),
             ),
@@ -418,10 +508,16 @@ async def _execute(
 @pytest.mark.asyncio
 async def test_the_registered_release_records_the_update_and_serves_the_released_row(profile: _Profile) -> None:
     attachment_id = _store_evidence(profile, evidence_id="2c2c2c2c2c2c2c2c", marker=b"operation")
-    row = _row_with_evidence(profile, evidence_id="2c2c2c2c2c2c2c2c", key="operation")
+    row = _row_with_evidence(
+        profile, evidence_id="2c2c2c2c2c2c2c2c", key="operation", operation=pinned_operation_for_tests()
+    )
 
     outcome, operand, recorder = await _execute(
-        profile, row, expected_evidence_id="2c2c2c2c2c2c2c2c", disposition="keep_as_document"
+        profile,
+        row,
+        expected_evidence_id="2c2c2c2c2c2c2c2c",
+        disposition="keep_as_document",
+        operation=pinned_operation_for_tests(),
     )
 
     assert outcome == "d" * 64
@@ -436,11 +532,15 @@ async def test_the_registered_release_records_the_update_and_serves_the_released
 
 @pytest.mark.asyncio
 async def test_the_registered_release_returns_a_typed_refusal_with_no_effect(profile: _Profile) -> None:
-    row = _row_with_evidence(profile, evidence_id=None, key="operation-refused")
-    before = profile.stored()
+    row = _row_with_evidence(profile, evidence_id=None, key="operation-refused", operation=pinned_operation_for_tests())
+    before = profile.stored(operation=pinned_operation_for_tests())
 
     outcome, operand, recorder = await _execute(
-        profile, row, expected_evidence_id="3d3d3d3d3d3d3d3d", disposition="detach"
+        profile,
+        row,
+        expected_evidence_id="3d3d3d3d3d3d3d3d",
+        disposition="detach",
+        operation=pinned_operation_for_tests(),
     )
 
     assert isinstance(outcome, OperationRefusalEvidence)
@@ -450,4 +550,4 @@ async def test_the_registered_release_returns_a_typed_refusal_with_no_effect(pro
     assert refusal is not None
     assert refusal.cause is PurchaseEvidenceReleaseCause.NO_LINKED_PURCHASE_EVIDENCE
     assert refusal.next_step is PurchaseEvidenceReleaseNextStep.REOPEN_TRANSACTION
-    assert profile.stored() == before
+    assert profile.stored(operation=pinned_operation_for_tests()) == before

@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
+from functools import partial
 from types import SimpleNamespace
 from typing import Any, cast
 from uuid import UUID
@@ -65,11 +66,13 @@ _PURCHASE = "BUY-1"
 def _ports(
     profile: TestRuntimeProfile, assets: tuple[ActivityAssetRevision, ...]
 ) -> Callable[..., InventoryServicePorts]:
-    def ports(*, bucket_id: str) -> InventoryServicePorts:
+    def ports(*, bucket_id: str, operation: PinnedAuthorityOperation) -> InventoryServicePorts:
         def reads(inner: str) -> InventoryClaimLedgerReads:
             objects = secure_object_repository_for_bucket(inner, profile.settings)
             return InventoryClaimLedgerReads(
-                transactions=TransactionCatalogueRepository(bucket_id=inner, objects=objects).load,
+                transactions=partial(
+                    TransactionCatalogueRepository(bucket_id=inner, objects=objects).load, operation=operation
+                ),
                 asset_revisions=lambda: (
                     *ActividadAssetHistoryRepository(bucket_id=inner, objects=objects).load().revisions,
                     *assets,
@@ -157,9 +160,11 @@ class _Host:
         return "accepted"
 
 
-def _seed_book(profile: TestRuntimeProfile, *rows: Transaction) -> InventoryService:
-    svc = InventoryService(ports=_ports(profile, ())(bucket_id=profile.bucket_id))
-    book_rows(profile, *rows)
+def _seed_book(
+    profile: TestRuntimeProfile, *rows: Transaction, operation: PinnedAuthorityOperation
+) -> InventoryService:
+    svc = InventoryService(ports=_ports(profile, ())(bucket_id=profile.bucket_id, operation=operation))
+    book_rows(profile, *rows, operation=operation)
     create_book(svc, profile.bucket_id)
     svc.movement_add(
         bucket_id=profile.bucket_id, actividad_id="A1", year=YEAR, movement=purchase_movement(_PURCHASE, claim=None)
@@ -176,7 +181,7 @@ def test_the_candidates_are_exactly_the_transactions_the_claim_write_accepts(
     in_other_book = ledger_row_of("in-other-book")
     in_asset_register = ledger_row_of("in-asset-register")
     rows = (equal, equal_too, other_amount, foreign, in_other_book, in_asset_register)
-    svc = _seed_book(secure_engine, *rows)
+    svc = _seed_book(secure_engine, *rows, operation=operation)
     svc.create(bucket_id=secure_engine.bucket_id, actividad_id="A2", year=YEAR, valuation_method="fifo")
     svc.movement_add(
         bucket_id=secure_engine.bucket_id,
@@ -243,7 +248,7 @@ def test_the_transaction_a_purchase_already_claims_is_not_offered_again(
     secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
 ) -> None:
     claimed, spare = ledger_row_of("claimed"), ledger_row_of("spare")
-    _seed_book(secure_engine, claimed, spare)
+    _seed_book(secure_engine, claimed, spare, operation=operation)
     host = _Host(secure_engine, operation)
     assert host.claim("claim-1", claimed) == "accepted"
 
@@ -255,7 +260,7 @@ def test_the_transaction_a_purchase_already_claims_is_not_offered_again(
 def test_a_book_with_no_matching_transaction_lists_none(
     secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
 ) -> None:
-    _seed_book(secure_engine, ledger_row_of("other-amount", base=BASE + Decimal("1.00")))
+    _seed_book(secure_engine, ledger_row_of("other-amount", base=BASE + Decimal("1.00")), operation=operation)
 
     result = _Host(secure_engine, operation).candidates().result
 
@@ -278,7 +283,7 @@ def test_a_movement_that_cannot_claim_or_an_unknown_book_is_refused_with_served_
     code: str,
     reason: str,
 ) -> None:
-    svc = _seed_book(secure_engine, ledger_row_of("row"))
+    svc = _seed_book(secure_engine, ledger_row_of("row"), operation=operation)
     svc.movement_add(
         bucket_id=secure_engine.bucket_id,
         actividad_id="A1",

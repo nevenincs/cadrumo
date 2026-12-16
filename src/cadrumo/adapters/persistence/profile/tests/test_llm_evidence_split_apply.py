@@ -5,6 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.ledger.actions_split_merge import split_transaction_with_classified_children
 from .....application.ledger.llm_classification_ports import LLMSplitApplyResult
@@ -55,6 +56,8 @@ def _apply_split(
     repository: TransactionCatalogueRepository,
     events: BucketEventHistoryRepository,
     objects: SecureObjectRepository,
+    *,
+    operation: PinnedAuthorityOperation,
 ):
     with ledger_ports_for_test(
         bucket_id=BUCKET,
@@ -68,6 +71,7 @@ def _apply_split(
             source_command="aeat app ledger split --llm --apply",
             ports=ports,
             occurred_at=NOW,
+            operation=operation,
         )
 
 
@@ -75,13 +79,15 @@ def _suggest_and_apply_two_line_split(
     repository: TransactionCatalogueRepository,
     events: BucketEventHistoryRepository,
     objects: SecureObjectRepository,
+    *,
+    operation: PinnedAuthorityOperation,
 ):
     """Seed an invoice-backed parent, suggest the two-line split and apply it; return the evidence id, parent id and result."""
     evidence_id = seed_received_invoice(objects)
-    tx_id = seed_parent(repository, evidence_id=evidence_id)
+    tx_id = seed_parent(repository, evidence_id=evidence_id, operation=operation)
 
     suggestion = _suggest_two_line_split(repository, tx_id)
-    result = _apply_split(suggestion, repository, events, objects)
+    result = _apply_split(suggestion, repository, events, objects, operation=operation)
     return evidence_id, tx_id, result
 
 
@@ -92,16 +98,16 @@ def test_apply_splits_parent_and_classifies_children(
 ) -> None:
     repository, events, _objects = repositories
     gross = Decimal("121.00")
-    tx_id = seed_parent(repository, amount=gross)
+    tx_id = seed_parent(repository, amount=gross, operation=operation)
 
     suggestion = _suggest_two_line_split(repository, tx_id)
-    result = _apply_split(suggestion, repository, events, _objects)
+    result = _apply_split(suggestion, repository, events, _objects, operation=operation)
 
     assert isinstance(result, LLMSplitApplyResult)
     assert result.classified_child_count == 2
     assert len(result.child_transaction_ids) == 2
 
-    catalogue = repository.load()
+    catalogue = repository.load(operation=operation)
     parent = catalogue.get(tx_id)
     assert parent is not None
     assert parent.lifecycle_state is TransactionLifecycleState.SPLIT
@@ -127,9 +133,9 @@ def test_apply_links_parent_invoice_evidence_to_each_child(
     operation: PinnedAuthorityOperation,
 ) -> None:
     repository, events, objects = repositories
-    evidence_id, _tx_id, result = _suggest_and_apply_two_line_split(repository, events, objects)
+    evidence_id, _tx_id, result = _suggest_and_apply_two_line_split(repository, events, objects, operation=operation)
 
-    catalogue = repository.load()
+    catalogue = repository.load(operation=operation)
     for child_id in result.child_transaction_ids:
         child = catalogue.get(child_id)
         assert child is not None
@@ -142,12 +148,12 @@ def test_apply_child_numbers_are_registry_derived_not_model(
     operation: PinnedAuthorityOperation,
 ) -> None:
     repository, events, _objects = repositories
-    tx_id = seed_parent(repository, amount=Decimal("242.00"))
+    tx_id = seed_parent(repository, amount=Decimal("242.00"), operation=operation)
 
     suggestion = _suggest_two_line_split(repository, tx_id)
-    result = _apply_split(suggestion, repository, events, _objects)
+    result = _apply_split(suggestion, repository, events, _objects, operation=operation)
 
-    catalogue = repository.load()
+    catalogue = repository.load(operation=operation)
     children = []
     for child_id in result.child_transaction_ids:
         child = catalogue.get(child_id)
@@ -167,9 +173,9 @@ def test_split_children_retain_lineage_and_evidence_provenance(
     # evidence provenance for every child in one transaction: no child is left
     # split-but-unclassified or lineage-less.
     repository, events, objects = repositories
-    evidence_id, tx_id, result = _suggest_and_apply_two_line_split(repository, events, objects)
+    evidence_id, tx_id, result = _suggest_and_apply_two_line_split(repository, events, objects, operation=operation)
 
-    catalogue = repository.load()
+    catalogue = repository.load(operation=operation)
     parent = catalogue.get(tx_id)
     assert parent is not None
     assert parent.lifecycle_state is TransactionLifecycleState.SPLIT
@@ -197,11 +203,11 @@ def test_split_children_keep_the_parents_deduction_kind(
     repository, events, objects = repositories
     evidence_id = seed_received_invoice(objects)
     kind = IvaDeductionFactKind.from_registry("domestic_current")
-    tx_id = seed_parent(repository, evidence_id=evidence_id, deduction_fact_kind=kind)
+    tx_id = seed_parent(repository, evidence_id=evidence_id, deduction_fact_kind=kind, operation=operation)
 
-    result = _apply_split(_suggest_two_line_split(repository, tx_id), repository, events, objects)
+    result = _apply_split(_suggest_two_line_split(repository, tx_id), repository, events, objects, operation=operation)
 
-    catalogue = repository.load()
+    catalogue = repository.load(operation=operation)
     for child_id in result.child_transaction_ids:
         child = catalogue.get(child_id)
         assert child is not None
@@ -218,7 +224,7 @@ def test_split_child_evidence_failure_leaves_everything_unchanged(
     # single save never runs, the parent stays ACTIVE, no child is persisted, and
     # the event history is unchanged.
     repository, events, _objects = repositories
-    tx_id = seed_parent(repository, evidence_id="nonexistent-evidence-record")
+    tx_id = seed_parent(repository, evidence_id="nonexistent-evidence-record", operation=operation)
     events_before = dict(events.load().events)
 
     suggestion = _suggest_two_line_split(repository, tx_id)
@@ -238,9 +244,10 @@ def test_split_child_evidence_failure_leaves_everything_unchanged(
             source_command="aeat app ledger split --llm --apply",
             ports=ports,
             occurred_at=NOW,
+            operation=operation,
         )
 
-    catalogue = repository.load()
+    catalogue = repository.load(operation=operation)
     parent = catalogue.get(tx_id)
     assert parent is not None
     assert parent.lifecycle_state is TransactionLifecycleState.ACTIVE
@@ -258,7 +265,7 @@ def test_split_child_classification_that_changes_raw_id_is_refused(
     # its siblings, lineage, and the result still name the stale id. The atomic
     # writer must refuse before persisting anything.
     repository, events, _objects = repositories
-    tx_id = seed_parent(repository, amount=Decimal("121.00"))
+    tx_id = seed_parent(repository, amount=Decimal("121.00"), operation=pinned_operation_for_tests())
     children = (
         SplitChildCommand(amount=Decimal("72.60"), description="child a"),
         SplitChildCommand(amount=Decimal("48.40"), description="child b"),
@@ -292,7 +299,7 @@ def test_split_child_classification_that_changes_raw_id_is_refused(
             occurred_at=NOW,
         )
 
-    catalogue = repository.load()
+    catalogue = repository.load(operation=pinned_operation_for_tests())
     parent = catalogue.get(tx_id)
     assert parent is not None
     assert parent.lifecycle_state is TransactionLifecycleState.ACTIVE

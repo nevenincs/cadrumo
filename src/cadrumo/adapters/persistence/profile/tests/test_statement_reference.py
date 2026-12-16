@@ -25,6 +25,7 @@ from .....application.ledger.models import (
     ManualLedgerTransactionPatch,
     SplitChildCommand,
 )
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.transactions.enums import TransactionDirection
 from .....domain.transactions.models import derive_transaction_id
 from .....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
@@ -47,7 +48,9 @@ def ledger(tmp_path: Path) -> Iterator[Ledger]:
         yield composed
 
 
-def _import_statement(ledger: Ledger, tmp_path: Path, *, header: str, row: str) -> str:
+def _import_statement(
+    ledger: Ledger, tmp_path: Path, *, header: str, row: str, operation: PinnedAuthorityOperation
+) -> str:
     statement = tmp_path / "extracto.csv"
     statement.write_text(f"{header}\n{row}\n", encoding="utf-8")
     result = import_ledger_source(
@@ -55,27 +58,30 @@ def _import_statement(ledger: Ledger, tmp_path: Path, *, header: str, row: str) 
         ports=build_ledger_import_ports(),
         transaction_repository=ledger.transactions,
         bucket_event_repository=ledger.events,
+        operation=operation,
     )
     assert result.imported == 1
     (ref,) = result.imported_transaction_refs
     return ref.transaction_id
 
 
-def _import_with_reference(ledger: Ledger, tmp_path: Path) -> str:
+def _import_with_reference(ledger: Ledger, tmp_path: Path, *, operation: PinnedAuthorityOperation) -> str:
     return _import_statement(
         ledger,
         tmp_path,
         header="Fecha,Concepto,Importe,Divisa,Referencia",
         row=f"{NOW_DATE.isoformat()},RECIBO LUZ,-60.50,EUR,  {_REFERENCE}  ",
+        operation=operation,
     )
 
 
-def _import_without_reference(ledger: Ledger, tmp_path: Path) -> str:
+def _import_without_reference(ledger: Ledger, tmp_path: Path, *, operation: PinnedAuthorityOperation) -> str:
     return _import_statement(
         ledger,
         tmp_path,
         header="Fecha,Concepto,Importe,Divisa",
         row=f"{NOW_DATE.isoformat()},RECIBO LUZ,-60.50,EUR",
+        operation=operation,
     )
 
 
@@ -114,16 +120,20 @@ def _rewrite_as_stored_before_the_reference(ledger: Ledger, transaction_id: str)
     )
 
 
-def test_the_printed_reference_is_stored_trimmed_inside_the_encrypted_row(ledger: Ledger, tmp_path: Path) -> None:
-    transaction_id = _import_with_reference(ledger, tmp_path)
+def test_the_printed_reference_is_stored_trimmed_inside_the_encrypted_row(
+    ledger: Ledger, tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    transaction_id = _import_with_reference(ledger, tmp_path, operation=operation)
 
-    assert ledger.row(transaction_id).raw.statement_reference == _REFERENCE
+    assert ledger.row(transaction_id, operation=operation).raw.statement_reference == _REFERENCE
     assert _stored_raw(ledger, transaction_id)["statement_reference"] == _REFERENCE
 
 
-def test_a_statement_without_a_reference_stores_none_and_not_the_synthesized_id(ledger: Ledger, tmp_path: Path) -> None:
-    transaction_id = _import_without_reference(ledger, tmp_path)
-    stored = ledger.row(transaction_id)
+def test_a_statement_without_a_reference_stores_none_and_not_the_synthesized_id(
+    ledger: Ledger, tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    transaction_id = _import_without_reference(ledger, tmp_path, operation=operation)
+    stored = ledger.row(transaction_id, operation=operation)
 
     assert stored.raw.statement_reference is None
     # The row still has a provider id, synthesized from the file; it is not a printed reference.
@@ -132,12 +142,12 @@ def test_a_statement_without_a_reference_stores_none_and_not_the_synthesized_id(
 
 
 def test_a_row_without_the_field_keeps_its_bytes_and_revision_when_the_catalogue_is_saved(
-    ledger: Ledger, tmp_path: Path
+    ledger: Ledger, tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
-    transaction_id = _import_without_reference(ledger, tmp_path)
+    transaction_id = _import_without_reference(ledger, tmp_path, operation=operation)
     before = _stored_record(ledger, transaction_id)
 
-    ledger.transactions.save(ledger.transactions.load())
+    ledger.transactions.save(ledger.transactions.load(operation=operation), operation=operation)
 
     after = _stored_record(ledger, transaction_id)
     assert after.payload == before.payload
@@ -145,11 +155,11 @@ def test_a_row_without_the_field_keeps_its_bytes_and_revision_when_the_catalogue
 
 
 def test_a_row_stored_in_the_old_shape_loads_edits_and_saves_through_the_revision_guard(
-    ledger: Ledger, tmp_path: Path
+    ledger: Ledger, tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
-    transaction_id = _import_with_reference(ledger, tmp_path)
+    transaction_id = _import_with_reference(ledger, tmp_path, operation=operation)
     _rewrite_as_stored_before_the_reference(ledger, transaction_id)
-    old_shape = ledger.row(transaction_id)
+    old_shape = ledger.row(transaction_id, operation=operation)
     assert old_shape.raw.statement_reference is None
 
     updated = update_manual_transaction_fields(
@@ -167,8 +177,10 @@ def test_a_row_stored_in_the_old_shape_loads_edits_and_saves_through_the_revisio
     assert "statement_reference" not in _stored_raw(ledger, updated.ref.transaction_id)
 
 
-def test_an_edit_that_renames_the_movement_keeps_the_printed_reference(ledger: Ledger, tmp_path: Path) -> None:
-    transaction_id = _import_with_reference(ledger, tmp_path)
+def test_an_edit_that_renames_the_movement_keeps_the_printed_reference(
+    ledger: Ledger, tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    transaction_id = _import_with_reference(ledger, tmp_path, operation=operation)
 
     updated = update_manual_transaction_fields(
         bucket_id=BUCKET_ID,
@@ -181,11 +193,13 @@ def test_an_edit_that_renames_the_movement_keeps_the_printed_reference(ledger: L
 
     # A new description gives the row a new id; the bank's reference is unchanged.
     assert updated.ref.transaction_id != transaction_id
-    assert ledger.row(updated.ref.transaction_id).raw.statement_reference == _REFERENCE
+    assert ledger.row(updated.ref.transaction_id, operation=operation).raw.statement_reference == _REFERENCE
 
 
-def test_split_parts_and_their_merge_keep_the_printed_reference(ledger: Ledger, tmp_path: Path) -> None:
-    transaction_id = _import_with_reference(ledger, tmp_path)
+def test_split_parts_and_their_merge_keep_the_printed_reference(
+    ledger: Ledger, tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    transaction_id = _import_with_reference(ledger, tmp_path, operation=operation)
 
     split = split_transaction(
         bucket_id=BUCKET_ID,
@@ -197,7 +211,9 @@ def test_split_parts_and_their_merge_keep_the_printed_reference(ledger: Ledger, 
         actor=PERSON,
         ports=ledger.ports,
     )
-    assert [ledger.row(child).raw.statement_reference for child in split.child_transaction_ids] == [
+    assert [
+        ledger.row(child, operation=operation).raw.statement_reference for child in split.child_transaction_ids
+    ] == [
         _REFERENCE,
         _REFERENCE,
     ]
@@ -208,10 +224,12 @@ def test_split_parts_and_their_merge_keep_the_printed_reference(ledger: Ledger, 
         actor=PERSON,
         ports=ledger.ports,
     )
-    assert ledger.row(merged.merged_transaction_id).raw.statement_reference == _REFERENCE
+    assert ledger.row(merged.merged_transaction_id, operation=operation).raw.statement_reference == _REFERENCE
 
 
-def test_the_reference_takes_no_part_in_the_transaction_id_or_duplicate_detection(ledger: Ledger) -> None:
+def test_the_reference_takes_no_part_in_the_transaction_id_or_duplicate_detection(
+    ledger: Ledger, operation: PinnedAuthorityOperation
+) -> None:
     printed = ParsedLedgerRow(
         raw=RawTransaction(
             provider_transaction_id="statement-row-7",
@@ -244,6 +262,7 @@ def test_the_reference_takes_no_part_in_the_transaction_id_or_duplicate_detectio
         ports=build_ledger_import_ports(),
         transaction_repository=ledger.transactions,
         bucket_event_repository=ledger.events,
+        operation=operation,
     )
     second = import_ledger_transactions(
         bucket_id=BUCKET_ID,
@@ -251,9 +270,10 @@ def test_the_reference_takes_no_part_in_the_transaction_id_or_duplicate_detectio
         ports=build_ledger_import_ports(),
         transaction_repository=ledger.transactions,
         bucket_event_repository=ledger.events,
+        operation=operation,
     )
 
     assert first.summary.imported == 1
     assert second.summary.imported == 0
     assert second.summary.skipped == 1
-    assert len(ledger.transactions.load().transactions) == 1
+    assert len(ledger.transactions.load(operation=operation).transactions) == 1

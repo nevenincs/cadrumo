@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.manual_update import update_manual_transaction_fields
@@ -45,6 +46,7 @@ def test_update_manual_transaction_fields_applies_typed_patch_through_backend(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
     with ledger_ports_for_test(
@@ -106,6 +108,7 @@ def test_update_manual_transaction_fields_preserves_imported_source_jurisdiction
             ),
             ports=ports,
             occurred_at=datetime(2026, 7, 15, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
     with ledger_ports_for_test(
@@ -132,7 +135,12 @@ def test_update_manual_transaction_fields_preserves_imported_source_jurisdiction
 
     assert created.transaction.source_jurisdiction == "FR"
     assert updated.transaction.source_jurisdiction == "FR"
-    assert transaction_repository.load().transactions[updated.ref.transaction_id].source_jurisdiction == "FR"
+    assert (
+        transaction_repository.load(operation=pinned_operation_for_tests())
+        .transactions[updated.ref.transaction_id]
+        .source_jurisdiction
+        == "FR"
+    )
 
 
 def test_update_manual_transaction_fields_clears_tax_facts_for_personal_reclassification(
@@ -163,6 +171,7 @@ def test_update_manual_transaction_fields_clears_tax_facts_for_personal_reclassi
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
     with ledger_ports_for_test(
@@ -221,6 +230,7 @@ def test_update_manual_transaction_fields_clears_a_business_category_and_keeps_t
             ),
             ports=ports,
             occurred_at=datetime(FILING_YEAR, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
         assert created.transaction.category_id == "office-supplies"
 
@@ -240,7 +250,9 @@ def test_update_manual_transaction_fields_clears_a_business_category_and_keeps_t
             occurred_at=datetime(FILING_YEAR, 5, 2, 10, 0, tzinfo=UTC),
         )
 
-    stored = transaction_repository.load().transactions[created.ref.transaction_id]
+    stored = transaction_repository.load(operation=pinned_operation_for_tests()).transactions[
+        created.ref.transaction_id
+    ]
     assert updated.transaction.category_id is None
     assert stored.category_id is None
     assert stored.business_classification is BusinessClassification.BUSINESS

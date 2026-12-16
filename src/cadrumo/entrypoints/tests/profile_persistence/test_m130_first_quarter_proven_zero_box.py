@@ -15,6 +15,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....application.modelo.edit_models import (
     ModeloBindingEditIntentV1,
@@ -112,7 +113,7 @@ def test_the_first_quarter_prints_its_earlier_negative_results_as_zero_with_its_
             extra_facts=(accrual_criterion(year),),
         ) as quarter,
     ):
-        keep_unplaced_expense_quarter(quarter)
+        keep_unplaced_expense_quarter(quarter, operation=pinned_operation_for_tests())
         head = quarter.recalculate()
         form = _form(quarter)
 

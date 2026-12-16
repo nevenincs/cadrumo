@@ -69,6 +69,7 @@ from ...application.user_profile.profile_operation_contracts import (
     ProfileRepeatableRowValue,
 )
 from ...core.retencion_soportada import RetencionSoportadaClase
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.contribuyente.inventory.closing_foundations import (
     InventoryClosingAuthority,
     InventoryClosingDecisionEvidence,
@@ -239,7 +240,9 @@ def _replay_withholding(persona: Persona, world: PersonaWorld) -> None:
             raise PersonaMaterialisationError(f"{persona.id} {certificate.payer}: {recorded.refusal}")
 
 
-def _imported_transactions(persona: Persona, world: PersonaWorld) -> dict[str, str]:
+def _imported_transactions(
+    persona: Persona, world: PersonaWorld, *, operation: PinnedAuthorityOperation
+) -> dict[str, str]:
     """Import the statement and map each ledger ref to the transaction it became."""
     rows = persona.ledger
     statement = world.workdir / f"{persona.id}-statement.csv"
@@ -256,7 +259,7 @@ def _imported_transactions(persona: Persona, world: PersonaWorld) -> dict[str, s
         )
     stored = compose_ledger_action_ports(
         bucket_id=str(world.profile_id), operation=world.operation
-    ).transaction_repository.load()
+    ).transaction_repository.load(operation=operation)
     refs = {row.ref for row in rows}
     by_ref = {
         transaction.raw.provider_transaction_id: transaction_id

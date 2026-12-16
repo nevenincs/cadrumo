@@ -62,6 +62,7 @@ def get_manual_transaction(
     transaction_id: str,
     ports: LedgerActionPorts,
     catalogue: TransactionCatalogue | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ManualLedgerTransactionResult:
     """Return one :class:`~cadrumo.application.ledger.models.ManualLedgerTransactionResult` from a bucket catalogue.
 
@@ -73,7 +74,7 @@ def get_manual_transaction(
     """
     if catalogue is None:
         repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-        catalogue = repository.load()
+        catalogue = repository.load(operation=operation)
     transaction = require_transaction(catalogue, transaction_id)
     return build_manual_ledger_result(bucket_id, transaction, ())
 
@@ -83,6 +84,7 @@ def list_manual_transactions(
     bucket_id: str,
     ports: LedgerReadPorts,
     catalogue: TransactionCatalogue | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[ManualLedgerTransactionResult, ...]:
     """Return every transaction in a bucket, sorted by effective date and id.
 
@@ -96,7 +98,7 @@ def list_manual_transactions(
     """
     if catalogue is None:
         repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-        catalogue = repository.load()
+        catalogue = repository.load(operation=operation)
     transactions = sorted(
         catalogue.values(),
         key=lambda transaction: (
@@ -131,6 +133,7 @@ def query_ledger_review_rows(
     *,
     ports: LedgerReadPorts,
     catalogue: TransactionCatalogue | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> LedgerReviewQueryResult:
     """Return review rows for bucket-local ledger transactions.
 
@@ -143,7 +146,7 @@ def query_ledger_review_rows(
     """
     if catalogue is None:
         repository = resolve_transaction_repository(bucket_id=query.bucket_id, repository=ports.transaction_repository)
-        catalogue = repository.load()
+        catalogue = repository.load(operation=operation)
     return project_ledger_review_query(
         query=query,
         catalogue=catalogue,
@@ -310,10 +313,13 @@ def _manual_transaction_snapshot(
     bucket_id: str,
     transaction_repository: TransactionCatalogueCoCommitWriterProtocol | None,
     catalogue: TransactionCatalogue | None,
+    operation: PinnedAuthorityOperation,
 ) -> TransactionCatalogue:
     """Load one stable transaction snapshot, reusing a caller-owned catalogue."""
     if catalogue is None:
-        catalogue = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository).load()
+        catalogue = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository).load(
+            operation=operation
+        )
     return catalogue
 
 
@@ -444,6 +450,7 @@ def summarize_manual_transactions(
             bucket_id=bucket_id,
             transaction_repository=ports.transaction_repository,
             catalogue=catalogue,
+            operation=ports.operation,
         )
         if rows_needed
         else TransactionCatalogue()

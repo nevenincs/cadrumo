@@ -98,35 +98,41 @@ class _TransactionRepository:
         self.revision_id = sha256(catalogue.model_dump_json().encode("utf-8")).hexdigest()
         self.after_load_revisioned: Callable[[], None] | None = None
 
-    def exists(self) -> bool:
+    def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         return bool(self.catalogue.transactions)
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self.catalogue
 
-    def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         return TransactionCatalogue.from_transactions(
             transaction
             for transaction in self.catalogue.values()
             if start <= transaction_filing_date(transaction) <= end
         )
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         selected_ids = set(transaction_ids)
         return TransactionCatalogue.from_transactions(
             transaction for transaction in self.catalogue.values() if transaction.transaction_id in selected_ids
         )
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         _ = start, end
         raise NotImplementedError("this fixture does not exercise range partitioning")
 
-    def save(self, catalogue: TransactionCatalogue) -> None:
+    def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         self.catalogue = catalogue
         self.save_count += 1
         self._advance_revision()
 
-    def load_revisioned(self) -> tuple[TransactionCatalogue, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[TransactionCatalogue, str]:
         snapshot = self.catalogue, self.revision_id
         if self.after_load_revisioned is not None:
             after_load = self.after_load_revisioned
@@ -148,6 +154,8 @@ class _TransactionRepository:
         self,
         catalogue: TransactionCatalogue,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         (event_write,) = extra_writes
         if not isinstance(event_write, _PreparedEventWrite):
@@ -163,6 +171,7 @@ class _TransactionRepository:
         *,
         expected_revision_id: str,
         extra_writes: tuple[SecureObjectWrite, ...],
+        operation: PinnedAuthorityOperation,
     ) -> None:
         if expected_revision_id != self.revision_id:
             raise LedgerPersistenceConflictError("transaction catalogue changed since the snapshot was loaded")
@@ -179,6 +188,8 @@ class _TransactionRepository:
         current: Transaction,
         replacement: Transaction,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         if self.catalogue.get(current.transaction_id) != current:
             raise AssertionError("test guarded replacement received a stale baseline")
@@ -264,9 +275,7 @@ def test_create_and_update_persist_real_date_supported_categories(
     transactions, events = _repositories(TransactionCatalogue())
     ports = _ports(operation=operation, transactions=transactions, events=events)
     created = create_manual_transaction(
-        _command(iva_category=IvaCategory("domestic_general")),
-        ports=ports,
-        occurred_at=_NOW,
+        _command(iva_category=IvaCategory("domestic_general")), ports=ports, occurred_at=_NOW, operation=operation
     )
     assert (created_transaction := transactions.catalogue.get(created.ref.transaction_id)) is not None
     assert created_transaction.iva_category == IvaCategory("domestic_general")
@@ -297,6 +306,7 @@ def test_create_refuses_a_real_undeclared_category_before_catalogue_or_event_wri
             _command(iva_category=IvaCategory("not-a-declared-category")),
             ports=_ports(operation=operation, transactions=transactions, events=events),
             occurred_at=_NOW,
+            operation=operation,
         )
 
     assert transactions.catalogue == TransactionCatalogue()

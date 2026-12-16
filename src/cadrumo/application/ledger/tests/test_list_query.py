@@ -144,7 +144,7 @@ def _page(repository: TransactionCatalogueRepositoryProtocol, query: LedgerTrans
             calculation_repository=cast(Any, None),
             purchase_invoice_evidence_records=(),
         )
-        return query_ledger_transaction_list(query, bucket_id=_BUCKET, ports=ports)
+        return query_ledger_transaction_list(query, bucket_id=_BUCKET, ports=ports, operation=operation)
 
 
 def test_an_unfiltered_listing_of_fewer_rows_than_a_page_returns_every_row_and_names_no_page_after() -> None:
@@ -384,11 +384,13 @@ class _PartitionOnlyRepository(CatalogueTransactionRepository):
         self.windows: list[tuple[date, date]] = []
 
     @override
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         raise AssertionError("a period listing read the whole catalogue")
 
     @override
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         self.windows.append((start, end))
         in_window: list[Transaction] = []
         for transaction in self._catalogue.values():
@@ -426,7 +428,9 @@ def test_a_period_listing_reads_only_that_periods_date_partition() -> None:
     assert page.next_after is None
 
 
-def test_a_period_listing_narrows_the_partition_superset_to_the_filing_date() -> None:
+def test_a_period_listing_narrows_the_partition_superset_to_the_filing_date(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A row the partition offers only for its devengo date stays off the period page.
 
     The partition selects candidates by eligible date span, so a criterio-de-caja
@@ -450,7 +454,7 @@ def test_a_period_listing_narrows_the_partition_superset_to_the_filing_date() ->
             )
         ),
     )
-    offered = repository.partition_by_date_range(date(2024, 4, 1), date(2024, 6, 30)).in_window
+    offered = repository.partition_by_date_range(date(2024, 4, 1), date(2024, 6, 30), operation=operation).in_window
     assert accrued_in_window.transaction_id in offered.transactions, (
         "fixture must place the devengo-only row inside the partition superset for this proof to mean anything"
     )

@@ -41,7 +41,6 @@ from ...core.config import override_settings
 from ...core.errors.error_codes import render_error_text
 from ...core.operator_action_enums import ActionArgumentStatus
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...domain.contribuyente.inmueble_facts import (
     ARRENDAMIENTO_SECTION,
@@ -65,7 +64,7 @@ class _World:
         self.leases_named_by_ledger: dict[str, int] = {}
         self.properties_named_by_ledger: dict[str, int] = {}
 
-    def ledger_references(self, *, profile_id: str) -> RentalLedgerReferences:
+    def ledger_references(self, *, profile_id: str, operation: PinnedAuthorityOperation) -> RentalLedgerReferences:
         assert profile_id == self.profile_id
         return RentalLedgerReferences(leases=self.leases_named_by_ledger, properties=self.properties_named_by_ledger)
 
@@ -99,7 +98,7 @@ class _World:
             authority=self.operation,
         ).changed
 
-    def remove(self, section: str, row: int, *, authority: GovernedFactSource) -> None:
+    def remove(self, section: str, row: int, *, authority: PinnedAuthorityOperation) -> None:
         decode = self.operation.profile_decode_context()
         remove_profile_repeatable_section_row(
             profile_id=self.profile_id,
@@ -422,7 +421,7 @@ def test_a_lease_a_ledger_row_names_is_not_removed(world: _World) -> None:
 
 @pytest.mark.parametrize("reader", [None, "given"])
 def test_the_remove_operation_is_composed_with_or_without_a_ledger_read(reader: str | None) -> None:
-    def read(*, profile_id: str) -> RentalLedgerReferences:
+    def read(*, profile_id: str, operation: PinnedAuthorityOperation) -> RentalLedgerReferences:
         return RentalLedgerReferences(leases={}, properties={})
 
     definitions = build_user_profile_operation_definitions(read if reader is not None else None)

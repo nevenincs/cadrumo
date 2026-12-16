@@ -216,7 +216,7 @@ class LedgerPurchaseEvidenceReleaseExecutor:
         require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
         try:
             transaction_id = await asyncio.to_thread(
-                resolve_stored_transaction_id, payload.transaction_id, ports.transaction_repository
+                resolve_stored_transaction_id, payload.transaction_id, ports.transaction_repository, operation=operation
             )
         except (TransactionIdPrefixError, TransactionNotFoundError):
             await context.events.effect(OperationEffect.NONE)

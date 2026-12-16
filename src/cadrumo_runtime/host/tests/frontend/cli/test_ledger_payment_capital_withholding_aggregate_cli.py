@@ -96,7 +96,7 @@ def _capital_profile_preparer(authority_operation: PinnedAuthorityOperation) -> 
         assert ready.setup_state is ProfileSetupState.COMPLETE
         transaction = capital_payment()
         TransactionCatalogueRepository(bucket_id=str(profile_id)).save(
-            TransactionCatalogue.from_transactions([transaction])
+            TransactionCatalogue.from_transactions([transaction]), operation=authority_operation
         )
         return transaction
 

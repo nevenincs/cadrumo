@@ -96,10 +96,12 @@ class _UnreadTransactionReader:
     different instant from the rows the preflight inspected.
     """
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         raise AssertionError("the ledger check must check the catalogue it was given, not read it again")
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         raise AssertionError(f"the ledger check must not read a partition ({start}..{end})")
 
 

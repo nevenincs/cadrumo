@@ -344,7 +344,7 @@ class ModeloAggregateExecutor:
         first_revision = transaction_repository.load_revision()
         if first_revision is None:
             raise LedgerPaymentWithholdingEvidenceError("transaction_catalogue_revision_unavailable")
-        catalogue = transaction_repository.load_by_ids((ledger_payment.transaction_id,))
+        catalogue = transaction_repository.load_by_ids((ledger_payment.transaction_id,), operation=operation)
         second_revision = transaction_repository.load_revision()
         if second_revision is None or second_revision != first_revision:
             raise LedgerPaymentWithholdingEvidenceError("transaction_catalogue_revision_changed")

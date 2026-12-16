@@ -62,7 +62,9 @@ def _prepare(context: ConformanceFamilyContext) -> ConformancePreparation:
     profile = str(context.profile_id)
     definition_id = context.definition.definition_id
     subject = profile_operation_subject(profile)
-    repository = build_inventory_service_ports(bucket_id=profile).inventory_repository_factory(profile)
+    repository = build_inventory_service_ports(
+        bucket_id=profile, operation=context.operation
+    ).inventory_repository_factory(profile)
     before = repository.load()
     events = bucket_event_history_repository(bucket_id=profile)
     events_before = events.load()
@@ -114,9 +116,10 @@ def _prepare(context: ConformanceFamilyContext) -> ConformancePreparation:
     if definition_id == "ledger.inventory.movement.claim-candidates":
         offered = ledger_row_of("conformance-equal")
         TransactionCatalogueRepository(bucket_id=profile, objects=secure_object_repository_for_bucket(profile)).save(
-            TransactionCatalogue.from_transactions([offered, ledger_row_of("conformance-other", base=Decimal("1.00"))])
+            TransactionCatalogue.from_transactions([offered, ledger_row_of("conformance-other", base=Decimal("1.00"))]),
+            operation=context.operation,
         )
-        seeding = InventoryService(ports=build_inventory_service_ports(bucket_id=profile))
+        seeding = InventoryService(ports=build_inventory_service_ports(bucket_id=profile, operation=context.operation))
         seeding.create(
             bucket_id=profile,
             actividad_id="inventory-claim-candidates",
@@ -155,9 +158,9 @@ def _prepare(context: ConformanceFamilyContext) -> ConformancePreparation:
     if definition_id == "ledger.inventory.movement.claim":
         claimed = ledger_row_of("conformance-claimed")
         TransactionCatalogueRepository(bucket_id=profile, objects=secure_object_repository_for_bucket(profile)).save(
-            TransactionCatalogue.from_transactions([claimed])
+            TransactionCatalogue.from_transactions([claimed]), operation=context.operation
         )
-        claimant = InventoryService(ports=build_inventory_service_ports(bucket_id=profile))
+        claimant = InventoryService(ports=build_inventory_service_ports(bucket_id=profile, operation=context.operation))
         claimant.create(
             bucket_id=profile,
             actividad_id="inventory-claim",
@@ -199,7 +202,7 @@ def _prepare(context: ConformanceFamilyContext) -> ConformancePreparation:
         )
 
     assert definition_id == "ledger.inventory.closing-value.record"
-    service = InventoryService(ports=build_inventory_service_ports(bucket_id=profile))
+    service = InventoryService(ports=build_inventory_service_ports(bucket_id=profile, operation=context.operation))
     actividad_id = "inventory-closing-facts"
     service.create(
         bucket_id=profile,
