@@ -6,6 +6,7 @@ from io import BytesIO
 
 import pytest
 from openpyxl import load_workbook
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.outbound.workbook.calc_sheets_xlsx import materialize_export_plan
 from cadrumo.application.storage.calc_sheets.records import TabName
@@ -55,7 +56,7 @@ def _assert_eu_refund_guide_sheet(plan, workbook) -> None:
 
 
 def test_eu_refund_example_keeps_both_invoices_and_honest_absences() -> None:
-    source, plan = build_eu_refund_plan()
+    source, plan = build_eu_refund_plan(authority=pinned_operation_for_tests())
     _assert_eu_refund_inputs_and_absences(source, plan)
     _assert_eu_refund_guide_text(plan)
     workbook = load_workbook(BytesIO(materialize_export_plan(plan)))

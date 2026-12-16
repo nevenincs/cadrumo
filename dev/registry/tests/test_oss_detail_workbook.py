@@ -6,6 +6,7 @@ from io import BytesIO
 
 import pytest
 from openpyxl import load_workbook
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.outbound.workbook.calc_sheets_xlsx import materialize_export_plan
 from cadrumo.application.storage.calc_sheets.layout import plan_layout
@@ -122,7 +123,7 @@ def _assert_form_sections_and_guide(plan, workbook):
 
 @pytest.mark.parametrize("scheme", ["exterior", "union", "importacion"])
 def test_oss_detail_owners_remain_distinct_and_missing_settlement_is_disclosed(scheme):
-    source, plan = build_oss_detail_plan(scheme=scheme)
+    source, plan = build_oss_detail_plan(scheme=scheme, authority=pinned_operation_for_tests())
     layout = plan_layout(source.revision)
     values = {cell.address: cell.value for cell in plan.value_cells}
     _assert_grid_owners(source, plan, layout, values, scheme)

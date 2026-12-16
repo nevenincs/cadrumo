@@ -14,7 +14,7 @@ from cadrumo.application.storage.calc_sheets.records import (
 )
 from cadrumo.application.storage.calc_sheets.template_source import WorkbookTemplateSource
 from cadrumo.core.config import override_settings
-from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from cadrumo.domain.calculations.registry.schema_form_layouts import FormGridBlock
 
 from .compiler.authority import compiled_bundled_authority
@@ -23,10 +23,13 @@ from .workbook_template_source import load_workbook_template_source
 
 
 def build_oss_detail_plan(
-    *, scheme: Literal["exterior", "union", "importacion"], year: int | None = None
+    *, scheme: Literal["exterior", "union", "importacion"], authority: GovernedFactSource, year: int | None = None
 ) -> tuple[WorkbookTemplateSource, SheetExportPlan[SheetTemplatePreviewMetadata]]:
-    """Populate authored grid owners; never invent a country settlement formula."""
-    year = supported_horizon_year() if year is None else year
+    """Populate authored grid owners; never invent a country settlement formula.
+
+    ``year`` defaults to the newest filing year ``authority`` supports.
+    """
+    year = supported_horizon_year(authority=authority) if year is None else year
     period = {"exterior": "EXT-1T", "union": "1T", "importacion": "01"}[scheme]
     source = load_workbook_template_source(
         "369",

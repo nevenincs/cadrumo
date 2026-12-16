@@ -26,16 +26,12 @@ _EDITION_IDS_CACHE: GovernedProjectionCache[str, tuple[str, ...]] = GovernedProj
 _DEMO_CASES_CACHE: GovernedProjectionCache[str, tuple[DemoCase, ...]] = GovernedProjectionCache()
 
 
-def supported_horizon_year(authority: GovernedFactSource | None = None) -> int:
-    """The newest filing year ``authority`` (or the pinned authority) supports."""
-    if authority is None:
-        with bundled_indexed_authority().operation() as operation:
-            return supported_horizon_year(operation)
-    selected: GovernedFactSource = authority
+def supported_horizon_year(*, authority: GovernedFactSource) -> int:
+    """The newest filing year ``authority`` supports."""
     return _HORIZON_YEAR_CACHE.get_or_compute(
-        selected,
+        authority,
         "horizon_year",
-        lambda: selected.supported_filing_years().horizon,
+        lambda: authority.supported_filing_years().horizon,
     )
 
 
@@ -147,7 +143,7 @@ def create_demo_case(
         revision=revision,
         result_casilla=result_casilla,
         expected_result=expected_result,
-        filing_year=supported_horizon_year(authority) if filing_year is None else filing_year,
+        filing_year=supported_horizon_year(authority=authority) if filing_year is None else filing_year,
         authority_grade=authority_grade,
         period=period,
     )
