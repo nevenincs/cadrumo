@@ -250,7 +250,7 @@ def _catalogue(entries: Mapping[str, str]) -> CcaaCatalogue:
 def resolve_ccaa_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> CcaaCatalogue:
     """Resolve the selected dated CCAA tax-residence fact."""
     return _catalogue(_ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority))

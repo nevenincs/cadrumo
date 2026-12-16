@@ -245,7 +245,7 @@ def taxpayer_work_create_applicability_refusal(
     return ModeloWorkCreateApplicabilityRefusal(modelo=modelo.strip(), reason=applicability.reason)
 
 
-def guard_active_profile_foral_ccaa(record: UserProfileRecord | None) -> None:
+def guard_active_profile_foral_ccaa(record: UserProfileRecord | None, *, authority: GovernedFactSource) -> None:
     """Raise the canonical foral-regime refusal for the active profile, if present.
 
     The guard reads ``tax_residence.ccaa`` from the active profile record the
@@ -262,7 +262,7 @@ def guard_active_profile_foral_ccaa(record: UserProfileRecord | None) -> None:
 
     raw_ccaa = fact_value(record, "tax_residence.ccaa")
     if raw_ccaa is not None and raw_ccaa:
-        parse_tax_region(raw_ccaa)
+        parse_tax_region(raw_ccaa, authority=authority)
 
 
 __all__ = [

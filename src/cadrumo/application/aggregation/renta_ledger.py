@@ -269,7 +269,7 @@ def resolve_residence_ccaa(
     if raw is None:
         return None
     try:
-        return parse_tax_region(raw)
+        return parse_tax_region(raw, authority=operation)
     except (ForalRegimeError, TaxResidenceProfileError):
         return None
 

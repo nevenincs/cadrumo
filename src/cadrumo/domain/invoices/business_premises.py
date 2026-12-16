@@ -54,26 +54,25 @@ SITUACIONES_CON_REFERENCIA_CATASTRAL = frozenset(
 _SITUACION_BY_VALUE: dict[str, SituacionInmueble] = {member.value: member for member in SituacionInmueble}
 
 
-def require_situacion_inmueble(
-    value: object,
-    *,
-    authority: GovernedFactSource | None = None,
-) -> SituacionInmueble:
-    """Normalize one declared situation, resolving form codes only with explicit authority."""
+def _situacion_inmueble_structural(value: object) -> SituacionInmueble | str:
+    """Return a declared member, or the cleaned text that only a form-code lookup can still resolve."""
     if isinstance(value, SituacionInmueble):
         return value
     if isinstance(value, str):
         cleaned = value.strip()
-        member = _SITUACION_BY_VALUE.get(cleaned)
-        if member is not None:
-            return member
-        if authority is not None:
-            try:
-                return SituacionInmueble.from_code(cleaned, authority=authority)
-            except ValueError as exc:
-                raise InvoiceValidationError("situacion_inmueble must be a declared Modelo 347 situation") from exc
-        raise InvoiceValidationError("situacion_inmueble must be a declared Modelo 347 situation")
+        return _SITUACION_BY_VALUE.get(cleaned, cleaned)
     raise InvoiceValidationError("situacion_inmueble must be a declared Modelo 347 situation")
+
+
+def require_situacion_inmueble(value: object, *, authority: GovernedFactSource) -> SituacionInmueble:
+    """Normalize one declared situation, resolving a Modelo 347 form code through ``authority``."""
+    structural = _situacion_inmueble_structural(value)
+    if isinstance(structural, SituacionInmueble):
+        return structural
+    try:
+        return SituacionInmueble.from_code(structural, authority=authority)
+    except ValueError as exc:
+        raise InvoiceValidationError("situacion_inmueble must be a declared Modelo 347 situation") from exc
 
 
 def lease_reference_situation_finding(
@@ -127,7 +126,13 @@ class BusinessPremisesLease(BaseModel):
     def _normalize_situation(cls, value: object, info: ValidationInfo) -> object:
         if value is None:
             return None
-        return require_situacion_inmueble(value, authority=authority_from_context(info.context))
+        authority = authority_from_context(info.context)
+        if authority is not None:
+            return require_situacion_inmueble(value, authority=authority)
+        structural = _situacion_inmueble_structural(value)
+        if isinstance(structural, SituacionInmueble):
+            return structural
+        raise InvoiceValidationError("situacion_inmueble must be a declared Modelo 347 situation")
 
     @field_serializer("situacion_inmueble", when_used="json")
     def _serialize_situation(self, value: SituacionInmueble | None, info: SerializationInfo) -> str | None:
