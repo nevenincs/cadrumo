@@ -451,7 +451,9 @@ def register_entry_prorrata_reference(
     from ..calculations.registry.prorrata_vocabulary import definitive_prorrata_kind, provisional_prorrata_kind
 
     effective_date = date(ejercicio, 1, 1)
-    kind = (definitive_prorrata_kind if settled else provisional_prorrata_kind)(effective_date=effective_date)
+    kind = (definitive_prorrata_kind if settled else provisional_prorrata_kind)(
+        effective_date=effective_date, authority=authority
+    )
     try:
         reference_regime = _require_registry_prorrata_regime(regime, effective_date=effective_date, authority=authority)
         return ProrrataReference(
@@ -769,7 +771,7 @@ def compute_prorrata_definitiva_anual(
     from ..calculations.registry.prorrata_vocabulary import definitive_prorrata_kind
 
     try:
-        definitive_kind = definitive_prorrata_kind(effective_date=date(year, 1, 1))
+        definitive_kind = definitive_prorrata_kind(effective_date=date(year, 1, 1), authority=authority)
     except RegistryValidationError as exc:
         raise ProrrataInputError(str(exc)) from exc
     return compute_prorrata_general(

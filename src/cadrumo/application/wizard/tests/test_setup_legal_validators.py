@@ -59,19 +59,24 @@ _MONOPARENTAL_KEY = "wizard.setup.verifier.monoparental_requires_hijos_warning"
 # ---------------------------------------------------------------------------
 
 
-def test_monoparental_required_is_registration_agnostic() -> None:
+def test_monoparental_required_is_registration_agnostic(authority_operation: PinnedAuthorityOperation) -> None:
     """Art. 82.1.2ª keys the monoparental modality on the absence of a marriage
     bond, so every non-married situation — including a de-facto couple whether
     or not it is registered — is monoparental-only; only CASADO opts as a
     couple (Art. 82.1.1ª)."""
-    assert situacion_familiar_monoparental_required(SituacionFamiliar.from_registry("casado")) is False
+    assert (
+        situacion_familiar_monoparental_required(
+            SituacionFamiliar.from_registry("casado"), authority=authority_operation
+        )
+        is False
+    )
     for situacion in (
         SituacionFamiliar.from_registry("soltero"),
         SituacionFamiliar.from_registry("separado_divorciado"),
         SituacionFamiliar.from_registry("pareja_hecho_registrada"),
         SituacionFamiliar.from_registry("pareja_hecho_no_registrada"),
     ):
-        assert situacion_familiar_monoparental_required(situacion) is True, situacion
+        assert situacion_familiar_monoparental_required(situacion, authority=authority_operation) is True, situacion
 
 
 # ---------------------------------------------------------------------------

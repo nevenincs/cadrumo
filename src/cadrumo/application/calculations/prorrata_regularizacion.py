@@ -531,8 +531,9 @@ def _resolve_prorrata_provisional_source(
     context: CalculationSourceContext,
     revision: ModeloRevision,
     current_provenance: CalculationSourceProvenance,
+    authority: GovernedFactSource,
 ) -> _ProrrataProvisionalSource:
-    provisional = register.resolve_provisional(context.filing_year)
+    provisional = register.resolve_provisional(context.filing_year, authority=authority)
     if provisional.resolved:
         register_entry = _entry_for_register_provenance(register, ejercicio=context.filing_year)
         provenance = (
@@ -1020,6 +1021,7 @@ class ProrrataRegularizacionSourceResolver:
             context=context,
             revision=revision,
             current_provenance=current_provenance,
+            authority=self._operation,
         )
         if provisional_source.percentage is None:
             return self._unresolved(

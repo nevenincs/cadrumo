@@ -227,7 +227,7 @@ def resolve_prorrata_kind_definition(
 def definitive_prorrata_kind(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataKind:
     """Return the uniquely annual-only kind declared by fact 0116."""
     catalogue = resolve_prorrata_kind_catalogue(

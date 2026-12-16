@@ -521,7 +521,7 @@ class ProrrataProvisionalResolution(BaseModel):
 def resolve_provisional_percentage(
     candidates: Iterable[ProrrataRegisterEntry],
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataProvisionalResolution:
     """Resolve the in-force provisional percentage among candidate entries by the LIVA art. 105 ladder.
 
@@ -852,7 +852,7 @@ class ProrrataRegister(BaseModel):
         ejercicio: int,
         *,
         sector_id: str | None = None,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> ProrrataProvisionalResolution:
         """Resolve the in-force provisional percentage for a ``(ejercicio, sector_id)`` key.
 

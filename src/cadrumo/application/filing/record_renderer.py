@@ -73,7 +73,9 @@ def render_layout_records(
     designed_values = casilla_values_as_designed(casilla_values, revision=registry_snapshot.revision)
     source_digests = {ref: source.sha256 for ref, source in registry_snapshot.sources.items()}
     clave_scope = (
-        resolve_perceptor_clave_scope(period=draft.period) if governs_perceptor_records(draft.modelo) else None
+        resolve_perceptor_clave_scope(period=draft.period, authority=authority)
+        if governs_perceptor_records(draft.modelo, authority=authority)
+        else None
     )
     for record in sorted(layout.records, key=lambda item: item.order):
         if did_page_suppressed(

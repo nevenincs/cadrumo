@@ -1133,7 +1133,7 @@ def sector_scoped_apportionment(
     entry = register.entry_for(ejercicio, sector_id=sector_id)
     if entry is None or not regime_apportions_deduction(entry.regime, authority=operation):
         return None
-    resolution = register.resolve_provisional(ejercicio, sector_id=sector_id)
+    resolution = register.resolve_provisional(ejercicio, sector_id=sector_id, authority=operation)
     if resolution.percentage is None or resolution.provenance is None:
         return None
     return validate_governed_model(

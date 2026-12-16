@@ -219,7 +219,10 @@ def _whole_entity_findings(
     if unseeded is not None:
         return (unseeded,)
     entry = _apportioning_whole_entity_entry(register, ejercicio, operation=operation)
-    if entry is not None and register.resolve_provisional(ejercicio, sector_id=None).percentage is None:
+    if (
+        entry is not None
+        and register.resolve_provisional(ejercicio, sector_id=None, authority=operation).percentage is None
+    ):
         return (_unsourced_finding(work_unit, target),)
     findings: list[ProrrataSeedVerificationFinding] = []
     if entry is not None:

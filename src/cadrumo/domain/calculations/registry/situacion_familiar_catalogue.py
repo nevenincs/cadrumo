@@ -144,7 +144,7 @@ def situacion_familiar_monoparental_required(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return the registry-declared Art. 82.1.2ª mapping for one token."""
     return (

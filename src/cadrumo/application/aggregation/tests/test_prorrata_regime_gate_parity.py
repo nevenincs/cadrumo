@@ -26,6 +26,7 @@ from cadrumo.core.prorrata_register import ProrrataProvisionalProvenance, Prorra
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.prorrata_register_catalogue import (
     regime_apportions_deduction,
     resolve_prorrata_register_catalogue,
@@ -99,7 +100,9 @@ def test_the_iva_gate_follows_the_shared_predicate_for_every_regime(
             assert apportionment.regime == regime
 
 
-def test_a_percentage_and_its_provenance_are_resolved_together_or_not_at_all() -> None:
+def test_a_percentage_and_its_provenance_are_resolved_together_or_not_at_all(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Co-presence is what makes the IVA site's extra provenance test a no-op.
 
     The resolver skips any candidate missing either field, so the result is
@@ -116,11 +119,11 @@ def test_a_percentage_and_its_provenance_are_resolved_together_or_not_at_all() -
         source_observation_ref="303:2025:4T",
         source_registry_snapshot_refs=(_prior_m303_snapshot_ref(),),
     )
-    resolved = resolve_provisional_percentage((entry,))
+    resolved = resolve_provisional_percentage((entry,), authority=operation)
     assert (resolved.percentage is None) is (resolved.provenance is None)
 
     without_percentage = entry.model_copy(update={"provisional_percentage": None})
-    unresolved = resolve_provisional_percentage((without_percentage,))
+    unresolved = resolve_provisional_percentage((without_percentage,), authority=operation)
     assert unresolved.percentage is None
     assert unresolved.provenance is None
 

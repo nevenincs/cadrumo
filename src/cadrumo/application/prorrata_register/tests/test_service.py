@@ -211,7 +211,7 @@ def test_resolve_provisional_uses_ladder_for_authorised_candidate(
         source_registry_snapshot_refs=(),
     )
 
-    resolution = service.resolve_provisional(2026, candidate_entries=(authorised,))
+    resolution = service.resolve_provisional(2026, candidate_entries=(authorised,), authority=authority_operation)
 
     assert resolution.resolved
     assert resolution.percentage == Decimal("63")
@@ -243,7 +243,7 @@ def test_resolve_provisional_uses_ladder_for_inicio_candidate(
         source_registry_snapshot_refs=(),
     )
 
-    resolution = service.resolve_provisional(2026, candidate_entries=(inicio,))
+    resolution = service.resolve_provisional(2026, candidate_entries=(inicio,), authority=authority_operation)
 
     assert resolution.resolved
     assert resolution.percentage == Decimal("55")
@@ -278,9 +278,7 @@ def test_resolve_provisional_filters_candidates_to_requested_sector(
     )
 
     resolution = service.resolve_provisional(
-        2026,
-        sector_id="comercio",
-        candidate_entries=(other_sector,),
+        2026, sector_id="comercio", candidate_entries=(other_sector,), authority=authority_operation
     )
 
     assert resolution.resolved

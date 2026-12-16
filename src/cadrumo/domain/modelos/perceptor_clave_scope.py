@@ -95,7 +95,7 @@ class PerceptorClaveScope:
         return tokens is None or any(token.admits(clave, subclave) for token in tokens)
 
 
-def governs_perceptor_records(modelo: object, *, authority: GovernedFactSource | None = None) -> bool:
+def governs_perceptor_records(modelo: object, *, authority: GovernedFactSource) -> bool:
     """Return whether ``modelo`` is the form whose perceptor records the scope fact governs."""
     return str(modelo) == form_for_role(
         _PERCEPTOR_RECORDS_ROLE, authority=require_governed_fact_authority(authority, subject="form for role")
@@ -105,7 +105,7 @@ def governs_perceptor_records(modelo: object, *, authority: GovernedFactSource |
 def resolve_perceptor_clave_scope(
     *,
     period: Period,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> PerceptorClaveScope:
     """Resolve the clave scope declared for the filing ``period``.
 
@@ -283,7 +283,7 @@ def check_perceptor_clave_scope(
     would have to say.
     """
     del renta_first_slice_binding_targets
-    if not revision_binding_ids or not governs_perceptor_records(modelo_id):
+    if not revision_binding_ids or not governs_perceptor_records(modelo_id, authority=authority):
         return []
     try:
         # This form is an annual summary, so its filing coordinate is the year's annual period.

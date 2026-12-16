@@ -379,7 +379,7 @@ def _missing_carry_diagnostics(
     )
     diagnostic = build_prorrata_missing_provisional_advisory(
         applicability=applicability,
-        provisional_resolution=register.resolve_provisional(filing_year),
+        provisional_resolution=register.resolve_provisional(filing_year, authority=operation),
         ejercicio=filing_year,
         revision=revision,
     )

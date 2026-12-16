@@ -385,7 +385,7 @@ def resolve_iva_deduction_ratio(
     )
     if source.exempt_ratio is not None or source.register is None:
         return source.exempt_ratio
-    resolution = source.register.resolve_provisional(ejercicio, sector_id=None)
+    resolution = source.register.resolve_provisional(ejercicio, sector_id=None, authority=operation)
     if resolution.percentage is None:
         return None
     return resolution.percentage / source.percentage_divisor

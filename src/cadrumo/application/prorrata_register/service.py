@@ -36,6 +36,7 @@ from ...core.prorrata_register import (
     ProrrataProvisionalProvenance,
 )
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.prorrata_register_catalogue import (
     carried_prior_definitiva_prorrata_provenance,
     operator_stated_prior_definitiva_prorrata_provenance,
@@ -317,6 +318,7 @@ class ProrrataRegisterService:
         *,
         sector_id: str | None = None,
         candidate_entries: Iterable[ProrrataRegisterEntry] = (),
+        authority: GovernedFactSource,
     ) -> ProrrataProvisionalResolution:
         """Resolve the in-force provisional percentage through the single declared ladder.
 
@@ -331,6 +333,7 @@ class ProrrataRegisterService:
             sector_id: Sector identifier, or ``None`` for the whole-entity entry.
             candidate_entries: Additional same-key entries from seed/override
                 resolution that have not necessarily been persisted yet.
+            authority: Governed-fact authority the caller holds.
 
         Returns:
             The domain :class:`ProrrataProvisionalResolution`.
@@ -342,7 +345,7 @@ class ProrrataRegisterService:
         transient = tuple(
             entry for entry in candidate_entries if entry.ejercicio == ejercicio and entry.sector_id == sector_id
         )
-        return resolve_provisional_percentage((*persisted, *transient))
+        return resolve_provisional_percentage((*persisted, *transient), authority=authority)
 
 
 def _load_whole_seed_evaluation(
