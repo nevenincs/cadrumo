@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ...calculations.registry.tests.published_authority import published_profile_schema
 from ..setup_answer_projection import setup_answer_fields
@@ -108,5 +109,9 @@ def test_every_projected_path_is_declared_in_the_profile_schema() -> None:
     """
     schema = published_profile_schema()
     declared = {f"{section.key}.{field.key}" for section in schema.sections for field in section.fields}
-    undeclared = sorted(spec.path for spec in setup_answer_fields().values() if spec.path not in declared)
+    undeclared = sorted(
+        spec.path
+        for spec in setup_answer_fields(authority=pinned_operation_for_tests()).values()
+        if spec.path not in declared
+    )
     assert not undeclared, f"paths absent from the profile schema: {undeclared}"

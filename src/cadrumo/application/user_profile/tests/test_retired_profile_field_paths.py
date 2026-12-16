@@ -61,7 +61,9 @@ def test_removed_fields_and_sections_are_absent_from_the_schema() -> None:
 
 def test_no_setup_answer_is_read_from_a_removed_path() -> None:
     retired_paths = {section_field_key(fact.path) for fact in _RETIRED_FACTS}
-    answer_paths = {section_field_key(spec.path) for spec in setup_answer_fields().values()}
+    answer_paths = {
+        section_field_key(spec.path) for spec in setup_answer_fields(authority=pinned_operation_for_tests()).values()
+    }
 
     assert answer_paths.isdisjoint(retired_paths)
 

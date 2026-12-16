@@ -111,7 +111,7 @@ def taxpayer_profile_from_mapping(
         else require_iva_regime(iva_regime_default, authority=selected)
     )
     canonical, padded = _canonicalize_and_pad(values, tax_id_default=tax_id_default)
-    typed = project_setup_answers(padded)
+    typed = project_setup_answers(padded, authority=selected)
     try:
         profile = _build_taxpayer_profile(
             canonical,
@@ -123,7 +123,7 @@ def taxpayer_profile_from_mapping(
         )
         return validate_governed_model(profile, authority=selected)
     except ValidationError as error:
-        raise unreadable_profile_facts(error) from None
+        raise unreadable_profile_facts(error, authority=selected) from None
 
 
 def _canonicalize_and_pad(

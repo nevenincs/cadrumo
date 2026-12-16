@@ -17,6 +17,7 @@ only — fails loudly.
 from __future__ import annotations
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.wizard.models import WizardFlow
 from cadrumo.application.wizard.tests.registry_setup_flow_support import registry_setup_flow as registry_setup_flow
@@ -72,7 +73,7 @@ def test_every_question_has_a_matching_table_row(*, registry_setup_flow: WizardF
         if question.id in _ANSWER_ONLY_QUESTION_IDS:
             continue
         field = question.id.replace("-", "_")
-        spec = setup_answer_fields().get(field)
+        spec = setup_answer_fields(authority=pinned_operation_for_tests()).get(field)
         if spec is None:
             mismatches.append(f"{field}: no row in setup_answer_fields()")
             continue
@@ -87,12 +88,12 @@ def test_the_table_adds_nothing_beyond_the_documented_rows(*, registry_setup_flo
     """A row with no question must be a deliberate, named addition."""
     questions = tuple(question for section in registry_setup_flow.sections for question in section.questions)
     asked = {question.id.replace("-", "_") for question in questions}
-    assert set(setup_answer_fields()) - asked == _TABLE_ONLY_FIELDS
+    assert set(setup_answer_fields(authority=pinned_operation_for_tests())) - asked == _TABLE_ONLY_FIELDS
 
 
 def test_every_table_field_exists_on_the_answers_model() -> None:
     """A row naming a field the model does not declare would be silently dropped."""
-    assert set(setup_answer_fields()) <= set(SetupAnswers.model_fields)
+    assert set(setup_answer_fields(authority=pinned_operation_for_tests())) <= set(SetupAnswers.model_fields)
 
 
 def test_both_projections_agree_on_a_populated_record(*, registry_setup_flow: WizardFlow) -> None:
@@ -135,7 +136,7 @@ def test_both_projections_agree_on_a_populated_record(*, registry_setup_flow: Wi
         values[date_path] = "2024-03-01"
     values["taxpayer_type.incn_prior_12_months"] = "12.5"
 
-    from_table = project_setup_answers(values)
+    from_table = project_setup_answers(values, authority=pinned_operation_for_tests())
     from_catalogue = project_answers(registry_setup_flow, values)
 
     ignored = {*_TABLE_ONLY_FIELDS}

@@ -9,6 +9,7 @@ unanswered question leaves the profile fact absent rather than false.
 from __future__ import annotations
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.wizard.models import (
     WizardCondition,
@@ -133,11 +134,15 @@ def test_unanswered_stays_unstated_and_is_never_false(registry_setup_flow: Wizar
     # Blank, which no writer stores: never the "false" a default would have said.
     assert serialise_answers(registry_setup_flow, answers)[_PATH] == ""
 
-    projected = project_setup_answers({"identity.tax_id": "12345678Z"})
+    projected = project_setup_answers({"identity.tax_id": "12345678Z"}, authority=pinned_operation_for_tests())
     assert projected.family_convive_con_otro_progenitor == ""
-    stated = project_setup_answers({"identity.tax_id": "12345678Z", _PATH: "false"})
+    stated = project_setup_answers(
+        {"identity.tax_id": "12345678Z", _PATH: "false"}, authority=pinned_operation_for_tests()
+    )
     assert stated.family_convive_con_otro_progenitor is False
-    stated = project_setup_answers({"identity.tax_id": "12345678Z", _PATH: "true"})
+    stated = project_setup_answers(
+        {"identity.tax_id": "12345678Z", _PATH: "true"}, authority=pinned_operation_for_tests()
+    )
     assert stated.family_convive_con_otro_progenitor is True
 
 

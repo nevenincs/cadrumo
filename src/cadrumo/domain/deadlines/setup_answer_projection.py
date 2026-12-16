@@ -17,6 +17,7 @@ from pydantic import ValidationError
 from ...core.i18n.render import tr
 from ...core.identity.documents import IdentityError
 from ...core.type_guards import is_object_mapping
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..user_profile.errors import ProfileFactReadingKind, ProfileFactReadingRefusal, ProfileFactUnreadableError
 from ..user_profile.labels import profile_field_label_key
 from ..user_profile.setup_answers import SetupAnswers
@@ -40,7 +41,7 @@ class SetupFieldSpec:
     """
 
 
-def setup_answer_fields() -> dict[str, SetupFieldSpec]:
+def setup_answer_fields(*, authority: GovernedFactSource) -> dict[str, SetupFieldSpec]:
     """Return every setup-answer field that a persisted profile record can fill.
 
     The declarations are resolved from the registry authority in scope on each
@@ -50,11 +51,11 @@ def setup_answer_fields() -> dict[str, SetupFieldSpec]:
 
     return {
         field: SetupFieldSpec(path, answer_type, default)
-        for field, (path, answer_type, default) in setup_answer_declarations().items()
+        for field, (path, answer_type, default) in setup_answer_declarations(authority=authority).items()
     }
 
 
-def project_setup_answers(values: Mapping[str, str]) -> SetupAnswers:
+def project_setup_answers(values: Mapping[str, str], *, authority: GovernedFactSource) -> SetupAnswers:
     """Build :class:`SetupAnswers` from canonical profile-record values.
 
     A present path wins even when its value is blank; only an absent path uses
@@ -62,7 +63,7 @@ def project_setup_answers(values: Mapping[str, str]) -> SetupAnswers:
     rather than being collapsed to ``False``.
     """
     typed: dict[str, object] = {}
-    for field, spec in setup_answer_fields().items():
+    for field, spec in setup_answer_fields(authority=authority).items():
         raw = values.get(spec.path)
         if raw is None:
             raw = spec.default
@@ -72,7 +73,7 @@ def project_setup_answers(values: Mapping[str, str]) -> SetupAnswers:
     try:
         return SetupAnswers.model_validate(typed)
     except ValidationError as error:
-        raise unreadable_profile_facts(error) from None
+        raise unreadable_profile_facts(error, authority=authority) from None
 
 
 def _reading_kind(entry: Mapping[str, object]) -> ProfileFactReadingKind:
@@ -83,7 +84,9 @@ def _reading_kind(entry: Mapping[str, object]) -> ProfileFactReadingKind:
     return ProfileFactReadingKind.TAX_ID if isinstance(registered, IdentityError) else ProfileFactReadingKind.VALUE
 
 
-def profile_fact_reading_refusals(error: ValidationError) -> tuple[ProfileFactReadingRefusal, ...]:
+def profile_fact_reading_refusals(
+    error: ValidationError, *, authority: GovernedFactSource
+) -> tuple[ProfileFactReadingRefusal, ...]:
     """Name each fact a typed reading refused by its schema path, never by its value.
 
     A refused answer field is joined to the profile path the registry declares
@@ -91,7 +94,7 @@ def profile_fact_reading_refusals(error: ValidationError) -> tuple[ProfileFactRe
     taxpayer profile among them) names the same facts. A refusal that names no
     declared field, such as a cross-field rule, contributes nothing.
     """
-    fields = setup_answer_fields()
+    fields = setup_answer_fields(authority=authority)
     refusals: dict[str, ProfileFactReadingRefusal] = {}
     for entry in error.errors():
         location = entry.get("loc", ())
@@ -106,13 +109,15 @@ def profile_fact_reading_refusals(error: ValidationError) -> tuple[ProfileFactRe
     return tuple(refusals.values())
 
 
-def unreadable_profile_facts(error: ValidationError) -> ProfileFactUnreadableError | ValidationError:
+def unreadable_profile_facts(
+    error: ValidationError, *, authority: GovernedFactSource
+) -> ProfileFactUnreadableError | ValidationError:
     """The typed refusal naming the facts ``error`` refused, or ``error`` itself when it names none.
 
     The original error is not chained: its message quotes the refused value,
     which can be a private tax identifier.
     """
-    refusals = profile_fact_reading_refusals(error)
+    refusals = profile_fact_reading_refusals(error, authority=authority)
     if not refusals:
         return error
     section_key, _, field_key = refusals[0].path.partition(".")
