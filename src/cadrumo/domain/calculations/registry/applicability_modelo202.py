@@ -187,7 +187,7 @@ def modelo_202_method_section(
     *,
     art_40_3: bool,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> str:
     """Return the form section that calculates the pago fraccionado under one LIS art. 40 method.
 
@@ -252,7 +252,7 @@ def modelo_202_modality_from_inputs(
     incn_prior_12_months: Decimal | None,
     effective_date: date,
     regimen_entidades_navieras_tonelaje: bool | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Modelo202ModalityVerdict:
     """Derive the Modelo 202 modality from the raw inputs (entity type, INCN, navieras regime).
 
@@ -358,7 +358,7 @@ def derive_modelo_202_modality(
     profile: TaxpayerProfile,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Modelo202ModalityVerdict:
     """Derive the Modelo 202 pago-fraccionado modality and return a :class:`Modelo202ModalityVerdict`.
 
@@ -461,7 +461,7 @@ def modelo_202_filing_obligation(
     entity_applicability: ModeloApplicability,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ModeloApplicability:
     """Narrow an applicable Modelo 202 entity verdict to whether filing is owed.
 
@@ -526,7 +526,7 @@ def modelo_202_instalment_applicability(
     *,
     basis: Modelo202BaseBasis | None,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ModeloApplicability:
     """Return one instalment's filing verdict with the catalogue's served reason for ``outcome``.
 
@@ -558,7 +558,7 @@ def modelo_202_instalment_grounds(
     *,
     basis: Modelo202BaseBasis | None,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Modelo202InstalmentGrounds:
     """Return the served reason and legal references the catalogue gives ``outcome``.
 

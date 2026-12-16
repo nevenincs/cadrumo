@@ -159,7 +159,7 @@ def _verification_verdict(unit: WorkUnit, operation: PinnedAuthorityOperation) -
         taxpayer_tax_id=ports.profile.tax_id,
         activity_start_date=ports.profile.activity_start_date,
         modelo_202_modality=derive_modelo_202_modality(
-            ports.profile, effective_date=date(unit.filing_year, 12, 31)
+            ports.profile, effective_date=date(unit.filing_year, 12, 31), authority=operation
         ).modality,
         work_unit_repository=repositories.work_unit,
         operation=operation,

@@ -240,7 +240,7 @@ class ModeloDependencyExecutor:
             )
             # The modality is the one verification reads, at the close of the target's year.
             modelo_202_modality = derive_modelo_202_modality(
-                ports.profile, effective_date=date(payload.filing_year, 12, 31)
+                ports.profile, effective_date=date(payload.filing_year, 12, 31), authority=operation
             ).modality
             attestations = operator_value_attestations(declaration)
             verdict = evaluate_cross_period_clean_state(

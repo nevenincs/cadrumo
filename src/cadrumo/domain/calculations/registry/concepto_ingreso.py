@@ -83,7 +83,7 @@ def _catalogue(entities: frozenset[str]) -> ConceptoIngresoCatalogue:
 def resolve_concepto_ingreso_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ConceptoIngresoCatalogue:
     """Resolve the income-concept vocabulary.
 
@@ -109,7 +109,7 @@ def require_concepto_ingreso(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ConceptoIngreso:
     """Project one receipt-concept token from the selected facts authority."""
     return resolve_concepto_ingreso_catalogue(
