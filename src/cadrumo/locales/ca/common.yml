@@ -1750,6 +1750,7 @@ desktop:
     notes:
       label: El que ha anotat l'últim càlcul
     panes:
+      label: Taulers de les declaracions
       status: Estat i missatges
       status_resize: Canvia la mida de l'estat i els missatges
     position: Declaració {row} de {count}

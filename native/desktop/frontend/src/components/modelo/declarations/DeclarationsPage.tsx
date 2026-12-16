@@ -784,7 +784,7 @@ export function DeclarationsPage({
         {reader !== null && (
           <SidePaneToggles
             panes={panes}
-            label={t("desktop.home.panes.label")}
+            label={t("desktop.declarations.panes.label")}
             attention={(list?.notices.length ?? 0) > 0}
             attentionHint={t("desktop.home.panes.attention")}
           />

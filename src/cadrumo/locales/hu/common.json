@@ -992,6 +992,7 @@
 "desktop.declarations.loading": "A bevallásaid beolvasása…",
 "desktop.declarations.maximize": "Bevallások teljes méretben",
 "desktop.declarations.notes.label": "Amit a legutóbbi számítás feljegyzett",
+"desktop.declarations.panes.label": "A bevallások panelei",
 "desktop.declarations.panes.status": "Állapot és üzenetek",
 "desktop.declarations.panes.status_resize": "Az állapot és az üzenetek átméretezése",
 "desktop.declarations.position": "{row}/{count}. bevallás",
@@ -10939,5 +10940,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "f4153509ebe7d5d2621c6c056ffacb1b47c465b18f2c025b22a885ddffd10766"
+"source_sha256": "e1b5af22026ab69875d0ca1f16d82317147d51bdc4c673b99d65f727952da46c"
 }

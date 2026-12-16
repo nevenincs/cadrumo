@@ -1732,6 +1732,7 @@ desktop:
     notes:
       label: Amit a legutóbbi számítás feljegyzett
     panes:
+      label: A bevallások panelei
       status: Állapot és üzenetek
       status_resize: Az állapot és az üzenetek átméretezése
     position: '{row}/{count}. bevallás'

@@ -1693,6 +1693,7 @@ desktop:
     notes:
       label: What the latest calculation noted
     panes:
+      label: Declarations panels
       status: Status and messages
       status_resize: Resize the status and messages
     position: Declaration {row} of {count}

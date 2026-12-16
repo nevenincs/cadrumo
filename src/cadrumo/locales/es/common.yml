@@ -1757,6 +1757,7 @@ desktop:
     notes:
       label: Lo que ha anotado el último cálculo
     panes:
+      label: Paneles de las declaraciones
       status: Estado y mensajes
       status_resize: Cambiar el tamaño del estado y los mensajes
     position: Declaración {row} de {count}

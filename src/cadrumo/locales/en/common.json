@@ -992,6 +992,7 @@
 "desktop.declarations.loading": "Reading your declarations…",
 "desktop.declarations.maximize": "Maximize declarations",
 "desktop.declarations.notes.label": "What the latest calculation noted",
+"desktop.declarations.panes.label": "Declarations panels",
 "desktop.declarations.panes.status": "Status and messages",
 "desktop.declarations.panes.status_resize": "Resize the status and messages",
 "desktop.declarations.position": "Declaration {row} of {count}",
@@ -10939,5 +10940,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "8866585655bfbcaec16679d732787a11acd07ad30b55d53784e9397405304214"
+"source_sha256": "7a43d364ffd968262fa15d77d8ea6bfa63c2e4baec087a2fe4c27de913f74940"
 }

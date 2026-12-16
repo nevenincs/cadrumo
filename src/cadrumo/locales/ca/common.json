@@ -992,6 +992,7 @@
 "desktop.declarations.loading": "S'estan llegint les teves declaracions…",
 "desktop.declarations.maximize": "Maximitza les declaracions",
 "desktop.declarations.notes.label": "El que ha anotat l'últim càlcul",
+"desktop.declarations.panes.label": "Taulers de les declaracions",
 "desktop.declarations.panes.status": "Estat i missatges",
 "desktop.declarations.panes.status_resize": "Canvia la mida de l'estat i els missatges",
 "desktop.declarations.position": "Declaració {row} de {count}",
@@ -10939,5 +10940,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "7e48704fe959eda4b8d9523351070d0123ca9dbf26b30ab27a6824a0b8fce52b"
+"source_sha256": "401efa96005ae6673f1cc2c18b85ba7f2ae0ac86cad0b87b61bd8a31ac84edec"
 }
