@@ -340,6 +340,9 @@ test("a header measures a new title afresh instead of keeping the last title's r
     await destination(target, key);
     await expectWholeTitle(target, "docs", label(key, {}, "es"));
   };
+  // Narrow enough that the longest page title does not fit beside the
+  // header's own controls, and the profile's still does.
+  await target.setViewportSize({ width: 300, height: 844 });
   await seedLayout(target, {
     layout: { agentShown: true, docsShown: true, page: "docs" },
   });
@@ -349,8 +352,9 @@ test("a header measures a new title afresh instead of keeping the last title's r
   // The profile's title leaves room for the header's own controls.
   await visit("desktop.profile.title");
   await expect(expand).toBeVisible();
-  // The calendar's longer one does not: the header gives them up.
-  await visit("desktop.calendar.title");
+  // The documentation's longer one does not: the header gives them up.
+  await target.locator('[data-rail="docs"]').tap();
+  await expectWholeTitle(target, "docs", label("desktop.pane.docs", {}, "es"));
   await expect(expand).toBeHidden();
   // Back on the profile, the header measures that title again and has room.
   await visit("desktop.profile.title");
