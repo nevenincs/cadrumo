@@ -16,7 +16,6 @@ import type { Action } from "../shell/actions";
 import type { Host } from "../shell/host";
 import type { Prefs } from "../shell/layout";
 import type { NavigatorPrompt } from "../shell/navigation/useNavigator";
-import type { SignInController } from "../shell/signIn";
 import type { Translate } from "../shell/strings";
 import type { useDocsNavigation } from "../shell/useDocsNavigation";
 import type { useWindowOverlays } from "../shell/useWindowOverlays";
@@ -26,9 +25,6 @@ import { InstallationContent } from "./installation/InstallationContent";
 import { ContextMenu, type MenuAction, type MenuEntry } from "./ContextMenu";
 import type { LanguageControl } from "./LanguageSelect";
 import { NavigationPrompt } from "./NavigationPrompt";
-import { ReconnectingNotice } from "./ReconnectingNotice";
-import { WindowRecoveryNotice } from "./WindowRecoveryNotice";
-import type { WebviewRecovery } from "../shell/webviewContract";
 import { Settings } from "./Settings";
 import {
   DoorOffSettings,
@@ -55,7 +51,6 @@ export function WindowOverlays({
   host,
   t,
   locale,
-  account,
   signedIn,
   reader,
   overlays,
@@ -76,9 +71,6 @@ export function WindowOverlays({
   focusRail,
   copy,
   toast,
-  recovery,
-  dismissRecovery,
-  askSignIn,
   prompt,
   setupOffered,
 }: {
@@ -86,7 +78,6 @@ export function WindowOverlays({
   host: Host;
   t: Translate;
   locale: string;
-  account: SignInController;
   signedIn: boolean;
   reader: string | null;
   overlays: ReturnType<typeof useWindowOverlays>;
@@ -111,10 +102,6 @@ export function WindowOverlays({
   focusRail: () => void;
   copy: (text: string) => void;
   toast: string | null;
-  /** Why the host reloaded the window, until the person dismisses it. */
-  recovery: WebviewRecovery | null;
-  dismissRecovery: () => void;
-  askSignIn: () => void;
   prompt: NavigatorPrompt | null;
   setupOffered: boolean;
 }) {
@@ -308,11 +295,6 @@ export function WindowOverlays({
         />
       )}
       <Toast>{toast}</Toast>
-      <ReconnectingNotice
-        reconnecting={account.reconnecting}
-        onSignIn={askSignIn}
-      />
-      <WindowRecoveryNotice recovery={recovery} onDismiss={dismissRecovery} />
       {prompt && <NavigationPrompt prompt={prompt} />}
     </>
   );

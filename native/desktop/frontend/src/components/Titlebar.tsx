@@ -20,12 +20,16 @@ export function Titlebar({
   guardClose,
   onPresentation,
   tasks,
+  status,
   fullscreen = false,
 }: {
   host: Host;
   children: ReactNode;
   /** The background tasks, beside the account. */
   tasks?: ReactNode;
+  /** The window's own status, before the background tasks. Its place is
+   * kept while it has nothing to show, so the items after it never move. */
+  status?: ReactNode;
   onFailure: () => void;
   /** Asks first where closing would drop the window's unsaved work. */
   guardClose?: (proceed: () => void) => void;
@@ -113,6 +117,11 @@ export function Titlebar({
         aria-hidden="true"
         onMouseDown={dragging}
       />
+      {status !== undefined && (
+        <div className="titlebar-status" onMouseDown={dragging}>
+          {status}
+        </div>
+      )}
       {tasks && <div className="titlebar-tasks">{tasks}</div>}
       <div className="titlebar-account">{children}</div>
       {chrome === "custom" && (

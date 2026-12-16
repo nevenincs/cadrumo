@@ -756,6 +756,8 @@ export function App({ host }: { host: Host }) {
             setPage={setPage}
             setLayout={setLayout}
             modelList={modelList}
+            recovery={webviewRecovery.recovery}
+            dismissRecovery={webviewRecovery.dismiss}
           />
           <div
             ref={arrangement.workspace}
@@ -847,7 +849,6 @@ export function App({ host }: { host: Host }) {
               host={host}
               t={t}
               locale={locale}
-              account={account}
               signedIn={signedIn}
               reader={reader}
               overlays={overlays}
@@ -868,9 +869,6 @@ export function App({ host }: { host: Host }) {
               focusRail={focusRail}
               copy={copy}
               toast={toast}
-              recovery={webviewRecovery.recovery}
-              dismissRecovery={webviewRecovery.dismiss}
-              askSignIn={signIn.askSignIn}
               prompt={nav.prompt}
               setupOffered={setup.setupOffered}
             />

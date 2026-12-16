@@ -17,17 +17,20 @@ const DEFAULT_LATENCY_MS = 600;
 type Args = {
   /** The harness scenario the host plays. */
   scenario: string;
+  /** Why the host reloaded the window, if it did. */
+  recovery?: "reloaded" | "failed" | null;
 };
 
-function Window({ scenario }: Args) {
+function Window({ scenario, recovery = null }: Args) {
   const host = useMemo(
     () =>
       scenarioHost(findScenario(scenario), {
         docs: null,
         language: LANGUAGE,
         latencyMs: DEFAULT_LATENCY_MS,
+        webviewRecovery: recovery,
       }),
-    [scenario],
+    [scenario, recovery],
   );
   return <App host={host} />;
 }
@@ -106,4 +109,46 @@ export const Messages: Story = {
 export const SignedOut: Story = {
   name: "Signed out",
   args: { scenario: "signed-out" },
+};
+
+/** Opens the title bar's status chip. */
+const openStatus: NonNullable<Story["play"]> = async ({ canvasElement }) => {
+  const titlebar = await within(canvasElement).findByRole("banner", {
+    name: t("desktop.titlebar.label"),
+  });
+  const chip = await waitFor(() => {
+    const found = titlebar.querySelector<HTMLElement>(".window-status-chip");
+    if (!found) throw new Error("no status chip yet");
+    return found;
+  });
+  await userEvent.click(chip);
+};
+
+/** The session is suspended and waits for the saved sign-in: the title
+ * bar's status chip says so, its panel open, and nothing is drawn over the
+ * page. */
+export const Reconnecting: Story = {
+  args: { scenario: "reconnecting" },
+  play: openStatus,
+};
+
+/** The saved sign-in could not bring the session back: the password form
+ * opens, and the chip's panel keeps the way back to it once put aside. */
+export const ReconnectingPasswordNeeded: Story = {
+  name: "Reconnecting, password needed",
+  args: { scenario: "reconnecting-password" },
+};
+
+/** The host reloaded the window and it came back: the chip's panel says so
+ * until it is dismissed. */
+export const WindowRecovered: Story = {
+  name: "Window recovered",
+  args: { recovery: "reloaded" },
+  play: openStatus,
+};
+
+/** The window stopped again soon after a reload: Cadrumo needs a restart. */
+export const WindowFailed: Story = {
+  name: "Window failed",
+  args: { recovery: "failed" },
 };

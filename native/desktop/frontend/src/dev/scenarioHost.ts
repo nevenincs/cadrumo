@@ -125,6 +125,9 @@ const OTHER_PROFILES = ["Ana Soler Vidal", "Taller Ribera, S.L."];
 const ODD_PROFILE = "Rebajas 50%";
 
 export type ScenarioHostOptions = {
+  /** Why the host reloaded the window, where the page's address does not
+   * say (`?webview_recovery=`). */
+  webviewRecovery?: "reloaded" | "failed" | null;
   /** The documentation fixture the environment reports, or null for none. */
   docs: { origin: string; languages: DocsLanguage[] } | null;
   /** The output language the environment reports. */
@@ -1212,7 +1215,9 @@ export function scenarioHost(
         "webview_recovery",
       );
       return Promise.resolve(
-        recovery === "reloaded" || recovery === "failed" ? recovery : null,
+        recovery === "reloaded" || recovery === "failed"
+          ? recovery
+          : (options.webviewRecovery ?? null),
       );
     },
 
