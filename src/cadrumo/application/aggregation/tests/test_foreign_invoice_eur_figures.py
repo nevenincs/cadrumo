@@ -27,7 +27,7 @@ from ....domain.calculations.registry.governed_fact_scope import governed_facts_
 from ....domain.categories.registry import resolve_category_profiles
 from ....domain.categories.spending_category import SpendingCategory
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ....domain.renta.ledger_expenses import RentaDeductibilityContext, RentaDeductibleExpenseObservation
@@ -142,6 +142,7 @@ def _invoice(
     return Invoice.model_validate(
         {
             "kind": kind,
+            "invoice_class": invoice_class_ordinaria(authority=_pinned_operation()),
             "invoice_number": "F-001",
             "issued_at": issued_at,
             "counterparty_name": "Cliente SL",
