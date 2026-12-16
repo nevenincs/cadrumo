@@ -929,7 +929,7 @@ def test_a_recargo_on_an_exempt_supply_refuses() -> None:
     """
     from pydantic import ValidationError
 
-    with pytest.raises(ValidationError, match="recargo_amount must be zero"):
+    with pytest.raises(ValidationError, match="recargo_amount must not exceed iva_total"):
         _build_catalogue_invoice(
             bucket_id=_BUCKET_ID,
             kind=InvoiceKind.ISSUED,

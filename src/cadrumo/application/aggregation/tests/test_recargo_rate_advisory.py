@@ -156,7 +156,7 @@ def test_the_exempt_silence_is_guaranteed_upstream_rather_than_here() -> None:
     right amount when the failure mode is a false accusation against a
     supplier's invoice.
     """
-    with pytest.raises(ValidationError, match="recargo_amount must be zero"):
+    with pytest.raises(ValidationError, match="recargo_amount must not exceed iva_total"):
         _recargo_invoice(recargo="999.00", slot=_EXEMPT_SLOT)
 
 
