@@ -843,7 +843,7 @@ def _require_modelo_export_clean_state(
         modelo_202_modality=derive_modelo_202_modality(
             workflow_profile, effective_date=date(work_unit.filing_year, 12, 31), authority=operation
         ).modality,
-        taxpayer_files_economic_activity=derive_taxpayer_files_economic_activity(workflow_profile),
+        taxpayer_files_economic_activity=derive_taxpayer_files_economic_activity(workflow_profile, authority=operation),
         workflow_profile=workflow_profile,
         target_revision=revision,
         work_unit_repository=export_ports.work_unit,

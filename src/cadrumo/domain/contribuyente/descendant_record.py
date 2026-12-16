@@ -636,7 +636,7 @@ class DescendantRecordBase(DescendantRecordFields):
     def _resolved_relacion(
         self,
         *,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
         effective_date: date | None = None,
     ) -> DescendantRelacion:
         if self.relacion is not None:
@@ -648,7 +648,7 @@ class DescendantRecordBase(DescendantRecordFields):
     def art_58_2_entry_date(
         self,
         *,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
         effective_date: date | None = None,
     ) -> date | None:
         """The FIRST entitling entry event for the Art. 58.2 window, or ``None``.

@@ -57,10 +57,14 @@ _NATURAL_PERSON = {"taxpayer_type.entity_type": "natural_person", **_IVA_DECLARE
         ("irpf.activity_kind", "sectorial"),
     ],
 )
-def test_an_activity_axis_without_categories_declares_economic_activity_income(path: str, value: str) -> None:
+def test_an_activity_axis_without_categories_declares_economic_activity_income(
+    path: str, value: str, _authority_scope: PinnedAuthorityOperation
+) -> None:
     profile = taxpayer_profile_from_mapping({**_NATURAL_PERSON, path: value}, tax_id_default="12345678Z")
 
-    assert profile.irpf_income_categories == frozenset({irpf_income_category_actividad_economica_token()})
+    assert profile.irpf_income_categories == frozenset(
+        {irpf_income_category_actividad_economica_token(authority=_authority_scope)}
+    )
     assert taxpayer_model_is_declared(profile)
 
 

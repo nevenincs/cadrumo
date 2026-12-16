@@ -58,7 +58,7 @@ def _overview(income_category: str):
 
 def _economic_activity() -> str:
     with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
-        return irpf_income_category_actividad_economica_token().value
+        return irpf_income_category_actividad_economica_token(authority=operation).value
 
 
 def test_an_active_profile_without_an_activity_row_reports_the_description_missing() -> None:

@@ -638,6 +638,7 @@ def build_setup_flow(operation: PinnedAuthorityOperation) -> WizardFlow:
         wizard_imputation_criterion_choices,
         _imputation_criterion_answered,
         _imputation_cash_criterion,
+        authority=operation,
     )
 
     _preferencias_section = build_preferences_section()

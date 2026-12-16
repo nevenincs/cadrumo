@@ -693,16 +693,20 @@ class TestArt811PopulationGate:
         assert carer.is_eligible_ordinary(EXERCISE, thresholds=_THRESHOLDS, context=_FACT_CONTEXT) is True
         assert carer.maternidad_contributing_meses(EXERCISE, thresholds=_THRESHOLDS, context=_FACT_CONTEXT) == 0
 
-    def test_the_gate_is_not_implied_by_the_minimo_test(self) -> None:
+    def test_the_gate_is_not_implied_by_the_minimo_test(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         """Both conditions are load-bearing, which is why they are separate calls.
 
         The temporal carer above passes the Art. 58.1 test and fails this one.
         Were the two ever merged, that carer would collect again.
         """
         assert DescendantRelacion.from_registry("acogimiento_temporal") not in _ART_81_1_MATERNITY_RELATIONS
-        assert DescendantRelacion.from_registry("acogimiento_temporal") not in descendant_relacion_entitling_tokens()
+        assert DescendantRelacion.from_registry("acogimiento_temporal") not in descendant_relacion_entitling_tokens(
+            authority=governed_fact_scope
+        )
         assert DescendantRelacion.from_registry("tutela") in _ART_81_1_MATERNITY_RELATIONS
-        assert DescendantRelacion.from_registry("tutela") not in descendant_relacion_entitling_tokens()
+        assert DescendantRelacion.from_registry("tutela") not in descendant_relacion_entitling_tokens(
+            authority=governed_fact_scope
+        )
 
     def test_every_admitted_relacion_still_contributes(self) -> None:
         """The gate must exclude one member, not narrow the population generally.

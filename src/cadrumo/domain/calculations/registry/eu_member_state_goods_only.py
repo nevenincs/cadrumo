@@ -55,7 +55,7 @@ def _scoped(authority: GovernedFactSource, effective_date: date) -> GoodsOnlyIde
 def resolve_goods_only_identification(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> GoodsOnlyIdentification:
     """Resolve, on the supply's date, which identifications reach the intra-community rules for goods only."""
     selected = require_governed_fact_authority(authority, subject=_SUBJECT)

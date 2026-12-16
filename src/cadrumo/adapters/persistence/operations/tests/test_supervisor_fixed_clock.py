@@ -153,7 +153,9 @@ def _scan_profile(*, authority: PinnedAuthorityOperation) -> TaxpayerProfile:
         {
             "tax_id": "X0001500M",
             "entity_type": require_entity_type("natural_person", authority=authority),
-            "irpf_income_categories": frozenset({require_irpf_income_category("actividad_economica")}),
+            "irpf_income_categories": frozenset(
+                {require_irpf_income_category("actividad_economica", authority=authority)}
+            ),
             "iva_regime": IVARegime("GENERAL"),
             "has_employees": True,
             "pays_rent_with_retencion": True,

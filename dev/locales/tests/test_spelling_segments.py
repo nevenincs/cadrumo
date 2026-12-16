@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 
 from ..signal_command_paths import filter_detail_row_examples
@@ -116,10 +117,14 @@ def test_descendant_boolean_choices_match_only_actual_field_and_complete_values(
 
 
 @pytest.mark.usefixtures("authority_operation")
-def test_descendant_relationship_choices_match_authority_and_require_the_complete_list() -> None:
+def test_descendant_relationship_choices_match_authority_and_require_the_complete_list(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     from cadrumo.domain.calculations.registry.descendant_relacion_catalogue import resolve_descendant_relacion_catalogue
 
-    actual = tuple(str(value) for value in resolve_descendant_relacion_catalogue().relations)
+    actual = tuple(
+        str(value) for value in resolve_descendant_relacion_catalogue(authority=authority_operation).relations
+    )
     assert actual == DESCENDANT_RELATION_CHOICES
     complete = "RELACION=" + "|".join(actual)
     assert DESCENDANT_RELATION_CHOICES_RE.fullmatch(complete)

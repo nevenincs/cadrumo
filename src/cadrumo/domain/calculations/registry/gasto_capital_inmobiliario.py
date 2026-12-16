@@ -143,7 +143,7 @@ def require_gasto_capital_inmobiliario(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> GastoCapitalInmobiliario:
     """Project one rental-expense concept token from the selected facts authority."""
     return resolve_gasto_capital_inmobiliario_catalogue(

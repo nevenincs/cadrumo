@@ -70,14 +70,14 @@ def test_the_guarderia_spend_conflict_keeps_its_dedicated_copy() -> None:
 def test_relationship_advisory_matches_the_actual_ambiguous_axis(
     locale: str, descendant_word: str, blood_word: str, custody_word: str
 ) -> None:
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation:
         ambiguous = DescendantInfo(birth_date=date(filing_year_envelope().horizon, 1, 1), meses_madre_trabajo=(1,))
         judicial = DescendantInfo(
             birth_date=date(filing_year_envelope().horizon, 1, 1),
             meses_madre_trabajo=(1,),
             relacion=DescendantRelacion.from_registry("guarda_y_custodia_judicial"),
         )
-        assert ambiguous_relacion_indices([ambiguous, judicial], index_offset=4) == (4,)
+        assert ambiguous_relacion_indices([ambiguous, judicial], index_offset=4, authority=operation) == (4,)
 
     message = tr("cli.config.profile.descendiente.ambiguous_relacion_advisory", locale=locale, indices="4")
     with output_language_scope(OutputLanguage(locale)):

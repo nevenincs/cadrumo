@@ -255,7 +255,9 @@ class ModeloDependencyExecutor:
                 expected_member_sets=cross_period_expected_member_sets_from_profile(ports.profile),
                 taxpayer_tax_id=ports.profile.tax_id,
                 activity_start_date=ports.profile.activity_start_date,
-                taxpayer_files_economic_activity=derive_taxpayer_files_economic_activity(ports.profile),
+                taxpayer_files_economic_activity=derive_taxpayer_files_economic_activity(
+                    ports.profile, authority=operation
+                ),
                 m111_no_retenciones_periods=ports.m111_no_retenciones_periods,
                 operator_value_attestations=attestations,
                 work_catalogue=work_catalogue,

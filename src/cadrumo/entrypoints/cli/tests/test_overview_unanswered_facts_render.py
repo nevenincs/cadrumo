@@ -61,7 +61,9 @@ def _activity_facts(*, declares_income: bool) -> dict[str, str]:
         # regime; a blank value withdraws each. Both must go for an undeclared model,
         # because an estimation regime proves economic-activity income on its own.
         if declares_income:
-            facts["taxpayer_type.irpf_income_categories"] = irpf_income_category_actividad_economica_token().value
+            facts["taxpayer_type.irpf_income_categories"] = irpf_income_category_actividad_economica_token(
+                authority=operation
+            ).value
         else:
             facts["taxpayer_type.irpf_income_categories"] = ""
             facts["irpf.estimation_regime"] = ""

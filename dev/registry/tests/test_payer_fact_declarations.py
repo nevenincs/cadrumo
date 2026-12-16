@@ -103,7 +103,9 @@ def _natural_person(*, authority: GovernedFactSource, **facts: object) -> Taxpay
         {
             "tax_id": "X0001500M",
             "entity_type": require_entity_type("natural_person", authority=compiled_bundled_authority()),
-            "irpf_income_categories": frozenset({require_irpf_income_category("actividad_economica")}),
+            "irpf_income_categories": frozenset(
+                {require_irpf_income_category("actividad_economica", authority=authority)}
+            ),
             "iva_regime": require_iva_regime("GENERAL", authority=authority),
             **facts,
         },

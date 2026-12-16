@@ -694,7 +694,7 @@ def _derived_modelo_applicability(
     return applicability
 
 
-def derive_taxpayer_files_economic_activity(profile: TaxpayerProfile) -> bool | None:
+def derive_taxpayer_files_economic_activity(profile: TaxpayerProfile, *, authority: GovernedFactSource) -> bool | None:
     """Whether the taxpayer files actividad-económica pagos fraccionados (130/131).
 
     Reads the :class:`TaxpayerProfile` income-category declarations. ``True``
@@ -706,7 +706,7 @@ def derive_taxpayer_files_economic_activity(profile: TaxpayerProfile) -> bool | 
     """
     if not profile.irpf_income_categories:
         return None
-    return irpf_income_category_actividad_economica_token() in profile.irpf_income_categories
+    return irpf_income_category_actividad_economica_token(authority=authority) in profile.irpf_income_categories
 
 
 __all__ = [

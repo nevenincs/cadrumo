@@ -110,7 +110,7 @@ _COVERAGE_FACT = StringMappingFact(
 def resolve_irpf_income_category_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IrpfIncomeCategoryCatalogue:
     """Resolve all six income categories from fact 0128."""
     entries = _ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority)
@@ -156,7 +156,7 @@ def resolve_irpf_income_category_catalogue(
 def irpf_income_categories_without_calculator(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> frozenset[IrpfIncomeCategory]:
     """Return the vocabulary's income categories the annual return has no calculator for.
 
@@ -182,7 +182,7 @@ def irpf_income_categories_without_calculator(
 def irpf_income_family_casilla_sections(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> dict[IrpfIncomeCategory, frozenset[str]]:
     """Return, for each income family the annual return does not calculate, the casilla sections holding its figures.
 
@@ -204,7 +204,7 @@ def require_irpf_income_category(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IrpfIncomeCategory:
     """Return one registry-declared IRPF income category."""
     return resolve_irpf_income_category_catalogue(
@@ -216,7 +216,7 @@ def require_irpf_income_category(
 def irpf_income_category_choices(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[IrpfIncomeCategory, ...]:
     """Return the registry-declared IRPF income categories in order."""
     return resolve_irpf_income_category_catalogue(
@@ -228,7 +228,7 @@ def irpf_income_category_choices(
 def irpf_income_category_actividad_economica_token(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IrpfIncomeCategory:
     """Return the category designated for economic-activity income."""
     return resolve_irpf_income_category_catalogue(

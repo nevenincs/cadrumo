@@ -130,7 +130,9 @@ def _persona(
         {
             "tax_id": "X0001500M",
             "entity_type": require_entity_type("natural_person", authority=compiled_bundled_authority()),
-            "irpf_income_categories": frozenset(require_irpf_income_category(token) for token in categories),
+            "irpf_income_categories": frozenset(
+                require_irpf_income_category(token, authority=authority) for token in categories
+            ),
             "iva_regime": require_iva_regime(iva_regime, authority=authority),
             "enrollment": _NOT_A_LARGE_COMPANY,
             **facts,

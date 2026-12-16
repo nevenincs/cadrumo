@@ -179,7 +179,7 @@ def relacion_is_ambiguous_for_maternidad(
     relacion: DescendantRelacion | None,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Whether a declared relación cannot distinguish an Art. 81.1 child from a mínimo-only descendant.
 

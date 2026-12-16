@@ -131,7 +131,7 @@ def ambiguous_relacion_hijo_ids(
         for hijo_id in contributing_hijo_ids
         if hijo_id.isdigit()
         and int(hijo_id) < len(descendientes)
-        and relacion_is_ambiguous_for_maternidad(descendientes[int(hijo_id)].relacion)
+        and relacion_is_ambiguous_for_maternidad(descendientes[int(hijo_id)].relacion, authority=authority)
     )
 
 

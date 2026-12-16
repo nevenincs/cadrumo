@@ -166,7 +166,12 @@ def test_count_two_projects_the_exact_documented_fact_shape(authority_operation:
     # The inscription page is GATED on this instance's relación, so the answer
     # has to precede it -- answering it first is not test convenience, it is the
     # gate being real: without it the engine refuses the target as not visible.
-    state = answer(definition, state, "descendientes#1.relacion", require_descendant_relacion("adoptado").value)
+    state = answer(
+        definition,
+        state,
+        "descendientes#1.relacion",
+        require_descendant_relacion("adoptado", authority=authority_operation).value,
+    )
     state = answer(definition, state, "descendientes#1.inscripcion-registro-civil", "2016-06-01")
     state = answer(definition, state, "descendientes#1.fallecimiento", "2024-06-15")
     state = answer(definition, state, "descendientes#1.convivencia", "true")

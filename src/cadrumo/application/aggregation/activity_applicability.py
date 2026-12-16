@@ -51,7 +51,7 @@ def profile_declares_no_activity_income(context: CalculationSourceContext, *, au
         )
     except (ProfileError, ProfileFactUnreadableError, UserProfileValidationError, ValidationError):
         return False
-    return derive_taxpayer_files_economic_activity(taxpayer) is False
+    return derive_taxpayer_files_economic_activity(taxpayer, authority=authority) is False
 
 
 @dataclass(frozen=True, slots=True)

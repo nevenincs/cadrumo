@@ -42,6 +42,7 @@ from cadrumo_client.commands.output import activate_subcommand_output_language
 from ....core.errors.hierarchy import CadrumoError
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import tr
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.contribuyente.descendant import DescendantInfo
 from ....domain.contribuyente.meses_trabajo import serialise_meses_trabajo
 from ..common import emit_envelope
@@ -114,7 +115,9 @@ def descendiente_refusal_key(error: CadrumoError) -> tuple[str, dict[str, str]]:
     return _INVALID_ROW_LOCALE_KEY, context
 
 
-def ambiguous_relacion_indices(new_rows: list[DescendantInfo], *, index_offset: int) -> tuple[int, ...]:
+def ambiguous_relacion_indices(
+    new_rows: list[DescendantInfo], *, index_offset: int, authority: GovernedFactSource
+) -> tuple[int, ...]:
     """Indices, in the combined set, of newly-added rows this Step's advisory targets.
 
     Fires only for a row BOTH declaring real working months AND left at the
@@ -139,7 +142,7 @@ def ambiguous_relacion_indices(new_rows: list[DescendantInfo], *, index_offset: 
     return tuple(
         index_offset + position
         for position, row in enumerate(new_rows)
-        if row.meses_madre_trabajo and relacion_is_ambiguous_for_maternidad(row.relacion)
+        if row.meses_madre_trabajo and relacion_is_ambiguous_for_maternidad(row.relacion, authority=authority)
     )
 
 
@@ -421,7 +424,7 @@ def descendiente_add(
         added=len(new_rows),
         total=len(committed),
     )
-    ambiguous_indices = ambiguous_relacion_indices(new_rows, index_offset=len(existing))
+    ambiguous_indices = ambiguous_relacion_indices(new_rows, index_offset=len(existing), authority=authority)
     emit_envelope(
         ctx,
         command="config.profile.descendiente.add",

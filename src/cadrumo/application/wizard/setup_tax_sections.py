@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ...core.i18n.translatable import Translatable as tr
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.irpf_income_categories import irpf_income_category_actividad_economica_token
 from ...domain.deadlines.profiles import (
     FILING_CADENCE_LARGE_COMPANY_PATH,
@@ -154,6 +155,8 @@ def build_enrollment_section() -> WizardSection:
 def _obligations_withholding_questions(
     iva_block_claimed: WizardVisibility,
     wizard_irpf_estimation_regime_choices: tuple[WizardChoice, ...],
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[WizardQuestion, ...]:
     """Build the withholding and estimation-regime questions of the obligations section."""
     payer_questions = (
@@ -230,7 +233,7 @@ def _obligations_withholding_questions(
                 any_of=(
                     WizardCondition(
                         question_id="irpf-income-categories",
-                        contains=irpf_income_category_actividad_economica_token().value,
+                        contains=irpf_income_category_actividad_economica_token(authority=authority).value,
                     ),
                 ),
             ),
@@ -301,13 +304,17 @@ def build_obligations_section(
     wizard_imputation_criterion_choices: tuple[WizardChoice, ...],
     _imputation_criterion_answered: WizardVisibility,
     _imputation_cash_criterion: WizardCondition,
+    *,
+    authority: GovernedFactSource,
 ) -> WizardSection:
     """Build the obligations section under the caller's prepared choices."""
     return WizardSection(
         id="obligations",
         title=tr("wizard.setup.obligations.title"),
         questions=(
-            *_obligations_withholding_questions(_iva_block_claimed, wizard_irpf_estimation_regime_choices),
+            *_obligations_withholding_questions(
+                _iva_block_claimed, wizard_irpf_estimation_regime_choices, authority=authority
+            ),
             # No default on the three election questions: an unanswered criterion
             # stays absent, and absent means undeclared, never devengo.
             WizardQuestion(
