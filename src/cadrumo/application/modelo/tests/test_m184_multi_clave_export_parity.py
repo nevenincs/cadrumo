@@ -16,14 +16,15 @@ from decimal import Decimal
 from typing import TypedDict, Unpack
 
 import pytest
-from pydantic import ValidationError
 
 from ....core.casilla_id import CasillaId
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.detail_record_bindings import (
     AtributionMemberObservation,
     resolve_atribucion_binding_row_values,
 )
 from ....domain.calculations.registry.export import derive_export_layouts_from_bindings
+from ....domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ....domain.calculations.registry.ids import BindingId
 from ....domain.calculations.registry.schema_exports import ExportRecordDefinition
 from ....domain.calculations.registry.tests.authored_editions import newest_authored_edition, open_ended_revision
@@ -321,9 +322,11 @@ def test_clave_a_reduccion_populates_for_the_income_the_law_reduces() -> None:
     ("clave", "subclave"),
     [("A", None), ("A", "01"), ("E", None)],
 )
-def test_a_reduccion_on_a_row_the_diseno_gives_none_is_refused(clave: str, subclave: str | None) -> None:
-    with pytest.raises(ValidationError, match="carries no reducción"):
-        _member_row(clave=clave, subclave=subclave)
+def test_a_reduccion_on_a_row_the_diseno_gives_none_is_refused(
+    clave: str, subclave: str | None, operation: PinnedAuthorityOperation
+) -> None:
+    with pytest.raises(ValueError, match="carries no reducción"):
+        validate_governed_model(_member_row(clave=clave, subclave=subclave), authority=operation)
 
 
 def test_clave_c_and_clave_d_reduccion_still_populate() -> None:

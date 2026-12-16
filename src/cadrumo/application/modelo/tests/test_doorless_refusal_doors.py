@@ -14,7 +14,6 @@ from typing import cast
 from uuid import UUID
 
 import pytest
-from pydantic import ValidationError
 
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.operations import profile_operation_subject
@@ -44,6 +43,7 @@ from ...operations.models import OperationIdentity, OperationRequest
 from ...operations.owner import OperationExecutorContext
 from ...operator_actions.models import PreconditionVerdict
 from ...tests.operation_host_fakes import IrreversibleSectionGrant, RecordingEvents
+from ..calculate_input_validation import ModeloCalculateDetailRowsError
 from ..invoice_withholding_capture_public import PublicAnnualRecipientDetail
 from ..lifecycle_view_refusal_doors import work_address_absent_verdict
 from ..reconciliation_evidence_kind import ModeloReconciliationEvidenceKind
@@ -88,9 +88,12 @@ def _assert_outcome(error: BaseException, outcome: NoRecoveryOutcome) -> Precond
     return verdict
 
 
-def test_an_order_number_above_the_form_ceiling_is_the_operators_decision() -> None:
-    with pytest.raises(ValidationError) as refused:
-        PublicAnnualRecipientDetail.model_validate({"numero_orden": 10**9})
+def test_an_order_number_above_the_form_ceiling_is_the_operators_decision(
+    _pinned_authority: PinnedAuthorityOperation,
+) -> None:
+    detail = PublicAnnualRecipientDetail.model_construct(numero_orden=10**9)
+    with pytest.raises(ModeloCalculateDetailRowsError) as refused:
+        detail.validate_governed_facts(_pinned_authority)
 
     verdict = _assert_outcome(refused.value, NoRecoveryOutcome.OPERATOR_DECISION)
     assert verdict.evidence[0].values["reason"] == "withholding_order_number_above_form_ceiling"
