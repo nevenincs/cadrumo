@@ -1262,12 +1262,12 @@ desktop:
         unavailable: AEAT isn't available right now
       reload: Reload progress
       resume: Sign in again
-      running: Updating…
+      running: Downloading…
       stop: Stop
       stop_hint: Stops after this step
       stopped: Stopped
       stopping: Stopping…
-      title: Updating from AEAT
+      title: Downloading from AEAT
       try_again: Try again
       try_again_for: 'Try again: {name}'
       unavailable: Couldn't load progress
@@ -1312,9 +1312,9 @@ desktop:
           failed: Not downloaded.
           label: '{action}: {name}'
           nothing_found: Nothing found at AEAT.
-          recapture: Read again from AEAT
+          recapture: Download again
           receipt: Download receipt
-          running: Reading from AEAT…
+          running: Downloading…
           sources: Download earlier declarations
           unknown: Can't tell if it was downloaded. Check first.
         aeat:
@@ -5323,7 +5323,7 @@ desktop:
     select_all: Select all
   messages:
     failed: Notifications couldn't be loaded. Try again later.
-    never: Not synced with AEAT yet
+    never: Not downloaded from AEAT yet
     none_unread: None unread at the last download
     unread: '{count} unread'
   modelo:

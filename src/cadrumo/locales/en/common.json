@@ -645,12 +645,12 @@
 "desktop.aeat_sync.progress.reason.unavailable": "AEAT isn't available right now",
 "desktop.aeat_sync.progress.reload": "Reload progress",
 "desktop.aeat_sync.progress.resume": "Sign in again",
-"desktop.aeat_sync.progress.running": "Updating…",
+"desktop.aeat_sync.progress.running": "Downloading…",
 "desktop.aeat_sync.progress.stop": "Stop",
 "desktop.aeat_sync.progress.stop_hint": "Stops after this step",
 "desktop.aeat_sync.progress.stopped": "Stopped",
 "desktop.aeat_sync.progress.stopping": "Stopping…",
-"desktop.aeat_sync.progress.title": "Updating from AEAT",
+"desktop.aeat_sync.progress.title": "Downloading from AEAT",
 "desktop.aeat_sync.progress.try_again": "Try again",
 "desktop.aeat_sync.progress.try_again_for": "Try again: {name}",
 "desktop.aeat_sync.progress.unavailable": "Couldn't load progress",
@@ -684,9 +684,9 @@
 "desktop.aeat_sync.results.filed.action.failed": "Not downloaded.",
 "desktop.aeat_sync.results.filed.action.label": "{action}: {name}",
 "desktop.aeat_sync.results.filed.action.nothing_found": "Nothing found at AEAT.",
-"desktop.aeat_sync.results.filed.action.recapture": "Read again from AEAT",
+"desktop.aeat_sync.results.filed.action.recapture": "Download again",
 "desktop.aeat_sync.results.filed.action.receipt": "Download receipt",
-"desktop.aeat_sync.results.filed.action.running": "Reading from AEAT…",
+"desktop.aeat_sync.results.filed.action.running": "Downloading…",
 "desktop.aeat_sync.results.filed.action.sources": "Download earlier declarations",
 "desktop.aeat_sync.results.filed.action.unknown": "Can't tell if it was downloaded. Check first.",
 "desktop.aeat_sync.results.filed.aeat.none": "Not found",
@@ -4120,7 +4120,7 @@
 "desktop.menu.paste": "Paste",
 "desktop.menu.select_all": "Select all",
 "desktop.messages.failed": "Notifications couldn't be loaded. Try again later.",
-"desktop.messages.never": "Not synced with AEAT yet",
+"desktop.messages.never": "Not downloaded from AEAT yet",
 "desktop.messages.none_unread": "None unread at the last download",
 "desktop.messages.unread": "{count} unread",
 "desktop.modelo.band.label": "Notes on the form",
@@ -10932,5 +10932,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "dd66eb5e4512a0b6c4eafcf2247fba0ed74707c6407ffab549c609bd999b7c96"
+"source_sha256": "9c3b69f553ab580eacf3b43d02e3e6073b99674c8bf00c738d9f7b7be758762e"
 }

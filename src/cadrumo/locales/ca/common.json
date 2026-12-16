@@ -645,12 +645,12 @@
 "desktop.aeat_sync.progress.reason.unavailable": "L'AEAT no està disponible ara mateix",
 "desktop.aeat_sync.progress.reload": "Torna a carregar el progrés",
 "desktop.aeat_sync.progress.resume": "Inicia la sessió de nou",
-"desktop.aeat_sync.progress.running": "Actualitzant…",
+"desktop.aeat_sync.progress.running": "Baixant…",
 "desktop.aeat_sync.progress.stop": "Atura",
 "desktop.aeat_sync.progress.stop_hint": "S'atura després d'aquest pas",
 "desktop.aeat_sync.progress.stopped": "Aturat",
 "desktop.aeat_sync.progress.stopping": "Aturant…",
-"desktop.aeat_sync.progress.title": "Actualitzant des de l'AEAT",
+"desktop.aeat_sync.progress.title": "Baixant de l’AEAT",
 "desktop.aeat_sync.progress.try_again": "Torna-ho a provar",
 "desktop.aeat_sync.progress.try_again_for": "Torna-ho a provar: {name}",
 "desktop.aeat_sync.progress.unavailable": "No s'ha pogut carregar el progrés",
@@ -684,9 +684,9 @@
 "desktop.aeat_sync.results.filed.action.failed": "Sense baixar.",
 "desktop.aeat_sync.results.filed.action.label": "{action}: {name}",
 "desktop.aeat_sync.results.filed.action.nothing_found": "No s'ha trobat res a l'AEAT.",
-"desktop.aeat_sync.results.filed.action.recapture": "Torna a llegir de l'AEAT",
+"desktop.aeat_sync.results.filed.action.recapture": "Baixa de nou",
 "desktop.aeat_sync.results.filed.action.receipt": "Baixa el justificant",
-"desktop.aeat_sync.results.filed.action.running": "S'està llegint de l'AEAT…",
+"desktop.aeat_sync.results.filed.action.running": "Baixant…",
 "desktop.aeat_sync.results.filed.action.sources": "Baixa les declaracions anteriors",
 "desktop.aeat_sync.results.filed.action.unknown": "No se sap si s’ha baixat. Comprova-ho abans.",
 "desktop.aeat_sync.results.filed.aeat.none": "No trobada",
@@ -4120,7 +4120,7 @@
 "desktop.menu.paste": "Enganxa",
 "desktop.menu.select_all": "Selecciona-ho tot",
 "desktop.messages.failed": "No s'han pogut carregar les notificacions. Torna-ho a provar més tard.",
-"desktop.messages.never": "Encara sense sincronitzar amb l'AEAT",
+"desktop.messages.never": "Encara no baixat de l’AEAT",
 "desktop.messages.none_unread": "Cap sense llegir a l’última baixada",
 "desktop.messages.unread": "{count} sense llegir",
 "desktop.modelo.band.label": "Notes sobre el formulari",
@@ -10932,5 +10932,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "94200c184e4c173c7c6d58ba4412fce1cdb26e8d0a5aef8144f5f1c1a7d16526"
+"source_sha256": "1733f25ea9a7f942648818718a8566fbbab511547c0914196f6cc94f897893c9"
 }

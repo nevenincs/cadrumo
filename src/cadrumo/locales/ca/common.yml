@@ -1309,12 +1309,12 @@ desktop:
         unavailable: L'AEAT no està disponible ara mateix
       reload: Torna a carregar el progrés
       resume: Inicia la sessió de nou
-      running: Actualitzant…
+      running: Baixant…
       stop: Atura
       stop_hint: S'atura després d'aquest pas
       stopped: Aturat
       stopping: Aturant…
-      title: Actualitzant des de l'AEAT
+      title: Baixant de l’AEAT
       try_again: Torna-ho a provar
       try_again_for: 'Torna-ho a provar: {name}'
       unavailable: No s'ha pogut carregar el progrés
@@ -1360,9 +1360,9 @@ desktop:
           failed: Sense baixar.
           label: '{action}: {name}'
           nothing_found: No s'ha trobat res a l'AEAT.
-          recapture: Torna a llegir de l'AEAT
+          recapture: Baixa de nou
           receipt: Baixa el justificant
-          running: S'està llegint de l'AEAT…
+          running: Baixant…
           sources: Baixa les declaracions anteriors
           unknown: No se sap si s’ha baixat. Comprova-ho abans.
         aeat:
@@ -5423,7 +5423,7 @@ desktop:
     select_all: Selecciona-ho tot
   messages:
     failed: No s'han pogut carregar les notificacions. Torna-ho a provar més tard.
-    never: Encara sense sincronitzar amb l'AEAT
+    never: Encara no baixat de l’AEAT
     none_unread: Cap sense llegir a l’última baixada
     unread: '{count} sense llegir'
   modelo:

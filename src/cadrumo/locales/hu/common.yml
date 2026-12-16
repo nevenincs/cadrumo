@@ -1293,12 +1293,12 @@ desktop:
         unavailable: Az AEAT jelenleg nem érhető el
       reload: Folyamatállapot újratöltése
       resume: Bejelentkezés újra
-      running: Frissítés…
+      running: Letöltés…
       stop: Leállítás
       stop_hint: Ennek a lépésnek a végén áll le
       stopped: Leállítva
       stopping: Leállítás…
-      title: Frissítés az AEAT-ból
+      title: Letöltés az AEAT-ból
       try_again: Próbáld újra
       try_again_for: 'Próbáld újra: {name}'
       unavailable: Nem sikerült betölteni az előrehaladást
@@ -1344,9 +1344,9 @@ desktop:
           failed: Nincs letöltve.
           label: '{action}: {name}'
           nothing_found: Az AEAT-nál nem található semmi.
-          recapture: Újraolvasás az AEAT-tól
+          recapture: Letöltés újra
           receipt: Igazolás letöltése
-          running: Olvasás az AEAT-tól…
+          running: Letöltés…
           sources: Korábbi bevallások letöltése
           unknown: Nem tudni, hogy le lett-e töltve. Előbb ellenőrizd.
         aeat:
@@ -5401,7 +5401,7 @@ desktop:
     select_all: Az összes kijelölése
   messages:
     failed: Az értesítéseket nem sikerült betölteni. Próbáld újra később.
-    never: Még nincs szinkronizálva az AEAT-tal
+    never: Még nincs letöltve az AEAT-ból
     none_unread: Az utolsó letöltéskor nem volt olvasatlan
     unread: '{count} olvasatlan'
   modelo:

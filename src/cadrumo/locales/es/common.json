@@ -645,12 +645,12 @@
 "desktop.aeat_sync.progress.reason.unavailable": "La AEAT no está disponible ahora mismo",
 "desktop.aeat_sync.progress.reload": "Volver a cargar el progreso",
 "desktop.aeat_sync.progress.resume": "Iniciar sesión de nuevo",
-"desktop.aeat_sync.progress.running": "Actualizando…",
+"desktop.aeat_sync.progress.running": "Descargando…",
 "desktop.aeat_sync.progress.stop": "Detener",
 "desktop.aeat_sync.progress.stop_hint": "Se detiene tras este paso",
 "desktop.aeat_sync.progress.stopped": "Detenido",
 "desktop.aeat_sync.progress.stopping": "Deteniendo…",
-"desktop.aeat_sync.progress.title": "Actualizando desde la AEAT",
+"desktop.aeat_sync.progress.title": "Descargando de la AEAT",
 "desktop.aeat_sync.progress.try_again": "Inténtalo de nuevo",
 "desktop.aeat_sync.progress.try_again_for": "Inténtalo de nuevo: {name}",
 "desktop.aeat_sync.progress.unavailable": "No se pudo cargar el progreso",
@@ -684,9 +684,9 @@
 "desktop.aeat_sync.results.filed.action.failed": "Sin descargar.",
 "desktop.aeat_sync.results.filed.action.label": "{action}: {name}",
 "desktop.aeat_sync.results.filed.action.nothing_found": "No se ha encontrado nada en la AEAT.",
-"desktop.aeat_sync.results.filed.action.recapture": "Volver a leer de la AEAT",
+"desktop.aeat_sync.results.filed.action.recapture": "Volver a descargar",
 "desktop.aeat_sync.results.filed.action.receipt": "Descargar justificante",
-"desktop.aeat_sync.results.filed.action.running": "Leyendo de la AEAT…",
+"desktop.aeat_sync.results.filed.action.running": "Descargando…",
 "desktop.aeat_sync.results.filed.action.sources": "Descargar declaraciones anteriores",
 "desktop.aeat_sync.results.filed.action.unknown": "No se sabe si se ha descargado. Compruébalo antes.",
 "desktop.aeat_sync.results.filed.aeat.none": "No encontrada",
@@ -4120,7 +4120,7 @@
 "desktop.menu.paste": "Pegar",
 "desktop.menu.select_all": "Seleccionar todo",
 "desktop.messages.failed": "No se han podido cargar las notificaciones. Inténtalo más tarde.",
-"desktop.messages.never": "Aún sin sincronizar con la AEAT",
+"desktop.messages.never": "Aún no descargado de la AEAT",
 "desktop.messages.none_unread": "Ninguno sin leer en la última descarga",
 "desktop.messages.unread": "{count} sin leer",
 "desktop.modelo.band.label": "Notas sobre el formulario",
@@ -10932,5 +10932,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "6866477276cc7dac546fed31ef399d69e34b16ab16e6b747f21858177208e4d5"
+"source_sha256": "e1df8029dc0bf211189526822fda229d382bed67054c7c00234af746b1f20e39"
 }

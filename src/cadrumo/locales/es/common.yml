@@ -1315,12 +1315,12 @@ desktop:
         unavailable: La AEAT no está disponible ahora mismo
       reload: Volver a cargar el progreso
       resume: Iniciar sesión de nuevo
-      running: Actualizando…
+      running: Descargando…
       stop: Detener
       stop_hint: Se detiene tras este paso
       stopped: Detenido
       stopping: Deteniendo…
-      title: Actualizando desde la AEAT
+      title: Descargando de la AEAT
       try_again: Inténtalo de nuevo
       try_again_for: 'Inténtalo de nuevo: {name}'
       unavailable: No se pudo cargar el progreso
@@ -1366,9 +1366,9 @@ desktop:
           failed: Sin descargar.
           label: '{action}: {name}'
           nothing_found: No se ha encontrado nada en la AEAT.
-          recapture: Volver a leer de la AEAT
+          recapture: Volver a descargar
           receipt: Descargar justificante
-          running: Leyendo de la AEAT…
+          running: Descargando…
           sources: Descargar declaraciones anteriores
           unknown: No se sabe si se ha descargado. Compruébalo antes.
         aeat:
@@ -5427,7 +5427,7 @@ desktop:
     select_all: Seleccionar todo
   messages:
     failed: No se han podido cargar las notificaciones. Inténtalo más tarde.
-    never: Aún sin sincronizar con la AEAT
+    never: Aún no descargado de la AEAT
     none_unread: Ninguno sin leer en la última descarga
     unread: '{count} sin leer'
   modelo:

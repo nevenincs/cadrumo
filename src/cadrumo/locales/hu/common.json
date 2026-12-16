@@ -645,12 +645,12 @@
 "desktop.aeat_sync.progress.reason.unavailable": "Az AEAT jelenleg nem érhető el",
 "desktop.aeat_sync.progress.reload": "Folyamatállapot újratöltése",
 "desktop.aeat_sync.progress.resume": "Bejelentkezés újra",
-"desktop.aeat_sync.progress.running": "Frissítés…",
+"desktop.aeat_sync.progress.running": "Letöltés…",
 "desktop.aeat_sync.progress.stop": "Leállítás",
 "desktop.aeat_sync.progress.stop_hint": "Ennek a lépésnek a végén áll le",
 "desktop.aeat_sync.progress.stopped": "Leállítva",
 "desktop.aeat_sync.progress.stopping": "Leállítás…",
-"desktop.aeat_sync.progress.title": "Frissítés az AEAT-ból",
+"desktop.aeat_sync.progress.title": "Letöltés az AEAT-ból",
 "desktop.aeat_sync.progress.try_again": "Próbáld újra",
 "desktop.aeat_sync.progress.try_again_for": "Próbáld újra: {name}",
 "desktop.aeat_sync.progress.unavailable": "Nem sikerült betölteni az előrehaladást",
@@ -684,9 +684,9 @@
 "desktop.aeat_sync.results.filed.action.failed": "Nincs letöltve.",
 "desktop.aeat_sync.results.filed.action.label": "{action}: {name}",
 "desktop.aeat_sync.results.filed.action.nothing_found": "Az AEAT-nál nem található semmi.",
-"desktop.aeat_sync.results.filed.action.recapture": "Újraolvasás az AEAT-tól",
+"desktop.aeat_sync.results.filed.action.recapture": "Letöltés újra",
 "desktop.aeat_sync.results.filed.action.receipt": "Igazolás letöltése",
-"desktop.aeat_sync.results.filed.action.running": "Olvasás az AEAT-tól…",
+"desktop.aeat_sync.results.filed.action.running": "Letöltés…",
 "desktop.aeat_sync.results.filed.action.sources": "Korábbi bevallások letöltése",
 "desktop.aeat_sync.results.filed.action.unknown": "Nem tudni, hogy le lett-e töltve. Előbb ellenőrizd.",
 "desktop.aeat_sync.results.filed.aeat.none": "Nem található",
@@ -4120,7 +4120,7 @@
 "desktop.menu.paste": "Beillesztés",
 "desktop.menu.select_all": "Az összes kijelölése",
 "desktop.messages.failed": "Az értesítéseket nem sikerült betölteni. Próbáld újra később.",
-"desktop.messages.never": "Még nincs szinkronizálva az AEAT-tal",
+"desktop.messages.never": "Még nincs letöltve az AEAT-ból",
 "desktop.messages.none_unread": "Az utolsó letöltéskor nem volt olvasatlan",
 "desktop.messages.unread": "{count} olvasatlan",
 "desktop.modelo.band.label": "Megjegyzések a nyomtatványhoz",
@@ -10932,5 +10932,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "97efcc51ea9812eed4b2814aace31c94e4f53995774579043734f736dc2614e1"
+"source_sha256": "8972c92cf22137ed6b79505fe8e9f738b2d8af6137884f1fcc7666b647f49159"
 }
