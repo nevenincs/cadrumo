@@ -90,6 +90,7 @@ function Page({
         onAeatHandled={handled}
         censoAsked={false}
         onCensoHandled={handled}
+        onGetAeat={() => {}}
         profileStep={null}
         onProfileStepHandled={handled}
         profileReturn={
