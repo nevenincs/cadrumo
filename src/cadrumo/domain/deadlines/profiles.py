@@ -737,10 +737,10 @@ def _implied_m303_regime_composition(
     if token is None:
         return None
     try:
-        catalogue = resolve_iva_regime_catalogue()
+        catalogue = resolve_iva_regime_catalogue(authority=authority)
         if token not in catalogue.self_assessment_tokens or token == iva_regime_simplificado_token(authority=authority):
             return None
-        return m303_general_only_regime_composition()
+        return m303_general_only_regime_composition(authority=authority)
     except RegistryValidationError:
         return None
 

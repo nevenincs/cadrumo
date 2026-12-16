@@ -103,7 +103,7 @@ def test_projection_for_taxpayer_round_trips_iva_regime_through_descriptor(opera
     )
     profile = projection_for_taxpayer(record, schema=_SCHEMA, authority=operation)
     assert profile.tax_id == "12345678Z"
-    assert profile.iva_regime == default_iva_regime()
+    assert profile.iva_regime == default_iva_regime(authority=operation)
 
 
 def test_projection_for_taxpayer_uses_no_aplica_for_natural_person_without_activity_or_iva_fact(
@@ -122,7 +122,7 @@ def test_projection_for_taxpayer_uses_no_aplica_for_natural_person_without_activ
     profile = projection_for_taxpayer(record, schema=_SCHEMA, authority=operation)
 
     assert profile.tax_id == "12345678Z"
-    assert profile.iva_regime == iva_regime_no_aplica_token()
+    assert profile.iva_regime == iva_regime_no_aplica_token(authority=operation)
 
 
 def test_projection_for_taxpayer_preserves_explicit_iva_regime_for_natural_person_without_activity(
@@ -161,7 +161,7 @@ def test_projection_for_taxpayer_accepts_a_flat_mapping_directly(operation: Pinn
         authority=operation,
     )
     assert profile.tax_id == "X0001004S"
-    assert profile.iva_regime == default_iva_regime()
+    assert profile.iva_regime == default_iva_regime(authority=operation)
 
 
 def test_projection_for_taxpayer_uses_defaults_when_record_is_blank(operation: PinnedAuthorityOperation) -> None:
@@ -170,7 +170,7 @@ def test_projection_for_taxpayer_uses_defaults_when_record_is_blank(operation: P
     )
     profile = projection_for_taxpayer(record, tax_id_default="Z0001008R", schema=_SCHEMA, authority=operation)
     assert profile.tax_id == "Z0001008R"
-    assert profile.iva_regime == default_iva_regime()
+    assert profile.iva_regime == default_iva_regime(authority=operation)
 
 
 def test_projection_for_taxpayer_carries_section_prefixed_withholding_facts(

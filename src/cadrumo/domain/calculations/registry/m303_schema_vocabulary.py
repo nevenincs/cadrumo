@@ -380,7 +380,7 @@ def require_m303_regime_composition(
 def m303_general_only_regime_composition(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> M303RegimeComposition:
     """Return the registry-declared composition of a filer claiming no simplified regime."""
     return resolve_m303_regime_composition_catalogue(

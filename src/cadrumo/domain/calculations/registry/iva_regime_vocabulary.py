@@ -82,7 +82,7 @@ class IvaRegimeCatalogue:
 def resolve_iva_regime_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaRegimeCatalogue:
     """Resolve the dated IVA-regime vocabulary from governed facts."""
     entries = resolve_scoped_schema_entries(effective_date=effective_date, authority=authority)
@@ -148,7 +148,7 @@ def resolve_iva_regime_catalogue(
 def default_iva_regime(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IVARegime:
     """Return the registry-declared default IVA regime."""
     return resolve_iva_regime_catalogue(
@@ -173,7 +173,7 @@ def require_iva_regime(
 def iva_regime_choices(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[IVARegime, ...]:
     """Return selectable IVA regimes in registry order."""
     return resolve_iva_regime_catalogue(
@@ -185,7 +185,7 @@ def iva_regime_choices(
 def iva_regime_no_aplica_token(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IVARegime:
     """Return the registry-declared ``NO_APLICA`` IVA regime token."""
     return resolve_iva_regime_catalogue(
