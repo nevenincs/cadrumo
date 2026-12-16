@@ -4,6 +4,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { yearSteps } from "../../shell/calendar";
 import type { OverviewCalendarSupport } from "../../shell/calendarContract";
 import { useStrings } from "../../shell/strings";
+import { SidePaneNotices } from "../panes/SidePaneNotices";
 
 /**
  * Which filing year the calendar looks at. A page opens on the range around
@@ -65,9 +66,11 @@ export function CalendarYear({
         )}
       </div>
       {failed && (
-        <p role="status" className="text-xs text-muted-foreground">
-          {t("desktop.calendar.year_failed")}
-        </p>
+        <SidePaneNotices>
+          <p role="status" className="text-xs text-muted-foreground">
+            {t("desktop.calendar.year_failed")}
+          </p>
+        </SidePaneNotices>
       )}
     </>
   );
