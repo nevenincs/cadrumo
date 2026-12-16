@@ -452,6 +452,7 @@ const SURFACES: {
       await expect(target.locator(".sign-in")).toBeVisible();
       await target.keyboard.press("Escape");
       await openPanelTab(target, "logs");
+      await target.locator(".log-source-chip").click();
       await expect(target.locator(".source-banner")).toBeVisible();
     },
   },

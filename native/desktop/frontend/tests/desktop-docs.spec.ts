@@ -55,6 +55,7 @@ test("without a host the shell lays out every area and invents nothing", async (
     target.getByRole("tab", { name: label("desktop.rail.logs") }),
   ).toHaveAttribute("aria-selected", "true");
   // The banner says the host is missing, and offers its one way back.
+  await target.locator(".log-source-chip").click();
   const banner = target.locator(".source-banner");
   await expect(
     banner.getByText(label("desktop.host.unavailable"), { exact: true }),

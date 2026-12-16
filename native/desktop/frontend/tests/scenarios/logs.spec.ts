@@ -41,13 +41,18 @@ test("failed log attachment can reconnect without duplicating its partial backlo
   );
   await openPanelTab(page, "logs");
   const unavailable = page.locator(".source-banner.state-unavailable");
+  const chip = page.locator(".log-source-chip");
+  await chip.click();
   await expect(unavailable).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(unavailable).toHaveCount(0);
   await expect(page.locator('.record[data-seq="1"]')).toHaveCount(1);
   const filter = page.getByRole("searchbox", {
     name: label("desktop.logs.filter"),
     exact: true,
   });
   await filter.fill("Workbench ready");
+  await chip.click();
   await unavailable
     .getByRole("button", { name: label("desktop.logs.reconnect"), exact: true })
     .click();
@@ -72,15 +77,20 @@ test("a reconnect backlog gap remains visible without inventing a dropped count"
     "/scenarios.html?scenario=signed-in&latency=0&logAttachFailures=1&logReplayGap=true",
   );
   await openPanelTab(page, "logs");
+  const chip = page.locator(".log-source-chip");
+  await chip.click();
   await page
     .getByRole("button", { name: label("desktop.logs.reconnect"), exact: true })
     .click();
-  await expect(
-    page.getByText(label("desktop.logs.interrupted"), { exact: true }),
-  ).toBeVisible();
   await expect(page.locator('.record[data-seq="1"]')).toHaveCount(1);
   await expect(page.locator('.record[data-seq="4"]')).toHaveCount(1);
   await expect(page.locator('.record[data-seq="2"]')).toHaveCount(0);
+  await chip.click();
+  await expect(
+    page
+      .getByRole("dialog")
+      .getByText(label("desktop.logs.interrupted"), { exact: true }),
+  ).toBeVisible();
 });
 
 test("reveal log location is available from the log bar and command palette", async ({
@@ -128,7 +138,7 @@ test("an absent manager log is no source and raises no banner", async ({
   await expect(page.locator('.record[data-seq="4"]')).toContainText(
     "Workbench ready",
   );
-  await expect(page.locator(".source-banner")).toHaveCount(0);
+  await expect(page.locator(".log-source-chip")).toHaveCount(0);
 });
 
 for (const kind of ["unreadable", "rejected"] as const) {
@@ -137,6 +147,7 @@ for (const kind of ["unreadable", "rejected"] as const) {
   }) => {
     await page.goto(`/scenarios.html?scenario=manager-log-${kind}&latency=0`);
     await openPanelTab(page, "logs");
+    await page.locator(".log-source-chip").click();
     const banner = page.locator(`.source-banner.state-${kind}`);
     await expect(banner).toHaveCount(1);
     await expect(banner).toHaveAttribute("data-source", "manager");
