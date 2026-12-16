@@ -216,9 +216,13 @@ def _class_rule_findings(
     )
 
 
-def _lease_situation_findings(situacion_inmueble: str | None, reference: str | None) -> tuple[InvoiceRuleFinding, ...]:
+def _lease_situation_findings(
+    situacion_inmueble: str | None, reference: str | None, *, authority: GovernedFactSource
+) -> tuple[InvoiceRuleFinding, ...]:
     try:
-        situation = None if situacion_inmueble is None else require_situacion_inmueble(situacion_inmueble)
+        situation = (
+            None if situacion_inmueble is None else require_situacion_inmueble(situacion_inmueble, authority=authority)
+        )
     except InvoiceValidationError as refused:
         return (
             InvoiceRuleFinding(
@@ -243,7 +247,7 @@ def _lease_rule_findings(
     )
     return (
         *(() if kind_finding is None else (kind_finding,)),
-        *_lease_situation_findings(lease.situacion_inmueble, reference),
+        *_lease_situation_findings(lease.situacion_inmueble, reference, authority=authority),
         *(fit for fit in (lease_reference_fit_finding(reference, authority=authority),) if fit is not None),
     )
 
