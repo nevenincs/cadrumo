@@ -143,7 +143,7 @@ def _ports(
     rows: tuple[Transaction, ...], withholding: RetencionSoportadaPorts, *, operation: PinnedAuthorityOperation
 ) -> LedgerMembershipPorts:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(TransactionCatalogue.from_transactions(rows), operation=operation)
+    repository.save(TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation)
     return LedgerMembershipPorts(
         transaction_repository=repository,
         invoice_catalogue_read_ports=catalogue_read_ports(

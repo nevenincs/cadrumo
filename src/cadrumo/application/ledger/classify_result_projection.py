@@ -10,6 +10,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.external_constants import OutputLanguage
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.iva.schema import IvaExemptionArticle
 from ...domain.iva.vehicle_use import IvaVehicleUse
 from ...domain.transactions.errors import TransactionValidationError
@@ -83,13 +84,10 @@ def _optional_token_text(token: object | None) -> str | None:
 
 
 def classification_result_from_action(
-    profile_id: UUID,
-    result: ManualLedgerTransactionResult,
-    *,
-    language: OutputLanguage,
+    profile_id: UUID, result: ManualLedgerTransactionResult, *, language: OutputLanguage, authority: GovernedFactSource
 ) -> LedgerClassifyOperationResult:
     """Validate exact identity, project canonical output, and enforce its byte bound."""
-    canonical: LedgerTransactionResultPayload = ledger_transaction_result_payload(result)
+    canonical: LedgerTransactionResultPayload = ledger_transaction_result_payload(result, authority=authority)
     _require_exact_identity(profile_id, result, canonical)
     projected = LedgerClassifyOperationResult(
         outcome="classified",

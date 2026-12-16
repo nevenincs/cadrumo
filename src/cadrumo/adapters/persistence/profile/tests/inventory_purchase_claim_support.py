@@ -85,7 +85,7 @@ def ledger_row_of(provider_id: str, *, base: Decimal = BASE, currency: str = "EU
 def book_rows(profile: TestRuntimeProfile, *rows: Transaction, operation: PinnedAuthorityOperation) -> None:
     objects = secure_object_repository_for_bucket(profile.bucket_id, profile.settings)
     TransactionCatalogueRepository(bucket_id=profile.bucket_id, objects=objects).save(
-        TransactionCatalogue.from_transactions(list(rows)), operation=operation
+        TransactionCatalogue.from_transactions(list(rows), authority=operation), operation=operation
     )
 
 

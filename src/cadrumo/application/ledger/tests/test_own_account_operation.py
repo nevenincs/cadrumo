@@ -23,6 +23,7 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction, Availabilit
 
 from ....core.operations import OperationFrontendProjection, profile_operation_subject
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -121,8 +122,8 @@ class _Catalogue:
 
 
 @contextmanager
-def _transactions(*transactions: Transaction) -> Generator[None]:
-    catalogue = TransactionCatalogue.from_transactions(transactions)
+def _transactions(*transactions: Transaction, authority: GovernedFactSource) -> Generator[None]:
+    catalogue = TransactionCatalogue.from_transactions(transactions, authority=authority)
 
     def factory(*, bucket_id: str) -> TransactionCatalogueRepositoryProtocol:
         assert bucket_id == str(_PROFILE)
@@ -139,7 +140,7 @@ def _request(action: str, **fields: object) -> LedgerOwnAccountRequest:
 def _apply(
     register: _Register, action: str, *, authority: PinnedAuthorityOperation, **fields: object
 ) -> LedgerOwnAccountResult:
-    with _transactions():
+    with _transactions(authority=authority):
         return apply_own_account_request(
             _request(action, **fields), bucket_id=str(_PROFILE), repository=register, authority=authority
         )
@@ -313,7 +314,10 @@ def test_an_account_referenced_by_transactions_is_refused_removal(operation: Pin
                 "own_account_id": "acc-01",
             },
         )
-        with _transactions(referencing), pytest.raises(OwnAccountRegisterValidationError, match="close it instead"):
+        with (
+            _transactions(referencing, authority=operation),
+            pytest.raises(OwnAccountRegisterValidationError, match="close it instead"),
+        ):
             apply_own_account_request(
                 _request("remove", own_account_id="acc-01"),
                 bucket_id=str(_PROFILE),

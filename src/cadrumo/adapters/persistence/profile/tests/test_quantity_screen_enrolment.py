@@ -84,7 +84,7 @@ class _TransactionCatalogueReader:
         in_window: list[Transaction] = []
         out_of_window: list[OutOfWindowTransactionIndexEntry] = []
         for transaction in self._catalogue.values():
-            earliest, latest = transaction_eligible_date_span(transaction)
+            earliest, latest = transaction_eligible_date_span(transaction, authority=operation)
             if earliest <= end and latest >= start:
                 in_window.append(transaction)
                 continue
@@ -95,7 +95,7 @@ class _TransactionCatalogueReader:
                 ),
             )
         return LedgerDatePartition(
-            in_window=TransactionCatalogue.from_transactions(in_window),
+            in_window=TransactionCatalogue.from_transactions(in_window, authority=operation),
             out_of_window=tuple(out_of_window),
             out_of_window_summary=OutOfWindowTransactionSummary.from_index_entries(out_of_window),
             index_complete=False,
@@ -244,7 +244,9 @@ def _iva_sale() -> Transaction:
 
 def _resolve_iva(repository: TransactionCatalogueRepository) -> CalculationSourceResolution:
     with bundled_indexed_authority().operation() as operation:
-        repository.save(TransactionCatalogue.from_transactions((_iva_sale(),)), operation=operation)
+        repository.save(
+            TransactionCatalogue.from_transactions((_iva_sale(),), authority=operation), operation=operation
+        )
         return LedgerIvaAggregationSourceResolver(
             transaction_repository=repository,
             invoice_catalogue_read_ports=_catalogue_read_ports(
@@ -303,7 +305,10 @@ def _cash_criterion_profile(year: int) -> ModeloWorkProfile:
 
 def _resolve_renta(repository: TransactionCatalogueRepository) -> CalculationSourceResolution:
     with bundled_indexed_authority().operation() as operation:
-        repository.save(TransactionCatalogue.from_transactions((_renta_net_paid_invoice(),)), operation=operation)
+        repository.save(
+            TransactionCatalogue.from_transactions((_renta_net_paid_invoice(),), authority=operation),
+            operation=operation,
+        )
         return LedgerRentaIncomeAggregationSourceResolver(
             activity_asset_history_repository=ActividadAssetHistoryRepository(bucket_id=_BUCKET_ID),
             transaction_repository=repository,

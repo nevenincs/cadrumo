@@ -554,9 +554,12 @@ class HeldTransactionCatalogue:
     ) -> TransactionCatalogue:
         """Return the held movements among ``transaction_ids``."""
         return TransactionCatalogue.from_transactions(
-            transaction
-            for transaction_id in transaction_ids
-            if (transaction := self._catalogue.get(transaction_id)) is not None
+            (
+                transaction
+                for transaction_id in transaction_ids
+                if (transaction := self._catalogue.get(transaction_id)) is not None
+            ),
+            authority=operation,
         )
 
 

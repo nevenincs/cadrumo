@@ -205,7 +205,7 @@ def test_an_imported_tgss_debit_is_offered_its_classification_and_accepting_it_r
         ledger_list_row(accepted, language=OutputLanguage.ES, operation=operation).public_payee_classification is None
     )
 
-    catalogue = TransactionCatalogue.from_transactions((accepted,))
+    catalogue = TransactionCatalogue.from_transactions((accepted,), authority=operation)
     quarter = aggregate_renta_gasto_ledger(
         catalogue,
         bucket_id=str(PROFILE_ID),

@@ -408,7 +408,9 @@ def test_transaction_repository_default_isolates_bucket_writes(
     with active_runtime(tmp_path, BUCKET_A_ID):
         repo = TransactionCatalogueRepository(bucket_id=BUCKET_A_ID)
         repo.save(
-            TransactionCatalogue.from_transactions((runtime_attached_repositories_transaction(BUCKET_A_ID),)),
+            TransactionCatalogue.from_transactions(
+                (runtime_attached_repositories_transaction(BUCKET_A_ID),), authority=operation
+            ),
             operation=operation,
         )
 
@@ -416,7 +418,9 @@ def test_transaction_repository_default_isolates_bucket_writes(
         repo = TransactionCatalogueRepository(bucket_id=BUCKET_B_ID)
         assert len(repo.load(operation=operation).transactions) == 0
         repo.save(
-            TransactionCatalogue.from_transactions((runtime_attached_repositories_transaction(BUCKET_B_ID),)),
+            TransactionCatalogue.from_transactions(
+                (runtime_attached_repositories_transaction(BUCKET_B_ID),), authority=operation
+            ),
             operation=operation,
         )
 

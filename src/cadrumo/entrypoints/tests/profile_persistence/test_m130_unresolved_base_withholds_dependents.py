@@ -208,7 +208,7 @@ def _calculate(
                 update={"linked_transaction_ids": (row.transaction_id,), "payment_status": PaymentStatus.PAID}
             )
             TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects).save(
-                TransactionCatalogue.from_transactions((row,)), operation=operation
+                TransactionCatalogue.from_transactions((row,), authority=operation), operation=operation
             )
         InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).save(
             build_invoice_catalogue((_issued(authority=authority), received))

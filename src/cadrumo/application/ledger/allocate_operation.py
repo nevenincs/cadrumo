@@ -20,7 +20,7 @@ from ...core.unit_proportion import is_unit_proportion
 from ...domain.buckets.event import BucketEventId
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
-from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.categories.spending_category_catalogue import require_spending_category, spending_category_tokens
 from ...domain.iva.prorrata import ProrrataReferenceText
 from ...domain.transactions.errors import TransactionValidationError
@@ -258,7 +258,9 @@ class LedgerAllocateExecutor:
                     # The repository refused a row before storing any byte of the one co-commit.
                     await context.events.effect(OperationEffect.NONE)
                     raise
-                projection = operation_result(payload.profile_id, result, language=payload.output_language)
+                projection = operation_result(
+                    payload.profile_id, result, language=payload.output_language, authority=context.authority_operation
+                )
                 await context.events.effect(
                     OperationEffect.UPDATED if result.bucket_event_ids else OperationEffect.NONE
                 )
@@ -304,10 +306,10 @@ def _category_refusal(
 
 
 def operation_result(
-    profile_id: UUID, result: ManualLedgerTransactionResult, *, language: OutputLanguage
+    profile_id: UUID, result: ManualLedgerTransactionResult, *, language: OutputLanguage, authority: GovernedFactSource
 ) -> LedgerAllocateOperationResult:
     """Validate the exact profile and preserve only the canonical result payload."""
-    canonical: LedgerTransactionResultPayload = ledger_transaction_result_payload(result)
+    canonical: LedgerTransactionResultPayload = ledger_transaction_result_payload(result, authority=authority)
     if (
         canonical.bucket_id != str(profile_id)
         or result.ref.bucket_id != canonical.bucket_id

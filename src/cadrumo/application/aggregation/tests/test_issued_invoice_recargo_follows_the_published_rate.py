@@ -150,7 +150,7 @@ def test_an_issued_invoice_raises_the_refusal_and_not_the_advisory(year: int, op
 @pytest.mark.parametrize("year", _YEARS)
 def test_the_refusal_blocks_the_period_with_a_door_to_the_invoice(year: int, operation: GovernedFactSource) -> None:
     invoice = _invoice(year, recargo="14.00", authority=operation)
-    window = TransactionCatalogue.from_transactions(())
+    window = TransactionCatalogue.from_transactions((), authority=operation)
 
     with bundled_indexed_authority().operation() as operation:
         side = period_invoice_iva_side(

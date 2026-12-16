@@ -156,7 +156,9 @@ def _invoice_row(*, declares_substrate: bool) -> Transaction:
 def _aggregated(operation: PinnedAuthorityOperation, *, declares_substrate: bool):
     """Drive one invoice through the production aggregation link of the chain."""
     return aggregate_renta_income_ledger(
-        TransactionCatalogue.from_transactions((_invoice_row(declares_substrate=declares_substrate),)),
+        TransactionCatalogue.from_transactions(
+            (_invoice_row(declares_substrate=declares_substrate),), authority=operation
+        ),
         bucket_id=_BUCKET,
         period=_PERIOD,
         modelo=M130_MODELO,

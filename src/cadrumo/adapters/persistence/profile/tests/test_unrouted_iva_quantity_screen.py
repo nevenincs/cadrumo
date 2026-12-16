@@ -220,7 +220,9 @@ def test_the_advisory_reaches_the_resolver_envelope(tmp_path: Path) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
         repository.save(
-            TransactionCatalogue.from_transactions((_sale("s-1", base="1000.00", iva="210.00"),)),
+            TransactionCatalogue.from_transactions(
+                (_sale("s-1", base="1000.00", iva="210.00"),), authority=pinned_operation_for_tests()
+            ),
             operation=pinned_operation_for_tests(),
         )
         with bundled_indexed_authority().operation() as operation:
@@ -249,7 +251,9 @@ def test_the_committed_revision_raises_no_advisory_in_the_envelope(tmp_path: Pat
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
         repository.save(
-            TransactionCatalogue.from_transactions((_sale("s-1", base="1000.00", iva="210.00"),)),
+            TransactionCatalogue.from_transactions(
+                (_sale("s-1", base="1000.00", iva="210.00"),), authority=pinned_operation_for_tests()
+            ),
             operation=pinned_operation_for_tests(),
         )
         with bundled_indexed_authority().operation() as operation:
@@ -279,7 +283,8 @@ def test_the_import_base_lands_in_box_32_on_the_committed_revision(tmp_path: Pat
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
         repository.save(
-            TransactionCatalogue.from_transactions((_third_country_import(),)), operation=pinned_operation_for_tests()
+            TransactionCatalogue.from_transactions((_third_country_import(),), authority=pinned_operation_for_tests()),
+            operation=pinned_operation_for_tests(),
         )
         with bundled_indexed_authority().operation() as operation:
             resolution = _resolver(repository).resolve(
@@ -402,6 +407,7 @@ def test_the_advisory_names_the_categories_carrying_the_residue(tmp_path: Path) 
         repository.save(
             TransactionCatalogue.from_transactions(
                 (_sale("s-1", base="500.00", iva="105.00"), _third_country_import()),
+                authority=pinned_operation_for_tests(),
             ),
             operation=pinned_operation_for_tests(),
         )
@@ -503,7 +509,7 @@ def _resolve_exempt(
     )
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        repository.save(TransactionCatalogue.from_transactions((row,)), operation=operation)
+        repository.save(TransactionCatalogue.from_transactions((row,), authority=operation), operation=operation)
         if register is not None:
             ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=profile.repository).save(
                 register, operation=published_authority_operation()

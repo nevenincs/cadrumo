@@ -110,7 +110,8 @@ def test_iva_source_mesh_resolver_degrades_on_unreadable_storage(
     transaction_repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects)
     incoming = _transaction("sale-general")
     transaction_repository.save(
-        TransactionCatalogue.from_transactions((incoming,)), operation=pinned_operation_for_tests()
+        TransactionCatalogue.from_transactions((incoming,), authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
     )
     with runtime_profile.repository._engine.begin() as connection:
         connection.execute(

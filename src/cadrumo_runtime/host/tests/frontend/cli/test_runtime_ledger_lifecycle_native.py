@@ -24,6 +24,7 @@ from cadrumo.domain.buckets.event import (
     BucketEventType,
 )
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.modelos.calculation_revision import CalculationRevisionState
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionLifecycleState
 from cadrumo.domain.transactions.models import Transaction
@@ -76,9 +77,10 @@ def _expected_result(
     bucket_id: str,
     transaction: Transaction,
     event_ids: tuple[str, ...],
+    authority: GovernedFactSource,
 ) -> dict[str, object]:
     canonical = ledger_transaction_result_payload(
-        build_manual_ledger_result(bucket_id, transaction, event_ids),
+        build_manual_ledger_result(bucket_id, transaction, event_ids), authority=authority
     )
     payload = canonical.model_dump(mode="json")
     payload["bucket_event_ids"] = list(event_ids)
@@ -223,6 +225,7 @@ def _apply_transition(
         bucket_id=session.bucket_id,
         transaction=after_transaction,
         event_ids=(event_id,),
+        authority=operation,
     )
     if verb == "exclude":
         viewed = invoke_native_profile_revealing(session.profile, "app", "ledger", "view", transaction_id)
@@ -353,6 +356,7 @@ def test_native_lifecycle_commands_preserve_full_results_history_and_blocker_ref
             bucket_id=bucket_id,
             transaction=transaction,
             event_ids=created_event_ids,
+            authority=authority_operation,
         )
 
         transitions = (

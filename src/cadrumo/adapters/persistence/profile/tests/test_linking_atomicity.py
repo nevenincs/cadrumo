@@ -228,7 +228,8 @@ def test_one_sided_link_on_disk_is_reported_as_inconsistent(tmp_path: Path) -> N
         # Roll the transaction side back to its unlinked form, leaving the
         # invoice side citing it: the exact one-sided state a torn write leaves.
         TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(
-            TransactionCatalogue.from_transactions([transaction]), operation=pinned_operation_for_tests()
+            TransactionCatalogue.from_transactions([transaction], authority=pinned_operation_for_tests()),
+            operation=pinned_operation_for_tests(),
         )
 
         invoices = InvoiceCatalogueRepository(bucket_id=profile.bucket_id).load()
@@ -249,7 +250,7 @@ def _seed(bucket_id: str, *, operation: PinnedAuthorityOperation) -> tuple[Invoi
     transaction = _transaction()
     InvoiceCatalogueRepository(bucket_id=bucket_id).save(build_invoice_catalogue([invoice]))
     TransactionCatalogueRepository(bucket_id=bucket_id).save(
-        TransactionCatalogue.from_transactions([transaction]), operation=operation
+        TransactionCatalogue.from_transactions([transaction], authority=operation), operation=operation
     )
     return invoice, transaction
 

@@ -211,7 +211,9 @@ def test_repository_aggregation_refuses_an_implicit_prorrata_store(
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         tx_repo = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
         tx_repo.save(
-            TransactionCatalogue.from_transactions((fully_taxable_purchase_row("missing-prorrata-owner"),)),
+            TransactionCatalogue.from_transactions(
+                (fully_taxable_purchase_row("missing-prorrata-owner"),), authority=authority_operation
+            ),
             operation=authority_operation,
         )
 
@@ -235,7 +237,9 @@ def test_non_prorrata_register_keeps_fully_taxable_deducible_aggregation_byte_id
         objects = profile.repository
         tx_repo = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects)
         tx_repo.save(
-            TransactionCatalogue.from_transactions((fully_taxable_purchase_row("purchase-full"),)),
+            TransactionCatalogue.from_transactions(
+                (fully_taxable_purchase_row("purchase-full"),), authority=authority_operation
+            ),
             operation=authority_operation,
         )
 
@@ -304,6 +308,7 @@ def test_general_prorrata_register_reduces_deducible_cuota_without_reducing_base
                     fully_taxable_sale_row("sale-full"),
                     fully_taxable_purchase_row("purchase-prorrata"),
                 ),
+                authority=authority_operation,
             ),
             operation=authority_operation,
         )
@@ -408,6 +413,7 @@ def test_general_regime_apportionment_is_byte_identical_to_pre_especial(
                     fully_taxable_sale_row("sale-general"),
                     fully_taxable_purchase_row("purchase-general"),
                 ),
+                authority=authority_operation,
             ),
             operation=authority_operation,
         )
@@ -462,6 +468,7 @@ def test_especial_regime_routes_each_input_by_art_106_classification(
                     ),
                     _classified_purchase("buy-common", InputClassification.from_registry("common")),
                 ),
+                authority=authority_operation,
             ),
             operation=authority_operation,
         )
@@ -514,6 +521,7 @@ def test_especial_all_common_reduces_to_general_byte_identical(
                     _classified_purchase("buy-common-a", InputClassification.from_registry("common")),
                     _classified_purchase("buy-common-b", InputClassification.from_registry("common")),
                 ),
+                authority=authority_operation,
             ),
             operation=authority_operation,
         )
@@ -579,6 +587,7 @@ def test_especial_refuses_an_unclassified_deducible_input(
                     _classified_purchase("buy-common", InputClassification.from_registry("common")),
                     fully_taxable_purchase_row("buy-unclassified"),
                 ),
+                authority=authority_operation,
             ),
             operation=authority_operation,
         )
@@ -667,6 +676,7 @@ def test_single_sector_all_inputs_equals_whole_entity_general_byte_identical(
                     _sectored_purchase("buy-1sec-a", "comercio"),
                     _sectored_purchase("buy-1sec-b", "comercio"),
                 ),
+                authority=authority_operation,
             ),
             operation=authority_operation,
         )
@@ -710,6 +720,7 @@ def test_single_sector_all_inputs_equals_whole_entity_general_byte_identical(
                     _sectored_purchase("buy-1sec-a", None),
                     _sectored_purchase("buy-1sec-b", None),
                 ),
+                authority=authority_operation,
             ),
             operation=authority_operation,
         )
@@ -766,6 +777,7 @@ def test_each_input_routes_to_its_own_sector_percentage(
                     _sectored_purchase("buy-low", "arrendamiento"),
                     _sectored_purchase("buy-common", None),
                 ),
+                authority=authority_operation,
             ),
             operation=authority_operation,
         )
@@ -931,6 +943,7 @@ def test_especial_settlement_applies_the_definitive_percentage_to_the_common_sli
                     ),
                     _classified_purchase("buy-common", InputClassification.from_registry("common")),
                 ),
+                authority=authority_operation,
             ),
             operation=authority_operation,
         )
@@ -979,6 +992,7 @@ def test_sectorized_settlement_applies_each_sector_definitive_and_refuses_a_part
                     _sectored_purchase("buy-low", "arrendamiento"),
                     _sectored_purchase("buy-common", None),
                 ),
+                authority=authority_operation,
             ),
             operation=authority_operation,
         )

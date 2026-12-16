@@ -12,6 +12,7 @@ from uuid import uuid4
 
 import pytest
 from pydantic import BaseModel
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo_client.contracts.access_refusals import AccessAllowed, AccessDenialCode, AccessDenied
 from cadrumo_client.contracts.access_vocabulary import AccessAction, Availability, DisclosureCategory
@@ -345,7 +346,9 @@ def test_a_transfer_or_a_row_that_takes_no_change_refuses_the_link_without_writi
     subject: Subject, facts: dict[str, object]
 ) -> None:
     row = subject.transaction.model_copy(update=facts)
-    subject.repository._catalogue = TransactionCatalogue.from_transactions((row,))
+    subject.repository._catalogue = TransactionCatalogue.from_transactions(
+        (row,), authority=pinned_operation_for_tests()
+    )
     definition = _definition(subject, "link")
     request = _request(
         definition,

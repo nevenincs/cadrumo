@@ -265,7 +265,7 @@ def _seed(
     transaction = _transaction(counterparty=counterparty)
     InvoiceCatalogueRepository(bucket_id=bucket_id).save(build_invoice_catalogue([invoice]))
     TransactionCatalogueRepository(bucket_id=bucket_id).save(
-        TransactionCatalogue.from_transactions([transaction]), operation=operation
+        TransactionCatalogue.from_transactions([transaction], authority=operation), operation=operation
     )
     return invoice, transaction
 

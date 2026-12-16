@@ -12,6 +12,7 @@ from sqlalchemy import event
 
 from .....core.time.clock import now
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.transactions.models import TransactionCatalogue
 from ...storage.sql.secure_objects import SecureObjectRepository
@@ -25,14 +26,14 @@ _BUCKET = "44444444-4444-4444-8444-444444444444"
 _YEAR = filing_year_envelope().horizon
 
 
-def _catalogue() -> TransactionCatalogue:
+def _catalogue(*, authority: GovernedFactSource) -> TransactionCatalogue:
     row = dated_transaction(
         provider_id="admitted-index",
         filing_date=date(_YEAR, 2, 10),
         amount=Decimal("12.00"),
         description="synthetic routing fixture",
     )
-    return TransactionCatalogue.from_transactions((row,))
+    return TransactionCatalogue.from_transactions((row,), authority=authority)
 
 
 @pytest.mark.parametrize("index_present", (True, False))
@@ -40,7 +41,7 @@ def test_non_routing_edit_reads_the_updated_row_with_a_written_or_a_rebuilt_inde
     tmp_path: Path, index_present: bool, authority_operation: PinnedAuthorityOperation
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
-        catalogue = _catalogue()
+        catalogue = _catalogue(authority=authority_operation)
         TransactionCatalogueRepository(bucket_id=_BUCKET, objects=profile.repository).save(
             catalogue, operation=authority_operation
         )
@@ -85,7 +86,7 @@ def test_index_rebuild_is_admitted_once_and_a_bucket_with_its_index_admits_nothi
         admissions += 1
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
-        catalogue = _catalogue()
+        catalogue = _catalogue(authority=authority_operation)
         TransactionCatalogueRepository(bucket_id=_BUCKET, objects=profile.repository).save(
             catalogue, operation=authority_operation
         )
@@ -117,7 +118,7 @@ def test_a_rebuild_that_loses_the_race_writes_nothing_over_the_winner(
 ) -> None:
     admissions = 0
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
-        catalogue = _catalogue()
+        catalogue = _catalogue(authority=authority_operation)
         TransactionCatalogueRepository(bucket_id=_BUCKET, objects=profile.repository).save(
             catalogue, operation=authority_operation
         )
@@ -151,7 +152,7 @@ def test_date_edit_is_atomic_and_never_opens_the_full_catalogue(
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         repo = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=profile.repository)
-        catalogue = _catalogue()
+        catalogue = _catalogue(authority=authority_operation)
         repo.save(catalogue, operation=authority_operation)
         old = next(iter(catalogue.values()))
         new = dated_transaction(

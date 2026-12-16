@@ -121,7 +121,9 @@ def test_guarded_manual_add_is_stored_beside_a_concurrent_unrelated_row(
             nonlocal raced
             if not raced:
                 raced = True
-                transactions.save(TransactionCatalogue.from_transactions((concurrent,)), operation=operation)
+                transactions.save(
+                    TransactionCatalogue.from_transactions((concurrent,), authority=operation), operation=operation
+                )
             original_apply_batch(writes, deletions, **guards)
 
         monkeypatch.setattr(profile.repository, "apply_batch", add_row_before_commit)

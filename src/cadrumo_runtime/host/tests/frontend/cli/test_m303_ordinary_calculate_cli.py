@@ -200,7 +200,7 @@ def _seed_ledger_and_wallet(
 
     with open_test_profile_session(bucket_id):
         TransactionCatalogueRepository(bucket_id=bucket_id).save(
-            TransactionCatalogue.from_transactions((sale, purchase)), operation=operation
+            TransactionCatalogue.from_transactions((sale, purchase), authority=operation), operation=operation
         )
         InvoiceCatalogueRepository(bucket_id=bucket_id).save(invoice_catalogue)
         with bundled_indexed_authority().operation() as operation:

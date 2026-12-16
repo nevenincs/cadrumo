@@ -79,7 +79,7 @@ def _save_priced_gasto_row(
         iva_amount=Decimal("210.00"),
     )
     TransactionCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects).save(
-        TransactionCatalogue.from_transactions((row,)), operation=operation
+        TransactionCatalogue.from_transactions((row,), authority=operation), operation=operation
     )
 
 
@@ -115,7 +115,10 @@ def test_repository_backed_aggregation_emits_casilla_02_sum(
     q2_only = gasto_transaction("q2-only", value_date=date(2025, 5, 10), taxable_base=q2_base)
 
     tx_repo = TransactionCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects)
-    tx_repo.save(TransactionCatalogue.from_transactions((q1_a, q1_b, q2_only)), operation=pinned_operation_for_tests())
+    tx_repo.save(
+        TransactionCatalogue.from_transactions((q1_a, q1_b, q2_only), authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
+    )
 
     with bundled_indexed_authority().operation() as operation:
         result_q1 = aggregate_renta_gasto_ledger_from_repositories(
@@ -176,7 +179,9 @@ def test_repository_backed_aggregation_summarizes_previously_silent_out_of_windo
     )
     tx_repo = TransactionCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects)
     tx_repo.save(
-        TransactionCatalogue.from_transactions((in_window, wrong_direction_out_of_window)),
+        TransactionCatalogue.from_transactions(
+            (in_window, wrong_direction_out_of_window), authority=pinned_operation_for_tests()
+        ),
         operation=pinned_operation_for_tests(),
     )
 
@@ -216,7 +221,9 @@ def test_repository_backed_aggregation_partition_matches_full_scan(
         taxable_base=Decimal("30.00"),
         direction=TransactionDirection.INCOMING,
     )
-    catalogue = TransactionCatalogue.from_transactions((q1_row, q3_row, wrong_direction_q3_row))
+    catalogue = TransactionCatalogue.from_transactions(
+        (q1_row, q3_row, wrong_direction_q3_row), authority=pinned_operation_for_tests()
+    )
     tx_repo = TransactionCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects)
     tx_repo.save(catalogue, operation=pinned_operation_for_tests())
 
@@ -282,7 +289,8 @@ def test_repository_wrapper_exento_iva_regime_joins_the_full_iva_to_the_quarterl
         iva_amount=Decimal("1600.00"),
     )
     TransactionCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects).save(
-        TransactionCatalogue.from_transactions((row,)), operation=pinned_operation_for_tests()
+        TransactionCatalogue.from_transactions((row,), authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
     )
 
     def _run(profile_record: UserProfileRecord | None) -> Decimal:

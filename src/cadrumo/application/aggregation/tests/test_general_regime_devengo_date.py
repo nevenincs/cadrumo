@@ -25,6 +25,7 @@ import pytest
 from pydantic import ValidationError
 
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.iva.schema import IvaCashAccountingTreatment, IvaCategory
 from ....domain.transactions.dates import transaction_eligible_date_span
@@ -165,7 +166,9 @@ def test_the_general_regime_still_refuses_cash_accounting_settlement_evidence() 
         )
 
 
-def test_the_eligible_span_covers_both_dates_without_the_criterio_de_caja_fallback() -> None:
+def test_the_eligible_span_covers_both_dates_without_the_criterio_de_caja_fallback(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A general-regime span must not stretch to the art. 163 year-end date.
 
     The period partition selects candidates by span overlap, so the span has to
@@ -174,7 +177,7 @@ def test_the_eligible_span_covers_both_dates_without_the_criterio_de_caja_fallba
     construct, and stretching a general-regime row to it would select the row
     into quarters it can never file in.
     """
-    span = transaction_eligible_date_span(_transaction("tx-span", operation_date=_OPERATION))
+    span = transaction_eligible_date_span(_transaction("tx-span", operation_date=_OPERATION), authority=operation)
 
     assert span == (_OPERATION, _PAYMENT)
     assert span[1].year == _YEAR

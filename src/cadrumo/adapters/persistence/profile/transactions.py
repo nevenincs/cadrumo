@@ -343,7 +343,7 @@ class TransactionCatalogueRepository:
 
         index_ids = self._load_index_ids(operation=operation)
         if not index_ids:
-            return TransactionCatalogue.from_transactions([])
+            return TransactionCatalogue.from_transactions([], authority=operation)
         transaction_keys = {
             transaction_id: transaction_object_key(self._bucket_id, transaction_id)
             for transaction_id in sorted(index_ids)
@@ -449,7 +449,7 @@ class TransactionCatalogueRepository:
             )
         # A row stored before personal rows were refused business figures is
         # read without them; its bytes stay as stored until its next write.
-        return withhold_figures_without_business(envelope.payload)
+        return withhold_figures_without_business(envelope.payload, authority=authority)
 
     def _decode_catalogue_row(
         self, payload: bytes, *, authenticated: bool, authority: GovernedFactSource
@@ -723,7 +723,7 @@ class TransactionCatalogueRepository:
 
         def index_rows(session: Connection) -> None:
             self._mark_lineage_of_first_rows(session)
-            insert_index_rows(session, self._bucket_id, transactions)
+            insert_index_rows(session, self._bucket_id, transactions, authority=operation)
 
         try:
             self._apply_keeping_month_totals(
@@ -808,18 +808,18 @@ class TransactionCatalogueRepository:
                     bucket_id=self._bucket_id, transaction_id=old_id, expected_revision_id=old_revision
                 ),
             )
-        held = figures_held_without_business(stored_row)
+        held = figures_held_without_business(stored_row, authority=operation)
         drops = {new_id: (held, replacement.modified_at)} if held else {}
         batch = (*writes, *self._with_withheld_figure_trace(extra_writes, drops))
         moved = () if old_id == new_id else (old_id,)
-        if index_rows_unchanged(current, replacement):
+        if index_rows_unchanged(current, replacement, authority=operation):
             self._apply_keeping_month_totals(batch, deletions, written=(replacement,), removed=moved)
             return
 
         def reindex(session: Connection) -> None:
             if delete_index_rows(session, self._bucket_id, [old_id]) != 1:
                 raise LedgerPersistenceConflictError("transaction membership changed during edit")
-            insert_index_rows(session, self._bucket_id, (replacement,))
+            insert_index_rows(session, self._bucket_id, (replacement,), authority=operation)
 
         try:
             self._apply_keeping_month_totals(
@@ -1005,10 +1005,10 @@ class TransactionCatalogueRepository:
                     )
                     continue
                 require_transaction_edit_link_identity(before, row)
-                held = figures_held_without_business(stored_row)
+                held = figures_held_without_business(stored_row, authority=operation)
                 if held:
                     drops[transaction_id] = (held, row.modified_at)
-                if not index_rows_unchanged(before, row):
+                if not index_rows_unchanged(before, row, authority=operation):
                     unindexed.append(transaction_id)
                     indexed.append(row)
             rewritten.append(row)
@@ -1033,7 +1033,7 @@ class TransactionCatalogueRepository:
         def reindex(session: Connection) -> None:
             if delete_index_rows(session, self._bucket_id, sorted(unindexed)) != len(unindexed):
                 raise LedgerPersistenceConflictError("transaction membership changed during edit")
-            insert_index_rows(session, self._bucket_id, indexed)
+            insert_index_rows(session, self._bucket_id, indexed, authority=operation)
 
         try:
             self._apply_keeping_month_totals(
@@ -1089,7 +1089,7 @@ class TransactionCatalogueRepository:
             held = stored.get(transaction_id)
             if held is None:
                 raise LedgerPersistenceConflictError("opened transaction no longer exists")
-            if withhold_figures_without_business(held[0]) != row:
+            if withhold_figures_without_business(held[0], authority=operation) != row:
                 raise LedgerPersistenceConflictError("transaction changed since it was opened")
         return stored
 
@@ -1119,7 +1119,7 @@ class TransactionCatalogueRepository:
             records[0].payload,
             authority=operation,
         ).payload
-        stored = withhold_figures_without_business(stored_row)
+        stored = withhold_figures_without_business(stored_row, authority=operation)
         if stored != current:
             raise LedgerPersistenceConflictError("transaction changed since it was opened")
         return stored_row, str(records[0].revision_id)
@@ -1479,7 +1479,7 @@ class TransactionCatalogueRepository:
             if transaction_id is None:
                 continue
             envelope = self._decode_targeted_row(record.payload, read_context=read_context, operation=operation)
-            transaction = withhold_figures_without_business(envelope.payload)
+            transaction = withhold_figures_without_business(envelope.payload, authority=operation)
             self._assert_transaction_row_identity(transaction, expected_transaction_id=transaction_id)
             # As for a catalogue read: an untouched row saved back is recognised
             # as the stored row, so withholding a figure never rewrites it.
@@ -1641,7 +1641,9 @@ class TransactionCatalogueRepository:
 
         def update_index(session: Connection) -> None:
             self._mark_lineage_of_first_rows(session)
-            replace_index_rows(session, self._bucket_id, removed_ids=removed_ids, transactions=written)
+            replace_index_rows(
+                session, self._bucket_id, removed_ids=removed_ids, transactions=written, authority=operation
+            )
 
         return tuple(writes), deletions, drops, update_index, tuple(written), frozenset(removed_ids)
 
@@ -1700,10 +1702,16 @@ class TransactionCatalogueRepository:
         for transaction_id, transaction, _compared, _is_stored in changed:
             stored_row = holding.get(transaction_id)
             if stored_row is not None:
-                if transaction_id in current_ids and withhold_figures_without_business(stored_row) == transaction:
+                if (
+                    transaction_id in current_ids
+                    and withhold_figures_without_business(stored_row, authority=operation) == transaction
+                ):
                     # The row as any reader sees it: saving it back keeps the stored bytes.
                     continue
-                drops[transaction_id] = (figures_held_without_business(stored_row), transaction.modified_at)
+                drops[transaction_id] = (
+                    figures_held_without_business(stored_row, authority=operation),
+                    transaction.modified_at,
+                )
             writes.append(
                 transaction_row_write(
                     bucket_id=self._bucket_id,
@@ -1984,12 +1992,12 @@ class TransactionCatalogueRepository:
         if not facets_built:
             self._objects.rebuild_routing(
                 _NAMESPACE,
-                lambda session: build_facet_index(session, self._bucket_id, transactions),
+                lambda session: build_facet_index(session, self._bucket_id, transactions, authority=operation),
             )
         if not tally_built:
             self._objects.rebuild_routing(
                 _NAMESPACE,
-                lambda session: build_tally_index(session, self._bucket_id, transactions),
+                lambda session: build_tally_index(session, self._bucket_id, transactions, authority=operation),
             )
         if not lineage_built:
             self._objects.rebuild_routing(
@@ -2086,7 +2094,7 @@ class TransactionCatalogueRepository:
         def write_index(session: Connection) -> None:
             if bucket_holds_transactions(session, self._bucket_id):
                 return
-            rewrite_bucket_index(session, self._bucket_id, transactions)
+            rewrite_bucket_index(session, self._bucket_id, transactions, authority=operation)
             indexed = indexed_transaction_ids(session, self._bucket_id)
             if (
                 len(indexed) != len(transactions)
@@ -2131,7 +2139,7 @@ class TransactionCatalogueRepository:
         expected_digest = membership_digest(transaction.transaction_id for transaction in transactions)
 
         def rebuild(session: Connection) -> None:
-            rewrite_bucket_index(session, self._bucket_id, transactions)
+            rewrite_bucket_index(session, self._bucket_id, transactions, authority=operation)
             # The plaintext date rows a bucket wrote before this layout are superseded by the index.
             session.exec_driver_sql("DROP TABLE IF EXISTS transaction_date_index")
             adopted = indexed_transaction_ids(session, self._bucket_id)

@@ -54,7 +54,7 @@ def _verify(
 ) -> tuple[list[ModeloVerificationFinding], dict[int, ModeloPreconditionFailure]]:
     repository = Transactions(
         bucket_id="13000000-0000-4000-8000-000000000303",
-        catalogue=TransactionCatalogue.from_transactions(rows),
+        catalogue=TransactionCatalogue.from_transactions(rows, authority=operation),
     )
     work, target = work_and_target(repository.bucket_id, tuple(_issue(row.transaction_id) for row in rows))
     findings: list[ModeloVerificationFinding] = []

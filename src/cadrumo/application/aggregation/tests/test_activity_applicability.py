@@ -95,7 +95,7 @@ def _declared(categories: str | None) -> tuple[UserProfileFact, ...]:
 
 
 def _income(categories: str | None, *, operation: PinnedAuthorityOperation) -> CalculationSourceResolution:
-    transactions = TransactionCatalogue.from_transactions(_rows())
+    transactions = TransactionCatalogue.from_transactions(_rows(), authority=operation)
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     repository.save(transactions, operation=operation)
     resolver = LedgerRentaIncomeAggregationSourceResolver(

@@ -395,13 +395,15 @@ def test_a_derivation_on_a_persons_classification_keeps_the_person_as_its_decide
         classification=BusinessClassification.BUSINESS,
         operation=pinned_operation_for_tests(),
     )
-    before = ledger_transaction_payload(ledger.row(by_hand, operation=pinned_operation_for_tests()))
+    before = ledger_transaction_payload(
+        ledger.row(by_hand, operation=pinned_operation_for_tests()), authority=pinned_operation_for_tests()
+    )
     assert (before.classification_decided_by, before.figures_derived) == ("manual", False)
 
     derive(ledger, by_hand, actor=PERSON)
 
     derived = ledger.row(by_hand, operation=pinned_operation_for_tests())
-    payload = ledger_transaction_payload(derived)
+    payload = ledger_transaction_payload(derived, authority=pinned_operation_for_tests())
     assert payload.classified_by == "derived:iva-category"
     assert payload.classification_decided_by == "manual"
     assert payload.figures_derived is True
@@ -414,12 +416,16 @@ def test_a_derivation_on_a_rules_classification_becomes_the_runners_decision_and
     by_rule = add_row_classified_by_a_rule(
         ledger, description="classified by a rule", operation=pinned_operation_for_tests()
     )
-    ruled = ledger_transaction_payload(ledger.row(by_rule, operation=pinned_operation_for_tests()))
+    ruled = ledger_transaction_payload(
+        ledger.row(by_rule, operation=pinned_operation_for_tests()), authority=pinned_operation_for_tests()
+    )
     assert (ruled.classification_decided_by, ruled.figures_derived) == ("rule:synthetic", False)
 
     derive(ledger, by_rule, actor=PERSON)
 
-    payload = ledger_transaction_payload(ledger.row(by_rule, operation=pinned_operation_for_tests()))
+    payload = ledger_transaction_payload(
+        ledger.row(by_rule, operation=pinned_operation_for_tests()), authority=pinned_operation_for_tests()
+    )
     assert payload.figures_derived is True
     assert payload.classification_decided_by == "manual"
 
@@ -435,7 +441,9 @@ def test_a_derivation_by_an_automation_keeps_the_derivation_stamp_as_the_decider
 
     derive(ledger, by_automation, actor=AUTOMATION)
 
-    payload = ledger_transaction_payload(ledger.row(by_automation, operation=pinned_operation_for_tests()))
+    payload = ledger_transaction_payload(
+        ledger.row(by_automation, operation=pinned_operation_for_tests()), authority=pinned_operation_for_tests()
+    )
     assert payload.figures_derived is True
     assert payload.classification_decided_by == payload.classified_by == "derived:iva-category"
 
@@ -443,7 +451,9 @@ def test_a_derivation_by_an_automation_keeps_the_derivation_stamp_as_the_decider
 def test_an_unprocessed_row_serves_its_own_stamp_and_no_derived_figures(ledger: Ledger) -> None:
     unprocessed = add_row(ledger, description="not yet processed", operation=pinned_operation_for_tests())
 
-    payload = ledger_transaction_payload(ledger.row(unprocessed, operation=pinned_operation_for_tests()))
+    payload = ledger_transaction_payload(
+        ledger.row(unprocessed, operation=pinned_operation_for_tests()), authority=pinned_operation_for_tests()
+    )
 
     assert payload.classification_decided_by == payload.classified_by
     assert payload.figures_derived is False

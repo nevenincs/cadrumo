@@ -176,7 +176,7 @@ def _resolve(year: int, invoice: Invoice, *, operation: PinnedAuthorityOperation
     invoice_repository = InMemoryInvoiceCatalogueRepository()
     invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
     transaction_repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    transaction_repository.save(TransactionCatalogue.from_transactions(()), operation=operation)
+    transaction_repository.save(TransactionCatalogue.from_transactions((), authority=operation), operation=operation)
     with bundled_indexed_authority().operation() as operation:
         return ledger_iva_resolver(
             transaction_repository=transaction_repository,

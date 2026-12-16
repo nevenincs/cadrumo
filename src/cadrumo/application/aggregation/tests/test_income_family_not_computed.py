@@ -141,7 +141,7 @@ def _context(
 def _resolve(
     *rows: Transaction, context: CalculationSourceContext, operation: PinnedAuthorityOperation
 ) -> CalculationSourceResolution:
-    transactions = TransactionCatalogue.from_transactions(rows)
+    transactions = TransactionCatalogue.from_transactions(rows, authority=operation)
     repository = InMemoryTransactionCatalogueRepository(bucket_id=_BUCKET)
     repository.save(transactions, operation=operation)
     resolver = LedgerRentaIncomeAggregationSourceResolver(

@@ -35,8 +35,10 @@ from cadrumo.domain.calculations.registry.tests.published_authority import (
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.bindings import resolve_available_bound_inputs_by_casilla_id
 from ....domain.calculations.registry.formula_runtime import calculate_registry_snapshot
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.models import Invoice
@@ -66,7 +68,7 @@ _NATURAL_PERSON_NIF = "12345678Z"
 _COMPANY_NIF = "B00010025"
 
 
-def _quarter(*, gestoria_nif: str) -> tuple[InvoiceCatalogue, TransactionCatalogue]:
+def _quarter(*, gestoria_nif: str, authority: GovernedFactSource) -> tuple[InvoiceCatalogue, TransactionCatalogue]:
     fee = paying_movement(
         "GESTORIA-0125", date(_YEAR, 2, 10), cash=Decimal("318.00"), irpf_category="actividad_economica"
     )
@@ -97,13 +99,15 @@ def _quarter(*, gestoria_nif: str) -> tuple[InvoiceCatalogue, TransactionCatalog
         bucket_id=BUCKET,
     )
     movements = (fee, rent.model_copy(update={"invoice_id": landlord.invoice_id}))
-    return build_invoice_catalogue((gestoria, landlord)), TransactionCatalogue.from_transactions(movements)
+    return build_invoice_catalogue((gestoria, landlord)), TransactionCatalogue.from_transactions(
+        movements, authority=authority
+    )
 
 
 def _resolve(
-    modelo: str, *, gestoria_nif: str = _NATURAL_PERSON_NIF
+    modelo: str, *, gestoria_nif: str = _NATURAL_PERSON_NIF, authority: GovernedFactSource
 ) -> tuple[RegistrySnapshot, CalculationSourceResolution]:
-    invoices, movements = _quarter(gestoria_nif=gestoria_nif)
+    invoices, movements = _quarter(gestoria_nif=gestoria_nif, authority=authority)
     snapshot = published_snapshot(modelo, filing_year=_YEAR, period="1T")
     resolver = RetencionesAggregationSourceResolver(
         ports=RetencionObservationPorts(repository=EmptyRetencionStore()),
@@ -134,8 +138,10 @@ def _casillas(snapshot: RegistrySnapshot, resolution: CalculationSourceResolutio
     return {str(casilla): value for casilla, value in result.values.items()}
 
 
-def test_a_natural_person_gestorias_retencion_fills_modelo_111_activity_boxes() -> None:
-    snapshot, resolution = _resolve("111")
+def test_a_natural_person_gestorias_retencion_fills_modelo_111_activity_boxes(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    snapshot, resolution = _resolve("111", authority=operation)
 
     casillas = _casillas(snapshot, resolution)
 
@@ -146,8 +152,8 @@ def test_a_natural_person_gestorias_retencion_fills_modelo_111_activity_boxes() 
     assert casillas["30"] == Decimal("45.00")
 
 
-def test_a_landlord_companys_retencion_fills_modelo_115() -> None:
-    snapshot, resolution = _resolve("115")
+def test_a_landlord_companys_retencion_fills_modelo_115(operation: PinnedAuthorityOperation) -> None:
+    snapshot, resolution = _resolve("115", authority=operation)
 
     casillas = _casillas(snapshot, resolution)
 
@@ -157,8 +163,10 @@ def test_a_landlord_companys_retencion_fills_modelo_115() -> None:
     assert casillas["03"] == Decimal("285.00")
 
 
-def test_an_slps_professional_fee_with_a_stated_retencion_holds_modelo_111_back() -> None:
-    _, resolution = _resolve("111", gestoria_nif=_COMPANY_NIF)
+def test_an_slps_professional_fee_with_a_stated_retencion_holds_modelo_111_back(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    _, resolution = _resolve("111", gestoria_nif=_COMPANY_NIF, authority=operation)
 
     assert resolution.binding_values == {}
     assert resolution.unresolved_binding_ids
@@ -170,18 +178,20 @@ def test_an_slps_professional_fee_with_a_stated_retencion_holds_modelo_111_back(
     assert dict(fact.values) == {"invoice": "G-2025-014", "counterparty": "Gestoría Ejemplo", "amount": "45.00"}
 
 
-def test_the_slps_fee_does_not_disturb_modelo_115() -> None:
-    _, resolution = _resolve("115", gestoria_nif=_COMPANY_NIF)
+def test_the_slps_fee_does_not_disturb_modelo_115(operation: PinnedAuthorityOperation) -> None:
+    _, resolution = _resolve("115", gestoria_nif=_COMPANY_NIF, authority=operation)
 
     assert resolution.diagnostics == ()
 
 
-def test_an_unpaid_invoice_is_not_yet_a_retencion_for_a_natural_person() -> None:
-    invoices, _ = _quarter(gestoria_nif=_NATURAL_PERSON_NIF)
+def test_an_unpaid_invoice_is_not_yet_a_retencion_for_a_natural_person(operation: PinnedAuthorityOperation) -> None:
+    invoices, _ = _quarter(gestoria_nif=_NATURAL_PERSON_NIF, authority=operation)
     snapshot = published_snapshot("111", filing_year=_YEAR, period="1T")
     resolver = RetencionesAggregationSourceResolver(
         ports=RetencionObservationPorts(repository=EmptyRetencionStore()),
-        invoice_catalogue=invoice_catalogue_ports(invoices, TransactionCatalogue.from_transactions(())),
+        invoice_catalogue=invoice_catalogue_ports(
+            invoices, TransactionCatalogue.from_transactions((), authority=operation)
+        ),
     )
 
     with (
@@ -218,12 +228,12 @@ def _slp_fee() -> Invoice:
     )
 
 
-def test_the_quarters_modelo_111_is_held_back_by_an_unpaid_slp_fee() -> None:
+def test_the_quarters_modelo_111_is_held_back_by_an_unpaid_slp_fee(operation: PinnedAuthorityOperation) -> None:
     snapshot = published_snapshot("111", filing_year=2026, period="1T")
     resolver = RetencionesAggregationSourceResolver(
         ports=RetencionObservationPorts(repository=EmptyRetencionStore()),
         invoice_catalogue=invoice_catalogue_ports(
-            build_invoice_catalogue((_slp_fee(),)), TransactionCatalogue.from_transactions(())
+            build_invoice_catalogue((_slp_fee(),)), TransactionCatalogue.from_transactions((), authority=operation)
         ),
     )
 
@@ -245,12 +255,12 @@ def test_the_quarters_modelo_111_is_held_back_by_an_unpaid_slp_fee() -> None:
     ]
 
 
-def test_another_quarters_modelo_111_is_not_held_back_by_it() -> None:
+def test_another_quarters_modelo_111_is_not_held_back_by_it(operation: PinnedAuthorityOperation) -> None:
     snapshot = published_snapshot("111", filing_year=2026, period="2T")
     resolver = RetencionesAggregationSourceResolver(
         ports=RetencionObservationPorts(repository=EmptyRetencionStore()),
         invoice_catalogue=invoice_catalogue_ports(
-            build_invoice_catalogue((_slp_fee(),)), TransactionCatalogue.from_transactions(())
+            build_invoice_catalogue((_slp_fee(),)), TransactionCatalogue.from_transactions((), authority=operation)
         ),
     )
 
@@ -277,10 +287,10 @@ def test_another_quarters_modelo_111_is_not_held_back_by_it() -> None:
 
 
 def _resolve_professional(
-    year: int, *, irpf_category: str | None
+    year: int, *, irpf_category: str | None, authority: GovernedFactSource
 ) -> tuple[RegistrySnapshot, CalculationSourceResolution]:
     invoices, movements = professional_fee_quarter(
-        year, tax_id=NATURAL_PERSON_PROFESSIONAL_NIF, irpf_category=irpf_category, bucket_id=BUCKET
+        year, tax_id=NATURAL_PERSON_PROFESSIONAL_NIF, irpf_category=irpf_category, bucket_id=BUCKET, authority=authority
     )
     snapshot = published_snapshot("111", filing_year=year, period="1T")
     resolver = RetencionesAggregationSourceResolver(
@@ -307,12 +317,14 @@ def _supported_years() -> tuple[int, ...]:
     return tuple(support.years)
 
 
-def test_a_professionals_retencion_fills_modelo_111_in_every_supported_year() -> None:
+def test_a_professionals_retencion_fills_modelo_111_in_every_supported_year(
+    operation: PinnedAuthorityOperation,
+) -> None:
     years = _supported_years()
     assert _YEAR in years
 
     for year in years:
-        snapshot, resolution = _resolve_professional(year, irpf_category="actividad_economica")
+        snapshot, resolution = _resolve_professional(year, irpf_category="actividad_economica", authority=operation)
         result = calculate_registry_snapshot(
             snapshot,
             operation=pinned_operation_for_tests(),
@@ -333,8 +345,8 @@ def test_a_professionals_retencion_fills_modelo_111_in_every_supported_year() ->
         }, year
 
 
-def test_an_unclassified_payment_holds_modelo_111_back_with_a_finding() -> None:
-    _, resolution = _resolve_professional(_YEAR, irpf_category=None)
+def test_an_unclassified_payment_holds_modelo_111_back_with_a_finding(operation: PinnedAuthorityOperation) -> None:
+    _, resolution = _resolve_professional(_YEAR, irpf_category=None, authority=operation)
 
     assert resolution.binding_values == {}
     assert {"modelo-111-actividades-dinerario-retenciones", "modelo-111-actividades-dinerario-base"} <= {

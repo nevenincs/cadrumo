@@ -112,7 +112,9 @@ async def _correct(
 ) -> _Run:
     monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: BUCKET)
     stored = _office_rent()
-    scenario = ClassificationScenario(TransactionCatalogue.from_transactions((stored,)), operation=operation)
+    scenario = ClassificationScenario(
+        TransactionCatalogue.from_transactions((stored,), authority=operation), operation=operation
+    )
     run = _Run(scenario, stored)
     context = SimpleNamespace(
         identity=SimpleNamespace(

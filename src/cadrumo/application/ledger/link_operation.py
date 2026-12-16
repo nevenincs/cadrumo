@@ -290,7 +290,8 @@ class LedgerLinkExecutor:
             if transaction is None:
                 raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
             canonical = ledger_transaction_result_payload(
-                build_manual_ledger_result(profile_id, transaction, result.bucket_event_ids)
+                build_manual_ledger_result(profile_id, transaction, result.bucket_event_ids),
+                authority=context.authority_operation,
             )
         return LedgerLinkProjection(
             profile_id=payload.profile_id,

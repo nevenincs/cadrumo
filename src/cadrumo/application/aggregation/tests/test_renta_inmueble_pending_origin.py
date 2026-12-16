@@ -78,7 +78,9 @@ def _total(year: int, amount: str | None) -> RowCarryAttestation:
 def test_a_start_before_the_ejercicio_asks_only_for_the_origin_years_not_before_it(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    resolution = resolve_carry(year, arrendado_desde=date(year - 2, 7, 1), lease_start=date(year - 2, 7, 1))
+    resolution = resolve_carry(
+        year, arrendado_desde=date(year - 2, 7, 1), lease_start=date(year - 2, 7, 1), authority=operation
+    )
 
     assert _asked(year, resolution, RentaInmuebleCause.PENDING_EXPENSES_UNSTATED) == {1, 2}
     assert findings(resolution, RentaInmuebleCause.LETTING_START_UNSTATED) == []
@@ -90,14 +92,16 @@ def test_a_start_long_before_the_ejercicio_asks_for_the_whole_window(
 ) -> None:
     revision = m100_revision(year)
     long_ago = date(year - window(revision) - 3, 1, 1)
-    resolution = resolve_carry(year, arrendado_desde=long_ago, lease_start=long_ago)
+    resolution = resolve_carry(year, arrendado_desde=long_ago, lease_start=long_ago, authority=operation)
 
     assert _asked(year, resolution, RentaInmuebleCause.PENDING_EXPENSES_UNSTATED) == set(range(1, window(revision) + 1))
 
 
 @pytest.mark.parametrize("year", _YEARS)
 def test_a_property_first_let_in_the_ejercicio_raises_nothing(year: int, operation: PinnedAuthorityOperation) -> None:
-    resolution = resolve_carry(year, arrendado_desde=date(year, 1, 1), lease_start=date(year, 1, 1))
+    resolution = resolve_carry(
+        year, arrendado_desde=date(year, 1, 1), lease_start=date(year, 1, 1), authority=operation
+    )
 
     for cause in PENDING_CAUSES:
         assert findings(resolution, cause) == [], (year, cause)
@@ -108,7 +112,7 @@ def test_a_property_first_let_in_the_ejercicio_raises_nothing(year: int, operati
 def test_an_unstated_start_blocks_on_the_start_even_when_let_only_in_the_ejercicio(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    resolution = resolve_carry(year, start_unstated=True, lease_start=date(year, 1, 1))
+    resolution = resolve_carry(year, start_unstated=True, lease_start=date(year, 1, 1), authority=operation)
 
     (finding,) = findings(resolution, RentaInmuebleCause.LETTING_START_UNSTATED)
     assert finding.reason == "source_domain_not_ready"
@@ -121,7 +125,7 @@ def test_an_earlier_lease_with_an_unstated_start_asks_for_the_whole_window_and_t
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
     revision = m100_revision(year)
-    resolution = resolve_carry(year, start_unstated=True, lease_start=date(year - 1, 6, 1))
+    resolution = resolve_carry(year, start_unstated=True, lease_start=date(year - 1, 6, 1), authority=operation)
 
     assert len(findings(resolution, RentaInmuebleCause.LETTING_START_UNSTATED)) == 1
     assert _asked(year, resolution, RentaInmuebleCause.PENDING_EXPENSES_UNSTATED) == set(range(1, window(revision) + 1))
@@ -131,13 +135,20 @@ def test_an_earlier_lease_with_an_unstated_start_asks_for_the_whole_window_and_t
 def test_a_held_earlier_return_is_said_to_be_unread_and_the_statement_is_still_asked(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    resolution = resolve_carry(year, arrendado_desde=date(year - 1, 1, 1), lease_start=date(year - 1, 1, 1), held=True)
+    resolution = resolve_carry(
+        year, arrendado_desde=date(year - 1, 1, 1), lease_start=date(year - 1, 1, 1), held=True, authority=operation
+    )
 
     assert findings(resolution, RentaInmuebleCause.PENDING_EXPENSES_UNSTATED) == []
     assert _asked(year, resolution, RentaInmuebleCause.PENDING_EXPENSES_HELD_RETURN_UNSTATED) == {1}
 
     settled = resolve_carry(
-        year, stated(year, 1, None), arrendado_desde=date(year - 1, 1, 1), lease_start=date(year - 1, 1, 1), held=True
+        year,
+        stated(year, 1, None),
+        arrendado_desde=date(year - 1, 1, 1),
+        lease_start=date(year - 1, 1, 1),
+        held=True,
+        authority=operation,
     )
     for cause in PENDING_CAUSES:
         assert findings(settled, cause) == [], (year, cause)
@@ -147,7 +158,7 @@ def test_a_held_earlier_return_is_said_to_be_unread_and_the_statement_is_still_a
 def test_a_total_of_nothing_stated_before_the_split_answers_every_origin_year(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    resolution = resolve_carry(year, _total(year, None))
+    resolution = resolve_carry(year, _total(year, None), authority=operation)
 
     for cause in PENDING_CAUSES:
         assert findings(resolution, cause) == [], (year, cause)
@@ -157,7 +168,7 @@ def test_a_total_of_nothing_stated_before_the_split_answers_every_origin_year(
 def test_a_total_amount_stated_before_the_split_asks_for_each_origin_year(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    resolution = resolve_carry(year, _total(year, "500"), stated(year, 2, None))
+    resolution = resolve_carry(year, _total(year, "500"), stated(year, 2, None), authority=operation)
 
     assert _asked(year, resolution, RentaInmuebleCause.PENDING_EXPENSES_TOTAL_UNSPLIT) == {1, 3}
     assert findings(resolution, RentaInmuebleCause.PENDING_EXPENSES_UNSTATED) == []
@@ -189,7 +200,7 @@ def test_the_window_rule_reads_only_the_stored_facts() -> None:
 def test_the_carry_left_by_an_origin_year_never_reaches_a_net_yield_while_unknown(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    resolution = resolve_carry(year, stated(year, 1, "100"), stated(year, 2, None))
+    resolution = resolve_carry(year, stated(year, 1, "100"), stated(year, 2, None), authority=operation)
 
     assert _asked(year, resolution, RentaInmuebleCause.PENDING_EXPENSES_UNSTATED) == {3}
     assert (column(m100_revision(year), RentaInmuebleRowField.RENDIMIENTO_NETO), 1) not in (

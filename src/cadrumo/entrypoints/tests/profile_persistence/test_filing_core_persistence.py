@@ -145,6 +145,7 @@ def test_approval_basis_reloads_persisted_transaction_catalogue(tmp_path: Path) 
                             description="First persisted catalogue row",
                         ),
                     ),
+                    authority=_authority_operation_for_test,
                 ),
                 operation=_authority_operation_for_test,
             )
@@ -165,6 +166,7 @@ def test_approval_basis_reloads_persisted_transaction_catalogue(tmp_path: Path) 
                             description="Second persisted catalogue row",
                         ),
                     ),
+                    authority=_authority_operation_for_test,
                 ),
                 operation=_authority_operation_for_test,
             )

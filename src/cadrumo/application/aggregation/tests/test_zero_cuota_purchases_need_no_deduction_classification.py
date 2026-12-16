@@ -68,7 +68,7 @@ _PREMIUM = Decimal("240.00")
 
 def _aggregate(*transactions: Transaction, operation: PinnedAuthorityOperation) -> IvaLedgerAggregation:
     return aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions(transactions),
+        TransactionCatalogue.from_transactions(transactions, authority=operation),
         period=_PERIOD,
         ledger_profile_id=_PROFILE_ID,
         investment_asset_register=BienesInversionIvaRegister(),

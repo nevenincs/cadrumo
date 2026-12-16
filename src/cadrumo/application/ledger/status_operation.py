@@ -13,6 +13,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.transactions.dates import transaction_filing_date
 from ...domain.transactions.models import TransactionCatalogue
@@ -275,7 +276,9 @@ class LedgerStatusExecutor:
                 bucket_id=bucket_id,
                 period=period,
                 ports=ports,
-                catalogue=transactions if period is None else _filed_in_period(transactions, period),
+                catalogue=transactions
+                if period is None
+                else _filed_in_period(transactions, period, authority=operation),
                 preflight=preflight,
                 tally=tally,
                 money=money,
@@ -315,10 +318,13 @@ class LedgerStatusExecutor:
         return await capture_read_result(context, read, task_name="ledger-status")
 
 
-def _filed_in_period(transactions: TransactionCatalogue, period: Period) -> TransactionCatalogue:
+def _filed_in_period(
+    transactions: TransactionCatalogue, period: Period, *, authority: GovernedFactSource
+) -> TransactionCatalogue:
     """Narrow the period's partition, a superset chosen by eligible span, to the rows filed in ``period``."""
     return TransactionCatalogue.from_transactions(
-        transaction for transaction in transactions.values() if period.contains(transaction_filing_date(transaction))
+        (transaction for transaction in transactions.values() if period.contains(transaction_filing_date(transaction))),
+        authority=authority,
     )
 
 
@@ -351,7 +357,7 @@ def _with_snapshot_rows(
     if not missing:
         return transactions
     return TransactionCatalogue.from_transactions(
-        (*transactions.values(), *repository.load_by_ids(missing, operation=operation).values())
+        (*transactions.values(), *repository.load_by_ids(missing, operation=operation).values()), authority=operation
     )
 
 

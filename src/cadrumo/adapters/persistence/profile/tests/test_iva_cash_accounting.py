@@ -76,7 +76,7 @@ def test_repository_backed_projection_matches_the_pure_projection_for_a_cross_qu
                 ),
             ),
         )
-        catalogue = TransactionCatalogue.from_transactions((cash_purchase,))
+        catalogue = TransactionCatalogue.from_transactions((cash_purchase,), authority=_authority_operation_for_test)
         pure = _pure_projection(catalogue, period=_Q1_2026, operation=operation)
 
         with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_PARITY_BUCKET_ID) as profile:

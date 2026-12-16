@@ -75,8 +75,14 @@ def test_each_bucket_ledger_is_independent(secure_objects: SecureObjectRepositor
 
     autonoma_tx = _tx("autonoma-1", amount=Decimal("100.00"))
     retailer_tx = _tx("retailer-1", amount=Decimal("250.00"))
-    autonoma.save(TransactionCatalogue.from_transactions((autonoma_tx,)), operation=pinned_operation_for_tests())
-    retailer.save(TransactionCatalogue.from_transactions((retailer_tx,)), operation=pinned_operation_for_tests())
+    autonoma.save(
+        TransactionCatalogue.from_transactions((autonoma_tx,), authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
+    )
+    retailer.save(
+        TransactionCatalogue.from_transactions((retailer_tx,), authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
+    )
 
     autonoma_rows = tuple(autonoma.load(operation=pinned_operation_for_tests()).values())
     retailer_rows = tuple(retailer.load(operation=pinned_operation_for_tests()).values())
@@ -90,7 +96,9 @@ def test_each_bucket_ledger_is_independent(secure_objects: SecureObjectRepositor
 
 def test_unknown_bucket_loads_empty(secure_objects: SecureObjectRepository) -> None:
     TransactionCatalogueRepository(bucket_id="autonoma", objects=secure_objects).save(
-        TransactionCatalogue.from_transactions((_tx("autonoma-1", amount=Decimal("100.00")),)),
+        TransactionCatalogue.from_transactions(
+            (_tx("autonoma-1", amount=Decimal("100.00")),), authority=pinned_operation_for_tests()
+        ),
         operation=pinned_operation_for_tests(),
     )
     fresh = TransactionCatalogueRepository(bucket_id="never-used", objects=secure_objects).load(

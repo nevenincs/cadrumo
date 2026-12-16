@@ -57,7 +57,7 @@ class _TransactionCatalogueReader:
         in_window: list[Transaction] = []
         out_of_window: list[OutOfWindowTransactionIndexEntry] = []
         for transaction in self._catalogue.values():
-            earliest, latest = transaction_eligible_date_span(transaction)
+            earliest, latest = transaction_eligible_date_span(transaction, authority=operation)
             if earliest <= end and latest >= start:
                 in_window.append(transaction)
                 continue
@@ -68,7 +68,7 @@ class _TransactionCatalogueReader:
                 ),
             )
         return LedgerDatePartition(
-            in_window=TransactionCatalogue.from_transactions(in_window),
+            in_window=TransactionCatalogue.from_transactions(in_window, authority=operation),
             out_of_window=tuple(out_of_window),
             out_of_window_summary=OutOfWindowTransactionSummary.from_index_entries(out_of_window),
             index_complete=False,

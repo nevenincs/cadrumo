@@ -312,10 +312,7 @@ async def _commit_reviewed_decision(
         def project() -> LedgerLlmOperationResult:
             with validating_governed_facts(context.authority_operation):
                 return project_ledger_llm_writer_result(
-                    written,
-                    operand=operand,
-                    baseline=baseline,
-                    digest=digest,
+                    written, operand=operand, baseline=baseline, digest=digest, authority=context.authority_operation
                 )
 
         result = await asyncio.to_thread(project)

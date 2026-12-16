@@ -92,7 +92,7 @@ class LedgerViewExecutor:
             result = get_manual_transaction(
                 bucket_id=bucket_id, transaction_id=selected, ports=ports, catalogue=catalogue, operation=operation
             )
-            canonical = ledger_transaction_result_payload(result)
+            canonical = ledger_transaction_result_payload(result, authority=operation)
             if canonical.bucket_id != bucket_id or canonical.transaction_id != selected:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             history = read_whole_ledger_history(

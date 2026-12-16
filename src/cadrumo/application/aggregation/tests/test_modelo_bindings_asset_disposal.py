@@ -109,7 +109,7 @@ def _income(
     operation: PinnedAuthorityOperation,
 ) -> CalculationSourceResolution:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(TransactionCatalogue.from_transactions(rows), operation=operation)
+    repository.save(TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation)
     with bundled_indexed_authority().operation() as operation:
         return LedgerRentaIncomeAggregationSourceResolver(
             ports=catalogue_read_ports(invoices=InvoiceCatalogue(), transactions=TransactionCatalogue()),

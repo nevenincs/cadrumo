@@ -126,7 +126,8 @@ def seed_linked_rows(
 ) -> None:
     """Persist the saver's linked ledger rows as the bucket's transaction catalogue."""
     TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).save(
-        TransactionCatalogue.from_transactions(tuple(_transaction(row) for row in rows)), operation=operation
+        TransactionCatalogue.from_transactions(tuple(_transaction(row) for row in rows), authority=operation),
+        operation=operation,
     )
 
 

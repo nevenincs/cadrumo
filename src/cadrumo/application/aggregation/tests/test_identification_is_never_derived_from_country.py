@@ -30,6 +30,7 @@ from cadrumo.domain.calculations.registry.authority import bundled_indexed_autho
 from cadrumo.domain.iva.schema import IvaCategory
 
 from ....core.period import Period
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -98,9 +99,9 @@ def _row(provider_id: str, *, established_in: str | None, identified_in: str | N
     )
 
 
-def _accepted(transaction: Transaction) -> bool:
+def _accepted(transaction: Transaction, *, authority: GovernedFactSource) -> bool:
     aggregation = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions([transaction]),
+        TransactionCatalogue.from_transactions([transaction], authority=authority),
         period=_PERIOD,
     )
     return aggregation.issues == () and len(aggregation.observations) == 1
@@ -134,13 +135,13 @@ def test_the_outcome_tracks_identification_and_ignores_establishment(
     identification does. That is what "nothing derives one from the other"
     means operationally.
     """
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation:
         row = _row(
             f"sweep-{established_in}-{identified_in}",
             established_in=established_in,
             identified_in=identified_in,
         )
-        assert _accepted(row) is accepted
+        assert _accepted(row, authority=operation) is accepted
 
 
 def test_no_aggregation_module_builds_an_identification_from_a_country() -> None:

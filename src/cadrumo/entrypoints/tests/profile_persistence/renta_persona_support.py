@@ -429,7 +429,7 @@ def seed_activity_ledger(
         rows.append(_receipt(item, invoice.invoice_id))
     rows.extend(_expense(expense) for expense in expenses)
     TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).save(
-        TransactionCatalogue.from_transactions(rows), operation=operation
+        TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation
     )
     InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).save(build_invoice_catalogue(issued))
     if inventory_book:

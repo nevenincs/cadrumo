@@ -568,6 +568,7 @@ def test_a_lifecycle_result_states_the_replaced_state_and_the_operations_that_re
     before: TransactionLifecycleState,
     after: TransactionLifecycleState,
     reversed_by: tuple[str, ...],
+    pinned_authority: PinnedAuthorityOperation,
 ) -> None:
     replaced = _stored_row(before, BusinessClassification.MIXED, Decimal("0.40"))
     written = replaced.model_copy(update={"lifecycle_state": after})
@@ -578,6 +579,7 @@ def test_a_lifecycle_result_states_the_replaced_state_and_the_operations_that_re
         build_manual_ledger_result(str(_PROFILE), written, (_EVENT_ID,)),
         replaced,
         language=DEFAULT_OUTPUT_LANGUAGE,
+        authority=pinned_authority,
     )
 
     assert projection.transaction.lifecycle_state == after.value
@@ -590,7 +592,9 @@ def test_a_lifecycle_result_states_the_replaced_state_and_the_operations_that_re
 
 
 @pytest.mark.usefixtures("pinned_authority")
-def test_an_exclusion_result_states_the_classification_and_share_it_overwrote() -> None:
+def test_an_exclusion_result_states_the_classification_and_share_it_overwrote(
+    pinned_authority: PinnedAuthorityOperation,
+) -> None:
     replaced = _stored_row(_ACTIVE, BusinessClassification.MIXED, Decimal("0.40"))
     written = replaced.model_copy(
         update={
@@ -606,6 +610,7 @@ def test_an_exclusion_result_states_the_classification_and_share_it_overwrote() 
         build_manual_ledger_result(str(_PROFILE), written, (_EVENT_ID,)),
         replaced,
         language=DEFAULT_OUTPUT_LANGUAGE,
+        authority=pinned_authority,
     )
 
     assert projection.transaction.business_classification == "REVIEWED_EXCLUDED"
@@ -618,7 +623,9 @@ def test_an_exclusion_result_states_the_classification_and_share_it_overwrote() 
 
 
 @pytest.mark.usefixtures("pinned_authority")
-def test_a_lifecycle_result_is_refused_without_the_row_the_action_replaced() -> None:
+def test_a_lifecycle_result_is_refused_without_the_row_the_action_replaced(
+    pinned_authority: PinnedAuthorityOperation,
+) -> None:
     """A result that could not say what it replaced is not released as a success."""
     replaced = _stored_row(_ACTIVE, BusinessClassification.BUSINESS, None)
     written = replaced.model_copy(update={"lifecycle_state": _ARCHIVED})
@@ -631,5 +638,10 @@ def test_a_lifecycle_result_is_refused_without_the_row_the_action_replaced() -> 
     for missing in (None, another_row):
         with pytest.raises(ProfileAccessRefusedError):
             lifecycle_projections.project_lifecycle_mutation_from_action(
-                _PROFILE, LEDGER_ARCHIVE_OPERATION_DEFINITION_ID, result, missing, language=DEFAULT_OUTPUT_LANGUAGE
+                _PROFILE,
+                LEDGER_ARCHIVE_OPERATION_DEFINITION_ID,
+                result,
+                missing,
+                language=DEFAULT_OUTPUT_LANGUAGE,
+                authority=pinned_authority,
             )

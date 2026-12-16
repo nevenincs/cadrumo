@@ -83,7 +83,7 @@ class MemoizedTransactionCatalogueRepository:
                         from ...domain.transactions.models import TransactionCatalogue
 
                         cached = TransactionCatalogue.from_transactions(
-                            available[transaction_id] for transaction_id in key
+                            (available[transaction_id] for transaction_id in key), authority=operation
                         )
                     break
             if cached is None:

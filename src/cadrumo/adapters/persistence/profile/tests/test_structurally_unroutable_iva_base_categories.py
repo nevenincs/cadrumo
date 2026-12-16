@@ -97,7 +97,8 @@ def test_the_advisory_fires_live_for_a_present_unroutable_category(tmp_path: Pat
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
         repository.save(
-            TransactionCatalogue.from_transactions((domestic_zero_sale(),)), operation=pinned_operation_for_tests()
+            TransactionCatalogue.from_transactions((domestic_zero_sale(),), authority=pinned_operation_for_tests()),
+            operation=pinned_operation_for_tests(),
         )
         resolution = _resolve_q1_2025(repository)
 
@@ -117,7 +118,8 @@ def test_the_advisory_stays_silent_when_the_category_never_appears(tmp_path: Pat
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
         repository.save(
-            TransactionCatalogue.from_transactions((domestic_general_sale(),)), operation=pinned_operation_for_tests()
+            TransactionCatalogue.from_transactions((domestic_general_sale(),), authority=pinned_operation_for_tests()),
+            operation=pinned_operation_for_tests(),
         )
         resolution = _resolve_q1_2025(repository)
 

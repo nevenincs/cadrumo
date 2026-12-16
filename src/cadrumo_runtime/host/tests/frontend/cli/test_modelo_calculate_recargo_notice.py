@@ -143,7 +143,7 @@ def _seed_m130_income(
             },
         )
     TransactionCatalogueRepository(bucket_id=bucket_id).save(
-        TransactionCatalogue.from_transactions((income,)), operation=operation
+        TransactionCatalogue.from_transactions((income,), authority=operation), operation=operation
     )
 
 

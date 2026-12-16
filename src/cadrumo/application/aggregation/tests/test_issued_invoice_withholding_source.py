@@ -28,7 +28,7 @@ from ....core.aggregation import LedgerWithholdingDerivation
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.calculations.registry.ledger_renta_income_bindings import (
     ledger_renta_withholding_derivation_partition,
     resolve_ledger_renta_income_aggregation_binding_values,
@@ -146,7 +146,7 @@ def _invoice(
     )
 
 
-def _first_quarter() -> tuple[TransactionCatalogue, list[Invoice]]:
+def _first_quarter(*, authority: GovernedFactSource) -> tuple[TransactionCatalogue, list[Invoice]]:
     dated = (
         ("2026-001", date(2026, 1, 15)),
         ("2026-003", date(2026, 2, 14)),
@@ -182,11 +182,13 @@ def _first_quarter() -> tuple[TransactionCatalogue, list[Invoice]]:
         cobro.model_copy(update={"invoice_id": invoice.invoice_id})
         for cobro, invoice in zip((*cobros, kunde), invoices, strict=True)
     ]
-    return TransactionCatalogue.from_transactions(movements), invoices
+    return TransactionCatalogue.from_transactions(movements, authority=authority), invoices
 
 
-def test_stated_retenciones_reach_casilla_06_with_no_iva_treatment_and_either_side_links() -> None:
-    transactions, invoices = _first_quarter()
+def test_stated_retenciones_reach_casilla_06_with_no_iva_treatment_and_either_side_links(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    transactions, invoices = _first_quarter(authority=operation)
 
     aggregation = aggregate_renta_income_ledger(
         transactions,

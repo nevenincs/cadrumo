@@ -120,6 +120,7 @@ def test_declaring_vivienda_office_facts_clears_the_missing_censo_refusal(
                         usage_ratio_id=category.value,
                     ),
                 ),
+                authority=operation,
             ),
             operation=operation,
         )
@@ -173,6 +174,7 @@ def test_preflight_flags_home_office_ratio_without_applied_censo(
                         usage_ratio_id=category.value,
                     ),
                 ),
+                authority=operation,
             ),
             operation=operation,
         )
@@ -212,6 +214,7 @@ def test_preflight_accepts_home_office_ratio_after_matching_censo_apply(
                         usage_ratio_id=category.value,
                     ),
                 ),
+                authority=operation,
             ),
             operation=operation,
         )
@@ -254,6 +257,7 @@ def test_preflight_flags_home_office_ratio_that_disagrees_with_applied_censo(
                         usage_ratio_id=category.value,
                     ),
                 ),
+                authority=operation,
             ),
             operation=operation,
         )
@@ -328,6 +332,7 @@ def test_preflight_flags_a_home_office_category_with_no_usage_ratio_id(
                         usage_ratio_id=None,
                     ),
                 ),
+                authority=operation,
             ),
             operation=operation,
         )
@@ -382,6 +387,7 @@ def test_preflight_stays_silent_for_a_non_home_office_category(
                         usage_ratio_id=None,
                     ),
                 ),
+                authority=operation,
             ),
             operation=operation,
         )
@@ -438,6 +444,7 @@ def test_preflight_with_home_office_rows_decrypts_the_profile_once(
                         usage_ratio_id=category.value,
                     ),
                 ),
+                authority=operation,
             ),
             operation=operation,
         )

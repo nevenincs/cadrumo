@@ -93,7 +93,7 @@ def _ledger_row(provider_id: str, *, base: Decimal = _BASE) -> Transaction:
 def _book_rows(profile: TestRuntimeProfile, *rows: Transaction, operation: PinnedAuthorityOperation) -> None:
     objects = secure_object_repository_for_bucket(profile.bucket_id, profile.settings)
     TransactionCatalogueRepository(bucket_id=profile.bucket_id, objects=objects).save(
-        TransactionCatalogue.from_transactions(list(rows)), operation=operation
+        TransactionCatalogue.from_transactions(list(rows), authority=operation), operation=operation
     )
 
 

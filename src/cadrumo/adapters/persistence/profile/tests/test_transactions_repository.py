@@ -128,7 +128,10 @@ def test_partition_from_a_rebuilt_index_matches_the_partition_from_the_written_o
     q1_a = _transaction("partition-q1-a", date(2024, 1, 15), Decimal("10.00"))
     q1_b = _transaction("partition-q1-b", date(2024, 3, 31), Decimal("20.00"))
     q2 = _transaction("partition-q2", date(2024, 4, 1), Decimal("30.00"))
-    repo.save(TransactionCatalogue.from_transactions([q1_a, q1_b, q2]), operation=pinned_operation_for_tests())
+    repo.save(
+        TransactionCatalogue.from_transactions([q1_a, q1_b, q2], authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
+    )
 
     start, end = date(2024, 1, 1), date(2024, 3, 31)
     written = TransactionCatalogueRepository(bucket_id=runtime_profile.bucket_id).partition_by_date_range(

@@ -187,7 +187,9 @@ def test_a_write_through_another_repository_instance_records_the_dropped_figures
     loaded = ledger.transactions.load(operation=operation)
     edited = loaded.transactions[transaction_id].model_copy(update={"notes": "edited elsewhere"})
 
-    _another_instance(ledger).save(TransactionCatalogue.from_transactions([edited]), operation=operation)
+    _another_instance(ledger).save(
+        TransactionCatalogue.from_transactions([edited], authority=operation), operation=operation
+    )
 
     stored = _stored_row(ledger, transaction_id)
     assert stored["notes"] == "edited elsewhere"
@@ -208,7 +210,7 @@ def test_saving_an_untouched_legacy_row_through_another_instance_keeps_its_bytes
     before = _stored_envelope(ledger, transaction_id)[1].payload
     events_before = frozenset(ledger.events.load().events)
     loaded = ledger.transactions.load(operation=operation)
-    copied = TransactionCatalogue.from_transactions(row.model_copy() for row in loaded.values())
+    copied = TransactionCatalogue.from_transactions((row.model_copy() for row in loaded.values()), authority=operation)
 
     _another_instance(ledger).save(loaded, operation=operation)
     _another_instance(ledger).save(copied, operation=operation)
@@ -235,7 +237,7 @@ def test_a_cash_accounting_personal_row_writes_without_its_figures_and_records_t
             ),
         ),
     )
-    ledger.transactions.save(TransactionCatalogue.from_transactions([cash]), operation=operation)
+    ledger.transactions.save(TransactionCatalogue.from_transactions([cash], authority=operation), operation=operation)
     _relabel_as_personal(ledger, cash.transaction_id)
 
     read = ledger.row(cash.transaction_id, operation=operation)

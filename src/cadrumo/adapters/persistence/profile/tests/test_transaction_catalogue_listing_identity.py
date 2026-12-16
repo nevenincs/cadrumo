@@ -23,6 +23,7 @@ from cadrumo.application.ledger.manual_read import list_manual_transactions
 from cadrumo.application.ledger.read_ports import LedgerReadPorts
 
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from .....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
@@ -97,7 +98,9 @@ def _varied_transaction(index: int) -> Transaction:
     return Transaction.model_validate(payload)
 
 
-def _oracle_catalogue(objects: SecureObjectRepository, transaction_ids: list[str]) -> TransactionCatalogue:
+def _oracle_catalogue(
+    objects: SecureObjectRepository, transaction_ids: list[str], *, authority: GovernedFactSource
+) -> TransactionCatalogue:
     """Decode each stored row on its own through the fully validated constructors."""
     transactions: list[Transaction] = []
     for transaction_id in transaction_ids:
@@ -109,7 +112,7 @@ def _oracle_catalogue(objects: SecureObjectRepository, transaction_ids: list[str
         )
         assert record is not None
         transactions.append(Envelope[Transaction].model_validate_json(record.payload).payload)
-    return TransactionCatalogue.from_transactions(transactions)
+    return TransactionCatalogue.from_transactions(transactions, authority=authority)
 
 
 def test_full_load_and_manual_listing_equal_the_fully_validated_oracle(
@@ -117,7 +120,9 @@ def test_full_load_and_manual_listing_equal_the_fully_validated_oracle(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     """Load and listing carry the same transactions, order and fields as full validation."""
-    seeded = TransactionCatalogue.from_transactions(_varied_transaction(index) for index in range(_ROWS))
+    seeded = TransactionCatalogue.from_transactions(
+        (_varied_transaction(index) for index in range(_ROWS)), authority=authority_operation
+    )
     assert len(seeded) == _ROWS
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
@@ -126,7 +131,7 @@ def test_full_load_and_manual_listing_equal_the_fully_validated_oracle(
         )
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
         loaded = repository.load(operation=authority_operation)
-        oracle = _oracle_catalogue(profile.repository, list(loaded.transactions))
+        oracle = _oracle_catalogue(profile.repository, list(loaded.transactions), authority=authority_operation)
         ports = LedgerReadPorts(
             operation=authority_operation,
             transaction_repository=repository,

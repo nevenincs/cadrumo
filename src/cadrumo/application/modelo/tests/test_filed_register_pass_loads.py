@@ -183,7 +183,9 @@ def world(operation: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(reader_module, "load_modelo_work_profile", lambda **_: profile)
     units, sealed = _seal(operation, register, purchases)
     history = _CountingHistory(register)
-    transactions = _CountingTransactions(TransactionCatalogue.from_transactions(purchases), operation=operation)
+    transactions = _CountingTransactions(
+        TransactionCatalogue.from_transactions(purchases, authority=operation), operation=operation
+    )
     return units, sealed, history, transactions, operation
 
 

@@ -318,7 +318,10 @@ def test_check_reports_a_one_sided_invoice_link(
             linked_transaction = catalogue.get(transaction_id)
             assert linked_transaction is not None
             unlinked = linked_transaction.model_copy(update={"invoice_id": None})
-            transactions_repo.save(TransactionCatalogue.from_transactions([unlinked]), operation=authority_operation)
+            transactions_repo.save(
+                TransactionCatalogue.from_transactions([unlinked], authority=authority_operation),
+                operation=authority_operation,
+            )
             invoice = InvoiceCatalogueRepository(bucket_id=bucket_id).load().get(invoice_id)
             assert invoice is not None
             assert invoice.linked_transaction_ids == (transaction_id,)

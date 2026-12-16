@@ -93,9 +93,10 @@ class MemoryLedger:
 
     def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
         """Return the held rows addressed by ``transaction_ids``."""
-        with bundled_indexed_authority().operation():
+        with bundled_indexed_authority().operation() as operation:
             return TransactionCatalogue.from_transactions(
                 [self._transactions[item] for item in transaction_ids if item in self._transactions],
+                authority=operation,
             )
 
     def attach(self, transaction_id: str, evidence_id: str, fingerprint: str) -> None:

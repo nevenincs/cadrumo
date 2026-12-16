@@ -239,7 +239,10 @@ def _case(
         repository = TransactionCatalogueRepository(bucket_id=_PROFILE, objects=profile.repository)
         baseline = _movement("encrypted-reviewed-row", "121.00", row=1)
         other = _movement("encrypted-other-row", "64.00", row=2)
-        repository.save(TransactionCatalogue.from_transactions((baseline, other)), operation=authority_operation)
+        repository.save(
+            TransactionCatalogue.from_transactions((baseline, other), authority=authority_operation),
+            operation=authority_operation,
+        )
         # Opening a profile brings its store to the keyed layout the ledger view reads.
         profile.repository.adopt_row_layout()
         BucketEventHistoryRepository(objects=profile.repository).adopt_stored_layout()
@@ -748,7 +751,8 @@ def test_a_handle_that_names_more_than_one_movement_is_refused_by_the_ledger_vie
             movements[added.transaction_id] = added
             row += 1
         repository.save(
-            TransactionCatalogue.from_transactions(tuple(movements.values())), operation=authority_operation
+            TransactionCatalogue.from_transactions(tuple(movements.values()), authority=authority_operation),
+            operation=authority_operation,
         )
         firsts = [transaction_id[0] for transaction_id in movements]
         shared = next(first for first in firsts if firsts.count(first) > 1)

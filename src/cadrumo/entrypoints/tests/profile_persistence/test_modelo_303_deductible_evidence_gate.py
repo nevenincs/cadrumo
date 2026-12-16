@@ -374,7 +374,7 @@ def _calculate_irene_revision(
         direction=TransactionDirection.OUTGOING,
         taxable_base=Decimal("200.00"),
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((sale, purchase)), operation=operation)
+    tx_repo.save(TransactionCatalogue.from_transactions((sale, purchase), authority=operation), operation=operation)
     snapshot = published_authority_operation().snapshot("303", filing_year=_YEAR, period=_PERIOD)
     work_unit = create_work_unit(
         bucket_id=_BUCKET_ID,
@@ -1131,7 +1131,7 @@ def test_output_iva_evidence_hint_is_advisory_and_names_current_cli_limit(
         direction=TransactionDirection.INCOMING,
         taxable_base=Decimal("1000.00"),
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((sale,)), operation=operation)
+    tx_repo.save(TransactionCatalogue.from_transactions((sale,), authority=operation), operation=operation)
     work_unit = _work_unit()
     filing_instance_evidence = general_m303_filing_evidence(
         work_unit.period, reference="test:m303-deductible-evidence", operation=operation

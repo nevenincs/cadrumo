@@ -215,7 +215,7 @@ def _verify_and_export(shape: _Revision, expense: Transaction, tmp_path: Path) -
         )
         work_unit_id, baseline_id = _seed(shape, bucket_id=bucket_id, operation=operation)
         transactions = TransactionCatalogueRepository(bucket_id=bucket_id)
-        transactions.save(TransactionCatalogue.from_transactions((expense,)), operation=operation)
+        transactions.save(TransactionCatalogue.from_transactions((expense,), authority=operation), operation=operation)
         catalogue = transactions.load(operation=operation)
         revisions = CalculationRevisionCatalogueRepository()
         seeded = revisions.load(operation=operation).get(baseline_id)

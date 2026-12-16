@@ -359,7 +359,7 @@ def persist_year_of_invoices(
             "resultado": devengada - deducible,
         }
     tx_repo = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
-    tx_repo.save(TransactionCatalogue.from_transactions(tuple(transactions)), operation=operation)
+    tx_repo.save(TransactionCatalogue.from_transactions(tuple(transactions), authority=operation), operation=operation)
     InvoiceCatalogueRepository(objects=secure_objects).save(build_invoice_catalogue(tuple(purchase_invoices)))
     return stored
 
@@ -452,4 +452,6 @@ def seed_m303_period_cuotas(
         )
         transactions.append(purchase)
     if transactions:
-        ledger.save(TransactionCatalogue.from_transactions((*stored, *transactions)), operation=operation)
+        ledger.save(
+            TransactionCatalogue.from_transactions((*stored, *transactions), authority=operation), operation=operation
+        )

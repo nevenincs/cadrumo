@@ -29,6 +29,7 @@ from .....application.operator_actions.models import ActionReference
 from .....core.external_constants import OutputLanguage
 from .....core.i18n.render import tr
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.contribuyente.inmueble_facts import ARRENDAMIENTO_SECTION, INMUEBLE_SECTION
 from .....domain.transactions.tests.rental_link_rows import rental_row
@@ -200,11 +201,12 @@ async def test_a_failed_read_offers_no_picker_and_says_so() -> None:
         assert notes == [tr("tui.ledger.link_picker.unavailable")]
 
 
-def _held_by(*, inmueble_ref: str, gasto_capital_inmobiliario: str) -> dict[str, str]:
+def _held_by(*, inmueble_ref: str, gasto_capital_inmobiliario: str, authority: GovernedFactSource) -> dict[str, str]:
     """The links a real ledger row holding these two rental facts serves, read the way the transaction door serves them."""
     projection = LedgerTransactionProjection.from_payload(
         ledger_transaction_payload(
-            rental_row(inmueble_ref=inmueble_ref, gasto_capital_inmobiliario=gasto_capital_inmobiliario)
+            rental_row(inmueble_ref=inmueble_ref, gasto_capital_inmobiliario=gasto_capital_inmobiliario),
+            authority=authority,
         )
     )
     return held_links(projection)
@@ -229,7 +231,7 @@ async def test_a_picker_for_a_linked_row_starts_at_the_link_the_row_holds_in_its
     options = _options(authority_operation, rows=True)
     prop = _served(options, "inmueble_ref")[0][1]
     concept = _served(options, "gasto_capital_inmobiliario")[0][1]
-    held = _held_by(inmueble_ref=prop, gasto_capital_inmobiliario=concept)
+    held = _held_by(inmueble_ref=prop, gasto_capital_inmobiliario=concept, authority=authority_operation)
     assert held == {"inmueble_ref": prop, "gasto_capital_inmobiliario": concept}
 
     async def read() -> dict[str, str]:
@@ -323,7 +325,9 @@ async def test_the_classification_pickers_start_at_the_links_the_selected_entry_
     prop = _served(options, "inmueble_ref")[0][1]
     concept = _served(options, "gasto_capital_inmobiliario")[0][1]
     projection = LedgerTransactionProjection.from_payload(
-        ledger_transaction_payload(rental_row(inmueble_ref=prop, gasto_capital_inmobiliario=concept))
+        ledger_transaction_payload(
+            rental_row(inmueble_ref=prop, gasto_capital_inmobiliario=concept), authority=authority_operation
+        )
     )
     records = _Records(projection)
     workspace = ledger_projection()

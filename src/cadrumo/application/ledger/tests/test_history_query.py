@@ -28,6 +28,7 @@ from ....domain.buckets.event import (
     derive_bucket_event_id,
 )
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.lineage_models import TransactionEditLineageEntry
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -141,18 +142,20 @@ def _transaction_event(object_id: str) -> BucketEvent:
 
 
 @contextmanager
-def _stored(*transactions: Transaction) -> Generator[TransactionCatalogueCoCommitWriterProtocol]:
+def _stored(
+    *transactions: Transaction, authority: GovernedFactSource
+) -> Generator[TransactionCatalogueCoCommitWriterProtocol]:
     """Build a deterministic catalogue through the application read protocol."""
     yield InMemoryTransactionRepository(
         bucket_id=_BUCKET,
-        catalogue=TransactionCatalogue.from_transactions(transactions),
+        catalogue=TransactionCatalogue.from_transactions(transactions, authority=authority),
     )
 
 
 def test_the_anchor_set_is_the_transaction_itself_when_it_has_no_lineage(operation: PinnedAuthorityOperation) -> None:
     """The baseline: one identity, one anchor."""
     transaction = _transaction(provider_id="a")
-    with _stored(transaction) as repository:
+    with _stored(transaction, authority=operation) as repository:
         anchors = ledger_history_object_ids(
             transaction_id=transaction.transaction_id, transaction_repository=repository, operation=operation
         )
@@ -166,7 +169,7 @@ def test_an_unknown_id_still_anchors_on_itself(operation: PinnedAuthorityOperati
     The catalogue no longer holds the old identity after an edit, so returning
     nothing here is what would make an operator's written-down id look invalid.
     """
-    with _stored(_transaction(provider_id="a")) as repository:
+    with _stored(_transaction(provider_id="a"), authority=operation) as repository:
         anchors = ledger_history_object_ids(
             transaction_id=_PRIOR, transaction_repository=repository, operation=operation
         )
@@ -177,7 +180,7 @@ def test_an_unknown_id_still_anchors_on_itself(operation: PinnedAuthorityOperati
 def test_split_siblings_are_excluded_unless_the_caller_opts_in(operation: PinnedAuthorityOperation) -> None:
     """Siblings share a parent; they are not earlier names for this row."""
     transaction = _transaction(provider_id="a")
-    with _stored(transaction) as repository:
+    with _stored(transaction, authority=operation) as repository:
         without = ledger_history_object_ids(
             transaction_id=transaction.transaction_id,
             transaction_repository=repository,
@@ -198,7 +201,7 @@ def test_split_siblings_are_excluded_unless_the_caller_opts_in(operation: Pinned
 def test_a_history_read_reports_its_anchors_and_ends_with_its_only_page(operation: PinnedAuthorityOperation) -> None:
     """A row without events answers one empty page that names no next page."""
     transaction = _transaction(provider_id="a")
-    with _stored(transaction) as repository:
+    with _stored(transaction, authority=operation) as repository:
         history = read_ledger_history(
             LedgerHistoryQuery(transaction_id=transaction.transaction_id),
             bucket_id=_BUCKET,
@@ -217,7 +220,7 @@ def test_a_history_read_reports_its_anchors_and_ends_with_its_only_page(operatio
 def test_the_assembled_chain_is_ordered_by_occurrence(operation: PinnedAuthorityOperation) -> None:
     """Ordering is the contract; a caller renders the chain as given."""
     transaction = _transaction(provider_id="a")
-    with _stored(transaction) as repository:
+    with _stored(transaction, authority=operation) as repository:
         history = read_ledger_history(
             LedgerHistoryQuery(transaction_id=transaction.transaction_id),
             bucket_id=_BUCKET,
@@ -259,7 +262,7 @@ def test_merged_history_uses_event_id_to_order_same_instant_lineage_events(opera
     event_repository = _EmptyBucketEventHistory(
         BucketEventHistoryCatalogue(events={event.event_id: event for event in events}),
     )
-    with _stored(transaction) as transaction_repository:
+    with _stored(transaction, authority=operation) as transaction_repository:
         history = read_whole_ledger_history(
             LedgerHistoryQuery(transaction_id=transaction.transaction_id),
             bucket_id=_BUCKET,

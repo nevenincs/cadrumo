@@ -116,7 +116,7 @@ def _stored_row(repository: TransactionCatalogueRepository, *, operation: Pinned
             "source_jurisdiction": "ES",
         }
     )
-    repository.save(TransactionCatalogue.from_transactions((row,)), operation=operation)
+    repository.save(TransactionCatalogue.from_transactions((row,), authority=operation), operation=operation)
     return row
 
 

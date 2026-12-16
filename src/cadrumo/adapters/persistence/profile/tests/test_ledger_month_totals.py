@@ -168,7 +168,9 @@ def test_the_month_objects_hold_the_recomputation_through_every_kind_of_write(
     kept = [
         row for row in transactions.load(operation=authority_operation).values() if row.transaction_id != seeded[12]
     ]
-    transactions.save(TransactionCatalogue.from_transactions(kept), operation=authority_operation)
+    transactions.save(
+        TransactionCatalogue.from_transactions(kept, authority=authority_operation), operation=authority_operation
+    )
     _assert_objects_are_the_recomputation(transactions, operation=authority_operation)
 
     opened = transactions.load_by_ids((seeded[15], seeded[18]), operation=authority_operation).transactions
@@ -326,6 +328,8 @@ def test_first_rows_saved_as_a_catalogue_are_counted_and_totalled_without_an_upg
         actions_manual.transaction_from_command(_command(index), occurred_at=_occurred(), operation=authority_operation)
         for index in range(6)
     ]
-    transactions.save(TransactionCatalogue.from_transactions(rows), operation=authority_operation)
+    transactions.save(
+        TransactionCatalogue.from_transactions(rows, authority=authority_operation), operation=authority_operation
+    )
     assert transactions.state_tally(operation=authority_operation) is not None
     _assert_objects_are_the_recomputation(transactions, operation=authority_operation)

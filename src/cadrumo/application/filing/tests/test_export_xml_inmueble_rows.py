@@ -134,7 +134,7 @@ def _resolution(
     statements: tuple[RowCarryAttestation, ...] = (),
 ) -> CalculationSourceResolution:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(TransactionCatalogue.from_transactions(transactions), operation=operation)
+    repository.save(TransactionCatalogue.from_transactions(transactions, authority=operation), operation=operation)
     profile = ModeloWorkProfile(
         record=create_user_profile_record(
             setup_state=ProfileSetupState.COMPLETE,

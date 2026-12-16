@@ -118,7 +118,8 @@ def _calculated(renta: SeededOperatorWork, year: int, *, operation: PinnedAuthor
                     business_classification=BusinessClassification.PERSONAL,
                 )
                 for month in range(4, 13)
-            )
+            ),
+            authority=operation,
         ),
         operation=operation,
     )

@@ -56,16 +56,19 @@ class InMemoryTransactionRepository:
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         if self._error is not None:
             raise self._error
-        return self._catalogue or TransactionCatalogue.from_transactions(())
+        return self._catalogue or TransactionCatalogue.from_transactions((), authority=operation)
 
     def load_for_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:
         catalogue = self.load(operation=operation)
         return TransactionCatalogue.from_transactions(
-            transaction
-            for transaction in catalogue.values()
-            if start <= (transaction.raw.value_date or transaction.raw.booked_date) <= end
+            (
+                transaction
+                for transaction in catalogue.values()
+                if start <= (transaction.raw.value_date or transaction.raw.booked_date) <= end
+            ),
+            authority=operation,
         )
 
     def load_by_ids(
@@ -74,7 +77,8 @@ class InMemoryTransactionRepository:
         catalogue = self.load(operation=operation)
         requested = frozenset(transaction_ids)
         return TransactionCatalogue.from_transactions(
-            transaction for transaction in catalogue.values() if transaction.transaction_id in requested
+            (transaction for transaction in catalogue.values() if transaction.transaction_id in requested),
+            authority=operation,
         )
 
     def partition_by_date_range(
@@ -95,7 +99,7 @@ class InMemoryTransactionRepository:
                     )
                 )
         return LedgerDatePartition(
-            in_window=TransactionCatalogue.from_transactions(in_window),
+            in_window=TransactionCatalogue.from_transactions(in_window, authority=operation),
             out_of_window=tuple(out_of_window),
             out_of_window_summary=OutOfWindowTransactionSummary.from_index_entries(out_of_window),
             index_complete=True,

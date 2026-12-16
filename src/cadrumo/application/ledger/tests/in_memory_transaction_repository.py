@@ -65,7 +65,7 @@ class InMemoryTransactionRepository(
         updated = dict(self._catalogue.transactions)
         updated.pop(current.transaction_id)
         updated[replacement.transaction_id] = replacement
-        self._catalogue = TransactionCatalogue.from_transactions(updated.values())
+        self._catalogue = TransactionCatalogue.from_transactions(updated.values(), authority=operation)
 
     @override
     def find_by_provider_transaction_id(
@@ -116,4 +116,6 @@ class InMemoryTransactionRepository(
             or stored_import_keys_holding(self._catalogue.values()).fingerprints & frozenset(absent_import_fingerprints)
         ):
             raise LedgerPersistenceConflictError("a transaction of this ledger insert is already stored")
-        self._catalogue = TransactionCatalogue.from_transactions((*self._catalogue.values(), *transactions))
+        self._catalogue = TransactionCatalogue.from_transactions(
+            (*self._catalogue.values(), *transactions), authority=operation
+        )

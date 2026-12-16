@@ -32,11 +32,11 @@ def test_preflight_does_not_flag_missing_category_on_income_transaction(
 
     report = preflight_transaction_catalogue(
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         bucket_id=BUCKET_ID,
         period=Q2_2026,
-        transactions=TransactionCatalogue.from_transactions((income,)),
+        transactions=TransactionCatalogue.from_transactions((income,), authority=operation),
         operation=operation,
     )
 
@@ -58,11 +58,11 @@ def test_preflight_still_flags_missing_category_on_expense_transaction(
 
     report = preflight_transaction_catalogue(
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         bucket_id=BUCKET_ID,
         period=Q2_2026,
-        transactions=TransactionCatalogue.from_transactions((expense,)),
+        transactions=TransactionCatalogue.from_transactions((expense,), authority=operation),
         operation=operation,
     )
 
@@ -88,11 +88,11 @@ def test_preflight_does_not_flag_missing_category_on_rental_expense_linked_to_a_
 
     report = preflight_transaction_catalogue(
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         bucket_id=BUCKET_ID,
         period=Q2_2026,
-        transactions=TransactionCatalogue.from_transactions((rental_expense,)),
+        transactions=TransactionCatalogue.from_transactions((rental_expense,), authority=operation),
         operation=operation,
     )
 
@@ -112,11 +112,11 @@ def test_preflight_flags_missing_category_on_an_expense_linked_to_a_property_wit
 
     report = preflight_transaction_catalogue(
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         bucket_id=BUCKET_ID,
         period=Q2_2026,
-        transactions=TransactionCatalogue.from_transactions((unrouted,)),
+        transactions=TransactionCatalogue.from_transactions((unrouted,), authority=operation),
         operation=operation,
     )
 
@@ -149,11 +149,11 @@ def test_preflight_flags_missing_category_on_income_refund_with_purchase_evidenc
 
     report = preflight_transaction_catalogue(
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         bucket_id=BUCKET_ID,
         period=Q2_2026,
-        transactions=TransactionCatalogue.from_transactions((refund,)),
+        transactions=TransactionCatalogue.from_transactions((refund,), authority=operation),
         operation=operation,
     )
 

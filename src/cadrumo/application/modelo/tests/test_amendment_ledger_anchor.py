@@ -35,6 +35,7 @@ from ....domain.calculations.registry.casilla_membership import (
 )
 from ....domain.calculations.registry.errors import RegistryValidationError
 from ....domain.calculations.registry.formula_runtime import calculate_registry_snapshot
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope, newest_authored_edition
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.modelos.calculation_revision import (
@@ -149,7 +150,7 @@ def test_a_revision_with_no_contributors_anchors_to_nothing_and_says_so(operatio
         amendment_draft=_revision(),
         work_unit=_work_unit(),
         transaction_repository=CatalogueTransactionRepository(
-            bucket_id=_WORK_BUCKET, catalogue=TransactionCatalogue.from_transactions(())
+            bucket_id=_WORK_BUCKET, catalogue=TransactionCatalogue.from_transactions((), authority=operation)
         ),
         now=_AMENDED_AT,
         operation=operation,
@@ -181,7 +182,7 @@ def test_the_anchor_describes_the_ledger_at_amend_time_not_at_baseline_time(
     )
     revision = _revision(purchase.transaction_id)
     tx_repo = CatalogueTransactionRepository(
-        bucket_id=_WORK_BUCKET, catalogue=TransactionCatalogue.from_transactions((sale, purchase))
+        bucket_id=_WORK_BUCKET, catalogue=TransactionCatalogue.from_transactions((sale, purchase), authority=operation)
     )
 
     # Base and cuota restated against the SAME gross, because the catalogue
@@ -189,7 +190,7 @@ def test_the_anchor_describes_the_ledger_at_amend_time_not_at_baseline_time(
     restated = purchase.model_copy(
         update={"taxable_base": Decimal("210.00"), "iva_amount": Decimal("32.00")},
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((sale, restated)), operation=operation)
+    tx_repo.save(TransactionCatalogue.from_transactions((sale, restated), authority=operation), operation=operation)
 
     snapshot, evidence = amendment_ledger_anchor(
         amendment_draft=revision,
@@ -223,7 +224,7 @@ def test_the_anchor_bundles_evidence_covering_every_fingerprinted_contributor(
     )
     revision = _revision(purchase.transaction_id)
     tx_repo = CatalogueTransactionRepository(
-        bucket_id=_WORK_BUCKET, catalogue=TransactionCatalogue.from_transactions((sale, purchase))
+        bucket_id=_WORK_BUCKET, catalogue=TransactionCatalogue.from_transactions((sale, purchase), authority=operation)
     )
 
     snapshot, evidence = amendment_ledger_anchor(
@@ -316,14 +317,14 @@ def _m193_revision(
     )
 
 
-def _contributing_purchase() -> tuple[Transaction, CatalogueTransactionRepository]:
+def _contributing_purchase(*, authority: GovernedFactSource) -> tuple[Transaction, CatalogueTransactionRepository]:
     purchase = _iva_transaction(
         "irene-purchase-no-evidence",
         direction=TransactionDirection.OUTGOING,
         taxable_base=Decimal("200.00"),
     )
     return purchase, CatalogueTransactionRepository(
-        bucket_id=_WORK_BUCKET, catalogue=TransactionCatalogue.from_transactions((purchase,))
+        bucket_id=_WORK_BUCKET, catalogue=TransactionCatalogue.from_transactions((purchase,), authority=authority)
     )
 
 
@@ -331,7 +332,7 @@ def test_an_amendment_of_a_revision_without_row_field_inputs_bundles_every_manua
     operation: PinnedAuthorityOperation,
 ) -> None:
     """A declarant scalar keeps its observation, so the amend-time capture explains it."""
-    purchase, tx_repo = _contributing_purchase()
+    purchase, tx_repo = _contributing_purchase(authority=operation)
     work_unit, draft = _m193_revision(
         casilla_inputs={_M193_DECLARED_EXPENSES: Decimal("250")},
         source_transaction_ids=(purchase.transaction_id,),
@@ -362,7 +363,7 @@ def test_a_row_field_scalar_input_is_refused_at_calculate_before_any_amendment_c
     The refusal calculate now applies names that same input, so no draft of
     this shape reaches an amendment.
     """
-    purchase, tx_repo = _contributing_purchase()
+    purchase, tx_repo = _contributing_purchase(authority=operation)
     inputs = {_M193_DECLARED_EXPENSES: Decimal("250"), _M193_PERCEPTOR_RETENCIONES: Decimal("40")}
     work_unit, draft = _m193_revision(casilla_inputs=inputs, source_transaction_ids=(purchase.transaction_id,))
     assert _M193_PERCEPTOR_RETENCIONES in draft.input_values_by_casilla_id

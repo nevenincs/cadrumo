@@ -189,7 +189,8 @@ def test_first_activity_2026_m303_calculates_linked_invoices_without_joint_retur
                 if transaction.direction is TransactionDirection.INCOMING
                 else transaction
                 for transaction in ledger.load(operation=operation).transactions.values()
-            )
+            ),
+            authority=operation,
         ),
         operation=operation,
     )

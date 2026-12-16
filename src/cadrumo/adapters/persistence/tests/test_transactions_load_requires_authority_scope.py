@@ -60,7 +60,7 @@ def _transaction() -> Transaction:
 
 def _persist_one_row(bucket_id: str) -> None:
     with bundled_indexed_authority().operation() as operation:
-        catalogue = TransactionCatalogue.from_transactions([_transaction()])
+        catalogue = TransactionCatalogue.from_transactions([_transaction()], authority=operation)
         TransactionCatalogueRepository(bucket_id=bucket_id).save(catalogue, operation=operation)
 
 

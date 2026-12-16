@@ -132,7 +132,7 @@ def _save_txns(
     objects: SecureObjectRepository, txns: tuple[Transaction, ...], *, operation: PinnedAuthorityOperation
 ) -> TransactionCatalogueRepository:
     tx_repo = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects)
-    tx_repo.save(TransactionCatalogue.from_transactions(txns), operation=operation)
+    tx_repo.save(TransactionCatalogue.from_transactions(txns, authority=operation), operation=operation)
     return tx_repo
 
 

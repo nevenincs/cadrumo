@@ -171,6 +171,7 @@ class LedgerAddExecutor:
                     advisory_input_classification=payload.input_classification,
                     advisory_sector_id=payload.prorrata_sector,
                     language=payload.output_language,
+                    authority=operation,
                 )
                 await context.events.effect(
                     OperationEffect.UPDATED if result.bucket_event_ids else OperationEffect.NONE

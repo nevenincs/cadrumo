@@ -94,7 +94,9 @@ def _source_capture(
     else:
         transactions = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects)
         transaction = payroll_payment()
-        transactions.save(TransactionCatalogue.from_transactions((transaction,)), operation=operation)
+        transactions.save(
+            TransactionCatalogue.from_transactions((transaction,), authority=operation), operation=operation
+        )
         loaded_transactions, revision_id = transactions.load_revisioned(operation=operation)
         transaction = loaded_transactions.transactions[transaction.transaction_id]
         capture = build_ledger_payment_withholding_capture(
@@ -108,7 +110,9 @@ def _source_capture(
 
         def edit_transaction() -> None:
             transactions.save(
-                TransactionCatalogue.from_transactions((transaction.model_copy(update={"group_label": "corrected"}),)),
+                TransactionCatalogue.from_transactions(
+                    (transaction.model_copy(update={"group_label": "corrected"}),), authority=operation
+                ),
                 operation=operation,
             )
 

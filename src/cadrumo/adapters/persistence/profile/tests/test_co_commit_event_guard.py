@@ -133,7 +133,7 @@ def test_a_co_committed_event_is_persisted(tmp_path: Path) -> None:
         save_transaction_catalogue_and_events(
             transaction_repository=transactions,
             event_repository=BucketEventHistoryRepository(),
-            catalogue=TransactionCatalogue.from_transactions([]),
+            catalogue=TransactionCatalogue.from_transactions([], authority=pinned_operation_for_tests()),
             events=(_event("co-committed"),),
             operation=pinned_operation_for_tests(),
         )
@@ -153,7 +153,7 @@ def test_a_concurrent_event_is_not_discarded_by_the_co_commit(tmp_path: Path) ->
         save_transaction_catalogue_and_events(
             transaction_repository=transactions,
             event_repository=event_repository,
-            catalogue=TransactionCatalogue.from_transactions([]),
+            catalogue=TransactionCatalogue.from_transactions([], authority=pinned_operation_for_tests()),
             events=(_event("co-committed"),),
             operation=pinned_operation_for_tests(),
         )

@@ -178,7 +178,7 @@ def declared_pair(authority: GovernedFactSource) -> tuple[TransactionCatalogue, 
     """Two issued invoices whose retención each invoice states, at 15 % and 7 %."""
     profesional = _transaction(provider_id="cobro-15", cash=_PROFESIONAL_CASH)
     reduced = _transaction(provider_id="cobro-07", cash=_REDUCED_CASH)
-    catalogue = TransactionCatalogue.from_transactions((profesional, reduced))
+    catalogue = TransactionCatalogue.from_transactions((profesional, reduced), authority=authority)
     invoices = (
         _issued_invoice(
             number="F-2026-001",
@@ -271,7 +271,7 @@ def test_an_inferred_row_raises_the_advisory_and_leaves_the_credit_unchanged(ope
     """
     transactions, invoices = declared_pair(authority=operation)
     inferred = _transaction(provider_id="cobro-sin-factura", cash=Decimal("850.00"))
-    transactions = TransactionCatalogue.from_transactions((*transactions.values(), inferred))
+    transactions = TransactionCatalogue.from_transactions((*transactions.values(), inferred), authority=operation)
 
     aggregation = _aggregate(transactions, invoices)
     revision = m130_2026_q1_revision()
@@ -298,7 +298,7 @@ def test_a_substrate_less_row_is_unresolved_rather_than_a_proven_zero(operation:
     """
     transactions, invoices = declared_pair(authority=operation)
     substrate_less = _transaction(provider_id="cobro-sin-base", cash=Decimal("400.00"))
-    transactions = TransactionCatalogue.from_transactions((*transactions.values(), substrate_less))
+    transactions = TransactionCatalogue.from_transactions((*transactions.values(), substrate_less), authority=operation)
 
     aggregation = _aggregate(transactions, invoices)
     revision = m130_2026_q1_revision()
@@ -337,7 +337,9 @@ def test_employment_and_non_activity_rows_never_reach_the_credit(operation: Gove
         irpf_category="rendimientos_trabajo",
     )
     uncategorised = _transaction(provider_id="sin-categoria", cash=Decimal("500.00"), irpf_category=None)
-    transactions = TransactionCatalogue.from_transactions((*transactions.values(), employment, uncategorised))
+    transactions = TransactionCatalogue.from_transactions(
+        (*transactions.values(), employment, uncategorised), authority=operation
+    )
 
     aggregation = _aggregate(transactions, invoices)
     revision = m130_2026_q1_revision()

@@ -94,7 +94,7 @@ def _purchase(year: int, deduction: tuple[str, str], category: IvaCategory, *, i
 
 def _resolve(year: int, row: Transaction, *, operation: PinnedAuthorityOperation) -> CalculationSourceResolution:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(TransactionCatalogue.from_transactions((row,)), operation=operation)
+    repository.save(TransactionCatalogue.from_transactions((row,), authority=operation), operation=operation)
     period = Period.from_year_and_code(year, "1T")
     with bundled_indexed_authority().operation() as operation:
         return ledger_iva_resolver(

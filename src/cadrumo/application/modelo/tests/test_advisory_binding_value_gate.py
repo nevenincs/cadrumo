@@ -31,6 +31,7 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.binding_grade_cap_reach import capped_binding_reach, snapshot_reach_date
 from ....domain.calculations.registry.binding_targets import revision_bindings_by_id
 from ....domain.calculations.registry.bindings import CasillaObservation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.schema_input_kind import InputKind
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
@@ -156,7 +157,7 @@ def _resolve(
         )
 
 
-def _receipt(provider_id: str, cash: Decimal) -> TransactionCatalogue:
+def _receipt(provider_id: str, cash: Decimal, *, authority: GovernedFactSource) -> TransactionCatalogue:
     """One activity receipt whose own record states a 2.000,00 base and 420,00 IVA at 21 %."""
     return TransactionCatalogue.from_transactions(
         (
@@ -168,18 +169,19 @@ def _receipt(provider_id: str, cash: Decimal) -> TransactionCatalogue:
                 iva_rate=Decimal("0.21"),
                 iva_amount=_IVA,
             ),
-        )
+        ),
+        authority=authority,
     )
 
 
-def _fully_paid() -> tuple[TransactionCatalogue, InvoiceCatalogue]:
+def _fully_paid(*, authority: GovernedFactSource) -> tuple[TransactionCatalogue, InvoiceCatalogue]:
     """The cash covers base plus IVA, so nothing was withheld."""
-    return _receipt("cobro-integro", _BASE + _IVA), InvoiceCatalogue()
+    return _receipt("cobro-integro", _BASE + _IVA, authority=authority), InvoiceCatalogue()
 
 
-def _short_paid() -> tuple[TransactionCatalogue, InvoiceCatalogue]:
+def _short_paid(*, authority: GovernedFactSource) -> tuple[TransactionCatalogue, InvoiceCatalogue]:
     """The cash falls 300,00 short with no linked invoice: the retención is reconstructed and left out."""
-    return _receipt("cobro-neto-sin-factura", _SHORT_PAID_CASH), InvoiceCatalogue()
+    return _receipt("cobro-neto-sin-factura", _SHORT_PAID_CASH, authority=authority), InvoiceCatalogue()
 
 
 def _stamp(snapshot: RegistrySnapshot, operation: PinnedAuthorityOperation) -> CalculationScreenStamp:
@@ -273,7 +275,7 @@ def test_a_zero_over_rows_that_carry_no_retencion_is_proven_and_withholds_nothin
     operation: PinnedAuthorityOperation,
 ) -> None:
     snapshot = _snapshot(operation)
-    resolution = _resolve(snapshot, *_fully_paid(), operation=operation)
+    resolution = _resolve(snapshot, *_fully_paid(authority=operation), operation=operation)
 
     assert resolution.binding_values[_CAPPED_BINDING] == Decimal("0")
     assert resolution.value_outcomes[_CAPPED_BINDING] is BindingValueOutcome.PROVEN_ZERO
@@ -294,7 +296,7 @@ def test_a_zero_over_rows_that_carry_no_retencion_is_proven_and_withholds_nothin
 
 def test_a_zero_over_rows_whose_retencion_was_left_out_withholds(operation: PinnedAuthorityOperation) -> None:
     snapshot = _snapshot(operation)
-    resolution = _resolve(snapshot, *_short_paid(), operation=operation)
+    resolution = _resolve(snapshot, *_short_paid(authority=operation), operation=operation)
 
     assert resolution.binding_values[_CAPPED_BINDING] == Decimal("0")
     assert resolution.value_outcomes[_CAPPED_BINDING] is BindingValueOutcome.FROM_BEARING_ROWS
@@ -337,7 +339,7 @@ def test_a_declared_credit_is_calculated_shown_and_refused_at_check_export_and_r
 def test_a_capped_value_whose_resolver_stated_no_outcome_withholds(operation: PinnedAuthorityOperation) -> None:
     """Teeth for the proven-zero pass: the same zero without the resolver's statement is refused."""
     snapshot = _snapshot(operation)
-    stated = _resolve(snapshot, *_fully_paid(), operation=operation)
+    stated = _resolve(snapshot, *_fully_paid(authority=operation), operation=operation)
     silent = stated.model_copy(update={"value_outcomes": {}})
 
     emitted, persisted = _calculated(operation, silent)

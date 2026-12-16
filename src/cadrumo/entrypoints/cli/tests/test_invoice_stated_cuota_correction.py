@@ -68,7 +68,7 @@ def _seed_payment(profile: RegisteredCliProfile, operation: PinnedAuthorityOpera
         profile_decode_context=operation.profile_decode_context(),
     ).bucket_id
     TransactionCatalogueRepository(bucket_id=bucket_id).save(
-        TransactionCatalogue.from_transactions((payment,)), operation=operation
+        TransactionCatalogue.from_transactions((payment,), authority=operation), operation=operation
     )
     seed_zero_iva_wallet_decision()
     return payment

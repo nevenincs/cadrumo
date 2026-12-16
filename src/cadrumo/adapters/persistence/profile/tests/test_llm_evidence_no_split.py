@@ -189,7 +189,7 @@ def test_no_split_reviewed_classification_refuses_stale_parent_and_preserves_enc
         ports=NO_EVIDENCE_LLM_PORTS,
     )
     newer = reviewed.model_copy(update={"notes": "newer evidence-review row"})
-    repository.save(TransactionCatalogue.from_transactions([newer]), operation=operation)
+    repository.save(TransactionCatalogue.from_transactions([newer], authority=operation), operation=operation)
     before_events = events.load()
     with (
         ledger_ports_for_test(

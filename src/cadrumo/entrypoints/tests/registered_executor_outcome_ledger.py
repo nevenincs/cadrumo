@@ -955,7 +955,9 @@ def assert_ledger_bulk_classify_outcome(ctx: ExecutorOutcome) -> None:
 
     expected_transactions = dict(transactions_before.transactions)
     expected_transactions[valid_transaction_id] = after_transaction
-    assert transactions_after == TransactionCatalogue.from_transactions(expected_transactions.values())
+    assert transactions_after == TransactionCatalogue.from_transactions(
+        expected_transactions.values(), authority=ctx.operation
+    )
 
 
 LEDGER_OUTCOME_ASSERTIONS: dict[str, Callable[[ExecutorOutcome], None]] = {

@@ -14,6 +14,7 @@ the repositories the caller already bound to one authenticated profile.
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 
 from ...core.errors.hierarchy import InternalInvariantError
@@ -90,7 +91,7 @@ def read_ledger_workspace_projection(
             LedgerReviewQuery(bucket_id=bucket_id),
             catalogue=catalogue,
             bucket_event_repository=ports.bucket_event_repository,
-            transaction_payload_builder=ledger_transaction_payload,
+            transaction_payload_builder=partial(ledger_transaction_payload, authority=authority),
         ),
         transactions=catalogue,
         invoices=invoice_catalogue,

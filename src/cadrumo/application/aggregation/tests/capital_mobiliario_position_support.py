@@ -153,7 +153,7 @@ def resolve_savings(
 ) -> CalculationSourceResolution:
     positions = {DEPOSIT: DEPOSIT_POSITION, SHARES: SHARES_POSITION} if positions is None else positions
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(TransactionCatalogue.from_transactions(rows), operation=operation)
+    repository.save(TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation)
     ports = RetencionSoportadaPorts(repository=_Records(records), absences=_Absences([_absence()] if attested else []))
     with bundled_indexed_authority().operation() as operation:
         return CapitalMobiliarioPositionSourceResolver(

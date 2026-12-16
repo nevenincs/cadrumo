@@ -16,7 +16,7 @@ from ....core.aggregation import (
     LedgerWithholdingDerivation,
 )
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.calculations.registry.ledger_renta_income_bindings import (
     ledger_renta_withholding_derivation_partition,
     resolve_ledger_renta_income_aggregation_binding_values,
@@ -161,7 +161,7 @@ def _income_resolver(
 # ---------------------------------------------------------------------------
 
 
-def test_irpf_actividad_economica_flows_despite_unclassified_business() -> None:
+def test_irpf_actividad_economica_flows_despite_unclassified_business(operation: PinnedAuthorityOperation) -> None:
     """irpf_category='actividad_economica' is the M130 eligibility gate.
 
     RD 439/2007 art. 110.2: pagos fraccionados apply to rendimientos de
@@ -182,7 +182,7 @@ def test_irpf_actividad_economica_flows_despite_unclassified_business() -> None:
         amount=amount,
         business_classification=BusinessClassification.NOT_YET_PROCESSED,
     )
-    catalogue = TransactionCatalogue.from_transactions((tx,))
+    catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
 
     result = aggregate_renta_income_ledger(
         catalogue,
@@ -201,7 +201,7 @@ def test_irpf_actividad_economica_flows_despite_unclassified_business() -> None:
     assert result.issues == ()
 
 
-def test_trabajo_income_excluded_from_m130() -> None:
+def test_trabajo_income_excluded_from_m130(operation: PinnedAuthorityOperation) -> None:
     """irpf_category='trabajo' transactions are excluded from M130 casillas.
 
     Rendimientos del trabajo (nóminas) are never subject to M130 pagos
@@ -221,7 +221,7 @@ def test_trabajo_income_excluded_from_m130() -> None:
         value_date=date(2024, 1, 15),
         amount=Decimal("1800.00"),
     )
-    catalogue = TransactionCatalogue.from_transactions((nomina, actividad))
+    catalogue = TransactionCatalogue.from_transactions((nomina, actividad), authority=operation)
 
     result = aggregate_renta_income_ledger(
         catalogue,
@@ -243,7 +243,7 @@ def test_trabajo_income_excluded_from_m130() -> None:
     assert result.casilla_aggregation.casilla_values[M130_INGRESOS_CASILLA] == Decimal("1800.00")
 
 
-def test_taxable_base_amount_populated_when_set() -> None:
+def test_taxable_base_amount_populated_when_set(operation: PinnedAuthorityOperation) -> None:
     """RentaIncomeObservation carries taxable_base_amount when transaction has taxable_base.
 
     The taxable_base_sum fact path lets the registry resolver sum the
@@ -260,7 +260,7 @@ def test_taxable_base_amount_populated_when_set() -> None:
         amount=gross,
         taxable_base=taxable,
     )
-    catalogue = TransactionCatalogue.from_transactions((tx,))
+    catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
 
     result = aggregate_renta_income_ledger(
         catalogue,
@@ -279,7 +279,7 @@ def test_taxable_base_amount_populated_when_set() -> None:
     assert obs.taxable_base_amount == taxable
 
 
-def test_net_paid_professional_invoice_derives_withheld_amount_for_m130() -> None:
+def test_net_paid_professional_invoice_derives_withheld_amount_for_m130(operation: PinnedAuthorityOperation) -> None:
     """Professional invoice withholding is the invoice gross minus bank cash.
 
     Fixture: 2000 base + 420 IVA - 300 IRPF withholding = 2120 bank receipt.
@@ -296,7 +296,7 @@ def test_net_paid_professional_invoice_derives_withheld_amount_for_m130() -> Non
         iva_rate=Decimal("0.21"),
         iva_amount=Decimal("420.00"),
     )
-    catalogue = TransactionCatalogue.from_transactions((tx,))
+    catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
 
     aggregation = aggregate_renta_income_ledger(
         catalogue,
@@ -357,6 +357,7 @@ def test_a_mixed_classified_activity_receipt_is_undivided_at_the_binding(operati
         *,
         business_classification: BusinessClassification,
         business_pct: Decimal | None = None,
+        authority: GovernedFactSource,
     ) -> tuple[Decimal, Decimal]:
         tx = actividad_transaction(
             provider_id,
@@ -369,7 +370,7 @@ def test_a_mixed_classified_activity_receipt_is_undivided_at_the_binding(operati
             business_pct=business_pct,
         )
         aggregation = aggregate_renta_income_ledger(
-            TransactionCatalogue.from_transactions((tx,)),
+            TransactionCatalogue.from_transactions((tx,), authority=authority),
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=Q1_2024,
             modelo=M130_MODELO,
@@ -388,13 +389,13 @@ def test_a_mixed_classified_activity_receipt_is_undivided_at_the_binding(operati
         )
 
     business_income, business_retencion = resolved_pair(
-        "ae-business-undivided",
-        business_classification=BusinessClassification.BUSINESS,
+        "ae-business-undivided", business_classification=BusinessClassification.BUSINESS, authority=operation
     )
     mixed_income, mixed_retencion = resolved_pair(
         "ae-mixed-half-affected",
         business_classification=BusinessClassification.MIXED,
         business_pct=Decimal("0.50"),
+        authority=operation,
     )
 
     # The invoice, not the affectation, is what reaches the casillas, and the
@@ -423,7 +424,7 @@ def test_income_source_resolver_projects_withheld_amount_to_m130_casilla_06(
         iva_rate=Decimal("0.21"),
         iva_amount=Decimal("420.00"),
     )
-    transactions = TransactionCatalogue.from_transactions((tx,))
+    transactions = TransactionCatalogue.from_transactions((tx,), authority=operation)
     with bundled_indexed_authority().operation() as operation:
         context = CalculationSourceContext(
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
@@ -474,7 +475,7 @@ def test_a_revision_without_the_retenciones_binding_surfaces_the_lost_credit(
         iva_rate=Decimal("0.21"),
         iva_amount=Decimal("420.00"),
     )
-    transactions = TransactionCatalogue.from_transactions((tx,))
+    transactions = TransactionCatalogue.from_transactions((tx,), authority=operation)
     income_only = m130_revision_without_the_retenciones_binding()
     with bundled_indexed_authority().operation() as operation:
         context = CalculationSourceContext(
@@ -528,7 +529,7 @@ def test_a_revision_without_the_retenciones_binding_surfaces_the_lost_credit(
     ]
 
 
-def test_casilla_projection_uses_base_for_tagged_and_gross_for_untagged() -> None:
+def test_casilla_projection_uses_base_for_tagged_and_gross_for_untagged(operation: PinnedAuthorityOperation) -> None:
     """Casilla 01 projection carries computable income, never IVA-inclusive gross.
 
     A tagged professional invoice (1000 base +
@@ -550,7 +551,7 @@ def test_casilla_projection_uses_base_for_tagged_and_gross_for_untagged() -> Non
         amount=Decimal("500.00"),
         taxable_base=None,
     )
-    catalogue = TransactionCatalogue.from_transactions((tagged, untagged))
+    catalogue = TransactionCatalogue.from_transactions((tagged, untagged), authority=operation)
 
     result = aggregate_renta_income_ledger(
         catalogue,
@@ -573,7 +574,7 @@ def test_casilla_projection_uses_base_for_tagged_and_gross_for_untagged() -> Non
     assert projected != tagged.raw.amount + untagged.raw.amount
 
 
-def test_anti_tautology_irpf_category_controls_flow() -> None:
+def test_anti_tautology_irpf_category_controls_flow(operation: PinnedAuthorityOperation) -> None:
     """Anti-tautology: changing irpf_category changes which transactions flow.
 
     If the irpf_category filter were ignored, both test scenarios would
@@ -596,7 +597,7 @@ def test_anti_tautology_irpf_category_controls_flow() -> None:
         irpf_category="trabajo",
         business_classification=BusinessClassification.BUSINESS,
     )
-    catalogue_a = TransactionCatalogue.from_transactions((actividad, trabajo))
+    catalogue_a = TransactionCatalogue.from_transactions((actividad, trabajo), authority=operation)
     result_a = aggregate_renta_income_ledger(
         catalogue_a,
         bucket_id=SECURE_OBJECTS_BUCKET_ID,
@@ -621,7 +622,7 @@ def test_anti_tautology_irpf_category_controls_flow() -> None:
         amount=amount,
         irpf_category="actividad_economica",
     )
-    catalogue_b = TransactionCatalogue.from_transactions((actividad_b1, actividad_b2))
+    catalogue_b = TransactionCatalogue.from_transactions((actividad_b1, actividad_b2), authority=operation)
     result_b = aggregate_renta_income_ledger(
         catalogue_b,
         bucket_id=SECURE_OBJECTS_BUCKET_ID,
@@ -678,7 +679,7 @@ def test_cash_fallback_income_raises_the_ungrounded_substrate_advisory(operation
         amount=Decimal("1700.00"),
         taxable_base=None,
     )
-    transactions = TransactionCatalogue.from_transactions((tx,))
+    transactions = TransactionCatalogue.from_transactions((tx,), authority=operation)
     with bundled_indexed_authority().operation() as operation:
         context = CalculationSourceContext(
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
@@ -718,7 +719,7 @@ def test_substrate_declared_income_raises_no_ungrounded_advisory(operation: Pinn
         iva_rate=Decimal("0.21"),
         iva_amount=Decimal("420.00"),
     )
-    transactions = TransactionCatalogue.from_transactions((tx,))
+    transactions = TransactionCatalogue.from_transactions((tx,), authority=operation)
     with bundled_indexed_authority().operation() as operation:
         context = CalculationSourceContext(
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
@@ -755,7 +756,7 @@ def test_many_ungrounded_rows_raise_one_advisory_not_one_each(operation: PinnedA
         )
         for index in range(3)
     )
-    transactions = TransactionCatalogue.from_transactions(transactions)
+    transactions = TransactionCatalogue.from_transactions(transactions, authority=operation)
     with bundled_indexed_authority().operation() as operation:
         context = CalculationSourceContext(
             bucket_id=SECURE_OBJECTS_BUCKET_ID,

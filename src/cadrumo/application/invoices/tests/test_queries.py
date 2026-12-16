@@ -28,11 +28,11 @@ from .bank_row_support import incoming_bank_transaction
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
 
-def test_consistency_query_reports_one_sided_transaction_link() -> None:
+def test_consistency_query_reports_one_sided_transaction_link(operation: PinnedAuthorityOperation) -> None:
     invoice = consulting_invoice(payment_status=PaymentStatus.PAID)
     transaction = incoming_bank_transaction()
     drifted_transactions = link_invoice(
-        TransactionCatalogue.from_transactions([transaction]),
+        TransactionCatalogue.from_transactions([transaction], authority=operation),
         transaction.transaction_id,
         invoice.invoice_id,
     )
@@ -50,7 +50,7 @@ def test_repository_consistency_query_reads_both_required_catalogue_ports(operat
     transaction = incoming_bank_transaction()
     linked = link_invoice_transaction_catalogues(
         build_invoice_catalogue([invoice]),
-        TransactionCatalogue.from_transactions([transaction]),
+        TransactionCatalogue.from_transactions([transaction], authority=operation),
         invoice_id=invoice.invoice_id,
         transaction_id=transaction.transaction_id,
     )
@@ -84,4 +84,4 @@ class _TransactionCatalogueReader:
     def partition_by_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> LedgerDatePartition:
-        return partition_by_filing_date(self._catalogue.values(), start, end)
+        return partition_by_filing_date(self._catalogue.values(), start, end, authority=operation)

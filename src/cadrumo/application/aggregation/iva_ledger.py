@@ -745,14 +745,14 @@ def _register_acquisition_rows_outside_window(
     simply absent from the result, and the reciprocity contract refuses it.
     """
     if investment_asset_register is None:
-        return TransactionCatalogue.from_transactions(())
+        return TransactionCatalogue.from_transactions((), authority=operation)
     outside_ids = {
         record.acquisition_ledger_id
         for record in investment_asset_register.records
         if record.acquisition_year == filing_year and catalogue.get(record.acquisition_ledger_id) is None
     }
     if not outside_ids:
-        return TransactionCatalogue.from_transactions(())
+        return TransactionCatalogue.from_transactions((), authority=operation)
     return repository.load_by_ids(outside_ids, operation=operation)
 
 

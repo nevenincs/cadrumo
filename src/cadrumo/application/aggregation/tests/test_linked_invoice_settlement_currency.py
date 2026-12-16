@@ -25,7 +25,7 @@ from cadrumo.domain.calculations.registry.tests.published_authority import publi
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.calculations.registry.schema import ModeloRevision
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import IvaRate, PaymentStatus, resolve_invoice_legal_mention
@@ -166,17 +166,19 @@ def _invoice(
     )
 
 
-def _linked(invoice: Invoice, *receipts: Transaction) -> tuple[TransactionCatalogue, InvoiceCatalogue]:
-    catalogue = TransactionCatalogue.from_transactions(receipts)
+def _linked(
+    invoice: Invoice, *receipts: Transaction, authority: GovernedFactSource
+) -> tuple[TransactionCatalogue, InvoiceCatalogue]:
+    catalogue = TransactionCatalogue.from_transactions(receipts, authority=authority)
     for receipt in receipts:
         catalogue = link_invoice(catalogue, receipt.transaction_id, invoice.invoice_id)
     return catalogue, build_invoice_catalogue((invoice,))
 
 
 def _evidence(
-    invoice: Invoice, movement: Transaction
+    invoice: Invoice, movement: Transaction, *, authority: GovernedFactSource
 ) -> tuple[SalesInvoiceEvidencePayload, SalesInvoiceEvidenceRefusal | None]:
-    transactions, invoices = _linked(invoice, movement)
+    transactions, invoices = _linked(invoice, movement, authority=authority)
     linked = transactions.get(movement.transaction_id)
     assert linked is not None
     return sales_invoice_evidence_payload(
@@ -241,7 +243,7 @@ def test_a_movement_worth_half_the_invoice_declares_half_the_base_on_both_modelo
 ) -> None:
     """USD 1.060,00 worth 530,00 EUR pays half: 500,00 of base, and no stated credit; never the whole 1.000,00."""
     movement = _movement("1060.00", eur="530.00")
-    transactions, invoices = _linked(_invoice(movement), movement)
+    transactions, invoices = _linked(_invoice(movement), movement, authority=operation)
 
     annual = _m100(transactions, invoices, operation=operation)
     instalment = _m130(transactions, invoices, operation=operation)
@@ -260,16 +262,18 @@ def test_the_foreign_movement_reads_exactly_as_a_euro_movement_of_the_same_value
     foreign = _movement("1060.00", eur="530.00")
     euro = _movement("530.00", currency="EUR")
 
-    foreign_read = _m100(*_linked(_invoice(foreign), foreign), operation=operation)
-    euro_read = _m100(*_linked(_invoice(euro), euro), operation=operation)
+    foreign_read = _m100(*_linked(_invoice(foreign), foreign, authority=operation), operation=operation)
+    euro_read = _m100(*_linked(_invoice(euro), euro, authority=operation), operation=operation)
 
     assert foreign_read.binding_values == euro_read.binding_values
 
 
-def test_without_part_payment_allocation_the_same_figures_in_another_currency_are_refused() -> None:
+def test_without_part_payment_allocation_the_same_figures_in_another_currency_are_refused(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The digit-for-digit USD match that used to pass is an amount mismatch."""
     movement = _movement("1060.00", eur="530.00")
-    payload, refusal = _evidence(_invoice(movement), movement)
+    payload, refusal = _evidence(_invoice(movement), movement, authority=operation)
 
     assert refusal is SalesInvoiceEvidenceRefusal.AMOUNT_MISMATCH
     assert payload.taxable_base is None
@@ -278,7 +282,7 @@ def test_without_part_payment_allocation_the_same_figures_in_another_currency_ar
 def test_a_foreign_movement_worth_the_whole_invoice_grounds_it(operation: PinnedAuthorityOperation) -> None:
     """USD 2.120,00 worth 1.060,00 EUR settles it: the base and the stated retención both stand."""
     movement = _movement("2120.00", eur="1060.00")
-    transactions, invoices = _linked(_invoice(movement), movement)
+    transactions, invoices = _linked(_invoice(movement), movement, authority=operation)
 
     annual = _m100(transactions, invoices, operation=operation)
 
@@ -296,10 +300,10 @@ def test_a_foreign_movement_worth_the_whole_invoice_grounds_it(operation: Pinned
         pytest.param("1059.98", False, id="two-cents-under"),
     ],
 )
-def test_the_link_tolerance_decides_a_settlement(eur: str, settled: bool) -> None:
+def test_the_link_tolerance_decides_a_settlement(eur: str, settled: bool, operation: PinnedAuthorityOperation) -> None:
     """One cent either way is the same payment; two cents is not."""
     movement = _movement("2000.00", eur=eur)
-    payload, refusal = _evidence(_invoice(movement), movement)
+    payload, refusal = _evidence(_invoice(movement), movement, authority=operation)
 
     assert payload.taxable_base == (Decimal("1000.00") if settled else None)
     assert refusal is (None if settled else SalesInvoiceEvidenceRefusal.AMOUNT_MISMATCH)
@@ -310,7 +314,7 @@ def test_two_cents_over_declares_the_cash_and_says_why_through_the_resolver(
 ) -> None:
     """Above the tolerance no invoice figure stands: 1.060,02 of cash and the unusable-evidence finding."""
     movement = _movement("2000.00", eur="1060.02")
-    transactions, invoices = _linked(_invoice(movement), movement)
+    transactions, invoices = _linked(_invoice(movement), movement, authority=operation)
 
     annual = _m100(transactions, invoices, operation=operation)
 
@@ -321,7 +325,7 @@ def test_two_cents_over_declares_the_cash_and_says_why_through_the_resolver(
 def test_two_cents_under_is_a_part_payment_through_the_resolver(operation: PinnedAuthorityOperation) -> None:
     """Below the tolerance it is a share: 1.000,00 x 1.059,98 / 1.060,00 rounds to 999,98."""
     movement = _movement("2000.00", eur="1059.98")
-    transactions, invoices = _linked(_invoice(movement), movement)
+    transactions, invoices = _linked(_invoice(movement), movement, authority=operation)
 
     assert _m100(transactions, invoices, operation=operation).binding_values[_M100_INCOME] == Decimal("999.98")
 
@@ -330,7 +334,7 @@ def test_two_foreign_part_payments_add_up_by_their_eur_values(operation: PinnedA
     """USD 1.100,00 twice is 2.200,00 raw but 530,00 EUR twice: the invoice exactly, not an overpayment."""
     first = _movement("1100.00", eur="530.00", provider_id="cobro-1")
     second = _movement("1100.00", eur="530.00", provider_id="cobro-2")
-    transactions, invoices = _linked(_invoice(first, second), first, second)
+    transactions, invoices = _linked(_invoice(first, second), first, second, authority=operation)
 
     annual = _m100(transactions, invoices, operation=operation)
 
@@ -342,7 +346,7 @@ def test_receipts_overpay_by_their_eur_values_whatever_their_raw_sum(operation: 
     """USD 500,00 twice is 1.000,00 raw, under the 1.060,00 owed, but 600,00 EUR twice exceeds it."""
     first = _movement("500.00", eur="600.00", provider_id="cobro-1")
     second = _movement("500.00", eur="600.00", provider_id="cobro-2")
-    transactions, invoices = _linked(_invoice(first, second), first, second)
+    transactions, invoices = _linked(_invoice(first, second), first, second, authority=operation)
 
     annual = _m100(transactions, invoices, operation=operation)
 
@@ -352,8 +356,8 @@ def test_receipts_overpay_by_their_eur_values_whatever_their_raw_sum(operation: 
 def test_a_movement_with_no_eur_value_is_refused_and_never_compared_raw(operation: PinnedAuthorityOperation) -> None:
     """A USD 1.060,00 movement with no conversion matches nothing, and the row stays out as unresolved."""
     movement = _movement("1060.00")
-    payload, refusal = _evidence(_invoice(movement), movement)
-    annual = _m100(*_linked(_invoice(movement), movement), operation=operation)
+    payload, refusal = _evidence(_invoice(movement), movement, authority=operation)
+    annual = _m100(*_linked(_invoice(movement), movement, authority=operation), operation=operation)
 
     assert refusal is SalesInvoiceEvidenceRefusal.NO_EUR_VALUE
     assert payload.taxable_base is None
@@ -361,10 +365,10 @@ def test_a_movement_with_no_eur_value_is_refused_and_never_compared_raw(operatio
     assert any("USD" in diagnostic.message for diagnostic in annual.diagnostics)
 
 
-def test_an_unrated_foreign_invoice_paid_in_euro_has_no_common_currency() -> None:
+def test_an_unrated_foreign_invoice_paid_in_euro_has_no_common_currency(operation: PinnedAuthorityOperation) -> None:
     """An invoice with no stamped rate has no EUR total, so EUR 1.060,00 cannot settle it digit for digit."""
     movement = _movement("1060.00", currency="EUR")
-    payload, refusal = _evidence(_invoice(movement, currency="USD"), movement)
+    payload, refusal = _evidence(_invoice(movement, currency="USD"), movement, authority=operation)
 
     assert refusal is SalesInvoiceEvidenceRefusal.NO_EUR_VALUE
     assert payload.taxable_base is None
@@ -377,8 +381,8 @@ def test_an_unrated_foreign_invoice_paid_in_its_own_currency_declares_the_cash_w
     movement = _movement("1060.00", eur="636.00")
     invoice = _invoice(movement, currency="USD")
 
-    payload, refusal = _evidence(invoice, movement)
-    annual = _m100(*_linked(invoice, movement), operation=operation)
+    payload, refusal = _evidence(invoice, movement, authority=operation)
+    annual = _m100(*_linked(invoice, movement, authority=operation), operation=operation)
 
     assert refusal is SalesInvoiceEvidenceRefusal.NO_EUR_VALUE
     assert payload.taxable_base is None
@@ -391,7 +395,7 @@ def test_a_rated_foreign_invoice_paid_in_its_own_currency_at_another_rate_gives_
 ) -> None:
     """Settled in USD whatever the two rates: at the invoice's 0,50 the base is 500,00 and the retención 75,00."""
     movement = _movement("1060.00", eur="636.00")
-    transactions, invoices = _linked(_invoice(movement, currency="USD", fx_rate="0.50"), movement)
+    transactions, invoices = _linked(_invoice(movement, currency="USD", fx_rate="0.50"), movement, authority=operation)
 
     annual = _m100(transactions, invoices, operation=operation)
 
@@ -399,10 +403,10 @@ def test_a_rated_foreign_invoice_paid_in_its_own_currency_at_another_rate_gives_
     assert annual.binding_values[_M100_CREDIT] == Decimal("75.00")
 
 
-def test_a_third_currency_settles_a_rated_foreign_invoice_through_eur() -> None:
+def test_a_third_currency_settles_a_rated_foreign_invoice_through_eur(operation: PinnedAuthorityOperation) -> None:
     """GBP against USD meet in EUR: 605,00 total less 75,00 retención at 0,50 is the 530,00 the movement is worth."""
     movement = _movement("450.00", currency="GBP", eur="530.00")
-    payload, refusal = _evidence(_invoice(movement, currency="USD", fx_rate="0.50"), movement)
+    payload, refusal = _evidence(_invoice(movement, currency="USD", fx_rate="0.50"), movement, authority=operation)
 
     assert refusal is None
     assert payload.taxable_base == Decimal("500.00")

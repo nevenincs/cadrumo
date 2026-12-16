@@ -85,7 +85,9 @@ def test_loading_current_rows_runs_no_migration_read(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _authority_operation: PinnedAuthorityOperation
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        saved = TransactionCatalogue.from_transactions([_transaction("row-1"), _transaction("row-2")])
+        saved = TransactionCatalogue.from_transactions(
+            [_transaction("row-1"), _transaction("row-2")], authority=_authority_operation
+        )
         TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(saved, operation=_authority_operation)
         migrations = _count(monkeypatch, "migrate_targets_atomically")
         version_scans = _count(monkeypatch, "peek_many_schema_versions")
@@ -116,7 +118,9 @@ def test_catalogue_order_does_not_depend_on_index_set_iteration(
             return iter(self._iteration_order)
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        saved = TransactionCatalogue.from_transactions([_transaction(f"row-{index}") for index in range(3)])
+        saved = TransactionCatalogue.from_transactions(
+            [_transaction(f"row-{index}") for index in range(3)], authority=_authority_operation
+        )
         repository = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
         repository.save(saved, operation=_authority_operation)
         expected = tuple(sorted(saved.transactions))
@@ -141,7 +145,10 @@ def test_one_stale_row_still_refuses_the_whole_read(
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         stale = _transaction("row-stale")
         TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(
-            TransactionCatalogue.from_transactions([_transaction("row-current"), stale]), operation=_authority_operation
+            TransactionCatalogue.from_transactions(
+                [_transaction("row-current"), stale], authority=_authority_operation
+            ),
+            operation=_authority_operation,
         )
         stored_key = secure_object_key_digest(transaction_object_key(profile.bucket_id, stale.transaction_id))
         with session_scope(profile.repository.engine) as session:
@@ -164,7 +171,9 @@ def test_the_explicit_revalidation_read_proves_every_stored_row(
     """An ordinary read trusts the store's binding for each row's id; the explicit re-validation re-derives it."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(
-            TransactionCatalogue.from_transactions([_transaction(f"row-{index}") for index in range(3)]),
+            TransactionCatalogue.from_transactions(
+                [_transaction(f"row-{index}") for index in range(3)], authority=_authority_operation
+            ),
             operation=_authority_operation,
         )
         derivations: list[str] = []
@@ -190,7 +199,10 @@ def test_a_tampered_stored_row_is_refused_by_the_explicit_revalidation(
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         target = _transaction("row-tampered")
         TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(
-            TransactionCatalogue.from_transactions([_transaction("row-intact"), target]), operation=_authority_operation
+            TransactionCatalogue.from_transactions(
+                [_transaction("row-intact"), target], authority=_authority_operation
+            ),
+            operation=_authority_operation,
         )
         object_key = transaction_object_key(profile.bucket_id, target.transaction_id)
         record = profile.repository.load(

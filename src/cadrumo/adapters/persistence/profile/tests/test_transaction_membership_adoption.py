@@ -67,7 +67,7 @@ def _store_as_membership_list(
 ) -> None:
     """Leave ``rows`` stored as the earlier layout did: encrypted rows, one encrypted id list, no index."""
     TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects).save(
-        TransactionCatalogue.from_transactions(rows), operation=operation
+        TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation
     )
     lose_ledger_index(objects, _BUCKET)
     ids = listed if listed is not None else tuple(sorted(row.transaction_id for row in rows))

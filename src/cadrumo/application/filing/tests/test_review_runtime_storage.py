@@ -8,14 +8,17 @@ from cadrumo.application.filing.draft_review import transaction_catalogue_finger
 from cadrumo.core.hashing import content_hash_hex
 from cadrumo.domain.transactions.models import TransactionCatalogue
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .review_runtime_storage_support import review_runtime_transaction
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
 
-def test_transaction_catalogue_fingerprint_has_core_canonical_digest_parity() -> None:
+def test_transaction_catalogue_fingerprint_has_core_canonical_digest_parity(
+    operation: PinnedAuthorityOperation,
+) -> None:
     transaction = review_runtime_transaction("canonical")
-    catalogue = TransactionCatalogue.from_transactions((transaction,))
+    catalogue = TransactionCatalogue.from_transactions((transaction,), authority=operation)
     payload = [
         {
             "business_classification": transaction.business_classification.value,

@@ -413,7 +413,10 @@ def test_a_settled_classification_is_correlated_with_the_savings_link(world: _Wo
     )
     resolved = resolve_classification_patch_values(patch, _LINK_FIELDS, current=created, operation=world.operation)
     result = classification_result_from_action(
-        UUID(world.profile_id), _update_result(world, ports, created, **resolved), language=DEFAULT_OUTPUT_LANGUAGE
+        UUID(world.profile_id),
+        _update_result(world, ports, created, **resolved),
+        language=DEFAULT_OUTPUT_LANGUAGE,
+        authority=pinned_operation_for_tests(),
     )
 
     assert result.posicion_ref == _POSITION

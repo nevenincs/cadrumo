@@ -270,7 +270,8 @@ def seeded(tmp_path: Path, authority_operation: PinnedAuthorityOperation) -> Ite
     direct = {row.provider_id: _transaction(row) for row in _ROWS}
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         TransactionCatalogueRepository(bucket_id=_BUCKET).save(
-            TransactionCatalogue.from_transactions(direct.values()), operation=authority_operation
+            TransactionCatalogue.from_transactions(direct.values(), authority=authority_operation),
+            operation=authority_operation,
         )
         ports = compose_ledger_action_ports(bucket_id=_BUCKET, operation=authority_operation)
         parent = create_manual_transaction(
@@ -637,7 +638,8 @@ def _full_scan_status(period: Period | None, operation: PinnedAuthorityOperation
         whole
         if period is None or not period.has_date_span()
         else TransactionCatalogue.from_transactions(
-            transaction for transaction in whole.values() if period.contains(transaction_filing_date(transaction))
+            (transaction for transaction in whole.values() if period.contains(transaction_filing_date(transaction))),
+            authority=operation,
         )
     )
     report = summarize_manual_transactions(bucket_id=_BUCKET, period=period, ports=ports, catalogue=counted)

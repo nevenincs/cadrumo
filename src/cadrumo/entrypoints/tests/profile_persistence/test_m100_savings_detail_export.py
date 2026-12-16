@@ -107,7 +107,7 @@ def _seed_interest_row(objects: SecureObjectRepository, *, operation: PinnedAuth
         classified_by="manual",
     )
     TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).save(
-        TransactionCatalogue.from_transactions((row,)), operation=operation
+        TransactionCatalogue.from_transactions((row,), authority=operation), operation=operation
     )
 
 

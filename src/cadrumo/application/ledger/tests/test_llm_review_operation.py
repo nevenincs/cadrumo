@@ -24,6 +24,7 @@ from ....core.operations import (
     OperationTerminalCondition,
 )
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.transactions.classification_origin import ClassificationOrigin
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.errors import TransactionValidationError
@@ -181,9 +182,9 @@ class _Interactions:
 
 
 class _Repository:
-    def __init__(self, baseline: Transaction) -> None:
+    def __init__(self, baseline: Transaction, *, authority: GovernedFactSource) -> None:
         self.bucket_id = str(_PROFILE)
-        self.catalogue = TransactionCatalogue.from_transactions((baseline,))
+        self.catalogue = TransactionCatalogue.from_transactions((baseline,), authority=authority)
         self.loads = 0
 
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
@@ -204,7 +205,7 @@ class _Case:
             subject_ref=self.identity.subject_ref,
             payload=self.payload,
         )
-        self.repository = _Repository(self.baseline)
+        self.repository = _Repository(self.baseline, authority=authority)
         named = SimpleNamespace(bucket_id=str(_PROFILE))
         # Only the existing executor's declared ports are controlled here. No
         # persistence or provider engine is introduced by this unit fixture.
@@ -450,7 +451,8 @@ async def test_resume_preserves_exact_baseline_and_distinguishes_prewrite_from_p
             raise TransactionValidationError("pre-write validation")
         return result
 
-    def failed_projection(_result: ManualLedgerTransactionResult):
+    def failed_projection(_result: ManualLedgerTransactionResult, *, authority: GovernedFactSource):
+        del authority
         raise TransactionValidationError("post-write projection failure")
 
     monkeypatch.setattr(review_runtime, "require_active_bucket_id", lambda: str(_PROFILE))
@@ -691,7 +693,7 @@ def test_public_result_refuses_facts_from_another_outcome(
             provenance=operand.suggestion.provenance,
         )
     projected = writer_projection.project_ledger_llm_writer_result(
-        result, operand=operand, baseline=case.baseline, digest="f" * 64
+        result, operand=operand, baseline=case.baseline, digest="f" * 64, authority=authority_operation
     )
     changed = (
         {**projected.model_dump(), "child_transaction_ids": ("a" * 64,)}
@@ -921,7 +923,7 @@ _EVERY_FRONTEND = pytest.mark.parametrize(
 )
 
 
-def _worked_on_by_the_person(case: _Case) -> None:
+def _worked_on_by_the_person(case: _Case, *, authority: GovernedFactSource) -> None:
     """Store the case's row as one the person classified by hand and attached a document to."""
     case.baseline = case.baseline.model_copy(
         update={
@@ -931,7 +933,7 @@ def _worked_on_by_the_person(case: _Case) -> None:
             "attachment_ids": ("c" * 64,),
         }
     )
-    case.repository.catalogue = TransactionCatalogue.from_transactions((case.baseline,))
+    case.repository.catalogue = TransactionCatalogue.from_transactions((case.baseline,), authority=authority)
 
 
 def _executor_on(case: _Case, frontend: OperationFrontendProjection | None) -> LedgerLlmReviewExecutor:
@@ -955,7 +957,7 @@ async def test_a_review_asks_the_configured_reader_once_whichever_frontend_submi
     case = _Case(authority_operation, mode)
     case.payload = LedgerLlmReviewRequest.model_validate({**case.payload.model_dump(), "preview": preview})
     case.request = case.request.model_copy(update={"payload": case.payload})
-    _worked_on_by_the_person(case)
+    _worked_on_by_the_person(case, authority=authority_operation)
     calls = _model_calls(monkeypatch, case, mode)
 
     await _executor_on(case, frontend).execute(case.request, case.context)
@@ -995,7 +997,7 @@ async def test_a_response_commits_the_reviewed_decision_whichever_frontend_submi
 ) -> None:
     """The writer is reached with the same decision and the same reviewed row, after no further read."""
     case = _Case(authority_operation, mode)
-    _worked_on_by_the_person(case)
+    _worked_on_by_the_person(case, authority=authority_operation)
     checkpoint = case.checkpoint(case.operand(mode, children=children), action)
     loads_before = case.repository.loads
     written: list[tuple[object, object]] = []

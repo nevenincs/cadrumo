@@ -309,9 +309,9 @@ def linked_movements_for_period(
         invoices, period=period, window_ids={t.transaction_id for t in in_window}, operation=operation
     )
     if not outside:
-        return TransactionCatalogue.from_transactions(in_window)
+        return TransactionCatalogue.from_transactions(in_window, authority=operation)
     return TransactionCatalogue.from_transactions(
-        (*in_window, *repository.load_by_ids(outside, operation=operation).values())
+        (*in_window, *repository.load_by_ids(outside, operation=operation).values()), authority=operation
     )
 
 
@@ -505,9 +505,12 @@ def period_invoice_iva_side(
         operation=operation,
     )
     unpaid_window = TransactionCatalogue.from_transactions(
-        transaction
-        for transaction in window.values()
-        if transaction.transaction_id not in payments.paid_transaction_ids
+        (
+            transaction
+            for transaction in window.values()
+            if transaction.transaction_id not in payments.paid_transaction_ids
+        ),
+        authority=operation,
     )
     return PeriodInvoiceIvaSide(
         payments=payments,

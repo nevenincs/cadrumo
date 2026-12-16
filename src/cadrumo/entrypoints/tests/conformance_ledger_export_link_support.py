@@ -202,7 +202,8 @@ def _prepare_link(context: ConformanceFamilyContext) -> ConformancePreparation:
         assert event.payload["invoice_id"] == invoice.invoice_id
 
         canonical = ledger_transaction_result_payload(
-            build_manual_ledger_result(bucket_id, transaction, (event.event_id,))
+            build_manual_ledger_result(bucket_id, transaction, (event.event_id,)),
+            authority=context.operation,
         )
         expected = LedgerLinkOperationResult(
             profile_id=context.profile_id,
@@ -284,7 +285,8 @@ def _prepare_unlink(context: ConformanceFamilyContext) -> ConformancePreparation
         assert result.invoice_linked_transaction_ids == ()
         assert result.bucket_event_ids == (event.event_id,)
         canonical = ledger_transaction_result_payload(
-            build_manual_ledger_result(bucket_id, transaction, (event.event_id,))
+            build_manual_ledger_result(bucket_id, transaction, (event.event_id,)),
+            authority=context.operation,
         )
         assert result.review_status == canonical.review_status
         assert result.transaction == LedgerTransactionProjection.from_payload(canonical.transaction)

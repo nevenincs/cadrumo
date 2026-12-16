@@ -136,7 +136,7 @@ def _m210_canonical_payload(operation: PinnedAuthorityOperation) -> LedgerTransa
             "modified_at": _CREATED_AT,
         }
     )
-    return ledger_transaction_payload(transaction)
+    return ledger_transaction_payload(transaction, authority=operation)
 
 
 def test_view_registers_exact_strict_request_and_result_models() -> None:

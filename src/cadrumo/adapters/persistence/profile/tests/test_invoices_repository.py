@@ -106,7 +106,7 @@ class TestTransactionCatalogueRoundTrip:
     def test_transaction_round_trip_preserves_model(self) -> None:
         for provider_ids in (("row-1",), ("row-0", "row-1", "row-2")):
             transactions = [_transaction(provider_id=provider_id) for provider_id in provider_ids]
-            original = TransactionCatalogue.from_transactions(transactions)
+            original = TransactionCatalogue.from_transactions(transactions, authority=pinned_operation_for_tests())
             TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(original, operation=pinned_operation_for_tests())
 
             reloaded = TransactionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=pinned_operation_for_tests())

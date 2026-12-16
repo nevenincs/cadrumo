@@ -151,6 +151,7 @@ def _seed_reviewed_business_ledger(
                     iva_amount=Decimal("3150.00"),
                 ),
             ),
+            authority=operation,
         ),
         operation=operation,
     )

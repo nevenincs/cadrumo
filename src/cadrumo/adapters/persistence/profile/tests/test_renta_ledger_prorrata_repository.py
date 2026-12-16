@@ -160,7 +160,8 @@ def test_repository_wrapper_exento_iva_regime_joins_the_full_iva_to_deductible_c
         iva_amount=Decimal("1600.00"),
     )
     TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(
-        TransactionCatalogue.from_transactions((row,)), operation=pinned_operation_for_tests()
+        TransactionCatalogue.from_transactions((row,), authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
     )
 
     def _run(profile_record: UserProfileRecord | None) -> RentaLedgerExpenseAggregation:
@@ -226,7 +227,8 @@ def test_repository_wrapper_general_prorrata_register_joins_the_non_deductible_s
         iva_amount=Decimal("210.00"),
     )
     TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(
-        TransactionCatalogue.from_transactions((row,)), operation=pinned_operation_for_tests()
+        TransactionCatalogue.from_transactions((row,), authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
     )
     ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=secure_objects).upsert_entry(
         ProrrataRegisterEntry(
@@ -266,7 +268,7 @@ def _save_priced_row_with_prorrata(
         iva_amount=Decimal("210.00"),
     )
     TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(
-        TransactionCatalogue.from_transactions((row,)), operation=operation
+        TransactionCatalogue.from_transactions((row,), authority=operation), operation=operation
     )
     settled = None if definitive is None else Decimal(definitive)
     ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=secure_objects).upsert_entry(
@@ -330,7 +332,8 @@ def test_an_unsettled_year_still_counts_a_row_with_no_iva(
         iva_amount=Decimal("0.00"),
     )
     TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(
-        TransactionCatalogue.from_transactions((untaxed,)), operation=pinned_operation_for_tests()
+        TransactionCatalogue.from_transactions((untaxed,), authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
     )
 
     result = _aggregate_2025_expenses(secure_objects)
@@ -375,7 +378,8 @@ def test_repository_wrapper_ninguna_prorrata_regime_is_byte_identical_to_absent_
         iva_amount=Decimal("210.00"),
     )
     TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(
-        TransactionCatalogue.from_transactions((row,)), operation=pinned_operation_for_tests()
+        TransactionCatalogue.from_transactions((row,), authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
     )
     ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=secure_objects).upsert_entry(
         ProrrataRegisterEntry(
@@ -424,7 +428,8 @@ def test_repository_wrapper_uses_the_explicit_secondary_prorrata_store_while_pri
                 objects=runtime.secondary.repository,
             )
             transaction_repository.save(
-                TransactionCatalogue.from_transactions((row,)), operation=pinned_operation_for_tests()
+                TransactionCatalogue.from_transactions((row,), authority=pinned_operation_for_tests()),
+                operation=pinned_operation_for_tests(),
             )
             secondary_prorrata_repository.upsert_entry(
                 ProrrataRegisterEntry(

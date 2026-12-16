@@ -89,7 +89,8 @@ def test_transaction_catalogue_repository_routes_by_selected_profile_bucket(
             return TransactionCatalogueRepository(bucket_id=bucket_id, objects=objects)
 
         factory(require_active_profile_bucket_id()).save(
-            TransactionCatalogue.from_transactions((first_transaction,)), operation=pinned_operation_for_tests()
+            TransactionCatalogue.from_transactions((first_transaction,), authority=pinned_operation_for_tests()),
+            operation=pinned_operation_for_tests(),
         )
         first_catalogue = factory(require_active_profile_bucket_id()).load(operation=pinned_operation_for_tests())
         with runtime.switch_to_secondary():

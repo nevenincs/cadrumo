@@ -103,12 +103,15 @@ def test_save_refuses_a_changed_row_and_stores_nothing(tmp_path: Path, operation
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
         stored = _transaction("funnel-save-stored", Decimal("77.00"))
-        repo.save(TransactionCatalogue.from_transactions([stored]), operation=operation)
+        repo.save(TransactionCatalogue.from_transactions([stored], authority=operation), operation=operation)
         before = _stored_payload(profile.repository, profile.bucket_id, stored.transaction_id)
         fresh = _transaction("funnel-save-new", Decimal("40.00"))
 
         with pytest.raises(LedgerWriteRefusedBeforeWriteError):
-            repo.save(TransactionCatalogue.from_transactions([_gross_breaking(stored), fresh]), operation=operation)
+            repo.save(
+                TransactionCatalogue.model_validate((_gross_breaking(stored), fresh)),
+                operation=operation,
+            )
 
         assert _stored_payload(profile.repository, profile.bucket_id, stored.transaction_id) == before
         assert _stored_payload(profile.repository, profile.bucket_id, fresh.transaction_id) is None
@@ -122,7 +125,7 @@ def test_save_leaves_an_unchanged_stored_row_unvalidated(tmp_path: Path, operati
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
         original = _transaction("funnel-historical", Decimal("77.00"))
-        repo.save(TransactionCatalogue.from_transactions([original]), operation=operation)
+        repo.save(TransactionCatalogue.from_transactions([original], authority=operation), operation=operation)
         historical = _gross_breaking(original)
         # Stored as an earlier write left it: the bytes the encoder gives without validation.
         historical_bytes = encode_governed_envelope_payload(
@@ -144,7 +147,7 @@ def test_save_leaves_an_unchanged_stored_row_unvalidated(tmp_path: Path, operati
         )
         added = _transaction("funnel-added", Decimal("40.00"))
 
-        repo.save(TransactionCatalogue.from_transactions([historical, added]), operation=operation)
+        repo.save(TransactionCatalogue.model_validate((historical, added)), operation=operation)
 
         assert _stored_payload(profile.repository, profile.bucket_id, historical.transaction_id) == historical_bytes
         assert _stored_payload(profile.repository, profile.bucket_id, added.transaction_id) is not None

@@ -315,6 +315,7 @@ class _LedgerLifecycleExecutor:
             settled,
             tracked.replaced(prepared.transaction_id),
             language=payload.output_language,
+            authority=operation,
         )
         result = LedgerLifecycleOperationResult(
             outcome="updated",

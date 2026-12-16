@@ -82,7 +82,7 @@ def _purchase(year: int, rate: str, compensation: str) -> Transaction:
 
 def _resolve(year: int, row: Transaction, *, operation: PinnedAuthorityOperation) -> CalculationSourceResolution:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(TransactionCatalogue.from_transactions((row,)), operation=operation)
+    repository.save(TransactionCatalogue.from_transactions((row,), authority=operation), operation=operation)
     with bundled_indexed_authority().operation() as operation:
         return ledger_iva_resolver(
             transaction_repository=repository,
@@ -102,7 +102,7 @@ def _resolve(year: int, row: Transaction, *, operation: PinnedAuthorityOperation
 
 def _issues(year: int, row: Transaction, operation: PinnedAuthorityOperation) -> set[IvaLedgerAggregationIssueReason]:
     aggregation = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((row,)),
+        TransactionCatalogue.from_transactions((row,), authority=operation),
         period=Period.from_year_and_code(year, "1T"),
         ledger_profile_id=BUCKET_ID,
         investment_asset_register=BienesInversionIvaRegister(),

@@ -34,6 +34,7 @@ from cadrumo.domain.buckets.event import (
     BucketEventType,
 )
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.modelos.calculation_revision import CalculationRevisionState
 from cadrumo.domain.transactions.enums import TransactionDirection
 from cadrumo.domain.transactions.models import BucketTransactionRef, Transaction
@@ -84,13 +85,15 @@ def _expected_result(
     bucket_id: str,
     transaction: Transaction,
     event_ids: tuple[str, ...],
+    authority: GovernedFactSource,
 ) -> dict[str, object]:
     canonical = ledger_transaction_result_payload(
         ManualLedgerTransactionResult(
             ref=BucketTransactionRef(bucket_id=bucket_id, transaction_id=transaction.transaction_id),
             transaction=transaction,
             bucket_event_ids=event_ids,
-        )
+        ),
+        authority=authority,
     )
     payload = {
         **canonical.model_dump(mode="json"),
@@ -322,6 +325,7 @@ def test_native_attach_detach_preserve_full_results_history_and_historical_manif
             bucket_id=bucket_id,
             transaction=attached_transaction,
             event_ids=(attach_event_id,),
+            authority=authority_operation,
         )
         _assert_stale_notice_and_blocker(
             attached,
@@ -379,6 +383,7 @@ def test_native_attach_detach_preserve_full_results_history_and_historical_manif
             bucket_id=bucket_id,
             transaction=detached_transaction,
             event_ids=(detach_event_id,),
+            authority=authority_operation,
         )
         _assert_stale_notice_and_blocker(
             detached,

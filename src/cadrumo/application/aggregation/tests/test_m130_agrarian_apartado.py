@@ -109,7 +109,7 @@ def _mixed_quarter() -> tuple[Transaction, ...]:
 
 
 def _income(rows: tuple[Transaction, ...], period: str = "1T", *, operation: PinnedAuthorityOperation):
-    catalogue = TransactionCatalogue.from_transactions(rows)
+    catalogue = TransactionCatalogue.from_transactions(rows, authority=operation)
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     repository.save(catalogue, operation=operation)
     with bundled_indexed_authority().operation() as operation:

@@ -194,7 +194,9 @@ def test_work_calculate_modelo_100_routes_autonoma_auto_ledger_expenses(
         with opened_profile(profile, authority_operation) as bucket_id:
             seed_prior_m100_zero_carry(exercise)
             TransactionCatalogueRepository(bucket_id=bucket_id).save(
-                TransactionCatalogue.from_transactions((m100_activity_income_transaction(), *expense_rows)),
+                TransactionCatalogue.from_transactions(
+                    (m100_activity_income_transaction(), *expense_rows), authority=authority_operation
+                ),
                 operation=authority_operation,
             )
             InvoiceCatalogueRepository(bucket_id=bucket_id).save(InvoiceCatalogue())
@@ -386,7 +388,8 @@ def test_work_calculate_modelo_115_classified_rent_row_requires_perceptor_eviden
         work_unit = create_115_work_unit(profile, year=rent.raw.booked_date.year)
         with opened_profile(profile, authority_operation) as bucket_id:
             TransactionCatalogueRepository(bucket_id=bucket_id).save(
-                TransactionCatalogue.from_transactions((rent,)), operation=authority_operation
+                TransactionCatalogue.from_transactions((rent,), authority=authority_operation),
+                operation=authority_operation,
             )
 
         calculated = cli(
@@ -578,7 +581,9 @@ def test_work_calculate_modelo_100_without_a_modelo_303_option_is_unaffected(
         with opened_profile(profile, authority_operation) as bucket_id:
             seed_prior_m100_zero_carry(exercise)
             TransactionCatalogueRepository(bucket_id=bucket_id).save(
-                TransactionCatalogue.from_transactions((m100_activity_income_transaction(),)),
+                TransactionCatalogue.from_transactions(
+                    (m100_activity_income_transaction(),), authority=authority_operation
+                ),
                 operation=authority_operation,
             )
             InvoiceCatalogueRepository(bucket_id=bucket_id).save(InvoiceCatalogue())
@@ -611,7 +616,7 @@ def test_work_calculate_modelo_303_still_takes_the_joint_return_option(
         work_unit = create_303_work_unit(profile)
         with opened_profile(profile, authority_operation) as bucket_id:
             TransactionCatalogueRepository(bucket_id=bucket_id).save(
-                TransactionCatalogue.from_transactions(()), operation=authority_operation
+                TransactionCatalogue.from_transactions((), authority=authority_operation), operation=authority_operation
             )
             seed_zero_iva_wallet_decision()
         calculated = cli(

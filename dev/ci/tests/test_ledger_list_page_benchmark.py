@@ -120,7 +120,8 @@ def scale_bucket(authority_operation: PinnedAuthorityOperation) -> Iterator[Secu
                 transactions.append(_synthetic_transaction(idx, booked=booked))
                 idx += 1
         TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository).save(
-            TransactionCatalogue.from_transactions(transactions), operation=authority_operation
+            TransactionCatalogue.from_transactions(transactions, authority=authority_operation),
+            operation=authority_operation,
         )
         yield profile.repository
 

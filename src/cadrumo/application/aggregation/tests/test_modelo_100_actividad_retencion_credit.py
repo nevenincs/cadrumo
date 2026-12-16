@@ -227,7 +227,7 @@ def _declared_ledger(
             authority=authority,
         ),
     )
-    catalogue = TransactionCatalogue.from_transactions((profesional, reduced, *extra))
+    catalogue = TransactionCatalogue.from_transactions((profesional, reduced, *extra), authority=authority)
     for invoice, transaction in zip(invoices, (profesional, reduced), strict=True):
         catalogue = link_invoice(catalogue, transaction.transaction_id, invoice.invoice_id)
     return catalogue, build_invoice_catalogue(invoices)
@@ -406,7 +406,7 @@ def test_a_proven_zero_over_rows_without_withholding_passes(operation: PinnedAut
         iva_rate=Decimal("0.21"),
         iva_amount=_INFERRED_IVA,
     )
-    transactions = TransactionCatalogue.from_transactions((paid_in_full,))
+    transactions = TransactionCatalogue.from_transactions((paid_in_full,), authority=operation)
     revision = _m100_revision()
 
     resolution = _resolve(transactions, InvoiceCatalogue(), revision=revision, operation=operation)

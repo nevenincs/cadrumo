@@ -93,7 +93,7 @@ def persist_ledger(objects: SecureObjectRepository, *, operation: PinnedAuthorit
         _expense("expense-e2", date(NEXT_YEAR, 2, 1), date(YEAR, 12, 1), "asesoria_fiscal", "900.00"),
     )
     TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).save(
-        TransactionCatalogue.from_transactions(rows), operation=operation
+        TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation
     )
     InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).save(InvoiceCatalogue())
     InventoryLedgerRepository(objects=objects).save(InventoryLedgerDocument(ledgers=(closed_no_stock_ledger(YEAR),)))

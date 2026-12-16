@@ -282,7 +282,7 @@ def _seed_scale_ledger(objects: SecureObjectRepository, *, operation: PinnedAuth
         for booked in dates_across_year(year, _TRANSACTIONS_PER_YEAR):
             transactions.append(_synthetic_transaction(idx, booked=booked))
             idx += 1
-    tx_repo.save(TransactionCatalogue.from_transactions(transactions), operation=operation)
+    tx_repo.save(TransactionCatalogue.from_transactions(transactions, authority=operation), operation=operation)
 
 
 def _seed_prior_year_m130_minoracion(objects: SecureObjectRepository) -> None:

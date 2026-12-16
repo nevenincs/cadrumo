@@ -37,6 +37,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.modelos.tests.work_unit_catalogue_support import build_work_unit_catalogue
 
@@ -162,13 +163,15 @@ def test_modifying_contributing_row_surfaces_staleness_not_silent(*, operation: 
     tx_id = original.transaction_id
     snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=(tx_id,),
-        catalogue=TransactionCatalogue.from_transactions((original,)),
+        catalogue=TransactionCatalogue.from_transactions((original,), authority=operation),
         captured_at=_NOW,
     )
     revision = _verified_revision(snapshot, tx_id, operation=operation)
 
     # Unchanged ledger: the filed revision is NOT stale (no false positive).
-    clean = evaluate_ledger_filing_staleness(snapshot, TransactionCatalogue.from_transactions((original,)))
+    clean = evaluate_ledger_filing_staleness(
+        snapshot, TransactionCatalogue.from_transactions((original,), authority=operation)
+    )
     assert clean.is_stale is False
     assert clean.unchanged == (tx_id,)
 
@@ -176,7 +179,7 @@ def test_modifying_contributing_row_surfaces_staleness_not_silent(*, operation: 
     # surface the drift — a filed revision is never silently stale.
     modified = _txn(taxable_base=Decimal("80.00"))
     assert modified.transaction_id == tx_id  # id is content-addressed on raw, not tax facts
-    drifted = TransactionCatalogue.from_transactions((modified,))
+    drifted = TransactionCatalogue.from_transactions((modified,), authority=operation)
     verdict = evaluate_ledger_filing_staleness(snapshot, drifted)
     assert verdict.is_stale is True
     assert verdict.changed == (tx_id,)
@@ -200,11 +203,13 @@ def test_removing_contributing_row_surfaces_staleness() -> None:
     tx_id = original.transaction_id
     snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=(tx_id,),
-        catalogue=TransactionCatalogue.from_transactions((original,)),
+        catalogue=TransactionCatalogue.from_transactions((original,), authority=pinned_operation_for_tests()),
         captured_at=_NOW,
     )
     # The contributing row is gone from the live ledger entirely.
-    verdict = evaluate_ledger_filing_staleness(snapshot, TransactionCatalogue.from_transactions(()))
+    verdict = evaluate_ledger_filing_staleness(
+        snapshot, TransactionCatalogue.from_transactions((), authority=pinned_operation_for_tests())
+    )
     assert verdict.is_stale is True
     assert verdict.removed == (tx_id,)
 
@@ -224,11 +229,11 @@ def test_finalized_modelo_blocks_destructive_ledger_edit(
     objects = secure_objects
     tx = _txn(taxable_base=Decimal("100.00"))
     TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).save(
-        TransactionCatalogue.from_transactions((tx,)), operation=operation
+        TransactionCatalogue.from_transactions((tx,), authority=operation), operation=operation
     )
     snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=(tx.transaction_id,),
-        catalogue=TransactionCatalogue.from_transactions((tx,)),
+        catalogue=TransactionCatalogue.from_transactions((tx,), authority=operation),
         captured_at=_NOW,
     )
     revision = _verified_revision(snapshot, tx.transaction_id, operation=operation)

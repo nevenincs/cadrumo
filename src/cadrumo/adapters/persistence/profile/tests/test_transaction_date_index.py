@@ -149,7 +149,9 @@ def test_date_page_decodes_only_its_window(
     ]
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
-        repo.save(TransactionCatalogue.from_transactions(rows), operation=authority_operation)
+        repo.save(
+            TransactionCatalogue.from_transactions(rows, authority=authority_operation), operation=authority_operation
+        )
         decode = repo._decode_targeted_row
         decoded = []
 
@@ -226,7 +228,9 @@ def test_load_for_date_range_returns_exactly_the_in_window_transactions(
             amount=Decimal("30.00"),
             description="Q2 expense",
         )
-        catalogue = TransactionCatalogue.from_transactions([inside_q1, inside_q1_edge, outside_q2])
+        catalogue = TransactionCatalogue.from_transactions(
+            [inside_q1, inside_q1_edge, outside_q2], authority=authority_operation
+        )
         repo.save(catalogue, operation=authority_operation)
 
         filtered = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load_for_date_range(
@@ -263,7 +267,9 @@ def test_load_for_date_range_matches_full_load_filtered_in_memory(
             )
             for i in range(1, 13)
         ]
-        repo.save(TransactionCatalogue.from_transactions(rows), operation=authority_operation)
+        repo.save(
+            TransactionCatalogue.from_transactions(rows, authority=authority_operation), operation=authority_operation
+        )
 
         start, end = date(2023, 1, 1), date(_PAGE_YEAR - 2, 12, 31)
         via_index = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load_for_date_range(
@@ -295,7 +301,9 @@ def test_load_by_ids_matches_exact_full_catalogue_subset_and_omits_missing(
             )
             for index in range(3)
         ]
-        repo.save(TransactionCatalogue.from_transactions(rows), operation=authority_operation)
+        repo.save(
+            TransactionCatalogue.from_transactions(rows, authority=authority_operation), operation=authority_operation
+        )
 
         requested = (rows[2].transaction_id, "f" * 64, rows[0].transaction_id, rows[0].transaction_id)
         targeted = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load_by_ids(
@@ -323,7 +331,9 @@ def test_date_index_is_co_written_atomically_with_save(
             amount=Decimal("15.00"),
             description="expense",
         )
-        repo.save(TransactionCatalogue.from_transactions([txn]), operation=authority_operation)
+        repo.save(
+            TransactionCatalogue.from_transactions([txn], authority=authority_operation), operation=authority_operation
+        )
 
         engine = profile.repository.engine
         with session_scope(engine) as session:
@@ -371,7 +381,10 @@ def test_a_store_holding_rows_without_their_index_has_it_rebuilt_on_first_read(
             amount=Decimal("11.00"),
             description="out",
         )
-        repo.save(TransactionCatalogue.from_transactions([inside, outside]), operation=authority_operation)
+        repo.save(
+            TransactionCatalogue.from_transactions([inside, outside], authority=authority_operation),
+            operation=authority_operation,
+        )
         indexed_before = all_date_index_rows(repo)
 
         lose_ledger_index(profile.repository, profile.bucket_id)
@@ -417,7 +430,7 @@ def test_date_index_unchanged_transaction_row_is_not_rewritten(
             amount=Decimal("42.00"),
             description="stable",
         )
-        catalogue = TransactionCatalogue.from_transactions([txn])
+        catalogue = TransactionCatalogue.from_transactions([txn], authority=authority_operation)
         repo.save(catalogue, operation=authority_operation)
 
         engine = profile.repository.engine
@@ -454,7 +467,10 @@ def test_date_index_updates_when_filing_date_changes(
             amount=Decimal("60.00"),
             description="moved",
         )
-        repo.save(TransactionCatalogue.from_transactions([original_txn]), operation=authority_operation)
+        repo.save(
+            TransactionCatalogue.from_transactions([original_txn], authority=authority_operation),
+            operation=authority_operation,
+        )
 
         moved_raw = original_txn.raw.model_copy(
             update={"booked_date": date(_PAGE_YEAR - 2, 8, 20), "value_date": date(_PAGE_YEAR - 2, 8, 20)}
@@ -463,7 +479,10 @@ def test_date_index_updates_when_filing_date_changes(
         moved_payload["raw"] = moved_raw
         moved_payload.pop("transaction_id")
         moved_txn = Transaction.model_validate(moved_payload)
-        repo.save(TransactionCatalogue.from_transactions([moved_txn]), operation=authority_operation)
+        repo.save(
+            TransactionCatalogue.from_transactions([moved_txn], authority=authority_operation),
+            operation=authority_operation,
+        )
 
         engine = profile.repository.engine
         with session_scope(engine) as session:
@@ -505,7 +524,10 @@ def test_partition_by_date_range_splits_in_window_and_out_of_window(
             amount=Decimal("30.00"),
             description="Q2 expense",
         )
-        repo.save(TransactionCatalogue.from_transactions([inside_q1, outside_q2]), operation=authority_operation)
+        repo.save(
+            TransactionCatalogue.from_transactions([inside_q1, outside_q2], authority=authority_operation),
+            operation=authority_operation,
+        )
 
         partition = TransactionCatalogueRepository(bucket_id=profile.bucket_id).partition_by_date_range(
             date(_PAGE_YEAR - 2, 1, 1), date(_PAGE_YEAR - 2, 3, 31), operation=authority_operation
@@ -556,7 +578,9 @@ def test_partition_by_date_range_uses_one_targeted_secure_object_batch(
             description="batch dec",
         )
         repo.save(
-            TransactionCatalogue.from_transactions([inside_jan, inside_mar, outside_apr, outside_dec]),
+            TransactionCatalogue.from_transactions(
+                [inside_jan, inside_mar, outside_apr, outside_dec], authority=authority_operation
+            ),
             operation=authority_operation,
         )
 
@@ -620,7 +644,9 @@ def test_partition_by_date_range_matches_full_load_filtered_in_memory(
             )
             for i in range(1, 13)
         ]
-        repo.save(TransactionCatalogue.from_transactions(rows), operation=authority_operation)
+        repo.save(
+            TransactionCatalogue.from_transactions(rows, authority=authority_operation), operation=authority_operation
+        )
 
         start, end = date(2023, 1, 1), date(_PAGE_YEAR - 2, 12, 31)
         partition = TransactionCatalogueRepository(bucket_id=profile.bucket_id).partition_by_date_range(
@@ -671,7 +697,9 @@ def test_a_failed_index_write_stores_no_transaction_row(
             amount=Decimal("11.00"),
             description="refused",
         )
-        repo.save(TransactionCatalogue.from_transactions([kept]), operation=authority_operation)
+        repo.save(
+            TransactionCatalogue.from_transactions([kept], authority=authority_operation), operation=authority_operation
+        )
         engine = profile.repository.engine
         row_writes: list[str] = []
 
@@ -720,8 +748,13 @@ def test_date_index_removes_row_for_deleted_transaction(
         drop = dated_transaction(
             provider_id="row-drop", filing_date=date(_PAGE_YEAR - 2, 3, 2), amount=Decimal("2.00"), description="drop"
         )
-        repo.save(TransactionCatalogue.from_transactions([keep, drop]), operation=authority_operation)
-        repo.save(TransactionCatalogue.from_transactions([keep]), operation=authority_operation)
+        repo.save(
+            TransactionCatalogue.from_transactions([keep, drop], authority=authority_operation),
+            operation=authority_operation,
+        )
+        repo.save(
+            TransactionCatalogue.from_transactions([keep], authority=authority_operation), operation=authority_operation
+        )
 
         engine = profile.repository.engine
         with session_scope(engine) as session:
@@ -756,7 +789,10 @@ def test_eligible_span_equals_filing_date_for_a_row_without_a_timing_override(
             amount=Decimal("100.00"),
             description="plain expense",
         )
-        repo.save(TransactionCatalogue.from_transactions([plain]), operation=authority_operation)
+        repo.save(
+            TransactionCatalogue.from_transactions([plain], authority=authority_operation),
+            operation=authority_operation,
+        )
 
         engine = profile.repository.engine
         with session_scope(engine) as session:
@@ -797,7 +833,10 @@ def test_partition_keeps_a_cash_accounting_row_whose_devengo_precedes_its_filing
             operation_date=date(2026, 3, 20),
             payment_date=date(2026, 4, 15),
         )
-        repo.save(TransactionCatalogue.from_transactions([cash_sale]), operation=authority_operation)
+        repo.save(
+            TransactionCatalogue.from_transactions([cash_sale], authority=authority_operation),
+            operation=authority_operation,
+        )
 
         indexed = TransactionCatalogueRepository(bucket_id=profile.bucket_id).partition_by_date_range(
             q1_start, q1_end, operation=authority_operation
@@ -835,7 +874,10 @@ def test_partition_excludes_a_cash_accounting_row_with_no_date_in_the_window(
             operation_date=date(2026, 3, 20),
             payment_date=date(2026, 4, 15),
         )
-        repo.save(TransactionCatalogue.from_transactions([cash_sale]), operation=authority_operation)
+        repo.save(
+            TransactionCatalogue.from_transactions([cash_sale], authority=authority_operation),
+            operation=authority_operation,
+        )
 
         partition = TransactionCatalogueRepository(bucket_id=profile.bucket_id).partition_by_date_range(
             date(2025, 1, 1), date(2025, 12, 31), operation=authority_operation

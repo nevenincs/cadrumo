@@ -273,7 +273,7 @@ def _seed_transactions(bucket_id: str, *, operation: PinnedAuthorityOperation) -
             transactions.append(_synthetic_transaction(idx, booked=booked))
             idx += 1
     TransactionCatalogueRepository(bucket_id=bucket_id).save(
-        TransactionCatalogue.from_transactions(transactions), operation=operation
+        TransactionCatalogue.from_transactions(transactions, authority=operation), operation=operation
     )
 
 

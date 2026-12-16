@@ -19,6 +19,7 @@ from ...core.operations import OperationEffect, OperationTerminalCondition, prof
 from ...core.time.clock import now
 from ...domain.buckets.event import BucketEventType
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.transactions.errors import TransactionIdPrefixError, TransactionNotFoundError
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES
@@ -257,7 +258,7 @@ class LedgerPurchaseEvidenceReleaseExecutor:
                     await context.events.effect(OperationEffect.NONE)
                     raise
                 await context.events.effect(OperationEffect.UPDATED)
-                released = _released_result(payload, result)
+                released = _released_result(payload, result, authority=operation)
                 _check_result_size(LedgerPurchaseEvidenceReleaseExecutionResult(result=released))
                 return released
 
@@ -274,9 +275,11 @@ class LedgerPurchaseEvidenceReleaseExecutor:
 def _released_result(
     payload: LedgerPurchaseEvidenceReleaseRequest,
     result: ManualLedgerTransactionResult,
+    *,
+    authority: GovernedFactSource,
 ) -> LedgerPurchaseEvidenceReleaseResult:
     """Copy the canonical released row through the bounded public projection."""
-    canonical = ledger_transaction_result_payload(result)
+    canonical = ledger_transaction_result_payload(result, authority=authority)
     if canonical.bucket_id != str(payload.profile_id) or result.transaction.transaction_id != canonical.transaction_id:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
     return LedgerPurchaseEvidenceReleaseResult(

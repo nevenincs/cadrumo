@@ -282,7 +282,7 @@ def test_calculate_modelo_revision_from_bucket_aggregation_uses_bucket_transacti
         taxable_base=Decimal("50.00"),
         iva_amount=Decimal("10.50"),
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((incoming, outgoing)), operation=operation)
+    tx_repo.save(TransactionCatalogue.from_transactions((incoming, outgoing), authority=operation), operation=operation)
 
     wallet_decision = _wallet_decision(period="1T", selected_amount=Decimal("0.00"))
     IvaWalletDecisionRepository(objects=secure_objects, operation=operation).save_decision(wallet_decision)
@@ -358,7 +358,7 @@ def test_calculate_modelo_revision_from_bucket_aggregation_refuses_when_ledger_p
         taxable_base=Decimal("100.00"),
         iva_amount=Decimal("21.00"),
     ).model_copy(update={"category_id": None})
-    tx_repo.save(TransactionCatalogue.from_transactions((incomplete,)), operation=operation)
+    tx_repo.save(TransactionCatalogue.from_transactions((incomplete,), authority=operation), operation=operation)
 
     with pytest.raises(ModeloLedgerPreflightBlockedError) as exc_info, _calculation_ports() as ports:
         calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
@@ -392,7 +392,7 @@ def test_m303_still_blocks_base_only_rows_missing_iva_facts(
         taxable_base=Decimal("100.00"),
         iva_amount=Decimal("21.00"),
     ).model_copy(update={"iva_amount": None, "iva_rate": None})
-    tx_repo.save(TransactionCatalogue.from_transactions((base_only,)), operation=operation)
+    tx_repo.save(TransactionCatalogue.from_transactions((base_only,), authority=operation), operation=operation)
 
     with pytest.raises(ModeloLedgerPreflightBlockedError) as exc_info, _calculation_ports() as ports:
         calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
@@ -480,7 +480,7 @@ def test_modelo_303_bucket_aggregation_traces_positive_negative_zero_and_compens
             booked_date=date(2026, 11, 12),
         ),
     )
-    tx_repo.save(TransactionCatalogue.from_transactions(ledger_rows), operation=operation)
+    tx_repo.save(TransactionCatalogue.from_transactions(ledger_rows, authority=operation), operation=operation)
 
     wallet_decision_repo = IvaWalletDecisionRepository(objects=secure_objects, operation=operation)
     _baseline_303_bindings = {
@@ -593,6 +593,7 @@ def test_calculate_modelo_revision_from_bucket_aggregation_rejects_conflicting_b
                     iva_amount=Decimal("21.00"),
                 ),
             ),
+            authority=operation,
         ),
         operation=operation,
     )

@@ -61,6 +61,8 @@ import pytest
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.ledger_iva_bindings import resolve_ledger_iva_aggregation_binding_values
 from ....domain.calculations.registry.schema import ModeloRevision
 from ....domain.iva.schema import IvaCategory, IvaRateKind
@@ -158,21 +160,22 @@ def _sale(
     )
 
 
-def _catalogue() -> TransactionCatalogue:
+def _catalogue(*, authority: GovernedFactSource) -> TransactionCatalogue:
     return TransactionCatalogue.from_transactions(
         tuple(
             _sale(tag=tag, category=category, rate=rate, booked=booked, base=base, cuota=cuota)
             for tag, category, rate, booked, base, cuota in _LEDGER_ROWS
-        )
+        ),
+        authority=authority,
     )
 
 
-def _aggregation():
-    return aggregate_iva_ledger_observations(_catalogue(), period=_ANNUAL_2024)
+def _aggregation(*, authority: GovernedFactSource):
+    return aggregate_iva_ledger_observations(_catalogue(authority=authority), period=_ANNUAL_2024)
 
 
-def _resolved() -> dict[str, Decimal]:
-    aggregation = _aggregation()
+def _resolved(*, authority: GovernedFactSource) -> dict[str, Decimal]:
+    aggregation = _aggregation(authority=authority)
     return dict(resolve_ledger_iva_aggregation_binding_values(_m390_revision(), aggregation.observations))
 
 
@@ -180,20 +183,24 @@ def _resolved() -> dict[str, Decimal]:
     ("suffix", "base", "cuota"),
     tuple((row[0], row[4], row[5]) for row in _LEDGER_ROWS),
 )
-def test_a_ledger_sale_reaches_its_official_rate_box(suffix: str, base: str, cuota: str) -> None:
+def test_a_ledger_sale_reaches_its_official_rate_box(
+    suffix: str, base: str, cuota: str, operation: PinnedAuthorityOperation
+) -> None:
     """A booked sale lands in the box for the rate it was charged at.
 
     The whole chain runs: transaction -> aggregator -> observation -> registry
     selector -> box binding. Nothing between the operator's input and the
     official box is supplied by this test.
     """
-    resolved = _resolved()
+    resolved = _resolved(authority=operation)
     assert resolved[f"modelo-390-iva-repercutido-tipo-{suffix}-base"] == Decimal(base)
     assert resolved[f"modelo-390-iva-repercutido-tipo-{suffix}-cuota"] == Decimal(cuota)
 
 
 @pytest.mark.parametrize(("suffix", "rate"), tuple((row[0], row[2]) for row in _LEDGER_ROWS))
-def test_the_aggregator_derives_the_tier_and_carries_the_rate(suffix: str, rate: str) -> None:
+def test_the_aggregator_derives_the_tier_and_carries_the_rate(
+    suffix: str, rate: str, operation: PinnedAuthorityOperation
+) -> None:
     """The tier is derived from the rate; the rate is carried, not re-derived.
 
     Both halves matter. If the tier were wrong the row would land in another
@@ -202,14 +209,16 @@ def test_the_aggregator_derives_the_tier_and_carries_the_rate(suffix: str, rate:
     binding at all and leave every box while staying in the rate-blind total.
     """
     observations = {
-        obs.applied_rate: obs for obs in _aggregation().observations if obs.flow_direction.value == "repercutido"
+        obs.applied_rate: obs
+        for obs in _aggregation(authority=operation).observations
+        if obs.flow_direction.value == "repercutido"
     }
     observation = observations[Decimal(rate)]
     assert observation.rate_kind == _EXPECTED_TIER[suffix]
     assert observation.applied_rate == Decimal(rate)
 
 
-def test_the_tier_is_many_to_one_with_the_rate() -> None:
+def test_the_tier_is_many_to_one_with_the_rate(operation: PinnedAuthorityOperation) -> None:
     """The collapse that makes a per-tier casilla unable to serve a per-rate box.
 
     Stated as its own assertion because it is the premise of the whole box
@@ -219,7 +228,7 @@ def test_the_tier_is_many_to_one_with_the_rate() -> None:
     """
     tiers_by_rate = {
         obs.applied_rate: obs.rate_kind
-        for obs in _aggregation().observations
+        for obs in _aggregation(authority=operation).observations
         if obs.flow_direction.value == "repercutido"
     }
     assert tiers_by_rate[Decimal("0.10")] == tiers_by_rate[Decimal("0.075")]
@@ -227,7 +236,7 @@ def test_the_tier_is_many_to_one_with_the_rate() -> None:
     assert tiers_by_rate[Decimal("0.04")] == tiers_by_rate[Decimal("0.02")]
 
 
-def test_no_sale_is_silently_gated_out_of_the_aggregation() -> None:
+def test_no_sale_is_silently_gated_out_of_the_aggregation(operation: PinnedAuthorityOperation) -> None:
     """The control for every assertion above.
 
     The aggregator drops rows it cannot classify and records an issue rather
@@ -236,6 +245,6 @@ def test_no_sale_is_silently_gated_out_of_the_aggregation() -> None:
     loudly — but a fixture where only SOME rows were gated could still look
     partially green. Assert the full count and an empty issue list.
     """
-    aggregation = _aggregation()
+    aggregation = _aggregation(authority=operation)
     assert len(aggregation.observations) == len(_LEDGER_ROWS)
     assert aggregation.issues == ()

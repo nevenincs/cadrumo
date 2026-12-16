@@ -260,6 +260,7 @@ def assert_ledger_attachment_operation_conformance_result(
             event_ids,
             stale_finalized_revisions=blockers,
         ),
+        authority=operation,
     )
     expected_projection = LedgerAttachmentProjection(
         profile_id=case.profile_id,

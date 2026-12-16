@@ -31,6 +31,8 @@ import pytest
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.ids import BindingId
 from ....domain.calculations.registry.ledger_iva_bindings import resolve_ledger_iva_aggregation_binding_values
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -105,14 +107,14 @@ def _intracom_supply(
     )
 
 
-def _aggregate(transaction: Transaction):
+def _aggregate(transaction: Transaction, *, authority: GovernedFactSource):
     return aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions([transaction]),
+        TransactionCatalogue.from_transactions([transaction], authority=authority),
         period=_PERIOD,
     )
 
 
-def test_art25_turns_on_identification_in_both_directions() -> None:
+def test_art25_turns_on_identification_in_both_directions(operation: PinnedAuthorityOperation) -> None:
     """The paired proof: identification decides the exemption, establishment does not.
 
     Both rows carry the SAME taxable base and differ only in which of the two
@@ -126,6 +128,7 @@ def test_art25_turns_on_identification_in_both_directions() -> None:
             established_in=EUMemberState.from_registry("es"),
             identified_in=EUMemberState.from_registry("de"),
         ),
+        authority=operation,
     )
     assert spanish_established_german_identified.issues == (), (
         "a Spanish-established acquirer holding a German IVA number is an intra-community "
@@ -141,6 +144,7 @@ def test_art25_turns_on_identification_in_both_directions() -> None:
             established_in=EUMemberState.from_registry("de"),
             identified_in=EUMemberState.from_registry("es"),
         ),
+        authority=operation,
     )
     assert german_established_spanish_identified.observations == (), (
         "a counterparty purchasing under a Spanish IVA identification is not an "
@@ -152,7 +156,7 @@ def test_art25_turns_on_identification_in_both_directions() -> None:
     assert _casilla_59(german_established_spanish_identified) == Decimal("0")
 
 
-def test_absent_identification_refuses_and_never_falls_back_to_the_country() -> None:
+def test_absent_identification_refuses_and_never_falls_back_to_the_country(operation: PinnedAuthorityOperation) -> None:
     """Absent means absent: no country-derived fallback in either direction.
 
     The establishment is a perfectly good non-ES Member State here. A gate that
@@ -169,6 +173,7 @@ def test_absent_identification_refuses_and_never_falls_back_to_the_country() -> 
             _intracom_supply(
                 f"absent-identification-{established_in}", established_in=established_in, identified_in=None
             ),
+            authority=operation,
         )
         assert aggregation.observations == (), f"{label}: absent identification must withhold the base"
         assert [issue.reason for issue in aggregation.issues] == [

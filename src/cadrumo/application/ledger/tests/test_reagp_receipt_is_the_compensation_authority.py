@@ -98,7 +98,7 @@ async def test_the_attached_receipt_is_the_authority_of_a_reagp_compensation(
     )
     repository = InMemoryTransactionRepository(
         bucket_id=_BUCKET,
-        catalogue=TransactionCatalogue.from_transactions((row,)),
+        catalogue=TransactionCatalogue.from_transactions((row,), authority=operation),
         permit_secure_object_writes=True,
     )
     ports = LedgerActionPorts(

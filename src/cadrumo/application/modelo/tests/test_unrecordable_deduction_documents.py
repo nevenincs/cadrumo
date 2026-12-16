@@ -62,7 +62,8 @@ class Transactions:
         self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:
         return TransactionCatalogue.from_transactions(
-            transaction for identity in transaction_ids if (transaction := self.catalogue.get(identity)) is not None
+            (transaction for identity in transaction_ids if (transaction := self.catalogue.get(identity)) is not None),
+            authority=operation,
         )
 
     def load_for_date_range(
@@ -179,7 +180,7 @@ def test_unrecordable_documents_are_separate_and_every_unclassified_issue_keeps_
     )
     repository = Transactions(
         bucket_id="13000000-0000-4000-8000-000000000303",
-        catalogue=TransactionCatalogue.from_transactions(transactions),
+        catalogue=TransactionCatalogue.from_transactions(transactions, authority=operation),
     )
     issues = (
         *(_issue(transaction.transaction_id) for transaction in transactions),
@@ -244,7 +245,7 @@ def test_a_rectification_row_keeps_the_recoverable_finding_once_a_rectificativa_
     )
     repository = Transactions(
         bucket_id="13000000-0000-4000-8000-000000000303",
-        catalogue=TransactionCatalogue.from_transactions(transactions),
+        catalogue=TransactionCatalogue.from_transactions(transactions, authority=operation),
     )
     issues = tuple(_issue(transaction.transaction_id) for transaction in transactions)
     work, target = work_and_target(repository.bucket_id, issues)

@@ -29,7 +29,7 @@ from ...core.period import Period
 from ...core.time.clock import now
 from ...domain.buckets.event import BucketActorLabel
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.transactions.errors import TransactionIdPrefixError, TransactionNotFoundError
 from ..invoices.catalogue_selection import InvoiceLookupRefusedError, select_stored_invoice_id
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
@@ -272,7 +272,9 @@ class LedgerUnlinkExecutor:
                     await context.events.effect(OperationEffect.NONE)
                     raise
                 await context.events.effect(OperationEffect.UPDATED)
-                unlinked = _unlinked_result(payload, result, bucket_id=bucket_id, invoice_id=invoice_id, actor=actor)
+                unlinked = _unlinked_result(
+                    payload, result, bucket_id=bucket_id, invoice_id=invoice_id, actor=actor, authority=operation
+                )
                 _check_result_size(LedgerUnlinkExecutionResult(result=unlinked))
                 return unlinked
 
@@ -299,10 +301,11 @@ def _unlinked_result(
     bucket_id: str,
     invoice_id: str,
     actor: str,
+    authority: GovernedFactSource,
 ) -> LedgerUnlinkResult:
     """Copy the canonical unlinked row through the bounded public projection."""
     canonical = ledger_transaction_result_payload(
-        build_manual_ledger_result(bucket_id, result.transaction, result.bucket_event_ids)
+        build_manual_ledger_result(bucket_id, result.transaction, result.bucket_event_ids), authority=authority
     )
     if canonical.bucket_id != bucket_id or result.transaction.transaction_id != canonical.transaction_id:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)

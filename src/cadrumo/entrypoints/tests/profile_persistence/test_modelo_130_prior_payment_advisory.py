@@ -283,7 +283,7 @@ def _income_transaction(objects: SecureObjectRepository, *, operation: PinnedAut
             "classified_by": "manual",
         },
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((transaction,)), operation=operation)
+    tx_repo.save(TransactionCatalogue.from_transactions((transaction,), authority=operation), operation=operation)
 
 
 def _calculate(

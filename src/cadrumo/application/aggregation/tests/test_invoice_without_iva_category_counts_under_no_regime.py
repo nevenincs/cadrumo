@@ -102,8 +102,10 @@ def _declared_values(screen: ScreenedInvoiceIva, year: int) -> dict[str, Decimal
     return {str(key): value for key, value in resolved.items() if value}
 
 
-def _findings(invoices: tuple[Invoice, ...], year: int) -> tuple[InvoiceIvaFinding, ...]:
-    window = TransactionCatalogue.from_transactions(())
+def _findings(
+    invoices: tuple[Invoice, ...], year: int, *, authority: GovernedFactSource
+) -> tuple[InvoiceIvaFinding, ...]:
+    window = TransactionCatalogue.from_transactions((), authority=authority)
     with bundled_indexed_authority().operation() as operation:
         side = period_invoice_iva_side(
             invoices,
@@ -134,7 +136,7 @@ def test_an_invoice_with_no_category_declares_no_amount_and_is_named(
     assert screened.invoice_ids == ()
     assert _declared_values(screened, year) == {}
     assert screened.iva_category_unresolved == (invoice,)
-    assert _findings((invoice,), year) == (
+    assert _findings((invoice,), year, authority=operation) == (
         InvoiceIvaFinding(reason=InvoiceIvaFindingReason.IVA_CATEGORY_UNRESOLVED, invoice_id=invoice.invoice_id),
     )
 
@@ -152,7 +154,7 @@ def test_a_categorised_invoice_still_declares_its_base_and_cuota(year: int, oper
     ]
     assert {_BASE, _CUOTA} <= set(_declared_values(screened, year).values())
     assert screened.iva_category_unresolved == ()
-    assert _findings((invoice,), year) == ()
+    assert _findings((invoice,), year, authority=operation) == ()
 
 
 @pytest.mark.parametrize("year", _YEARS)
@@ -183,7 +185,7 @@ def test_a_canarian_sale_with_no_category_is_not_read_as_a_peninsula_one(
     assert screened.invoice_ids == (domestic.invoice_id,)
     assert screened.iva_category_unresolved == (canarian,)
     assert sum(observation.base_amount for observation in screened.observations) == _BASE
-    assert _findings((canarian, domestic), year) == (
+    assert _findings((canarian, domestic), year, authority=operation) == (
         InvoiceIvaFinding(reason=InvoiceIvaFindingReason.IVA_CATEGORY_UNRESOLVED, invoice_id=canarian.invoice_id),
     )
 

@@ -81,7 +81,7 @@ def test_iva_source_mesh_resolver_resolves_general_sale_and_purchase(operation: 
         taxable_base=Decimal("50.00"),
         iva_amount=Decimal("10.50"),
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((incoming, outgoing)), operation=operation)
+    tx_repo.save(TransactionCatalogue.from_transactions((incoming, outgoing), authority=operation), operation=operation)
 
     with bundled_indexed_authority().operation() as operation:
         resolution = ledger_iva_resolver(
@@ -124,7 +124,7 @@ def test_iva_source_mesh_resolver_carries_prorrata_apportionment_provenance(
         taxable_base=Decimal("50.00"),
         iva_amount=Decimal("10.50"),
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((outgoing,)), operation=operation)
+    tx_repo.save(TransactionCatalogue.from_transactions((outgoing,), authority=operation), operation=operation)
     prorrata_repo.save(
         ProrrataRegister(
             entries=(
@@ -314,7 +314,7 @@ def _resolve_laura_first_quarter_sale(
         linked_transaction_ids=(transaction.transaction_id,),
         operation_date=operation_date,
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((transaction,)), operation=operation)
+    tx_repo.save(TransactionCatalogue.from_transactions((transaction,), authority=operation), operation=operation)
     invoice_repo.save(build_invoice_catalogue((invoice,)))
 
     with bundled_indexed_authority().operation() as operation:
@@ -419,7 +419,10 @@ def test_iva_source_mesh_resolver_routes_domestic_reverse_charge_to_box_13_and_3
         iva_amount=Decimal("42.00"),
         iva_category=IvaCategory("domestic_reverse_charge"),
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((domestic_sale, reverse_charge)), operation=operation)
+    tx_repo.save(
+        TransactionCatalogue.from_transactions((domestic_sale, reverse_charge), authority=operation),
+        operation=operation,
+    )
 
     with bundled_indexed_authority().operation() as operation:
         resolution = ledger_iva_resolver(
@@ -490,7 +493,9 @@ def test_iva_source_mesh_resolver_does_not_flag_cuota_less_by_law_observation(
         iva_category=IvaCategory("intra_community_supply"),
         counterparty_country="DE",
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((domestic_sale, exempt_supply)), operation=operation)
+    tx_repo.save(
+        TransactionCatalogue.from_transactions((domestic_sale, exempt_supply), authority=operation), operation=operation
+    )
 
     with bundled_indexed_authority().operation() as operation:
         resolution = ledger_iva_resolver(
@@ -537,7 +542,7 @@ def test_iva_source_mesh_resolver_surfaces_no_unconsumed_diagnostic_when_all_con
         taxable_base=Decimal("100.00"),
         iva_amount=Decimal("21.00"),
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((domestic_sale,)), operation=operation)
+    tx_repo.save(TransactionCatalogue.from_transactions((domestic_sale,), authority=operation), operation=operation)
 
     with bundled_indexed_authority().operation() as operation:
         resolution = ledger_iva_resolver(
@@ -579,7 +584,7 @@ def test_iva_source_mesh_resolver_summarizes_out_of_period_personal_source_diagn
             **dict.fromkeys(fields_refused_by_classification(BusinessClassification.PERSONAL)),
         }
     )
-    catalogue = TransactionCatalogue.from_transactions((personal_q2,))
+    catalogue = TransactionCatalogue.from_transactions((personal_q2,), authority=operation)
     tx_repo.save(catalogue, operation=operation)
 
     raw_aggregation = aggregate_iva_ledger_observations(catalogue, period=Period.from_year_and_code(2026, "1T"))
@@ -625,7 +630,7 @@ def test_iva_source_mesh_resolver_keeps_in_period_missing_fact_diagnostic(operat
         taxable_base=Decimal("100.00"),
         iva_amount=Decimal("21.00"),
     ).model_copy(update={"iva_rate": None})
-    catalogue = TransactionCatalogue.from_transactions((missing_rate,))
+    catalogue = TransactionCatalogue.from_transactions((missing_rate,), authority=operation)
     tx_repo.save(catalogue, operation=operation)
 
     raw_aggregation = aggregate_iva_ledger_observations(catalogue, period=Period.from_year_and_code(2026, "1T"))

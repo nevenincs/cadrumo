@@ -152,7 +152,7 @@ def test_transaction_catalogue_survives_encrypted_storage_roundtrip(
             description="Personal lunch",
             classification=BusinessClassification.PERSONAL,
         )
-        original = TransactionCatalogue.from_transactions([mixed_txn, personal_txn])
+        original = TransactionCatalogue.from_transactions([mixed_txn, personal_txn], authority=_authority_operation)
         repo.save(original, operation=_authority_operation)
         loaded = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
 
@@ -203,7 +203,7 @@ def test_transaction_catalogue_persists_only_to_the_secure_database_object(
             description="Dormancy-check transaction",
             classification=BusinessClassification.BUSINESS,
         )
-        original = TransactionCatalogue.from_transactions([txn])
+        original = TransactionCatalogue.from_transactions([txn], authority=_authority_operation)
         repo.save(original, operation=_authority_operation)
 
         assert (
@@ -230,7 +230,7 @@ def test_transaction_catalogue_refuses_foreign_payload_rekeyed_under_an_indexed_
             description="Foreign transaction payload",
             classification=BusinessClassification.PERSONAL,
         )
-        original = TransactionCatalogue.from_transactions([indexed, foreign])
+        original = TransactionCatalogue.from_transactions([indexed, foreign], authority=_authority_operation)
         repo.save(original, operation=_authority_operation)
 
         # Baseline: full and date-indexed reads both faithfully project genuine
@@ -318,7 +318,10 @@ def test_transaction_catalogue_load_uses_json_mode_for_derived_id_roundtrip(
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
-        repo.save(TransactionCatalogue.from_transactions([transaction]), operation=_authority_operation)
+        repo.save(
+            TransactionCatalogue.from_transactions([transaction], authority=_authority_operation),
+            operation=_authority_operation,
+        )
 
         object_key = transaction_object_key(profile.bucket_id, transaction.transaction_id)
         record = profile.repository.load(
@@ -365,7 +368,10 @@ def test_transaction_catalogue_save_skips_unchanged_secure_object_rows(
             description="Personal lunch",
             classification=BusinessClassification.PERSONAL,
         )
-        repo.save(TransactionCatalogue.from_transactions([changed, unchanged]), operation=_authority_operation)
+        repo.save(
+            TransactionCatalogue.from_transactions([changed, unchanged], authority=_authority_operation),
+            operation=_authority_operation,
+        )
 
         before_changed = _transaction_secure_row(
             profile.repository,
@@ -386,7 +392,10 @@ def test_transaction_catalogue_save_skips_unchanged_secure_object_rows(
         )
         assert updated_changed.transaction_id == changed.transaction_id
 
-        repo.save(TransactionCatalogue.from_transactions([updated_changed, unchanged]), operation=_authority_operation)
+        repo.save(
+            TransactionCatalogue.from_transactions([updated_changed, unchanged], authority=_authority_operation),
+            operation=_authority_operation,
+        )
 
         after_changed = _transaction_secure_row(
             profile.repository,
@@ -435,7 +444,7 @@ def test_transaction_catalogue_dropped_business_pct_surfaces_at_load(
             classification=BusinessClassification.MIXED,
             business_pct=Decimal("0.60"),
         )
-        original = TransactionCatalogue.from_transactions([mixed_txn])
+        original = TransactionCatalogue.from_transactions([mixed_txn], authority=_authority_operation)
         repo.save(original, operation=_authority_operation)
 
         object_key = transaction_object_key(profile.bucket_id, mixed_txn.transaction_id)
@@ -488,7 +497,10 @@ def test_transaction_catalogue_inner_classification_mismatch_is_structured(
             description="Internet provider - mixed use",
             classification=BusinessClassification.BUSINESS,
         )
-        repo.save(TransactionCatalogue.from_transactions([txn]), operation=_authority_operation)
+        repo.save(
+            TransactionCatalogue.from_transactions([txn], authority=_authority_operation),
+            operation=_authority_operation,
+        )
 
         object_key = transaction_object_key(profile.bucket_id, txn.transaction_id)
         record = profile.repository.load(
@@ -538,7 +550,10 @@ def test_transaction_catalogue_inner_schema_version_mismatch_is_structured(
             description="Internet provider - mixed use",
             classification=BusinessClassification.BUSINESS,
         )
-        repo.save(TransactionCatalogue.from_transactions([txn]), operation=_authority_operation)
+        repo.save(
+            TransactionCatalogue.from_transactions([txn], authority=_authority_operation),
+            operation=_authority_operation,
+        )
 
         object_key = transaction_object_key(profile.bucket_id, txn.transaction_id)
         record = profile.repository.load(
@@ -596,7 +611,7 @@ def test_transaction_catalogue_preserves_source_jurisdiction_through_encrypted_s
                 "source_jurisdiction": "ES",
             },
         )
-        original = TransactionCatalogue.from_transactions([spanish_txn])
+        original = TransactionCatalogue.from_transactions([spanish_txn], authority=_authority_operation)
         repo.save(original, operation=_authority_operation)
         loaded = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
 
@@ -629,7 +644,7 @@ def test_transaction_catalogue_rejects_missing_source_jurisdiction_key(
                 "source_jurisdiction": "ES",
             },
         )
-        original = TransactionCatalogue.from_transactions([spanish_txn])
+        original = TransactionCatalogue.from_transactions([spanish_txn], authority=_authority_operation)
         repo.save(original, operation=_authority_operation)
 
         object_key = transaction_object_key(profile.bucket_id, spanish_txn.transaction_id)
@@ -685,7 +700,7 @@ def test_transaction_catalogue_preserves_group_label_through_encrypted_storage(
                 "group_label": "Proyecto Acme",
             },
         )
-        original = TransactionCatalogue.from_transactions([labelled])
+        original = TransactionCatalogue.from_transactions([labelled], authority=_authority_operation)
         repo.save(original, operation=_authority_operation)
         loaded = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
 
@@ -718,7 +733,7 @@ def test_transaction_catalogue_rejects_missing_group_label_key(
                 "group_label": "Proyecto Acme",
             },
         )
-        original = TransactionCatalogue.from_transactions([labelled])
+        original = TransactionCatalogue.from_transactions([labelled], authority=_authority_operation)
         repo.save(original, operation=_authority_operation)
 
         object_key = transaction_object_key(profile.bucket_id, labelled.transaction_id)
@@ -781,7 +796,7 @@ def test_transaction_catalogue_preserves_nonnegative_amount_and_direction(
                 "source_jurisdiction": "ES",
             },
         )
-        original = TransactionCatalogue.from_transactions([outgoing, transfer])
+        original = TransactionCatalogue.from_transactions([outgoing, transfer], authority=_authority_operation)
         repo.save(original, operation=_authority_operation)
         loaded = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
 
@@ -822,7 +837,7 @@ def test_transaction_catalogue_preserves_created_modified_at_through_encrypted_s
                 "modified_at": modified,
             },
         )
-        original = TransactionCatalogue.from_transactions([stamped])
+        original = TransactionCatalogue.from_transactions([stamped], authority=_authority_operation)
         repo.save(original, operation=_authority_operation)
         loaded = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
 
@@ -864,7 +879,7 @@ def test_transaction_catalogue_rejects_missing_created_at_key(
                 "modified_at": modified,
             },
         )
-        original = TransactionCatalogue.from_transactions([stamped])
+        original = TransactionCatalogue.from_transactions([stamped], authority=_authority_operation)
         repo.save(original, operation=_authority_operation)
 
         object_key = transaction_object_key(profile.bucket_id, stamped.transaction_id)
@@ -919,7 +934,10 @@ def test_transaction_timestamp_witness_rejects_missing_modified_at_from_decoded_
                 "modified_at": modified,
             },
         )
-        repo.save(TransactionCatalogue.from_transactions([stamped]), operation=_authority_operation)
+        repo.save(
+            TransactionCatalogue.from_transactions([stamped], authority=_authority_operation),
+            operation=_authority_operation,
+        )
 
         object_key = transaction_object_key(profile.bucket_id, stamped.transaction_id)
         record = profile.repository.load(
@@ -979,7 +997,7 @@ def test_transaction_catalogue_negative_amount_payload_rejected_at_load(
             description="Internet provider",
             classification=BusinessClassification.BUSINESS,
         )
-        original = TransactionCatalogue.from_transactions([txn])
+        original = TransactionCatalogue.from_transactions([txn], authority=_authority_operation)
         repo.save(original, operation=_authority_operation)
 
         object_key = transaction_object_key(profile.bucket_id, txn.transaction_id)
@@ -1031,7 +1049,10 @@ def test_load_then_save_reuses_the_memoized_hash_for_an_unchanged_row(
             description="Untouched row",
             classification=BusinessClassification.BUSINESS,
         )
-        repo.save(TransactionCatalogue.from_transactions([unchanged]), operation=_authority_operation)
+        repo.save(
+            TransactionCatalogue.from_transactions([unchanged], authority=_authority_operation),
+            operation=_authority_operation,
+        )
 
         before = _transaction_secure_row(
             profile.repository,
@@ -1076,7 +1097,10 @@ def test_cache_miss_on_content_edited_replacement_instance_still_detects_the_cha
             description="Row that gets edited",
             classification=BusinessClassification.BUSINESS,
         )
-        repo.save(TransactionCatalogue.from_transactions([original]), operation=_authority_operation)
+        repo.save(
+            TransactionCatalogue.from_transactions([original], authority=_authority_operation),
+            operation=_authority_operation,
+        )
 
         before = _transaction_secure_row(
             profile.repository,
@@ -1096,7 +1120,10 @@ def test_cache_miss_on_content_edited_replacement_instance_still_detects_the_cha
         assert edited is not loaded_transaction
         assert edited.transaction_id == loaded_transaction.transaction_id
 
-        reload_repo.save(TransactionCatalogue.from_transactions([edited]), operation=_authority_operation)
+        reload_repo.save(
+            TransactionCatalogue.from_transactions([edited], authority=_authority_operation),
+            operation=_authority_operation,
+        )
 
         after = _transaction_secure_row(
             profile.repository,
@@ -1129,7 +1156,10 @@ def test_loaded_envelope_bytes_equal_fresh_serialization_of_the_same_instance(
             description="Equivalence pin",
             classification=BusinessClassification.BUSINESS,
         )
-        repo.save(TransactionCatalogue.from_transactions([txn]), operation=_authority_operation)
+        repo.save(
+            TransactionCatalogue.from_transactions([txn], authority=_authority_operation),
+            operation=_authority_operation,
+        )
 
         object_key = transaction_object_key(profile.bucket_id, txn.transaction_id)
         stored_record = profile.repository.load(
@@ -1197,7 +1227,7 @@ def test_transaction_catalogue_preserves_populated_cash_accounting_evidence_thro
                 ),
             },
         )
-        original = TransactionCatalogue.from_transactions([cash_purchase])
+        original = TransactionCatalogue.from_transactions([cash_purchase], authority=_authority_operation)
         repo.save(original, operation=_authority_operation)
         loaded = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
 

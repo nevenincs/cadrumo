@@ -248,7 +248,7 @@ def profile(tmp_path: Path) -> Iterator[None]:
 
 def _save_movements(rows: Iterable[Transaction], *, operation: PinnedAuthorityOperation) -> None:
     TransactionCatalogueRepository(bucket_id=_BUCKET).save(
-        TransactionCatalogue.from_transactions(rows), operation=operation
+        TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation
     )
 
 

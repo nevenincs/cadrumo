@@ -118,7 +118,7 @@ def _seed_payroll_payment(bucket_id: str, *, operation: PinnedAuthorityOperation
         }
     )
     TransactionCatalogueRepository(bucket_id=bucket_id).save(
-        TransactionCatalogue.from_transactions([transaction]), operation=operation
+        TransactionCatalogue.from_transactions([transaction], authority=operation), operation=operation
     )
     return transaction
 

@@ -79,7 +79,9 @@ class _LoadedCatalogueView:
     ) -> TransactionCatalogue:
         """Return the held snapshot's rows among ``transaction_ids``."""
         held = (self.catalogue.get(transaction_id) for transaction_id in transaction_ids)
-        return TransactionCatalogue.from_transactions(tuple(row for row in held if row is not None))
+        return TransactionCatalogue.from_transactions(
+            tuple(row for row in held if row is not None), authority=operation
+        )
 
 
 def decode_classification_decimal_option(value: str | None, field_name: str) -> Decimal | None:

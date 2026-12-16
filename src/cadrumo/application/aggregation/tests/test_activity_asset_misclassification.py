@@ -376,7 +376,10 @@ def test_the_question_itself_refuses_owned_capital_and_amortizable_rows(operatio
     amortizable = _described(machine_acquisition_transaction("hardware_amortizable"), "Monitor Dell")
     asked = _described(machine_acquisition_transaction(_OFFICE, provider_id="asked"), "Monitor Dell")
     ledger = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    ledger.save(TransactionCatalogue.from_transactions((owned, capital, amortizable, asked)), operation=operation)
+    ledger.save(
+        TransactionCatalogue.from_transactions((owned, capital, amortizable, asked), authority=operation),
+        operation=operation,
+    )
 
     findings = possibly_durable_expense_findings(
         (row.transaction_id for row in (owned, capital, amortizable, asked)),

@@ -139,7 +139,8 @@ def test_an_entry_clears_the_finding_until_the_rows_change_and_a_full_clear_drop
         seeded_operator_work(tmp_path, modelo="100", filing_year=year, period_code="0A", extra_facts=_FACTS) as renta,
     ):
         renta.ports.transaction_repository.save(
-            TransactionCatalogue.from_transactions([_interest("interest-1", year)]), operation=operation
+            TransactionCatalogue.from_transactions([_interest("interest-1", year)], authority=operation),
+            operation=operation,
         )
         first, second = _family_casillas(renta)
         carries = tuple(_attest(binding_id) for binding_id in _EVERY_CARRY)
@@ -165,7 +166,9 @@ def test_an_entry_clears_the_finding_until_the_rows_change_and_a_full_clear_drop
 
         # A row added afterwards raises the finding again, saying the rows changed since the entry.
         renta.ports.transaction_repository.save(
-            TransactionCatalogue.from_transactions([_interest("interest-1", year), _interest("interest-2", year)]),
+            TransactionCatalogue.from_transactions(
+                [_interest("interest-1", year), _interest("interest-2", year)], authority=operation
+            ),
             operation=operation,
         )
         moved = renta.recalculate()

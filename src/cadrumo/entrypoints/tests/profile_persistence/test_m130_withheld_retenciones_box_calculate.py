@@ -173,7 +173,7 @@ def _keep_the_sales(
     october_paid = _collection("cobro-v-0801", date(year, 10, 2), Decimal("2420.00"), kept_at=kept_at)
     linked = link_invoice_transaction_catalogues(
         InvoiceCatalogue.model_validate({"invoices": {april.invoice_id: april, august.invoice_id: august}}),
-        TransactionCatalogue.from_transactions((april_paid, october_paid)),
+        TransactionCatalogue.from_transactions((april_paid, october_paid), authority=operation),
         invoice_id=april.invoice_id,
         transaction_id=april_paid.transaction_id,
     )

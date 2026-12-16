@@ -150,7 +150,10 @@ class LedgerOperatorIvaExecutor:
                     iva_amount=format(derivation.iva_amount, "f") if derivation.iva_amount is not None else None,
                     note=derivation.note,
                     classification=classification_result_from_action(
-                        payload.profile_id, derivation.result, language=payload.output_language
+                        payload.profile_id,
+                        derivation.result,
+                        language=payload.output_language,
+                        authority=context.authority_operation,
                     )
                     if derivation.result is not None
                     else None,

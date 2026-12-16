@@ -97,7 +97,7 @@ def _row(
 
 def _iva(row: Transaction, operation: PinnedAuthorityOperation) -> list[object]:
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((row,)),
+        TransactionCatalogue.from_transactions((row,), authority=operation),
         period=_QUARTER,
         ledger_profile_id="mixed-use",
         investment_asset_register=BienesInversionIvaRegister(),
@@ -116,7 +116,7 @@ def _ratios(operation: PinnedAuthorityOperation) -> dict[SpendingCategory, Decim
 
 def _gasto(row: Transaction, operation: PinnedAuthorityOperation) -> RentaGastoLedgerAggregation:
     return aggregate_renta_gasto_ledger(
-        TransactionCatalogue.from_transactions((row,)),
+        TransactionCatalogue.from_transactions((row,), authority=operation),
         bucket_id=BUCKET_ID,
         period=_QUARTER,
         modelo="130",
@@ -129,7 +129,7 @@ def _gasto(row: Transaction, operation: PinnedAuthorityOperation) -> RentaGastoL
 
 def _annual(row: Transaction, operation: PinnedAuthorityOperation) -> RentaLedgerExpenseAggregation:
     return aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions((row,)),
+        TransactionCatalogue.from_transactions((row,), authority=operation),
         InvoiceCatalogue(),
         bucket_id=BUCKET_ID,
         period=_ANNUAL,
@@ -312,7 +312,7 @@ def test_the_undetermined_iva_row_asks_the_operator_for_a_fact() -> None:
 
 def _repository(row: Transaction, *, operation: PinnedAuthorityOperation) -> InMemoryTransactionCatalogueRepository:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(TransactionCatalogue.from_transactions((row,)), operation=operation)
+    repository.save(TransactionCatalogue.from_transactions((row,), authority=operation), operation=operation)
     return repository
 
 

@@ -34,7 +34,9 @@ def test_rental_links_round_trip_through_the_store(
     )
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repository = TransactionCatalogueRepository(bucket_id=profile.bucket_id, objects=profile.repository)
-        repository.save(TransactionCatalogue.from_transactions(rows), operation=_authority_operation)
+        repository.save(
+            TransactionCatalogue.from_transactions(rows, authority=_authority_operation), operation=_authority_operation
+        )
 
         authenticated = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository).load(
             operation=_authority_operation

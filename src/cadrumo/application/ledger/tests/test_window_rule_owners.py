@@ -146,7 +146,7 @@ def test_the_staged_check_names_only_identity_fields_as_new_identity(field: Stag
     ((InvoiceKind.ISSUED, TransactionDirection.INCOMING), (InvoiceKind.RECEIVED, TransactionDirection.OUTGOING)),
 )
 def test_the_settling_direction_is_the_only_one_reconciliation_suggests(
-    kind: InvoiceKind, direction: TransactionDirection
+    kind: InvoiceKind, direction: TransactionDirection, operation: PinnedAuthorityOperation
 ) -> None:
     assert invoice_settling_direction(kind) is direction
     rows = {
@@ -156,7 +156,7 @@ def test_the_settling_direction_is_the_only_one_reconciliation_suggests(
 
     suggested = suggest_reconciliations(
         _invoices(_invoice(kind, Decimal("121.00"))),
-        TransactionCatalogue.from_transactions(tuple(rows.values())),
+        TransactionCatalogue.from_transactions(tuple(rows.values()), authority=operation),
         authority=_pinned_operation(),
     )
 
@@ -167,7 +167,9 @@ def test_the_settling_direction_is_the_only_one_reconciliation_suggests(
     ("distance", "suggested"),
     ((INVOICE_MATCH_TOLERANCE, True), (INVOICE_MATCH_TOLERANCE + Decimal("0.01"), False)),
 )
-def test_the_match_tolerance_is_where_reconciliation_stops_suggesting(distance: Decimal, suggested: bool) -> None:
+def test_the_match_tolerance_is_where_reconciliation_stops_suggesting(
+    distance: Decimal, suggested: bool, operation: PinnedAuthorityOperation
+) -> None:
     row = preflight_transaction(
         "near",
         direction=TransactionDirection.OUTGOING,
@@ -179,7 +181,7 @@ def test_the_match_tolerance_is_where_reconciliation_stops_suggesting(distance: 
 
     answer = suggest_reconciliations(
         _invoices(_invoice(InvoiceKind.RECEIVED, Decimal("121.00"))),
-        TransactionCatalogue.from_transactions((row,)),
+        TransactionCatalogue.from_transactions((row,), authority=operation),
         authority=_pinned_operation(),
     )
 
@@ -214,11 +216,11 @@ def test_only_a_purchase_can_bear_the_cuota_of_a_capital_good(
 ) -> None:
     report = preflight_transaction_catalogue(
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         bucket_id=BUCKET_ID,
         period=Q2_2026,
-        transactions=TransactionCatalogue.from_transactions((_deducting_row(direction),)),
+        transactions=TransactionCatalogue.from_transactions((_deducting_row(direction),), authority=operation),
         operation=operation,
     )
     inadmissible = LedgerPreflightIssueReason.INADMISSIBLE_DEDUCTION_CLASSIFICATION in {

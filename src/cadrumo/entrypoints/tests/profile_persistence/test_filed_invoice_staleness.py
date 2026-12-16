@@ -211,7 +211,8 @@ def test_a_paying_movement_reclassified_after_verification_reads_stale(
     """The movement is no ledger source, so only the invoice comparison can see it move."""
     unclassified = filed.purchase.model_copy(update={"deduction_fact_kind": None, "deduction_provenance": None})
     filed.transactions.save(
-        TransactionCatalogue.from_transactions((filed.sale, unclassified)), operation=authority_operation
+        TransactionCatalogue.from_transactions((filed.sale, unclassified), authority=authority_operation),
+        operation=authority_operation,
     )
 
     (finding,) = _stale(filed)

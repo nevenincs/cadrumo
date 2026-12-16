@@ -114,7 +114,7 @@ def keep_unplaced_expense_quarter(work: SeededOperatorWork, *, operation: Pinned
     expense = _movement(UNPLACED_PAYMENT, date(year, 2, 12), Decimal("50.00"), incoming=False)
     linked = link_invoice_transaction_catalogues(
         InvoiceCatalogue.model_validate({"invoices": {sale.invoice_id: sale}}),
-        TransactionCatalogue.from_transactions((income, expense)),
+        TransactionCatalogue.from_transactions((income, expense), authority=operation),
         invoice_id=sale.invoice_id,
         transaction_id=income.transaction_id,
     )

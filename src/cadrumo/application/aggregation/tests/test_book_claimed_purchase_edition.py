@@ -91,7 +91,7 @@ def _resolve(
 ) -> CalculationSourceResolution:
     row = _purchase_row(year)
     transactions = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    transactions.save(TransactionCatalogue.from_transactions([row]), operation=operation)
+    transactions.save(TransactionCatalogue.from_transactions([row], authority=operation), operation=operation)
     with bundled_indexed_authority().operation() as operation:
         return LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
             ports=InvoiceCatalogueReadPorts(

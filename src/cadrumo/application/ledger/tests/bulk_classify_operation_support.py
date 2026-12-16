@@ -140,7 +140,7 @@ class BulkClassifySubject:
         self.fence = CommitFence()
         self.events = EffectEvents()
         self.operands = PrivateOperands()
-        catalogue = TransactionCatalogue.from_transactions(transactions)
+        catalogue = TransactionCatalogue.from_transactions(transactions, authority=operation)
         scenario = ClassificationScenario(catalogue, operation=operation)
         self.repository = RevisionedCatalogueRepository(catalogue, self.fence)
         self.ports = replace(scenario.ports, transaction_repository=self.repository)

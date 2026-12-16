@@ -64,9 +64,12 @@ class _InMemoryTransactionCatalogueRepository(TransactionCatalogueRepositoryProt
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:
         return TransactionCatalogue.from_transactions(
-            transaction
-            for transaction in self.memoized_catalogue.values()
-            if start <= transaction.raw.booked_date <= end
+            (
+                transaction
+                for transaction in self.memoized_catalogue.values()
+                if start <= transaction.raw.booked_date <= end
+            ),
+            authority=operation,
         )
 
     @override
@@ -76,9 +79,12 @@ class _InMemoryTransactionCatalogueRepository(TransactionCatalogueRepositoryProt
         self.load_by_ids_calls += 1
         requested = tuple(sorted(set(transaction_ids)))
         return TransactionCatalogue.from_transactions(
-            transaction
-            for transaction_id in requested
-            if (transaction := self.memoized_catalogue.get(transaction_id)) is not None
+            (
+                transaction
+                for transaction_id in requested
+                if (transaction := self.memoized_catalogue.get(transaction_id)) is not None
+            ),
+            authority=operation,
         )
 
     @override
@@ -99,7 +105,7 @@ class _InMemoryTransactionCatalogueRepository(TransactionCatalogueRepositoryProt
             if not start <= transaction.raw.booked_date <= end
         )
         return LedgerDatePartition(
-            in_window=TransactionCatalogue.from_transactions(in_window),
+            in_window=TransactionCatalogue.from_transactions(in_window, authority=operation),
             out_of_window=out_of_window,
             index_complete=True,
         )
@@ -119,11 +125,11 @@ def test_load_cache_keeps_initial_catalogue_after_repository_changes(
 ) -> None:
     first_transaction = memoized_transaction("provider-row-1", date(_YEAR, 1, 15))
     added_transaction = memoized_transaction("provider-row-2", date(_YEAR, 2, 15))
-    repository.save(memoized_catalogue(first_transaction), operation=operation)
+    repository.save(memoized_catalogue(first_transaction, authority=operation), operation=operation)
     memoized = MemoizedTransactionCatalogueRepository(repository)
 
     first_load = memoized.load(operation=operation)
-    repository.save(memoized_catalogue(first_transaction, added_transaction), operation=operation)
+    repository.save(memoized_catalogue(first_transaction, added_transaction, authority=operation), operation=operation)
     repeated_load = memoized.load(operation=operation)
 
     assert repeated_load is first_load
@@ -140,13 +146,16 @@ def test_date_range_cache_is_keyed_by_exact_window(
     january_transaction = memoized_transaction("provider-row-1", date(_YEAR, 1, 15))
     added_january_transaction = memoized_transaction("provider-row-2", date(_YEAR, 1, 25))
     april_transaction = memoized_transaction("provider-row-3", date(_YEAR, 4, 10))
-    repository.save(memoized_catalogue(january_transaction, april_transaction), operation=operation)
+    repository.save(
+        memoized_catalogue(january_transaction, april_transaction, authority=operation), operation=operation
+    )
     memoized = MemoizedTransactionCatalogueRepository(repository)
     january_window = _month_window(1)
 
     first_january_load = memoized.load_for_date_range(*january_window, operation=operation)
     repository.save(
-        memoized_catalogue(january_transaction, added_january_transaction, april_transaction), operation=operation
+        memoized_catalogue(january_transaction, added_january_transaction, april_transaction, authority=operation),
+        operation=operation,
     )
     repeated_january_load = memoized.load_for_date_range(*january_window, operation=operation)
     april_load = memoized.load_for_date_range(*_month_window(4), operation=operation)
@@ -165,11 +174,13 @@ def test_full_load_and_date_range_caches_are_independent(
 ) -> None:
     january_transaction = memoized_transaction("provider-row-1", date(_YEAR, 1, 15))
     february_transaction = memoized_transaction("provider-row-2", date(_YEAR, 2, 15))
-    repository.save(memoized_catalogue(january_transaction), operation=operation)
+    repository.save(memoized_catalogue(january_transaction, authority=operation), operation=operation)
     memoized = MemoizedTransactionCatalogueRepository(repository)
 
     full_load = memoized.load(operation=operation)
-    repository.save(memoized_catalogue(january_transaction, february_transaction), operation=operation)
+    repository.save(
+        memoized_catalogue(january_transaction, february_transaction, authority=operation), operation=operation
+    )
     february_load = memoized.load_for_date_range(*_month_window(2), operation=operation)
 
     assert memoized.load(operation=operation) is full_load
@@ -183,13 +194,16 @@ def test_targeted_id_cache_is_canonical_and_independent(
     first_transaction = memoized_transaction("provider-row-1", date(_YEAR, 1, 15))
     second_transaction = memoized_transaction("provider-row-2", date(_YEAR, 2, 15))
     added_transaction = memoized_transaction("provider-row-3", date(_YEAR, 3, 15))
-    repository.save(memoized_catalogue(first_transaction, second_transaction), operation=operation)
+    repository.save(memoized_catalogue(first_transaction, second_transaction, authority=operation), operation=operation)
     memoized = MemoizedTransactionCatalogueRepository(repository)
 
     first = memoized.load_by_ids(
         (second_transaction.transaction_id, first_transaction.transaction_id), operation=operation
     )
-    repository.save(memoized_catalogue(first_transaction, second_transaction, added_transaction), operation=operation)
+    repository.save(
+        memoized_catalogue(first_transaction, second_transaction, added_transaction, authority=operation),
+        operation=operation,
+    )
     repeated = memoized.load_by_ids(
         (first_transaction.transaction_id, second_transaction.transaction_id), operation=operation
     )
@@ -205,12 +219,14 @@ def test_targeted_id_read_reuses_an_already_decrypted_partition(
 ) -> None:
     january_transaction = memoized_transaction("provider-row-1", date(_YEAR, 1, 15))
     february_transaction = memoized_transaction("provider-row-2", date(_YEAR, 2, 15))
-    repository.save(memoized_catalogue(january_transaction, february_transaction), operation=operation)
+    repository.save(
+        memoized_catalogue(january_transaction, february_transaction, authority=operation), operation=operation
+    )
     memoized = MemoizedTransactionCatalogueRepository(repository)
 
     partition = memoized.partition_by_date_range(date(_YEAR, 1, 1), date(_YEAR, 3, 31), operation=operation)
     full_partition_read = memoized.load_by_ids(tuple(partition.in_window.transactions), operation=operation)
-    repository.save(memoized_catalogue(february_transaction), operation=operation)
+    repository.save(memoized_catalogue(february_transaction, authority=operation), operation=operation)
     targeted = memoized.load_by_ids((january_transaction.transaction_id,), operation=operation)
 
     assert full_partition_read is partition.in_window
@@ -231,13 +247,16 @@ def test_partition_cache_is_keyed_by_exact_window(
     january_transaction = memoized_transaction("provider-row-1", date(_YEAR, 1, 15))
     added_january_transaction = memoized_transaction("provider-row-2", date(_YEAR, 1, 25))
     april_transaction = memoized_transaction("provider-row-3", date(_YEAR, 4, 10))
-    repository.save(memoized_catalogue(january_transaction, april_transaction), operation=operation)
+    repository.save(
+        memoized_catalogue(january_transaction, april_transaction, authority=operation), operation=operation
+    )
     memoized = MemoizedTransactionCatalogueRepository(repository)
     january_window = _month_window(1)
 
     first_january_partition = memoized.partition_by_date_range(*january_window, operation=operation)
     repository.save(
-        memoized_catalogue(january_transaction, added_january_transaction, april_transaction), operation=operation
+        memoized_catalogue(january_transaction, added_january_transaction, april_transaction, authority=operation),
+        operation=operation,
     )
     repeated_january_partition = memoized.partition_by_date_range(*january_window, operation=operation)
     april_partition = memoized.partition_by_date_range(*_month_window(4), operation=operation)
@@ -262,7 +281,7 @@ def test_exists_save_and_bucket_id_delegate_to_repository(
     assert memoized.bucket_id == _BUCKET_ID
     assert memoized.exists(operation=operation) is False
 
-    repository.save(memoized_catalogue(first_transaction), operation=operation)
+    repository.save(memoized_catalogue(first_transaction, authority=operation), operation=operation)
     assert memoized.exists(operation=operation) is True
 
     march_window = _month_window(3)
@@ -276,7 +295,7 @@ def test_exists_save_and_bucket_id_delegate_to_repository(
         first_transaction.transaction_id,
     }
 
-    memoized.save(memoized_catalogue(replacement_transaction), operation=operation)
+    memoized.save(memoized_catalogue(replacement_transaction, authority=operation), operation=operation)
 
     expected = {replacement_transaction.transaction_id}
     assert memoized_transaction_ids(memoized.load(operation=operation)) == expected

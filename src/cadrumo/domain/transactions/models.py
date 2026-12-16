@@ -1363,22 +1363,20 @@ class TransactionCatalogue(BaseModel):
         cls,
         transactions: Iterable[Transaction | Mapping[str, object]],
         *,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> Self:
         """Build a catalogue from an iterable of transactions.
 
         Args:
             transactions: Transactions or transaction payloads to load.
-            authority: Optional explicit governed-fact source.
+            authority: Governed-fact source the rows are validated against.
 
         Returns:
             A validated immutable transaction catalogue.
         """
-        if authority is not None:
-            selected = require_explicit_authority(authority, subject="TransactionCatalogue.from_transactions")
-            catalogue = cls.model_validate(tuple(transactions), context=authority_context(selected))
-            return validate_governed_model(catalogue, authority=selected, recursive=False)
-        return cls.model_validate(tuple(transactions))
+        selected = require_explicit_authority(authority, subject="TransactionCatalogue.from_transactions")
+        catalogue = cls.model_validate(tuple(transactions), context=authority_context(selected))
+        return validate_governed_model(catalogue, authority=selected, recursive=False)
 
     def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
         """Validate every catalogue transaction against ``authority``."""

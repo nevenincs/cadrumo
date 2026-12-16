@@ -170,5 +170,5 @@ def seed_parent(
     if deduction_fact_kind is not None:
         fields["deduction_fact_kind"] = deduction_fact_kind
     tx = Transaction.model_validate(fields)
-    repository.save(TransactionCatalogue.from_transactions([tx]), operation=operation)
+    repository.save(TransactionCatalogue.from_transactions([tx], authority=operation), operation=operation)
     return tx.transaction_id

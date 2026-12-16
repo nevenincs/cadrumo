@@ -211,7 +211,7 @@ def _persist_two_quarters_of_recargo_sales(
             assert sale.recargo_amount is not None
             stored[period][tier] = sale.recargo_amount
     tx_repo = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects)
-    tx_repo.save(TransactionCatalogue.from_transactions(tuple(transactions)), operation=operation)
+    tx_repo.save(TransactionCatalogue.from_transactions(tuple(transactions), authority=operation), operation=operation)
     return stored
 
 

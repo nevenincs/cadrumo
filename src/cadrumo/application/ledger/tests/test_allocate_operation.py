@@ -143,6 +143,7 @@ def test_allocation_share_and_event_projection_are_bounded() -> None:
 @pytest.mark.usefixtures("operation")
 async def test_executor_loads_and_resolves_the_current_catalogue_inside_commit(
     monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
     in_commit = False
     loads: list[object] = []
@@ -155,7 +156,7 @@ async def test_executor_loads_and_resolves_the_current_catalogue_inside_commit(
         group_label=None,
     )
     current_id = transaction.transaction_id
-    current_catalogue = TransactionCatalogue.from_transactions((transaction,))
+    current_catalogue = TransactionCatalogue.from_transactions((transaction,), authority=authority_operation)
 
     class TransactionRepository(ProfileOnlyCatalogueRepository[TransactionCatalogue]):
         @override

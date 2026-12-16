@@ -108,9 +108,12 @@ class _TransactionRepository:
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:
         return TransactionCatalogue.from_transactions(
-            transaction
-            for transaction in self.catalogue.values()
-            if start <= transaction_filing_date(transaction) <= end
+            (
+                transaction
+                for transaction in self.catalogue.values()
+                if start <= transaction_filing_date(transaction) <= end
+            ),
+            authority=operation,
         )
 
     def load_by_ids(
@@ -118,7 +121,8 @@ class _TransactionRepository:
     ) -> TransactionCatalogue:
         selected_ids = set(transaction_ids)
         return TransactionCatalogue.from_transactions(
-            transaction for transaction in self.catalogue.values() if transaction.transaction_id in selected_ids
+            (transaction for transaction in self.catalogue.values() if transaction.transaction_id in selected_ids),
+            authority=operation,
         )
 
     def partition_by_date_range(
@@ -200,7 +204,7 @@ class _TransactionRepository:
         updated = dict(self.catalogue.transactions)
         updated.pop(current.transaction_id)
         updated[replacement.transaction_id] = replacement
-        self.catalogue = TransactionCatalogue.from_transactions(updated.values())
+        self.catalogue = TransactionCatalogue.from_transactions(updated.values(), authority=operation)
         self.guarded_replacement = current, replacement
         self.save_count += 1
         self._advance_revision()
@@ -262,10 +266,13 @@ def _repositories(catalogue: TransactionCatalogue) -> tuple[_TransactionReposito
 
 def _stored_catalogue(*descriptions: str, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
     return TransactionCatalogue.from_transactions(
-        actions_manual.transaction_from_command(
-            _command(description=description), occurred_at=_NOW, operation=operation
-        )
-        for description in descriptions
+        (
+            actions_manual.transaction_from_command(
+                _command(description=description), occurred_at=_NOW, operation=operation
+            )
+            for description in descriptions
+        ),
+        authority=operation,
     )
 
 
@@ -372,7 +379,7 @@ def test_bulk_classification_refuses_a_catalogue_changed_after_its_snapshot(
     concurrent_transaction = catalogue.get(transaction_id)
     assert concurrent_transaction is not None
     concurrent_transaction = concurrent_transaction.model_copy(update={"notes": "edited elsewhere"})
-    concurrent_catalogue = TransactionCatalogue.from_transactions((concurrent_transaction,))
+    concurrent_catalogue = TransactionCatalogue.from_transactions((concurrent_transaction,), authority=operation)
     concurrent_revision: list[str] = []
 
     def write_concurrently_after_snapshot() -> None:
@@ -429,7 +436,7 @@ def test_stale_baseline_refuses_both_manual_edit_doors_before_a_write(
     baseline = next(iter(baseline_catalogue.values()))
     concurrently_changed = baseline.model_copy(update={"notes": "edited elsewhere"})
     assert concurrently_changed.transaction_id == baseline.transaction_id
-    latest_catalogue = TransactionCatalogue.from_transactions((concurrently_changed,))
+    latest_catalogue = TransactionCatalogue.from_transactions((concurrently_changed,), authority=operation)
     transactions, events = _repositories(latest_catalogue)
     ports = _ports(operation=operation, transactions=transactions, events=events)
 
@@ -532,7 +539,7 @@ def test_description_edit_does_not_reconcile_an_unchanged_attachment_after_commi
         occurred_at=_NOW,
         operation=operation,
     )
-    transactions, events = _repositories(TransactionCatalogue.from_transactions((baseline,)))
+    transactions, events = _repositories(TransactionCatalogue.from_transactions((baseline,), authority=operation))
     attachment_store = _FailsOnSecondManifestRead(transaction_id=baseline.transaction_id)
     ports = _ports(
         operation=operation,

@@ -308,7 +308,7 @@ def _calculate_over_quarter_ledger(
 ) -> tuple[WorkUnit, CalculationRevision]:
     # The quarter's activity rows are the ledger the calculation sources casillas 01 and 02 from.
     tx_repo = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects)
-    tx_repo.save(TransactionCatalogue.from_transactions(transactions), operation=operation)
+    tx_repo.save(TransactionCatalogue.from_transactions(transactions, authority=operation), operation=operation)
     return _calculate_m130_draft(objects, operation=operation)
 
 

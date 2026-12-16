@@ -116,7 +116,9 @@ def _prepare(context: ConformanceFamilyContext) -> ConformancePreparation:
     if definition_id == "ledger.inventory.movement.claim-candidates":
         offered = ledger_row_of("conformance-equal")
         TransactionCatalogueRepository(bucket_id=profile, objects=secure_object_repository_for_bucket(profile)).save(
-            TransactionCatalogue.from_transactions([offered, ledger_row_of("conformance-other", base=Decimal("1.00"))]),
+            TransactionCatalogue.from_transactions(
+                [offered, ledger_row_of("conformance-other", base=Decimal("1.00"))], authority=context.operation
+            ),
             operation=context.operation,
         )
         seeding = InventoryService(ports=build_inventory_service_ports(bucket_id=profile, operation=context.operation))
@@ -158,7 +160,7 @@ def _prepare(context: ConformanceFamilyContext) -> ConformancePreparation:
     if definition_id == "ledger.inventory.movement.claim":
         claimed = ledger_row_of("conformance-claimed")
         TransactionCatalogueRepository(bucket_id=profile, objects=secure_object_repository_for_bucket(profile)).save(
-            TransactionCatalogue.from_transactions([claimed]), operation=context.operation
+            TransactionCatalogue.from_transactions([claimed], authority=context.operation), operation=context.operation
         )
         claimant = InventoryService(ports=build_inventory_service_ports(bucket_id=profile, operation=context.operation))
         claimant.create(

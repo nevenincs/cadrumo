@@ -139,7 +139,7 @@ def seed_ledger_llm_classified_transactions(bucket_id: str, *, operation: Pinned
             "group_label": None,
         },
     )
-    catalogue = TransactionCatalogue.from_transactions([high, low])
+    catalogue = TransactionCatalogue.from_transactions([high, low], authority=operation)
     catalogue = set_classification(
         catalogue,
         high.transaction_id,

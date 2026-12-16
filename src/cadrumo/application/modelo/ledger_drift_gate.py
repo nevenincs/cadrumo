@@ -34,6 +34,7 @@ from typing import TYPE_CHECKING
 
 from ...core.aggregation import LEDGER_BINDING_SOURCE_KINDS
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.iva.schema import is_iva_cash_accounting_none
 from ...domain.modelos.calculation_revision import CalculationRevisionState
 from ...domain.modelos.calculation_revision_sources import ActivityAssetConsumption
@@ -260,7 +261,7 @@ def _transaction_drift_findings(
     catalogue = tx_repo.load(operation=operation)
     verdict = evaluate_ledger_filing_staleness(anchor, catalogue)
     newly_dated = (
-        *_operation_dated_since_older_anchor(anchor, catalogue),
+        *_operation_dated_since_older_anchor(anchor, catalogue, authority=operation),
         *_accrual_dated_since_older_anchor(anchor, catalogue),
     )
     if newly_dated:
@@ -284,8 +285,7 @@ def _transaction_drift_findings(
 
 
 def _operation_dated_since_older_anchor(
-    anchor: LedgerFilingSnapshot,
-    catalogue: TransactionCatalogue,
+    anchor: LedgerFilingSnapshot, catalogue: TransactionCatalogue, *, authority: GovernedFactSource
 ) -> tuple[str, ...]:
     """Name anchored general-regime rows carrying an operation date a pre-version-5 anchor cannot see."""
     if anchor.fingerprint_field_set_version >= OPERATION_DATE_FIELD_SET_VERSION:
@@ -297,7 +297,9 @@ def _operation_dated_since_older_anchor(
             for transaction in catalogue.values()
             if transaction.transaction_id in anchored
             and transaction.operation_date is not None
-            and is_iva_cash_accounting_none(transaction.cash_accounting_treatment, transaction.operation_date)
+            and is_iva_cash_accounting_none(
+                transaction.cash_accounting_treatment, transaction.operation_date, authority=authority
+            )
         )
     )
 

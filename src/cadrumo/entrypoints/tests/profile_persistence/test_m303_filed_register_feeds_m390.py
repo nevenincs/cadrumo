@@ -146,7 +146,9 @@ def _book_late_sale(
         period=period,
     )
     repository.save(
-        TransactionCatalogue.from_transactions((*repository.load(operation=operation).values(), late)),
+        TransactionCatalogue.from_transactions(
+            (*repository.load(operation=operation).values(), late), authority=operation
+        ),
         operation=operation,
     )
 

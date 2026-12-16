@@ -125,7 +125,8 @@ def _calculate(
         importe_integro="400.00",
     )
     _store(objects).save(
-        TransactionCatalogue.from_transactions((_first(), _second(), _groceries())), operation=operation
+        TransactionCatalogue.from_transactions((_first(), _second(), _groceries()), authority=operation),
+        operation=operation,
     )
     register_refund_account(objects)
     return calculate_annual(objects)
@@ -150,7 +151,7 @@ def _replace(objects: SecureObjectRepository, row: Transaction, *, operation: Pi
     store = _store(objects)
     rows = {item.transaction_id: item for item in store.load(operation=operation).values()}
     rows[row.transaction_id] = row
-    store.save(TransactionCatalogue.from_transactions(tuple(rows.values())), operation=operation)
+    store.save(TransactionCatalogue.from_transactions(tuple(rows.values()), authority=operation), operation=operation)
 
 
 def _edit_amount(

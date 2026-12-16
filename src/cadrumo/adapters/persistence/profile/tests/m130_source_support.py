@@ -128,7 +128,7 @@ def seed_m130_income_transaction(
             existing = TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=operation)
             transactions = (*tuple(existing.transactions.values()), income)
             TransactionCatalogueRepository(bucket_id=bucket_id).save(
-                TransactionCatalogue.from_transactions(transactions), operation=operation
+                TransactionCatalogue.from_transactions(transactions, authority=operation), operation=operation
             )
 
 
@@ -197,7 +197,7 @@ def seed_m130_expense_transaction(
             existing = TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=operation)
             transactions = (*tuple(existing.transactions.values()), expense)
             TransactionCatalogueRepository(bucket_id=bucket_id).save(
-                TransactionCatalogue.from_transactions(transactions), operation=operation
+                TransactionCatalogue.from_transactions(transactions, authority=operation), operation=operation
             )
 
 

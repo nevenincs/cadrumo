@@ -25,6 +25,7 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 from ....core.aggregation import BindingValueOutcome
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.binding_grade_cap_reach import capped_binding_reach, snapshot_reach_date
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice, InvoiceLine
@@ -122,11 +123,13 @@ def _issued(*, linked: tuple[str, ...], status: PaymentStatus) -> Invoice:
     )
 
 
-def _boundary_ledger() -> tuple[TransactionCatalogue, InvoiceCatalogue]:
+def _boundary_ledger(*, authority: GovernedFactSource) -> tuple[TransactionCatalogue, InvoiceCatalogue]:
     receipt = _receipt(_COLLECTED)
     invoice = _issued(linked=(receipt.transaction_id,), status=PaymentStatus.PAID)
     catalogue = link_invoice(
-        TransactionCatalogue.from_transactions((receipt,)), receipt.transaction_id, invoice.invoice_id
+        TransactionCatalogue.from_transactions((receipt,), authority=authority),
+        receipt.transaction_id,
+        invoice.invoice_id,
     )
     return catalogue, build_invoice_catalogue((invoice,))
 
@@ -156,7 +159,7 @@ def _resolve(
 
 def test_an_unset_criterion_places_no_income_and_names_the_gap(operation: PinnedAuthorityOperation) -> None:
     """With no criterion declared the invoice is in neither ejercicio, and both years say the box is unresolved."""
-    transactions, invoices = _boundary_ledger()
+    transactions, invoices = _boundary_ledger(authority=operation)
     earlier = _resolve(transactions, invoices, year=_EARLIER, operation=operation)
     later = _resolve(transactions, invoices, year=_LATER, operation=operation)
     assert earlier.binding_values[_INCOME_0171] == Decimal("0")
@@ -169,7 +172,7 @@ def test_an_unset_criterion_places_no_income_and_names_the_gap(operation: Pinned
 
 def test_a_zero_beside_an_invoice_accruing_in_the_year_is_not_proven(operation: PinnedAuthorityOperation) -> None:
     """The earlier year reads zero only because the money arrived later, for income and its withholding alike."""
-    transactions, invoices = _boundary_ledger()
+    transactions, invoices = _boundary_ledger(authority=operation)
     earlier = _resolve(transactions, invoices, year=_EARLIER, operation=operation)
     assert earlier.value_outcomes[_INCOME_0171] is BindingValueOutcome.FROM_BEARING_ROWS
     assert earlier.value_outcomes[_CREDIT_0599] is BindingValueOutcome.FROM_BEARING_ROWS
@@ -177,7 +180,10 @@ def test_a_zero_beside_an_invoice_accruing_in_the_year_is_not_proven(operation: 
 
 def test_a_year_with_no_row_and_no_accruing_invoice_proves_its_zeros(operation: PinnedAuthorityOperation) -> None:
     resolution = _resolve(
-        TransactionCatalogue.from_transactions(()), build_invoice_catalogue(()), year=_LATER, operation=operation
+        TransactionCatalogue.from_transactions((), authority=operation),
+        build_invoice_catalogue(()),
+        year=_LATER,
+        operation=operation,
     )
     assert resolution.binding_values[_INCOME_0171] == Decimal("0")
     assert resolution.value_outcomes[_INCOME_0171] is BindingValueOutcome.PROVEN_ZERO

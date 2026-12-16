@@ -22,6 +22,7 @@ from pathlib import Path
 import pytest
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
@@ -150,9 +151,9 @@ def _invoice_citing_a_missing_row() -> InvoiceCatalogue:
 
 
 @contextmanager
-def _stored(*transactions: Transaction) -> Generator[TransactionCatalogue]:
+def _stored(*transactions: Transaction, authority: GovernedFactSource) -> Generator[TransactionCatalogue]:
     """Build the deterministic catalogue consumed by the application query."""
-    yield TransactionCatalogue.from_transactions(transactions)
+    yield TransactionCatalogue.from_transactions(transactions, authority=authority)
 
 
 def test_the_years_swept_come_from_the_rows_not_the_calendar(operation: PinnedAuthorityOperation) -> None:
@@ -162,7 +163,8 @@ def test_the_years_swept_come_from_the_rows_not_the_calendar(operation: PinnedAu
             _transaction(provider_id="a", booked=date(2023, 6, 1)),
             _transaction(provider_id="b", booked=date(2025, 2, 3)),
             _transaction(provider_id="c", booked=date(2023, 9, 9)),
-        )
+        ),
+        authority=operation,
     )
 
     assert ledger_check_years(catalogue) == (2023, 2025)
@@ -175,7 +177,7 @@ def test_an_empty_ledger_spans_no_years() -> None:
 
 def test_a_clean_ledger_with_no_link_problems_is_ready(operation: PinnedAuthorityOperation) -> None:
     """The baseline both other cases are measured against."""
-    with _stored(_transaction(provider_id="a", booked=date(2024, 4, 10))) as catalogue:
+    with _stored(_transaction(provider_id="a", booked=date(2024, 4, 10)), authority=operation) as catalogue:
         check = read_ledger_check(
             bucket_id=_BUCKET, transactions=catalogue, ports=_read_ports(), profile_record=None, operation=operation
         )
@@ -191,7 +193,9 @@ def test_a_one_sided_invoice_link_alone_makes_a_ledger_not_ready(operation: Pinn
     A branch spelling readiness as preflight-only would pass this ledger, and
     the operator would file against catalogues that disagree.
     """
-    with _stored(_transaction(provider_id="a", booked=date(2024, 4, 10)), _one_sided_link_row()) as catalogue:
+    with _stored(
+        _transaction(provider_id="a", booked=date(2024, 4, 10)), _one_sided_link_row(), authority=operation
+    ) as catalogue:
         check = read_ledger_check(
             bucket_id=_BUCKET,
             transactions=catalogue,
@@ -238,6 +242,7 @@ def test_an_explicit_period_reports_only_that_period(operation: PinnedAuthorityO
     with _stored(
         _transaction(provider_id="a", booked=date(2024, 4, 10)),
         _transaction(provider_id="b", booked=date(2023, 4, 10)),
+        authority=operation,
     ) as catalogue:
         check = read_ledger_check(
             bucket_id=_BUCKET,

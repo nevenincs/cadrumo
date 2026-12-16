@@ -86,7 +86,10 @@ def test_bulk_classify_270_rows_persists_catalogue_once(
 
     seed_repo = ports.transaction_repository
     transactions = tuple(_unclassified(i) for i in range(_ROW_COUNT))
-    seed_repo.save(TransactionCatalogue.from_transactions(transactions), operation=authority_operation)
+    seed_repo.save(
+        TransactionCatalogue.from_transactions(transactions, authority=authority_operation),
+        operation=authority_operation,
+    )
 
     lines = ["transaction_id,classification,category_id"]
     lines += [f"{txn.transaction_id},BUSINESS,material_oficina" for txn in transactions]

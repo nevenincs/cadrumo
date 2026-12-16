@@ -114,6 +114,7 @@ class LedgerClassifyExecutor:
                     bucket_event_ids=(),
                 ),
                 language=payload.output_language,
+                authority=operation,
             )
             return ports, catalogue, transaction_id, patch
 
@@ -157,7 +158,7 @@ class LedgerClassifyExecutor:
                     await context.events.effect(OperationEffect.NONE)
                     return await refuse(exc)
                 projection = classification_result_from_action(
-                    payload.profile_id, result, language=payload.output_language
+                    payload.profile_id, result, language=payload.output_language, authority=ports.operation
                 )
                 await context.events.effect(
                     OperationEffect.UPDATED if result.bucket_event_ids else OperationEffect.NONE

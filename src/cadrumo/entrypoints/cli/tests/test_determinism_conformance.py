@@ -132,7 +132,7 @@ def _emit_ledger_add(profile: TestRuntimeProfile, *, operation: PinnedAuthorityO
             "transaction_id": result.ref.transaction_id,
             "bucket_event_ids": list(result.bucket_event_ids),
             "review_status": ledger_transaction_review_status(result.transaction),
-            "transaction": ledger_transaction_payload(result.transaction).model_dump(mode="json"),
+            "transaction": ledger_transaction_payload(result.transaction, authority=operation).model_dump(mode="json"),
         },
     )
     notices: list[Notice] = []

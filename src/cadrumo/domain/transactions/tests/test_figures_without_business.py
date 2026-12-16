@@ -233,7 +233,7 @@ def test_a_reader_sees_a_stored_personal_row_without_its_business_figures(
     business, payload = _legacy_payload(authority=authority_operation)
     stored = validate_stored_transaction_json(Transaction, payload, authority=authority_operation)
 
-    read = withhold_figures_without_business(stored)
+    read = withhold_figures_without_business(stored, authority=authority_operation)
 
     assert all(getattr(read, name) is None for name in _PERSONAL_REFUSES)
     assert read.transaction_id == business.transaction_id
@@ -250,7 +250,7 @@ def test_a_row_with_nothing_withheld_is_read_as_the_same_instance(
 ) -> None:
     row = _row(BusinessClassification.BUSINESS, authority=authority_operation, category_id="material_oficina")
 
-    assert withhold_figures_without_business(row) is row
+    assert withhold_figures_without_business(row, authority=authority_operation) is row
 
 
 def test_the_write_boundary_refuses_a_copied_personal_row_with_a_figure(

@@ -17,6 +17,7 @@ import pytest
 
 from ....core.config import Settings, override_settings
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
@@ -78,7 +79,7 @@ def _transaction(*, source_row_index: int, confidence: Decimal | None) -> Transa
     return Transaction.model_validate(payload)
 
 
-def _seed(tmp_path: Path) -> tuple[Settings, dict[str, str], DraftReviewPorts]:
+def _seed(tmp_path: Path, *, authority: GovernedFactSource) -> tuple[Settings, dict[str, str], DraftReviewPorts]:
     """Build five transactions at distinct confidences and return their port bundle."""
     settings = _build_settings(tmp_path)
     low = _transaction(source_row_index=1, confidence=Decimal("0.10"))
@@ -86,7 +87,7 @@ def _seed(tmp_path: Path) -> tuple[Settings, dict[str, str], DraftReviewPorts]:
     high = _transaction(source_row_index=3, confidence=Decimal("0.90"))
     perfect = _transaction(source_row_index=4, confidence=Decimal("1.00"))
     unscored = _transaction(source_row_index=5, confidence=None)
-    catalogue = TransactionCatalogue.from_transactions((low, boundary, high, perfect, unscored))
+    catalogue = TransactionCatalogue.from_transactions((low, boundary, high, perfect, unscored), authority=authority)
     ports = draft_review_ports(transactions=catalogue)
     ids = {
         "low": low.transaction_id,
@@ -102,7 +103,7 @@ def test_confidence_below_includes_only_strictly_lower_rows(
     tmp_path: Path,
     operation: PinnedAuthorityOperation,
 ) -> None:
-    settings, ids, ports = _seed(tmp_path)
+    settings, ids, ports = _seed(tmp_path, authority=operation)
     report = project_review_queue(
         bucket_id=_PROFILE_ID,
         operation=operation,
@@ -125,7 +126,7 @@ def test_confidence_below_one_surfaces_every_scored_row_under_one(
     tmp_path: Path,
     operation: PinnedAuthorityOperation,
 ) -> None:
-    settings, ids, ports = _seed(tmp_path)
+    settings, ids, ports = _seed(tmp_path, authority=operation)
     report = project_review_queue(
         bucket_id=_PROFILE_ID,
         operation=operation,
@@ -145,7 +146,7 @@ def test_confidence_below_zero_surfaces_nothing(
     tmp_path: Path,
     operation: PinnedAuthorityOperation,
 ) -> None:
-    settings, _ids, ports = _seed(tmp_path)
+    settings, _ids, ports = _seed(tmp_path, authority=operation)
     report = project_review_queue(
         bucket_id=_PROFILE_ID,
         operation=operation,
@@ -162,7 +163,7 @@ def test_no_confidence_filter_includes_non_transaction_kinds(
     operation: PinnedAuthorityOperation,
 ) -> None:
     """Without the filter the queue is not narrowed to the low-confidence source."""
-    settings, ids, ports = _seed(tmp_path)
+    settings, ids, ports = _seed(tmp_path, authority=operation)
     unfiltered = project_review_queue(
         bucket_id=_PROFILE_ID,
         operation=operation,

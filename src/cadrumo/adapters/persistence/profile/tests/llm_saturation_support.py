@@ -99,7 +99,7 @@ def seed_unclassified(
     tx = Transaction.model_validate(
         {"raw": raw, "direction": TransactionDirection.OUTGOING, "group_label": None, "source_jurisdiction": "ES"},
     )
-    repository.save(TransactionCatalogue.from_transactions([tx]), operation=operation)
+    repository.save(TransactionCatalogue.from_transactions([tx], authority=operation), operation=operation)
     return tx.transaction_id
 
 
@@ -139,5 +139,5 @@ def seed_business(
             "category_id": category.value,
         },
     )
-    repository.save(TransactionCatalogue.from_transactions([tx]), operation=operation)
+    repository.save(TransactionCatalogue.from_transactions([tx], authority=operation), operation=operation)
     return tx.transaction_id

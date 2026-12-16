@@ -200,7 +200,7 @@ def _calculate(
     )
     linked = link_invoice_transaction_catalogues(
         InvoiceCatalogue.model_validate({"invoices": {sale.invoice_id: sale, purchase.invoice_id: purchase}}),
-        TransactionCatalogue.from_transactions((income, expense, *later)),
+        TransactionCatalogue.from_transactions((income, expense, *later), authority=operation),
         invoice_id=sale.invoice_id,
         transaction_id=income.transaction_id,
     )

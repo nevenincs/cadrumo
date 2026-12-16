@@ -32,6 +32,7 @@ from ...core.operations import (
 from ...core.time.clock import now
 from ...domain.attachments.errors import AttachmentNotFoundError, AttachmentValidationError
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.transactions.errors import (
     TransactionIdPrefixError,
     TransactionNotFoundError,
@@ -338,6 +339,7 @@ class _LedgerAttachmentExecutor:
                     self._operation_id,
                     result,
                     language=payload.output_language,
+                    authority=operation,
                 )
                 operation_result = LedgerAttachmentOperationResult(
                     outcome="updated",
@@ -476,9 +478,10 @@ def operation_projection(
     result: ManualLedgerTransactionResult,
     *,
     language: OutputLanguage,
+    authority: GovernedFactSource,
 ) -> LedgerAttachmentProjection:
     """Copy the full canonical transaction result and all finalized-revision facts."""
-    canonical = ledger_transaction_result_payload(result)
+    canonical = ledger_transaction_result_payload(result, authority=authority)
     if (
         canonical.bucket_id != str(profile_id)
         or result.ref.bucket_id != canonical.bucket_id

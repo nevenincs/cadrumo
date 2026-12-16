@@ -114,7 +114,7 @@ def _register(acquisition_ledger_id: str, *, acquisition_year: int = _YEAR) -> B
 
 def _persist(objects: SecureObjectRepository, *transactions: Transaction, operation: PinnedAuthorityOperation) -> None:
     TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).save(
-        TransactionCatalogue.from_transactions(transactions), operation=operation
+        TransactionCatalogue.from_transactions(transactions, authority=operation), operation=operation
     )
 
 

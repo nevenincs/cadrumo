@@ -290,7 +290,7 @@ def _persist_ledger(
         taxable_base=_UNWITHHELD_BASE,
         iva=_UNWITHHELD_IVA,
     )
-    catalogue = TransactionCatalogue.from_transactions((*receipts, unwithheld))
+    catalogue = TransactionCatalogue.from_transactions((*receipts, unwithheld), authority=operation)
     invoices = tuple(
         _issued_invoice(number, base=base, retencion=retencion, linked=receipt.transaction_id, authority=authority)
         for (number, base, retencion, _), receipt in zip(_INVOICES, receipts, strict=True)
@@ -674,7 +674,8 @@ def _persist_invoice_book_quarter(
                 category=SpendingCategory.from_registry("material_oficina"),
                 taxable_base=_BOOK_EXPENSE,
             ),
-        )
+        ),
+        authority=operation,
     )
     for movement, invoice in zip((*cobros, kunde), invoices, strict=True):
         catalogue = link_invoice(catalogue, movement.transaction_id, invoice.invoice_id)

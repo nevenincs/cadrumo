@@ -21,6 +21,7 @@ from sqlalchemy import and_, delete, func, insert, or_, select
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from ....core.hashing import sha256_hex
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.transactions.facets import TransactionFacet, transaction_facets
 from ....domain.transactions.models import Transaction
 from ....domain.transactions.state_tally import TransactionStateKey, transaction_state_key
@@ -51,14 +52,16 @@ _TALLY = ledger_transaction_tally_table
 _TALLY_BUILT = ""
 
 
-def _tally_rows(bucket_id: str, transactions: Iterable[Transaction]) -> list[dict[str, object]]:
+def _tally_rows(
+    bucket_id: str, transactions: Iterable[Transaction], *, authority: GovernedFactSource
+) -> list[dict[str, object]]:
     rows: list[dict[str, object]] = []
     for transaction in transactions:
         rows.append(
             {
                 "bucket_id": bucket_id,
                 "transaction_id": transaction.transaction_id,
-                "filing_date": IndexedTransactionDates.for_transaction(transaction).filing_date,
+                "filing_date": IndexedTransactionDates.for_transaction(transaction, authority=authority).filing_date,
                 **transaction_state_key(transaction)._asdict(),
             }
         )
@@ -88,7 +91,9 @@ def tally_index_built(session: Connection, bucket_id: str) -> bool:
     return session.execute(built.limit(1)).first() is not None
 
 
-def build_tally_index(session: Connection, bucket_id: str, transactions: Iterable[Transaction]) -> None:
+def build_tally_index(
+    session: Connection, bucket_id: str, transactions: Iterable[Transaction], *, authority: GovernedFactSource
+) -> None:
     """Record the tally rows of those of ``transactions`` the bucket still holds, and that they have been built.
 
     The rows were read before this transaction began, so one removed since is
@@ -98,7 +103,7 @@ def build_tally_index(session: Connection, bucket_id: str, transactions: Iterabl
     _insert_tally_rows(
         session,
         [
-            *_tally_rows(bucket_id, (row for row in transactions if row.transaction_id in held)),
+            *_tally_rows(bucket_id, (row for row in transactions if row.transaction_id in held), authority=authority),
             _tally_built_row(bucket_id),
         ],
     )
@@ -179,13 +184,15 @@ def _facets_built_row(bucket_id: str) -> dict[str, object]:
     }
 
 
-def _facet_rows(bucket_id: str, transactions: Iterable[Transaction]) -> list[dict[str, object]]:
+def _facet_rows(
+    bucket_id: str, transactions: Iterable[Transaction], *, authority: GovernedFactSource
+) -> list[dict[str, object]]:
     """The facet rows of ``transactions``: one per fact a listing keeps rows by, each distinct fact digested once."""
     facts = [
         (
             transaction.transaction_id,
             facet_lookup_plaintext(bucket_id, facet, value),
-            IndexedTransactionDates.for_transaction(transaction).filing_date,
+            IndexedTransactionDates.for_transaction(transaction, authority=authority).filing_date,
         )
         for transaction in transactions
         for facet, value in transaction_facets(transaction).items()
@@ -208,7 +215,9 @@ def facet_index_built(session: Connection, bucket_id: str) -> bool:
     return session.execute(built.limit(1)).first() is not None
 
 
-def build_facet_index(session: Connection, bucket_id: str, transactions: Iterable[Transaction]) -> None:
+def build_facet_index(
+    session: Connection, bucket_id: str, transactions: Iterable[Transaction], *, authority: GovernedFactSource
+) -> None:
     """Record the facets of those of ``transactions`` the bucket still holds, and that they have been built.
 
     The rows were read before this transaction began, so one removed since is
@@ -218,7 +227,7 @@ def build_facet_index(session: Connection, bucket_id: str, transactions: Iterabl
     _insert_facet_rows(
         session,
         [
-            *_facet_rows(bucket_id, (row for row in transactions if row.transaction_id in held)),
+            *_facet_rows(bucket_id, (row for row in transactions if row.transaction_id in held), authority=authority),
             _facets_built_row(bucket_id),
         ],
     )
@@ -623,7 +632,9 @@ def delete_index_rows(session: Connection, bucket_id: str, transaction_ids: Sequ
     return -sum(removed.values())
 
 
-def insert_index_rows(session: Connection, bucket_id: str, transactions: Iterable[Transaction]) -> None:
+def insert_index_rows(
+    session: Connection, bucket_id: str, transactions: Iterable[Transaction], *, authority: GovernedFactSource
+) -> None:
     """Add the index rows of ``transactions``; a row already indexed violates the identity constraint."""
     rows: list[dict[str, object]] = []
     added: Counter[date] = Counter()
@@ -632,7 +643,7 @@ def insert_index_rows(session: Connection, bucket_id: str, transactions: Iterabl
         provider_lookup_plaintext(bucket_id, transaction.raw.provider_transaction_id) for transaction in indexed
     )
     for transaction in indexed:
-        dates = IndexedTransactionDates.for_transaction(transaction)
+        dates = IndexedTransactionDates.for_transaction(transaction, authority=authority)
         rows.append(
             {
                 "bucket_id": bucket_id,
@@ -650,8 +661,8 @@ def insert_index_rows(session: Connection, bucket_id: str, transactions: Iterabl
         session.execute(insert(_INDEX), rows)
         _adjust_day_counts(session, bucket_id, added)
         _insert_lineage_rows(session, _lineage_rows(bucket_id, indexed))
-        _insert_facet_rows(session, _facet_rows(bucket_id, indexed))
-        _insert_tally_rows(session, _tally_rows(bucket_id, indexed))
+        _insert_facet_rows(session, _facet_rows(bucket_id, indexed, authority=authority))
+        _insert_tally_rows(session, _tally_rows(bucket_id, indexed, authority=authority))
 
 
 def replace_index_rows(
@@ -660,21 +671,24 @@ def replace_index_rows(
     *,
     removed_ids: Iterable[str],
     transactions: Sequence[Transaction],
+    authority: GovernedFactSource,
 ) -> None:
     """Drop the index rows of ``removed_ids`` and write those of ``transactions`` afresh."""
     stale = sorted({*removed_ids, *(transaction.transaction_id for transaction in transactions)})
     delete_index_rows(session, bucket_id, stale)
-    insert_index_rows(session, bucket_id, transactions)
+    insert_index_rows(session, bucket_id, transactions, authority=authority)
 
 
-def rewrite_bucket_index(session: Connection, bucket_id: str, transactions: Sequence[Transaction]) -> None:
+def rewrite_bucket_index(
+    session: Connection, bucket_id: str, transactions: Sequence[Transaction], *, authority: GovernedFactSource
+) -> None:
     """Make the bucket's index and day counts exactly those of ``transactions``, whatever was there."""
     session.execute(delete(_INDEX).where(_INDEX.c.bucket_id == bucket_id))
     session.execute(delete(_DAYS).where(_DAYS.c.bucket_id == bucket_id))
     session.execute(delete(_LINEAGE).where(_LINEAGE.c.bucket_id == bucket_id))
     session.execute(delete(_FACETS).where(_FACETS.c.bucket_id == bucket_id))
     session.execute(delete(_TALLY).where(_TALLY.c.bucket_id == bucket_id))
-    insert_index_rows(session, bucket_id, transactions)
+    insert_index_rows(session, bucket_id, transactions, authority=authority)
     # Every row of the bucket was just indexed, so its lineage, facets and tally are complete.
     _insert_lineage_rows(
         session, [{"bucket_id": bucket_id, "superseded_transaction_id": _LINEAGE_BUILT, "transaction_id": ""}]
@@ -683,12 +697,13 @@ def rewrite_bucket_index(session: Connection, bucket_id: str, transactions: Sequ
     _insert_tally_rows(session, [_tally_built_row(bucket_id)])
 
 
-def index_rows_unchanged(current: Transaction, replacement: Transaction) -> bool:
+def index_rows_unchanged(current: Transaction, replacement: Transaction, *, authority: GovernedFactSource) -> bool:
     """Determine whether an edit leaves the row's index entries intact."""
     return (
         current.transaction_id == replacement.transaction_id
         and current.raw.provider_transaction_id == replacement.raw.provider_transaction_id
-        and IndexedTransactionDates.for_transaction(current) == IndexedTransactionDates.for_transaction(replacement)
+        and IndexedTransactionDates.for_transaction(current, authority=authority)
+        == IndexedTransactionDates.for_transaction(replacement, authority=authority)
         and {entry.previous_transaction_id for entry in current.edit_lineage}
         == {entry.previous_transaction_id for entry in replacement.edit_lineage}
         and transaction_facets(current) == transaction_facets(replacement)

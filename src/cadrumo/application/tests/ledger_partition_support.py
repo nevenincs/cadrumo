@@ -7,6 +7,7 @@ from datetime import date
 from typing import override
 
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.transactions.date_partition import (
     LedgerDatePartition,
     OutOfWindowTransactionIndexEntry,
@@ -17,7 +18,9 @@ from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 
 
-def partition_by_filing_date(transactions: Iterable[Transaction], start: date, end: date) -> LedgerDatePartition:
+def partition_by_filing_date(
+    transactions: Iterable[Transaction], start: date, end: date, *, authority: GovernedFactSource
+) -> LedgerDatePartition:
     """Split ``transactions`` by ledger filing date the way the persisted repository does."""
     in_window: list[Transaction] = []
     out_of_window: list[OutOfWindowTransactionIndexEntry] = []
@@ -33,7 +36,7 @@ def partition_by_filing_date(transactions: Iterable[Transaction], start: date, e
                 ),
             )
     return LedgerDatePartition(
-        in_window=TransactionCatalogue.from_transactions(in_window),
+        in_window=TransactionCatalogue.from_transactions(in_window, authority=authority),
         out_of_window=tuple(out_of_window),
         out_of_window_summary=OutOfWindowTransactionSummary.from_index_entries(out_of_window),
         index_complete=True,
@@ -65,9 +68,12 @@ class CatalogueTransactionRepository(TransactionCatalogueRepositoryProtocol):
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:
         return TransactionCatalogue.from_transactions(
-            transaction
-            for transaction in self._catalogue.transactions.values()
-            if start <= (transaction.raw.value_date or transaction.raw.booked_date) <= end
+            (
+                transaction
+                for transaction in self._catalogue.transactions.values()
+                if start <= (transaction.raw.value_date or transaction.raw.booked_date) <= end
+            ),
+            authority=operation,
         )
 
     @override
@@ -76,16 +82,19 @@ class CatalogueTransactionRepository(TransactionCatalogueRepositoryProtocol):
     ) -> TransactionCatalogue:
         requested = frozenset(transaction_ids)
         return TransactionCatalogue.from_transactions(
-            transaction
-            for transaction in self._catalogue.transactions.values()
-            if transaction.transaction_id in requested
+            (
+                transaction
+                for transaction in self._catalogue.transactions.values()
+                if transaction.transaction_id in requested
+            ),
+            authority=operation,
         )
 
     @override
     def partition_by_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> LedgerDatePartition:
-        return partition_by_filing_date(self._catalogue.transactions.values(), start, end)
+        return partition_by_filing_date(self._catalogue.transactions.values(), start, end, authority=operation)
 
     @override
     def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:

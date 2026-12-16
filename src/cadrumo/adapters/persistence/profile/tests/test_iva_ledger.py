@@ -299,7 +299,9 @@ def test_repository_backed_projection_refuses_a_real_foreign_prorrata_repository
         isolated_two_bucket_runtime(tmp_path=tmp_path) as runtime,
     ):
         TransactionCatalogueRepository(bucket_id=runtime.primary.bucket_id).save(
-            TransactionCatalogue.from_transactions((_transaction("primary-ledger-row"),)),
+            TransactionCatalogue.from_transactions(
+                (_transaction("primary-ledger-row"),), authority=_authority_operation_for_test
+            ),
             operation=_authority_operation_for_test,
         )
         foreign_prorrata_repository = ProrrataRegisterRepository(
@@ -326,7 +328,10 @@ def test_repository_backed_projection_loads_persisted_bucket_catalogue(secure_ob
             bucket_id=_BUCKET_ID,
             objects=secure_objects,
         )
-        repository.save(TransactionCatalogue.from_transactions((transaction,)), operation=_authority_operation_for_test)
+        repository.save(
+            TransactionCatalogue.from_transactions((transaction,), authority=_authority_operation_for_test),
+            operation=_authority_operation_for_test,
+        )
 
         result = aggregate_iva_ledger_observations_from_repositories(
             bucket_id=_BUCKET_ID,
@@ -374,7 +379,8 @@ def test_repository_backed_projection_reports_out_of_period_catalogue_transactio
         out_of_period = _transaction("row-out-of-period", value_date=date(2026, 7, 10))
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects)
         repository.save(
-            TransactionCatalogue.from_transactions((in_period, out_of_period)), operation=_authority_operation_for_test
+            TransactionCatalogue.from_transactions((in_period, out_of_period), authority=_authority_operation_for_test),
+            operation=_authority_operation_for_test,
         )
 
         result = _aggregate_q2_2026(secure_objects, _authority_operation_for_test)
@@ -411,7 +417,9 @@ def test_repository_backed_projection_summarizes_previously_silent_out_of_window
         )
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects)
         repository.save(
-            TransactionCatalogue.from_transactions((in_period, excluded_out_of_period, archived_out_of_period)),
+            TransactionCatalogue.from_transactions(
+                (in_period, excluded_out_of_period, archived_out_of_period), authority=_authority_operation_for_test
+            ),
             operation=_authority_operation_for_test,
         )
 
@@ -452,7 +460,7 @@ def test_repository_backed_projection_partition_matches_full_scan(
             business_classification=BusinessClassification.REVIEWED_EXCLUDED,
         )
         catalogue = TransactionCatalogue.from_transactions(
-            (q2_row_a, q2_row_b, q1_row, q3_row, excluded_q3_row),
+            (q2_row_a, q2_row_b, q1_row, q3_row, excluded_q3_row), authority=_authority_operation_for_test
         )
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects)
         repository.save(catalogue, operation=_authority_operation_for_test)

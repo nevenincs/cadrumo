@@ -15,6 +15,7 @@ from decimal import Decimal
 from typing import cast
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.external_constants import OutputLanguage
 from ....core.modelo import Modelo
@@ -24,7 +25,7 @@ from ....core.prorrata_register import ProrrataEspecialTransitionKind, ProrrataR
 from ....core.result_disposition import ResultDisposition
 from ....domain.bienes_inversion.register import BienesInversionIvaRegister
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.schema_exports import ExportLayoutDefinition
 from ....domain.calculations.registry.schema_form_layouts import FormContextFieldBlock
@@ -188,8 +189,8 @@ class _Ledger:
 
     bucket_id = _BUCKET
 
-    def __init__(self, transactions: Iterable[Transaction]) -> None:
-        self._catalogue = TransactionCatalogue.from_transactions(transactions)
+    def __init__(self, transactions: Iterable[Transaction], *, authority: GovernedFactSource) -> None:
+        self._catalogue = TransactionCatalogue.from_transactions(transactions, authority=authority)
 
     def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         return True
@@ -207,7 +208,8 @@ class _Ledger:
     ) -> TransactionCatalogue:
         wanted = set(transaction_ids)
         return TransactionCatalogue.from_transactions(
-            transaction for transaction in self._catalogue.values() if transaction.transaction_id in wanted
+            (transaction for transaction in self._catalogue.values() if transaction.transaction_id in wanted),
+            authority=operation,
         )
 
     def partition_by_date_range(
@@ -226,11 +228,13 @@ class _Invoices:
         return InvoiceCatalogue()
 
 
-def _ports(register: ProrrataRegister, transactions: Iterable[Transaction] = ()) -> M303ArrivalPorts:
+def _ports(
+    register: ProrrataRegister, transactions: Iterable[Transaction] = (), *, authority: GovernedFactSource
+) -> M303ArrivalPorts:
     return M303ArrivalPorts(
         prorrata_register=_Register(register),
         bienes_inversion=_Bienes(),
-        transaction=_Ledger(transactions),
+        transaction=_Ledger(transactions, authority=authority),
         invoices=_Invoices(),
     )
 
@@ -281,7 +285,9 @@ _SCENARIOS = (
         _Scenario(
             f"non-final-quarter-{quarter}-with-no-supplier-operations",
             quarter,
-            lambda year, period: _ports(ProrrataRegister(entries=(_entry(year, "ninguna"),))),
+            lambda year, period: _ports(
+                ProrrataRegister(entries=(_entry(year, "ninguna"),)), authority=pinned_operation_for_tests()
+            ),
             {"destinatario-caja": "2", "opcion-prorrata": "2", "revocacion-prorrata": "2"},
         )
         for quarter in _NON_FINAL_QUARTERS
@@ -290,14 +296,18 @@ _SCENARIOS = (
         "quarter-with-a-supplier-regime-purchase",
         _FIRST_PERIOD,
         lambda year, period: _ports(
-            ProrrataRegister(entries=(_entry(year, "ninguna"),)), (_cash_supplier_purchase(period),)
+            ProrrataRegister(entries=(_entry(year, "ninguna"),)),
+            (_cash_supplier_purchase(period),),
+            authority=pinned_operation_for_tests(),
         ),
         {"destinatario-caja": "1", "opcion-prorrata": "2", "revocacion-prorrata": "2"},
     ),
     _Scenario(
         "last-period-without-a-transition",
         _LAST_PERIOD,
-        lambda year, period: _ports(ProrrataRegister(entries=(_entry(year, "ninguna"),))),
+        lambda year, period: _ports(
+            ProrrataRegister(entries=(_entry(year, "ninguna"),)), authority=pinned_operation_for_tests()
+        ),
         {"destinatario-caja": "2", "opcion-prorrata": "2", "revocacion-prorrata": "2"},
     ),
     _Scenario(
@@ -306,7 +316,8 @@ _SCENARIOS = (
         lambda year, period: _ports(
             ProrrataRegister(
                 entries=(_entry(year, "especial", ProrrataEspecialTransitionKind.from_registry("opcion")),)
-            )
+            ),
+            authority=pinned_operation_for_tests(),
         ),
         {"destinatario-caja": "2", "opcion-prorrata": "1", "revocacion-prorrata": "2"},
     ),
@@ -319,7 +330,8 @@ _SCENARIOS = (
                     _entry(year - 1, "especial"),
                     _entry(year, "general", ProrrataEspecialTransitionKind.from_registry("revocacion")),
                 )
-            )
+            ),
+            authority=pinned_operation_for_tests(),
         ),
         {"destinatario-caja": "2", "opcion-prorrata": "2", "revocacion-prorrata": "1"},
     ),
@@ -725,7 +737,11 @@ def test_a_refused_arrival_fold_leaves_only_its_answers_unknown_and_the_form_ope
     evidence = _evidence(operation, period, joint_return_elected=True)
     # The final period needs the year's register entry; its absence refuses the export's fold.
     form, snapshot = _load_form(
-        operation, year, evidence, period_code=_LAST_PERIOD, arrivals=_ports(ProrrataRegister(entries=()))
+        operation,
+        year,
+        evidence,
+        period_code=_LAST_PERIOD,
+        arrivals=_ports(ProrrataRegister(entries=()), authority=operation),
     )
     shown = _shown(form)
     absent = absent_value_text(OutputLanguage.ES)

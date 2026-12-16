@@ -199,7 +199,8 @@ def seeded_profile(tmp_path: Path, transactions: dict[str, Transaction]) -> Iter
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         stored = TransactionCatalogueRepository(bucket_id=_BUCKET)
         stored.save(
-            TransactionCatalogue.from_transactions(transactions.values()), operation=pinned_operation_for_tests()
+            TransactionCatalogue.from_transactions(transactions.values(), authority=pinned_operation_for_tests()),
+            operation=pinned_operation_for_tests(),
         )
         # The profile worker adopts the stored layout at admission, before any read.
         stored.adopt_stored_layout(operation=pinned_operation_for_tests())

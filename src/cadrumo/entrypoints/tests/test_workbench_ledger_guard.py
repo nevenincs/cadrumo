@@ -160,7 +160,7 @@ def test_a_quiet_capture_decodes_each_ledger_catalogue_once(
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(
-            TransactionCatalogue.from_transactions((_row("a"),)), operation=operation
+            TransactionCatalogue.from_transactions((_row("a"),), authority=operation), operation=operation
         )
         door = _door(operation)
         captured: list[WorkbenchGenerationInputsV1] = []
@@ -181,7 +181,7 @@ def test_the_counter_detects_the_second_decode_without_revisions(
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(
-            TransactionCatalogue.from_transactions((_row("a"),)), operation=operation
+            TransactionCatalogue.from_transactions((_row("a"),), authority=operation), operation=operation
         )
         door = _door(operation, withhold_revisions=True)
         calculation_store = cast(_Store[CalculationRevisionCatalogue], door.calculation_repository)
@@ -197,7 +197,7 @@ def test_a_ledger_write_during_capture_refuses_the_generation(
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID)
-        repository.save(TransactionCatalogue.from_transactions((_row("a"),)), operation=operation)
+        repository.save(TransactionCatalogue.from_transactions((_row("a"),), authority=operation), operation=operation)
         reads = 0
 
         def session_then_write() -> HomeAccountSession:
@@ -207,7 +207,8 @@ def test_a_ledger_write_during_capture_refuses_the_generation(
             reads += 1
             if reads == 2:
                 TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(
-                    TransactionCatalogue.from_transactions((_row("a"), _row("b"))), operation=operation
+                    TransactionCatalogue.from_transactions((_row("a"), _row("b")), authority=operation),
+                    operation=operation,
                 )
             return HomeAccountSession(
                 posture=HomeSessionPosture.ACTIVE,

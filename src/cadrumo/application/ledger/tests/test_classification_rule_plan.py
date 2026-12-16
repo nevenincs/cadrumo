@@ -130,7 +130,9 @@ def transaction(*, provider_id: str, description: str) -> Transaction:
 def _stored(*transactions: Transaction) -> Generator[ClassificationScenario]:
     """Compose application ports around an in-memory transaction catalogue."""
     with bundled_indexed_authority().operation() as operation:
-        yield ClassificationScenario(TransactionCatalogue.from_transactions(transactions), operation=operation)
+        yield ClassificationScenario(
+            TransactionCatalogue.from_transactions(transactions, authority=operation), operation=operation
+        )
 
 
 def _apply_plan(scenario: ClassificationScenario, plan: ClassificationRulePlan) -> None:

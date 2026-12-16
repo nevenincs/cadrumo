@@ -243,7 +243,7 @@ def persist_autonoma_style_ledger(
         expense_transaction(transaction_id, value_date=value_date, category=category, taxable_base=taxable_base)
         for transaction_id, value_date, category, taxable_base in _EXPENSE_ROWS
     )
-    tx_repo.save(TransactionCatalogue.from_transactions(transactions), operation=operation)
+    tx_repo.save(TransactionCatalogue.from_transactions(transactions, authority=operation), operation=operation)
     InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects).save(InvoiceCatalogue())
     if inventory_book:
         InventoryLedgerRepository(objects=secure_objects).save(
@@ -719,7 +719,8 @@ def test_m100_base_only_gate_still_blocks_missing_renta_taxable_base(
         ).model_copy(update={"taxable_base": None}),
     )
     TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects).save(
-        TransactionCatalogue.from_transactions(transactions), operation=pinned_operation_for_tests()
+        TransactionCatalogue.from_transactions(transactions, authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
     )
     InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects).save(InvoiceCatalogue())
 

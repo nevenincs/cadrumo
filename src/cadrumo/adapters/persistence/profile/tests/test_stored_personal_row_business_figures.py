@@ -117,7 +117,9 @@ def _store_legacy_personal_expense(
     """Store an activity-marked expense, relabel it personal, and store an undecided marked control row."""
     legacy = _activity_expense("legacy-personal", BusinessClassification.BUSINESS, "180.00")
     undecided = _activity_expense("still-undecided", BusinessClassification.NOT_YET_PROCESSED, "120.00")
-    _repository(objects).save(TransactionCatalogue.from_transactions((legacy, undecided)), operation=operation)
+    _repository(objects).save(
+        TransactionCatalogue.from_transactions((legacy, undecided), authority=operation), operation=operation
+    )
     _relabel_as_personal(objects, legacy.transaction_id)
     return legacy, undecided
 
@@ -222,7 +224,8 @@ def test_a_stored_personal_row_contributes_no_quarterly_expense(objects: SecureO
     legacy = _activity_expense("legacy-personal", BusinessClassification.BUSINESS, "180.00")
     undecided = _activity_expense("still-undecided", BusinessClassification.NOT_YET_PROCESSED, "120.00")
     _repository(objects).save(
-        TransactionCatalogue.from_transactions((legacy, undecided)), operation=pinned_operation_for_tests()
+        TransactionCatalogue.from_transactions((legacy, undecided), authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
     )
     as_business = _m130_expenses(objects)
     assert {item.transaction_id for item in as_business.observations} == {
@@ -257,7 +260,9 @@ def test_a_stored_personal_row_contributes_no_iva_observation(
         taxable_base=Decimal("200.00"),
         iva_amount=Decimal("42.00"),
     )
-    _repository(objects).save(TransactionCatalogue.from_transactions((legacy, business)), operation=operation)
+    _repository(objects).save(
+        TransactionCatalogue.from_transactions((legacy, business), authority=operation), operation=operation
+    )
     _relabel_as_personal(objects, legacy.transaction_id)
 
     aggregation = aggregate_iva_ledger_observations_from_repositories(

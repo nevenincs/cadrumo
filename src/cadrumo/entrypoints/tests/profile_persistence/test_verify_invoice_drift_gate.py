@@ -1101,7 +1101,10 @@ def test_m303_paying_movement_reclassified_after_calculation_registers_as_invoic
         # Above the art. 108 escaso-valor bound the invoice is no deduction authority of its own:
         # only the movement's recorded classification lets its cuota be deducted.
         reclassified = purchase.model_copy(update={"deduction_fact_kind": None, "deduction_provenance": None})
-        tx_repo.save(TransactionCatalogue.from_transactions((sale, reclassified)), operation=authority_operation)
+        tx_repo.save(
+            TransactionCatalogue.from_transactions((sale, reclassified), authority=authority_operation),
+            operation=authority_operation,
+        )
         assert _drift_counts(verify()) == (1, 0, 0)
 
         # Independent of the anchor: calculating again from the moved movement is refused.

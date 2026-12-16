@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from ...core.identity.digest import ContentDigest
 from ...core.operations import OperationEffect
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.transactions.models import Transaction
 from .classify_result_contracts import (
     LedgerClassifyOperationResult,
@@ -104,6 +105,7 @@ def project_ledger_llm_writer_result(
     operand: LedgerLlmReviewedOperand,
     baseline: Transaction,
     digest: ContentDigest,
+    authority: GovernedFactSource,
 ) -> LedgerLlmOperationResult:
     """Project after durable outcome recognition without resetting the effect on failure."""
     common = {
@@ -113,7 +115,7 @@ def project_ledger_llm_writer_result(
         "provenance": operand.suggestion.provenance,
     }
     if isinstance(result, ManualLedgerTransactionResult):
-        payload = ledger_transaction_result_payload(result)
+        payload = ledger_transaction_result_payload(result, authority=authority)
         classification = LedgerClassifyOperationResult(
             outcome="classified",
             profile_id=operand.request.profile_id,

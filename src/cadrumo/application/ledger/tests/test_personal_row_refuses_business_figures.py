@@ -162,7 +162,7 @@ def test_naming_a_category_for_a_personal_row_without_reclassifying_it_is_refuse
     assert isinstance(translated.__cause__, TransactionFiguresWithoutBusinessError)
 
 
-def test_a_personal_row_still_holding_figures_is_projected_without_them() -> None:
+def test_a_personal_row_still_holding_figures_is_projected_without_them(operation: PinnedAuthorityOperation) -> None:
     held = _row(BusinessClassification.PERSONAL).model_copy(
         update={
             "category_id": "material_oficina",
@@ -173,7 +173,7 @@ def test_a_personal_row_still_holding_figures_is_projected_without_them() -> Non
         }
     )
 
-    payload = ledger_transaction_payload(held)
+    payload = ledger_transaction_payload(held, authority=operation)
 
     assert payload.business_classification == "PERSONAL"
     assert payload.category_id is None
@@ -185,10 +185,10 @@ def test_a_personal_row_still_holding_figures_is_projected_without_them() -> Non
     assert payload.amount == "121"
 
 
-def test_a_business_row_is_projected_with_its_figures() -> None:
+def test_a_business_row_is_projected_with_its_figures(operation: PinnedAuthorityOperation) -> None:
     business = _row(BusinessClassification.BUSINESS, category_id="material_oficina", taxable_base=Decimal("100.00"))
 
-    payload = ledger_transaction_payload(business)
+    payload = ledger_transaction_payload(business, authority=operation)
 
     assert payload.category_id == "material_oficina"
     assert payload.taxable_base == "100"

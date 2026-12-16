@@ -101,7 +101,7 @@ def _issues(transaction: Transaction, operation: PinnedAuthorityOperation, year:
 
 def _iva_source_reasons(transaction: Transaction, year: int, *, operation: PinnedAuthorityOperation) -> set[str]:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(TransactionCatalogue.from_transactions((transaction,)), operation=operation)
+    repository.save(TransactionCatalogue.from_transactions((transaction,), authority=operation), operation=operation)
     with bundled_indexed_authority().operation() as operation:
         resolution = ledger_iva_resolver(
             transaction_repository=repository,

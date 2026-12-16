@@ -155,6 +155,7 @@ def test_transactions_pending_filters_unclassified(tmp_path: Path, operation: Pi
             _transaction(source_row_index=1),  # NOT_YET_PROCESSED
             _transaction(source_row_index=2, classification=BusinessClassification.BUSINESS),
         ),
+        authority=operation,
     )
     items = transactions_pending(ports=draft_review_ports(transactions=catalogue), operation=operation)
     assert len(items) == 1
@@ -168,7 +169,7 @@ def test_transactions_pending_filters_unclassified(tmp_path: Path, operation: Pi
 def test_transactions_pending_drills_into_ledger_owned_review_command(
     tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
-    catalogue = TransactionCatalogue.from_transactions((_transaction(source_row_index=1),))
+    catalogue = TransactionCatalogue.from_transactions((_transaction(source_row_index=1),), authority=operation)
     items = transactions_pending(ports=draft_review_ports(transactions=catalogue), operation=operation)
 
     assert len(items) == 1
@@ -178,7 +179,9 @@ def test_transactions_pending_drills_into_ledger_owned_review_command(
 
 
 def test_transactions_pending_reads_only_requested_bucket(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
-    other_bucket_catalogue = TransactionCatalogue.from_transactions((_transaction(source_row_index=1),))
+    other_bucket_catalogue = TransactionCatalogue.from_transactions(
+        (_transaction(source_row_index=1),), authority=operation
+    )
     other_items = transactions_pending(
         ports=draft_review_ports(transactions=other_bucket_catalogue), operation=operation
     )
@@ -195,7 +198,7 @@ def test_transactions_pending_severity_mapping(tmp_path: Path, operation: Pinned
     )
     for index, (state, expected_severity) in enumerate(cases, start=1):
         catalogue = TransactionCatalogue.from_transactions(
-            (_transaction(source_row_index=index, classification=state),),
+            (_transaction(source_row_index=index, classification=state),), authority=operation
         )
         items = transactions_pending(ports=draft_review_ports(transactions=catalogue), operation=operation)
         assert len(items) == 1
@@ -215,6 +218,7 @@ def test_transactions_pending_skips_skipped_by_rule(tmp_path: Path, operation: P
                 classification=BusinessClassification.BUSINESS,
             ),
         ),
+        authority=operation,
     )
     assert transactions_pending(ports=draft_review_ports(transactions=catalogue), operation=operation) == ()
 
@@ -236,6 +240,7 @@ def test_transactions_pending_skips_reviewed_excluded(tmp_path: Path, operation:
                 classification=BusinessClassification.NOT_YET_PROCESSED,
             ),
         ),
+        authority=operation,
     )
     pending = transactions_pending(ports=draft_review_ports(transactions=catalogue), operation=operation)
     assert [item.source.business_classification for item in pending] == [

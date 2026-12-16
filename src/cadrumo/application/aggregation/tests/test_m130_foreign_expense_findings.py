@@ -254,9 +254,9 @@ def test_a_foreign_payment_outside_iva_counts_at_its_euro_value_and_preflight_as
     report = preflight_transaction_catalogue(
         bucket_id=BUCKET_ID,
         period=Period.from_year_and_code(year, "1T"),
-        transactions=TransactionCatalogue.from_transactions((row,)),
+        transactions=TransactionCatalogue.from_transactions((row,), authority=operation),
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((row,))),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((row,), authority=operation)),
         cash_accounting_enrolled=False,
         operation=operation,
     )

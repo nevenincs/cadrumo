@@ -279,7 +279,7 @@ def received_invoice_withholding(
     live = _live(transactions)
     observations: list[RetencionObservation] = []
     findings: list[ReceivedInvoiceWithholdingFinding] = []
-    for invoice, payments in _stated_invoices(invoices, live, bucket_id=bucket_id):
+    for invoice, payments in _stated_invoices(invoices, live, bucket_id=bucket_id, authority=authority):
         if invoice.invoice_id in captured_invoice_ids:
             continue
         read = _read_invoice(_assess_invoice(invoice, payments, authority=authority), modelo=modelo, period=period)
@@ -348,7 +348,7 @@ def received_invoice_movement_withholding(
     """
     live = _live(transactions)
     by_movement: dict[str, list[MovementWithholding]] = {}
-    for invoice, payments in _stated_invoices(invoices, live, bucket_id=bucket_id):
+    for invoice, payments in _stated_invoices(invoices, live, bucket_id=bucket_id, authority=authority):
         assessment = _assess_invoice(invoice, payments, authority=authority)
         recognised = {row.payment_id: row for row in assessment.recognitions}
         for payment in payments:
@@ -389,7 +389,7 @@ def _movement_entry(
 
 
 def _stated_invoices(
-    invoices: InvoiceCatalogue, live: Mapping[str, Transaction], *, bucket_id: str
+    invoices: InvoiceCatalogue, live: Mapping[str, Transaction], *, bucket_id: str, authority: GovernedFactSource
 ) -> Iterable[tuple[Invoice, tuple[Transaction, ...]]]:
     """Yield each received invoice stating a retención with its live paying movements."""
     received = tuple(
@@ -397,7 +397,9 @@ def _stated_invoices(
         for invoice in invoices.values()
         if _states_retencion(invoice) and invoice.bucket_id in (None, bucket_id)
     )
-    for invoice in with_movement_side_links(received, window=TransactionCatalogue.from_transactions(live.values())):
+    for invoice in with_movement_side_links(
+        received, window=TransactionCatalogue.from_transactions(live.values(), authority=authority)
+    ):
         yield invoice, _payments(invoice, live)
 
 

@@ -113,7 +113,7 @@ def prepare_review_read_conformance_case(
     bucket_id = str(profile_id)
     repository = TransactionCatalogueRepository(bucket_id=bucket_id)
     source = _transaction()
-    repository.save(TransactionCatalogue.from_transactions((source,)), operation=operation)
+    repository.save(TransactionCatalogue.from_transactions((source,), authority=operation), operation=operation)
     persisted = repository.load(operation=operation).get(source.transaction_id)
     if persisted is None:
         raise AssertionError("encrypted transaction fixture did not survive canonical repository readback")

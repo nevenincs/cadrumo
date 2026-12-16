@@ -9,7 +9,7 @@ import pytest
 from test_support.authority_operation import pinned_operation_for_tests
 
 from ....domain.calculations.registry.authority import bundled_indexed_authority
-from ....domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice, InvoiceLine
@@ -56,9 +56,11 @@ def _invoice_catalogue(number: str) -> tuple[Invoice, InvoiceCatalogue]:
         return invoice, InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
 
 
-def _ledger(*rows: Transaction) -> InMemoryTransactionCatalogueRepository:
+def _ledger(*rows: Transaction, authority: GovernedFactSource) -> InMemoryTransactionCatalogueRepository:
     ledger = InMemoryTransactionCatalogueRepository(bucket_id="diagnostic-row-subjects")
-    ledger.save(TransactionCatalogue.from_transactions(rows), operation=pinned_operation_for_tests())
+    ledger.save(
+        TransactionCatalogue.from_transactions(rows, authority=authority), operation=pinned_operation_for_tests()
+    )
     return ledger
 
 
@@ -78,7 +80,7 @@ def test_a_movement_is_named_by_its_date_and_amount_and_an_invoice_by_its_number
         booked_date=first.raw.booked_date + timedelta(days=3),
     )
     invoice, catalogue = _invoice_catalogue("F-0042")
-    ledger = _ledger(first, second)
+    ledger = _ledger(first, second, authority=pinned_operation_for_tests())
 
     named = with_row_subjects(
         (
@@ -103,7 +105,7 @@ def test_a_movement_is_named_by_its_date_and_amount_and_an_invoice_by_its_number
 
 
 def test_a_row_the_catalogue_no_longer_holds_stays_unnamed() -> None:
-    ledger = _ledger()
+    ledger = _ledger(authority=pinned_operation_for_tests())
 
     named = with_row_subjects(
         (_diagnostic("transaction:" + "f" * 64), _diagnostic("invoice:" + "e" * 64)),

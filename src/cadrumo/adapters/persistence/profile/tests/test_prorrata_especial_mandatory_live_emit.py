@@ -142,7 +142,7 @@ def _save_txns(
     profile: TestRuntimeProfile, txns: tuple[Transaction, ...], *, operation: PinnedAuthorityOperation
 ) -> None:
     repo = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=profile.repository)
-    repo.save(TransactionCatalogue.from_transactions(txns), operation=operation)
+    repo.save(TransactionCatalogue.from_transactions(txns, authority=operation), operation=operation)
 
 
 def _service(*, operation: PinnedAuthorityOperation) -> ProrrataRegisterService:

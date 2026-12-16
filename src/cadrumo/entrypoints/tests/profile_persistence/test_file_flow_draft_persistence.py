@@ -229,5 +229,5 @@ def _seed_one_bucket_transaction(bucket_id: str, *, operation: PinnedAuthorityOp
         },
     )
     TransactionCatalogueRepository(bucket_id=bucket_id).save(
-        TransactionCatalogue.from_transactions((transaction,)), operation=operation
+        TransactionCatalogue.from_transactions((transaction,), authority=operation), operation=operation
     )

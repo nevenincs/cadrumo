@@ -62,7 +62,7 @@ _M100_MODELO = Modelo("100").value
 # ---------------------------------------------------------------------------
 
 
-def test_renta_income_observation_preserves_es_source_jurisdiction() -> None:
+def test_renta_income_observation_preserves_es_source_jurisdiction(operation: PinnedAuthorityOperation) -> None:
     """A Spanish-source actividad row carries source_jurisdiction="ES" on the observation.
 
     Provenance witness for the M100 / M130 income pipeline. The
@@ -78,7 +78,7 @@ def test_renta_income_observation_preserves_es_source_jurisdiction() -> None:
         amount=Decimal("3000.00"),
         source_jurisdiction="ES",
     )
-    catalogue = TransactionCatalogue.from_transactions((tx,))
+    catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
 
     result = aggregate_renta_income_ledger(
         catalogue,
@@ -95,7 +95,7 @@ def test_renta_income_observation_preserves_es_source_jurisdiction() -> None:
     assert result.observations[0].source_jurisdiction == "ES"
 
 
-def test_renta_income_aggregation_mixes_es_and_foreign_source() -> None:
+def test_renta_income_aggregation_mixes_es_and_foreign_source(operation: PinnedAuthorityOperation) -> None:
     """LIRPF Art. 8: ES and foreign-source rows BOTH enter the M130 base; jurisdictions distinct.
 
     The universal-base presumption (LIRPF Art. 8.1) taxes Spanish residents
@@ -124,7 +124,7 @@ def test_renta_income_aggregation_mixes_es_and_foreign_source() -> None:
         amount=fr_amount,
         source_jurisdiction="FR",
     )
-    catalogue = TransactionCatalogue.from_transactions((es_row, fr_row))
+    catalogue = TransactionCatalogue.from_transactions((es_row, fr_row), authority=operation)
 
     result = aggregate_renta_income_ledger(
         catalogue,
@@ -152,7 +152,7 @@ def test_renta_income_aggregation_mixes_es_and_foreign_source() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_m100_annual_income_sums_full_ejercicio_into_casilla_0171() -> None:
+def test_m100_annual_income_sums_full_ejercicio_into_casilla_0171(operation: PinnedAuthorityOperation) -> None:
     """The annual M100 path sums actividad income over the full year into 0171.
 
     Unlike the M130 cumulative-quarter window, the annual window spans Jan 1 to
@@ -163,7 +163,7 @@ def test_m100_annual_income_sums_full_ejercicio_into_casilla_0171() -> None:
     jan = income_transaction("m100-jan", value_date=date(2024, 1, 20), amount=jan_amount)
     dec = income_transaction("m100-dec", value_date=date(2024, 12, 28), amount=dec_amount)
     prior = income_transaction("m100-prior", value_date=date(2023, 12, 31), amount=Decimal("999.00"))
-    catalogue = TransactionCatalogue.from_transactions((jan, dec, prior))
+    catalogue = TransactionCatalogue.from_transactions((jan, dec, prior), authority=operation)
 
     result = aggregate_renta_m100_income_ledger(
         catalogue,
@@ -191,7 +191,9 @@ def test_m100_annual_income_sums_full_ejercicio_into_casilla_0171() -> None:
     assert result.issues[0].transaction_id == prior.transaction_id
 
 
-def test_partitioned_m100_aggregation_reports_out_of_period_catalogue_transactions() -> None:
+def test_partitioned_m100_aggregation_reports_out_of_period_catalogue_transactions(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A catalogue transaction outside the requested ejercicio must surface as a summary.
 
     Regression test: the repository-backed M100 entry point must
@@ -201,7 +203,7 @@ def test_partitioned_m100_aggregation_reports_out_of_period_catalogue_transactio
     jan_amount, prior_amount = Decimal("3000.00"), Decimal("999.00")
     jan = income_transaction("m100-repo-jan", value_date=date(2024, 1, 20), amount=jan_amount)
     prior = income_transaction("m100-repo-prior", value_date=date(2023, 12, 31), amount=prior_amount)
-    catalogue = TransactionCatalogue.from_transactions((jan, prior))
+    catalogue = TransactionCatalogue.from_transactions((jan, prior), authority=operation)
 
     result = aggregate_renta_m100_income_ledger_from_repositories(
         bucket_id=SECURE_OBJECTS_BUCKET_ID,
@@ -226,7 +228,7 @@ def test_partitioned_m100_aggregation_reports_out_of_period_catalogue_transactio
     assert result.out_of_window_summary.max_filing_date == date(2023, 12, 31)
 
 
-def test_partitioned_m100_aggregation_matches_full_scan() -> None:
+def test_partitioned_m100_aggregation_matches_full_scan(operation: PinnedAuthorityOperation) -> None:
     """The M100 partitioned result matches the full-scan result for declared values.
 
     The same multi-year catalogue is aggregated once through the
@@ -236,7 +238,7 @@ def test_partitioned_m100_aggregation_matches_full_scan() -> None:
     """
     in_year = income_transaction("m100-parity-in-year", value_date=date(2024, 6, 1), amount=Decimal("4000.00"))
     prior_year = income_transaction("m100-parity-prior-year", value_date=date(2023, 12, 31), amount=Decimal("999.00"))
-    catalogue = TransactionCatalogue.from_transactions((in_year, prior_year))
+    catalogue = TransactionCatalogue.from_transactions((in_year, prior_year), authority=operation)
     partitioned = aggregate_renta_m100_income_ledger_from_repositories(
         bucket_id=SECURE_OBJECTS_BUCKET_ID,
         period=ANNUAL_2024,
@@ -275,11 +277,11 @@ def test_partitioned_m100_aggregation_matches_full_scan() -> None:
     assert full_scan.issues[0].reason is RentaIncomeLedgerAggregationIssueReason.OUTSIDE_PERIOD
 
 
-def test_m100_annual_income_rejects_non_annual_period() -> None:
+def test_m100_annual_income_rejects_non_annual_period(operation: PinnedAuthorityOperation) -> None:
     """The annual M100 income aggregator refuses a quarterly period."""
     from ..errors import AggregationPeriodError
 
-    catalogue = TransactionCatalogue.from_transactions(())
+    catalogue = TransactionCatalogue.from_transactions((), authority=operation)
     with pytest.raises(AggregationPeriodError):
         aggregate_renta_m100_income_ledger(
             catalogue,
@@ -293,7 +295,7 @@ def test_m100_annual_income_rejects_non_annual_period() -> None:
         )
 
 
-def test_m100_revision_binds_0171_to_income_source_and_resolves() -> None:
+def test_m100_revision_binds_0171_to_income_source_and_resolves(operation: PinnedAuthorityOperation) -> None:
     """The real M100 2025 revision binds casilla 0171 to the income source and folds it.
 
     Uses the live registry revision so the binding id, selector, and casilla
@@ -308,7 +310,7 @@ def test_m100_revision_binds_0171_to_income_source_and_resolves() -> None:
 
     base = Decimal("4200.00")
     tx = income_transaction("m100-res", value_date=date(2024, 6, 1), amount=base)
-    catalogue = TransactionCatalogue.from_transactions((tx,))
+    catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
     aggregation = aggregate_renta_m100_income_ledger(
         catalogue,
         bucket_id=SECURE_OBJECTS_BUCKET_ID,

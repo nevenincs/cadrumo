@@ -20,6 +20,7 @@ from ....core.config import override_settings
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import lookup_translation, tr
 from ....core.json_contract import NoticeSeverity
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -36,9 +37,11 @@ _MESSAGE = (
 _REMEDY = "Record the IVA rate on the ledger rows that lack one, then recalculate"
 
 
-def _ledger(*rows: Transaction) -> InMemoryTransactionCatalogueRepository:
+def _ledger(*rows: Transaction, authority: GovernedFactSource) -> InMemoryTransactionCatalogueRepository:
     ledger = InMemoryTransactionCatalogueRepository(bucket_id="source-advisory-notice")
-    ledger.save(TransactionCatalogue.from_transactions(rows), operation=pinned_operation_for_tests())
+    ledger.save(
+        TransactionCatalogue.from_transactions(rows, authority=authority), operation=pinned_operation_for_tests()
+    )
     return ledger
 
 
@@ -203,7 +206,7 @@ def test_ten_movements_without_an_invoice_are_one_advisory_naming_each_movement(
     )
     diagnostics = with_row_subjects(
         selected_scope_iva_evidence_diagnostics(issues, resolver_id="ledger_iva"),
-        transactions=_ledger(*movements),
+        transactions=_ledger(*movements, authority=pinned_operation_for_tests()),
         invoices=InvoiceReader(InvoiceCatalogue(invoices={})),
         operation=pinned_operation_for_tests(),
     )

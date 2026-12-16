@@ -88,7 +88,10 @@ def test_exactly_the_references_a_stored_movement_holds_are_found_in_the_same_st
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         objects = profile.repository
         ledger = _admitted_ledger(objects, operation=authority_operation)
-        ledger.save(TransactionCatalogue.from_transactions(_rows()), operation=authority_operation)
+        ledger.save(
+            TransactionCatalogue.from_transactions(_rows(), authority=authority_operation),
+            operation=authority_operation,
+        )
         held = {_attachment(index) for index in range(0, _ROWS, 2)} | {
             _attachment(1000 + index) for index in range(0, _ROWS, 2)
         }
@@ -110,10 +113,15 @@ def test_a_row_stored_again_without_its_attachment_no_longer_holds_it(
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         ledger = _admitted_ledger(profile.repository, operation=authority_operation)
         rows = _rows()
-        ledger.save(TransactionCatalogue.from_transactions(rows), operation=authority_operation)
+        ledger.save(
+            TransactionCatalogue.from_transactions(rows, authority=authority_operation), operation=authority_operation
+        )
         kept = Transaction.model_validate({**rows[0].model_dump(), "attachment_ids": (_attachment(0),)})
 
-        ledger.save(TransactionCatalogue.from_transactions((kept, *rows[1:])), operation=authority_operation)
+        ledger.save(
+            TransactionCatalogue.from_transactions((kept, *rows[1:]), authority=authority_operation),
+            operation=authority_operation,
+        )
 
         assert ledger.evidence_references_held((_attachment(0), _attachment(1000)), operation=authority_operation) == {
             _attachment(0)
@@ -126,7 +134,8 @@ def test_rows_stored_before_they_carried_the_lookup_are_refused_until_adopted_an
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         objects = profile.repository
         TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects).save(
-            TransactionCatalogue.from_transactions(_rows()), operation=authority_operation
+            TransactionCatalogue.from_transactions(_rows(), authority=authority_operation),
+            operation=authority_operation,
         )
         with objects._engine.begin() as connection:
             connection.execute(delete(secure_object_route_table))

@@ -118,7 +118,7 @@ def _seed_parent(repository: TransactionCatalogueRepository, *, operation: Pinne
     tx = Transaction.model_validate(
         {"raw": raw, "direction": TransactionDirection.OUTGOING, "group_label": None, "source_jurisdiction": "ES"},
     )
-    repository.save(TransactionCatalogue.from_transactions([tx]), operation=operation)
+    repository.save(TransactionCatalogue.from_transactions([tx], authority=operation), operation=operation)
     return tx.transaction_id
 
 
@@ -617,7 +617,7 @@ def test_reviewed_apply_refuses_stale_row_without_overwriting_newer_persistence(
             origin = LlmReviewInvocationOrigin.SPLIT_LLM
             decision = LlmReviewDecision.SPLIT
         newer = reviewed.model_copy(update={"notes": "a later operator edit must survive"})
-        repository.save(TransactionCatalogue.from_transactions([newer]), operation=operation)
+        repository.save(TransactionCatalogue.from_transactions([newer], authority=operation), operation=operation)
         before_events = events.load()
         with pytest.raises((TransactionValidationError, LedgerPersistenceConflictError), match="changed since it was"):
             execute_reviewed_decision(
@@ -647,7 +647,7 @@ def test_review_rejection_audits_fresh_current_row_without_replaying_reviewed_fi
     reviewed = repository.load(operation=operation).get(tx_id)
     assert reviewed is not None
     newer = reviewed.model_copy(update={"notes": "operator changed the row after review"})
-    repository.save(TransactionCatalogue.from_transactions([newer]), operation=operation)
+    repository.save(TransactionCatalogue.from_transactions([newer], authority=operation), operation=operation)
     with _workflow_ports(repository, events, operation) as (ports, _, _):
         result = execute_reviewed_decision(
             classification_suggestion(tx_id),
@@ -687,7 +687,7 @@ def test_review_rejection_refuses_actual_catalogue_revision_race_without_partial
             catalogue, revision = super().load_revisioned(operation=operation)
             # A separate real writer commits after the rejection captured its
             # revision, before its genuine secure-object co-commit executes.
-            repository.save(TransactionCatalogue.from_transactions([newer]), operation=operation)
+            repository.save(TransactionCatalogue.from_transactions([newer], authority=operation), operation=operation)
             return catalogue, revision
 
     racing_repository = RacingRepository(bucket_id=_BUCKET, objects=repository._objects)

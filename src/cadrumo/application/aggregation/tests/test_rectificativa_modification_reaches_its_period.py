@@ -151,8 +151,8 @@ def _rectificativa(*, authority: GovernedFactSource, **overrides: Any) -> Invoic
     return _invoice(**payload)
 
 
-def _side(invoices: Sequence[Invoice], *, period: Period) -> PeriodInvoiceIvaSide:
-    window = TransactionCatalogue.from_transactions(())
+def _side(invoices: Sequence[Invoice], *, period: Period, authority: GovernedFactSource) -> PeriodInvoiceIvaSide:
+    window = TransactionCatalogue.from_transactions((), authority=authority)
     with bundled_indexed_authority().operation() as operation:
         return period_invoice_iva_side(
             invoices,
@@ -193,7 +193,7 @@ def test_a_received_minoracion_received_in_the_period_reaches_casillas_40_and_41
     original = _original()
     rectificativa = _rectificativa(authority=_authority_operation)
 
-    side = _side((original, rectificativa), period=_Q2)
+    side = _side((original, rectificativa), period=_Q2, authority=_authority_operation)
 
     assert side.source.findings == ()
     values = _casilla_values(side, period=_Q2)
@@ -208,8 +208,8 @@ def test_the_same_document_received_in_the_next_period_is_excluded_here_and_decl
     original = _original()
     rectificativa = _rectificativa(document_received_on=_RECEIVED_IN_Q3, authority=_authority_operation)
 
-    second_quarter = _side((original, rectificativa), period=_Q2)
-    third_quarter = _side((original, rectificativa), period=_Q3)
+    second_quarter = _side((original, rectificativa), period=_Q2, authority=_authority_operation)
+    third_quarter = _side((original, rectificativa), period=_Q3, authority=_authority_operation)
 
     assert second_quarter.source.findings == ()
     assert second_quarter.source.observations == ()
@@ -231,7 +231,11 @@ def test_an_issued_minoracion_without_its_election_blocks_naming_it(
     """Art. 89.Cinco hands the issuer two routes, and this application makes neither choice."""
     rectificativa = _rectificativa(kind=InvoiceKind.ISSUED, document_received_on=None, authority=_authority_operation)
 
-    side = _side((_invoice(issued_at=_ORIGINAL_ISSUED_AT, kind=InvoiceKind.ISSUED), rectificativa), period=_Q2)
+    side = _side(
+        (_invoice(issued_at=_ORIGINAL_ISSUED_AT, kind=InvoiceKind.ISSUED), rectificativa),
+        period=_Q2,
+        authority=_authority_operation,
+    )
 
     finding = _finding(side)
     assert finding.reason is InvoiceIvaFindingReason.RECTIFICATIVA_PERIOD_NEEDS_FACT
@@ -248,7 +252,7 @@ def test_a_recipient_aumento_without_its_elected_period_blocks_naming_it(
     )
     rectificativa = _rectificativa(rectification_direction=str(catalogue.aumento_token), authority=_authority_operation)
 
-    side = _side((_original(), rectificativa), period=_Q2)
+    side = _side((_original(), rectificativa), period=_Q2, authority=_authority_operation)
 
     finding = _finding(side)
     assert finding.reason is InvoiceIvaFindingReason.RECTIFICATIVA_PERIOD_NEEDS_FACT
@@ -260,7 +264,7 @@ def test_art_80_tres_without_the_riva_art_24_attestation_blocks(_authority_opera
     """The application cannot observe the communication or the remittance art. 24 requires."""
     rectificativa = _rectificativa(rectification_cause="art_80_tres", authority=_authority_operation)
 
-    side = _side((_original(), rectificativa), period=_Q2)
+    side = _side((_original(), rectificativa), period=_Q2, authority=_authority_operation)
 
     finding = _finding(side)
     assert finding.reason is InvoiceIvaFindingReason.RECTIFICATIVA_PERIOD_NEEDS_FACT
@@ -274,7 +278,7 @@ def test_a_received_modification_whose_original_the_catalogue_lacks_blocks_rathe
     """The deduction family that routes the box is the ORIGINAL's, never the rectificativa's."""
     rectificativa = _rectificativa(authority=_authority_operation)
 
-    side = _side((rectificativa,), period=_Q2)
+    side = _side((rectificativa,), period=_Q2, authority=_authority_operation)
 
     finding = _finding(side)
     assert finding.reason is InvoiceIvaFindingReason.RECTIFICATIVA_DEDUCTION_ROW_UNDECLARABLE
@@ -304,7 +308,11 @@ def test_an_issued_minoracion_this_period_declares_reaches_casillas_14_and_15_si
         authority=_authority_operation,
     )
 
-    side = _side((_invoice(issued_at=_ORIGINAL_ISSUED_AT, kind=InvoiceKind.ISSUED), rectificativa), period=_Q2)
+    side = _side(
+        (_invoice(issued_at=_ORIGINAL_ISSUED_AT, kind=InvoiceKind.ISSUED), rectificativa),
+        period=_Q2,
+        authority=_authority_operation,
+    )
 
     assert side.source.findings == ()
     (observation,) = side.source.observations
@@ -330,7 +338,11 @@ def test_the_same_minoracion_under_the_art_120_3_route_is_disclosed_and_declared
         authority=_authority_operation,
     )
 
-    side = _side((_invoice(issued_at=_ORIGINAL_ISSUED_AT, kind=InvoiceKind.ISSUED), rectificativa), period=_Q2)
+    side = _side(
+        (_invoice(issued_at=_ORIGINAL_ISSUED_AT, kind=InvoiceKind.ISSUED), rectificativa),
+        period=_Q2,
+        authority=_authority_operation,
+    )
 
     assert side.source.observations == ()
     assert side.source.findings == ()
@@ -376,7 +388,11 @@ def test_an_issued_minoracion_carrying_recargo_reaches_casilla_26_signed(
         authority=_authority_operation,
     )
 
-    side = _side((_invoice(issued_at=_ORIGINAL_ISSUED_AT, kind=InvoiceKind.ISSUED), rectificativa), period=_Q2)
+    side = _side(
+        (_invoice(issued_at=_ORIGINAL_ISSUED_AT, kind=InvoiceKind.ISSUED), rectificativa),
+        period=_Q2,
+        authority=_authority_operation,
+    )
 
     assert side.source.findings == ()
     (observation,) = side.source.observations

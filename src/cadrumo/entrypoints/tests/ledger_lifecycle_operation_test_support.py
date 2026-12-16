@@ -207,7 +207,7 @@ def assert_ledger_lifecycle_operation_conformance_result(
     assert projection.bucket_event_ids == (event.event_id,)
 
     canonical = ledger_transaction_result_payload(
-        build_manual_ledger_result(bucket_id, transaction, (event.event_id,)),
+        build_manual_ledger_result(bucket_id, transaction, (event.event_id,)), authority=operation
     )
     expected_projection = LedgerLifecycleMutationProjection(
         profile_id=case.profile_id,

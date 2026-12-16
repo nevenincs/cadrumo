@@ -91,7 +91,9 @@ def test_transaction_repository_default_uses_runtime_created_bucket_store(
     bucket_id = "73737373-7373-4373-8373-737373737311"
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=bucket_id):
-        original = TransactionCatalogue.from_transactions((_transaction(Path(__file__)),))
+        original = TransactionCatalogue.from_transactions(
+            (_transaction(Path(__file__)),), authority=governed_fact_scope
+        )
         TransactionCatalogueRepository(bucket_id=bucket_id).save(original, operation=governed_fact_scope)
 
         loaded = TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=governed_fact_scope)

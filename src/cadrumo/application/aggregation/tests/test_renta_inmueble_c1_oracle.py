@@ -46,7 +46,7 @@ def _resolve(
 ) -> CalculationSourceResolution:
     """Resolve the property first let, and let under its lease, since the first year of the carry window."""
     start = date(year - _LAW_WINDOW, 1, 1)
-    return resolve_carry(year, *statements, arrendado_desde=start, lease_start=start)
+    return resolve_carry(year, *statements, arrendado_desde=start, lease_start=start, authority=operation)
 
 
 def _boxes(year: int, resolution: CalculationSourceResolution) -> dict[tuple[str, int], object]:

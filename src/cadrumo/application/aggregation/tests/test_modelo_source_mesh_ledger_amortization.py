@@ -105,7 +105,7 @@ def test_renta_source_mesh_resolver_preserves_purchase_invoice_evidence_provenan
     initial = renta_transaction("renta-linked", purchase_invoice_evidence_id=None)
     invoice = ledger_source_mesh_invoice(initial.transaction_id)
     linked = renta_transaction("renta-linked", purchase_invoice_evidence_id=invoice.invoice_id)
-    tx_repo.save(TransactionCatalogue.from_transactions((linked,)), operation=operation)
+    tx_repo.save(TransactionCatalogue.from_transactions((linked,), authority=operation), operation=operation)
     invoice_repo.save(build_invoice_catalogue((invoice,)))
 
     with bundled_indexed_authority().operation() as operation:
@@ -201,7 +201,10 @@ def test_renta_source_mesh_blocks_a_separate_depreciation_row_and_never_deducts_
         amount=Decimal("250.00"),
         category=SpendingCategory.from_registry("mobiliario_amortizable"),
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((acquisition, separate_depreciation)), operation=operation)
+    tx_repo.save(
+        TransactionCatalogue.from_transactions((acquisition, separate_depreciation), authority=operation),
+        operation=operation,
+    )
     history = _computer_asset_history(
         observed_transaction_id=acquisition.transaction_id,
         evidence_fingerprint="a" * 64,
@@ -282,7 +285,7 @@ def test_renta_source_mesh_declares_only_the_claim_for_a_register_owned_acquisit
     revision = ledger_source_mesh_revision("100", "2025")
     acquisition = machine_acquisition_transaction("hardware_amortizable")
     tx_repo = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    tx_repo.save(TransactionCatalogue.from_transactions((acquisition,)), operation=operation)
+    tx_repo.save(TransactionCatalogue.from_transactions((acquisition,), authority=operation), operation=operation)
     asset = machine_asset(acquisition.transaction_id)
     claim = machine_claim(asset)
 
@@ -327,7 +330,7 @@ def test_renta_gasto_keeps_only_in_window_held_back_identity_as_durable_evidence
 ) -> None:
     transaction = renta_transaction("missing-base-gasto", purchase_invoice_evidence_id=None)
     tx_repo = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    tx_repo.save(TransactionCatalogue.from_transactions((transaction,)), operation=operation)
+    tx_repo.save(TransactionCatalogue.from_transactions((transaction,), authority=operation), operation=operation)
     with bundled_indexed_authority().operation() as operation:
         resolution = LedgerRentaGastosPagoFraccionadoAggregationSourceResolver(
             transaction_repository=tx_repo,
@@ -390,7 +393,7 @@ def test_renta_gasto_source_mesh_declares_only_the_claim_for_a_register_owned_ac
     revision = ledger_source_mesh_revision("130", "2019-y-siguientes")
     acquisition = machine_acquisition_transaction("hardware_amortizable")
     tx_repo = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    tx_repo.save(TransactionCatalogue.from_transactions((acquisition,)), operation=operation)
+    tx_repo.save(TransactionCatalogue.from_transactions((acquisition,), authority=operation), operation=operation)
     asset = machine_asset(acquisition.transaction_id)
     claim = machine_claim(asset)
 
@@ -425,7 +428,10 @@ def test_renta_gasto_source_mesh_reports_a_separate_depreciation_row_without_ref
         iva_amount=Decimal("52.50"),
     )
     tx_repo = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    tx_repo.save(TransactionCatalogue.from_transactions((acquisition, separate_depreciation)), operation=operation)
+    tx_repo.save(
+        TransactionCatalogue.from_transactions((acquisition, separate_depreciation), authority=operation),
+        operation=operation,
+    )
     asset = machine_asset(acquisition.transaction_id)
     claim = machine_claim(asset)
 

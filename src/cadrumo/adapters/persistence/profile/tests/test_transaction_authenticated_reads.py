@@ -100,7 +100,7 @@ def _seeded(
     tmp_path: Path, count: int = 96, *, operation: PinnedAuthorityOperation
 ) -> Generator[tuple[SecureObjectRepository, TransactionCatalogue]]:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        saved = TransactionCatalogue.from_transactions(varied_transactions(count))
+        saved = TransactionCatalogue.from_transactions(varied_transactions(count), authority=operation)
         TransactionCatalogueRepository(bucket_id=profile.bucket_id, objects=profile.repository).save(
             saved, operation=operation
         )

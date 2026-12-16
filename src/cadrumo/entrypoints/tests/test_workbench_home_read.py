@@ -192,7 +192,7 @@ def _seed(bucket_id: str, *, operation: PinnedAuthorityOperation) -> None:
         for offset in range(_ROWS_PER_YEAR):
             rows.append(_transaction(len(rows), date(year, 1 + offset % 12, 1 + offset % 27)))
     TransactionCatalogueRepository(bucket_id=bucket_id).save(
-        TransactionCatalogue.from_transactions(rows), operation=operation
+        TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation
     )
     invoices = [_invoice(idx, year, bucket_id) for year in years for idx in range(_INVOICES_PER_YEAR)]
     InvoiceCatalogueRepository(bucket_id=bucket_id).save(

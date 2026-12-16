@@ -587,7 +587,9 @@ def _seed_sofia_q1_invoiced_receipt(authority: GovernedFactSource) -> None:
         )
         with open_test_profile_session(_BUCKET_ID):
             catalogue = link_invoice(
-                TransactionCatalogue.from_transactions((receipt,)), receipt.transaction_id, invoice.invoice_id
+                TransactionCatalogue.from_transactions((receipt,), authority=operation),
+                receipt.transaction_id,
+                invoice.invoice_id,
             )
             TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(catalogue, operation=operation)
             InvoiceCatalogueRepository(bucket_id=_BUCKET_ID).save(build_invoice_catalogue((invoice,)))

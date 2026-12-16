@@ -130,7 +130,7 @@ class Subject:
         self.operation = operation
         self.fence, self.effects, self.operands = CommitFence(), EffectEvents(), PrivateOperands()
         self.transaction = transaction(provider_id="export-link", description="Synthetic export/link row")
-        catalogue = TransactionCatalogue.from_transactions((self.transaction,))
+        catalogue = TransactionCatalogue.from_transactions((self.transaction,), authority=operation)
         self.invoice: Invoice = build_catalogue_invoice(
             bucket_id=str(PROFILE_ID),
             kind=InvoiceKind.RECEIVED,

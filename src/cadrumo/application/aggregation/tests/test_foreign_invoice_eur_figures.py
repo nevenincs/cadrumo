@@ -23,7 +23,7 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 from ....core.aggregation import LedgerWithholdingDerivation
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.categories.registry import resolve_category_profiles
 from ....domain.categories.spending_category import SpendingCategory
 from ....domain.invoices.catalogue import InvoiceCatalogue
@@ -183,7 +183,7 @@ def _m100(
     profile: ModeloWorkProfile | None = None,
     operation: PinnedAuthorityOperation,
 ) -> CalculationSourceResolution:
-    transactions = TransactionCatalogue.from_transactions(rows)
+    transactions = TransactionCatalogue.from_transactions(rows, authority=operation)
     invoices: InvoiceCatalogue = build_invoice_catalogue(() if invoice is None else (invoice,))
     if invoice is not None:
         for row in rows:
@@ -249,8 +249,12 @@ def test_an_unconverted_row_infers_nothing_and_stays_unresolved() -> None:
     assert inference.derivation is LedgerWithholdingDerivation.NO_SUBSTRATE
 
 
-def _rectification(invoice: Invoice, row: Transaction, profile: ModeloWorkProfile) -> str:
-    transactions = link_invoice(TransactionCatalogue.from_transactions((row,)), row.transaction_id, invoice.invoice_id)
+def _rectification(
+    invoice: Invoice, row: Transaction, profile: ModeloWorkProfile, *, authority: GovernedFactSource
+) -> str:
+    transactions = link_invoice(
+        TransactionCatalogue.from_transactions((row,), authority=authority), row.transaction_id, invoice.invoice_id
+    )
     findings = rectification_diagnostics(
         transactions,
         build_invoice_catalogue((invoice,)),
@@ -267,28 +271,28 @@ def _rectification(invoice: Invoice, row: Transaction, profile: ModeloWorkProfil
     return str(findings[0].message)
 
 
-def test_a_late_foreign_retencion_is_named_at_its_eur_figure() -> None:
+def test_a_late_foreign_retencion_is_named_at_its_eur_figure(operation: PinnedAuthorityOperation) -> None:
     """The whole USD invoice is settled after filing: 75,00 EUR, never 150,00 EUR."""
     row = _row("1060.00", eur="530.00", on=date(_YEAR, 7, 1))
 
-    message = _rectification(_invoice(row), row, _accrual_profile())
+    message = _rectification(_invoice(row), row, _accrual_profile(), authority=operation)
 
     assert "75.00 EUR of retencion" in message
 
 
-def test_a_late_foreign_part_payment_names_its_share_in_eur() -> None:
+def test_a_late_foreign_part_payment_names_its_share_in_eur(operation: PinnedAuthorityOperation) -> None:
     """Half of the USD invoice is paid after filing: 37,50 EUR."""
     row = _row("530.00", eur="265.00", on=date(_YEAR, 7, 1))
 
-    message = _rectification(_invoice(row), row, _accrual_profile())
+    message = _rectification(_invoice(row), row, _accrual_profile(), authority=operation)
 
     assert "37.50 EUR of retencion" in message
 
 
-def test_a_late_retencion_with_no_eur_value_names_its_own_currency() -> None:
+def test_a_late_retencion_with_no_eur_value_names_its_own_currency(operation: PinnedAuthorityOperation) -> None:
     row = _row("1060.00", eur="530.00", on=date(_YEAR, 7, 1))
 
-    message = _rectification(_invoice(row, fx_rate=None), row, _accrual_profile())
+    message = _rectification(_invoice(row, fx_rate=None), row, _accrual_profile(), authority=operation)
 
     assert "150.00 USD" in message
     assert "with no EUR value" in message
@@ -501,7 +505,7 @@ def test_the_durable_expense_question_quotes_the_row_in_eur(operation: PinnedAut
         category_id="material_oficina",
     )
     ledger = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    ledger.save(TransactionCatalogue.from_transactions((row,)), operation=operation)
+    ledger.save(TransactionCatalogue.from_transactions((row,), authority=operation), operation=operation)
 
     findings = possibly_durable_expense_findings(
         (row.transaction_id,),

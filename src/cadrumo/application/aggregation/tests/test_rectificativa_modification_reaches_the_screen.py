@@ -128,9 +128,9 @@ def _rectificativa(
     )
 
 
-def _period_side(invoices: Sequence[Invoice]) -> PeriodInvoiceIvaSide:
+def _period_side(invoices: Sequence[Invoice], *, authority: GovernedFactSource) -> PeriodInvoiceIvaSide:
     """The second quarter's invoice side, through the real screen and period side."""
-    window = TransactionCatalogue.from_transactions(())
+    window = TransactionCatalogue.from_transactions((), authority=authority)
     with bundled_indexed_authority().operation() as operation:
         return period_invoice_iva_side(
             invoices,
@@ -142,14 +142,16 @@ def _period_side(invoices: Sequence[Invoice]) -> PeriodInvoiceIvaSide:
         )
 
 
-def _finding(invoices: Sequence[Invoice]) -> tuple[InvoiceIvaFinding, tuple[object, ...]]:
+def _finding(
+    invoices: Sequence[Invoice], *, authority: GovernedFactSource
+) -> tuple[InvoiceIvaFinding, tuple[object, ...]]:
     """The one finding the period's invoice side raises, and the observations beside it."""
-    side = _period_side(invoices)
+    side = _period_side(invoices, authority=authority)
     (finding,) = side.source.findings
     return finding, side.source.observations
 
 
-def _derived_modification(invoices: Sequence[Invoice]) -> RectificationModification:
+def _derived_modification(invoices: Sequence[Invoice], *, authority: GovernedFactSource) -> RectificationModification:
     """The signed modification the screen read out of the one rectificativa it holds.
 
     These documents state the cause the Modelo 303 instructions call "cualquier
@@ -158,7 +160,7 @@ def _derived_modification(invoices: Sequence[Invoice]) -> RectificationModificat
     nothing. The derivation is what this module is about, so it is read off the
     screen rather than through a finding the period rule does not raise.
     """
-    side = _period_side(invoices)
+    side = _period_side(invoices, authority=authority)
     assert side.source.findings == ()
     assert side.source.observations == ()
     (screened,) = side.source.screen.rectificativas
@@ -181,7 +183,7 @@ def test_a_complete_difference_rectificativa_is_held_with_its_signed_figures(
         method=diferencia, base=Decimal("100.00"), cuota=Decimal("21.00"), authority=_authority_operation
     )
 
-    modification = _derived_modification((rectificativa,))
+    modification = _derived_modification((rectificativa,), authority=_authority_operation)
 
     assert (modification.base, modification.cuota) == (Decimal("-100.00"), Decimal("-21.00"))
 
@@ -205,7 +207,7 @@ def test_a_complete_substitution_is_held_with_the_difference_from_the_invoice_it
         method=sustitucion, base=Decimal("800.00"), cuota=Decimal("168.00"), authority=_authority_operation
     )
 
-    modification = _derived_modification((original, substitute))
+    modification = _derived_modification((original, substitute), authority=_authority_operation)
 
     assert (modification.base, modification.cuota) == (Decimal("-200.00"), Decimal("-42.00"))
     assert modification.original_invoice_id == original.invoice_id
@@ -220,7 +222,7 @@ def test_a_substitution_whose_original_the_catalogue_does_not_hold_is_held_namin
         method=sustitucion, base=Decimal("800.00"), cuota=Decimal("168.00"), authority=_authority_operation
     )
 
-    finding, observations = _finding((substitute,))
+    finding, observations = _finding((substitute,), authority=_authority_operation)
 
     assert observations == ()
     assert finding.reason is InvoiceIvaFindingReason.RECTIFICATIVA_MODIFICATION_UNMODELLED
@@ -245,7 +247,7 @@ def test_a_substitution_whose_original_answers_to_two_invoices_is_held_naming_th
         method=sustitucion, base=Decimal("800.00"), cuota=Decimal("168.00"), authority=_authority_operation
     )
 
-    finding, observations = _finding((first, second, substitute))
+    finding, observations = _finding((first, second, substitute), authority=_authority_operation)
 
     assert observations == ()
     assert finding.reason is InvoiceIvaFindingReason.RECTIFICATIVA_MODIFICATION_UNMODELLED

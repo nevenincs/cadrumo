@@ -228,7 +228,9 @@ def _recargo_sale(year: int, *, operation: PinnedAuthorityOperation) -> Transact
 
 
 def _scenario(stored: Transaction, operation: PinnedAuthorityOperation, year: int) -> ClassificationScenario:
-    scenario = ClassificationScenario(TransactionCatalogue.from_transactions((stored,)), operation=operation)
+    scenario = ClassificationScenario(
+        TransactionCatalogue.from_transactions((stored,), authority=operation), operation=operation
+    )
     scenario.ports = replace(scenario.ports, purchase_invoice_evidence_records=(_invoice(year),))
     return scenario
 

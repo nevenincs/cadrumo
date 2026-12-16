@@ -115,7 +115,8 @@ class LedgerTrackExecutor:
                 profile_id=payload.profile_id,
                 transaction_prefix=payload.transaction_prefix,
                 transaction=LedgerTransactionProjection.from_payload(
-                    ledger_transaction_payload(result.transaction), language=payload.output_language
+                    ledger_transaction_payload(result.transaction, authority=operation),
+                    language=payload.output_language,
                 ),
                 tracking=LedgerTrackingProjection.from_payload(ledger_transaction_tracking_payload(result.transaction)),
                 imported_provenance=LedgerImportedProvenanceProjection.from_transaction(result.transaction),

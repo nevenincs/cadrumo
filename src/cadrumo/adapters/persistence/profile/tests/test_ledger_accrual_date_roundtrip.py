@@ -95,7 +95,7 @@ def test_an_accrual_date_is_added_updated_cleared_and_read_back_apart_from_the_o
         corrected = get_manual_transaction(
             bucket_id=BUCKET_ID, transaction_id=transaction_id, ports=ports, operation=authority_operation
         ).transaction
-        payload = ledger_transaction_payload(corrected)
+        payload = ledger_transaction_payload(corrected, authority=authority_operation)
         assert payload.accrual_date == _CORRECTED.isoformat()
         assert payload.operation_date is None
 
@@ -139,7 +139,7 @@ def test_an_undated_row_keeps_no_accrual_date_and_the_export_carries_the_stated_
             _fee(accrual_date=None), ports=ports, operation=authority_operation
         ).transaction
         assert silent.accrual_date is None
-        assert ledger_transaction_payload(silent).accrual_date is None
+        assert ledger_transaction_payload(silent, authority=authority_operation).accrual_date is None
 
         stated = create_manual_transaction(
             _fee(accrual_date=_ACCRUED).model_copy(update={"description": "segundo honorario entregado en marzo"}),

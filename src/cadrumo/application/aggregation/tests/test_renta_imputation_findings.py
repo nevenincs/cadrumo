@@ -97,7 +97,7 @@ def resolve(
     year: int,
     filings: ImputationFilingHistory | None = None,
 ) -> CalculationSourceResolution:
-    transactions = TransactionCatalogue.from_transactions(rows)
+    transactions = TransactionCatalogue.from_transactions(rows, authority=operation)
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     repository.save(transactions, operation=operation)
     resolver = LedgerRentaIncomeAggregationSourceResolver(

@@ -649,7 +649,8 @@ def test_the_property_withholding_in_0598_is_compared_with_the_tenants_certifica
                     classified_by="manual",
                 )
                 for month in range(1, 13)
-            )
+            ),
+            authority=operation,
         ),
         operation=operation,
     )
@@ -882,7 +883,10 @@ def _seed_boundary_invoice(
 ) -> None:
     invoice = _boundary_invoice(_boundary_receipt(None, paid=paid).transaction_id, issued=issued)
     TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(
-        TransactionCatalogue.from_transactions((_boundary_receipt(invoice.invoice_id, paid=paid),)), operation=operation
+        TransactionCatalogue.from_transactions(
+            (_boundary_receipt(invoice.invoice_id, paid=paid),), authority=operation
+        ),
+        operation=operation,
     )
     InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(build_invoice_catalogue((invoice,)))
 
@@ -990,7 +994,7 @@ def _seed_rental_activity_receipt(
         update={"tipo_actividad": TipoActividad.A01_ARRENDADORES_BIENES_INMUEBLES}
     )
     TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(
-        TransactionCatalogue.from_transactions((receipt,)), operation=operation
+        TransactionCatalogue.from_transactions((receipt,), authority=operation), operation=operation
     )
     InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(build_invoice_catalogue((invoice,)))
 
