@@ -140,7 +140,9 @@ _ACCEPTED_PRORRATA_REFERENCE_CASES = (
 # ---------------------------------------------------------------------------
 
 
-def test_general_percentage_is_100_when_all_operations_grant_right() -> None:
+def test_general_percentage_is_100_when_all_operations_grant_right(
+    _registry_authority_scope: PinnedAuthorityOperation,
+) -> None:
     """LIVA art. 104.Dos identity: ratio = total / total = 100%."""
 
     inputs = ProrrataInputs(
@@ -148,9 +150,7 @@ def test_general_percentage_is_100_when_all_operations_grant_right() -> None:
         operaciones_sin_derecho_deduccion=Decimal("0"),
     )
     result = compute_prorrata_general(
-        inputs,
-        year=2026,
-        kind=ProrrataKind.from_registry("definitiva"),
+        inputs, year=2026, kind=ProrrataKind.from_registry("definitiva"), authority=_registry_authority_scope
     )
     assert result.percentage == Decimal("100")
     assert result.regime == ProrrataRegime("general")
@@ -158,7 +158,9 @@ def test_general_percentage_is_100_when_all_operations_grant_right() -> None:
     assert result.inputs == inputs
 
 
-def test_general_percentage_is_zero_when_no_operations_grant_right() -> None:
+def test_general_percentage_is_zero_when_no_operations_grant_right(
+    _registry_authority_scope: PinnedAuthorityOperation,
+) -> None:
     """LIVA art. 104.Dos identity: ratio = 0 / total = 0%."""
 
     inputs = ProrrataInputs(
@@ -166,14 +168,14 @@ def test_general_percentage_is_zero_when_no_operations_grant_right() -> None:
         operaciones_sin_derecho_deduccion=Decimal("50000"),
     )
     result = compute_prorrata_general(
-        inputs,
-        year=2026,
-        kind=ProrrataKind.from_registry("definitiva"),
+        inputs, year=2026, kind=ProrrataKind.from_registry("definitiva"), authority=_registry_authority_scope
     )
     assert result.percentage == Decimal("0")
 
 
-def test_general_percentage_aeat_manual_practico_iva_worked_example() -> None:
+def test_general_percentage_aeat_manual_practico_iva_worked_example(
+    _registry_authority_scope: PinnedAuthorityOperation,
+) -> None:
     """AEAT Manual Práctico IVA recurring worked example.
 
     A taxable person reports total annual operations of 100,000 €, of
@@ -188,14 +190,12 @@ def test_general_percentage_aeat_manual_practico_iva_worked_example() -> None:
         operaciones_sin_derecho_deduccion=Decimal("30000"),
     )
     result = compute_prorrata_general(
-        inputs,
-        year=2026,
-        kind=ProrrataKind.from_registry("definitiva"),
+        inputs, year=2026, kind=ProrrataKind.from_registry("definitiva"), authority=_registry_authority_scope
     )
     assert result.percentage == Decimal("70")
 
 
-def test_general_percentage_zero_total_defaults_to_100() -> None:
+def test_general_percentage_zero_total_defaults_to_100(_registry_authority_scope: PinnedAuthorityOperation) -> None:
     """Division-by-zero defence: when the taxpayer has no operations in
     the year the substrate returns 100% (the long-standing AEAT
     administrative criterion that the taxpayer may not lose the right to
@@ -206,9 +206,7 @@ def test_general_percentage_zero_total_defaults_to_100() -> None:
         operaciones_sin_derecho_deduccion=Decimal("0"),
     )
     result = compute_prorrata_general(
-        inputs,
-        year=2026,
-        kind=ProrrataKind.from_registry("definitiva"),
+        inputs, year=2026, kind=ProrrataKind.from_registry("definitiva"), authority=_registry_authority_scope
     )
     assert result.percentage == Decimal("100")
 
@@ -219,7 +217,9 @@ def test_general_percentage_zero_total_defaults_to_100() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_general_percentage_rounds_up_when_fraction_exceeds_whole() -> None:
+def test_general_percentage_rounds_up_when_fraction_exceeds_whole(
+    _registry_authority_scope: PinnedAuthorityOperation,
+) -> None:
     """LIVA art. 104.Dos: any fraction above a whole integer rounds UP.
 
     Inputs producing exactly 76.0001% must yield 77%, not 76%. This is
@@ -234,14 +234,14 @@ def test_general_percentage_rounds_up_when_fraction_exceeds_whole() -> None:
         operaciones_sin_derecho_deduccion=Decimal("2399999"),
     )
     result = compute_prorrata_general(
-        inputs,
-        year=2026,
-        kind=ProrrataKind.from_registry("definitiva"),
+        inputs, year=2026, kind=ProrrataKind.from_registry("definitiva"), authority=_registry_authority_scope
     )
     assert result.percentage == Decimal("77")
 
 
-def test_general_percentage_does_not_round_up_exact_whole_integer() -> None:
+def test_general_percentage_does_not_round_up_exact_whole_integer(
+    _registry_authority_scope: PinnedAuthorityOperation,
+) -> None:
     """A ratio that is already an exact whole percentage stays as-is.
 
     ``ROUND_CEILING`` only rounds up when there is a fractional part.
@@ -253,9 +253,7 @@ def test_general_percentage_does_not_round_up_exact_whole_integer() -> None:
         operaciones_sin_derecho_deduccion=Decimal("25000"),
     )
     result = compute_prorrata_general(
-        inputs,
-        year=2026,
-        kind=ProrrataKind.from_registry("definitiva"),
+        inputs, year=2026, kind=ProrrataKind.from_registry("definitiva"), authority=_registry_authority_scope
     )
     assert result.percentage == Decimal("50")
 
@@ -442,9 +440,11 @@ def test_result_definitiva_rejects_non_annual_period() -> None:
         )
 
 
-def test_validate_prorrata_reference_accepts_canonical_values() -> None:
+def test_validate_prorrata_reference_accepts_canonical_values(
+    _registry_authority_scope: PinnedAuthorityOperation,
+) -> None:
     for reference_id, expected_kind, expected_regime, expected_sector_id in _ACCEPTED_PRORRATA_REFERENCE_CASES:
-        reference = validate_prorrata_reference(reference_id)
+        reference = validate_prorrata_reference(reference_id, authority=_registry_authority_scope)
 
         assert isinstance(reference, ProrrataReference)
         assert reference.reference_id == reference_id
@@ -454,7 +454,9 @@ def test_validate_prorrata_reference_accepts_canonical_values() -> None:
         assert reference.sector_id == expected_sector_id
 
 
-def test_validate_prorrata_reference_rejects_usage_ratio_and_malformed_values() -> None:
+def test_validate_prorrata_reference_rejects_usage_ratio_and_malformed_values(
+    _registry_authority_scope: PinnedAuthorityOperation,
+) -> None:
     for reference_id in (
         "telefonia_movil",
         "usage_ratio:telefonia_movil",
@@ -464,7 +466,7 @@ def test_validate_prorrata_reference_rejects_usage_ratio_and_malformed_values() 
         "prorrata:2026:provisional:general:sector with spaces",
     ):
         with pytest.raises(ProrrataInputError):
-            validate_prorrata_reference(reference_id)
+            validate_prorrata_reference(reference_id, authority=_registry_authority_scope)
 
 
 def test_prorrata_reference_schema_rejects_noncanonical_payload() -> None:
@@ -477,18 +479,30 @@ def test_prorrata_reference_schema_rejects_noncanonical_payload() -> None:
         )
 
 
-def test_compute_general_rejects_year_out_of_range() -> None:
+def test_compute_general_rejects_year_out_of_range(_registry_authority_scope: PinnedAuthorityOperation) -> None:
     inputs = ProrrataInputs(
         operaciones_con_derecho_deduccion=Decimal("100"),
         operaciones_sin_derecho_deduccion=Decimal("0"),
     )
     with pytest.raises(ProrrataInputError, match=r"four digits"):
-        compute_prorrata_general(inputs, year=FOUR_DIGIT_YEAR_FIRST - 1, kind=ProrrataKind.from_registry("definitiva"))
+        compute_prorrata_general(
+            inputs,
+            year=FOUR_DIGIT_YEAR_FIRST - 1,
+            kind=ProrrataKind.from_registry("definitiva"),
+            authority=_registry_authority_scope,
+        )
     with pytest.raises(ProrrataInputError, match=r"four digits"):
-        compute_prorrata_general(inputs, year=FOUR_DIGIT_YEAR_LAST + 1, kind=ProrrataKind.from_registry("definitiva"))
+        compute_prorrata_general(
+            inputs,
+            year=FOUR_DIGIT_YEAR_LAST + 1,
+            kind=ProrrataKind.from_registry("definitiva"),
+            authority=_registry_authority_scope,
+        )
 
 
-def test_compute_general_rejects_invalid_period_with_prorrata_error() -> None:
+def test_compute_general_rejects_invalid_period_with_prorrata_error(
+    _registry_authority_scope: PinnedAuthorityOperation,
+) -> None:
     inputs = ProrrataInputs(
         operaciones_con_derecho_deduccion=Decimal("100"),
         operaciones_sin_derecho_deduccion=Decimal("0"),
@@ -500,6 +514,7 @@ def test_compute_general_rejects_invalid_period_with_prorrata_error() -> None:
             year=2026,
             kind=ProrrataKind.from_registry("definitiva"),
             period="Q1",
+            authority=_registry_authority_scope,
         )
 
 
@@ -643,16 +658,22 @@ def test_no_parallel_prorrata_cli_surface_exists() -> None:
             )
 
 
-def test_a_settled_register_entry_names_its_definitive_reference() -> None:
-    reference = register_entry_prorrata_reference(ejercicio=2026, regime="general", sector_id=None, settled=True)
+def test_a_settled_register_entry_names_its_definitive_reference(
+    _registry_authority_scope: PinnedAuthorityOperation,
+) -> None:
+    reference = register_entry_prorrata_reference(
+        ejercicio=2026, regime="general", sector_id=None, settled=True, authority=_registry_authority_scope
+    )
 
     assert reference is not None
     assert reference.reference_id == "prorrata:2026:definitiva:general"
 
 
-def test_an_unsettled_register_entry_names_its_provisional_reference() -> None:
+def test_an_unsettled_register_entry_names_its_provisional_reference(
+    _registry_authority_scope: PinnedAuthorityOperation,
+) -> None:
     reference = register_entry_prorrata_reference(
-        ejercicio=2026, regime="especial", sector_id="sector-a", settled=False
+        ejercicio=2026, regime="especial", sector_id="sector-a", settled=False, authority=_registry_authority_scope
     )
 
     assert reference is not None
@@ -666,12 +687,23 @@ def test_an_unsettled_register_entry_names_its_provisional_reference() -> None:
         pytest.param("general", "no vale", id="a-sector-the-grammar-cannot-carry"),
     ],
 )
-def test_a_register_entry_no_reference_can_name_has_none(regime: str, sector_id: str | None) -> None:
-    assert register_entry_prorrata_reference(ejercicio=2026, regime=regime, sector_id=sector_id, settled=True) is None
+def test_a_register_entry_no_reference_can_name_has_none(
+    regime: str, sector_id: str | None, _registry_authority_scope: PinnedAuthorityOperation
+) -> None:
+    assert (
+        register_entry_prorrata_reference(
+            ejercicio=2026, regime=regime, sector_id=sector_id, settled=True, authority=_registry_authority_scope
+        )
+        is None
+    )
 
 
-def test_the_longest_register_reference_fits_what_a_request_accepts() -> None:
-    reference = register_entry_prorrata_reference(ejercicio=2026, regime="especial", sector_id="s" * 64, settled=False)
+def test_the_longest_register_reference_fits_what_a_request_accepts(
+    _registry_authority_scope: PinnedAuthorityOperation,
+) -> None:
+    reference = register_entry_prorrata_reference(
+        ejercicio=2026, regime="especial", sector_id="s" * 64, settled=False, authority=_registry_authority_scope
+    )
 
     assert reference is not None
     assert len(reference.reference_id) <= PRORRATA_REFERENCE_MAX_LENGTH

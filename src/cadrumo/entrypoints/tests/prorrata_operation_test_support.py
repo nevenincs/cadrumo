@@ -557,6 +557,7 @@ def _prepare_case(
             con_derecho_volume=con_derecho,
             sin_derecho_volume=sin_derecho,
             producing_snapshot_ref=producing_snapshot,
+            authority=operation,
         )
         register = _register_with_entry(service.list_all(), expected_entry)
         request = ProrrataSettleSectorRequest(

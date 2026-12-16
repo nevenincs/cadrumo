@@ -360,8 +360,7 @@ def resolve_iva_prorrata_attachment(
     ``(reference, None, transaction_id)`` for a valid attachment.
     """
     raw_reference = prorrata_reference_for(
-        transaction.prorrata_reference,
-        transaction_id=transaction.transaction_id,
+        transaction.prorrata_reference, transaction_id=transaction.transaction_id, authority=operation
     )
     if isinstance(raw_reference, IvaLedgerAggregationIssue):
         return None, raw_reference, None

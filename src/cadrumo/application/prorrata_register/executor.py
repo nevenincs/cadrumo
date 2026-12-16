@@ -14,7 +14,7 @@ from ...core.bucket_pointer import require_active_bucket_id
 from ...core.operations import OperationEffect, profile_operation_subject
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.iva.prorrata import register_entry_prorrata_reference
 from ...domain.prorrata_register.register import (
     ProrrataRegister,
@@ -190,10 +190,14 @@ def _load_prorrata_list(
 ) -> tuple[ProrrataRegister, tuple[result_contracts.ProrrataListedReference | None, ...]]:
     with validating_governed_facts(context.authority_operation):
         register = _prorrata_service(repository_factory, payload.profile_id, context.authority_operation).list_all()
-        return register, tuple(_listed_reference(entry) for entry in register.entries)
+        return register, tuple(
+            _listed_reference(entry, authority=context.authority_operation) for entry in register.entries
+        )
 
 
-def _listed_reference(entry: ProrrataRegisterEntry) -> result_contracts.ProrrataListedReference | None:
+def _listed_reference(
+    entry: ProrrataRegisterEntry, *, authority: GovernedFactSource
+) -> result_contracts.ProrrataListedReference | None:
     """The reference of an entry's percentage in force; an entry holding none has none."""
     if entry.interrupted or (entry.definitive_percentage is None and entry.provisional_percentage is None):
         return None
@@ -202,6 +206,7 @@ def _listed_reference(entry: ProrrataRegisterEntry) -> result_contracts.Prorrata
         regime=entry.regime.value,
         sector_id=entry.sector_id,
         settled=entry.definitive_percentage is not None,
+        authority=authority,
     )
     if reference is None:
         return None

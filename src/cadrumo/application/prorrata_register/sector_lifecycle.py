@@ -104,6 +104,7 @@ def settle_sector_definitive(
     con_derecho_volume: Decimal,
     sin_derecho_volume: Decimal,
     producing_snapshot_ref: RegistrySnapshotRef,
+    authority: GovernedFactSource,
 ) -> ProrrataRegisterEntry:
     """Compute a sector's year-end definitive from its own volumes and settle it.
 
@@ -121,6 +122,7 @@ def settle_sector_definitive(
         sin_derecho_volume: The sector's annual sin-derecho operations volume.
         producing_snapshot_ref: The registry coordinate whose rules produced the
             definitive percentage; the next year's carried seed must cite it.
+        authority: Governed-fact authority the caller holds.
 
     Returns:
         A copy of ``entry`` with the definitive percentage and both volume inputs
@@ -133,6 +135,7 @@ def settle_sector_definitive(
         ),
         year=entry.ejercicio,
         sector_id=entry.sector_id,
+        authority=authority,
     )
     return entry.model_copy(
         update={

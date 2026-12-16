@@ -202,7 +202,7 @@ def require_prorrata_kind(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataKind:
     """Project one prorrata lifecycle token through fact 0116."""
     return resolve_prorrata_kind_catalogue(

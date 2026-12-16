@@ -377,6 +377,7 @@ class ProrrataRegisterRepository:
                 con_derecho_volume=con_derecho_volume,
                 sin_derecho_volume=sin_derecho_volume,
                 producing_snapshot_ref=producing_snapshot_ref,
+                authority=operation,
             )
             validate_entry(entry)
             return _replace_entry(current, entry)

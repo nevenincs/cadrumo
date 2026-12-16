@@ -56,7 +56,7 @@ def _provisional_entry(*, ejercicio: int, sector_id: str, percentage: Decimal) -
 _YEAR_END_REF = RegistrySnapshotRef(modelo="303", revision_id="2025", modelo_year=2025, period="4T")
 
 
-def test_settle_sector_definitive_derives_percentage_from_its_own_volumes() -> None:
+def test_settle_sector_definitive_derives_percentage_from_its_own_volumes(operation: PinnedAuthorityOperation) -> None:
     """A sector's definitive is the con/total ratio of ITS OWN annual volumes (art. 105.Cuatro)."""
     entry = _provisional_entry(ejercicio=2025, sector_id="comercio", percentage=Decimal("85"))
     settled = settle_sector_definitive(
@@ -64,6 +64,7 @@ def test_settle_sector_definitive_derives_percentage_from_its_own_volumes() -> N
         con_derecho_volume=Decimal("90000.00"),
         sin_derecho_volume=Decimal("10000.00"),
         producing_snapshot_ref=_YEAR_END_REF,
+        authority=operation,
     )
     # 90000 / 100000 = 90% (art. 102.Uno + 102.Dos round-up); volumes preserved.
     assert settled.definitive_percentage == Decimal("90")
@@ -82,6 +83,7 @@ def test_sector_provisional_carries_its_own_prior_definitive(operation: PinnedAu
         con_derecho_volume=Decimal("90000.00"),
         sin_derecho_volume=Decimal("10000.00"),
         producing_snapshot_ref=_YEAR_END_REF,
+        authority=operation,
     )
     register = ProrrataRegister(entries=(settled,))
     seed = seed_sector_carried_definitive_from_register(
@@ -107,12 +109,14 @@ def test_two_sectors_carry_distinct_prior_definitives(operation: PinnedAuthority
         con_derecho_volume=Decimal("90000.00"),
         sin_derecho_volume=Decimal("10000.00"),
         producing_snapshot_ref=_YEAR_END_REF,
+        authority=operation,
     )
     arrendamiento_2025 = settle_sector_definitive(
         _provisional_entry(ejercicio=2025, sector_id="arrendamiento", percentage=Decimal("25")),
         con_derecho_volume=Decimal("30000.00"),
         sin_derecho_volume=Decimal("70000.00"),
         producing_snapshot_ref=_YEAR_END_REF,
+        authority=operation,
     )
     register = ProrrataRegister(entries=(comercio_2025, arrendamiento_2025))
 
@@ -181,6 +185,7 @@ def test_sector_seed_does_not_read_whole_entity_definitive(operation: PinnedAuth
         con_derecho_volume=Decimal("50000.00"),
         sin_derecho_volume=Decimal("50000.00"),
         producing_snapshot_ref=_YEAR_END_REF,
+        authority=operation,
     )
     register = ProrrataRegister(entries=(whole_entity_2025,))
     assert (

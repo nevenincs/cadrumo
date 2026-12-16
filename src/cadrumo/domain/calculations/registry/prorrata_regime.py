@@ -72,7 +72,7 @@ _ENTRIES_FACT = StringMappingFact(fact_id=_FACT_ID, date_axis=DateAxis.FILING_PE
 def resolve_prorrata_regime_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataRegimeCatalogue:
     """Resolve the dated prorrata regime vocabulary through facts authority."""
     entries = _ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority)
@@ -108,7 +108,7 @@ def require_prorrata_regime(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataRegime:
     """Return one registry-declared opaque regime token or refuse it."""
     return resolve_prorrata_regime_catalogue(

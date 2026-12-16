@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.tests import prorrata_porcentaje_zero_volume_grounding_scenarios as scenarios
 from dev.registry.compiler.authority import compiled_bundled_authority
 
@@ -59,9 +60,11 @@ def test_both_live_revisions_agree_on_the_no_volume_branch() -> None:
 
 
 @pytest.mark.parametrize("filing_year", scenarios.LIVE_FILING_YEARS)
-def test_registry_and_domain_agree_on_the_no_volume_branch(filing_year: int) -> None:
+def test_registry_and_domain_agree_on_the_no_volume_branch(
+    filing_year: int, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
     scenarios.check_registry_and_domain_agree_on_the_no_volume_branch(
-        compiled_bundled_authority().snapshot, filing_year
+        compiled_bundled_authority().snapshot, filing_year, authority=governed_fact_scope
     )
 
 

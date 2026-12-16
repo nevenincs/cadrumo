@@ -10,6 +10,7 @@ from cadrumo.domain.iva.prorrata import ProrrataKind
 
 from ....iva.prorrata import ProrrataInputs, compute_prorrata_general
 from ..formula_runtime_ops import apply_rounding
+from ..governed_fact_scope import GovernedFactSource
 from ..schema import RegistrySnapshot
 from ..schema_rounding import RegistryRoundingCode
 from .authored_editions import filing_year_envelope, supported_authored_exercises
@@ -56,7 +57,7 @@ MANUAL_VOLUMES = (
 EXACT_VOLUMES = (Decimal("500"), Decimal("1000"))
 
 
-def domain_percentage(con_derecho: Decimal, total: Decimal) -> Decimal:
+def domain_percentage(con_derecho: Decimal, total: Decimal, *, authority: GovernedFactSource) -> Decimal:
     """The same legal quantity via the independent :mod:`domain.iva` authority."""
     return compute_prorrata_general(
         ProrrataInputs(
@@ -65,6 +66,7 @@ def domain_percentage(con_derecho: Decimal, total: Decimal) -> Decimal:
         ),
         year=filing_year_envelope().horizon,
         kind=ProrrataKind.from_registry("definitiva"),
+        authority=authority,
     ).percentage
 
 
@@ -141,6 +143,8 @@ def check_registry_and_domain_agree_on_the_prorrata_percentage(
     filing_year: int,
     con_derecho: Decimal,
     total: Decimal,
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     """One legal quantity, two implementations, one answer.
 
@@ -150,4 +154,6 @@ def check_registry_and_domain_agree_on_the_prorrata_percentage(
     disagree — the divergence this gate closes was invisible precisely because
     nothing compared them.
     """
-    assert registry_percentage(snapshot_of, filing_year, con_derecho, total) == domain_percentage(con_derecho, total)
+    assert registry_percentage(snapshot_of, filing_year, con_derecho, total) == domain_percentage(
+        con_derecho, total, authority=authority
+    )

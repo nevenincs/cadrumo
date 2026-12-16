@@ -53,6 +53,7 @@ from .....core.prorrata_register import (
 )
 from .....domain.bienes_inversion.register import BienesInversionIvaRegister
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.ids import BindingId
 from .....domain.calculations.registry.tests.published_authority import published_revision, published_snapshot
 from .....domain.iva.deduction_facts import IvaDeductionClassificationProvenance
@@ -146,7 +147,9 @@ def _sale(provider_id: str) -> Transaction:
     )
 
 
-def _settled_2025_entry(sector_id: str | None, *, con: str, sin: str) -> ProrrataRegisterEntry:
+def _settled_2025_entry(
+    sector_id: str | None, *, con: str, sin: str, authority: GovernedFactSource
+) -> ProrrataRegisterEntry:
     """A 2025 sector entry settled from its OWN annual volumes (con/total definitive)."""
     provisional = ProrrataRegisterEntry(
         ejercicio=2025,
@@ -163,6 +166,7 @@ def _settled_2025_entry(sector_id: str | None, *, con: str, sin: str) -> Prorrat
         con_derecho_volume=Decimal(con),
         sin_derecho_volume=Decimal(sin),
         producing_snapshot_ref=_m303_snapshot_ref(2025),
+        authority=authority,
     )
 
 
@@ -183,9 +187,13 @@ def test_two_sectors_apportion_at_own_percentage_with_common_use_split(
     revision = published_revision("303", "2022")
 
     # 1. Settle 2025 per-sector + common definitives from their own volumes.
-    comercio_2025 = _settled_2025_entry("comercio", con="90000.00", sin="10000.00")  # 90%
-    arrendamiento_2025 = _settled_2025_entry("arrendamiento", con="20000.00", sin="80000.00")  # 20%
-    common_2025 = _settled_2025_entry(None, con="40000.00", sin="60000.00")  # 40%
+    comercio_2025 = _settled_2025_entry(
+        "comercio", con="90000.00", sin="10000.00", authority=authority_operation
+    )  # 90%
+    arrendamiento_2025 = _settled_2025_entry(
+        "arrendamiento", con="20000.00", sin="80000.00", authority=authority_operation
+    )  # 20%
+    common_2025 = _settled_2025_entry(None, con="40000.00", sin="60000.00", authority=authority_operation)  # 40%
     register_2025 = ProrrataRegister(entries=(comercio_2025, arrendamiento_2025, common_2025))
 
     # 2. Seed 2026 provisionals from each sector's own prior definitive.
