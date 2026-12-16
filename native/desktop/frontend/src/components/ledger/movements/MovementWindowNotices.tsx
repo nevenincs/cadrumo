@@ -22,14 +22,12 @@ export function MovementWindowNotices({
   found,
   searching,
   partial,
-  elsewhere,
   period,
   onShowHidden,
   onKeepVisible,
   onSelectAll,
   readMore,
   readAll,
-  onElsewhere,
 }: {
   /** Selected movements the grid does not draw. */
   hiddenSelected: number;
@@ -49,8 +47,6 @@ export function MovementWindowNotices({
   /** A search is typed. */
   searching: boolean;
   partial: boolean;
-  /** Matches of the search in other periods, null where unknown. */
-  elsewhere: number | null;
   /** The period shown, in words. */
   period: string;
   onShowHidden: () => void;
@@ -58,7 +54,6 @@ export function MovementWindowNotices({
   onSelectAll: () => void;
   readMore: () => void;
   readAll: () => void;
-  onElsewhere: () => void;
 }) {
   const t = useStrings();
   return (
@@ -125,19 +120,6 @@ export function MovementWindowNotices({
             </Button>
             <Button variant="link" size="xs" onClick={readAll}>
               {t("desktop.ledger.search.load_all", { total })}
-            </Button>
-          </p>
-        </SidePaneNotices>
-      )}
-      {elsewhere !== null && elsewhere > 0 && (
-        <SidePaneNotices>
-          <p
-            role="status"
-            className="ledger-elsewhere flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
-          >
-            {t("desktop.ledger.search.elsewhere", { count: elsewhere })}
-            <Button variant="link" size="xs" onClick={onElsewhere}>
-              {t("desktop.ledger.search.show")}
             </Button>
           </p>
         </SidePaneNotices>

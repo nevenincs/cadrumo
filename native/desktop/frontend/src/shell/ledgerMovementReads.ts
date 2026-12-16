@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { failureCode } from "../errors";
 import type { JsonObject, LedgerPort } from "./ledger";
-import { periodFilters, type LedgerPeriod } from "./ledgerGrammar";
+import type { LedgerPeriod } from "./ledgerGrammar";
 import {
   readAnswer,
   readWindow,
@@ -93,77 +93,6 @@ export function useLedgerMembership(
   }, [port, key]);
   if (key === null) return { kind: "none" };
   return state.key === key ? state.membership : { kind: "reading" };
-}
-
-/** How long a search rests before the product is asked about it. */
-const SEARCH_REST_MS = 400;
-
-/**
- * How many movements outside `period` the product's own text filter finds
- * for `text`: every period's count less the period's own. Null while it is
- * not known, and for "All periods", which has no other period.
- */
-export function useSearchElsewhere(
-  port: LedgerPort | undefined,
-  reader: string | null,
-  period: LedgerPeriod | null,
-  text: string,
-): number | null {
-  const query = text.trim();
-  const key =
-    reader !== null && period !== null && query !== ""
-      ? JSON.stringify([reader, period.year, period.code, query])
-      : null;
-  const [state, setState] = useState<{ key: string; count: number | null }>({
-    key: "",
-    count: null,
-  });
-  useEffect(() => {
-    if (!port || key === null) return;
-    const [, year, code, wanted] = JSON.parse(key) as [
-      string,
-      number,
-      string,
-      string,
-    ];
-    const within = periodOfAsked(year, code);
-    if (!within) return;
-    let active = true;
-    const timer = window.setTimeout(() => {
-      const total = async (filters: string[]) => {
-        try {
-          const answer = readAnswer(
-            await port.submit("ledger.list", {
-              filters,
-              limit: 1,
-            }),
-          );
-          return answer.kind === "answer" ? answer.result.total : null;
-        } catch {
-          // An unanswered count is not known: no hint is shown.
-          return null;
-        }
-      };
-      void (async () => {
-        const clause = `text=${wanted}`;
-        const everywhere = await total([clause]);
-        const here = await total([...periodFilters(within), clause]);
-        if (!active) return;
-        setState({
-          key,
-          count:
-            everywhere === null || here === null
-              ? null
-              : Math.max(0, everywhere - here),
-        });
-      })();
-    }, SEARCH_REST_MS);
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
-  }, [port, key]);
-  return key !== null && state.key === key ? state.count : null;
 }
 
 /** An own account, as a filter names it, in the currency it is kept in. */

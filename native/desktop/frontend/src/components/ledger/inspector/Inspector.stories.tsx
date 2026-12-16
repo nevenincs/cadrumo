@@ -120,6 +120,7 @@ function Inspector({
                 shown={panelMode === "match"}
                 rows={read.rows}
                 generation={read.generation}
+                period={period}
                 stage={stage}
                 onStage={onStage}
                 onChoose={(id) => {

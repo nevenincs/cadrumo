@@ -47,7 +47,6 @@ import {
   servedDraftCurrency,
   useLedgerMembership,
   useOwnAccountsRead,
-  useSearchElsewhere,
 } from "../../../shell/ledgerMovementReads";
 import {
   stagedMovements,
@@ -177,7 +176,6 @@ export function MovementsSection({
   view,
   onViewChange,
   locale,
-  onPeriod,
   onOpenInspector,
   onInspector,
   register,
@@ -205,8 +203,6 @@ export function MovementsSection({
   view: LedgerView;
   onViewChange: (update: (current: LedgerView) => LedgerView) => void;
   locale: string;
-  /** Shows another period, as a search's other-period hint does. */
-  onPeriod: (period: LedgerPeriod | null) => void;
   /** Opens the movement inspector on one of its sections, where the page
    * has one. */
   onOpenInspector?: (section: InspectorSection | null) => void;
@@ -336,7 +332,6 @@ export function MovementsSection({
         });
   }, [draftCurrency, stage.content.drafts, onStage]);
 
-  const elsewhere = useSearchElsewhere(port, reader, period, search);
   // What an import flagged as a likely duplicate: the product keeps it as an
   // import diagnostic, which the list reads by its issue filter. A movement
   // archived since is no longer marked.
@@ -1190,7 +1185,6 @@ export function MovementsSection({
         found={filtered.length}
         searching={terms.length > 0}
         partial={partial}
-        elsewhere={elsewhere}
         period={shownPeriod}
         onShowHidden={() => {
           setFilters(NO_FILTERS);
@@ -1205,7 +1199,6 @@ export function MovementsSection({
         onSelectAll={() => setSelection(new Set(rows.map(idOf)))}
         readMore={readMore}
         readAll={readAll}
-        onElsewhere={() => onPeriod(null)}
       />
       <MovementsGrid
         gridRef={grid}

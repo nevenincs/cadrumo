@@ -3434,6 +3434,7 @@ desktop:
     health:
       check: Comprova
       check_again: Torna a comprovar
+      check_scope: Comprovació del llibre · {period}
       checked_at: 'Darrera comprovació: {time}'
       count:
         active: Actius
@@ -3444,6 +3445,7 @@ desktop:
         split: Dividits
         stashed: Apartats
       dry_run: Fes la previsualització
+      every_period: Tots els períodes
       expense: Despeses de l'activitat, EUR
       income: Ingressos de l'activitat, EUR
       links: Enllaços amb declaracions
@@ -3472,7 +3474,6 @@ desktop:
         trets: {removed}'
       status: Estat · {period}
       unconverted: Estrangers sense canvi
-      whole: Comprova tot el llibre
       whole_counts: Moviments · tot el llibre
     import:
       accepts:
@@ -5001,6 +5002,8 @@ desktop:
       pattern_match: Patró avançat
       preview: Previsualitza
       reaffirm: Revisa el que s'ha classificat per regla
+      reaffirm_needs_period: 'Revisar el que ja s''ha classificat es fa període a
+        període: tria un període per fer-ho servir.'
       refusal:
         category: No és una categoria de despesa.
         empty_pattern: Escriu les paraules que cal cercar.
@@ -5011,9 +5014,9 @@ desktop:
         pattern_too_long: L'expressió és massa llarga.
       run_note: La previsualització no canvia res. Aplicar-les s'afegeix als teus
         canvis, com qualsevol altre.
+      run_scope: Aplica les regles · {period}
       run_staged: 'Regles afegides als teus canvis · Moviments: {count} · encara sense
         desar'
-      run_title: Aplica les regles
       save: Desa la regla
       saved_toast: Regla desada · ordre {place}
       stage_run: Afegeix l'aplicació als teus canvis
@@ -5025,13 +5028,17 @@ desktop:
       words: La descripció conté
       words_hint: Paraules en aquest ordre; tant és majúscules o minúscules.
       would_classify: 'Se''n classificarien: {count}'
+    scope:
+      needs_period: 'Això necessita un període: el llibre es llegeix període a període.
+        Tria un període per continuar.'
+      store_needs_upgrade: Els registres desats d'aquest perfil encara s'han d'actualitzar
+        al format actual. Tanca el perfil, torna'l a obrir i torna-ho a provar. No
+        s'ha canviat res.
     search:
-      elsewhere: 'Més en altres períodes: {count}'
       label: Cerca moviments
       load_all: Carrega'ls tots ({total})
       loaded: '{found} trobats als {loaded} carregats'
       placeholder: Cerca
-      show: Mostra
     section:
       assets: Actius
       documents: Documents

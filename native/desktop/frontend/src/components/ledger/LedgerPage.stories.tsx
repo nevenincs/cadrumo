@@ -74,6 +74,11 @@ export const Refused: Story = {
   play: async (context) => saved(context),
 };
 export const Unavailable: Story = { args: { shape: "unavailable" } };
+/** A profile whose stored records are still to be brought up to date. */
+export const StoreNeedsUpgrade: Story = {
+  name: "Store to be updated",
+  args: { shape: "store_needs_upgrade" },
+};
 export const WritesNotSettled: Story = {
   name: "Writes not settled",
   args: { shape: "unknown" },

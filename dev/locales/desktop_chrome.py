@@ -368,6 +368,7 @@ _STATIC_DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingP
             "invoice_cash_accounting_regime_unmodelled",
         ),
         "desktop.ledger.review.": ("pending", "reviewed", "skipped", "excluded"),
+        "desktop.ledger.scope.": ("needs_period", "store_needs_upgrade"),
         "desktop.ledger.sort.": ("asc", "desc"),
         "desktop.ledger.sort.key.": (
             "date",

@@ -3360,6 +3360,7 @@ desktop:
     health:
       check: Check
       check_again: Check again
+      check_scope: Ledger check · {period}
       checked_at: Last checked {time}
       count:
         active: Active
@@ -3370,6 +3371,7 @@ desktop:
         split: Split
         stashed: Set aside
       dry_run: Run the preview
+      every_period: Every period
       expense: Business out, EUR
       income: Business in, EUR
       links: Declaration links
@@ -3398,7 +3400,6 @@ desktop:
         {changed}, removed: {removed}'
       status: Status · {period}
       unconverted: Foreign without a rate
-      whole: Check the whole ledger
       whole_counts: Movements · whole ledger
     import:
       accepts:
@@ -4906,6 +4907,8 @@ desktop:
       pattern_match: Advanced pattern
       preview: Preview
       reaffirm: Re-check rule-classified
+      reaffirm_needs_period: 'Re-checking classified movements works one period at
+        a time: choose a period to use it.'
       refusal:
         category: Not a spending category.
         empty_pattern: Write the words to match.
@@ -4916,8 +4919,8 @@ desktop:
         pattern_too_long: The expression is too long.
       run_note: A preview changes nothing. Running them is added to your changes,
         like any other change.
+      run_scope: Run the rules · {period}
       run_staged: 'Rules added to your changes · Movements: {count} · not saved yet'
-      run_title: Run the rules
       save: Save rule
       saved_toast: Rule saved · order {place}
       stage_run: Add the run to your changes
@@ -4929,13 +4932,17 @@ desktop:
       words: Description contains
       words_hint: Words in this order; capitals don't matter.
       would_classify: 'Would be classified: {count}'
+    scope:
+      needs_period: 'This needs a period: the ledger is read one period at a time.
+        Choose a period to continue.'
+      store_needs_upgrade: This profile's stored records still need updating to the
+        current layout. Close the profile, open it again and try again. Nothing has
+        been changed.
     search:
-      elsewhere: 'More in other periods: {count}'
       label: Search movements
       load_all: Load all {total}
       loaded: '{found} found in the {loaded} loaded'
       placeholder: Search
-      show: Show
     section:
       assets: Assets
       documents: Documents

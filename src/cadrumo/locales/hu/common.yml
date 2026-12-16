@@ -3417,6 +3417,7 @@ desktop:
     health:
       check: Ellenőrzés
       check_again: Újraellenőrzés
+      check_scope: Napló ellenőrzése · {period}
       checked_at: 'Utolsó ellenőrzés: {time}'
       count:
         active: Aktív
@@ -3427,6 +3428,7 @@ desktop:
         split: Felosztott
         stashed: Félretett
       dry_run: Előnézet készítése
+      every_period: Minden időszak
       expense: Üzleti kiadás, EUR
       income: Üzleti bevétel, EUR
       links: Bevallási kapcsolatok
@@ -3456,7 +3458,6 @@ desktop:
         {changed}, törlődött: {removed}'
       status: Állapot · {period}
       unconverted: Árfolyam nélküli devizás
-      whole: A teljes napló ellenőrzése
       whole_counts: Tételek · teljes napló
     import:
       accepts:
@@ -4976,6 +4977,8 @@ desktop:
       pattern_match: Haladó minta
       preview: Előnézet
       reaffirm: Szabállyal besoroltak újraellenőrzése
+      reaffirm_needs_period: 'A besoroltak újraellenőrzése időszakonként működik:
+        a használatához válassz időszakot.'
       refusal:
         category: Nem kiadási kategória.
         empty_pattern: Írd be a keresendő szavakat.
@@ -4986,9 +4989,9 @@ desktop:
         pattern_too_long: A kifejezés túl hosszú.
       run_note: Az előnézet nem változtat semmit. A futtatás a többi változtatáshoz
         hasonlóan a változtatásaid közé kerül.
+      run_scope: Szabályok futtatása · {period}
       run_staged: 'Szabályok hozzáadva a változtatásaidhoz · Tételek: {count} · még
         nincs mentve'
-      run_title: Szabályok futtatása
       save: Szabály mentése
       saved_toast: 'Szabály mentve · sorrend: {place}'
       stage_run: Futtatás hozzáadása a változtatásaidhoz
@@ -4999,13 +5002,16 @@ desktop:
       words: A leírás tartalmazza
       words_hint: Szavak ebben a sorrendben; a kis- és nagybetű mindegy.
       would_classify: 'Besorolásra kerülne: {count}'
+    scope:
+      needs_period: 'Ehhez időszak kell: a napló időszakonként olvasható be. A folytatáshoz
+        válassz időszakot.'
+      store_needs_upgrade: A profil tárolt adatait még frissíteni kell a jelenlegi
+        formára. Zárd be a profilt, nyisd meg újra, majd próbáld újra. Semmi sem változott.
     search:
-      elsewhere: 'Más időszakokban még: {count}'
       label: Tételek keresése
       load_all: Mind a {total} betöltése
       loaded: '{found} találat a {loaded} betöltöttből'
       placeholder: Keresés
-      show: Mutasd
     section:
       assets: Eszközök
       documents: Dokumentumok

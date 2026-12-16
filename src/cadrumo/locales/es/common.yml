@@ -3435,6 +3435,7 @@ desktop:
     health:
       check: Comprobar
       check_again: Volver a comprobar
+      check_scope: Comprobación del libro · {period}
       checked_at: 'Última comprobación: {time}'
       count:
         active: Activos
@@ -3445,6 +3446,7 @@ desktop:
         split: Divididos
         stashed: Apartados
       dry_run: Hacer la vista previa
+      every_period: Todos los periodos
       expense: Gastos de la actividad, EUR
       income: Ingresos de la actividad, EUR
       links: Enlaces con declaraciones
@@ -3473,7 +3475,6 @@ desktop:
         {changed}, quitados: {removed}'
       status: Estado · {period}
       unconverted: Extranjeros sin cambio
-      whole: Comprobar todo el libro
       whole_counts: Movimientos · todo el libro
     import:
       accepts:
@@ -5003,6 +5004,8 @@ desktop:
       pattern_match: Patrón avanzado
       preview: Vista previa
       reaffirm: Revisar lo clasificado por regla
+      reaffirm_needs_period: 'Revisar lo ya clasificado se hace periodo a periodo:
+        elige un periodo para usarlo.'
       refusal:
         category: No es una categoría de gasto.
         empty_pattern: Escribe las palabras que buscar.
@@ -5013,9 +5016,9 @@ desktop:
         pattern_too_long: La expresión es demasiado larga.
       run_note: La vista previa no cambia nada. Aplicarlas se añade a tus cambios,
         como cualquier otro.
+      run_scope: Aplicar las reglas · {period}
       run_staged: 'Reglas añadidas a tus cambios · Movimientos: {count} · aún sin
         guardar'
-      run_title: Aplicar las reglas
       save: Guardar regla
       saved_toast: Regla guardada · orden {place}
       stage_run: Añadir la aplicación a tus cambios
@@ -5026,13 +5029,17 @@ desktop:
       words: La descripción contiene
       words_hint: Palabras en este orden; da igual mayúsculas o minúsculas.
       would_classify: 'Se clasificarían: {count}'
+    scope:
+      needs_period: 'Esto necesita un periodo: el libro se lee periodo a periodo.
+        Elige un periodo para seguir.'
+      store_needs_upgrade: Los registros guardados de este perfil aún tienen que actualizarse
+        al formato actual. Cierra el perfil, vuelve a abrirlo e inténtalo de nuevo.
+        No se ha cambiado nada.
     search:
-      elsewhere: 'Más en otros periodos: {count}'
       label: Buscar movimientos
       load_all: Carga los {total}
       loaded: '{found} encontrados en los {loaded} cargados'
       placeholder: Buscar
-      show: Ver
     section:
       assets: Activos
       documents: Documentos

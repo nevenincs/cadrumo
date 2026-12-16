@@ -4,6 +4,7 @@
 import type {
   BusinessClassification,
   OutputLanguage,
+  PublicPeriod,
 } from "./ledgerClassificationContract";
 import type {
   InvoiceKind,
@@ -12,7 +13,6 @@ import type {
   LedgerTransactionProjection,
   PageCursor,
   PageLimit,
-  PublicPeriod,
 } from "./ledgerInvoiceContract";
 
 /**
@@ -66,7 +66,9 @@ export type LedgerKnownValueKind =
  * cut short.
  *
  * `ledger_years` are the calendar years of the ledger's filing dates that hold
- * a movement or a catalogue invoice, oldest first. They are not capped.
+ * a movement or a catalogue invoice, oldest first. They are not capped. Every
+ * other kind read from movements is read from the newest ledger window, and
+ * its `uses` count uses within that window.
  */
 export type LedgerKnownValuesProjection = {
   profile_id: string;

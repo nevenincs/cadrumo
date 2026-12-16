@@ -8,6 +8,7 @@
 // with the digest of the review the page read. What it answers is design and
 // test evidence only. Its call lines name a definition, never a value.
 
+import { NEEDS_PERIOD, STORE_NEEDS_UPGRADE } from "../shell/ledgerScope";
 import type { BackgroundTasksFixture } from "./backgroundTasksFixture";
 import { answerInvoiceDuplicate } from "./ledgerDuplicateFixture";
 import { answerRuleTrial } from "./ledgerRuleTrialFixture";
@@ -156,6 +157,9 @@ export const LEDGER_SHAPES = [
   // The `documents` ledger for a profile that states no fiscal-address
   // postcode, which no confirmation can go without.
   "missing_postcode",
+  // A profile whose stored records are still to be brought up to date:
+  // every ledger read is refused until the profile is opened again.
+  "store_needs_upgrade",
 ] as const;
 export type LedgerShape = (typeof LEDGER_SHAPES)[number];
 
@@ -526,6 +530,9 @@ export function ledgerFixture(options: Options): LedgerPort {
     const target = fileOf(request.output_path, "export");
     const format = (request.export_format as string | undefined) ?? "csv";
     if (target.name.split(".").pop() !== format) return invalid();
+    // An export names its period, or asks for every period, as the product's.
+    if ((request.period ?? null) === null && request.every_period !== true)
+      throw new SetupStopped(NEEDS_PERIOD);
     written.add(request.output_path as FileToken);
     const rows = ledger.movements.filter(
       (movement) =>
@@ -683,6 +690,12 @@ export function ledgerFixture(options: Options): LedgerPort {
   > = {
     ...invoiceWork.reads,
     ...evidenceWork.reads,
+    // A check names its period, or asks for every period, as the product's.
+    "ledger.check": (request) => {
+      if ((request.period ?? null) === null && request.every_period !== true)
+        throw new SetupStopped(NEEDS_PERIOD);
+      return evidenceWork.reads["ledger.check"]!(request);
+    },
     ...movementWork.reads,
     ...setupWork.reads,
     ...batchWork.reads,
@@ -1029,6 +1042,17 @@ export function ledgerFixture(options: Options): LedgerPort {
           ? ownAccount
           : (writes[definition] ?? reads[definition]);
       if (!handle) return reject("unavailable");
+      if (!mutation && shape === "store_needs_upgrade") {
+        const refused: LedgerOutcome = {
+          kind: "refused",
+          operation_id: operation,
+          revision: 3,
+          reason: STORE_NEEDS_UPGRADE,
+          detail: null,
+        };
+        outcomes.set(operation, refused);
+        return refused;
+      }
       const asked = mutation ? queued.shift() : undefined;
       if (asked === "refused") {
         // Refused whole, as a revision-guarded save that found the ledger

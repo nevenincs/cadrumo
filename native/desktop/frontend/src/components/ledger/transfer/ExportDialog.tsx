@@ -34,7 +34,7 @@ import type {
   LedgerExportProjection,
 } from "../../../shell/ledgerTransferContract";
 import type { OutputLanguage } from "../../../shell/ledgerClassificationContract";
-import { publicPeriod, type LedgerPeriod } from "../../../shell/ledgerGrammar";
+import type { LedgerPeriod } from "../../../shell/ledgerGrammar";
 import { periodBounds, usePeriods } from "../../../shell/ledgerPeriods";
 import {
   checkReadiness,
@@ -47,6 +47,7 @@ import { readLedgerAllPages } from "../useLedgerPages";
 import { useStrings } from "../../../shell/strings";
 import { formatCount } from "../../../shared/numbers";
 import { periodText } from "../ledgerWords";
+import { periodScope } from "../../../shell/ledgerScope";
 import { NO_FILTERS, readinessSets } from "../movements/movementsModel";
 import { ReadinessStrip } from "../movements/ReadinessStrip";
 import { PeriodSelector } from "../PeriodSelector";
@@ -367,7 +368,9 @@ export function ExportDialog({
         // The file is written in the window's language, as the grid reads.
         output_language: locale as OutputLanguage,
         include_inactive: inactive,
-        period: period ? publicPeriod(period) : null,
+        // "All periods" is chosen in the selector: the export then reads
+        // every filing year, one at a time.
+        ...periodScope(period),
       });
       if (outcome.kind === "settled")
         setSent({ kind: "done", result: outcome.result });

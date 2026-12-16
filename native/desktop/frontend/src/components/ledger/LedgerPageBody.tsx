@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/ui/empty";
 import { Icon } from "@/components/ui/icon";
 import { formatDay } from "../../shared/dateFormats";
 import { formatCount } from "../../shared/numbers";
+import { scopeState, scopeText } from "../../shell/ledgerScope";
 import { shownRows, windowProgress } from "../../shell/ledgerWindow";
 import { useStrings } from "../../shell/strings";
 import { SidePaneNotices } from "../panes/SidePaneNotices";
@@ -46,6 +47,7 @@ export function LedgerPageBody({
   const {
     period,
     setPeriod,
+    setPeriodOpen,
     section,
     setSection,
     rulesArea,
@@ -180,7 +182,37 @@ export function LedgerPageBody({
         heading={sectionName(t, section)}
       />
     );
-  else if (periodWindow.phase === "failed" && periodWindow.failure)
+  else if (
+    periodWindow.phase === "failed" &&
+    periodWindow.failure?.kind === "refused" &&
+    scopeState(periodWindow.failure.reason) !== null
+  ) {
+    // A selection the ledger can answer only within a period, or a store
+    // still to be brought up to date: a state with a way forward.
+    const reason = periodWindow.failure.reason;
+    const needsPeriod = scopeState(reason) === "needs_period";
+    body = (
+      <EmptyState
+        className="ledger-scope"
+        icon={needsPeriod ? "calendar" : "sync"}
+        description={
+          <span key={periodWindow.generation} role="status">
+            {scopeText(t, reason)}
+          </span>
+        }
+      >
+        {needsPeriod ? (
+          <Button variant="outline" onClick={() => setPeriodOpen(true)}>
+            {t("desktop.ledger.period.choose")}
+          </Button>
+        ) : (
+          <Button variant="outline" onClick={reread}>
+            {t("desktop.ledger.retry")}
+          </Button>
+        )}
+      </EmptyState>
+    );
+  } else if (periodWindow.phase === "failed" && periodWindow.failure)
     body = (
       <EmptyState
         className="ledger-failed"
@@ -287,7 +319,6 @@ export function LedgerPageBody({
             view={view}
             onViewChange={onViewChange}
             locale={locale}
-            onPeriod={setPeriod}
             register={registerMovements}
             onMakeRule={openRuleFromSelection}
             onOpenRatios={openRatios}

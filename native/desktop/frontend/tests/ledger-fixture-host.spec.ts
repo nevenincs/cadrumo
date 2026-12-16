@@ -201,10 +201,16 @@ test("an export is shown in the file manager only once its file was written", as
   const saveTo = async () =>
     (await port.saveFile("csv", "CSV", "movimientos-2026.csv")).files[0]!.token;
   const exportTo = (output_path: FileToken) =>
-    port.submit("ledger.export", { output_path, export_format: "csv" }).then(
-      () => null,
-      (error: { code: string }) => error.code,
-    );
+    port
+      .submit("ledger.export", {
+        output_path,
+        export_format: "csv",
+        every_period: true,
+      })
+      .then(
+        () => null,
+        (error: { code: string }) => error.code,
+      );
   // Saved to, but nothing written there yet.
   const first = await saveTo();
   expect(await reveal(first)).toBe("file_unavailable");

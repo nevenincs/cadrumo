@@ -9,6 +9,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { LedgerCheckProjection } from "../../../shell/ledgerInvoiceContract";
 import type { CatalogueInvoiceSnapshot } from "../../../shell/ledgerInvoiceContract";
 import type { LedgerPort } from "../../../shell/ledger";
+import type { LedgerPeriod } from "../../../shell/ledgerGrammar";
+import { periodScope } from "../../../shell/ledgerScope";
 import type { LedgerStatusProjection } from "../../../shell/ledgerReadContract";
 import {
   readAnswer,
@@ -51,14 +53,19 @@ async function read<T>(
 
 /**
  * The facts matching needs from `reader`'s ledger, read while `shown`, and
- * again whenever `generation` names a new read of the movements.
+ * again whenever `generation` names a new read of the movements. The link
+ * check covers `period`, or every period where the page shows every period;
+ * the links the invoices state are checked whatever it covers.
  */
 export function useMatchingFacts(
   port: LedgerPort,
   reader: string | null,
   shown: boolean,
   generation: number | null,
+  period: LedgerPeriod | null,
 ): { facts: MatchingFacts; reread(): void } {
+  const year = period?.year ?? null;
+  const code = period?.code ?? null;
   const [facts, setFacts] = useState<MatchingFacts>(START);
   const [wanted, setWanted] = useState(0);
   const asked = useRef(0);
@@ -96,14 +103,18 @@ export function useMatchingFacts(
       )
       .then(settle("invoices"));
     void read(
-      () => port.submit("ledger.check", {}),
+      () =>
+        port.submit(
+          "ledger.check",
+          periodScope(year === null || code === null ? null : { year, code }),
+        ),
       (result: LedgerCheckProjection) => result.link_inconsistencies,
     ).then(settle("inconsistencies"));
     void read(
       () => port.submit("ledger.status", {}),
       (result: LedgerStatusProjection) => result.stale_filings,
     ).then(settle("affected"));
-  }, [port, reader, shown, generation, wanted]);
+  }, [port, reader, shown, generation, wanted, year, code]);
 
   const reread = useCallback(() => setWanted((count) => count + 1), []);
   return { facts: reader === lastReader.current ? facts : START, reread };

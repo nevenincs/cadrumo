@@ -178,7 +178,7 @@ test("a reason chip leads to the fix: its movements, its column and the first on
   );
 });
 
-test("the search matches words and figures, and says what other periods hold", async ({
+test("the search matches words and figures, and keeps to the period shown", async ({
   page: target,
 }) => {
   await openLedger(target);
@@ -193,19 +193,8 @@ test("the search matches words and figures, and says what other periods hold", a
     .locator("[data-column=description]")
     .allTextContents())
     expect(description.toLowerCase()).toContain("farmacia");
-  const elsewhere = page(target).locator(".ledger-elsewhere");
-  await expect(elsewhere).toBeVisible();
-  const more = Number(/\d+/.exec((await elsewhere.textContent()) ?? "")![0]);
-  expect(more).toBeGreaterThan(0);
-  await elsewhere
-    .getByRole("button", { name: label("desktop.ledger.search.show") })
-    .click();
-  await expect(head(target).locator(".ledger-period")).toHaveText(
-    label("desktop.ledger.period.all"),
-  );
-  await expect
-    .poll(async () => (await shownOf(target)).shown)
-    .toBe(here + more);
+  // The search reads no other period: the ledger is read a period at a time.
+  await expect(page(target).locator(".ledger-elsewhere")).toHaveCount(0);
   // Escape clears the search, and the search is not kept in storage.
   await search.press("Escape");
   await expect(search).toHaveValue("");

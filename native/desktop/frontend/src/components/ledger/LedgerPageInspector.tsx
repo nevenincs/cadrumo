@@ -35,6 +35,7 @@ export function LedgerPageInspector({
     openRuleFromSelection,
     inspectorShown,
     reread,
+    period,
   } = model;
   // Properties copied from one movement, kept for the page's life so they
   // can be pasted after the inspector has closed and another selection made.
@@ -65,6 +66,7 @@ export function LedgerPageInspector({
               generation={
                 periodWindow.phase === "ready" ? periodWindow.generation : null
               }
+              period={period}
               stage={stage}
               onStage={editing.onStage}
               onChoose={(id) => {
