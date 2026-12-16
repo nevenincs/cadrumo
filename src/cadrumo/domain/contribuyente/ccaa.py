@@ -65,10 +65,16 @@ class CCAA(str):
         *,
         effective_date: date | None = None,
     ) -> Self:
-        """Validate this CCAA token against ``authority``."""
+        """Validate this CCAA token against ``authority`` and return its canonical form.
+
+        The structural validator admits any text, so a display label or ISO
+        alias reaches here before its owning model can canonicalize it. Leaf
+        validation runs first, so it resolves the text the way the catalogue
+        reads operator input instead of refusing the label.
+        """
         selected = require_explicit_authority(authority, subject="CCAA catalogue")
-        require_ccaa(self, effective_date=effective_date, authority=selected)
-        return self
+        resolved = require_ccaa(str(self), effective_date=effective_date, authority=selected)
+        return self if resolved == self else self.from_registry(str(resolved))
 
     @classmethod
     def __get_pydantic_core_schema__(
