@@ -34,7 +34,7 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus, iva_rate_percentage
+from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus, iva_rate_percentage
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
@@ -137,6 +137,7 @@ def _invoice(
     )
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "kind": kind,
             "invoice_number": number,
             "issued_at": date(_YEAR, 3, 15),

@@ -19,7 +19,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runti
 from cadrumo.core.iva_deduction_fact import IvaDeductionFactKind
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.categories.spending_category import SpendingCategory
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.schema import IvaCategory
@@ -115,6 +115,7 @@ def seed_received_invoice(
     )
     invoice = Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "kind": InvoiceKind.RECEIVED,
             "bucket_id": BUCKET,
             "invoice_number": invoice_number,

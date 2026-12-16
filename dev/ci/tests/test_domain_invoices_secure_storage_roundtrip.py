@@ -158,6 +158,7 @@ def _oss_union_scheme_invoice(authority: GovernedFactSource) -> Invoice:
     with bundled_indexed_authority().operation() as operation:
         return Invoice.model_validate(
             {
+                "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
                 "kind": InvoiceKind.ISSUED,
                 "invoice_number": "F-2025-200",
                 "issued_at": issued_at,
@@ -397,6 +398,7 @@ def _foreign_currency_invoice(authority: GovernedFactSource) -> Invoice:
     with bundled_indexed_authority().operation() as operation:
         return Invoice.model_validate(
             {
+                "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
                 "kind": InvoiceKind.RECEIVED,
                 "invoice_number": "GB-2025-300",
                 "issued_at": issued_at,
@@ -489,6 +491,7 @@ def _record_lifecycle_stamped_invoice(authority: GovernedFactSource) -> Invoice:
     with bundled_indexed_authority().operation() as operation:
         return Invoice.model_validate(
             {
+                "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
                 "kind": InvoiceKind.ISSUED,
                 "invoice_number": "ES-2025-900",
                 "issued_at": issued_at,

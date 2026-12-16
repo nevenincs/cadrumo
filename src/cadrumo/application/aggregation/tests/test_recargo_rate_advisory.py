@@ -39,7 +39,7 @@ from pydantic import ValidationError
 
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 
-from ....domain.invoices.enums import IvaRate
+from ....domain.invoices.enums import InvoiceClass, IvaRate
 from ....domain.invoices.models import Invoice
 from ....domain.iva.recargo_equivalencia import recargo_rate_record_for_applied_rate
 from ....domain.iva.schema import InvoiceKind, IvaCategory
@@ -73,6 +73,7 @@ def _recargo_invoice(*, recargo: str, day: date = _ORDINARY_DAY, slot: IvaRate =
     total = _BASE + cuota + Decimal(recargo)
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": "31313131-3131-4131-8131-313131313131",
             "kind": InvoiceKind.RECEIVED.value,
             "invoice_number": "F-2025-0451",

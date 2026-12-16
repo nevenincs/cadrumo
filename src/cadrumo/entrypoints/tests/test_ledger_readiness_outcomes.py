@@ -59,7 +59,7 @@ from ...domain.buckets.event import BucketEventType
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...domain.invoices.catalogue import InvoiceCatalogue
-from ...domain.invoices.enums import IvaRate, PaymentStatus
+from ...domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ...domain.invoices.models import Invoice, InvoiceLine
 from ...domain.iva.schema import InvoiceKind
 from ...domain.transactions.enums import TransactionDirection
@@ -169,6 +169,7 @@ def bucket(tmp_path: Path, authority_operation: PinnedAuthorityOperation) -> Ite
 def _invoice(issued: date, number: str) -> Invoice:
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "kind": InvoiceKind.RECEIVED,
             "bucket_id": _BUCKET,
             "invoice_number": number,

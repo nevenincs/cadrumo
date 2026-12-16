@@ -29,7 +29,7 @@ from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.iva.schema import InvoiceKind
 from cadrumo.tests.cli_envelope import require_error_document, unwrap_cli_result
@@ -66,6 +66,7 @@ def _invoice(profile_id: UUID, invoice_number: str, authority: PinnedAuthorityOp
     with validating_governed_facts(authority):
         return Invoice.model_validate(
             {
+                "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
                 "kind": InvoiceKind.RECEIVED,
                 "bucket_id": str(profile_id),
                 "invoice_number": invoice_number,

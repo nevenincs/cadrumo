@@ -84,7 +84,7 @@ from ....domain.calculations.registry.tests.registry_observations import (
     registry_grounded_modelo_observation,
     revision_id_for_coordinates,
 )
-from ....domain.invoices.enums import IvaRate, PaymentStatus, iva_rate_percentage
+from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus, iva_rate_percentage
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from ....domain.iva.schema import InvoiceKind, IvaCategory
@@ -567,6 +567,7 @@ def _seed_sofia_q1_invoiced_receipt(authority: GovernedFactSource) -> None:
         assert line.iva_amount == _SOFIA_Q1_IVA
         invoice = Invoice.model_validate(
             {
+                "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
                 "kind": InvoiceKind.ISSUED,
                 "invoice_number": "F-2026-S01",
                 "issued_at": date(2026, 2, 10),

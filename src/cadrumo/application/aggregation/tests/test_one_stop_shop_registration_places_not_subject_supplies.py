@@ -31,7 +31,7 @@ from ....domain.calculations.registry.governed_fact_scope import governed_facts_
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.classification import TransactionKind
 from ....domain.iva.oss import OssIossRegime
@@ -73,6 +73,7 @@ def _union_scheme_sale(year: int) -> Invoice:
     )
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": BUCKET_ID,
             "kind": InvoiceKind.ISSUED,
             "invoice_number": "OSS-1",

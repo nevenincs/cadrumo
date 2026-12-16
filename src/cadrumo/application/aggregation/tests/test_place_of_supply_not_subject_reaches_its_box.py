@@ -31,7 +31,7 @@ from ....core.period import Period
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.classification import TransactionKind
 from ....domain.iva.oss import OssIossRegime
@@ -74,6 +74,7 @@ def _issued(
         iva_amount=Decimal("0"),
     )
     payload: dict[str, object] = {
+        "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
         "bucket_id": BUCKET_ID,
         "kind": InvoiceKind.ISSUED,
         "invoice_number": number,

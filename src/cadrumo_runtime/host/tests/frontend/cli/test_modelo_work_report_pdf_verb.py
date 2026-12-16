@@ -65,7 +65,7 @@ from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.iva.schema import InvoiceKind, IvaCategory
 from cadrumo.domain.modelos.calculation_revision_m303_handoff import FilingInstanceEvidence
@@ -277,6 +277,7 @@ def _capture_professional_withholding(*, bucket_id: str, operation: PinnedAuthor
         )
         invoice = Invoice.model_validate(
             {
+                "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
                 "kind": InvoiceKind.RECEIVED,
                 "bucket_id": bucket_id,
                 "invoice_number": "REPORT-PROF-2026-001",

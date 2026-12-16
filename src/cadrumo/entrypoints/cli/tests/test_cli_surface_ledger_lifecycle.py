@@ -115,7 +115,7 @@ def _drive_ledger_lifecycle_round_trip(
 def _seed_purchase_invoice_evidence(bucket_id: str, *, operation: PinnedAuthorityOperation) -> str:
     """Persist one RECEIVED purchase invoice and return its id."""
     from ....adapters.persistence.profile.invoices import InvoiceCatalogueRepository
-    from ....domain.invoices.enums import IvaRate, PaymentStatus
+    from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
     from ....domain.invoices.models import Invoice, InvoiceLine
     from ....domain.iva.schema import InvoiceKind
 
@@ -129,6 +129,7 @@ def _seed_purchase_invoice_evidence(bucket_id: str, *, operation: PinnedAuthorit
     )
     purchase_evidence = Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "kind": InvoiceKind.RECEIVED,
             "bucket_id": bucket_id,
             "invoice_number": "P-2026-CLI-001",

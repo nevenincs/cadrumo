@@ -48,7 +48,7 @@ from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFac
 from cadrumo.domain.calculations.registry.iva_category_catalogue import require_iva_category
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
-from cadrumo.domain.invoices.enums import PaymentStatus, iva_rate_percentage, resolve_iva_rate_token
+from cadrumo.domain.invoices.enums import InvoiceClass, PaymentStatus, iva_rate_percentage, resolve_iva_rate_token
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.iva.schema import InvoiceKind
 
@@ -87,6 +87,7 @@ def _retention_invoice(authority: GovernedFactSource) -> Invoice:
         )
         return Invoice.model_validate(
             {
+                "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
                 "kind": InvoiceKind.RECEIVED,
                 "invoice_number": "F-PROV-901",
                 "issued_at": issued_at,

@@ -16,7 +16,7 @@ from cadrumo.core.invoice_link import LinkInconsistencyDirection
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.invoices.service import (
     suggest_reconciliations,
@@ -71,6 +71,7 @@ def _invoice(
         )
         return Invoice.model_validate(
             {
+                "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
                 "kind": kind,
                 "invoice_number": invoice_number,
                 "issued_at": date(FILING_YEAR, 4, 1),

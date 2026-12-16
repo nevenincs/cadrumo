@@ -29,7 +29,7 @@ from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.binding_targets import casillas_by_binding
 from .....domain.calculations.registry.schema import ModeloRevision
 from .....domain.invoices.catalogue import InvoiceCatalogue
-from .....domain.invoices.enums import IvaRate
+from .....domain.invoices.enums import InvoiceClass, IvaRate
 from .....domain.invoices.models import Invoice
 from .....domain.iva.deduction_facts import IvaDeductionClassificationProvenance
 from .....domain.iva.schema import InvoiceKind, IvaCategory
@@ -322,6 +322,7 @@ def _zero_rated_eu_service() -> Invoice:
     """
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": _BUCKET_ID,
             "kind": InvoiceKind.ISSUED.value,
             "iva_category": IvaCategory("domestic_zero"),
