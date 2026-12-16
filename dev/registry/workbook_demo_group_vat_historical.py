@@ -30,7 +30,12 @@ def build_historical_group_vat_plan(
     edition = template_edition("322", year, authority=authority, preferred_period="12")
     revision_id = edition.revision_id
     source = load_workbook_template_source(
-        "322", revision_id=revision_id, source_ref=edition.source_ref, preview_year=year, preview_period="12"
+        "322",
+        revision_id=revision_id,
+        source_ref=edition.source_ref,
+        preview_year=year,
+        preview_period="12",
+        authority=authority,
     )
     casillas = {casilla.id: casilla for casilla in source.revision.casillas}
     inputs = OperatorInputs(

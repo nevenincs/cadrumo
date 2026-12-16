@@ -55,6 +55,7 @@ def build_historical_refund_plan(
         source_ref=edition.source_ref,
         preview_year=year,
         preview_period=edition.period,
+        authority=authority,
     )
     inputs = refund_inputs(year, historical=True)
     if not any(str(item.id) == "decl.nombre" for item in source.revision.casillas):

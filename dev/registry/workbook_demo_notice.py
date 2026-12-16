@@ -19,20 +19,28 @@ DEMO_NOTICE = (
 )
 
 
-def _notice_base(case: DemoCase, *, authority: ValidatedRegistryAuthority) -> str:
-    notice = DEMO_NOTICE + (
+def _authority_free_notice(case: DemoCase) -> str:
+    """The disclosure every scenario starts from; it reads no registry authority."""
+    return DEMO_NOTICE + (
         " Los resultados por actividad del modelo 131 son datos introducidos; todavía no se calculan "
         "automáticamente a partir del rendimiento y el porcentaje."
         if case.modelo == "131"
         else ""
     )
-    if case.modelo == "303":
-        notice += (
-            " Las bases y cuotas son entradas ficticias del ejemplo; los totales y el resultado usan las fórmulas "
-            "del modelo. Los datos de identificación y, cuando corresponde, actividad anual proceden "
-            "de hechos guardados del ejemplo "
-            "y no se recalculan al editar las cifras. Este documento no está listo para presentar."
-        )
+
+
+def m303_demonstration_notice(case: DemoCase) -> str:
+    """Describe the fictional Modelo 303 scenario."""
+    return _authority_free_notice(case) + (
+        " Las bases y cuotas son entradas ficticias del ejemplo; los totales y el resultado usan las fórmulas "
+        "del modelo. Los datos de identificación y, cuando corresponde, actividad anual proceden "
+        "de hechos guardados del ejemplo "
+        "y no se recalculan al editar las cifras. Este documento no está listo para presentar."
+    )
+
+
+def _notice_base(case: DemoCase, *, authority: ValidatedRegistryAuthority) -> str:
+    notice = _authority_free_notice(case)
     if case.modelo == "390" and demonstrates_sector_deductions(case, authority=authority):
         notice += (
             " Ejemplo ficticio de actividades con regímenes de deducción diferenciados: "

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from decimal import Decimal
 
 from cadrumo.application.storage.calc_sheets.records import (
@@ -15,6 +16,7 @@ from .workbook_demo_cases import DemoCase, demonstrates_sector_deductions, newes
 from .workbook_demo_formula_graph import scenario_leaves
 
 InputValues = dict[str, Decimal | str | bool | None]
+FormulaSeed = Callable[[RegistrySnapshot, DemoCase, InputValues, dict[str, Decimal], set[str]], None]
 
 
 def _seed_130(
@@ -50,8 +52,6 @@ def _seed_303(
     values: InputValues,
     bindings: dict[str, Decimal],
     binding_ids: set[str],
-    *,
-    authority: ValidatedRegistryAuthority,
 ) -> None:
     if case.period == "4T" and any(formula.target_casilla_id == "88" for formula in snapshot.revision.formulas):
         annual_leaves, annual_bindings = scenario_leaves(snapshot, "88")
@@ -362,7 +362,6 @@ def _seed_111(
 
 _SEEDERS = {
     "130": _seed_130,
-    "303": _seed_303,
     "390": _seed_390,
     "222": _seed_222,
     "202": _seed_222,
@@ -390,20 +389,47 @@ def _validate_formula_inputs(
         raise ValueError("demonstration inputs cannot override calculated casillas")
 
 
-def formula_inputs(
-    snapshot: RegistrySnapshot, case: DemoCase, *, authority: ValidatedRegistryAuthority
+def seeded_formula_inputs(
+    snapshot: RegistrySnapshot, case: DemoCase, seed: FormulaSeed | None
 ) -> tuple[OperatorInputs, dict[str, Decimal]]:
-    """Seed one registered result branch, retaining unknown unrelated inputs."""
+    """Zero one registered result branch, let ``seed`` set its figures, then validate and assemble.
+
+    Everything here reads the snapshot only, so every demonstration path shares it.
+    """
     if case.result_casilla is None:
         return OperatorInputs(), {}
     leaves, binding_ids = scenario_leaves(snapshot, case.result_casilla)
     values: InputValues = dict.fromkeys(leaves, Decimal("0"))
     text_ids = {str(b.id) for b in snapshot.revision.bindings if b.value.channel == "text"}
     bindings = dict.fromkeys(binding_ids - text_ids, Decimal("0"))
-    seed = _SEEDERS.get(case.modelo)
     if seed is not None:
-        seed(snapshot, case, values, bindings, binding_ids, authority=authority)
+        seed(snapshot, case, values, bindings, binding_ids)
     _validate_formula_inputs(snapshot, values, bindings, binding_ids - text_ids)
     return OperatorInputs(
         values=tuple(OperatorInput(casilla_id=k, value=v) for k, v in sorted(values.items()))
     ), bindings
+
+
+def formula_inputs(
+    snapshot: RegistrySnapshot, case: DemoCase, *, authority: ValidatedRegistryAuthority
+) -> tuple[OperatorInputs, dict[str, Decimal]]:
+    """Seed one registered result branch, retaining unknown unrelated inputs."""
+    seeder = _SEEDERS.get(case.modelo)
+    if seeder is None:
+        return seeded_formula_inputs(snapshot, case, None)
+
+    def seed(
+        seeded: RegistrySnapshot,
+        seeded_case: DemoCase,
+        values: InputValues,
+        bindings: dict[str, Decimal],
+        binding_ids: set[str],
+    ) -> None:
+        seeder(seeded, seeded_case, values, bindings, binding_ids, authority=authority)
+
+    return seeded_formula_inputs(snapshot, case, seed)
+
+
+def m303_formula_inputs(snapshot: RegistrySnapshot, case: DemoCase) -> tuple[OperatorInputs, dict[str, Decimal]]:
+    """Seed the Modelo 303 branch from its snapshot alone."""
+    return seeded_formula_inputs(snapshot, case, _seed_303)

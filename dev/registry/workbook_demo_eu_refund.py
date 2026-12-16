@@ -34,6 +34,7 @@ def build_eu_refund_plan(
         source_ref="boe-modelo-360-2010-original-form-pdf",
         preview_year=year,
         preview_period="0A",
+        authority=authority,
     )
     values: dict[str, Decimal | str] = {
         "decl.ejercicio": Decimal(year),

@@ -54,7 +54,12 @@ def test_historical_232_assembly_preserves_real_registry_inputs_without_a_snapsh
     with pytest.raises(FilingYearOutsideSupportEnvelopeError):
         authority.snapshot("232", filing_year=year, period="0A", revision_id=revision_id)
     source = load_workbook_template_source(
-        "232", revision_id=revision_id, source_ref="aeat-dr-232-2016", preview_year=year, preview_period="0A"
+        "232",
+        revision_id=revision_id,
+        source_ref="aeat-dr-232-2016",
+        preview_year=year,
+        preview_period="0A",
+        authority=authority,
     )
     revision = source.revision
     anchor = historical.valid_to

@@ -31,7 +31,12 @@ def build_historical_nonperiodic_plan(
     edition = template_edition("309", year, authority=authority)
     revision_id, period = edition.revision_id, edition.period
     source = load_workbook_template_source(
-        "309", revision_id=revision_id, source_ref=edition.source_ref, preview_year=year, preview_period=period
+        "309",
+        revision_id=revision_id,
+        source_ref=edition.source_ref,
+        preview_year=year,
+        preview_period=period,
+        authority=authority,
     )
     case = DemoCase(
         "309",

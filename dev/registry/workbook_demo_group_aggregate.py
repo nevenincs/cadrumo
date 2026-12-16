@@ -48,6 +48,7 @@ def build_group_aggregate_plan(
         source_ref=revision.form_layouts[0].design_sources[0].source_ref,
         preview_year=year,
         preview_period=period,
+        authority=authority,
     )
     values: dict[str, Decimal | str] = {
         "decl.ejercicio": Decimal(year),

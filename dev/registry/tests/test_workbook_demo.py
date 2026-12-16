@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import calendar
+import sys
+from contextlib import AbstractContextManager
 from datetime import date
 from decimal import Decimal
 from io import BytesIO
 
 import pytest
 from openpyxl import load_workbook
-from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.outbound.workbook.calc_sheets_xlsx import materialize_export_plan
 from cadrumo.application.modelo.work_form_context_values import form_context_value
@@ -22,7 +23,11 @@ from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.config import override_settings
 from cadrumo.core.i18n.render import lookup_translation, tr
 from cadrumo.core.period import Period
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, ValidatedRegistryAuthority
+from cadrumo.domain.calculations.registry.authority import (
+    IndexedRegistryAuthority,
+    PinnedAuthorityOperation,
+    ValidatedRegistryAuthority,
+)
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.formula_expression import evaluate_expression
 from cadrumo.domain.calculations.registry.formula_runtime_ops import UnresolvedFormulaDependencyError
@@ -42,10 +47,12 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import (
 )
 
 from .. import workbook_demo, workbook_demo_formula_inputs
+from ..compiler import authority as compiler_authority
 from ..compiler.authority import compiled_bundled_authority
-from ..workbook_demo import build_demonstration_plan
+from ..workbook_demo import build_demonstration_plan, build_m303_demonstration_plan
 from ..workbook_demo_cases import DemoCase, demo_cases
 from ..workbook_demo_formula_graph import scenario_leaves
+from ..workbook_demo_formula_inputs import m303_formula_inputs
 from ..workbook_demo_inputs import demonstration_inputs, demonstration_text_bindings
 from ..workbook_demo_m303 import m303_demonstration_facts
 from ..workbook_demo_records import (
@@ -254,20 +261,22 @@ def test_390_prorrata_keeps_each_description_with_its_five_live_fields(
         previous_row = targets[1].row
 
 
-def test_303_early_2024_demo_omits_year_end_facts_and_pages(governed_fact_scope: ValidatedRegistryAuthority) -> None:
+def test_303_early_2024_demo_omits_year_end_facts_and_pages(operation: PinnedAuthorityOperation) -> None:
     early, _late = split_exercise_revisions("303", early_period="2T", late_period="3T")
     case = next(
-        case for case in demo_cases(authority=governed_fact_scope) if case.modelo == "303" and case.revision == early.id
+        case
+        for case in demo_cases(authority=compiled_bundled_authority())
+        if case.modelo == "303" and case.revision == early.id
     )
-    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
+    snapshot, plan = build_m303_demonstration_plan(case)
     assert snapshot.period == "2T"
-    saved, _ = m303_demonstration_facts(snapshot)
+    saved, _ = m303_demonstration_facts(snapshot, operation=operation)
     assert saved.filing_instance_evidence is not None
     assert saved.filing_instance_evidence.m303 is not None
     assert saved.filing_instance_evidence.m303.exonerado_390 is None
     assert saved.filing_instance_evidence.m303.annual_volume_nonzero is None
     assert saved.created_at.date() == date(early.valid_from.year, 6, 30)
-    inputs, bindings = demonstration_inputs(snapshot, case, authority=governed_fact_scope)
+    inputs, bindings = m303_formula_inputs(snapshot, case)
     values = numeric_inputs(inputs)
     assert "80" not in values
     assert expected_result(snapshot, values, bindings, "71") == Decimal("1680")
@@ -278,17 +287,16 @@ def test_303_early_2024_demo_omits_year_end_facts_and_pages(governed_fact_scope:
     assert "8612" not in form_values
 
 
+@pytest.mark.usefixtures("operation")
 @pytest.mark.parametrize("year", filing_year_envelope().years)
-def test_303_demo_renders_saved_facts_and_live_registry_totals(
-    year: int, governed_fact_scope: ValidatedRegistryAuthority
-) -> None:
+def test_303_demo_renders_saved_facts_and_live_registry_totals(year: int) -> None:
     case = next(
         case
-        for case in demo_cases(authority=governed_fact_scope)
+        for case in demo_cases(authority=compiled_bundled_authority())
         if case.modelo == "303" and case.filing_year == year and case.period == "4T"
     )
-    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
-    inputs, bindings = demonstration_inputs(snapshot, case, authority=governed_fact_scope)
+    snapshot, plan = build_m303_demonstration_plan(case)
+    inputs, bindings = m303_formula_inputs(snapshot, case)
     values = numeric_inputs(inputs)
     assert expected_result(snapshot, values, bindings, "71") == Decimal("1680")
     assert expected_result(snapshot, values, bindings, "88") == Decimal("48000")
@@ -303,6 +311,33 @@ def test_303_demo_renders_saved_facts_and_live_registry_totals(
     assert plan.guide and "no se recalculan al editar las cifras" in plan.guide.paragraphs[0]
     explanation = next(height for height in plan.row_heights if height.tab is TabName.GUIDE and height.row == 3)
     assert explanation.height_pixels >= 160
+
+
+def test_303_build_holds_one_published_lease_and_never_compiles(monkeypatch: pytest.MonkeyPatch) -> None:
+    compiled = compiled_bundled_authority()
+    case = next(case for case in demo_cases(authority=compiled) if case.modelo == "303")
+    leases: list[IndexedRegistryAuthority] = []
+    compiles: list[None] = []
+    real_lease = IndexedRegistryAuthority.lease_operation
+    real_compile = compiler_authority.compiled_bundled_authority
+
+    def counted_lease(self: IndexedRegistryAuthority) -> AbstractContextManager[PinnedAuthorityOperation]:
+        leases.append(self)
+        return real_lease(self)
+
+    def counted_compile() -> ValidatedRegistryAuthority:
+        compiles.append(None)
+        return real_compile()
+
+    monkeypatch.setattr(IndexedRegistryAuthority, "lease_operation", counted_lease)
+    for module in tuple(sys.modules.values()):
+        if getattr(module, "compiled_bundled_authority", None) is real_compile:
+            monkeypatch.setattr(module, "compiled_bundled_authority", counted_compile)
+    snapshot, plan = build_demonstration_plan(case, authority=compiled)
+    assert snapshot.modelo.id == "303"
+    assert plan.value_cells
+    assert len(leases) == 1
+    assert compiles == []
 
 
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
@@ -373,11 +408,9 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
 
 
 def test_303_annual_volume_matches_every_printed_addition_and_deduction(
-    revision: str, year: int, period: str, governed_fact_scope: ValidatedRegistryAuthority
+    revision: str, year: int, period: str, operation: PinnedAuthorityOperation
 ) -> None:
-    snapshot = workbook_demo.demonstration_snapshot(
-        DemoCase("303", revision, "71", Decimal("1680"), filing_year=year, period=period), authority=governed_fact_scope
-    )
+    snapshot = operation.snapshot("303", filing_year=year, period=period, revision_id=revision)
     # Independently transcribed from BOE-A-2021-10509 p75946,
     # 2022-19290 p158999, 2024-16129 p99219 and 2026-1761 p12132.
     additions = (80, 81, 93, 94, 83, 84, 125, 126, 127, 128, 86, 95, 96, 97, 98)
@@ -394,7 +427,7 @@ def test_303_annual_volume_matches_every_printed_addition_and_deduction(
         with pytest.raises(UnresolvedFormulaDependencyError):
             evaluate_expression(
                 expression,
-                operation=pinned_operation_for_tests(),
+                operation=operation,
                 values={box: value for box, value in inputs.items() if box != omitted},
                 binding_values={},
                 parameters={},
@@ -1222,9 +1255,13 @@ def test_current_registry_generates_form_geometry_and_xlsx(
         assert "4500" in form_text
         assert len(plan.row_sets) == 2
     elif case.result_casilla is not None:
-        with validating_governed_facts(governed_fact_scope):
-            inputs, bindings = demonstration_inputs(snapshot, case, authority=governed_fact_scope)
+        if case.modelo == "303":
+            inputs, bindings = m303_formula_inputs(snapshot, case)
             text_bindings = demonstration_text_bindings(snapshot, case)
+        else:
+            with validating_governed_facts(governed_fact_scope):
+                inputs, bindings = demonstration_inputs(snapshot, case, authority=governed_fact_scope)
+                text_bindings = demonstration_text_bindings(snapshot, case)
         values = numeric_inputs(inputs)
         assert not {str(c.id) for c in snapshot.revision.casillas if c.formula is not None} & set(values)
         assert (
@@ -1233,12 +1270,11 @@ def test_current_registry_generates_form_geometry_and_xlsx(
         )
 
 
-def test_fictional_303_does_not_turn_unrelated_unknown_inputs_into_zero(
-    governed_fact_scope: ValidatedRegistryAuthority,
-) -> None:
-    cases = demo_cases(authority=governed_fact_scope)
-    snapshot, plan = build_demonstration_plan(cases[1], authority=governed_fact_scope)
-    inputs, _ = demonstration_inputs(snapshot, cases[1], authority=governed_fact_scope)
+@pytest.mark.usefixtures("operation")
+def test_fictional_303_does_not_turn_unrelated_unknown_inputs_into_zero() -> None:
+    case = next(case for case in demo_cases(authority=compiled_bundled_authority()) if case.modelo == "303")
+    snapshot, plan = build_m303_demonstration_plan(case)
+    inputs, _ = m303_formula_inputs(snapshot, case)
     supplied = inputs.by_casilla_id()
     unseeded = [
         cell

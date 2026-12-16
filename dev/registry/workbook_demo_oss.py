@@ -40,6 +40,7 @@ def build_oss_detail_plan(
         source_ref="boe-modelo-369-2021-original-form-pdf",
         preview_year=year,
         preview_period=period,
+        authority=authority,
     )
     names = {"exterior": "Régimen exterior", "union": "Régimen de la Unión", "importacion": "Importación"}
     grids = _oss_grids(source)

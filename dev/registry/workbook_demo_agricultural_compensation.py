@@ -42,6 +42,7 @@ def build_agricultural_compensation_plan(
         source_ref="boe-modelo-341-2000-form-pdf",
         preview_year=year,
         preview_period=period,
+        authority=authority,
     )
     values: dict[str, Decimal | str] = {
         "decl.ejercicio": Decimal(year),
