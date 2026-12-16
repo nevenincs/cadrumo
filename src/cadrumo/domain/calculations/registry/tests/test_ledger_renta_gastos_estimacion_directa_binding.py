@@ -110,11 +110,9 @@ def _expense_observation(
     )
     profile = resolve_category_profiles(_REVIEWED_EDITION, operation=operation)[category]
     result = evaluate_renta_deductibility(
-        fact,
-        profile,
-        RentaDeductibilityContext(profile_year=_REVIEWED_EDITION),
+        fact, profile, RentaDeductibilityContext(profile_year=_REVIEWED_EDITION), authority=operation
     )
-    return build_renta_deductible_expense_observation(fact, result, tax_year=_REVIEWED_EDITION)
+    return build_renta_deductible_expense_observation(fact, result, tax_year=_REVIEWED_EDITION, authority=operation)
 
 
 def test_modelo_100_renta_ledger_expense_bindings_resolve_to_bound_casillas(

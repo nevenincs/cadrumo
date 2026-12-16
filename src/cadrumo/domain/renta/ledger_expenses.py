@@ -908,7 +908,7 @@ def evaluate_renta_deductibility(
     profile: CategoryProfile,
     context: RentaDeductibilityContext,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> RentaDeductibilityResult:
     """Evaluate one classified ledger fact and return a :class:`RentaDeductibilityResult`.
 
@@ -978,7 +978,7 @@ def build_renta_deductible_expense_observation(
     *,
     tax_year: int,
     imputed_on: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> RentaDeductibleExpenseObservation:
     """Build a first-slice Modelo 100 observation from an eligible result.
 

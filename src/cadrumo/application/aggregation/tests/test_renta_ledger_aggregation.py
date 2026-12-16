@@ -74,11 +74,9 @@ def _observation(
     )
     profile = resolve_category_profiles(2025, operation=operation)[category]
     result = evaluate_renta_deductibility(
-        fact,
-        profile,
-        RentaDeductibilityContext(profile_year=2025),
+        fact, profile, RentaDeductibilityContext(profile_year=2025), authority=operation
     )
-    return build_renta_deductible_expense_observation(fact, result, tax_year=2025)
+    return build_renta_deductible_expense_observation(fact, result, tax_year=2025, authority=operation)
 
 
 _PERIOD_2025 = renta_income_aggregation_period(2025, "0A")

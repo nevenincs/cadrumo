@@ -221,6 +221,7 @@ def classify_renta_transaction(
             authority=authority,
         ),
         definitive_prorrata_pending=definitive_prorrata_pending,
+        authority=authority,
     )
 
 
@@ -350,6 +351,7 @@ def _renta_observation_or_issue(
     period: Period,
     imputed: date | ImputationUnresolved | None = None,
     definitive_prorrata_pending: bool = False,
+    authority: GovernedFactSource,
 ) -> RentaDeductibleExpenseObservation | RentaLedgerAggregationIssue:
     """Apply filing-period and deductibility gates to one validated fact."""
     if isinstance(imputed, ImputationUnresolved):
@@ -368,7 +370,7 @@ def _renta_observation_or_issue(
             f"the definitive IVA prorrata of {period.filing_year} is not registered, "
             "so the part of this row's IVA that joins the expense is not known",
         )
-    result = evaluate_renta_deductibility(fact, profile, context)
+    result = evaluate_renta_deductibility(fact, profile, context, authority=authority)
     if result.status is not RentaDeductibilityStatus.ELIGIBLE:
         return _renta_transaction_issue(
             transaction,
@@ -376,7 +378,9 @@ def _renta_observation_or_issue(
             result.reason,
         )
     try:
-        return build_renta_deductible_expense_observation(fact, result, tax_year=period.filing_year, imputed_on=imputed)
+        return build_renta_deductible_expense_observation(
+            fact, result, tax_year=period.filing_year, imputed_on=imputed, authority=authority
+        )
     except RentaRegularizationUnroutedError as exc:
         return _renta_transaction_issue(
             transaction,

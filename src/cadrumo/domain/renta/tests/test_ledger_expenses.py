@@ -9,6 +9,7 @@ from typing import Any, cast
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.aggregation import BindingSourceKind
 from ....core.errors.hierarchy import InternalInvariantError
@@ -140,9 +141,12 @@ def test_full_deductible_first_slice_fact_builds_binding_ready_observation(
         fact,
         category_profiles[SpendingCategory.from_registry("cuotas_autonomos_ss")],
         _context(),
+        authority=pinned_operation_for_tests(),
     )
 
-    observation = build_renta_deductible_expense_observation(fact, result, tax_year=2025)
+    observation = build_renta_deductible_expense_observation(
+        fact, result, tax_year=2025, authority=pinned_operation_for_tests()
+    )
 
     assert result.status is RentaDeductibilityStatus.ELIGIBLE
     assert observation.source_kind is BindingSourceKind.LEDGER_RENTA_GASTOS_ESTIMACION_DIRECTA_AGGREGATION
@@ -170,9 +174,12 @@ def test_transaction_only_fact_uses_operation_date_and_prevents_invoice_evidence
         fact,
         category_profiles[SpendingCategory.from_registry("gastos_bancarios")],
         _context(),
+        authority=pinned_operation_for_tests(),
     )
 
-    observation = build_renta_deductible_expense_observation(fact, result, tax_year=2025)
+    observation = build_renta_deductible_expense_observation(
+        fact, result, tax_year=2025, authority=pinned_operation_for_tests()
+    )
 
     assert observation.target_casilla_id == "0203"
     assert observation.filing_date == date(2025, 3, 8)
@@ -195,9 +202,12 @@ def test_linked_refund_preserves_category_and_becomes_negative_observation(
         fact,
         category_profiles[SpendingCategory.from_registry("gastos_financieros")],
         _context(),
+        authority=pinned_operation_for_tests(),
     )
 
-    observation = build_renta_deductible_expense_observation(fact, result, tax_year=2025)
+    observation = build_renta_deductible_expense_observation(
+        fact, result, tax_year=2025, authority=pinned_operation_for_tests()
+    )
 
     assert observation.sign == -1
     assert observation.target_casilla_id == "0203"
@@ -249,6 +259,7 @@ def test_wholly_exempt_activity_joins_the_full_iva_amount_to_the_deductible_cost
         fact,
         category_profiles[SpendingCategory.from_registry("material_oficina")],
         _context(iva_deduction_ratio=Decimal("0")),
+        authority=pinned_operation_for_tests(),
     )
 
     assert result.status is RentaDeductibilityStatus.ELIGIBLE
@@ -277,6 +288,7 @@ def test_prorrata_rationed_activity_joins_only_the_non_deductible_iva_share(
         fact,
         category_profiles[SpendingCategory.from_registry("material_oficina")],
         _context(iva_deduction_ratio=Decimal("0.70")),
+        authority=pinned_operation_for_tests(),
     )
 
     assert result.status is RentaDeductibilityStatus.ELIGIBLE
@@ -297,8 +309,10 @@ def test_full_deduction_right_and_unevaluated_ratio_both_leave_the_base_untouche
     )
     profile = category_profiles[SpendingCategory.from_registry("material_oficina")]
 
-    full_right = evaluate_renta_deductibility(fact, profile, _context(iva_deduction_ratio=Decimal("1")))
-    unevaluated = evaluate_renta_deductibility(fact, profile, _context())
+    full_right = evaluate_renta_deductibility(
+        fact, profile, _context(iva_deduction_ratio=Decimal("1")), authority=pinned_operation_for_tests()
+    )
+    unevaluated = evaluate_renta_deductibility(fact, profile, _context(), authority=pinned_operation_for_tests())
 
     assert full_right.deductible_amount == Decimal("1000.00")
     assert unevaluated.deductible_amount == Decimal("1000.00")
@@ -329,6 +343,7 @@ def test_iva_deduction_ratio_is_inert_without_an_invoice_evidenced_base_split(
         fact,
         category_profiles[SpendingCategory.from_registry("gastos_bancarios")],
         _context(iva_deduction_ratio=Decimal("0")),
+        authority=pinned_operation_for_tests(),
     )
 
     assert result.deductible_amount == Decimal("48.00")
@@ -355,11 +370,13 @@ def test_arrendamiento_vivienda_afecto_is_ineligible_until_user_ratio_exists(
         fact,
         category_profiles[SpendingCategory.from_registry("arrendamiento_vivienda_afecto")],
         _context(),
+        authority=pinned_operation_for_tests(),
     )
     with_ratio = evaluate_renta_deductibility(
         fact,
         category_profiles[SpendingCategory.from_registry("arrendamiento_vivienda_afecto")],
         _context(usage_ratios={SpendingCategory.from_registry("arrendamiento_vivienda_afecto"): Decimal("0.30")}),
+        authority=pinned_operation_for_tests(),
     )
 
     assert missing.status is RentaDeductibilityStatus.INELIGIBLE
@@ -387,11 +404,14 @@ def test_a_dwelling_ownership_expense_applies_the_ownership_share(
     fact = _fact(category=category, amount=Decimal("800.00"), taxable_base=Decimal("800.00"), iva_amount=Decimal("0"))
     ratios = {category: Decimal("0.25")}
 
-    unknown_share = evaluate_renta_deductibility(fact, category_profiles[category], _context(usage_ratios=ratios))
+    unknown_share = evaluate_renta_deductibility(
+        fact, category_profiles[category], _context(usage_ratios=ratios), authority=pinned_operation_for_tests()
+    )
     half_owner = evaluate_renta_deductibility(
         fact,
         category_profiles[category],
         _context(usage_ratios=ratios, ownership_share=Decimal("0.5")),
+        authority=pinned_operation_for_tests(),
     )
 
     assert unknown_share.status is RentaDeductibilityStatus.INELIGIBLE
@@ -411,6 +431,7 @@ def test_statutory_annual_cap_limits_health_insurance_amount(
         fact,
         category_profiles[SpendingCategory.from_registry("seguros_salud_autonomo")],
         _context(statutory_cap_person_count=1),
+        authority=pinned_operation_for_tests(),
     )
 
     assert result.status is RentaDeductibilityStatus.ELIGIBLE
@@ -435,11 +456,12 @@ def test_a_dieta_row_claims_one_day_at_the_limit_without_an_overnight_stay(
     fact = _fact(category=SpendingCategory.from_registry("manutencion_dietas_nacional"), amount=Decimal("80.00"))
     profile = category_profiles[SpendingCategory.from_registry("manutencion_dietas_nacional")]
 
-    one_day = evaluate_renta_deductibility(fact, profile, _context())
+    one_day = evaluate_renta_deductibility(fact, profile, _context(), authority=pinned_operation_for_tests())
     two_days = evaluate_renta_deductibility(
         fact,
         profile,
         _context(statutory_cap_days=Decimal("2"), statutory_cap_variant_id="sin-pernocta"),
+        authority=pinned_operation_for_tests(),
     )
 
     assert one_day.status is RentaDeductibilityStatus.ELIGIBLE
@@ -470,7 +492,7 @@ def test_fixed_percentage_profiles_are_supported_by_the_evaluator(
         ),
     )
 
-    result = evaluate_renta_deductibility(fact, profile, _context())
+    result = evaluate_renta_deductibility(fact, profile, _context(), authority=operation)
 
     assert result.status is RentaDeductibilityStatus.ELIGIBLE
     assert result.deductible_amount == Decimal("71.6000")
@@ -497,7 +519,7 @@ def test_evaluator_uses_the_declared_cap_for_the_requested_year(
     )
 
     result = evaluate_renta_deductibility(
-        _fact(category=category, amount=Decimal("200")), profile, _context(profile_year=year)
+        _fact(category=category, amount=Decimal("200")), profile, _context(profile_year=year), authority=operation
     )
 
     assert result.statutory_cap_applied == expected
@@ -520,11 +542,11 @@ def test_non_deductible_profiles_cannot_become_observations(operation: PinnedAut
         ),
     )
 
-    result = evaluate_renta_deductibility(fact, profile, _context())
+    result = evaluate_renta_deductibility(fact, profile, _context(), authority=operation)
 
     assert result.status is RentaDeductibilityStatus.INELIGIBLE
     with pytest.raises(RentaValidationError, match="ineligible deductibility result"):
-        build_renta_deductible_expense_observation(fact, result, tax_year=2025)
+        build_renta_deductible_expense_observation(fact, result, tax_year=2025, authority=operation)
 
 
 def test_exclusive_use_profiles_require_exclusive_business_use(operation: PinnedAuthorityOperation) -> None:
@@ -546,9 +568,9 @@ def test_exclusive_use_profiles_require_exclusive_business_use(operation: Pinned
         ),
     )
 
-    missing = evaluate_renta_deductibility(fact, profile, _context())
+    missing = evaluate_renta_deductibility(fact, profile, _context(), authority=operation)
     confirmed = evaluate_renta_deductibility(
-        fact.model_copy(update={"exclusive_business_use": True}), profile, _context()
+        fact.model_copy(update={"exclusive_business_use": True}), profile, _context(), authority=operation
     )
 
     assert missing.status is RentaDeductibilityStatus.INELIGIBLE
@@ -595,13 +617,13 @@ def test_an_amortizable_category_deducts_nothing_and_builds_no_observation(
         },
     )
 
-    result = evaluate_renta_deductibility(fact, profile, _context(profile_year=year))
+    result = evaluate_renta_deductibility(fact, profile, _context(profile_year=year), authority=operation)
 
     assert profile.proportionality.kind.is_non_deductible
     assert result.status is RentaDeductibilityStatus.INELIGIBLE
     assert result.deductible_amount == Decimal("0")
     with pytest.raises(RentaValidationError, match="ineligible deductibility result"):
-        build_renta_deductible_expense_observation(fact, result, tax_year=year)
+        build_renta_deductible_expense_observation(fact, result, tax_year=year, authority=operation)
 
 
 def test_tax_year_mismatch_is_rejected_before_observation_creation(
@@ -612,10 +634,11 @@ def test_tax_year_mismatch_is_rejected_before_observation_creation(
         fact,
         category_profiles[SpendingCategory.from_registry("asesoria_fiscal")],
         _context(),
+        authority=pinned_operation_for_tests(),
     )
 
     with pytest.raises(RentaValidationError, match="outside the requested tax year"):
-        build_renta_deductible_expense_observation(fact, result, tax_year=2024)
+        build_renta_deductible_expense_observation(fact, result, tax_year=2024, authority=pinned_operation_for_tests())
 
 
 @pytest.mark.usefixtures("operation")

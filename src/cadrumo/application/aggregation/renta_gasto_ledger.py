@@ -900,7 +900,7 @@ def _category_rule_deductible_amount(
             reason=RentaGastoLedgerAggregationIssueReason.INVALID_LEDGER_FACT,
             detail=str(exc),
         )
-    result = evaluate_renta_deductibility(fact, profile, rules.context)
+    result = evaluate_renta_deductibility(fact, profile, rules.context, authority=authority)
     if result.status is not RentaDeductibilityStatus.ELIGIBLE:
         return RentaGastoLedgerAggregationIssue(
             transaction_id=transaction_id,
