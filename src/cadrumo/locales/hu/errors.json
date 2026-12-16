@@ -705,6 +705,7 @@
 "errors.refused.ledger_evidence_pdf_unopenable": "A fájlnak van PDF-fejléce, de PDF-ként nem nyitható meg: sérült vagy hiányos lehet. Töltsd le vagy exportáld újra, és az új példányt add hozzá.",
 "errors.refused.ledger_preflight": "A főkönyvi előzetes ellenőrzés elutasította a bevallás számítását, mert az még nem nyújtható be.",
 "errors.refused.ledger_purchase_evidence_release": "Nem tudod levenni a dokumentumot erről a tételről: {cause}.",
+"errors.refused.ledger_selection_needs_period": "Ehhez a kijelöléshez időszak szükséges. Válassz évet vagy időszakot a főkönyv kereséséhez, rendezéséhez vagy csoportosításához.",
 "errors.refused.ledger_source_jurisdiction_required": "A könyvelési tétel hozzáadása előtt add meg az adózó adóügyi joghatóságát.",
 "errors.refused.ledger_summary_period_without_span": "Ez az időszak nem fed le naptári dátumokat, ezért a nyilvántartás nem tudja összesíteni a tételeit. Az olyan részletfizetési időszakok, mint az 1P, fizetési események. Használj negyedévet, hónapot vagy 0A-t.",
 "errors.refused.ledger_unlink": "Nem tudod levenni a számla kapcsolatát: {cause}.",
@@ -1128,5 +1129,5 @@
 "errors.transaction.unknown_ledger_provider": "Ismeretlen főkönyv-szolgáltató: {provider!r}. Elismert szolgáltatók: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "9451bd1670869de65716ec3185a6173b6ef4eed1e231d4083dde50ce247caef5"
+"source_sha256": "5966313ef8396d4890e9f9e2a15da6add262427c9ebdd278dde56d4b6fbd0037"
 }

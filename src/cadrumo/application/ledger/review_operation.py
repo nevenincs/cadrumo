@@ -11,7 +11,6 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
 from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-from ...domain.transactions.ledger_walk import every_transaction
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES
 from ..operations.models import OperationRequest
@@ -26,8 +25,8 @@ from ..review.errors import FilterParseError
 from ..review.filter import LedgerReviewFilterSpec, LedgerReviewStatus
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPortsFactory
-from .id_resolution import resolve_lineage_transaction_id
-from .manual_read import query_ledger_review_rows
+from .id_resolution import resolve_lineage_transaction
+from .manual_read import query_ledger_review_rows, read_period_selection
 from .models import LedgerReviewRow
 from .read_access import resolve_ledger_read_access
 from .review_filter import ledger_review_query_for_spec
@@ -135,15 +134,17 @@ class LedgerReviewExecutor:
             ports = self._ports(bucket_id=bucket_id, operation=operation)
             if ports.transaction_repository.bucket_id != bucket_id or ports.operation is not operation:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            # A review filter can keep any row by its private values, so the ledger is walked.
-            catalogue = every_transaction(ports.transaction_repository, operation=operation)
-            selected = (
-                resolve_lineage_transaction_id(payload.transaction_prefix, catalogue)
-                if payload.transaction_prefix is not None
-                else None
-            )
+            spec = payload.filter_spec()
+            # A handle names one row, read on its own; any other review reads a period's rows.
+            if payload.transaction_prefix is not None:
+                selected, catalogue = resolve_lineage_transaction(
+                    payload.transaction_prefix, ports.transaction_repository, operation=operation
+                )
+            else:
+                selected = None
+                catalogue = read_period_selection(ports.transaction_repository, spec.period, operation=operation)
             result = query_ledger_review_rows(
-                ledger_review_query_for_spec(payload.filter_spec(), bucket_id=bucket_id, transaction_id=selected),
+                ledger_review_query_for_spec(spec, bucket_id=bucket_id, transaction_id=selected),
                 ports=ports,
                 catalogue=catalogue,
                 operation=operation,

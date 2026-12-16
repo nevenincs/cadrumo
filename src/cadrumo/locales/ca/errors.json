@@ -705,6 +705,7 @@
 "errors.refused.ledger_evidence_pdf_unopenable": "El fitxer té capçalera PDF, però no es pot obrir com a PDF: pot estar malmès o incomplet. Torna'l a baixar o exportar i afegeix la còpia nova.",
 "errors.refused.ledger_preflight": "La comprovació prèvia del llibre ha rebutjat l'execució del model perquè encara no es pot presentar.",
 "errors.refused.ledger_purchase_evidence_release": "No pots treure el document d'aquest moviment: {cause}.",
+"errors.refused.ledger_selection_needs_period": "Aquesta selecció necessita un període. Tria un exercici o un període per cercar, ordenar o agrupar el llibre.",
 "errors.refused.ledger_source_jurisdiction_required": "Indica la jurisdicció fiscal del contribuent abans d'afegir aquest moviment al llibre.",
 "errors.refused.ledger_summary_period_without_span": "Aquest període no abasta dates del calendari, així que el registre no pot totalitzar els seus moviments. Els períodes de pagament fraccionat com 1P són terminis de pagament. Fes servir un trimestre, un mes o 0A.",
 "errors.refused.ledger_unlink": "No pots treure el vincle de la factura: {cause}.",
@@ -1128,5 +1129,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveïdor de llibre {provider!r} desconegut. Proveïdors reconeguts: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d9326e2ea7b33a628aae038a3dbf79605147795a1d397f0388c3b00523a6955b"
+"source_sha256": "1e5d229fed322d2cca9eb8dd40881410762f2dbb84d48b3fbddc2c82c38a0b76"
 }

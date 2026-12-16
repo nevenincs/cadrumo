@@ -705,6 +705,7 @@
 "errors.refused.ledger_evidence_pdf_unopenable": "El archivo tiene cabecera PDF, pero no se puede abrir como PDF: puede estar dañado o incompleto. Descárgalo o expórtalo de nuevo y añade la copia nueva.",
 "errors.refused.ledger_preflight": "La comprobación previa del libro rechazó la ejecución del modelo porque aún no se puede presentar.",
 "errors.refused.ledger_purchase_evidence_release": "No puedes quitar el documento de este movimiento: {cause}.",
+"errors.refused.ledger_selection_needs_period": "Esta selección necesita un periodo. Elige un ejercicio o un periodo para buscar, ordenar o agrupar el libro.",
 "errors.refused.ledger_source_jurisdiction_required": "Indica la jurisdicción fiscal del contribuyente antes de añadir este movimiento al libro.",
 "errors.refused.ledger_summary_period_without_span": "Este periodo no abarca fechas del calendario, así que el registro no puede totalizar sus movimientos. Los periodos de pago fraccionado como 1P son plazos de pago. Usa un trimestre, un mes o 0A.",
 "errors.refused.ledger_unlink": "No puedes quitar el vínculo de la factura: {cause}.",
@@ -1128,5 +1129,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveedor de libro {provider!r} desconocido. Proveedores reconocidos: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d77f07e87cebe90d664af96e1527d80a86ba157c428e536234e5f8c5dc17467b"
+"source_sha256": "756b801087cbc6df293ecd17256c3e35d4313db085a9fafb83cceb1854969b83"
 }

@@ -1436,6 +1436,8 @@ errors:
       mert az még nem nyújtható be.
     ledger_purchase_evidence_release: 'Nem tudod levenni a dokumentumot erről a tételről:
       {cause}.'
+    ledger_selection_needs_period: Ehhez a kijelöléshez időszak szükséges. Válassz
+      évet vagy időszakot a főkönyv kereséséhez, rendezéséhez vagy csoportosításához.
     ledger_source_jurisdiction_required: A könyvelési tétel hozzáadása előtt add meg
       az adózó adóügyi joghatóságát.
     ledger_summary_period_without_span: Ez az időszak nem fed le naptári dátumokat,

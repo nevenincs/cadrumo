@@ -31,11 +31,10 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.buckets.event import BucketEventObjectType, BucketEventType
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.facets import TransactionFacet
-from ...domain.transactions.ledger_walk import every_transaction
 from ..operations.page_contract import PAGE_LIMIT_DEFAULT, PageCursorRefusedError, PageSortKey
 from ..review.filter import LedgerReviewFilterKey, LedgerReviewFilterSpec
 from .actions_common import resolve_transaction_repository
-from .manual_read import catalogue_member_result, list_manual_transactions
+from .manual_read import catalogue_member_result, list_manual_transactions, read_period_selection
 from .models import ManualLedgerTransactionResult
 from .read_ports import DatedMovementPageReader, FacetMovementPageReader, LedgerReadPorts
 from .review_filter import ledger_review_query_for_spec
@@ -371,32 +370,6 @@ def _position_of(transaction: Transaction, query: LedgerTransactionListQuery) ->
     return (transaction.transaction_id,)
 
 
-def _listing_catalogue(
-    query: LedgerTransactionListQuery, *, bucket_id: str, ports: LedgerReadPorts, operation: PinnedAuthorityOperation
-) -> TransactionCatalogue:
-    """Read only the stored rows this listing's filters can select.
-
-    A period filter keys on the ledger filing date (value date, else booked
-    date), which is the date the plaintext routing index records. Asking the
-    repository for that window's date partition therefore decrypts only rows
-    that can match instead of every row in the bucket. The partition runs its
-    own completeness gate and falls back to a full scan when the index is
-    stale or partial, so a period page can be slow but never silently short.
-
-    The in-window half is a superset chosen by each row's eligible date span,
-    which can reach past its filing date; the review filter's period predicate
-    still narrows it to the filing date, so the page is the one a full scan
-    would select. Without a date-spanned period the filter can keep any row by
-    its private values, so the ledger is walked, leaving any refusal to the
-    filter that owns it.
-    """
-    repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-    period = query.spec.period
-    if period is None or not period.has_date_span():
-        return every_transaction(repository, operation=operation)
-    return repository.partition_by_date_range(period.start_date, period.end_date, operation=operation).in_window
-
-
 #: The filter clauses an index answers: the period's own, and those a keyed facet records.
 _INDEXED_FILTER_KEYS: Final = frozenset(
     {
@@ -526,10 +499,13 @@ def query_ledger_transaction_list(
     dated = _dated_page(query, bucket_id, ports, operation=operation)
     if dated is not None:
         return dated
-    # One read serves both the listing and the review filter; loading twice
-    # decrypted and validated every stored row a second time per filtered list.
-    catalogue = _listing_catalogue(query, bucket_id=bucket_id, ports=ports, operation=operation)
-    results = list_manual_transactions(bucket_id=bucket_id, ports=ports, catalogue=catalogue, operation=operation)
+    # A selection the indexes cannot place is answered from a period's rows, never the whole ledger's.
+    catalogue = read_period_selection(
+        resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository),
+        query.spec.period,
+        operation=operation,
+    )
+    results = list_manual_transactions(bucket_id=bucket_id, catalogue=catalogue)
     results = _filter_by_review_spec(
         results,
         query=query,
