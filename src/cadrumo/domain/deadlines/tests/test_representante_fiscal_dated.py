@@ -5,11 +5,11 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
-from pydantic import ValidationError
 
 from ....core.time.clock import frozen_clock, today_madrid
 from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.errors import RegistryValidationError
+from ...calculations.registry.governed_fact_boundary import validate_governed_model
 from ...calculations.registry.renta_codes_catalogue import (
     EnvelopeMembership,
     is_ue_eea_country_code,
@@ -19,6 +19,7 @@ from ...calculations.registry.renta_codes_catalogue import (
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ...calculations.registry.tests.eu_eea_membership_editions import eu_eea_membership_editions
 from ...contribuyente.renta_codes import FiscalResidency
+from ..errors import DeadlineValidationError
 from ..models import (
     IVARegime,
     TaxpayerProfile,
@@ -87,10 +88,12 @@ def test_no_answer_changes_with_the_date_the_program_runs(run_date: date) -> Non
 
 
 def test_a_profile_decides_a_country_whose_membership_never_changes_without_a_date() -> None:
-    with _a_member_that_leaves_inside_the_envelope():
-        assert _irnr_profile("FR").country_of_fiscal_residence == "FR"
-        with pytest.raises(ValidationError, match="representante_fiscal_nif and representante_fiscal_nombre required"):
-            _irnr_profile("AR")
+    with _a_member_that_leaves_inside_the_envelope() as membership:
+        assert validate_governed_model(_irnr_profile("FR"), authority=membership).country_of_fiscal_residence == "FR"
+        with pytest.raises(
+            DeadlineValidationError, match="representante_fiscal_nif and representante_fiscal_nombre required"
+        ):
+            validate_governed_model(_irnr_profile("AR"), authority=membership)
 
 
 def test_a_profile_leaves_a_country_whose_membership_changes_to_the_dated_reader() -> None:

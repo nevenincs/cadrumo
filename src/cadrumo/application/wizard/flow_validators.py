@@ -25,6 +25,7 @@ from pydantic import ValidationError
 from ...core.flows import REPEATING_INSTANCE_SEPARATOR
 from ...core.type_adapters import OBJECT_TUPLE_ADAPTER
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from ...domain.deadlines.errors import DeadlineValidationError
 from ...domain.user_profile.errors import ProfileFactUnreadableError
 from ..flows.definition import FlowDefinition, iter_flow_pages
 from ..flows.validators import ValidationVerdict, register_cross_field_validator
@@ -66,6 +67,18 @@ _CHECK_FIELDS: dict[str, tuple[str, ...]] = {
 }
 
 
+def _check_named_by(message: str) -> tuple[str, tuple[str, ...]] | None:
+    for token, check in _FIELD_TOKEN_CHECKS:
+        if token in message:
+            return check, _CHECK_FIELDS[check]
+    return None
+
+
+def _verdict_for_check(check: str, fields: tuple[str, ...]) -> ValidationVerdict:
+    message_key = _CHECK_MESSAGE_LOCALE_KEYS.get(check, _FALLBACK_MESSAGE_KEY)
+    return ValidationVerdict.failed(message_key, check=check, fields=list(fields))
+
+
 def _classify_error(entry: Mapping[str, object]) -> tuple[str, tuple[str, ...]]:
     """Route one pydantic error entry to a stable check token and field set.
 
@@ -74,10 +87,9 @@ def _classify_error(entry: Mapping[str, object]) -> tuple[str, tuple[str, ...]]:
     empty ``loc``), then returns only the stable token and its field
     tuple — the message itself never propagates.
     """
-    message = str(entry.get("msg", ""))
-    for token, check in _FIELD_TOKEN_CHECKS:
-        if token in message:
-            return check, _CHECK_FIELDS[check]
+    named = _check_named_by(str(entry.get("msg", "")))
+    if named is not None:
+        return named
     loc = entry.get("loc", ())
     fields = (
         tuple(str(part) for part in OBJECT_TUPLE_ADAPTER.validate_python(loc)) if isinstance(loc, (tuple, list)) else ()
@@ -88,11 +100,7 @@ def _classify_error(entry: Mapping[str, object]) -> tuple[str, tuple[str, ...]]:
 def _verdicts_from_validation_error(error: ValidationError) -> tuple[ValidationVerdict, ...]:
     verdicts: list[ValidationVerdict] = []
     for entry in error.errors():
-        check, fields = _classify_error(entry)
-        message_key = _CHECK_MESSAGE_LOCALE_KEYS.get(check, _FALLBACK_MESSAGE_KEY)
-        verdicts.append(
-            ValidationVerdict.failed(message_key, check=check, fields=list(fields)),
-        )
+        verdicts.append(_verdict_for_check(*_classify_error(entry)))
     if verdicts:
         return tuple(verdicts)
     return (ValidationVerdict.failed(_FALLBACK_MESSAGE_KEY, check=_GENERIC_CHECK, fields=[]),)
@@ -125,6 +133,10 @@ def _verdicts_for_answers(
         projection_for_taxpayer(mapping, authority=authority)
     except ValidationError as error:
         return _verdicts_from_validation_error(error)
+    except DeadlineValidationError as error:
+        # The cross-field rules run in the governed validation, which raises the
+        # domain refusal itself rather than a pydantic error entry.
+        return (_verdict_for_check(*(_check_named_by(str(error)) or (_GENERIC_CHECK, ()))),)
     except ProfileFactUnreadableError as error:
         # A refused field arrives already named, never with the validator's prose.
         return tuple(
