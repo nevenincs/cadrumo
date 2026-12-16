@@ -207,7 +207,7 @@ def apply_cotejo[StateT](
     divergences: Sequence[CensoDivergence] | None = None,
     reviewed_proposal: CensalReviewedOperand | None = None,
     profile_decode_context: ProfileDecodeContext,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> StateT:
     """Commit a cotejo reconciliation: adopt certificate values, record divergences.
 

@@ -101,7 +101,9 @@ def _record_revision(profile_id: str, storage_root: Path) -> int:
     )
 
 
-def test_apply_cotejo_refuses_an_adopted_value_at_a_path_the_schema_never_declared(tmp_path: Path) -> None:
+def test_apply_cotejo_refuses_an_adopted_value_at_a_path_the_schema_never_declared(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """The exact instance the schema-as-contract ruling named: an undeclared censo path."""
     _profile_create_context_for_test, _profile_decode_context_for_test = profile_authority_contexts()
     with _cotejo_subject(tmp_path) as (storage_root, profile_id):
@@ -119,6 +121,7 @@ def test_apply_cotejo_refuses_an_adopted_value_at_a_path_the_schema_never_declar
                 ),
                 divergences=(),
                 profile_decode_context=_profile_decode_context_for_test,
+                authority=operation,
             )
 
         context = refusal.value.context or {}
@@ -133,7 +136,9 @@ def test_apply_cotejo_refuses_an_adopted_value_at_a_path_the_schema_never_declar
         )
 
 
-def test_apply_cotejo_refuses_an_adopted_certificate_value_in_the_wrong_shape(tmp_path: Path) -> None:
+def test_apply_cotejo_refuses_an_adopted_certificate_value_in_the_wrong_shape(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """A declared path is not enough; the certified value must also arrive typed.
 
     The path here IS declared and IS one a censal certificate legitimately
@@ -156,6 +161,7 @@ def test_apply_cotejo_refuses_an_adopted_certificate_value_in_the_wrong_shape(tm
                 ),
                 divergences=(),
                 profile_decode_context=_profile_decode_context_for_test,
+                authority=operation,
             )
 
         context = refusal.value.context or {}
@@ -165,7 +171,9 @@ def test_apply_cotejo_refuses_an_adopted_certificate_value_in_the_wrong_shape(tm
         assert _record_revision(profile_id, storage_root) == before
 
 
-def test_apply_cotejo_still_commits_a_valid_reconciliation_on_an_incomplete_profile(tmp_path: Path) -> None:
+def test_apply_cotejo_still_commits_a_valid_reconciliation_on_an_incomplete_profile(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """The door must not demand completeness of a profile still in setup.
 
     The cotejo is a setup-phase reconciliation, so the subject is legitimately
@@ -190,6 +198,7 @@ def test_apply_cotejo_still_commits_a_valid_reconciliation_on_an_incomplete_prof
                 CensoDivergence(axis="censo.certificado.situacion_tributaria.0", artefact_value="ALTA EN EL CENSO"),
             ),
             profile_decode_context=_profile_decode_context_for_test,
+            authority=operation,
         )
 
         record = ProfileRecordRepository.for_current_session(
@@ -244,6 +253,7 @@ def test_apply_cotejo_records_divergences_on_a_profile_past_setup(
             adopted=(),
             divergences=(CensoDivergence(axis="activities.description", artefact_value="Consultoria informatica"),),
             profile_decode_context=_profile_decode_context_for_test,
+            authority=operation,
         )
 
         record = ProfileRecordRepository.for_current_session(

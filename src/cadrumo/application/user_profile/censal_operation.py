@@ -785,7 +785,7 @@ def _apply_reviewed_cotejo(
     operand: CensalReviewedOperand,
     *,
     profile_decode_context: ProfileDecodeContext,
-    authority: PinnedAuthorityOperation | None = None,
+    authority: PinnedAuthorityOperation,
 ) -> None:
     """Delegate to the sole exact censal mutation authority."""
     apply_cotejo(

@@ -334,7 +334,7 @@ def test_pre_resolution_error_envelope_command_stays_null() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _record_divergence(profile_name: str) -> None:
+def _record_divergence(profile_name: str, *, operation: PinnedAuthorityOperation) -> None:
     """Persist one open cotejo divergence on the named profile's record."""
     from cadrumo.application.user_profile.cotejo_apply import CensoDivergence, apply_cotejo
     from cadrumo.application.workflow.persistence import workflow_state_repository
@@ -355,6 +355,7 @@ def _record_divergence(profile_name: str) -> None:
                     ),
                 ),
                 profile_decode_context=_profile_decode_context_for_test,
+                authority=operation,
             ),
         )
 
@@ -364,7 +365,7 @@ def _record_divergence(profile_name: str) -> None:
 def test_profile_show_surfaces_the_open_divergence_notice(operation: PinnedAuthorityOperation, tmp_path: Path) -> None:
     """A profile with an open cotejo divergence warns on `config profile view`."""
     _create_profile("divergence-probe")
-    _record_divergence("divergence-probe")
+    _record_divergence("divergence-probe", operation=operation)
 
     with native_profile_view_server(tmp_path / "cadrumo-storage"):
         result = _runtime_view("divergence-probe")

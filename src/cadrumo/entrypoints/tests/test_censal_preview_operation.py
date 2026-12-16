@@ -349,6 +349,7 @@ def test_a_profile_edited_during_the_preview_read_refuses_naming_the_current_rev
             adopted=(),
             divergences=(),
             profile_decode_context=authority.profile_decode_context(),
+            authority=authority,
         )
         return observation
 
