@@ -210,6 +210,7 @@ def test_review_publish_forwards_canonical_transport_and_custody_callbacks(monke
     completed = completed_acceptance_receipt(publication)
     credentials, drive, sheets = object(), object(), object()
     repository = SecureObjectRepository.__new__(SecureObjectRepository)
+    pinned = unread_authority_operation()
     calls: list[str] = []
 
     def handoff(action: str, *, writes: bool = False) -> None:
@@ -251,8 +252,10 @@ def test_review_publish_forwards_canonical_transport_and_custody_callbacks(monke
         label: ReviewLabelResolver,
         language: OutputLanguage,
         invoice_names: Mapping[str, str],
+        operation: PinnedAuthorityOperation,
     ) -> PublicationReceipt:
         assert actual_snapshot is snapshot
+        assert operation is pinned
         assert language is OutputLanguage.HU
         assert selection is snapshot.selection
         assert invoice_names == {"invoice-captured": "named invoice-captured"}
@@ -301,7 +304,7 @@ def test_review_publish_forwards_canonical_transport_and_custody_callbacks(monke
 
     monkeypatch.setattr(review_composition, "InvoiceCatalogueRepository", _Catalogue)
     monkeypatch.setattr(review_composition, "review_invoice_name", lambda invoice: f"named {invoice}")
-    ports = review_composition.build_google_review_ports(profile_id=PROFILE_ID, operation=unread_authority_operation())
+    ports = review_composition.build_google_review_ports(profile_id=PROFILE_ID, operation=pinned)
     result = ports.publish(
         snapshot,
         publication,

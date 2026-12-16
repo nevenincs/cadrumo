@@ -151,6 +151,8 @@ def test_native_export_filter_and_invoice_link_use_the_bound_worker(
             "100.00",
             "--iva-rate",
             "21",
+            "--iva-category",
+            "domestic_general",
         )
         assert invoice_add.exit_code == 0, invoice_add.output
         invoice_id = cast(str, unwrap_cli_result(invoice_add)["invoice_id"])
