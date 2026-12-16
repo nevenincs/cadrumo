@@ -1061,7 +1061,6 @@ export const UserProfilePage = memo(function UserProfilePage({
   );
   const status = (
     <div className="grid content-start gap-3 p-3">
-      {profile.loading && !data && loadingWords}
       {error && (
         <Alert role="alert" tone="danger">
           <p>{error}</p>
