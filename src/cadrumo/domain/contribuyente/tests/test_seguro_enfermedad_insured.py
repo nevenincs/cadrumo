@@ -19,6 +19,7 @@ from datetime import date
 
 import pytest
 
+from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.facts.resolution import ResolvedScalarFact, ScalarFactQuery
 from ...calculations.registry.schema_base import DateAxis
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
@@ -48,24 +49,27 @@ def _child(
     )
 
 
-def _counts(*children: DescendantInfo, **kwargs: object):
-    return count_seguro_enfermedad_insured(children, filing_year=EXERCISE, **kwargs)  # ty: ignore[invalid-argument-type]
+def _counts(authority: PinnedAuthorityOperation, *children: DescendantInfo, **kwargs: object):
+    return count_seguro_enfermedad_insured(children, filing_year=EXERCISE, authority=authority, **kwargs)  # ty: ignore[invalid-argument-type]
 
 
-def test_the_contribuyente_is_always_insured() -> None:
+def test_the_contribuyente_is_always_insured(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """The article insures "su propia cobertura" with no further condition."""
-    assert _counts().model_dump() == {"general": 1, "discapacidad": 0}
+    assert _counts(governed_fact_scope).model_dump() == {"general": 1, "discapacidad": 0}
 
 
-def test_the_taxpayers_own_grade_chooses_their_limb() -> None:
-    assert _counts(taxpayer_discapacidad_grado=65).model_dump() == {"general": 0, "discapacidad": 1}
-    assert _counts(taxpayer_discapacidad_grado=0).model_dump() == {"general": 1, "discapacidad": 0}
+def test_the_taxpayers_own_grade_chooses_their_limb(governed_fact_scope: PinnedAuthorityOperation) -> None:
+    assert _counts(governed_fact_scope, taxpayer_discapacidad_grado=65).model_dump() == {
+        "general": 0,
+        "discapacidad": 1,
+    }
+    assert _counts(governed_fact_scope, taxpayer_discapacidad_grado=0).model_dump() == {"general": 1, "discapacidad": 0}
 
 
-def test_the_conyuge_counts_only_when_one_is_declared() -> None:
+def test_the_conyuge_counts_only_when_one_is_declared(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """A grado on an undeclared spouse must not conjure a person into the count."""
-    assert _counts(spouse_discapacidad_grado=65).total == 1
-    assert _counts(has_spouse=True, spouse_discapacidad_grado=65).model_dump() == {
+    assert _counts(governed_fact_scope, spouse_discapacidad_grado=65).total == 1
+    assert _counts(governed_fact_scope, has_spouse=True, spouse_discapacidad_grado=65).model_dump() == {
         "general": 1,
         "discapacidad": 1,
     }
@@ -81,7 +85,9 @@ def test_the_conyuge_counts_only_when_one_is_declared() -> None:
         pytest.param(65, {"general": 1, "discapacidad": 1}, id="above-it"),
     ],
 )
-def test_the_art_72_threshold_partitions_the_limbs(grado: int | None, expected: dict[str, int]) -> None:
+def test_the_art_72_threshold_partitions_the_limbs(
+    grado: int | None, expected: dict[str, int], governed_fact_scope: PinnedAuthorityOperation
+) -> None:
     """RIRPF art. 72 qualifies a grado "igual o superior al 33 por ciento".
 
     An UNDECLARED grado takes the ordinary limit rather than dropping the person.
@@ -89,7 +95,7 @@ def test_the_art_72_threshold_partitions_the_limbs(grado: int | None, expected: 
     the ordinary limit absent the condition the higher one requires. Dropping them
     would cost the filer 500 euros of allowance for a person the article covers.
     """
-    counts = _counts(_child(born=date(EXERCISE - 15, 1, 1), grado=grado))
+    counts = _counts(governed_fact_scope, _child(born=date(EXERCISE - 15, 1, 1), grado=grado))
 
     assert counts.model_dump() == expected
 
@@ -106,22 +112,22 @@ def test_the_threshold_is_the_one_art_72_states() -> None:
     assert resolved.payload.value == 33
 
 
-def test_a_child_who_does_not_cohabit_is_outside_the_article() -> None:
+def test_a_child_who_does_not_cohabit_is_outside_the_article(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """ "Que convivan con el" is a condition of membership, not a preference.
 
     Art. 58.1 would still admit this child on assimilated economic dependency;
     this article does not, and borrowing that limb would over-grant.
     """
-    assert _counts(_child(born=date(EXERCISE - 15, 1, 1), convive=False)).total == 1
+    assert _counts(governed_fact_scope, _child(born=date(EXERCISE - 15, 1, 1), convive=False)).total == 1
 
 
-def test_a_child_of_twenty_five_or_more_is_outside_the_article() -> None:
+def test_a_child_of_twenty_five_or_more_is_outside_the_article(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """ "Hijos menores de veinticinco anos", measured at year-end."""
-    assert _counts(_child(born=date(EXERCISE - 25, 1, 1))).total == 1
-    assert _counts(_child(born=date(EXERCISE - 24, 6, 1))).total == 2
+    assert _counts(governed_fact_scope, _child(born=date(EXERCISE - 25, 1, 1))).total == 1
+    assert _counts(governed_fact_scope, _child(born=date(EXERCISE - 24, 6, 1))).total == 2
 
 
-def test_discapacidad_does_not_widen_membership_only_the_limit() -> None:
+def test_discapacidad_does_not_widen_membership_only_the_limit(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """The trap this article shares with Art. 58.1, and where the two part company.
 
     Art. 58.1 admits a descendant on "under 25 OR any discapacidad", so an over-25
@@ -131,22 +137,27 @@ def test_discapacidad_does_not_widen_membership_only_the_limit() -> None:
     """
     over_25_with_discapacidad = _child(born=date(1995, 1, 1), grado=65)
 
-    assert _counts(over_25_with_discapacidad).total == 1
+    assert _counts(governed_fact_scope, over_25_with_discapacidad).total == 1
 
 
-def test_a_child_who_died_before_the_filing_year_is_not_counted() -> None:
+def test_a_child_who_died_before_the_filing_year_is_not_counted(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """Birth date alone goes on satisfying the age limb indefinitely."""
-    assert _counts(_child(born=date(EXERCISE - 15, 1, 1), died=date(EXERCISE - 2, 5, 1))).total == 1
+    assert (
+        _counts(governed_fact_scope, _child(born=date(EXERCISE - 15, 1, 1), died=date(EXERCISE - 2, 5, 1))).total == 1
+    )
 
 
-def test_a_child_who_died_during_the_filing_year_is_still_counted() -> None:
+def test_a_child_who_died_during_the_filing_year_is_still_counted(
+    governed_fact_scope: PinnedAuthorityOperation,
+) -> None:
     """The premium was paid on cover the article allowed while they lived."""
-    assert _counts(_child(born=date(EXERCISE - 15, 1, 1), died=date(EXERCISE, 5, 1))).total == 2
+    assert _counts(governed_fact_scope, _child(born=date(EXERCISE - 15, 1, 1), died=date(EXERCISE, 5, 1))).total == 2
 
 
-def test_a_household_sums_both_limbs_across_every_insured_person() -> None:
+def test_a_household_sums_both_limbs_across_every_insured_person(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """The whole shape: the cap is a sum over two populations, not one times a count."""
     counts = _counts(
+        governed_fact_scope,
         _child(born=date(EXERCISE - 15, 1, 1)),
         _child(born=date(EXERCISE - 10, 1, 1), grado=65),
         has_spouse=True,

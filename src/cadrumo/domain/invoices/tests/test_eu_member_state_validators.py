@@ -37,41 +37,43 @@ def test_eu_member_state_codes_match_substrate_catalogue_27_states(
     northern_ireland = catalogue.require("xi")
     members = tuple(member for member in catalogue.choices if member != northern_ireland)
     assert len(members) == 27
-    assert all(is_eu_member_state_code(member.value.upper(), effective_date=_ON) for member in members)
-    assert not is_eu_member_state_code("XI", effective_date=_ON)
+    assert all(
+        is_eu_member_state_code(member.value.upper(), effective_date=_ON, authority=operation) for member in members
+    )
+    assert not is_eu_member_state_code("XI", effective_date=_ON, authority=operation)
 
 
 def test_is_eu_member_state_code_accepts_each_substrate_member(operation: PinnedAuthorityOperation) -> None:
     catalogue = resolve_eu_member_state_catalogue(effective_date=_ON, authority=operation)
     northern_ireland = catalogue.require("xi")
     for member in (member for member in catalogue.choices if member != northern_ireland):
-        assert is_eu_member_state_code(member.value.upper(), effective_date=_ON) is True
-        assert is_eu_member_state_code(member.value.lower(), effective_date=_ON) is True
-        assert is_eu_member_state_code(f"  {member.value}  ", effective_date=_ON) is True
+        assert is_eu_member_state_code(member.value.upper(), effective_date=_ON, authority=operation) is True
+        assert is_eu_member_state_code(member.value.lower(), effective_date=_ON, authority=operation) is True
+        assert is_eu_member_state_code(f"  {member.value}  ", effective_date=_ON, authority=operation) is True
 
 
-def test_is_eu_member_state_code_rejects_non_eu_codes() -> None:
+def test_is_eu_member_state_code_rejects_non_eu_codes(_authority_scope: PinnedAuthorityOperation) -> None:
     for non_eu in ("GB", "XI", "CH", "NO", "IS", "US", "CA", "TR", "MX", "JP", "BR"):
-        assert is_eu_member_state_code(non_eu, effective_date=_ON) is False, non_eu
+        assert is_eu_member_state_code(non_eu, effective_date=_ON, authority=_authority_scope) is False, non_eu
 
 
-def test_is_eu_member_state_code_rejects_malformed_inputs() -> None:
+def test_is_eu_member_state_code_rejects_malformed_inputs(_authority_scope: PinnedAuthorityOperation) -> None:
     for bad in ("", "X", "ESP", "1F", "&&", "  "):
-        assert is_eu_member_state_code(bad, effective_date=_ON) is False, bad
+        assert is_eu_member_state_code(bad, effective_date=_ON, authority=_authority_scope) is False, bad
 
 
 def test_membership_resolves_at_the_envelope_floor_and_horizon(operation: PinnedAuthorityOperation) -> None:
     envelope = operation.supported_filing_years().date_envelope()
     for day in (envelope.floor, envelope.horizon):
-        assert is_eu_member_state_code("DE", effective_date=day) is True
-        assert is_eu_member_state_code("US", effective_date=day) is False
+        assert is_eu_member_state_code("DE", effective_date=day, authority=operation) is True
+        assert is_eu_member_state_code("US", effective_date=day, authority=operation) is False
 
 
 def test_membership_takes_the_supplied_date_and_never_the_run_date(operation: PinnedAuthorityOperation) -> None:
     """A date below the support floor is refused by the dated read, proving the date is the one resolved."""
     envelope = operation.supported_filing_years().date_envelope()
     with pytest.raises(RegistryValidationError, match="outside the supported filing years"):
-        is_eu_member_state_code("DE", effective_date=date(envelope.floor.year - 1, 6, 1))
+        is_eu_member_state_code("DE", effective_date=date(envelope.floor.year - 1, 6, 1), authority=operation)
 
 
 def test_validate_country_code_remains_permissive_for_general_invoice_use() -> None:

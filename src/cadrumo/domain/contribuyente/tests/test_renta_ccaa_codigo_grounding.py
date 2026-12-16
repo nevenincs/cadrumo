@@ -142,15 +142,20 @@ def _mismatches_against_xsd(table: Mapping[CCAA, str], documented: Mapping[str, 
     return found
 
 
-def test_production_codigos_match_the_xsd_documented_table() -> None:
+def test_production_codigos_match_the_xsd_documented_table(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """Each community's código equals the one AEAT documents under its name."""
-    assert _mismatches_against_xsd(renta_modelo100_ccaa_codigos(), _authoritative_table()) == []
+    assert (
+        _mismatches_against_xsd(renta_modelo100_ccaa_codigos(authority=governed_fact_scope), _authoritative_table())
+        == []
+    )
 
 
 def test_the_accessor_and_the_table_agree(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """The exported accessor returns exactly what the grounded table holds."""
     for community in ccaa_choices(authority=governed_fact_scope):
-        assert modelo100_ccaa_codigo(community) == renta_modelo100_ccaa_codigos()[community]
+        assert (
+            modelo100_ccaa_codigo(community) == renta_modelo100_ccaa_codigos(authority=governed_fact_scope)[community]
+        )
 
 
 def test_the_grounding_detects_a_swapped_codigo(governed_fact_scope: PinnedAuthorityOperation) -> None:
@@ -165,10 +170,10 @@ def test_the_grounding_detects_a_swapped_codigo(governed_fact_scope: PinnedAutho
     documented = _authoritative_table()
     madrid = ccaa_member("MADRID", authority=governed_fact_scope)
     murcia = ccaa_member("MURCIA", authority=governed_fact_scope)
-    swapped = dict(renta_modelo100_ccaa_codigos())
+    swapped = dict(renta_modelo100_ccaa_codigos(authority=governed_fact_scope))
     swapped[madrid], swapped[murcia] = (
-        renta_modelo100_ccaa_codigos()[murcia],
-        renta_modelo100_ccaa_codigos()[madrid],
+        renta_modelo100_ccaa_codigos(authority=governed_fact_scope)[murcia],
+        renta_modelo100_ccaa_codigos(authority=governed_fact_scope)[madrid],
     )
 
     reported = _mismatches_against_xsd(swapped, documented)
@@ -181,20 +186,22 @@ def test_the_grounding_detects_a_swapped_codigo(governed_fact_scope: PinnedAutho
 def test_every_ccaa_member_carries_a_codigo(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """No community may fall out of the table and export as a default."""
     choices = set(ccaa_choices(authority=governed_fact_scope))
-    assert set(renta_modelo100_ccaa_codigos()) == choices
+    assert set(renta_modelo100_ccaa_codigos(authority=governed_fact_scope)) == choices
     assert set(_AEAT_NOMBRE) == choices
 
 
-def test_production_codigos_are_accepted_by_the_xsd_enumeration() -> None:
+def test_production_codigos_are_accepted_by_the_xsd_enumeration(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """Every exported código passes the constraint AEAT's validator applies."""
     enumeration, _ = _tipo_ccaa(
         _M100_FILES / "29-100-esquema-xsd-ejercicio-2024-actualizado-19-01-2026-747-kb-ejecutable.xsd",
     )
 
-    assert set(renta_modelo100_ccaa_codigos().values()) <= enumeration
+    assert set(renta_modelo100_ccaa_codigos(authority=governed_fact_scope).values()) <= enumeration
 
 
-def test_the_two_ciudades_autonomas_are_reachable_and_no_residente_is_not() -> None:
+def test_the_two_ciudades_autonomas_are_reachable_and_no_residente_is_not(
+    governed_fact_scope: PinnedAuthorityOperation,
+) -> None:
     """18 and 19 are claimed by the two ciudades autónomas; 20 is claimed by nothing.
 
     Ceuta and Melilla are territorio común for IRPF and file Modelo 100, so their
@@ -202,7 +209,7 @@ def test_the_two_ciudades_autonomas_are_reachable_and_no_residente_is_not() -> N
     this catalogue records, so no member may claim it.
     """
     documented = _authoritative_table()
-    exported = renta_modelo100_ccaa_codigos()
+    exported = renta_modelo100_ccaa_codigos(authority=governed_fact_scope)
 
     assert documented["18"] == "CIUDAD DE CEUTA"
     assert documented["19"] == "CIUDAD DE MELILLA"

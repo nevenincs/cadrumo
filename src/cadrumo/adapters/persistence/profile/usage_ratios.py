@@ -270,7 +270,7 @@ def load_usage_ratios_with_censo_guard(
             unset.
     """
     profile = load_usage_ratios(bucket_id=bucket_id, operation=operation, objects=objects)
-    home_office = home_office_categories()
+    home_office = home_office_categories(authority=operation)
     persisted_home_office = {category: ratio for category, ratio in profile.ratios.items() if category in home_office}
     if not persisted_home_office:
         return profile

@@ -78,7 +78,7 @@ def is_eu_member_state_code(
     value: str,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return ``True`` when ``value`` matches one of the 27 EU Member State codes on ``effective_date``.
 

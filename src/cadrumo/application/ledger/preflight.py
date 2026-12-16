@@ -770,7 +770,7 @@ def _missing_home_office_afectacion_detail(
         operation=operation,
         profile_record=profile_record,
     )
-    if any(category in ratios for category in home_office_categories()):
+    if any(category in ratios for category in home_office_categories(authority=operation)):
         return None
     return _words(LedgerPreflightIssueReason.MISSING_HOME_OFFICE_AFECTACION.value)
 

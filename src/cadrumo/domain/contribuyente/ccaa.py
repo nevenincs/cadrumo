@@ -96,7 +96,7 @@ class CCAA(str):
         code: str,
         *,
         effective_date: date | None = None,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> Self:
         """Resolve one of the registry-declared three-letter aliases."""
         from ..calculations.registry.ccaa_catalogue import resolve_ccaa_catalogue
@@ -111,7 +111,7 @@ class CCAA(str):
         label: str,
         *,
         effective_date: date | None = None,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> Self:
         """Resolve a canonical token, normalized label, or ISO alias."""
         from ..calculations.registry.ccaa_catalogue import resolve_ccaa_catalogue

@@ -108,7 +108,7 @@ def modelo100_ecivil_export_code(
     raise ValueError(f"Modelo 100 ECIVIL export code must be one of {', '.join(accepted)}; got {code!r}")
 
 
-def renta_modelo100_ccaa_codigos(*, authority: GovernedFactSource | None = None) -> Mapping[CCAA, str]:
+def renta_modelo100_ccaa_codigos(*, authority: GovernedFactSource) -> Mapping[CCAA, str]:
     """Return the official Modelo 100 CCAA códigos the registry declares.
 
     The numbering belongs to Modelo 100 alone. Other modelos and the INE number the
