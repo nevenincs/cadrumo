@@ -272,16 +272,17 @@ class Modelo210AgrupacionRentaRowWireV1(_WireDetailRowMirror):
             tipo_renta_code=self.tipo_renta_code,
             importe=Decimal(self.importe),
             tipo_gravamen=Decimal(self.tipo_gravamen),
-            pagador_mode=resolve_m210_payer_mode(self.pagador_mode),
+            pagador_mode=self.pagador_mode,
             pagador_id=self.pagador_id,
             deriva_de_bien_derecho=self.deriva_de_bien_derecho,
             bien_derecho_id=self.bien_derecho_id,
         )
 
     def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
-        """Validate M210 tipo-de-renta code width against ``authority``."""
+        """Validate M210 tipo-de-renta code width and payer mode against ``authority``."""
         selected = require_explicit_authority(authority, subject="Modelo210AgrupacionRentaRowWireV1")
         require_form_width_for(self.tipo_renta_code, "m210.tipo_renta_digits", authority=selected)
+        resolve_m210_payer_mode(self.pagador_mode, authority=selected)
         return self
 
 

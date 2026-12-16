@@ -89,9 +89,7 @@ def _classification(
     effective_date = _DEVENGO_DATE
     payer_mode = required_m210_payer_mode_for_code(
         code, effective_date=effective_date, authority=authority
-    ) or resolve_m210_payer_mode(
-        effective_date=effective_date,
-    )
+    ) or resolve_m210_payer_mode(effective_date=effective_date, authority=authority)
     return M210IncomeClassification(
         official_tipo_renta_code=code,
         gross_income_amount=gross_income_amount,
@@ -141,14 +139,14 @@ def _gross_total(result: IrnrIncomeLedgerAggregation) -> Decimal:
     return values.get("rendimientos_integros", Decimal("0"))
 
 
-def _annual_evidence_row() -> Modelo210AgrupacionRentaRow:
+def _annual_evidence_row(*, authority: GovernedFactSource) -> Modelo210AgrupacionRentaRow:
     """Supply the registry-required annual legal evidence, separate from [5]."""
     return Modelo210AgrupacionRentaRow(
         source_id="m210-ledger-mode-annual-evidence",
         tipo_renta_code="01",
         importe=Decimal("900.00"),
         tipo_gravamen=Decimal("0.24"),
-        pagador_mode=resolve_m210_payer_mode(effective_date=_DEVENGO_DATE),
+        pagador_mode=resolve_m210_payer_mode(effective_date=_DEVENGO_DATE, authority=authority),
         pagador_id="ES-PAGADOR-210",
         deriva_de_bien_derecho=True,
         bien_derecho_id="ES-ACTIVO-210",
@@ -389,7 +387,7 @@ def _calculate_m210(work_unit_id, *, casilla_inputs, tipo_renta, **options):
         )
 
 
-def _refused_m210_mode_requests() -> tuple[dict[str, object], ...]:
+def _refused_m210_mode_requests(*, authority: GovernedFactSource) -> tuple[dict[str, object], ...]:
     """Requests that mix manual and ledger gross-income authority and must be refused."""
     return (
         {
@@ -397,14 +395,14 @@ def _refused_m210_mode_requests() -> tuple[dict[str, object], ...]:
             "tipo_renta": "pension",
             "m210_official_tipo_renta_code": "01",
             "m210_gross_income_source_mode": M210GrossIncomeSourceMode.MANUAL,
-            "detail_rows": (_annual_evidence_row(),),
+            "detail_rows": (_annual_evidence_row(authority=authority),),
         },
         {
             "casilla_inputs": {"rendimientos_integros": Decimal("777.00")},
             "tipo_renta": "general",
             "m210_official_tipo_renta_code": "01",
             "m210_gross_income_source_mode": M210GrossIncomeSourceMode.LEDGER,
-            "detail_rows": (_annual_evidence_row(),),
+            "detail_rows": (_annual_evidence_row(authority=authority),),
         },
         {
             "casilla_inputs": {},
@@ -422,7 +420,7 @@ def _refused_m210_mode_requests() -> tuple[dict[str, object], ...]:
             "tipo_renta": "general",
             "m210_official_tipo_renta_code": "01",
             "m210_gross_income_source_mode": M210GrossIncomeSourceMode.LEDGER,
-            "detail_rows": (_annual_evidence_row(),),
+            "detail_rows": (_annual_evidence_row(authority=authority),),
         },
     )
 
@@ -536,10 +534,10 @@ def test_m210_gross_income_source_mode_keeps_manual_and_ledger_authority_exclusi
             tipo_renta="general",
             m210_official_tipo_renta_code="01",
             m210_gross_income_source_mode=M210GrossIncomeSourceMode.MANUAL,
-            detail_rows=(_annual_evidence_row(),),
+            detail_rows=(_annual_evidence_row(authority=operation),),
         )
         manual = manual_result.revision
-        for refused in _refused_m210_mode_requests():
+        for refused in _refused_m210_mode_requests(authority=operation):
             with pytest.raises(ModeloAggregationBindingError):
                 _calculate_m210(work_unit.work_unit_id, **refused)
         ledger = _calculate_m210(

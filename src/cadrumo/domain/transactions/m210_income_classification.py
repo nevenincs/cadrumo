@@ -124,7 +124,7 @@ def resolve_m210_payer_mode(
     value: object | None = None,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> M210PayerMode:
     """Project an operator or stored payer-mode token from the detail fact."""
     modes, default_mode, _ = _registry_m210_payer_mode_declarations(effective_date, operation=authority)

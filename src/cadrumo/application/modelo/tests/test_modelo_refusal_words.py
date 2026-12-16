@@ -27,6 +27,7 @@ from ....domain.attachments.errors import AttachmentValidationError
 from ....domain.attachments.m303_filing_evidence import M303Exonerado390ApplicabilityAssertion
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.censo_modelos import CensoModeloEventKind
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.deadlines.models import IVARegime, TaxpayerProfile
 from ....domain.modelos.errors import Modelo036PriorAltaRequiredError, Modelo036TerminalStateError, ModeloError
@@ -237,13 +238,13 @@ def _annual_m210_unit(operation: PinnedAuthorityOperation) -> WorkUnit:
     )
 
 
-def _lease_row(source_id: str) -> Modelo210AgrupacionRentaRow:
+def _lease_row(source_id: str, *, authority: GovernedFactSource) -> Modelo210AgrupacionRentaRow:
     return Modelo210AgrupacionRentaRow(
         source_id=source_id,
         tipo_renta_code="01",
         importe=Decimal("100.00"),
         tipo_gravamen=Decimal("0.24"),
-        pagador_mode=resolve_m210_payer_mode(effective_date=date(_YEAR, 1, 1)),
+        pagador_mode=resolve_m210_payer_mode(effective_date=date(_YEAR, 1, 1), authority=authority),
         pagador_id="ES-PAGADOR-1",
         deriva_de_bien_derecho=True,
         bien_derecho_id="ES-INMUEBLE-1",
@@ -262,7 +263,7 @@ def test_two_grouped_rows_with_one_source_id_are_worded(operation: PinnedAuthori
     with pytest.raises(ModeloError) as raised:
         validate_m210_agrupacion_renta_rows_for_calculation(
             work_unit=_annual_m210_unit(operation),
-            detail_rows=(_lease_row("same"), _lease_row("same")),
+            detail_rows=(_lease_row("same", authority=operation), _lease_row("same", authority=operation)),
             m210_official_tipo_renta_code="01",
         )
     _assert_words(raised.value, "application.modelo.errors.m210_agrupacion_duplicate_source_id")

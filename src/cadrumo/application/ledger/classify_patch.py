@@ -218,6 +218,7 @@ def _resolve_m210_classification(
             payer_id=m210.payer_id,
             asset_or_right_id=m210.asset_or_right_id,
             transaction_repository=snapshot,
+            authority=operation,
         )
 
 

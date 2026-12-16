@@ -34,8 +34,8 @@ def test_tipo_renta_tokens_are_published_by_the_validated_catalogue(operation: P
     assert all(catalogue.require(token) is token for token in catalogue.all_tokens)
 
 
-def test_payer_mode_is_projected_by_the_selected_detail_catalogue() -> None:
-    payer_mode = resolve_m210_payer_mode(effective_date=_EFFECTIVE_DATE)
+def test_payer_mode_is_projected_by_the_selected_detail_catalogue(operation: PinnedAuthorityOperation) -> None:
+    payer_mode = resolve_m210_payer_mode(effective_date=_EFFECTIVE_DATE, authority=operation)
 
     assert isinstance(payer_mode, M210PayerMode)
     assert payer_mode.value == str(payer_mode)

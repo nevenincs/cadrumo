@@ -24,6 +24,7 @@ from typing import TypedDict
 import pytest
 
 from ....core.irnr import M210PayerMode
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.errors import TransactionValidationError
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -121,20 +122,18 @@ def _complete(**overrides: object) -> _Answers:
     return payload
 
 
-def test_supplying_no_answer_at_all_asks_for_nothing() -> None:
+def test_supplying_no_answer_at_all_asks_for_nothing(operation: PinnedAuthorityOperation) -> None:
     """An operator not classifying under M210 must not be made to."""
     with _stored(_transaction(provider_id="a", direction=TransactionDirection.INCOMING)) as repository:
         transaction_id = next(iter(repository.load().transactions))
         result = resolve_m210_income_classification(
-            bucket_id=_BUCKET,
-            transaction_id=transaction_id,
-            transaction_repository=repository,
+            bucket_id=_BUCKET, transaction_id=transaction_id, transaction_repository=repository, authority=operation
         )
 
     assert result is None
 
 
-def test_a_complete_declaration_on_an_incoming_row_is_built() -> None:
+def test_a_complete_declaration_on_an_incoming_row_is_built(operation: PinnedAuthorityOperation) -> None:
     """The supported path, so every refusal below is not vacuous."""
     with _stored(_transaction(provider_id="a", direction=TransactionDirection.INCOMING)) as repository:
         transaction_id = next(iter(repository.load().transactions))
@@ -142,6 +141,7 @@ def test_a_complete_declaration_on_an_incoming_row_is_built() -> None:
             bucket_id=_BUCKET,
             transaction_id=transaction_id,
             transaction_repository=repository,
+            authority=operation,
             **_complete(),
         )
 
@@ -153,7 +153,7 @@ def test_a_complete_declaration_on_an_incoming_row_is_built() -> None:
 
 
 @pytest.mark.parametrize("omitted", ["tipo_renta_code", "gross_income_amount", "applicable_rate", "payer_mode"])
-def test_omitting_any_single_answer_refuses(omitted: str) -> None:
+def test_omitting_any_single_answer_refuses(omitted: str, operation: PinnedAuthorityOperation) -> None:
     """Each of the four is load-bearing, so each is checked separately.
 
     A single case would pass while three of the four were silently optional.
@@ -170,13 +170,14 @@ def test_omitting_any_single_answer_refuses(omitted: str) -> None:
                 bucket_id=_BUCKET,
                 transaction_id=transaction_id,
                 transaction_repository=repository,
+                authority=operation,
                 **answers,
             )
 
     assert omitted in str(getattr(excinfo.value, "context", {}).get("missing", ""))
 
 
-def test_an_outgoing_row_cannot_carry_the_declaration() -> None:
+def test_an_outgoing_row_cannot_carry_the_declaration(operation: PinnedAuthorityOperation) -> None:
     """Modelo 210 declares income; a payment out is not income.
 
     Refused even though every answer is present, because completeness is not
@@ -189,6 +190,7 @@ def test_an_outgoing_row_cannot_carry_the_declaration() -> None:
                 bucket_id=_BUCKET,
                 transaction_id=transaction_id,
                 transaction_repository=repository,
+                authority=operation,
                 **_complete(),
             )
 
@@ -197,7 +199,7 @@ def test_an_outgoing_row_cannot_carry_the_declaration() -> None:
     assert context.get("actual_direction") == TransactionDirection.OUTGOING.value
 
 
-def test_an_absent_transaction_is_refused_and_named_as_absent() -> None:
+def test_an_absent_transaction_is_refused_and_named_as_absent(operation: PinnedAuthorityOperation) -> None:
     """A missing row is distinguishable from a wrongly-directed one."""
     with (
         _stored(_transaction(provider_id="a", direction=TransactionDirection.INCOMING)) as repository,
@@ -207,13 +209,14 @@ def test_an_absent_transaction_is_refused_and_named_as_absent() -> None:
             bucket_id=_BUCKET,
             transaction_id="f" * 64,
             transaction_repository=repository,
+            authority=operation,
             **_complete(),
         )
 
     assert getattr(excinfo.value, "context", {}).get("actual_direction") == "absent"
 
 
-def test_the_direction_rule_is_checked_only_after_completeness() -> None:
+def test_the_direction_rule_is_checked_only_after_completeness(operation: PinnedAuthorityOperation) -> None:
     """An operator gets the answerable problem first.
 
     Told 'wrong direction' while three answers are also missing, they fix the
@@ -229,6 +232,7 @@ def test_the_direction_rule_is_checked_only_after_completeness() -> None:
                 bucket_id=_BUCKET,
                 transaction_id=transaction_id,
                 transaction_repository=repository,
+                authority=operation,
                 **answers,
             )
 

@@ -185,13 +185,17 @@ def test_an_unrecognised_official_tipo_renta_code_serves_an_operator_decision(
     _assert_door(refused.value, "m210.tipo_renta.official_code_mismatch", NoRecoveryOutcome.OPERATOR_DECISION)
 
 
-def test_manual_agrupacion_rows_over_the_ledger_route_serve_an_operator_decision() -> None:
+def test_manual_agrupacion_rows_over_the_ledger_route_serve_an_operator_decision(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     row = Modelo210AgrupacionRentaRow(
         source_id="manual-renta-jan",
         tipo_renta_code="01",
         importe=Decimal("100.00"),
         tipo_gravamen=Decimal("0.24"),
-        pagador_mode=resolve_m210_payer_mode(effective_date=date(filing_year_envelope().horizon, 1, 1)),
+        pagador_mode=resolve_m210_payer_mode(
+            effective_date=date(filing_year_envelope().horizon, 1, 1), authority=authority_operation
+        ),
         pagador_id="ES-PAGADOR-1",
         deriva_de_bien_derecho=False,
     )
