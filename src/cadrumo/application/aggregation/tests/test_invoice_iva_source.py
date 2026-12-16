@@ -96,7 +96,7 @@ def test_a_paying_movement_contributes_no_iva_and_its_invoice_does() -> None:
     side = _side((invoice,), (paid, unlinked))
 
     assert side.payments.paid_transaction_ids == frozenset({paid.transaction_id})
-    assert {movement.transaction_id for movement in side.unpaid_window} == {unlinked.transaction_id}
+    assert {movement.transaction_id for movement in side.unpaid_window.values()} == {unlinked.transaction_id}
     assert [observation.ledger_id for observation in side.source.observations] == [f"invoice:{invoice.invoice_id}:0"]
     assert side.source.findings == ()
 
@@ -163,7 +163,7 @@ def test_a_bien_de_inversion_movement_stays_the_carrier_for_its_register() -> No
 
     assert side.payments.source_invoices == ()
     assert side.payments.paid_transaction_ids == frozenset()
-    assert [movement.transaction_id for movement in side.unpaid_window] == [acquisition.transaction_id]
+    assert [movement.transaction_id for movement in side.unpaid_window.values()] == [acquisition.transaction_id]
 
 
 def test_a_paying_movement_whose_own_figures_disagree_is_reported() -> None:
@@ -357,7 +357,7 @@ def test_a_link_held_on_the_movement_alone_still_makes_it_payment_evidence() -> 
     side = _side((invoice,), (figured,))
 
     assert side.payments.paid_transaction_ids == frozenset({figured.transaction_id})
-    assert tuple(side.unpaid_window) == ()
+    assert tuple(side.unpaid_window.values()) == ()
     assert [observation.ledger_id for observation in side.source.observations] == [f"invoice:{invoice.invoice_id}:0"]
     assert side.source.findings == ()
 
