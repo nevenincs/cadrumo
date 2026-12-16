@@ -28,6 +28,7 @@ from cadrumo.application.filing.runtime import (
 )
 from cadrumo.application.filing.tests.export_support import filer_with_nothing_else, m151_producer_snapshot
 from cadrumo.core.aggregation import BindingAggregationOp
+from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.modelo import Modelo
 from cadrumo.core.period import Period
 from cadrumo.core.prior_domiciliation_election import PriorDomiciliationElection
@@ -36,7 +37,10 @@ from cadrumo.domain.calculations.registry.binding_aggregation import binding_agg
 from cadrumo.domain.calculations.registry.binding_selector_utils import selector_as_dict
 from cadrumo.domain.calculations.registry.binding_targets import revision_bindings_by_id
 from cadrumo.domain.calculations.registry.bindings import resolve_available_bound_inputs_by_casilla_id
+from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.export_xml_dictionary import XmlDictionaryEntry, xml_dictionary_entries
+from cadrumo.domain.calculations.registry.schema_references import TemporalProjectionDirection
+from cadrumo.domain.calculations.registry.temporal import revision_temporal_resolution
 from cadrumo.domain.calculations.registry.tests.authored_editions import supported_authored_exercises
 from cadrumo.domain.filing.errors import FilingExportCasillaValueRefusedError
 from cadrumo.domain.filing.protocols import ModeloInputValue
@@ -66,12 +70,16 @@ _IDENTITY: dict[str, object] = {
 
 
 def _provider(operation: PinnedAuthorityOperation, year: int) -> RegistrySchemaAccessor | None:
-    """Return the edition's provider; an edition outside the supported span must refuse to give one."""
-    if operation.supported_filing_years().admits_coordinate(year):
+    """Return the edition's provider; a year below the supported span is a projection and gets no filing one."""
+    if operation.supported_filing_years().clamp_coordinate(year) == year:
         return _open_provider(operation, year)
-    with pytest.raises(ModeloApplicationError) as refused:
+    projected = operation.snapshot("100", filing_year=year, period="0A", grade=RegistryAuthorityGrade.CALCULATION)
+    resolution = revision_temporal_resolution(
+        projected.revision, filing_year=year, period="0A", support=operation.supported_filing_years()
+    )
+    assert resolution.projection_direction is TemporalProjectionDirection.BACKWARD
+    with pytest.raises(RegistryValidationError, match="reaches 'calculation' authority at most"):
         _open_provider(operation, year)
-    assert str(refused.value.translated_message).endswith("registry_empty_for_period")
     return None
 
 
@@ -266,7 +274,7 @@ def _editions_with_activity_rows(
     editions = tuple(
         (year, provider, *columns[0])
         for year in sorted(_XSD_BY_YEAR)
-        if operation.supported_filing_years().admits_coordinate(year)
+        if operation.supported_filing_years().clamp_coordinate(year) == year
         and (columns := _activity_row_columns(provider := _open_provider(operation, year)))
     )
     # The first edition with a per-activity row book must reach these tests, or they prove nothing.

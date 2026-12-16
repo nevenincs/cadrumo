@@ -34,7 +34,6 @@ from ...domain.calculations.registry.relations import (
     relation_source_requirements,
 )
 from ...domain.calculations.registry.schema import RegistrySnapshot
-from ...domain.calculations.registry.snapshot_globals import SupportedFilingYearsCatalogue
 from ...domain.justificante.protocols import JustificanteRepositoryProtocol
 from ...domain.modelos.calculation_revision import CalculationRevisionCatalogue
 from ...domain.modelos.filing_record import (
@@ -88,16 +87,8 @@ from .verification_report_gate import require_verification_report_coordinates_cu
 
 def cross_period_dependency_requirements(
     snapshot: RegistrySnapshot,
-    *,
-    support: SupportedFilingYearsCatalogue | None = None,
 ) -> tuple[CrossPeriodDependencyRequirement, ...]:
     """Return the dependency records for ``snapshot``.
-
-    Each previous-filing record is marked ``source_outside_envelope`` when the
-    support envelope refuses its source filing year; the mark never removes a
-    record, so the dependency inventory is the same whatever the envelope.
-    ``support`` is the pinned operation's catalogue; omitted, the snapshot's own
-    pinned catalogue decides, and a snapshot that carries none marks nothing.
 
     Derives
     :class:`~application.calculations.cross_period_models.CrossPeriodDependencyRequirement`
@@ -115,11 +106,7 @@ def cross_period_dependency_requirements(
         filing_year=snapshot.filing_year,
         period=snapshot.period,
     ):
-        for item in _requirements_from_previous_filing(
-            requirement,
-            snapshot=snapshot,
-            support=snapshot.supported_filing_years if support is None else support,
-        ):
+        for item in _requirements_from_previous_filing(requirement, snapshot=snapshot):
             requirements.setdefault(item.key, item)
     for requirement in relation_source_requirements(
         snapshot.revision,
@@ -462,8 +449,6 @@ _ATTESTABLE_BINDING_SOURCES: Final[frozenset[BindingSourceKind]] = frozenset(
 
 def declared_attestable_carry_requirements(
     snapshot: RegistrySnapshot,
-    *,
-    support: SupportedFilingYearsCatalogue | None = None,
 ) -> dict[BindingId, tuple[CrossPeriodDependencyRequirement, ...]]:
     """Return, per scalar carry binding the registry declares a stated figure possible for, the returns it reads.
 
@@ -471,21 +456,18 @@ def declared_attestable_carry_requirements(
     listed when its value is read from earlier returns through an attestable
     origin, so a figure the filer states can stand in for them. Whether the
     statement is admitted now depends on which of those returns the profile
-    holds (:func:`attestable_carry_sources`). ``support`` is as for
-    :func:`cross_period_dependency_requirements`.
+    holds (:func:`attestable_carry_sources`).
 
     Parameter types: ``snapshot`` (:class:`~cadrumo.domain.calculations.registry.schema.RegistrySnapshot`).
     """
     return {
         binding_id: tuple(requirements)
-        for binding_id, requirements in _attestable_requirements_by_binding(snapshot, support=support).items()
+        for binding_id, requirements in _attestable_requirements_by_binding(snapshot).items()
     }
 
 
 def _attestable_requirements_by_binding(
     snapshot: RegistrySnapshot,
-    *,
-    support: SupportedFilingYearsCatalogue | None,
 ) -> dict[BindingId, list[CrossPeriodDependencyRequirement]]:
     """Group the attestable-origin requirements under each scalar carry binding they feed."""
     scalar_binding_ids = {
@@ -496,7 +478,7 @@ def _attestable_requirements_by_binding(
     by_binding: dict[BindingId, list[CrossPeriodDependencyRequirement]] = {}
     if not scalar_binding_ids:
         return by_binding
-    for requirement in cross_period_dependency_requirements(snapshot, support=support):
+    for requirement in cross_period_dependency_requirements(snapshot):
         if requirement.origin not in _ATTESTABLE_ORIGINS:
             continue
         for binding_id in requirement.origin_ids:
@@ -525,7 +507,7 @@ def attestable_carry_sources(
 
     Parameter types: ``snapshot`` (:class:`~cadrumo.domain.calculations.registry.schema.RegistrySnapshot`).
     """
-    by_binding = _attestable_requirements_by_binding(snapshot, support=operation.supported_filing_years())
+    by_binding = _attestable_requirements_by_binding(snapshot)
     return {
         binding_id: tuple(requirements)
         for binding_id, requirements in by_binding.items()
@@ -737,7 +719,7 @@ def _clean_state_requirement_scope(
     filing_catalogue: ModeloRecordCatalogue,
 ) -> _CleanStateRequirementScope:
     """Derive and disposition registry requirements before evaluating their sources."""
-    all_requirements = cross_period_dependency_requirements(snapshot, support=operation.supported_filing_years())
+    all_requirements = cross_period_dependency_requirements(snapshot)
     non_filer_modelos = cross_period_clean_state_non_filer_modelos(
         snapshot,
         taxpayer_files_economic_activity=taxpayer_files_economic_activity,
@@ -1189,7 +1171,6 @@ def _requirements_from_previous_filing(
     requirement: RegistryFoldRequirement,
     *,
     snapshot: RegistrySnapshot,
-    support: SupportedFilingYearsCatalogue | None,
 ) -> Iterable[CrossPeriodDependencyRequirement]:
     grouped_keys = per_grupo_member_requirement_keys(
         snapshot.revision,
@@ -1209,7 +1190,6 @@ def _requirements_from_previous_filing(
         legal_refs=requirement.legal_refs,
         source_refs=requirement.source_refs,
         requires_member_fan_in=(requirement.source_modelo, requirement.filing_year, source_period) in grouped_keys,
-        source_outside_envelope=support is not None and not support.admits_filing_year(requirement.filing_year),
     )
 
 

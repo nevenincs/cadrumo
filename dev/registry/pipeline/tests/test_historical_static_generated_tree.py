@@ -7,7 +7,6 @@ from dataclasses import replace
 import pytest
 
 from cadrumo.domain.calculations.registry.errors import (
-    FilingYearOutsideSupportEnvelopeError,
     NoRevisionForPeriodError,
     RegistryValidationError,
 )
@@ -54,7 +53,7 @@ def test_m232_historical_tree_has_static_inspection_and_no_filing_snapshot(tmp_p
     assert result.layout == rendered.layout
     assert result.provenance_manifest == rendered.provenance_manifest
 
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError):
+    with pytest.raises(RegistryValidationError, match="reaches 'calculation' authority at most"):
         validate(replace(prepared.validation, historical_static_source_ref=None))
     with pytest.raises(RegistryValidationError, match="source differs from the exact selected official design"):
         validate(replace(prepared.validation, historical_static_source_ref=_LATE_SOURCE))

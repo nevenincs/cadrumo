@@ -143,31 +143,32 @@ def test_extracts_the_tax_id_from_the_english_render_receipt(operation: PinnedAu
     This is the regression gate. Tax-id extraction previously raised
     ``DeclaracionParseError`` (``tax_id_unresolved``) on this render, which made
     the receipt unreconcilable for any filer who used the English-language sede.
-    The anchor render is a filing year below the support envelope, so the gate
-    runs on the text the parser boundary reads rather than through filing
-    selection, which refuses the year.
     """
     modelo, stem, _year, _period = _ENGLISH_RENDER
 
     assert extract_tax_id(_parser_text(modelo, stem), authority=operation) == declared_tax_id(modelo, stem)
 
 
-def test_english_render_below_the_supported_floor_is_refused() -> None:
-    """The anchor render's filing year is outside the support envelope, so parsing refuses it."""
+def test_english_render_below_the_supported_floor_is_read() -> None:
+    """The anchor render's filing year is below the declared years and parses against the nearest edition."""
     modelo, stem, year, period = _ENGLISH_RENDER
     support = published_supported_filing_years()
-    assert support is not None and not support.admits_filing_year(year), (
-        "the English anchor render is now inside the support envelope; parse it end to end instead"
+    assert support is not None and year < support.floor, (
+        "the English anchor render is no longer below the declared years; cover it as a declared year instead"
     )
 
-    with pytest.raises(DeclaracionParseError), bundled_indexed_authority().operation() as operation:
-        parse_declaracion(
+    with bundled_indexed_authority().operation() as operation:
+        observation = parse_declaracion(
             _fixture(modelo, stem),
             modelo_override=modelo,
             año_override=year,
             period_override=period,
             operation=operation,
         )
+
+    assert observation.tax_id == declared_tax_id(modelo, stem)
+    assert observation.registry_snapshot_ref is not None
+    assert observation.registry_snapshot_ref.modelo_year == year
 
 
 @pytest.mark.parametrize("tax_id", ("12345678A", "X1234567A", "B12345678"))
@@ -254,20 +255,22 @@ def test_detects_the_header_stamp_on_the_english_render() -> None:
     assert template.detected_from == "header"
 
 
-def test_english_render_without_overrides_is_refused_on_its_detected_year() -> None:
-    """Detection carries the receipt, and the year it detects is then held to the envelope.
+def test_english_render_without_overrides_is_read_on_its_detected_year() -> None:
+    """Detection carries the receipt, and the year it detects is read as any other.
 
     M390 receipts print no period stamp in either render (the modelo is
     annual-only), so ``period_override`` remains the documented mechanism for
     that field. Everything else is read from the header stamp (asserted by
-    :func:`test_detects_the_header_stamp_on_the_english_render`); the detected
-    year lies below the support envelope, so the unaided parse must refuse
-    rather than resolve a revision.
+    :func:`test_detects_the_header_stamp_on_the_english_render`).
     """
-    modelo, stem, _year, period = _ENGLISH_RENDER
+    modelo, stem, year, period = _ENGLISH_RENDER
 
-    with pytest.raises(DeclaracionParseError), bundled_indexed_authority().operation() as operation:
-        parse_declaracion(_fixture(modelo, stem), period_override=period, operation=operation)
+    with bundled_indexed_authority().operation() as operation:
+        observation = parse_declaracion(_fixture(modelo, stem), period_override=period, operation=operation)
+
+    assert observation.modelo == modelo
+    assert observation.registry_snapshot_ref is not None
+    assert observation.registry_snapshot_ref.modelo_year == year
 
 
 @pytest.mark.parametrize(

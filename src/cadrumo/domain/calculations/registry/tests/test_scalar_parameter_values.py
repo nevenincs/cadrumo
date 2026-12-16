@@ -9,7 +9,7 @@ from typing import Literal
 import pytest
 from pydantic import ValidationError
 
-from ..formula_runtime_ops import resolve_parameter
+from ..formula_runtime_ops import resolve_dated_value, resolve_parameter
 from ..schema_formula import DatedValue, ParameterDefinition
 from .authored_editions import filing_year_envelope
 
@@ -54,3 +54,37 @@ def test_populated_scalar_parameter_resolves_through_the_runtime_contract() -> N
     )
 
     assert resolve_parameter(parameter, {"devengo_date": date(_YEAR, 6, 30)}) == Decimal("19")
+
+
+def _two_editions() -> ParameterDefinition:
+    return _parameter(
+        "ratio",
+        values=(
+            DatedValue(
+                value=Decimal("19"),
+                date_axis="devengo_date",
+                valid_from=date(_YEAR - 1, 1, 1),
+                valid_to=date(_YEAR - 1, 12, 31),
+            ),
+            DatedValue(
+                value=Decimal("21"),
+                date_axis="devengo_date",
+                valid_from=date(_YEAR, 1, 1),
+                valid_to=date(_YEAR, 12, 31),
+            ),
+        ),
+    )
+
+
+def test_a_date_before_every_dated_value_is_answered_by_the_earliest() -> None:
+    resolved = resolve_dated_value(_two_editions(), {"devengo_date": date(_YEAR - 2, 6, 30)})
+
+    assert resolved.value == Decimal("19")
+    assert resolved.valid_from == date(_YEAR - 1, 1, 1)
+
+
+def test_a_date_after_every_dated_value_is_answered_by_the_latest() -> None:
+    resolved = resolve_dated_value(_two_editions(), {"devengo_date": date(_YEAR + 1, 6, 30)})
+
+    assert resolved.value == Decimal("21")
+    assert resolved.valid_to == date(_YEAR, 12, 31)

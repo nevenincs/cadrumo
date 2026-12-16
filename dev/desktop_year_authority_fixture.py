@@ -85,7 +85,7 @@ def render_fixture() -> str:
         for tax_year in range(support.floor - 1, support.horizon + WALK_YEARS_LIMIT + 1):
             stance = {
                 "tax_year": tax_year,
-                "admitted": support.admits_filing_year(tax_year),
+                "admitted": support.clamp_coordinate(tax_year) == tax_year,
                 "beyond_last_admitted": is_projected_year(tax_year, support.projection_coordinate),
             }
             try:

@@ -63,9 +63,7 @@ def _fact_query_for_variant(
     query_type: Callable[..., GovernedFactQuery],
 ) -> GovernedFactQuery | None:
     effective_date = max(window.valid_from, envelope.floor)
-    if (window.valid_to is not None and window.valid_to < effective_date) or not envelope.admits_coordinate(
-        effective_date
-    ):
+    if window.valid_to is not None and window.valid_to < effective_date:
         return None
     filing_year = period = None
     selector = variant.period_selector

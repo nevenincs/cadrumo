@@ -21,7 +21,7 @@ See Also:
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import ROUND_CEILING, ROUND_DOWN, ROUND_HALF_UP, Decimal
 from enum import StrEnum
@@ -36,7 +36,7 @@ from .formula_input_keys import canonicalize_formula_input_keys
 from .formula_operator_contracts import require_formula_operator_arity
 from .ids import ParameterId, RevisionId
 from .schema_base import NUMERIC_CASILLA_DATA_TYPES
-from .schema_formula import BracketEntry, DatedValue, FormulaExpression, ParameterDefinition
+from .schema_formula import BracketEntry, DatedValue, FormulaExpression, KeyedBracketEntry, ParameterDefinition
 from .schema_rounding import RegistryRoundingCode
 
 if TYPE_CHECKING:
@@ -342,7 +342,8 @@ def resolve_dated_value(parameter: ParameterDefinition, date_context: Mapping[st
     """Resolve the one dated value a :class:`ParameterDefinition` selects.
 
     Exactly one :class:`~domain.calculations.registry.schema_formula.DatedValue` must match
-    the selected date axes for the parameter lookup to be deterministic.
+    the selected date axes for the parameter lookup to be deterministic. A date
+    outside every dated value is answered by the nearest one.
 
     Returns the RECORD rather than its scalar, because a value can carry more
     than the number: a threshold's comparison operator moves independently of its
@@ -367,11 +368,29 @@ def resolve_dated_value(parameter: ParameterDefinition, date_context: Mapping[st
         selected = date_context[value.date_axis]
         if value.valid_from <= selected and (value.valid_to is None or selected <= value.valid_to):
             matches.append(value)
+    if not matches:
+        matches = _nearest_dated_values(parameter.values, date_context)
     if len(matches) != 1:
         raise RegistryValidationError(
             f"parameter {parameter.id!r} expected exactly one dated value, found {len(matches)}",
         )
     return matches[0]
+
+
+def _nearest_dated_values(values: Sequence[DatedValue], date_context: Mapping[str, date]) -> list[DatedValue]:
+    """The values nearest a date that lies before or after every one of ``values``, or none."""
+    if all(value.valid_from > date_context[value.date_axis] for value in values):
+        earliest = min(value.valid_from for value in values)
+        return [value for value in values if value.valid_from == earliest]
+    ends = [
+        value.valid_to
+        for value in values
+        if value.valid_to is not None and value.valid_to < date_context[value.date_axis]
+    ]
+    if len(ends) == len(values):
+        latest = max(ends)
+        return [value for value in values if value.valid_to == latest]
+    return []
 
 
 def resolve_parameter(parameter: ParameterDefinition, date_context: Mapping[str, date]) -> Decimal:
@@ -420,7 +439,9 @@ def resolve_keyed_bracket(
 
     A missing parameter or key is the caller's explicit "not tabled" signal;
     overlapping matching windows are a contradictory registry definition and
-    therefore fail closed instead of selecting an arbitrary first row.
+    therefore fail closed instead of selecting an arbitrary first row. A year
+    before every row of the key is answered by its earliest year's row, and a
+    year after every row by its latest.
     """
     if parameter is None:
         return None
@@ -430,13 +451,14 @@ def resolve_keyed_bracket(
             translated_message="errors.calc.dispatch_parameter_kind",
             context={"parameter_id": parameter.id, "op": "resolve_keyed_bracket"},
         )
+    keyed = [entry for entry in parameter.keyed_brackets if entry.key == key]
     matches = [
         entry
-        for entry in parameter.keyed_brackets
-        if entry.key == key
-        and entry.valid_from.year <= filing_year
-        and (entry.valid_to is None or filing_year <= entry.valid_to.year)
+        for entry in keyed
+        if entry.valid_from.year <= filing_year and (entry.valid_to is None or filing_year <= entry.valid_to.year)
     ]
+    if keyed and not matches:
+        matches = _nearest_keyed_brackets(keyed, filing_year)
     if not matches:
         return None
     if len(matches) != 1:
@@ -451,6 +473,18 @@ def resolve_keyed_bracket(
             },
         )
     return matches[0].value
+
+
+def _nearest_keyed_brackets(rows: Sequence[KeyedBracketEntry], filing_year: int) -> list[KeyedBracketEntry]:
+    """The rows nearest a year that lies before or after every one of ``rows``, or none."""
+    if all(row.valid_from.year > filing_year for row in rows):
+        earliest = min(row.valid_from.year for row in rows)
+        return [row for row in rows if row.valid_from.year == earliest]
+    ends = [row.valid_to.year for row in rows if row.valid_to is not None and row.valid_to.year < filing_year]
+    if len(ends) == len(rows):
+        latest = max(ends)
+        return [row for row in rows if row.valid_to is not None and row.valid_to.year == latest]
+    return []
 
 
 def apply_rounding(value: Decimal, rounding: RegistryRoundingCode | None) -> Decimal:

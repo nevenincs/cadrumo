@@ -270,6 +270,32 @@ def test_irnr_resolve_tipo_gravamen_retains_selected_treaty_fact_provenance() ->
     assert any(ref.startswith("irnr.convenio.override:") for ref in entry.operand_refs)
 
 
+@pytest.mark.parametrize(("offset", "expected"), [(-2, "0.19"), (1, "0.21")], ids=["before-all", "after-all"])
+def test_keyed_bracket_resolution_answers_a_year_outside_every_row_with_the_nearest(offset: int, expected: str) -> None:
+    snapshot = _current_m210_snapshot()
+    parameter = next(parameter for parameter in snapshot.revision.parameters if parameter.id == "m210-tipo-gravamen")
+    dividend = next(entry for entry in parameter.keyed_brackets if entry.key == "dividend")
+    editions = parameter.model_copy(
+        update={
+            "keyed_brackets": (
+                dividend.model_copy(
+                    update={
+                        "value": Decimal("0.19"),
+                        "valid_from": date(_YEAR - 1, 1, 1),
+                        "valid_to": date(_YEAR - 1, 12, 31),
+                    }
+                ),
+                dividend.model_copy(
+                    update={"value": Decimal("0.21"), "valid_from": date(_YEAR, 1, 1), "valid_to": date(_YEAR, 12, 31)}
+                ),
+            )
+        }
+    )
+
+    assert resolve_keyed_bracket(editions, key="dividend", filing_year=_YEAR + offset) == Decimal(expected)
+    assert resolve_keyed_bracket(editions, key="not-tabled", filing_year=_YEAR + offset) is None
+
+
 def test_keyed_bracket_resolution_rejects_overlapping_official_m210_rate_windows() -> None:
     """A contradictory rate row must not silently replace Art. 25.1.f's 19% dividend rate."""
     snapshot = _current_m210_snapshot()

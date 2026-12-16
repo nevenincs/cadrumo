@@ -89,30 +89,27 @@ def test_supported_year_declaration_derives_its_span_from_its_bounds() -> None:
     catalogue = SupportedFilingYearsCatalogue(floor=_FLOOR, horizon=_HORIZON)
 
     assert catalogue.years == tuple(range(_FLOOR, _HORIZON + 1))
-    assert not catalogue.admits_filing_year(_FLOOR - 1), "below the floor is outside what the product claims"
-    assert catalogue.admits_filing_year(_FLOOR)
-    assert catalogue.admits_filing_year(_HORIZON + 1), (
-        "an absent hard ceiling leaves the span open above the horizon, because the newest "
-        "declared revision carries forward into a year no revision names"
-    )
+    assert catalogue.clamp_coordinate(_FLOOR - 1) == _FLOOR, "a year below the floor is keyed to the floor"
+    assert catalogue.clamp_coordinate(_FLOOR) == _FLOOR
+    assert catalogue.clamp_coordinate(_HORIZON + 1) == _HORIZON + 1, "an absent hard ceiling pins nothing above"
 
 
-def test_a_declared_hard_ceiling_closes_the_span_above_the_horizon() -> None:
+def test_a_declared_hard_ceiling_keys_later_years_to_the_ceiling() -> None:
     ceiling = _HORIZON + 2
     catalogue = SupportedFilingYearsCatalogue(floor=_FLOOR, horizon=_HORIZON, hard_ceiling=ceiling)
 
     assert catalogue.years == tuple(range(_FLOOR, _HORIZON + 1)), "the ceiling does not widen authored coverage"
-    assert catalogue.admits_filing_year(ceiling)
-    assert not catalogue.admits_filing_year(ceiling + 1)
+    assert catalogue.clamp_coordinate(ceiling) == ceiling
+    assert catalogue.clamp_coordinate(ceiling + 1) == ceiling
 
 
 def test_a_hard_ceiling_at_the_horizon_disables_forward_projection() -> None:
     catalogue = SupportedFilingYearsCatalogue(floor=_FLOOR, horizon=_HORIZON, hard_ceiling=_HORIZON)
 
-    assert catalogue.admits_filing_year(_HORIZON)
-    assert not catalogue.admits_filing_year(_HORIZON + 1)
+    assert catalogue.clamp_coordinate(_HORIZON) == _HORIZON
+    assert catalogue.clamp_coordinate(_HORIZON + 1) == _HORIZON
     assert catalogue.projection_coordinate(_HORIZON) == _HORIZON
-    assert catalogue.projection_coordinate(_HORIZON + 1) is None
+    assert catalogue.projection_coordinate(_HORIZON + 1) == _HORIZON
 
 
 @pytest.mark.parametrize(

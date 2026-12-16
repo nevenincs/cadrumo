@@ -22,12 +22,13 @@ and the :class:`~domain.invoices.errors.InvoicePersistenceError` boundary error.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING
 
-from pydantic import RootModel
+from pydantic import RootModel, ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
@@ -49,9 +50,10 @@ from ....domain.invoices.catalogue import (
     StoredInvoiceCatalogue,
     decode_authenticated_invoice_catalogue,
     load_invoice_catalogue,
+    refusal_naming_invoice,
     validate_invoice_catalogue,
 )
-from ....domain.invoices.errors import InvoicePersistenceError
+from ....domain.invoices.errors import InvoicePersistenceError, InvoiceValidationError
 from ....domain.invoices.models import Invoice, validate_invoice
 from ....domain.invoices.validation_pass import invoice_validation_pass
 from ..storage.envelope.governed_fact_codec import decode_governed_envelope_payload, encode_governed_envelope_payload
@@ -390,16 +392,17 @@ class InvoiceCatalogueRepository:
         selected = self._resolve_authority(authority)
         records: dict[str, Mapping[str, object]] = {}
         for record in self._stored_records(invoice_ids):
-            document = decode_governed_envelope_payload(
-                record.payload,
-                namespace=_NAMESPACE,
-                object_key="invoice",
-                expected_classification=INVOICE_CATALOGUE_NAMESPACE.sensitivity,
-                expected_schema_version=INVOICE_CATALOGUE_NAMESPACE.schema_version,
-                model_type=_AuthenticatedInvoiceRecord,
-                authority=selected,
-                recursive=False,
-            ).root
+            with _naming_stored_invoice(record.payload):
+                document = decode_governed_envelope_payload(
+                    record.payload,
+                    namespace=_NAMESPACE,
+                    object_key="invoice",
+                    expected_classification=INVOICE_CATALOGUE_NAMESPACE.sensitivity,
+                    expected_schema_version=INVOICE_CATALOGUE_NAMESPACE.schema_version,
+                    model_type=_AuthenticatedInvoiceRecord,
+                    authority=selected,
+                    recursive=False,
+                ).root
             invoice_id = document.get("invoice_id")
             if not isinstance(invoice_id, str):
                 raise InvoicePersistenceError("a stored invoice row carries no invoice id")
@@ -1022,23 +1025,44 @@ def _in_index_order[RowT](invoice_ids: Sequence[str], rows: Mapping[str, RowT]) 
     return ordered
 
 
+def _stated_invoice_id(payload: bytes) -> str | None:
+    """Return the invoice id a decrypted row states, without validating the row."""
+    try:
+        envelope_raw: object = json.loads(payload)
+    except ValueError:
+        return None
+    document = envelope_raw.get("payload") if is_object_mapping(envelope_raw) else None
+    invoice_id = document.get("invoice_id") if is_object_mapping(document) else None
+    return invoice_id if isinstance(invoice_id, str) else None
+
+
+@contextmanager
+def _naming_stored_invoice(payload: bytes) -> Generator[None]:
+    """Name the stored row's invoice in any validation failure its decode raises."""
+    try:
+        yield
+    except (InvoiceValidationError, ValidationError) as exc:
+        raise refusal_naming_invoice(_stated_invoice_id(payload), exc) from exc
+
+
 def _decode_invoice(
     payload: bytes,
     *,
     authority: GovernedFactSource,
     memo: GovernedValidationMemo | None = None,
 ) -> Invoice:
-    return decode_governed_envelope_payload(
-        payload,
-        namespace=_NAMESPACE,
-        object_key="invoice",
-        expected_classification=INVOICE_CATALOGUE_NAMESPACE.sensitivity,
-        expected_schema_version=INVOICE_CATALOGUE_NAMESPACE.schema_version,
-        model_type=Invoice,
-        authority=authority,
-        validator=lambda invoice, auth: validate_invoice(invoice, authority=auth, memo=memo),
-        recursive=False,
-    )
+    with _naming_stored_invoice(payload):
+        return decode_governed_envelope_payload(
+            payload,
+            namespace=_NAMESPACE,
+            object_key="invoice",
+            expected_classification=INVOICE_CATALOGUE_NAMESPACE.sensitivity,
+            expected_schema_version=INVOICE_CATALOGUE_NAMESPACE.schema_version,
+            model_type=Invoice,
+            authority=authority,
+            validator=lambda invoice, auth: validate_invoice(invoice, authority=auth, memo=memo),
+            recursive=False,
+        )
 
 
 def _row_writes(

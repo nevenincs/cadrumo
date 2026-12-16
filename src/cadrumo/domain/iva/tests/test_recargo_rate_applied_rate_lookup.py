@@ -130,9 +130,7 @@ def test_published_pairings_are_grounded_and_supported_windows_resolve() -> None
             assert variant.legal_refs, "every historical pairing must retain its grounding"
             assert variant.valid_from is not None
             probe_date = max(variant.valid_from, date(support.floor, 1, 1))
-            if not support.admits_coordinate(probe_date.year) or (
-                variant.valid_to is not None and variant.valid_to < probe_date
-            ):
+            if variant.valid_to is not None and variant.valid_to < probe_date:
                 continue
             selector = next(selector for selector in variant.selectors if selector.name == "applied_rate")
             applied_rate = Decimal(str(selector.value))

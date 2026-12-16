@@ -6,11 +6,12 @@ from datetime import date
 
 import pytest
 
+from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.domain.calculations.registry.errors import (
-    FilingYearOutsideSupportEnvelopeError,
-    RegistrySnapshotError,
     RegistryValidationError,
 )
+from cadrumo.domain.calculations.registry.schema_references import TemporalProjectionDirection
+from cadrumo.domain.calculations.registry.temporal import revision_temporal_resolution
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 
 from ..compiler.authority import compiled_bundled_authority
@@ -55,14 +56,11 @@ def test_modelo_182_deadline_is_owned_only_by_the_evidenced_revision() -> None:
 
 
 def test_modelo_182_refuses_a_filing_grade_snapshot_and_projects_no_unauthored_deadline() -> None:
-    """Every year refuses, and each refusal names its own cause.
+    """Every year refuses a filing-grade snapshot, on grade and never on the year.
 
-    The years split across the support floor, and the two halves are refused
-    for unrelated reasons: below it the envelope turns the request away before
-    the corpus is consulted at all, and above it every authored edition stands
-    at applicability grade, which cannot satisfy a filing-grade snapshot.
-    Asserting one type for both would pass while saying the wrong thing about
-    half the range.
+    Every authored edition stands at applicability grade, which cannot satisfy a
+    filing-grade snapshot; a year below the support floor is answered by the
+    same editions as a backward projection, at that grade.
 
     The deadline half is derived from what the editions actually declare rather
     than from a frozen year list: a window is returned for exactly the filing
@@ -79,12 +77,15 @@ def test_modelo_182_refuses_a_filing_grade_snapshot_and_projects_no_unauthored_d
     }
 
     for filing_year in _SCANNED_FILING_YEARS:
-        expected: type[RegistrySnapshotError | RegistryValidationError] = (
-            RegistryValidationError
-            if support.admits_filing_year(filing_year)
-            else FilingYearOutsideSupportEnvelopeError
-        )
-        with pytest.raises(expected):
+        with pytest.raises(RegistryValidationError):
             authority.snapshot("182", filing_year=filing_year, period="0A")
+        if filing_year < support.floor:
+            projected = authority.snapshot(
+                "182", filing_year=filing_year, period="0A", grade=RegistryAuthorityGrade.APPLICABILITY
+            )
+            resolution = revision_temporal_resolution(
+                projected.revision, filing_year=filing_year, period="0A", support=support
+            )
+            assert resolution.projection_direction is TemporalProjectionDirection.BACKWARD
         windows = authority.deadline_windows(filing_year, modelos=("182",))
         assert bool(windows) is (filing_year in authored_window_years), filing_year

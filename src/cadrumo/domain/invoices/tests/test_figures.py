@@ -484,7 +484,7 @@ def test_a_date_before_the_filing_years_still_has_its_ordinary_rates_and_no_temp
 ) -> None:
     envelope = operation.supported_filing_years().date_envelope()
     before_floor = envelope.floor - timedelta(days=1)
-    assert not envelope.admits_coordinate(before_floor)
+    assert before_floor < envelope.floor
     slots = {str(slot.slot): slot for slot in dated_rate_slots(before_floor, authority=operation)}
     assert slots["RATE_21"].fraction == Decimal("0.21")
     assert not slots["RATE_5"].in_force

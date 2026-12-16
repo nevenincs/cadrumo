@@ -5,9 +5,9 @@ from __future__ import annotations
 import pytest
 
 from cadrumo.core.resources.bundled_data import bundled_path
-from cadrumo.domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from cadrumo.domain.calculations.registry.schema_input_kind import InputKind
-from cadrumo.domain.calculations.registry.temporal import select_revision
+from cadrumo.domain.calculations.registry.schema_references import TemporalProjectionDirection
+from cadrumo.domain.calculations.registry.temporal import revision_temporal_resolution, select_revision
 from cadrumo.domain.calculations.registry.tests.authored_editions import open_ended_revision
 from cadrumo.domain.calculations.registry.tests.snapshot_support import build_snapshot
 
@@ -44,11 +44,14 @@ def test_committed_modelo_840_validates_against_catalogues() -> None:
 
 def test_committed_modelo_840_resolves_revision_by_filing_year() -> None:
     modelo, catalogues = _load_modelo_840()
-    # The one 2003-onward edition serves every year the registry supports; a
-    # year below the registry-wide floor is refused rather than resolved.
-    floor = catalogues.supported_filing_years.floor
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError):
-        build_snapshot(modelo, catalogues, source_root=bundled_path(), filing_year=floor - 1, period="0A")
+    # The one open-ended edition serves every year the registry supports, and a
+    # year below the registry-wide floor as a backward projection.
+    support = catalogues.require_supported_filing_years()
+    below = support.floor - 1
+    selected = select_revision(modelo, filing_year=below, period="0A", support=support)
+    assert selected.id == _REVISION_ID
+    resolution = revision_temporal_resolution(selected, filing_year=below, period="0A", support=support)
+    assert resolution.projection_direction is TemporalProjectionDirection.BACKWARD
     for filing_year in catalogues.supported_filing_years.years:
         # Modelo 840 is the IAE censal declaration: informative, filed on AEAT's
         # own surface, declaring no export layout, and graded `applicability`

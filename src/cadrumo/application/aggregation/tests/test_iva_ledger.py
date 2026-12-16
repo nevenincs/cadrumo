@@ -16,7 +16,6 @@ from ....core.prorrata_exclusions import Art104TresExclusion
 from ....domain.bienes_inversion.register import BienesInversionIvaRegister, BienInversionIvaRecord
 from ....domain.bienes_inversion.vocabulary import BienInversionKind
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from ....domain.calculations.registry.errors import RegistryValidationError
 from ....domain.calculations.registry.ledger_iva_bindings import resolve_ledger_iva_aggregation_binding_values
 from ....domain.calculations.registry.schema import BindingDefinition, ModeloRevision
 from ....domain.calculations.registry.schema_references import PeriodSelector
@@ -796,16 +795,8 @@ def test_missing_base_and_amount_are_reported_as_distinct_tax_fact_issues(operat
     ]
 
 
-def test_a_period_below_the_supported_floor_is_refused_before_any_row_is_read() -> None:
-    """A correct rate on a date below the supported floor; the period is what is unsupported.
-
-    Every row must fall inside its period, so a row dated before the supported
-    floor can only arrive inside a period that is itself below the floor. That
-    period is refused at the support gate, whatever rates its rows carry, rather
-    than blaming any row's rate. The per-row coverage issue is reserved for a
-    supported date no positive tier reaches, which the rate-coverage tripwire
-    keeps unreachable today.
-    """
+def test_a_period_below_the_supported_floor_aggregates_its_row() -> None:
+    """A period below the supported floor is read from the nearest edition, so its row aggregates."""
     with bundled_indexed_authority().operation() as operation:
         below_floor = operation.supported_filing_years().floor - 1
     period = renta_income_aggregation_period(below_floor, "2T")
@@ -816,12 +807,14 @@ def test_a_period_below_the_supported_floor_is_refused_before_any_row_is_read() 
         iva_rate=Decimal("0.21"),
     )
 
-    with pytest.raises(RegistryValidationError, match="outside the supported filing years"):
-        aggregate_iva_ledger_observations(
-            # Built without the governed pass, which would refuse the row before the period gate is reached.
-            TransactionCatalogue.model_validate((transaction,)),
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_iva_ledger_observations(
+            TransactionCatalogue.from_transactions((transaction,), authority=operation),
             period=period,
         )
+
+    assert result.issues == ()
+    assert len(result.observations) == 1
 
 
 def test_the_applied_rate_survives_tier_resolution(operation: PinnedAuthorityOperation) -> None:

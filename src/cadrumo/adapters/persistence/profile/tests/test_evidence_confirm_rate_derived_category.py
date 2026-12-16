@@ -41,7 +41,6 @@ from cadrumo.application.ledger.confirmed_field_resolution import domestic_rate_
 from cadrumo.application.ledger.invoice_draft_records import InvoiceDraft, InvoiceDraftRateBreakdown
 from cadrumo.core.config import Settings
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
-from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.iva_rate_kind_catalogue import require_iva_rate_kind
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.invoices.decomposition import decompose_invoice
@@ -210,8 +209,8 @@ def test_a_rate_unregistered_on_the_issue_date_resolves_to_nothing() -> None:
 
     Exercised here rather than through a confirm because no document in the
     bundled corpus carries such a rate. The draft and the lookup are both real;
-    only the calling layer is skipped. A date below the floor is not a decline
-    but a refusal at the support gate.
+    only the calling layer is skipped. A date below the floor reads the nearest
+    edition.
     """
     with bundled_indexed_authority().operation() as operation:
         floor = operation.supported_filing_years().date_envelope().floor
@@ -226,8 +225,7 @@ def test_a_rate_unregistered_on_the_issue_date_resolves_to_nothing() -> None:
         assert domestic_rate_tier_from_the_document(
             general, invoice_date=floor, operation=operation
         ) == require_iva_rate_kind("general", effective_date=_ON_DATE, authority=pinned_operation_for_tests())
-    with (
-        pytest.raises(RegistryValidationError, match="outside the supported filing years"),
-        bundled_indexed_authority().operation() as operation,
-    ):
-        domestic_rate_tier_from_the_document(general, invoice_date=floor - timedelta(days=1), operation=operation)
+    with bundled_indexed_authority().operation() as operation:
+        assert domestic_rate_tier_from_the_document(
+            general, invoice_date=floor - timedelta(days=1), operation=operation
+        ) == require_iva_rate_kind("general", effective_date=_ON_DATE, authority=pinned_operation_for_tests())

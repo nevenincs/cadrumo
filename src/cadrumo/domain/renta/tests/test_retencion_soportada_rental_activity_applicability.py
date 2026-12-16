@@ -87,11 +87,10 @@ def test_every_supported_year_reads_the_rental_group(authority: CandidateFactAut
     ) == {"861"}
 
 
-def test_a_year_below_the_support_floor_is_refused(authority: CandidateFactAuthority) -> None:
-    with pytest.raises(RegistryValidationError, match="outside the supported filing years"):
-        iae_activity_groups(
-            IAE_URBAN_RENTAL_GROUPS_FACT_ID, effective_date=date(_support().floor - 1, 12, 31), authority=authority
-        )
+def test_a_year_below_the_support_floor_reads_the_rental_group(authority: CandidateFactAuthority) -> None:
+    assert iae_activity_groups(
+        IAE_URBAN_RENTAL_GROUPS_FACT_ID, effective_date=date(_support().floor - 1, 12, 31), authority=authority
+    ) == {"861"}
 
 
 @pytest.mark.parametrize("entities", [["86"], ["861.1"], ["8611"]])

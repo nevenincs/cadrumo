@@ -1,19 +1,27 @@
-"""A year before the registry's floor leaves the minimum unresolved rather than understating it.
+"""A year no edition covers leaves the minimum unresolved rather than understating it.
 
 Figures use 2,000.00 at the published information-equipment minimum.  An element in service
-from two years before the registry's floor has two years no edition covers.
+from two years before the registry's floor is read from the projected edition by the published
+authority; the unresolved cases use an authority that has no edition for those two years.
 """
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
 import pytest
 
 from cadrumo.application.actividad_asset.activity_asset_read_models import ActivityAssetClaimState
-from cadrumo.application.actividad_asset.disposal_calculation import project_disposal_calculation
-from cadrumo.application.actividad_asset.operations import ActivityAssetOperations
+from cadrumo.application.actividad_asset.disposal_calculation import (
+    ActivityAssetDisposalBounds,
+    project_disposal_calculation,
+)
+from cadrumo.application.actividad_asset.operations import (
+    ActivityAssetOperations,
+    ActivityAssetRegisterAuthority,
+)
 from cadrumo.domain.calculations.registry.errors import RegistryError
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.renta.actividad_asset.disposal import (
@@ -43,10 +51,40 @@ _SALE = ActivityAssetDisposal(
 )
 
 
+def _authority_without_pre_floor_editions() -> ActivityAssetRegisterAuthority:
+    published = memory_register_authority(today=date(_FLOOR + 2, 6, 30))
+
+    def bounds(revision: ActivityAssetRevision, tax_year: int) -> ActivityAssetDisposalBounds:
+        if tax_year < _FLOOR:
+            return ActivityAssetDisposalBounds(edition_available=False)
+        return published.disposal_bounds(revision, tax_year)
+
+    return replace(published, disposal_bounds=bounds)
+
+
 def _pre_floor() -> ActivityAssetOperations:
-    operations, _ = register_operations(today=date(_FLOOR + 2, 6, 30))
+    operations = ActivityAssetOperations(
+        repository=MemoryRepository(),
+        ledger=MemoryLedger(ACQUISITION),
+        forecast_operation=register_forecast,
+        taxpayer_modality=lambda: DirectEstimationRegime.SIMPLIFIED,
+        register_authority=_authority_without_pre_floor_editions(),
+    )
     operations.create(register_revision(in_service=date(_FLOOR - 2, 1, 1)), NAME)
     return operations
+
+
+def test_the_years_before_the_floor_are_summed_from_the_projected_edition() -> None:
+    operations, _ = register_operations(today=date(_FLOOR + 2, 6, 30))
+    operations.create(register_revision(in_service=date(_FLOOR - 2, 1, 1)), NAME)
+
+    _, calculation = operations.disposal_calculation(_ASSET, _SALE)
+
+    assert calculation.minimum is not None
+    assert all(year.minimum_through is not None for year in calculation.years)
+    assert not any(
+        finding.kind is ActivityAssetDisposalFindingKind.MINIMUM_UNRESOLVED for finding in calculation.findings
+    )
 
 
 def test_a_year_no_edition_covers_leaves_the_minimum_unresolved_without_blocking() -> None:
@@ -119,7 +157,7 @@ def test_a_year_no_edition_covers_is_distinct_from_a_missing_claim_in_the_plan()
         ledger=MemoryLedger(ACQUISITION),
         forecast_operation=_forecast_from_the_floor,
         taxpayer_modality=lambda: DirectEstimationRegime.SIMPLIFIED,
-        register_authority=memory_register_authority(today=date(_FLOOR + 2, 6, 30)),
+        register_authority=_authority_without_pre_floor_editions(),
     )
     operations.create(register_revision(in_service=date(_FLOOR - 2, 1, 1)), NAME)
 

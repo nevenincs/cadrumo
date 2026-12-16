@@ -229,18 +229,22 @@ def test_modelo_130_readiness_reports_only_carries_with_source_periods(
     assert missing_carries == expected_carries, missing_carries
 
 
-def test_readiness_refused_by_the_registry_serves_words_not_a_bare_english_line(
+def test_readiness_below_the_floor_resolves_as_a_backward_projection(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    below_floor = operation.supported_filing_years().floor - 1
-    request = ModeloReadinessRequest(modelo=_MODELO, revision_id="any-revision", filing_year=below_floor)
+    support = operation.supported_filing_years()
+    below_floor = support.floor - 1
+    revision_id = operation.snapshot(
+        _MODELO,
+        filing_year=below_floor,
+        period=_PERIOD,
+        grade=operation.reachable_authority_grade(_MODELO, filing_year=below_floor, period=_PERIOD),
+    ).revision.id
+    request = ModeloReadinessRequest(modelo=_MODELO, revision_id=revision_id, filing_year=below_floor)
 
-    with override_settings(cadrumo_output_language="es"):
-        resolution = resolve_modelo_readiness_registry(
-            request, period=Period.from_year_and_code(below_floor, _PERIOD), operation=operation
-        )
+    resolution = resolve_modelo_readiness_registry(
+        request, period=Period.from_year_and_code(below_floor, _PERIOD), operation=operation
+    )
 
-    assert resolution.snapshot is None
-    assert resolution.cause is ModeloRegistryRefusalCause.SNAPSHOT_UNAVAILABLE
-    assert resolution.refusal.startswith("No se pudieron resolver las definiciones del modelo 100")
-    assert str(below_floor) in resolution.refusal
+    assert resolution.snapshot is not None
+    assert resolution.snapshot.revision_projection_direction is TemporalProjectionDirection.BACKWARD

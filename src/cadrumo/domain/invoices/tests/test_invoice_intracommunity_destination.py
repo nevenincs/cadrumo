@@ -35,7 +35,6 @@ import pytest
 from pydantic import ValidationError
 
 from ...calculations.registry.authority import bundled_indexed_authority
-from ...calculations.registry.errors import RegistryValidationError
 from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ...iva.schema import EUMemberState, InvoiceKind, IvaCategory
@@ -191,5 +190,4 @@ def test_the_destination_member_state_is_decided_on_the_supplys_own_date(operati
         operation_date=below_floor,
         operation_date_role=InvoiceOperationDateRole.from_registry("OPERATION_PERFORMED"),
     )
-    with pytest.raises(RegistryValidationError, match="outside the supported filing years"):
-        _ = stated_devengo.counterparty_eu_member_state_for(operation)
+    assert stated_devengo.counterparty_eu_member_state_for(operation) == EUMemberState.from_registry("de")

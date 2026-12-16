@@ -3,7 +3,8 @@
 The profile fact projects each condition-selected cap variant as its own
 entries, and a year-referenced cap as a separate dated fact. Resolution must
 rebuild both exactly as declared and refuse when the authority cannot supply
-the amount, never substituting a zero or a neighbouring year's figure.
+the amount, never substituting a zero. A year outside the declared filing years
+is answered from the nearest edition.
 """
 
 from __future__ import annotations
@@ -14,7 +15,6 @@ from decimal import Decimal
 import pytest
 
 from ...calculations.registry.authority import PinnedAuthorityOperation
-from ...calculations.registry.errors import RegistryValidationError
 from ...calculations.registry.facts.payloads import MappingFactEntry, MappingFactPayload
 from ...calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
 from ...calculations.registry.facts.variants import FactSelector
@@ -73,15 +73,18 @@ def test_national_diet_cap_carries_both_daily_variants(
     assert all(str(v.label) for v in rule.statutory_cap_variants)
 
 
-def test_year_referenced_cap_below_the_supported_floor_is_refused(operation: PinnedAuthorityOperation) -> None:
+def test_year_referenced_cap_below_the_supported_floor_reads_the_floor_cap(
+    operation: PinnedAuthorityOperation,
+) -> None:
     support = operation.supported_filing_years()
     fact = _resolved_profile_fact(
         require_spending_category("mutualidad_alternativa", authority=operation), support.horizon, operation
     )
     below_floor = support.floor - 1
 
-    with pytest.raises(RegistryValidationError, match="outside the supported filing years"):
-        profile_from_authority_fact(fact, operation=operation, year=below_floor)
+    below = profile_from_authority_fact(fact, operation=operation, year=below_floor)
+
+    assert below == profile_from_authority_fact(fact, operation=operation, year=support.floor)
 
 
 def test_unknown_cap_variant_field_is_refused_not_dropped(operation: PinnedAuthorityOperation) -> None:

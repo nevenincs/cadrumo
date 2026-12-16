@@ -205,11 +205,10 @@ def split_by_supported_filing_year[CaseT: tuple[object, ...]](
     *,
     year_index: int,
 ) -> tuple[tuple[CaseT, ...], tuple[CaseT, ...]]:
-    """Partition corpus cases into admitted and refused filing years.
+    """Partition corpus cases into declared filing years and years below the declared floor.
 
-    The published support envelope is the only authority on which years a
-    declaration may be parsed for; a corpus render below its floor must be
-    refused rather than silently resolved.
+    A render below the floor is parsed too, against the nearest edition as a
+    projection, so its expectations are asserted separately.
     """
     admitted = tuple(case for case in cases if filing_year_is_supported(_case_filing_year(case, year_index=year_index)))
     refused = tuple(case for case in cases if case not in admitted)
@@ -226,7 +225,7 @@ def _case_filing_year(case: tuple[object, ...], *, year_index: int) -> int:
 
 def filing_year_is_supported(filing_year: int) -> bool:
     support = published_supported_filing_years()
-    return support is None or support.admits_filing_year(filing_year)
+    return support is None or filing_year >= support.floor
 
 
 def render_extraction_profile(
@@ -238,9 +237,9 @@ def render_extraction_profile(
 ) -> tuple[ExtractionProfileDefinition, ModeloRevision]:
     """Return the declaration profile and revision that govern one render's layout.
 
-    An admitted filing year goes through the production selector. A render
-    below the support envelope cannot be filing-selected, so its layout is read
-    from the authored revision covering its year; the parser boundary refusing
+    A declared filing year goes through the production selector. A render below
+    the declared floor is selected as a projection, so its own layout is read
+    from the authored revision covering its year; the parser boundary's read of
     that render is asserted separately.
     """
     if filing_year_is_supported(filing_year):

@@ -8,7 +8,6 @@ import pytest
 
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....tests.inventory import FIXTURES_DIR
-from ..errors import DeclaracionParseError
 from ..parser import parse_declaracion
 from .parser_boundary_m100_support import (
     M100_CORPUS_IDS,
@@ -57,16 +56,6 @@ def test_parser_extracts_modelo_100_profile_targets_from_corpus(
     formula-bracket anchor available.
     """
     pdf_path = FIXTURES_DIR / "justificantes" / "100" / f"{pdf_stem}.pdf"
-
-    if not operation.supported_filing_years().admits_filing_year(year):
-        # An ejercicio outside the registry's support envelope has no design to
-        # read it against, so the parser refuses rather than guessing one.
-        with pytest.raises(DeclaracionParseError) as refusal:
-            parse_declaracion(
-                pdf_path, modelo_override="100", año_override=year, period_override="0A", operation=operation
-            )
-        assert refusal.value.translated_message == "adapters.inbound.declaracion.errors.registry_snapshot_required"
-        return
 
     filing = parse_declaracion(
         pdf_path, modelo_override="100", año_override=year, period_override="0A", operation=operation

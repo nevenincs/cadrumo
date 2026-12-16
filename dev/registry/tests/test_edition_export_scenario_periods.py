@@ -26,8 +26,12 @@ from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.period import Period
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
-from cadrumo.domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
-from cadrumo.domain.calculations.registry.temporal import select_revision
+from cadrumo.domain.calculations.registry.errors import RegistryValidationError
+from cadrumo.domain.calculations.registry.schema_references import (
+    TemporalProjectionDirection,
+    reachable_authority_grade,
+)
+from cadrumo.domain.calculations.registry.temporal import revision_temporal_resolution, select_revision
 from cadrumo.domain.calculations.registry.tests.authored_editions import (
     filing_year_envelope,
     open_ended_revision,
@@ -132,12 +136,21 @@ def test_enrollment_scenarios_select_their_supported_edition() -> None:
         assert edition_export_scenarios(modelo_id)[revision_id].period == period
 
 
-def test_the_retired_below_floor_period_still_refuses() -> None:
+def _assert_backward_projection(revision, filing_year: int, period: str, support) -> None:
+    resolution = revision_temporal_resolution(revision, filing_year=filing_year, period=period, support=support)
+    assert resolution.projection_direction is TemporalProjectionDirection.BACKWARD
+    assert (
+        reachable_authority_grade(RegistryAuthorityGrade.FILING, resolution.projection_direction)
+        is RegistryAuthorityGrade.CALCULATION
+    )
+
+
+def test_the_retired_below_floor_period_is_a_backward_projection() -> None:
     modelo, catalogues = committed_modelo("123")
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError):
-        select_revision(
-            modelo, filing_year=filing_year_envelope().floor - 1, period="1T", support=catalogues.supported_filing_years
-        )
+    support = catalogues.require_supported_filing_years()
+    below = support.floor - 1
+    selected = select_revision(modelo, filing_year=below, period="1T", support=support)
+    _assert_backward_projection(selected, below, "1T", support)
 
 
 def test_modelo296_scenario_supplies_every_required_detail_family() -> None:
@@ -239,16 +252,18 @@ def test_a_period_declared_below_the_floor_renders_at_the_earliest_supported_one
     """An edition straddling the floor renders at its first supported year; one wholly below it has no scenario.
 
     The declared periods are what the tables used to render: the canonical
-    selection refuses both of them outright, so a scenario left there proves
-    nothing about the edition's bytes.
+    selection answers both of them as backward projections, below filing grade,
+    so a scenario left there proves nothing about the edition's bytes.
     """
     registry, declared, floor = _synthetic_registry(tmp_path)
     wholly_below, straddling, serving = declared
     modelo = load_modelo_directory(registry / "modelos" / "999")
     support = load_shared_catalogues(registry).require_supported_filing_years()
     for below in (wholly_below, straddling):
-        with pytest.raises(FilingYearOutsideSupportEnvelopeError):
-            select_revision(modelo, filing_year=declared[below].filing_year, period="0A", support=support)
+        year = declared[below].filing_year
+        projected = select_revision(modelo, filing_year=year, period="0A", support=support)
+        assert projected.id == straddling
+        _assert_backward_projection(projected, year, "0A", support)
 
     rendered = supported_scenario_periods("999", declared, registry_root=registry)
 
@@ -272,7 +287,7 @@ def test_every_declared_scenario_renders_inside_the_support_envelope() -> None:
         support = catalogues.require_supported_filing_years()
         for revision_id, scenario in scenarios.items():
             period = scenario.period
-            assert support.admits_filing_year(period.filing_year), (modelo_id, revision_id, period)
+            assert support.clamp_coordinate(period.filing_year) == period.filing_year, (modelo_id, revision_id, period)
             selected = select_revision(
                 modelo, filing_year=period.filing_year, period=period.registry_token, support=support
             )
@@ -333,10 +348,14 @@ def _scenario_editions_decided_by_their_orden(*, grants: bool) -> tuple[str, ...
     )
 
 
-def test_the_year_before_the_floor_is_refused_for_modelo_303_whatever_a_scenario_would_carry() -> None:
-    """A snapshot below the floor is outside the envelope, so no scenario may reach it."""
-    with bundled_indexed_authority().operation() as operation, pytest.raises(FilingYearOutsideSupportEnvelopeError):
-        operation.snapshot("303", filing_year=filing_year_envelope().floor - 1, period="4T")
+def test_the_year_before_the_floor_is_a_backward_projection_for_modelo_303_whatever_a_scenario_would_carry() -> None:
+    """A snapshot below the floor is answered at calculation grade, so no filing scenario may reach it."""
+    with bundled_indexed_authority().operation() as operation:
+        below = filing_year_envelope().floor - 1
+        snapshot = operation.snapshot("303", filing_year=below, period="4T", grade=RegistryAuthorityGrade.CALCULATION)
+        _assert_backward_projection(snapshot.revision, below, "4T", operation.supported_filing_years())
+        with pytest.raises(RegistryValidationError, match="reaches 'calculation' authority at most"):
+            operation.snapshot("303", filing_year=below, period="4T")
 
 
 @pytest.mark.parametrize("revision_id", tuple(edition_export_scenarios("303")))

@@ -53,6 +53,8 @@ def filed_register_read_modelos(operation: PinnedAuthorityOperation, years: Sequ
     ``years`` declares the filed-declarations read; only those revisions are
     hydrated. A modelo the registry cannot list or load is left out.
     """
+    support = operation.supported_filing_years()
+    keyed_years = tuple(support.projection_coordinate(year) for year in years)
     found: list[str] = []
     for modelo in operation.modelo_ids():
         try:
@@ -60,7 +62,7 @@ def filed_register_read_modelos(operation: PinnedAuthorityOperation, years: Sequ
             covering = (
                 metadata.id
                 for metadata in directory.revisions
-                if any(metadata.period_selector.includes_year(year) for year in years)
+                if any(metadata.period_selector.includes_year(year) for year in keyed_years)
             )
             if any(
                 declares_filed_declarations_read_surface((operation.revision(modelo, revision_id),))

@@ -97,7 +97,6 @@ import pytest
 from .....core.authority_grade import RegistryAuthorityGrade
 from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....tests.inventory import FIXTURES_DIR
-from ..errors import DeclaracionParseError
 from ..parser import extract_profile_values, parse_declaracion
 from ..parsers.pdfplumber_backend import extract_pages_text
 from .parser_boundary_support import filing_year_is_supported, render_extraction_profile, specimen_period
@@ -322,9 +321,9 @@ def _declaracion_profile(specimen: _AnnexSpecimen | _ReplacementSpecimen):
     assertion -- the same refusal an operator would meet.
 
     A replacement specimen below the support envelope reproduces a render whose
-    layout is governed by its own authored revision; filing selection refuses
-    that year, which :func:`test_parser_refuses_reproduced_declaration_below_the_supported_floor`
-    asserts at the parser boundary.
+    layout is read here from its own authored revision; the parser boundary reads
+    that year as a projection, which
+    :func:`test_parser_reads_reproduced_declaration_below_the_supported_floor` asserts.
     """
     return render_extraction_profile(
         specimen.modelo,
@@ -508,18 +507,21 @@ _UNSUPPORTED_REPLACEMENT_SPECIMENS: tuple[_ReplacementSpecimen, ...] = tuple(
 
 
 @pytest.mark.parametrize("specimen", _UNSUPPORTED_REPLACEMENT_SPECIMENS, ids=lambda s: s.label)
-def test_parser_refuses_reproduced_declaration_below_the_supported_floor(
+def test_parser_reads_reproduced_declaration_below_the_supported_floor(
     specimen: _ReplacementSpecimen,
 ) -> None:
-    """A render for a year outside the support envelope is refused, never resolved."""
-    with pytest.raises(DeclaracionParseError), bundled_indexed_authority().operation() as operation:
-        parse_declaracion(
+    """A render for a year below the declared years is read against the nearest edition."""
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(
             specimen.pdf,
             modelo_override=specimen.modelo,
             año_override=specimen.filing_year,
             period_override=specimen.period,
             operation=operation,
         )
+
+    assert filing.registry_snapshot_ref is not None
+    assert filing.registry_snapshot_ref.modelo_year == specimen.filing_year
 
 
 @pytest.mark.parametrize("specimen", _REPLACEMENT_SPECIMENS, ids=lambda s: s.label)

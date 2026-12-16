@@ -365,7 +365,6 @@ _PROSE_KEYS = {
         "workspace.modelo.review.operator_entries_at_risk",
         "workspace.modelo.review.operator_entries_unknown",
         "workspace.modelo.write_hold.unresolved",
-        "live.errors.year_range_outside_support_envelope",
     },
     "en": {
         "desktop.signin.refused.installation_damaged",
@@ -667,7 +666,6 @@ _PROSE_KEYS = {
         "workspace.modelo.review.operator_entries_at_risk",
         "workspace.modelo.review.operator_entries_unknown",
         "workspace.modelo.write_hold.unresolved",
-        "live.errors.year_range_outside_support_envelope",
     },
     "es": {
         "desktop.signin.refused.installation_damaged",
@@ -969,7 +967,6 @@ _PROSE_KEYS = {
         "workspace.modelo.review.operator_entries_at_risk",
         "workspace.modelo.review.operator_entries_unknown",
         "workspace.modelo.write_hold.unresolved",
-        "live.errors.year_range_outside_support_envelope",
     },
     "hu": {
         "desktop.signin.refused.installation_damaged",
@@ -1227,7 +1224,6 @@ _PROSE_KEYS = {
         "workspace.modelo.review.operator_entries_at_risk",
         "workspace.modelo.review.operator_entries_unknown",
         "workspace.modelo.write_hold.unresolved",
-        "live.errors.year_range_outside_support_envelope",
     },
 }
 

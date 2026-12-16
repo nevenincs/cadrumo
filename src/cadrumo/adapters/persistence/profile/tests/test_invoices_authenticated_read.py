@@ -116,12 +116,103 @@ def test_every_write_path_reads_the_stored_catalogue_through_full_validation(
         _mutate_stored(profile, invoice_id, renumber)
 
         assert repo.load_authenticated().require(invoice_id, authority=operation).invoice_number == "PASS-9999"
-        with pytest.raises(ValidationError, match=_DERIVED_ID_REFUSAL):
+        with pytest.raises(InvoiceValidationError, match=_DERIVED_ID_REFUSAL):
             repo.load()
-        with pytest.raises(ValidationError, match=_DERIVED_ID_REFUSAL):
+        with pytest.raises(InvoiceValidationError, match=_DERIVED_ID_REFUSAL):
             repo.load_revisioned()
-        with pytest.raises(ValidationError, match=_DERIVED_ID_REFUSAL):
+        with pytest.raises(InvoiceValidationError, match=_DERIVED_ID_REFUSAL):
             repo.mutate(lambda catalogue: catalogue)
+
+
+def _unknown_category(envelope: dict[str, Any]) -> None:
+    envelope["payload"]["iva_category"] = "not_a_category"
+
+
+def _no_issue_date(envelope: dict[str, Any]) -> None:
+    del envelope["payload"]["issued_at"]
+    del envelope["payload"]["iva_category"]
+
+
+@pytest.mark.parametrize(
+    ("tamper", "named"),
+    [(_unknown_category, {"field": "iva_category"}), (_no_issue_date, {})],
+    ids=["validator-refusal", "pydantic-refusal"],
+)
+def test_a_stored_row_that_fails_to_decode_is_named_by_its_invoice_id(
+    tamper: Callable[[dict[str, Any]], None],
+    named: dict[str, str],
+    tmp_path: Path,
+    operation: GovernedFactSource,
+) -> None:
+    """Both forms a decode refuses in: a validator's own refusal, and pydantic's."""
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        repo = InvoiceCatalogueRepository()
+        catalogue = _catalogue(
+            [
+                seed_payload(SeedCase(1, date(2025, 7, 7), ("RATE_21",))),
+                seed_payload(SeedCase(2, date(2025, 7, 7), ("RATE_21",))),
+            ],
+            authority=operation,
+        )
+        repo.save(catalogue)
+        _fine_id, failing_id = catalogue.invoices
+        _mutate_stored(profile, failing_id, tamper)
+
+        with pytest.raises(InvoiceValidationError) as whole:
+            repo.load()
+        with pytest.raises(InvoiceValidationError) as keyed:
+            repo.load_by_ids([failing_id])
+
+        for refused in (whole, keyed):
+            assert refused.value.context == {"invoice_id": failing_id, **named}
+            assert isinstance(refused.value.__cause__, ValidationError)
+
+
+def test_a_stored_row_whose_envelope_fails_an_authenticated_read_is_named_by_its_invoice_id(
+    tmp_path: Path, operation: GovernedFactSource
+) -> None:
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        repo = InvoiceCatalogueRepository()
+        original = _catalogue([seed_payload(SeedCase(1, date(2025, 7, 7), ("RATE_21",)))], authority=operation)
+        repo.save(original)
+        (invoice_id,) = original.invoices
+
+        def unreadable_stamp(envelope: dict[str, Any]) -> None:
+            envelope["written_at"] = "not-a-timestamp"
+
+        _mutate_stored(profile, invoice_id, unreadable_stamp)
+
+        with pytest.raises(InvoiceValidationError) as refused:
+            repo.load_authenticated()
+
+        assert refused.value.context == {"invoice_id": invoice_id}
+        assert isinstance(refused.value.__cause__, ValidationError)
+
+
+def test_a_stored_row_that_fails_validation_on_an_authenticated_read_is_named_by_its_invoice_id(
+    tmp_path: Path, operation: GovernedFactSource
+) -> None:
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        repo = InvoiceCatalogueRepository()
+        catalogue = _catalogue(
+            [
+                seed_payload(SeedCase(1, date(2025, 7, 7), ("RATE_21",))),
+                seed_payload(SeedCase(2, date(2025, 7, 7), ("RATE_21",))),
+            ],
+            authority=operation,
+        )
+        repo.save(catalogue)
+        _fine_id, failing_id = catalogue.invoices
+        _mutate_stored(profile, failing_id, _unknown_category)
+        trusted = repo.load_authenticated()
+
+        with pytest.raises(InvoiceValidationError) as one:
+            trusted.require(failing_id, authority=operation)
+        with pytest.raises(InvoiceValidationError) as every:
+            trusted.values(authority=operation)
+
+        for refused in (one, every):
+            assert refused.value.context == {"invoice_id": failing_id, "field": "iva_category"}
 
 
 def test_a_rate_not_in_force_still_refuses_the_invoice_an_authenticated_read_returns(

@@ -28,12 +28,10 @@ from ..variants import FactOwnership, FactSelector
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 # The registry's single filing-year envelope, as ``supported-filing-years.toml``
-# declares it: a hard floor, an authored horizon and an open ceiling.
+# declares it: a floor, an authored horizon and an open ceiling.
 _FLOOR = filing_year_envelope().floor
 _HORIZON = filing_year_envelope().horizon
-_CEILING = _HORIZON + 1
 _SUPPORT = SupportedFilingYearsCatalogue(floor=_FLOOR, horizon=_HORIZON)
-_CEILED_SUPPORT = SupportedFilingYearsCatalogue(floor=_FLOOR, horizon=_HORIZON, hard_ceiling=_CEILING)
 # One in-envelope day the query and resolved-context tests anchor on.
 _ON = date(_HORIZON, 1, 15)
 
@@ -318,18 +316,12 @@ def test_an_open_final_window_carries_forward_past_the_horizon() -> None:
     assert resolved.projected_from_date == date(_HORIZON, 12, 31)
 
 
-@pytest.mark.parametrize(
-    ("effective_date", "support"),
-    [(date(_FLOOR - 1, 12, 31), _SUPPORT), (date(_CEILING + 1, 1, 1), _CEILED_SUPPORT)],
-)
-def test_the_shared_support_envelope_refuses_queries_outside_its_gates(
-    effective_date: date,
-    support: SupportedFilingYearsCatalogue,
-) -> None:
+def test_a_query_below_the_declared_years_reads_the_track_that_opens_without_a_start() -> None:
     fact = _scalar_fact(("iva.temporal.rate.base", None, None, Decimal("0.21")))
 
-    with pytest.raises(RegistryValidationError, match="falls outside the supported filing years"):
-        _resolve(fact, effective_date, support=support)
+    resolved = _resolve(fact, date(_FLOOR - 1, 12, 31))
+
+    assert resolved.payload == ScalarFactPayload(value=Decimal("0.21"), unit="ratio")
 
 
 def test_a_governed_fact_cannot_declare_its_own_support_envelope() -> None:

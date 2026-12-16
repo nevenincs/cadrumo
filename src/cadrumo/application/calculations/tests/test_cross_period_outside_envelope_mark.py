@@ -1,9 +1,7 @@
-"""The envelope mark on a previous-filing dependency, and the one predicate edit admission shares with it.
+"""A carry from the previous ejercicio is open to the filer's statement only while nothing is held for it.
 
 The first-quarter Modelo 130 reads the previous ejercicio's net activity income from that
-year's Modelo 100. When the pinned support envelope refuses that year the requirement is
-marked, never dropped: the dependency inventory is the same whatever the envelope, and the
-mark is derived from the pinned catalogue, so it is not part of the requirement's serialized form.
+year's Modelo 100, whether or not that year is one of the declared filing years.
 """
 
 from __future__ import annotations
@@ -20,7 +18,6 @@ from ....domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 from ...modelo.tests.advisory_diagnostic_repositories import EmptyObservationRepository
 from ..cross_period_clean_state import (
     attestable_carry_sources,
-    cross_period_dependency_requirements,
 )
 from ..cross_period_models import CrossPeriodDependencyOrigin
 from .local_filing_records import presented_locally
@@ -58,7 +55,7 @@ def _held(year: int) -> WorkUnit:
     )
 
 
-@pytest.mark.parametrize("offset", [0, 1], ids=["floor", "floor-plus-one"])
+@pytest.mark.parametrize("offset", [-1, 0, 1], ids=["below-floor", "floor", "floor-plus-one"])
 def test_a_source_nothing_is_held_for_is_attestable_and_one_held_is_not(offset: int) -> None:
     year = filing_year_envelope().floor + offset
     with bundled_indexed_authority().operation() as operation:
@@ -71,29 +68,3 @@ def test_a_source_nothing_is_held_for_is_attestable_and_one_held_is_not(offset: 
     assert source.origin is CrossPeriodDependencyOrigin.PREVIOUS_FILING_BINDING
     assert (source.source_modelo, source.filing_year, source.period.registry_token) == ("100", year - 1, "0A")
     assert held == {}
-
-
-def test_marking_never_drops_a_requirement_so_the_inventory_is_the_same_whatever_the_envelope() -> None:
-    floor = filing_year_envelope().floor
-    with bundled_indexed_authority().operation() as operation:
-        snapshot = operation.snapshot("130", filing_year=floor, period="1T", grade=RegistryAuthorityGrade.CALCULATION)
-        marked = cross_period_dependency_requirements(snapshot, support=operation.supported_filing_years())
-        unmarked = cross_period_dependency_requirements(snapshot.model_copy(update={"supported_filing_years": None}))
-
-    assert [requirement.key for requirement in marked] == [requirement.key for requirement in unmarked]
-    assert any(requirement.source_outside_envelope for requirement in marked)
-    assert not any(requirement.source_outside_envelope for requirement in unmarked)
-
-
-def test_the_mark_is_derived_from_the_pinned_catalogue_and_is_not_serialized() -> None:
-    floor = filing_year_envelope().floor
-    with bundled_indexed_authority().operation() as operation:
-        snapshot = operation.snapshot("130", filing_year=floor, period="1T", grade=RegistryAuthorityGrade.CALCULATION)
-        marked = [
-            requirement
-            for requirement in cross_period_dependency_requirements(snapshot)
-            if requirement.source_outside_envelope
-        ]
-
-    assert marked
-    assert all("source_outside_envelope" not in requirement.model_dump() for requirement in marked)

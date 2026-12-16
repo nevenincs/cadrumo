@@ -532,7 +532,7 @@ def _supported_authored_m100_years(authority: ValidatedRegistryAuthority) -> tup
     years = tuple(
         int(revision_id)
         for revision_id in authority.modelo("100").revisions
-        if str(revision_id).isdigit() and support.admits_filing_year(int(revision_id))
+        if str(revision_id).isdigit() and support.clamp_coordinate(int(revision_id)) == int(revision_id)
     )
     assert years, "no authored M100 edition falls inside the support envelope"
     return years

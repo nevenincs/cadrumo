@@ -155,3 +155,18 @@ def test_a_claim_below_the_first_admitted_year_is_recorded() -> None:
     }
 
     replayed_register(frame, ({**first, "steps": [created, early]},))
+
+
+def test_a_claim_for_the_year_after_the_horizon_is_recorded() -> None:
+    frame, elements = committed_scenario()
+    # An element with no baja and value still pending in the year after the horizon.
+    first = next(element for element in elements if element["asset_id"] == "furgoneta")
+    created = first["steps"][0]
+    with bundled_indexed_authority().operation() as operation:
+        beyond = operation.supported_filing_years().horizon + 1
+    late = {
+        "recorded_at": created["recorded_at"],
+        "claim": {"covered_from": date(beyond, 1, 1).isoformat(), "covered_through": date(beyond, 12, 31).isoformat()},
+    }
+
+    replayed_register(frame, ({**first, "steps": [created, late]},))

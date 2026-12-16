@@ -5,9 +5,13 @@ from __future__ import annotations
 import pytest
 
 from .....domain.calculations.registry.authority import bundled_indexed_authority
+from .....domain.calculations.registry.schema_references import TemporalProjectionDirection
 from .....domain.calculations.registry.tests.authored_editions import revision_covering
+from .....domain.calculations.registry.tests.published_authority import (
+    assert_projected_outside_support,
+    published_snapshot,
+)
 from .....tests.inventory import FIXTURES_DIR
-from ..errors import DeclaracionParseError
 from ..parser import parse_declaracion
 from .parser_boundary_casillas import (
     M303_CASILLA_27,
@@ -72,15 +76,21 @@ def test_parser_extracts_modelo_303_historical_template_profile_targets_from_cor
 @pytest.mark.parametrize(
     "pdf_stem,year,period", M303_HISTORICAL_UNSUPPORTED_PARAMS, ids=M303_HISTORICAL_UNSUPPORTED_IDS
 )
-def test_parser_refuses_modelo_303_historical_corpus_below_the_supported_floor(
+def test_parser_reads_modelo_303_historical_corpus_below_the_supported_floor(
     pdf_stem: str,
     year: int,
     period: str,
 ) -> None:
-    """A historical render for a year outside the support envelope is refused, never resolved."""
+    """A historical render for a year below the declared years is read against the nearest edition."""
     pdf_path = FIXTURES_DIR / "justificantes" / "303" / f"{pdf_stem}.pdf"
 
-    with pytest.raises(DeclaracionParseError), bundled_indexed_authority().operation() as operation:
-        parse_declaracion(
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(
             pdf_path, modelo_override="303", año_override=year, period_override=period, operation=operation
         )
+
+    snapshot = published_snapshot("303", filing_year=year, period=period)
+    assert_projected_outside_support(snapshot, TemporalProjectionDirection.BACKWARD)
+    assert filing.registry_snapshot_ref is not None
+    assert filing.registry_snapshot_ref.modelo_year == year
+    assert filing.registry_snapshot_ref.revision_id == str(snapshot.revision.id)

@@ -499,23 +499,22 @@ def test_validation_attaches_diagnostic_context_to_the_error() -> None:
     assert context["expected_iva_amount"] == "19.00"
 
 
-def test_validation_refuses_a_supply_date_outside_the_supported_filing_years() -> None:
-    """A supply date outside the registry's supported filing years has no
-    authority to classify or rate it, so the wrapper refuses the line
-    rather than aggregating it without an applicable rate."""
+def test_validation_accepts_a_supply_date_below_the_supported_filing_years() -> None:
+    """A supply date below the registry's supported filing years is classified
+    and rated from the nearest edition."""
 
-    candidate = _candidate(
-        transaction_date=date(1900, 1, 1),
-        destination=EUMemberState.from_registry("de"),
-        rate_kind=IvaRateKind("general"),
-        base=Decimal("100"),
-        iva=Decimal("19"),
-    )
-    with (
-        bundled_indexed_authority().operation() as operation,
-        pytest.raises(RegistryValidationError, match="1900 falls outside the supported filing years"),
-    ):
-        validate_oss_ioss_observation(candidate, operation=operation)
+    with bundled_indexed_authority().operation() as operation:
+        below_floor = date(operation.supported_filing_years().floor - 1, 12, 31)
+        candidate = _candidate(
+            transaction_date=below_floor,
+            destination=EUMemberState.from_registry("de"),
+            rate_kind=IvaRateKind("general"),
+            base=Decimal("100"),
+            iva=Decimal("19"),
+        )
+        observation = validate_oss_ioss_observation(candidate, operation=operation)
+
+    assert observation.ledger_id == candidate.ledger_id
 
 
 # ---------------------------------------------------------------------------

@@ -17,16 +17,19 @@ from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.errors import (
-    FilingYearOutsideSupportEnvelopeError,
     NoRevisionForPeriodError,
     RegistryValidationError,
 )
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo.domain.calculations.registry.schema_base import EvidenceTier, filing_period_from_scope
-from cadrumo.domain.calculations.registry.schema_references import SourceReference
+from cadrumo.domain.calculations.registry.schema_references import (
+    SourceReference,
+    TemporalProjectionDirection,
+    reachable_authority_grade,
+)
 from cadrumo.domain.calculations.registry.snapshot import check_snapshot_filing_review_tier
-from cadrumo.domain.calculations.registry.temporal import select_revision
+from cadrumo.domain.calculations.registry.temporal import revision_temporal_resolution, select_revision
 from cadrumo.domain.calculations.registry.tests.authored_editions import (
     authored_revisions,
     filing_year_envelope,
@@ -396,10 +399,14 @@ def _assert_m038_every_revision_selects_itself(modelo, catalogues) -> None:
         assert coordinates, revision.id
         for filing_year, period in coordinates:
             assert select_revision(modelo, filing_year=filing_year, period=period, support=support).id == revision.id
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError) as refused:
-        select_revision(modelo, filing_year=min(support.years) - 1, period="12", support=support)
-    assert refused.value.floor == support.floor
-    assert refused.value.filing_year == support.floor - 1
+    below = support.floor - 1
+    selected = select_revision(modelo, filing_year=below, period="12", support=support)
+    resolution = revision_temporal_resolution(selected, filing_year=below, period="12", support=support)
+    assert resolution.projection_direction is TemporalProjectionDirection.BACKWARD
+    assert (
+        reachable_authority_grade(RegistryAuthorityGrade.FILING, resolution.projection_direction)
+        is RegistryAuthorityGrade.CALCULATION
+    )
 
 
 def test_modelo_038_selects_the_2012_design_until_the_irus_amendment() -> None:

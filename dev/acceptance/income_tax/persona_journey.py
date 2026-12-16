@@ -24,7 +24,6 @@ from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.domain.calculations.registry.authority import IndexedRegistryAuthority
 from cadrumo.domain.calculations.registry.authority_store import AUTHORITY_DESCRIPTOR_FILENAME
 from cadrumo.domain.calculations.registry.binding_targets import revision_bindings_by_id
-from cadrumo.domain.calculations.registry.bindings_previous_filing import PreviousFilingProvider
 from cadrumo.tests.pdf_fixtures import text_pdf_bytes
 from dev.acceptance.installed_cli import InstalledCli, profile_create_args
 
@@ -89,12 +88,8 @@ class PersonaEvidence:
 class JourneyEdition:
     """What the pinned authority says about the persona's filing year, read once before the journey starts."""
 
-    prior_year_supported: bool
-    """Whether the year before is inside the support envelope, so that its return can be imported at all."""
     m100_binding_sources: Mapping[str, BindingSourceKind]
     """Each binding the selected annual Modelo 100 revision declares, with the kind of source it reads."""
-    m100_prior_return_casillas: Mapping[str, str]
-    """The ``previous_filing`` bindings that read last year's Modelo 100, each with the casilla it reads."""
 
     def manual_bindings(self, *assignments: tuple[str, str]) -> tuple[str, ...]:
         """Return ``--binding`` options only for assignments this edition takes as the operator's own input.
@@ -107,29 +102,13 @@ class JourneyEdition:
             if self.m100_binding_sources.get(binding) is BindingSourceKind.MANUAL_INPUT
         )
 
-    def prior_return_bindings(self, rows: Mapping[str, Decimal]) -> tuple[str, ...]:
-        """State last year's figures directly when no earlier return can be held.
-
-        At the envelope's floor the product cannot hold last year's return, so the bindings that would read it
-        stay unresolved until the operator states them. The journey states the same figures it imports in
-        every other year, and refuses an edition that reads a casilla it has no figure for.
-        """
-        if self.prior_year_supported:
-            return ()
-        unknown = sorted(set(self.m100_prior_return_casillas.values()) - set(rows))
-        if unknown:
-            raise JourneyError(f"the edition reads last year's casillas {unknown}, which the persona does not state")
-        return _binding_options(
-            (binding, f"{rows[casilla]:.2f}") for binding, casilla in sorted(self.m100_prior_return_casillas.items())
-        )
-
 
 def _binding_options(assignments: Iterable[tuple[str, str]]) -> tuple[str, ...]:
     return tuple(item for binding, value in assignments for item in ("--binding", f"{binding}={value}"))
 
 
 def read_journey_edition(authority_root: Path, *, year: int) -> JourneyEdition:
-    """Read the envelope and the selected Modelo 100 revision for ``year`` from the installed authority."""
+    """Read the selected Modelo 100 revision for ``year`` from the installed authority."""
     authority = IndexedRegistryAuthority(authority_root.resolve(strict=True) / AUTHORITY_DESCRIPTOR_FILENAME)
     try:
         with authority.operation() as operation:
@@ -139,19 +118,7 @@ def read_journey_edition(authority_root: Path, *, year: int) -> JourneyEdition:
             ).revision
             bindings = revision_bindings_by_id(revision)
             return JourneyEdition(
-                prior_year_supported=operation.supported_filing_years().admits_filing_year(year - 1),
                 m100_binding_sources={binding_id: binding.source for binding_id, binding in bindings.items()},
-                m100_prior_return_casillas={
-                    binding_id: str(casilla)
-                    for binding_id, binding in bindings.items()
-                    if isinstance(binding.provider, PreviousFilingProvider)
-                    and str(binding.provider.source_modelo) == "100"
-                    for casilla in (
-                        (binding.provider.source_casilla_id,)
-                        if binding.provider.source_casilla_id is not None
-                        else binding.provider.source_casilla_ids
-                    )
-                },
             )
     finally:
         authority.close()
@@ -239,14 +206,8 @@ def _import_official_return(
         )
 
 
-def _carry_prior_year(cli: InstalledCli, *, directory: Path, year: int, edition: JourneyEdition) -> None:
-    """Bring in last year's return: no negative bases to carry and an activity yield above the 130 minoracion.
-
-    A year below the support envelope is refused at every grade, so at the envelope's floor there is no
-    earlier return the product can hold; the calculation then takes the same figures as stated bindings.
-    """
-    if not edition.prior_year_supported:
-        return
+def _carry_prior_year(cli: InstalledCli, *, directory: Path, year: int) -> None:
+    """Bring in last year's return: no negative bases to carry and an activity yield above the 130 minoracion."""
     _import_official_return(
         cli, directory=directory, modelo="100", year=year - 1, period="0A", rows=tuple(_PRIOR_RETURN_ROWS.items())
     )
@@ -439,7 +400,7 @@ def run_employee(cli: InstalledCli, *, year: int, directory: Path, edition: Jour
         activity_start=f"{year - 2}-01-01",
         criterion=False,
     )
-    _carry_prior_year(cli, directory=directory, year=year, edition=edition)
+    _carry_prior_year(cli, directory=directory, year=year)
     for certificate in oracle.certificates:
         _record_certificate(cli, directory=directory, year=year, certificate=certificate, income_class="trabajo")
     annual = _calculate_annual(
@@ -449,7 +410,6 @@ def run_employee(cli: InstalledCli, *, year: int, directory: Path, edition: Jour
         extra=(
             *_zero_relations(),
             *edition.manual_bindings((_NORMAL_MODALITY_BINDING, "1")),
-            *edition.prior_return_bindings(_PRIOR_RETURN_ROWS),
         ),
     )
     _require_no_maternity_deduction(annual["calculation"])
@@ -551,7 +511,7 @@ def run_employee_autonomo(
         criterion=True,
     )
     attest_no_withholding(cli, year=year, income_class="arrendamiento_inmueble_urbano_actividad")
-    _carry_prior_year(cli, directory=directory, year=year, edition=edition)
+    _carry_prior_year(cli, directory=directory, year=year)
     _record_no_existencias(cli, directory=directory, year=year)
     ingest_income_fixture(cli, year=year, income=oracle.income, expenses=oracle.expenses)
     _record_certificate(cli, directory=directory, year=year, certificate=oracle.employer, income_class="trabajo")
@@ -571,10 +531,7 @@ def run_employee_autonomo(
             "--casilla",
             ACTIVITY_KEY_INPUT,
         ),
-        extra=(
-            *edition.manual_bindings((_NORMAL_MODALITY_BINDING, "0")),
-            *edition.prior_return_bindings(_PRIOR_RETURN_ROWS),
-        ),
+        extra=(*edition.manual_bindings((_NORMAL_MODALITY_BINDING, "0")),),
     )
     _require_no_maternity_deduction(annual["calculation"])
     credits = _require_credits(

@@ -2,11 +2,11 @@
 
 LIVA art. 99.Cinco lets a 303 credit (casilla 72) be compensated in the
 returns of the next four years, so the floor year's first quarter can open
-with a credit from the last quarter below the floor. That quarter lies outside
-the support envelope: no edition is selected for it and nothing is calculated
-there, but the person may state its carry through the wallet seed, and the floor
-year's 1T then reaches it through the same override door an in-envelope seed
-serves. Every year here is written from the published envelope.
+with a credit from the last quarter below the floor. That quarter lies below the
+declared filing years: it is answered from the floor's edition as a projection,
+the person may state its carry through the wallet seed like any other quarter's,
+and the floor year's 1T reaches it through the same override door. Every year
+here is written from the published envelope.
 """
 
 from __future__ import annotations
@@ -148,6 +148,16 @@ def test_readiness_uses_the_saved_opening_balance_before_work_exists(tmp_path: P
     assert _missing_binding_ids(resolved) == pending_bindings - {MODELO_303_IVA_COMPENSATION_BINDING_ID}
 
 
+def test_an_opening_balance_is_stated_for_any_quarter_below_the_floor(tmp_path: Path) -> None:
+    floor = filing_year_envelope().floor
+    with runtime_cli_profile(tmp_path=tmp_path) as profile:
+        seed_full_autonomo_profile_for_guidance(profile.bucket_id, activity_start=date(floor - 2, 1, 1))
+        seeded = _seed(floor - 2, "4T", output_format="json")
+
+    assert seeded.exit_code == 0, seeded.output
+    assert _result_payload(seeded)["provenance"] == "operator_seed"
+
+
 def test_readiness_lists_only_the_movement_still_waiting_for_classification(tmp_path: Path) -> None:
     floor = filing_year_envelope().floor
     with runtime_cli_profile(tmp_path=tmp_path) as profile:
@@ -199,14 +209,6 @@ def test_the_floor_years_first_303_takes_the_carry_stated_for_the_quarter_before
     floor = filing_year_envelope().floor
     with runtime_cli_profile(tmp_path=tmp_path) as profile:
         seed_full_autonomo_profile_for_guidance(profile.bucket_id, activity_start=date(floor - 2, 1, 1))
-
-        # Only the last quarter just below the floor carries into the floor year; any earlier
-        # quarter stays outside the envelope, and its refusal names no empty list of revisions.
-        for filing_year, period in ((floor - 1, "3T"), (floor - 2, "4T")):
-            refused = _seed(filing_year, period)
-            assert refused.exit_code != 0, refused.output
-            assert str(filing_year) in refused.output
-            assert "revisions covering that coordinate" not in refused.output
 
         seeded = _seed(floor - 1, "4T", output_format="json")
         assert seeded.exit_code == 0, seeded.output
@@ -262,7 +264,7 @@ def test_the_floor_years_first_303_takes_the_carry_stated_for_the_quarter_before
         blocked = _calculate(floor, "--no-joint-return-elected")
         assert blocked.exit_code != 0, blocked.output
         refusal = json.dumps(_envelope_payload(blocked))
-        assert "local_recurrence_requires_override" in refusal
+        assert "local_recurrence_requires_override" in refusal, refusal
         assert "operator.modelo.iva_wallet.override" in refusal
         assert _SEEDED in refusal
 

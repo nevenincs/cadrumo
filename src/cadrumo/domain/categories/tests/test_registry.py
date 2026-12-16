@@ -20,7 +20,6 @@ import pytest
 from test_support.authority_operation import pinned_operation_for_tests
 
 from ...calculations.registry.authority import PinnedAuthorityOperation
-from ...calculations.registry.errors import RegistryValidationError
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ..profile import CategoryProfile
 from ..proportionality_catalogue import require_proportionality_kind
@@ -133,14 +132,16 @@ def test_registry_preserves_conservative_semantics_for_special_categories(
     assert health.proportionality.statutory_cap_period.value == "year_per_person"
 
 
-def test_resolve_category_profiles_rejects_a_year_below_the_supported_floor(
+def test_resolve_category_profiles_answers_a_year_below_the_supported_floor(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    """A year below the supported floor must fail loud."""
-    below_floor = operation.supported_filing_years().floor - 1
+    """A year below the supported floor resolves the categories the floor resolves."""
+    floor = operation.supported_filing_years().floor
 
-    with pytest.raises(RegistryValidationError, match="outside the supported filing years"):
-        resolve_category_profiles(below_floor, operation=operation)
+    below = resolve_category_profiles(floor - 1, operation=operation)
+
+    assert below
+    assert set(below) == set(resolve_category_profiles(floor, operation=operation))
 
 
 def test_resolve_category_profiles_carries_the_horizon_forward(operation: PinnedAuthorityOperation) -> None:
