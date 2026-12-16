@@ -2,6 +2,9 @@
 
 Core types:
 :class:`~cadrumo.core.classification.policies.SensitivityClass`.
+
+The facts are stored through the profile's
+:class:`~cadrumo.adapters.persistence.storage.sql.secure_objects.SecureObjectRepository`.
 """
 
 from __future__ import annotations

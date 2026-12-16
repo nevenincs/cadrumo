@@ -227,6 +227,8 @@ def facts_in_force_on(record: UserProfileRecord | UserProfileSnapshot, as_of: da
 
     An as-of projection reads only those facts, so two dates with equal
     positions project the same taxpayer.
+
+    ``record`` is a :class:`~cadrumo.domain.user_profile.values.UserProfileRecord` or its snapshot.
     """
     return tuple(index for index, fact in enumerate(record.facts) if _fact_in_force(fact, as_of))
 

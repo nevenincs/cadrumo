@@ -1,4 +1,9 @@
-"""Registered encrypted ledger status under whole-profile read authority."""
+"""Registered encrypted ledger status under whole-profile read authority.
+
+The status reads the period's :class:`~cadrumo.domain.transactions.models.TransactionCatalogue` and the filings'
+:class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision` records whose ledger snapshots name further
+rows.
+"""
 
 from __future__ import annotations
 

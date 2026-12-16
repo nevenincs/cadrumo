@@ -97,7 +97,11 @@ def decode_governed_envelope_payload[ModelT: BaseModel](
     recursive: bool = True,
     extra_context: Mapping[str, object] | None = None,
 ) -> ModelT:
-    """Decode an ``Envelope[ModelT]``, enforce metadata gates, and validate against ``authority``."""
+    """Decode an ``Envelope[ModelT]``, enforce metadata gates, and validate against ``authority``.
+
+    ``expected_classification`` is the :class:`~cadrumo.core.classification.policies.SensitivityClass` the stored
+    envelope must carry.
+    """
     selected = require_explicit_authority(
         authority,
         subject=f"decode_governed_envelope_payload({namespace}/{object_key})",
@@ -142,7 +146,10 @@ def encode_governed_envelope_payload[ModelT: BaseModel](
     recursive: bool = True,
     extra_context: Mapping[str, object] | None = None,
 ) -> bytes:
-    """Wrap ``document`` in an :class:`Envelope` and serialize with ``authority`` in context."""
+    """Wrap ``document`` in an :class:`Envelope` and serialize with ``authority`` in context.
+
+    ``classification`` is the :class:`~cadrumo.core.classification.policies.SensitivityClass` the envelope records.
+    """
     selected = require_explicit_authority(
         authority,
         subject=f"encode_governed_envelope_payload({type(document).__name__})",

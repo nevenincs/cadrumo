@@ -12,6 +12,9 @@ A marker object records that every stored row of the bucket is held, and under
 which fingerprint field set. A reader trusts a month only when the marker is
 current and the month holds exactly as many rows as the plain index files in
 it; otherwise it reads the rows themselves.
+
+The objects are read and written through the profile's
+:class:`~cadrumo.adapters.persistence.storage.sql.secure_objects.SecureObjectRepository`.
 """
 
 from __future__ import annotations
