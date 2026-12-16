@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
 from decimal import Decimal
-from typing import Final
+from enum import StrEnum
+from typing import Final, Protocol
 
 from ...core.i18n.render import tr as render_tr
 from ...core.period import Period
@@ -20,6 +21,7 @@ from ...domain.calculations.registry.facts.resolution import (
     ResolvedScalarFact,
     ScalarFactQuery,
 )
+from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.iva_category_catalogue import (
     registry_category_projection,
@@ -54,6 +56,7 @@ from ...domain.iva.schema import (
     EUMemberState,
     IvaCategory,
     IvaRateKind,
+    is_iva_cash_accounting_none,
     spanish_eu_member_state,
 )
 from ...domain.iva.vehicle_use import IvaVehicleUse
@@ -764,6 +767,80 @@ def iva_ledger_missing_fact_reasons(
 def _absent_tax_fact_reasons(transaction: Transaction) -> tuple[IvaLedgerAggregationIssueReason, ...]:
     return tuple(
         reason for field, reason in _MISSING_FACT_REASON_BY_FIELD.items() if getattr(transaction, field) is None
+    )
+
+
+#: The figures a purchase is asked for only so that a return can declare its base or cuota.
+_DECLARED_FIGURE_REASONS: Final[frozenset[str]] = frozenset(
+    reason.value
+    for reason in (*IVA_LEDGER_MISSING_FACT_REASONS, IvaLedgerAggregationIssueReason.MISSING_EUR_TAX_SUBSTRATE)
+)
+
+
+def is_purchase_undeclared_on_periodic_return(transaction: Transaction, *, operation: PinnedAuthorityOperation) -> bool:
+    """Whether the row is a purchase its own IVA category keeps out of every box of the periodic return.
+
+    An exempt or 0 % purchase bears no cuota to deduct (LIVA art. 92.Uno), and
+    the Modelo 303 instructions keep it out of the IVA deducible section. The
+    registry's ``received_undeclared_on_periodic_return`` projection names the
+    categories, read on the row's own date. The annual summary does declare
+    such a purchase, so its base stays owed there.
+
+    Only a stated category answers: a row without one may be a taxed purchase
+    whose cuota the return deducts. A row stating a non-zero tipo, cuota or
+    recargo contradicts the category, and one under the criterio de caja
+    belongs to boxes 74 and 75, so both are still asked for their figures.
+    """
+    if transaction.direction is not TransactionDirection.OUTGOING or transaction.iva_category is None:
+        return False
+    if any((transaction.iva_rate, transaction.iva_amount, transaction.recargo_amount)):
+        return False
+    on_date = transaction_operation_date(transaction)
+    if not is_iva_cash_accounting_none(transaction.cash_accounting_treatment, on_date, authority=operation):
+        return False
+    return transaction.iva_category in registry_category_projection(
+        "received_undeclared_on_periodic_return",
+        effective_date=on_date,
+        authority=operation,
+    )
+
+
+class _LedgerRowIssue(Protocol):
+    @property
+    def transaction_id(self) -> str: ...
+
+    @property
+    def reason(self) -> StrEnum: ...
+
+
+def issues_owed_to_return[IssueT: _LedgerRowIssue](
+    issues: Iterable[IssueT],
+    *,
+    modelo: str,
+    transaction_repository: TransactionCatalogueRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
+) -> tuple[IssueT, ...]:
+    """Drop the missing figures of purchases ``modelo`` declares in no box; every other issue stays.
+
+    Calculation and its ledger readiness check both read this, so neither
+    refuses what the other admits. On any return but the periodic one nothing
+    is dropped.
+    """
+    found = tuple(issues)
+    if modelo != form_for_role("iva.periodic", authority=operation):
+        return found
+    asked = {issue.transaction_id for issue in found if issue.reason.value in _DECLARED_FIGURE_REASONS}
+    if not asked:
+        return found
+    undeclared = {
+        row.transaction_id
+        for row in transaction_repository.load_by_ids(asked, operation=operation).values()
+        if is_purchase_undeclared_on_periodic_return(row, operation=operation)
+    }
+    return tuple(
+        issue
+        for issue in found
+        if issue.transaction_id not in undeclared or issue.reason.value not in _DECLARED_FIGURE_REASONS
     )
 
 

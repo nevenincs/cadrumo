@@ -28,10 +28,10 @@ source diagnostics rather than silently blanking the filed calculation;
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from datetime import date
 from decimal import Decimal
-from typing import ClassVar
+from typing import ClassVar, Final
 
 from ...core.aggregation import BindingSourceKind, BindingValueOutcome, CalculationSourceLineageRole
 from ...core.casilla_id import CasillaId
@@ -136,6 +136,7 @@ from .renta_income_ledger import (
     payment_dated_renta_m100_income_observations,
 )
 from .renta_income_models import RentaIncomeLedgerAggregationIssue, RentaIncomeLedgerAggregationIssueReason
+from .renta_unplaced_rows import unplaced_row_diagnostics, unplaced_rows
 from .retencion_rate_advisory import (
     inferred_actividad_retencion_rate_advisory_observations,
 )
@@ -157,8 +158,27 @@ from .source_resolution_operations import (
 )
 from .undeclared_activity_advisory import undeclared_activity_income_advisory_observations
 
+#: The catalogue root of the sentence naming why one receipt is placed in no ejercicio and what places it.
+_UNPLACED_ROW_LOCALE_ROOT: Final[str] = "aggregation.renta_income_ledger.unplaced"
+
 _M131_AGRARIAN_ACTIVITY_SELECTOR = "modelo-131:selector-m036-volumen-ingresos-agrario"
 _M100_RENTAL_ACTIVITY_SELECTOR = "modelo-100:selector-m036-arrendadores-inmuebles"
+
+
+def _unresolved_rows(
+    issues: Iterable[RentaIncomeLedgerAggregationIssue],
+) -> tuple[RentaIncomeLedgerAggregationIssue, ...]:
+    """The receipts no ejercicio takes, each with one reason of its own beside the undeclared criterion.
+
+    A receipt above its invoice is reported by the row and again by the invoice; the
+    invoice's reason comes last and is the one that says what to correct.
+    """
+    found: dict[tuple[str, bool], RentaIncomeLedgerAggregationIssue] = {}
+    for issue in issues:
+        if issue.reason is RentaIncomeLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED:
+            hinges = issue.unplaced_by is ImputationUnresolved.CRITERION_UNDECLARED
+            found[issue.transaction_id, hinges] = issue
+    return tuple(found.values())
 
 
 def _agrarian_quarter_target_casilla(context: CalculationSourceContext) -> CasillaId | None:
@@ -591,11 +611,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
                 *aggregation.rectificativa_corrections,
             ),
         )
-        unresolved_rows = tuple(
-            issue
-            for issue in aggregation.issues
-            if issue.reason is RentaIncomeLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED
-        )
+        unresolved_rows = _unresolved_rows(aggregation.issues)
         # Fail-closed advisory parity with the IVA screen: a non-zero declarable
         # income whose target_casilla_id matches no ledger_renta_income_aggregation
         # binding would otherwise be silently dropped (no-silent-under-declaration).
@@ -752,6 +768,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
         )
         agrarian_unresolved = tuple(issue for issue in unresolved_rows if issue.transaction_id in agrarian_row_ids)
         main_unresolved = tuple(issue for issue in unresolved_rows if issue.transaction_id not in agrarian_row_ids)
+        held_rows = tuple(issue.transaction_id for issue in unplaced_rows(main_unresolved))
         main_observations = tuple(
             observation
             for observation in aggregation.observations
@@ -782,7 +799,9 @@ class LedgerRentaIncomeAggregationSourceResolver:
                     authority=context.operation,
                 )
             ),
-            criterion_dependent=self._criterion_dependent_income(context, criteria, invoices, start=window_start),
+            criterion_dependent=self._criterion_dependent_income(
+                context, criteria, invoices, start=window_start, held_rows=held_rows
+            ),
             routed_casillas=_routed_withholding_casillas(context),
             unresolved_details=(
                 *(issue.detail for issue in main_unresolved),
@@ -793,6 +812,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
                 ),
                 *aggregation.rectificativa_refused,
             ),
+            unplaced_rows=held_rows,
             authority=context.operation,
         )
         agrarian = imputation_blocking_diagnostics(
@@ -804,9 +824,19 @@ class LedgerRentaIncomeAggregationSourceResolver:
             year=context.filing_year,
             activity_present=bool(agrarian_observations or agrarian_unresolved),
             unresolved_details=tuple(issue.detail for issue in agrarian_unresolved),
+            unplaced_rows=tuple(issue.transaction_id for issue in unplaced_rows(agrarian_unresolved)),
             authority=context.operation,
         )
-        return main + agrarian
+        return (
+            main
+            + agrarian
+            + unplaced_row_diagnostics(
+                unresolved_rows,
+                locale_root=_UNPLACED_ROW_LOCALE_ROOT,
+                source_kind="ledger_renta_income_aggregation",
+                resolver_id=self.resolver_id,
+            )
+        )
 
     def _criterion_dependent_income(
         self,
@@ -815,6 +845,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
         invoices: InvoiceCatalogue,
         *,
         start: date,
+        held_rows: Collection[str],
     ) -> tuple[str, ...]:
         """While the year's criterion is undeclared, name the issued invoices it would place differently."""
         if criteria.declared(context.filing_year) is not None:
@@ -837,6 +868,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
             bucket_id=context.bucket_id,
             start=start,
             end=context.period.end_date,
+            held_rows=held_rows,
             authority=context.operation,
         )
 

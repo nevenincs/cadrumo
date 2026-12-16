@@ -534,7 +534,8 @@ class ModeloLedgerPreflightBlockedError(OperationNextStepErrorMixin, ModeloPreco
 
     A refusal, not a failure: the calculation stops on a movement the person can
     correct, and nothing has been recorded. Its words name that movement by its
-    date, description and amount, never by its internal identifier.
+    date, description and amount, never by its internal identifier. Its context
+    carries one entry for each movement or invoice that blocks the period.
     """
 
 

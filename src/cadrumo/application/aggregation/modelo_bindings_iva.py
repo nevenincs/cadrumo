@@ -62,6 +62,7 @@ from .iva_ledger import (
     aggregate_iva_ledger_observations_from_repositories,
 )
 from .iva_ledger_apportionment import resolve_iva_ledger_binding_values
+from .iva_ledger_classification import issues_owed_to_return
 from .iva_one_stop_shop_gate import one_stop_shop_unregistered_on
 from .modelo_bindings import aggregation_period_for_modelo
 from .modelo_bindings_invoice_iva import (
@@ -452,6 +453,12 @@ class LedgerIvaAggregationSourceResolver:
                     ),
                     operation=operation,
                 )
+                owed_issues = issues_owed_to_return(
+                    aggregation.issues,
+                    modelo=context.modelo,
+                    transaction_repository=self._transaction_repository,
+                    operation=operation,
+                )
             except (InvoiceCatalogueReadPersistenceError, *STORAGE_DEGRADATION_ERRORS) as exc:
                 return storage_degradation_resolution(
                     resolver_id=self.resolver_id,
@@ -477,6 +484,7 @@ class LedgerIvaAggregationSourceResolver:
             context,
             aggregation_period,
             aggregation,
+            owed_issues,
             binding_values,
             transaction_ids,
             invoice_screen_of(aggregation),
@@ -488,6 +496,7 @@ class LedgerIvaAggregationSourceResolver:
         context: CalculationSourceContext,
         aggregation_period: Period,
         aggregation: IvaLedgerAggregation,
+        owed_issues: Sequence[IvaLedgerAggregationIssue],
         binding_values: Mapping[BindingId, Decimal],
         transaction_ids: set[str],
         invoice_screen: ScreenedInvoiceIva,
@@ -509,7 +518,9 @@ class LedgerIvaAggregationSourceResolver:
             owned_sources=self.owned_sources,
             binding_values=binding_values,
             source_transaction_ids=tuple(sorted(transaction_ids)),
-            diagnostics=self._screening_diagnostics(context, aggregation_period, aggregation, invoice_screen)
+            diagnostics=self._screening_diagnostics(
+                context, aggregation_period, aggregation, owed_issues, invoice_screen
+            )
             + self._unrouted_diagnostics(context, unconsumed, unrouted_quantities, unroutable_categories),
             provenance=self._ledger_provenance(context, aggregation_period, aggregation)
             + _prorrata_only_exempt_output_provenance(context.revision, aggregation_period, aggregation, exempt_output),
@@ -520,6 +531,7 @@ class LedgerIvaAggregationSourceResolver:
         context: CalculationSourceContext,
         aggregation_period: Period,
         aggregation: IvaLedgerAggregation,
+        owed_issues: Sequence[IvaLedgerAggregationIssue],
         invoice_screen: ScreenedInvoiceIva,
     ) -> tuple[CalculationSourceDiagnostic, ...]:
         """Report the window, invoice-screen, cash-accounting and ledger-issue findings."""
@@ -564,9 +576,7 @@ class LedgerIvaAggregationSourceResolver:
             )
             + source_issue_diagnostics(
                 tuple(
-                    issue
-                    for issue in aggregation.issues
-                    if issue.reason not in _IVA_SELECTED_SCOPE_EVIDENCE_FAILURE_REASONS
+                    issue for issue in owed_issues if issue.reason not in _IVA_SELECTED_SCOPE_EVIDENCE_FAILURE_REASONS
                 ),
                 source_kind="ledger_iva_aggregation",
                 resolver_id=self.resolver_id,
@@ -581,7 +591,7 @@ class LedgerIvaAggregationSourceResolver:
                 source_ref=lambda issue: f"transaction:{issue.transaction_id}",
             )
             + selected_scope_iva_evidence_diagnostics(
-                aggregation.issues,
+                owed_issues,
                 resolver_id=self.resolver_id,
             )
         )

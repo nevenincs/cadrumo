@@ -540,13 +540,16 @@ export type LedgerRuleApplyProjection = {
 /**
  * Private exact-profile rule apply or non-mutating preview request.
  *
- * `reaffirm` widens the run to rows already classified by hand, replacing what
- * they carry. `actor` is recorded as sent for a person's session. An
- * automation's session is recorded under its own session label, whatever the
- * request carries.
+ * `period` limits the run to the rows filed in it; without one every
+ * unclassified row is tried. `reaffirm` widens the run to rows already
+ * classified by hand, replacing what they carry, and needs a dated `period`:
+ * the run reads that period's rows. `actor` is recorded as sent for a person's
+ * session. An automation's session is recorded under its own session label,
+ * whatever the request carries.
  */
 export type LedgerRuleApplyRequest = {
   profile_id: string;
+  period?: PublicPeriod | null;
   reaffirm?: boolean;
   dry_run?: boolean;
   actor?: string | null;
@@ -600,6 +603,14 @@ export type OutputLanguage = "es" | "en" | "ca" | "hu";
  */
 export type PublicDecimal = {
   decimal: string;
+};
+
+/**
+ * Year and code without domain coercion hooks in a public operation schema.
+ */
+export type PublicPeriod = {
+  filing_year: number;
+  code: string;
 };
 
 export type TransactionId = string;

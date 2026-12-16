@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
+from ...core.decimal.grammar import try_parse_canonical_decimal
 from ...core.errors.hierarchy import CadrumoError
 from ...core.hashing import sha256_hex
 from ...domain.buckets.event import BucketEvent
@@ -42,6 +43,7 @@ from .actions_common import (
 from .batch_update_contracts import (
     LEDGER_BATCH_UPDATE_MAX_ROW_MESSAGES,
     LEDGER_PROPERTY_SET_CLASSIFY_FIELD_NAMES,
+    LEDGER_PROPERTY_SET_FIGURE_FIELD_NAMES,
     LEDGER_PROPERTY_SET_UNCLEARABLE_FIELD_NAMES,
     LedgerBatchRowCause,
     LedgerBatchRowResult,
@@ -126,6 +128,9 @@ def _row_patch(
     for name in ("usage_ratio_id", "counterparty", "group_label"):
         if name in properties.fields:
             values[name] = getattr(properties, name)
+    for name in LEDGER_PROPERTY_SET_FIGURE_FIELD_NAMES.intersection(properties.fields):
+        text: object = getattr(properties, name)
+        values[name] = None if text is None else try_parse_canonical_decimal(str(text), signed=True)
     return ManualLedgerTransactionPatch.model_validate(values)
 
 
@@ -204,7 +209,9 @@ def _plan_row(
             previous_transaction_id=transaction_id,
             now=now,
             ports=ports,
-            decides_classification="business_classification" in fields,
+            # A stated base or cuota decides how the movement is taxed, as it does in a single correction.
+            decides_classification="business_classification" in fields
+            or not LEDGER_PROPERTY_SET_FIGURE_FIELD_NAMES.isdisjoint(fields),
             finalized_blockers=blockers,
         )
         if prepared is not None and "category_id" in fields:

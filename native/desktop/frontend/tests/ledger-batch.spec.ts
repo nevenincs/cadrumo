@@ -80,7 +80,9 @@ const NONE = {
   category_id: null,
   usage_ratio_id: null,
   iva_category: null,
+  taxable_base: null,
   iva_rate: null,
+  iva_amount: null,
   irpf_category: null,
   deduction_fact_kind: null,
   exemption_article: null,
@@ -153,17 +155,25 @@ test("a movement whose staged fields are all properties is saved by one batch ed
     }),
     { rows: rowsOf(business(A), mixed(M), movement(U)) },
   );
-  // The base is no property a batch edit writes: that movement keeps the
-  // bulk classification, whole.
-  expect(plan.steps.map((step) => step.kind)).toEqual(["batch", "bulk"]);
+  // The base is a property a batch edit writes, so that movement goes with
+  // the others.
+  expect(plan.steps.map((step) => step.kind)).toEqual(["batch"]);
   const batch = plan.steps[0] as Extract<PlanStep, { kind: "batch" }>;
-  expect(batch.rows.map((row) => row.transactionId)).toEqual([A, U]);
+  expect(batch.rows.map((row) => row.transactionId)).toEqual([A, M, U]);
   expect(batch.reviewedPlanDigest).toBeNull();
   expect(batch.request.rows).toEqual([
     {
       transaction_id: A,
       expected_modified_at: business(A).transaction.modified_at,
       properties: props(["category_id"], { category_id: "telefono" }),
+    },
+    {
+      transaction_id: M,
+      expected_modified_at: mixed(M).transaction.modified_at,
+      properties: props(["taxable_base", "iva_rate"], {
+        taxable_base: "30",
+        iva_rate: "0.21",
+      }),
     },
     {
       transaction_id: U,
@@ -178,10 +188,8 @@ test("a movement whose staged fields are all properties is saved by one batch ed
       ),
     },
   ]);
-  const bulk = plan.steps[1] as Extract<PlanStep, { kind: "bulk" }>;
-  expect(bulk.rows.map((row) => row.transactionId)).toEqual([M]);
   expect(plan.summary.together).toBe(3);
-  expect(plan.summary.parts).toBe(2);
+  expect(plan.summary.parts).toBe(1);
   expect(batchRequests(plan)).toEqual([batch.request]);
 });
 

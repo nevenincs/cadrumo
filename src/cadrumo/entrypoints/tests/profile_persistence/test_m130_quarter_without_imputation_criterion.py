@@ -186,13 +186,14 @@ def _calculate(
     *,
     sale_paid: date,
     purchase_paid: date,
+    sale_cash: Decimal = Decimal("2420.00"),
     facts: tuple[UserProfileFact, ...] = (),
 ) -> _Quarter:
     year = _year()
     seed_persona_profile(_PERSONA, bucket_id=_BUCKET, at=_kept_at(), facts=facts)
     sale = _invoice(InvoiceKind.ISSUED, "V-0901", date(year, 9, 15), Decimal("2000.00"))
     purchase = _invoice(InvoiceKind.RECEIVED, "C-0901", date(year, 9, 20), Decimal("100.00"))
-    income = _movement("cobro-v-0901", sale_paid, Decimal("2420.00"), incoming=True)
+    income = _movement("cobro-v-0901", sale_paid, sale_cash, incoming=True)
     expense = _movement("pago-c-0901", purchase_paid, Decimal("121.00"), incoming=False)
     later = (
         _movement("cobro-octubre", date(year, 10, 5), Decimal("500.00"), incoming=True),

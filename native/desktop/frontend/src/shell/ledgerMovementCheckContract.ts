@@ -3,6 +3,7 @@
 // `node scripts/ledger-operation-contract.mjs`; `--check` fails when it is stale.
 import type {
   OutputLanguage,
+  PublicPeriod,
   TransactionId,
 } from "./ledgerClassificationContract";
 import type {
@@ -11,7 +12,6 @@ import type {
   LedgerTransactionProjection,
   PageCursor,
   PageLimit,
-  PublicPeriod,
   WorkUnitId,
 } from "./ledgerInvoiceContract";
 import type {

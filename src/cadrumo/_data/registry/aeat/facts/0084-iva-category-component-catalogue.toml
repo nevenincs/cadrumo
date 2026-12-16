@@ -6,11 +6,14 @@ family = "mapping"
 variant_id = "iva-category-component-catalogue:2022-01-01"
 date_axis = "filing_period"
 valid_from = 2022-01-01
-legal_refs = ["ley-35-2006:art-99", "ley-37-1992:art-122", "ley-37-1992:art-123", "ley-37-1992:art-13", "ley-37-1992:art-130", "ley-37-1992:art-131", "ley-37-1992:art-134", "ley-37-1992:art-135", "ley-37-1992:art-137", "ley-37-1992:art-138", "ley-37-1992:art-139", "ley-37-1992:art-15", "ley-37-1992:art-154", "ley-37-1992:art-158", "ley-37-1992:art-161", "ley-37-1992:art-163-duodecies", "ley-37-1992:art-17", "ley-37-1992:art-20", "ley-37-1992:art-21", "ley-37-1992:art-22", "ley-37-1992:art-25", "ley-37-1992:art-26", "ley-37-1992:art-4", "ley-37-1992:art-69", "ley-37-1992:art-7", "ley-37-1992:art-70", "ley-37-1992:art-84", "ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "orden-eha-769-2010:art-1", "rd-1065-2007:art-33", "rd-1624-1992:art-79", "rd-439-2007:art-76", "rd-439-2007:art-95"]
-source_refs = ["aeat-modelo-303-procedure", "boe-modelo-303-2008-form"]
+legal_refs = ["ley-35-2006:art-99", "ley-37-1992:art-122", "ley-37-1992:art-123", "ley-37-1992:art-13", "ley-37-1992:art-130", "ley-37-1992:art-131", "ley-37-1992:art-134", "ley-37-1992:art-135", "ley-37-1992:art-137", "ley-37-1992:art-138", "ley-37-1992:art-139", "ley-37-1992:art-15", "ley-37-1992:art-154", "ley-37-1992:art-158", "ley-37-1992:art-161", "ley-37-1992:art-163-duodecies", "ley-37-1992:art-17", "ley-37-1992:art-20", "ley-37-1992:art-21", "ley-37-1992:art-22", "ley-37-1992:art-25", "ley-37-1992:art-26", "ley-37-1992:art-4", "ley-37-1992:art-69", "ley-37-1992:art-7", "ley-37-1992:art-70", "ley-37-1992:art-84", "ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "ley-37-1992:art-92", "orden-eha-769-2010:art-1", "rd-1065-2007:art-33", "rd-1624-1992:art-79", "rd-439-2007:art-76", "rd-439-2007:art-95"]
+source_refs = ["aeat-modelo-303-instructions-20261106", "aeat-modelo-303-procedure", "boe-modelo-303-2008-form"]
 review_status = "agent_reviewed"
 ownership = "authored"
 
+[[fact.variants.source_citations]]
+source_ref = "aeat-modelo-303-instructions-20261106"
+required_text = ["En este apartado no deben incluirse las adquisiciones a tipo cero o exentas."]
 [[fact.variants.source_citations]]
 source_ref = "aeat-modelo-303-procedure"
 required_text = ["Modelo 303"]
@@ -128,6 +131,15 @@ entries = [
   # design). The deducible boxes carry operations bearing a cuota soportada. A
   # received base of these categories therefore has no box to reach.
   { key = "category_projection.received_outside_iva_scope", value = "domestic_not_subject,operacion_no_sujeta" },
+  # Purchases subject to IVA that bear no cuota: exempt under LIVA art. 20, such
+  # as a payment service of a bank (art. 20.Uno.18.o), or taxed at 0 %. The
+  # periodic return declares them in no box. LIVA art. 92.Uno lets a taxpayer
+  # deduct only the cuotas "que hayan soportado", and the Modelo 303 instructions
+  # say of the IVA deducible section: "En este apartado no deben incluirse las
+  # adquisiciones a tipo cero o exentas". The annual summary does declare them:
+  # Modelo 390 box 230, "Adquisiciones interiores exentas". They are therefore
+  # not members of received_outside_iva_scope, whose bases reach neither return.
+  { key = "category_projection.received_undeclared_on_periodic_return", value = "domestic_zero,domestic_exempt" },
   # Issued operations not subject by the place-of-supply rules, which the
   # self-assessment returns split by whether they are declared through a
   # one-stop-shop scheme: Modelo 303 box 120 holds them "excepto las incluidas en

@@ -13,6 +13,7 @@ without those controls is how a gate starts refusing lawful filings.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -91,10 +92,16 @@ class _InMemoryRepository:
     """Minimal stand-in for the catalogue repository the gate loads from."""
 
     def __init__(self, transactions: dict[str, Transaction]) -> None:
-        self._catalogue = _InMemoryCatalogue(transactions)
+        self._transactions = transactions
 
-    def load(self, *, operation: PinnedAuthorityOperation) -> _InMemoryCatalogue:
-        return self._catalogue
+    def load_by_ids(self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation) -> _InMemoryCatalogue:
+        return _InMemoryCatalogue(
+            {
+                transaction_id: self._transactions[transaction_id]
+                for transaction_id in transaction_ids
+                if transaction_id in self._transactions
+            }
+        )
 
 
 class _TargetRevision:
@@ -117,7 +124,7 @@ def _findings(
     return cuota_less_without_base_findings(
         target=_TargetRevision(ids),  # ty: ignore[invalid-argument-type]  # reason: the gate reads two fields
         work_unit=_TargetWorkUnit(),  # ty: ignore[invalid-argument-type]  # reason: the gate reads bucket_id
-        transaction_repository=_InMemoryRepository(transactions),  # ty: ignore[invalid-argument-type]  # reason: load() only
+        transaction_repository=_InMemoryRepository(transactions),  # ty: ignore[invalid-argument-type]  # reason: load_by_ids() only
         operation=operation,
     )
 
