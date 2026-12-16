@@ -26,7 +26,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 def _verdict(operation: PinnedAuthorityOperation, *, answer: bool | None) -> ApplicabilityVerdict:
     record = art109_record(operation, answer=answer)
-    profile = projection_for_taxpayer(record, schema=operation.profile_schema())
+    profile = projection_for_taxpayer(record, schema=operation.profile_schema(), authority=operation)
     return derive_modelo_applicability(
         profile, ART109_GATED_MODELO, operation=operation, reference_date=latest_period_end()
     ).verdict
@@ -49,5 +49,5 @@ def test_an_unanswered_record_carries_no_coverage_fact_at_all(operation: PinnedA
     record = art109_record(operation, answer=None)
 
     assert not [fact for fact in record.facts if fact.path == ART109_PATH]
-    profile = projection_for_taxpayer(record, schema=operation.profile_schema())
+    profile = projection_for_taxpayer(record, schema=operation.profile_schema(), authority=operation)
     assert profile.art109_activity_income_withholding_ge_70pct is None

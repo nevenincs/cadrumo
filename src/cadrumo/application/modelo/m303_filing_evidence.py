@@ -159,7 +159,7 @@ def _validate_m303_simplified_filing_evidence(
     taxpayer = (
         active_taxpayer_profile(work_unit, operation=operation)
         if profile is None
-        else taxpayer_profile_for_work(profile)
+        else taxpayer_profile_for_work(profile, authority=operation)
     )
     if regimen.scope_decision != m303_regimen_simplificado_scope_for_profile(taxpayer):
         raise M303FilingEvidenceError(

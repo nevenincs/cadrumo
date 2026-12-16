@@ -362,7 +362,9 @@ def _registry_not_applicable_source_modelos(
     if context.profile is None:
         return frozenset[str]()
     try:
-        taxpayer = projection_for_taxpayer(context.profile.record, schema=operation.profile_schema())
+        taxpayer = projection_for_taxpayer(
+            context.profile.record, schema=operation.profile_schema(), authority=operation
+        )
     except ProfileError:
         return frozenset[str]()
     excluded: set[str] = set()

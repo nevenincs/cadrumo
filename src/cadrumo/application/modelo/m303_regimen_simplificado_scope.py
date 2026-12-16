@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.m303_schema_vocabulary import (
     m303_regime_composition_simplified_scope,
 )
@@ -45,10 +46,10 @@ def active_taxpayer_profile(work_unit: WorkUnit, *, operation: PinnedAuthorityOp
         bucket_id=work_unit.bucket_id,
         profile_decode_context=operation.profile_decode_context(),
     )
-    return taxpayer_profile_for_work(profile)
+    return taxpayer_profile_for_work(profile, authority=operation)
 
 
-def taxpayer_profile_for_work(profile: ModeloWorkProfile | None) -> TaxpayerProfile:
+def taxpayer_profile_for_work(profile: ModeloWorkProfile | None, *, authority: GovernedFactSource) -> TaxpayerProfile:
     """Project an already-loaded work profile, refusing an absent or incomplete one."""
     if profile is None:
         raise ModeloProfileReadinessError(
@@ -62,7 +63,7 @@ def taxpayer_profile_for_work(profile: ModeloWorkProfile | None) -> TaxpayerProf
                 {"profile_present": True, "profile_setup_state": str(record.setup_state)},
             ),
         )
-    return projection_for_taxpayer(record, schema=profile.profile_decode_context.schema)
+    return projection_for_taxpayer(record, schema=profile.profile_decode_context.schema, authority=authority)
 
 
 def m303_regimen_simplificado_scope_for_profile(

@@ -247,9 +247,7 @@ def read_workbench_calendar_inputs(
     try:
         with _calendar_phase("taxpayer_projection"):
             taxpayer = projection_for_taxpayer(
-                record,
-                tax_id_default="00000000T",
-                schema=operation.profile_schema(),
+                record, tax_id_default="00000000T", schema=operation.profile_schema(), authority=operation
             )
     except (ProfileError, UserProfileValidationError):
         refusal = _taxpayer_profile_refusal(raw_values, operation=operation)

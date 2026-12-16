@@ -612,7 +612,9 @@ class ProfileWorkerOperationHost:
         record = repository.load(profile_id)
         if str(record.profile_id) != profile_id:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-        return projection_for_taxpayer(record, schema=repository.session.profile_decode_context.schema)
+        return projection_for_taxpayer(
+            record, schema=repository.session.profile_decode_context.schema, authority=operation
+        )
 
     async def _finalize_password_rotation(
         self, identity: OperationIdentity, outcome: ProfilePassphraseRotationOutcome

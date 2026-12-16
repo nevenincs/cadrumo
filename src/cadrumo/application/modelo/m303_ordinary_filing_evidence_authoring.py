@@ -124,7 +124,7 @@ def author_ordinary_m303_filing_instance_evidence(
             precondition_failure=mutation_stale_failure({"work_unit_id": work_unit.work_unit_id}),
         )
     profile = _require_current_profile(work_unit=work_unit, operation=operation, profile=profile)
-    taxpayer = taxpayer_profile_for_work(profile)
+    taxpayer = taxpayer_profile_for_work(profile, authority=operation)
     _require_period_in_the_profile_filing_schedule(
         revision=registry_snapshot.revision, taxpayer=taxpayer, period=request.period
     )

@@ -58,7 +58,7 @@ def _suggests(*facts: UserProfileFact, authority: GovernedFactSource) -> bool | 
         monkeypatch.setattr(
             retencion_rate_advisory,
             "load_profile_for_bucket",
-            lambda _bucket_id, *, profile_decode_context: profile,
+            lambda _bucket_id, *, profile_decode_context, authority: profile,
         )
         operation = governed_facts_in_scope()
         assert isinstance(operation, PinnedAuthorityOperation)

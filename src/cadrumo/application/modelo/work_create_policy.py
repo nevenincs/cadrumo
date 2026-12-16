@@ -122,12 +122,15 @@ def project_work_taxpayer(
     schema: ProfileSchemaDefinition,
     period: Period,
     today: date,
+    authority: GovernedFactSource,
 ) -> TaxpayerProfile:
     """Project the profile facts in force for a work target.
 
     ``record`` is the profile's :class:`UserProfileRecord`.
     """
-    return projection_for_taxpayer(record, schema=schema, as_of=work_profile_as_of(period, today=today))
+    return projection_for_taxpayer(
+        record, schema=schema, as_of=work_profile_as_of(period, today=today), authority=authority
+    )
 
 
 def derive_work_applicability(
@@ -209,9 +212,11 @@ def modelo_work_create_applicability_refusal(
 
     try:
         profile = (
-            projection_for_taxpayer({}, schema=operation.profile_schema())
+            projection_for_taxpayer({}, schema=operation.profile_schema(), authority=operation)
             if record is None
-            else project_work_taxpayer(record, schema=operation.profile_schema(), period=period, today=today_madrid())
+            else project_work_taxpayer(
+                record, schema=operation.profile_schema(), period=period, today=today_madrid(), authority=operation
+            )
         )
     except (ProfileFactUnreadableError, ValidationError):
         return None

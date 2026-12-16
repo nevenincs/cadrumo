@@ -26,7 +26,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 def _verdict(operation: PinnedAuthorityOperation, modelo: str, *, answer: bool | None) -> ApplicabilityVerdict:
     record = payer_fact_record(operation, answer=answer)
-    profile = projection_for_taxpayer(record, schema=operation.profile_schema())
+    profile = projection_for_taxpayer(record, schema=operation.profile_schema(), authority=operation)
     return derive_modelo_applicability(profile, modelo, operation=operation, reference_date=latest_period_end()).verdict
 
 
@@ -59,7 +59,7 @@ def test_an_unanswered_record_carries_no_payer_fact_at_all(operation: PinnedAuth
     record = payer_fact_record(operation, answer=None)
 
     assert not [fact for fact in record.facts if fact.path in PAYER_FACT_PATHS]
-    profile = projection_for_taxpayer(record, schema=operation.profile_schema())
+    profile = projection_for_taxpayer(record, schema=operation.profile_schema(), authority=operation)
     assert profile.has_employees is None
     assert profile.pays_professionals_with_retencion is None
     assert profile.pays_rent_with_retencion is None

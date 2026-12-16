@@ -875,7 +875,9 @@ def current_profile_read_fingerprint(
         recorded,
         fact_index=fact_index,
         record_facts=record.facts,
-        projection_fingerprint=lambda selector: taxpayer_projection_read_fingerprint(record, selector, schema=schema),
+        projection_fingerprint=lambda selector: taxpayer_projection_read_fingerprint(
+            record, selector, schema=schema, authority=operation
+        ),
     )
 
 

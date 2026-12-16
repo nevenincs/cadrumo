@@ -502,7 +502,7 @@ def test_calendar_reads_the_threshold_answer_for_each_filing_year(operation: Pin
         today=_AFTER_YEAR_END,
     )
     years = OverviewCalendarRange(from_date=date(2025, 1, 1), to_date=date(2026, 12, 31))
-    current = projection_for_taxpayer(record, schema=schema)
+    current = projection_for_taxpayer(record, schema=schema, authority=operation)
 
     undated = build_overview_calendar(current, years, operation=operation, today=_AFTER_YEAR_END)
     per_year = build_overview_calendar(
@@ -542,7 +542,7 @@ def test_calendar_requires_a_cadence_answer_for_each_modelo_349_period(operation
         today=_AFTER_YEAR_END,
     )
     calendar = build_overview_calendar(
-        projection_for_taxpayer(record, schema=schema),
+        projection_for_taxpayer(record, schema=schema, authority=operation),
         OverviewCalendarRange(from_date=date(_FILING_YEAR, 4, 1), to_date=_AFTER_YEAR_END),
         today=_AFTER_YEAR_END,
         operation=operation,

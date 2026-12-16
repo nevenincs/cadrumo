@@ -455,7 +455,7 @@ def test_the_cleared_fact_stays_pending_until_answered_and_no_then_excludes_the_
     assert repository.pending_cleared_payer_fact_paths(PROFILE_ID) == _EXPECTED_CLEARED[version]
     with bundled_indexed_authority().operation() as operation, bundled_indexed_authority().operation():
         undeclared = derive_modelo_applicability(
-            projection_for_taxpayer(migrated, schema=schema),
+            projection_for_taxpayer(migrated, schema=schema, authority=operation),
             "349",
             reference_date=latest_period_end(),
             operation=operation,
@@ -475,7 +475,7 @@ def test_the_cleared_fact_stays_pending_until_answered_and_no_then_excludes_the_
     assert repository.pending_cleared_payer_fact_paths(PROFILE_ID) == still_pending
     with bundled_indexed_authority().operation() as operation, bundled_indexed_authority().operation():
         declared_no = derive_modelo_applicability(
-            projection_for_taxpayer(answered, schema=schema),
+            projection_for_taxpayer(answered, schema=schema, authority=operation),
             "349",
             reference_date=latest_period_end(),
             operation=operation,
@@ -499,7 +499,7 @@ def test_the_cleared_art109_coverage_fact_reopens_modelo_130_until_it_is_answere
     resident = _answer_residency(repository, migrated)
     with bundled_indexed_authority().operation() as operation, bundled_indexed_authority().operation():
         undeclared = derive_modelo_applicability(
-            projection_for_taxpayer(resident, schema=schema),
+            projection_for_taxpayer(resident, schema=schema, authority=operation),
             "130",
             reference_date=latest_period_end(),
             operation=operation,
@@ -519,7 +519,7 @@ def test_the_cleared_art109_coverage_fact_reopens_modelo_130_until_it_is_answere
     assert _ART109 not in repository.pending_cleared_payer_fact_paths(PROFILE_ID)
     with bundled_indexed_authority().operation() as operation, bundled_indexed_authority().operation():
         declared_no = derive_modelo_applicability(
-            projection_for_taxpayer(answered, schema=schema),
+            projection_for_taxpayer(answered, schema=schema, authority=operation),
             "130",
             reference_date=latest_period_end(),
             operation=operation,
@@ -542,7 +542,7 @@ def test_a_stored_art109_yes_survives_every_transition(
         resident = _answer_residency(repository, migrated)
         with bundled_indexed_authority().operation() as operation, bundled_indexed_authority().operation():
             verdict = derive_modelo_applicability(
-                projection_for_taxpayer(resident, schema=contexts[1].schema),
+                projection_for_taxpayer(resident, schema=contexts[1].schema, authority=operation),
                 "130",
                 reference_date=latest_period_end(),
                 operation=operation,
@@ -573,7 +573,7 @@ def test_the_cleared_capital_income_fact_reopens_its_eight_modelos_until_it_is_a
     with bundled_indexed_authority().operation() as operation, bundled_indexed_authority().operation():
         undeclared = tuple(
             derive_modelo_applicability(
-                projection_for_taxpayer(migrated, schema=schema),
+                projection_for_taxpayer(migrated, schema=schema, authority=operation),
                 modelo,
                 reference_date=latest_period_end(),
                 operation=operation,
@@ -596,7 +596,7 @@ def test_the_cleared_capital_income_fact_reopens_its_eight_modelos_until_it_is_a
     with bundled_indexed_authority().operation() as operation, bundled_indexed_authority().operation():
         declared_no = tuple(
             derive_modelo_applicability(
-                projection_for_taxpayer(answered, schema=schema),
+                projection_for_taxpayer(answered, schema=schema, authority=operation),
                 modelo,
                 reference_date=latest_period_end(),
                 operation=operation,
@@ -625,7 +625,7 @@ def test_a_stored_capital_income_yes_survives_every_transition(
         with bundled_indexed_authority().operation() as operation, bundled_indexed_authority().operation():
             verdicts = tuple(
                 derive_modelo_applicability(
-                    projection_for_taxpayer(migrated, schema=contexts[1].schema),
+                    projection_for_taxpayer(migrated, schema=contexts[1].schema, authority=operation),
                     modelo,
                     reference_date=latest_period_end(),
                     operation=operation,
@@ -658,7 +658,7 @@ def test_the_cleared_residency_reopens_the_residency_gated_modelos_until_it_is_a
     with bundled_indexed_authority().operation() as operation, bundled_indexed_authority().operation():
         undeclared = tuple(
             derive_modelo_applicability(
-                projection_for_taxpayer(migrated, schema=schema),
+                projection_for_taxpayer(migrated, schema=schema, authority=operation),
                 modelo,
                 reference_date=latest_period_end(),
                 operation=operation,
@@ -681,7 +681,7 @@ def test_the_cleared_residency_reopens_the_residency_gated_modelos_until_it_is_a
     with bundled_indexed_authority().operation() as operation, bundled_indexed_authority().operation():
         declared = {
             modelo: derive_modelo_applicability(
-                projection_for_taxpayer(answered, schema=schema),
+                projection_for_taxpayer(answered, schema=schema, authority=operation),
                 modelo,
                 reference_date=latest_period_end(),
                 operation=operation,
@@ -715,7 +715,7 @@ def test_a_stored_non_resident_residency_survives_every_transition(
         with bundled_indexed_authority().operation() as operation, bundled_indexed_authority().operation():
             verdicts = {
                 modelo: derive_modelo_applicability(
-                    projection_for_taxpayer(migrated, schema=contexts[1].schema),
+                    projection_for_taxpayer(migrated, schema=contexts[1].schema, authority=operation),
                     modelo,
                     reference_date=latest_period_end(),
                     operation=operation,

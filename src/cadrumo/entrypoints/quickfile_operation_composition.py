@@ -56,7 +56,9 @@ def build_quickfile_operation_ports(
         )
     if str(profile.record.profile_id) != bucket_id:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    workflow_profile = taxpayer_profile_from_record(profile.record, schema=operation.profile_schema())
+    workflow_profile = taxpayer_profile_from_record(
+        profile.record, schema=operation.profile_schema(), authority=operation
+    )
     return QuickfileOperationPorts(
         profile_id=profile_id,
         operation=operation,

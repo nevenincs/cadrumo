@@ -275,9 +275,11 @@ def test_calendar_json_matches_application_coordinates_for_every_supported_year(
             record = workflow_state_repository().load().active_profile_record(operation=operation)
             raw_values = record_to_values(record, schema=operation.profile_schema()) if record is not None else None
             profile = (
-                projection_for_taxpayer({})
+                projection_for_taxpayer({}, authority=operation)
                 if record is None
-                else projection_for_taxpayer(record, schema=operation.profile_decode_context().schema)
+                else projection_for_taxpayer(
+                    record, schema=operation.profile_decode_context().schema, authority=operation
+                )
             )
         supported_years = published_supported_filing_years()
         assert supported_years is not None

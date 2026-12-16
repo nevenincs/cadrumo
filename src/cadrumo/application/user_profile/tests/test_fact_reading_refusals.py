@@ -33,9 +33,13 @@ def _label(path: str) -> str:
     return tr(profile_field_label_key(section_key, field_key))
 
 
-def test_a_stored_wrong_nif_refuses_the_read_naming_the_field_and_offering_it() -> None:
+def test_a_stored_wrong_nif_refuses_the_read_naming_the_field_and_offering_it(
+    operation: PinnedAuthorityOperation,
+) -> None:
     with pytest.raises(ProfileFactUnreadableFieldError) as raised:
-        projection_for_taxpayer({"identity.tax_id": _WRONG_CHECK_LETTER_NIF}, tax_id_default=_VALID_NIF)
+        projection_for_taxpayer(
+            {"identity.tax_id": _WRONG_CHECK_LETTER_NIF}, tax_id_default=_VALID_NIF, authority=operation
+        )
 
     detail = build_operation_error_detail(raised.value)
 
@@ -54,11 +58,14 @@ def test_a_stored_wrong_nif_refuses_the_read_naming_the_field_and_offering_it() 
     assert label in detail.refusal_words
 
 
-def test_a_stored_label_in_a_closed_vocabulary_refuses_the_read_naming_that_field() -> None:
+def test_a_stored_label_in_a_closed_vocabulary_refuses_the_read_naming_that_field(
+    operation: PinnedAuthorityOperation,
+) -> None:
     with pytest.raises(ProfileFactUnreadableFieldError) as raised:
         projection_for_taxpayer(
             {"identity.tax_id": _VALID_NIF, "taxpayer_type.irpf_income_categories": "Actividad económica"},
             tax_id_default=_VALID_NIF,
+            authority=operation,
         )
 
     detail = build_operation_error_detail(raised.value)
@@ -124,9 +131,11 @@ def test_admitted_answers_return_their_canonical_form(operation: PinnedAuthority
     assert validate_profile_field_answer(flow, path="contact.contact_person_phone", value="x") == "x"
 
 
-def test_the_step_is_worded_in_the_language_it_is_asked_for() -> None:
+def test_the_step_is_worded_in_the_language_it_is_asked_for(operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(ProfileFactUnreadableFieldError) as raised:
-        projection_for_taxpayer({"identity.tax_id": _WRONG_CHECK_LETTER_NIF}, tax_id_default=_VALID_NIF)
+        projection_for_taxpayer(
+            {"identity.tax_id": _WRONG_CHECK_LETTER_NIF}, tax_id_default=_VALID_NIF, authority=operation
+        )
 
     step = raised.value.operation_next_step(OutputLanguage.ES)
 

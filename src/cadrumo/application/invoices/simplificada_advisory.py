@@ -138,7 +138,7 @@ def _active_taxpayer_profile(*, operation: PinnedAuthorityOperation) -> Taxpayer
             # A degraded profile read must not fail an invoice that is already
             # recorded. It must also not be reported as "nothing to advise".
             return None
-        return projection_for_taxpayer(record, schema=profile_decode_context.schema)
+        return projection_for_taxpayer(record, schema=profile_decode_context.schema, authority=operation)
 
 
 def resolve_simplificada_tax_id_advisory(

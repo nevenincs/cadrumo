@@ -611,7 +611,7 @@ def resolve_m303_profile_lexicals(
         return M303ProfileLexicals()
     resolved_schema = operation.profile_schema() if schema is None else schema
     try:
-        profile = projection_for_taxpayer(record, schema=resolved_schema)
+        profile = projection_for_taxpayer(record, schema=resolved_schema, authority=operation)
     except (ProfileError, UserProfileError):
         return M303ProfileLexicals()
     return m303_profile_lexicals(profile.iva, period, authority=operation)

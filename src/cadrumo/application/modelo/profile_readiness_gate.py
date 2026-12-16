@@ -714,7 +714,9 @@ def modelo_applicability_refusal(
         operation: Caller-held pinned operation for applicability facts.
     """
     modelo_code = modelo.strip()
-    profile = project_work_taxpayer(record, schema=operation.profile_schema(), period=period, today=today_madrid())
+    profile = project_work_taxpayer(
+        record, schema=operation.profile_schema(), period=period, today=today_madrid(), authority=operation
+    )
     applicability = derive_work_applicability(profile, modelo_code, period=period, operation=operation)
     if applicability.verdict not in BLOCKING_APPLICABILITY_VERDICTS:
         return None

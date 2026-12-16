@@ -353,9 +353,7 @@ def resolve_m347_filer(context: CalculationSourceContext) -> M347Filer:
         if profile is None:
             return _UNSCOPED_M347_FILER
         taxpayer = projection_for_taxpayer(
-            profile.record,
-            schema=profile.profile_decode_context.schema,
-            as_of=as_of,
+            profile.record, schema=profile.profile_decode_context.schema, as_of=as_of, authority=context.operation
         )
         annual_computation_basis = _m347_files_on_an_annual_basis(taxpayer, authority=operation)
         if taxpayer.irpf_estimation_regime is None:

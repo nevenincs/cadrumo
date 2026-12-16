@@ -274,7 +274,9 @@ class _OverviewReadPorts:
             schema = operation.profile_decode_context().schema
             # A read shows what the answered facts decide; an IVA block with an
             # unanswered question is held back and named, not a failed read.
-            taxpayer = projection_for_taxpayer(record, schema=schema, withhold_unanswered_iva_block=True)
+            taxpayer = projection_for_taxpayer(
+                record, schema=schema, withhold_unanswered_iva_block=True, authority=operation
+            )
             raw_values = record_to_values(record, schema=schema)
             steps.finish()
             evidence = _filing_year_applicability_evidence(self.bucket_id, record, operation=operation)

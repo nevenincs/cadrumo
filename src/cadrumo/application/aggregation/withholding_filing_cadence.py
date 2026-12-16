@@ -198,7 +198,9 @@ def withholding_filer_cadence_for_work_profile(
         raise _filer_profile_absent(filing_year)
     from ..user_profile.projections import projection_for_taxpayer
 
-    taxpayer_profile = projection_for_taxpayer(profile.record, schema=profile.profile_decode_context.schema)
+    taxpayer_profile = projection_for_taxpayer(
+        profile.record, schema=profile.profile_decode_context.schema, authority=operation
+    )
     return resolve_withholding_filer_cadence(taxpayer_profile, filing_year=filing_year, operation=operation)
 
 
@@ -221,7 +223,7 @@ def load_bucket_withholding_filer_cadence(
         ).load(bucket_id)
     except ProfileNotFoundError as exc:
         raise _filer_profile_absent(filing_year) from exc
-    taxpayer_profile = projection_for_taxpayer(record, schema=profile_decode_context.schema)
+    taxpayer_profile = projection_for_taxpayer(record, schema=profile_decode_context.schema, authority=operation)
     return resolve_withholding_filer_cadence(taxpayer_profile, filing_year=filing_year, operation=operation)
 
 

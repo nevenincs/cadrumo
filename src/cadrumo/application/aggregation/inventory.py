@@ -730,7 +730,7 @@ class InventorySourceResolver:
         )
         if isinstance(template, CalculationSourceResolution):
             return template
-        if profile_declares_no_activity_income(context):
+        if profile_declares_no_activity_income(context, authority=context.operation):
             return self._inapplicable(binding_ids)
         if self._inventory_repository is None:
             return self._storage_refusal(binding_ids)

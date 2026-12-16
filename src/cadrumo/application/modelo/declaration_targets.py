@@ -21,6 +21,7 @@ from ...core.period import Period
 from ...core.time.clock import today_madrid
 from ...domain.calculations.registry.applicability_models import ApplicabilityVerdict, ModeloApplicability
 from ...domain.calculations.registry.errors import NoRevisionForPeriodError
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schedules import (
     applicable_filing_schedules,
     unresolved_schedule_deciding_fields,
@@ -155,7 +156,7 @@ def declaration_targets(
         if profile is not None and as_of not in taxpayers:
             in_force = _facts_in_force(profile, as_of)
             if not share_projections or in_force not in projected:
-                projected[in_force] = _taxpayer(profile, schema, period=period, today=today)
+                projected[in_force] = _taxpayer(profile, schema, period=period, today=today, authority=operation)
             taxpayers[as_of] = projected[in_force]
         taxpayer = taxpayers.get(as_of)
         if taxpayer is None:
@@ -235,10 +236,15 @@ def _facts_in_force(profile: UserProfileRecord, as_of: date | None) -> tuple[boo
 
 
 def _taxpayer(
-    profile: UserProfileRecord, schema: ProfileSchemaDefinition, *, period: Period, today: date
+    profile: UserProfileRecord,
+    schema: ProfileSchemaDefinition,
+    *,
+    period: Period,
+    today: date,
+    authority: GovernedFactSource,
 ) -> TaxpayerProfile | None:
     try:
-        return project_work_taxpayer(profile, schema=schema, period=period, today=today)
+        return project_work_taxpayer(profile, schema=schema, period=period, today=today, authority=authority)
     except (ProfileError, UserProfileValidationError):
         return None
 

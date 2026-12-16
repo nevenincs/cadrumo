@@ -216,7 +216,9 @@ def _calendar_of(profile_id: str, storage_root: Path, operation: PinnedAuthority
     record = ProfileRecordRepository.for_current_session(
         profile_id, root=storage_root, profile_decode_context=profile_decode_context
     ).load(profile_id)
-    taxpayer = projection_for_taxpayer(record, schema=profile_decode_context.schema, withhold_unanswered_iva_block=True)
+    taxpayer = projection_for_taxpayer(
+        record, schema=profile_decode_context.schema, withhold_unanswered_iva_block=True, authority=operation
+    )
     year = filing_year_envelope().horizon
     calendar_range = OverviewCalendarRange(from_date=date(year, 1, 1), to_date=date(year, 12, 31))
     return build_overview_calendar(taxpayer, calendar_range, operation=operation, today=date(year, 4, 1))

@@ -258,7 +258,10 @@ def test_a_handoff_the_revision_does_not_declare_serves_a_terminal_door(
 
     with pytest.raises(ModeloAggregationBindingError) as refused:
         require_m303_regimen_simplificado_annual_summary_handoff(
-            revision=revision, profile=_work_profile(authority_operation), handoff=handoff
+            revision=revision,
+            profile=_work_profile(authority_operation),
+            handoff=handoff,
+            authority=authority_operation,
         )
 
     _assert_door(refused.value, "m303_annual_summary.handoff_required", NoRecoveryOutcome.TERMINAL)

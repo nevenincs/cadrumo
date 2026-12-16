@@ -529,7 +529,7 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
             context.revision,
             asset_projection.disposal_rows,
         )
-        applicability = activity_ledger_applicability(context, self.owned_sources)
+        applicability = activity_ledger_applicability(context, self.owned_sources, authority=context.operation)
         return CalculationSourceResolution(
             resolver_id=self.resolver_id,
             owned_sources=self.owned_sources,

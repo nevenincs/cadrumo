@@ -236,7 +236,7 @@ def _prepare_verification_profile(
         calculation_repository=repos.calculation,
         filing_repository=repos.filing,
         regimen_simplificado_applies=lambda: m303_regimen_simplificado_annual_summary_applies_to_profile(
-            taxpayer_profile_for_work(profile),
+            taxpayer_profile_for_work(profile, authority=operation),
         ),
         operation=operation,
     )
@@ -311,7 +311,9 @@ def verify_modelo_revision_with_preconditions(
         return existing
 
     checked_profile = _prepare_verification_profile(target, work_unit, repos, operation)
-    taxpayer = taxpayer_profile_from_record(checked_profile.record, schema=operation.profile_schema())
+    taxpayer = taxpayer_profile_from_record(
+        checked_profile.record, schema=operation.profile_schema(), authority=operation
+    )
 
     inputs = _VerificationInputs(
         repos=repos,
@@ -601,7 +603,9 @@ def _refresh_grant_profile(
     fresh_profile = _prepare_verification_profile(target, work_unit, inputs.repos, operation, migrate_schema=False)
     if fresh_profile.record == checked_profile.record:
         return inputs, fresh_profile
-    taxpayer = taxpayer_profile_from_record(fresh_profile.record, schema=operation.profile_schema())
+    taxpayer = taxpayer_profile_from_record(
+        fresh_profile.record, schema=operation.profile_schema(), authority=operation
+    )
     return replace(inputs, workflow_profile=taxpayer), fresh_profile
 
 

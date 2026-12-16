@@ -354,7 +354,7 @@ def projection_for_taxpayer(
     schema: ProfileSchemaDefinition | None = None,
     as_of: date | None = None,
     withhold_unanswered_iva_block: bool = False,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> TaxpayerProfile:
     """Return the deadline-engine :class:`TaxpayerProfile` for the supplied profile facts.
 
@@ -391,9 +391,7 @@ def projection_for_taxpayer(
         mapping = {key: str(value) for key, value in facts.items() if value is not None}
     try:
         resolved_iva_default = (
-            iva_regime_default
-            if iva_regime_default is not None
-            else (default_iva_regime(authority=authority) if authority is not None else default_iva_regime())
+            iva_regime_default if iva_regime_default is not None else default_iva_regime(authority=authority)
         )
         taxpayer = taxpayer_profile_from_mapping(
             mapping,
@@ -480,7 +478,7 @@ def taxpayer_projection_fingerprint(taxpayer: TaxpayerProfile) -> SnapshotId:
 
 
 def taxpayer_projection_read_fingerprint(
-    record: UserProfileRecord, selector: str, *, schema: ProfileSchemaDefinition
+    record: UserProfileRecord, selector: str, *, schema: ProfileSchemaDefinition, authority: GovernedFactSource
 ) -> SnapshotId | None:
     """Project the taxpayer ``selector`` names from ``record`` again, or ``None`` for another projection.
 
@@ -502,6 +500,7 @@ def taxpayer_projection_read_fingerprint(
             schema=schema,
             as_of=None if as_of is None else date.fromisoformat(str(as_of)),
             withhold_unanswered_iva_block=named.get("withhold_unanswered_iva_block") is True,
+            authority=authority,
         )
     )
 

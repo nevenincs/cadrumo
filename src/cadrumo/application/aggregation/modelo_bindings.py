@@ -393,7 +393,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
                     source_kinds=self.owned_sources,
                     error=exc,
                 )
-        applicability = activity_ledger_applicability(context, self.owned_sources)
+        applicability = activity_ledger_applicability(context, self.owned_sources, authority=context.operation)
         resolution = self._assemble_resolution(
             context,
             aggregation,

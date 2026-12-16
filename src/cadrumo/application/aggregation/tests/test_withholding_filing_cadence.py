@@ -48,7 +48,9 @@ def _calendar_periods(
 ) -> set[str]:
     """Return the periods whose deadline window the engine's schedule gate admits for this filer."""
     profile = withholding_work_profile(operation, facts=facts)
-    taxpayer = projection_for_taxpayer(profile.record, schema=profile.profile_decode_context.schema)
+    taxpayer = projection_for_taxpayer(
+        profile.record, schema=profile.profile_decode_context.schema, authority=operation
+    )
     engine = DeadlineEngine(authority=operation)
     return {
         window.period.registry_token

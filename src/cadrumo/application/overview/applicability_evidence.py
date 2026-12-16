@@ -207,14 +207,16 @@ def bind_filing_year_applicability_evidence(
     def project_profile(as_of: date) -> TaxpayerProfile:
         if active_profile_read_recorder() is not None:
             # A recorded read notes each date's projection, so each is projected.
-            return projection_for_taxpayer(record, schema=schema, as_of=as_of, withhold_unanswered_iva_block=True)
+            return projection_for_taxpayer(
+                record, schema=schema, as_of=as_of, withhold_unanswered_iva_block=True, authority=operation
+            )
         # Dates whose facts in force are the same project the same taxpayer: each period end of a
         # year projects once per distinct set, not once per date.
         in_force = facts_in_force_on(record, as_of)
         projected = by_facts_in_force.get(in_force)
         if projected is None:
             projected = by_facts_in_force[in_force] = projection_for_taxpayer(
-                record, schema=schema, as_of=as_of, withhold_unanswered_iva_block=True
+                record, schema=schema, as_of=as_of, withhold_unanswered_iva_block=True, authority=operation
             )
         return projected
 

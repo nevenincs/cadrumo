@@ -742,7 +742,9 @@ def test_config_profile_create_iva_regime_round_trips_to_deadline_engine(
         state = workflow_state_repository().load()
         record = state.active_profile_record(operation=operation)
         assert record is not None
-        profile = projection_for_taxpayer(record, tax_id_default="00000000T", schema=operation.profile_schema())
+        profile = projection_for_taxpayer(
+            record, tax_id_default="00000000T", schema=operation.profile_schema(), authority=operation
+        )
     assert profile.iva_regime == IVARegime("GENERAL")
 
 
@@ -806,7 +808,9 @@ def test_config_profile_create_does_intracomunitario_round_trips_to_deadline_eng
         state = workflow_state_repository().load()
         record = state.active_profile_record(operation=operation)
         assert record is not None
-        profile = projection_for_taxpayer(record, tax_id_default="00000000T", schema=operation.profile_schema())
+        profile = projection_for_taxpayer(
+            record, tax_id_default="00000000T", schema=operation.profile_schema(), authority=operation
+        )
     assert profile.does_intracomunitario is True
 
 

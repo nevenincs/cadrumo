@@ -278,9 +278,7 @@ def administrador_retencion_rate_advisory_observations(
 
 
 def load_profile_for_bucket(
-    bucket_id: str,
-    *,
-    profile_decode_context: ProfileDecodeContext,
+    bucket_id: str, *, profile_decode_context: ProfileDecodeContext, authority: GovernedFactSource
 ) -> TaxpayerProfile | None:
     """Load and project the active profile, treating unavailable state as unknown."""
     from ...domain.user_profile.errors import ProfileNotFoundError
@@ -301,7 +299,7 @@ def load_profile_for_bucket(
     # The repository raises on every failure path and never returns None, so the
     # former ``else {}`` fallback was unreachable. Failures arrive through the
     # except clause above, which is where the degraded-read handling lives.
-    return projection_for_taxpayer(record, schema=profile_decode_context.schema)
+    return projection_for_taxpayer(record, schema=profile_decode_context.schema, authority=authority)
 
 
 def _declared_activity_hint(profile: TaxpayerProfile, *, authority: GovernedFactSource) -> bool | None:
@@ -321,7 +319,7 @@ def _declared_activity_hint(profile: TaxpayerProfile, *, authority: GovernedFact
 def _profile_regime_hint(
     profile: TaxpayerProfile,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool | None:
     """Resolve the profile's weaker regime and prior-year activity signals."""
     from ...domain.calculations.registry.irpf_regimes import (
@@ -379,17 +377,21 @@ def profile_suggests_sectoral_activity(
     if profile is not None:
         from ..user_profile.projections import projection_for_taxpayer
 
-        taxpayer = projection_for_taxpayer(profile.record, schema=profile.profile_decode_context.schema)
+        taxpayer = projection_for_taxpayer(
+            profile.record, schema=profile.profile_decode_context.schema, authority=authority
+        )
     elif bucket_id is None or profile_decode_context is None:
         return None
     else:
-        taxpayer = load_profile_for_bucket(bucket_id, profile_decode_context=profile_decode_context)
+        taxpayer = load_profile_for_bucket(
+            bucket_id, profile_decode_context=profile_decode_context, authority=authority
+        )
     if taxpayer is None:
         return None
     declared_hint = _declared_activity_hint(taxpayer, authority=authority)
     if declared_hint is not None:
         return declared_hint
-    return _profile_regime_hint(taxpayer)
+    return _profile_regime_hint(taxpayer, authority=authority)
 
 
 def _sectoral_match_message(

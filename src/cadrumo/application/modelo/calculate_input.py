@@ -473,7 +473,7 @@ def _work_calculation_result(
         resolution = calculated_m210_plazo_resolution(
             work_unit=work_unit,
             revision=revision,
-            workflow_profile=taxpayer_profile_for_work(calculation.profile),
+            workflow_profile=taxpayer_profile_for_work(calculation.profile, authority=ports.operation),
             operation=ports.operation,
         )
         if resolution is not None:
@@ -832,7 +832,7 @@ def modelo_202_modality_for_record(
     from ..user_profile.projections import projection_for_taxpayer
 
     with nullcontext(operation) as authority:
-        profile = projection_for_taxpayer(record or {}, schema=authority.profile_schema())
+        profile = projection_for_taxpayer(record or {}, schema=authority.profile_schema(), authority=operation)
         verdict = derive_modelo_202_modality(
             profile, effective_date=date(work_unit.filing_year, 12, 31), authority=authority
         )

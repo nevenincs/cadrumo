@@ -38,7 +38,7 @@ _MODELOS = tuple(sorted(IVA_ENROLMENT_GATED_MODELOS))
 
 def _verdicts(operation: PinnedAuthorityOperation, *, answer: bool | None) -> dict[str, ApplicabilityVerdict]:
     record = iva_enrolment_record(operation, answer=answer)
-    profile = projection_for_taxpayer(record, schema=operation.profile_schema())
+    profile = projection_for_taxpayer(record, schema=operation.profile_schema(), authority=operation)
     return {
         modelo: derive_modelo_applicability(
             profile, modelo, operation=operation, reference_date=latest_period_end()
@@ -77,7 +77,7 @@ def test_each_coded_enrolment_fact_answers_all_three_declaration_states(
 ) -> None:
     """The verdicts above come from the fact's declaration, so pin that reading directly."""
     record = iva_enrolment_record(operation, answer=answer)
-    profile = projection_for_taxpayer(record, schema=operation.profile_schema())
+    profile = projection_for_taxpayer(record, schema=operation.profile_schema(), authority=operation)
 
     declarations = {
         modelo: payer_fact_declaration(
@@ -93,7 +93,7 @@ def test_a_profile_with_no_iva_block_leaves_the_enrolment_unanswered(
 ) -> None:
     """An absent optional section is the same unanswered state as an unstated enrolment."""
     record = iva_enrolment_record(operation, answer=None)
-    profile = projection_for_taxpayer(record, schema=operation.profile_schema())
+    profile = projection_for_taxpayer(record, schema=operation.profile_schema(), authority=operation)
     assert profile.iva is not None
     assert profile.iva.group_member_enrolled is None
     assert profile.iva.group_dominant_entity_enrolled is None

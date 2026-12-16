@@ -292,7 +292,7 @@ def _resolve_conditional_families(
                     calculation_repository=ports.calculation_repository,
                     filing_repository=ports.filing_repository,
                     regimen_simplificado_applies=m303_regimen_simplificado_annual_summary_applies_to_profile(
-                        taxpayer_profile_for_work(profile),
+                        taxpayer_profile_for_work(profile, authority=ports.operation),
                     ),
                     operation=ports.operation,
                 ),

@@ -47,6 +47,7 @@ def require_m303_regimen_simplificado_annual_summary_handoff(
     revision: ModeloRevision,
     profile: ModeloWorkProfile,
     handoff: M303RegimenSimplificadoAnnualSummaryHandoff | None,
+    authority: GovernedFactSource,
 ) -> None:
     """Keep the 303/4T annual handoff on its one mesh-owned arrival path.
 
@@ -63,7 +64,7 @@ def require_m303_regimen_simplificado_annual_summary_handoff(
         binding.source is BindingSourceKind.M303_REGIMEN_SIMPLIFICADO_ANNUAL_SUMMARY for binding in revision.bindings
     )
     expects_handoff = declares_handoff and m303_regimen_simplificado_annual_summary_applies_to_profile(
-        taxpayer_profile_for_work(profile),
+        taxpayer_profile_for_work(profile, authority=authority),
     )
     if expects_handoff == (handoff is not None):
         return

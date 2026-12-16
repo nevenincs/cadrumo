@@ -1138,6 +1138,7 @@ def _evaluate_prepared_calculation(
         revision=snapshot.revision,
         profile=prepared.profile,
         handoff=m303_regimen_simplificado_annual_summary_handoff,
+        authority=ports.operation,
     )
     require_detail_rows_declared_for_their_owning_modelo(work_unit=work_unit, detail_rows=detail_rows)
     validate_m210_agrupacion_renta_detail_rows(work_unit, detail_rows, m210_official_tipo_renta_code)
