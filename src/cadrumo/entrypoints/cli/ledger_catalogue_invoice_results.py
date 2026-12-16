@@ -20,14 +20,12 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
-from typing import Self
 
-from pydantic import Field, NonNegativeInt, model_validator
+from pydantic import Field, NonNegativeInt
 
 from ...application.invoices.catalogue_intake_contracts import InvoiceImportProjection
 from ...core.aggregation import IntracomOperationType
 from ...core.country_code import CountryCodeAlpha2
-from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.hex import Hex64Str
 from ...core.identity.bucket import BucketId
 from ...core.identity.hex_ids import InvoiceId
@@ -37,7 +35,6 @@ from ...core.json_contract import OutputSchema
 from ...core.parsing.codes import IsoCurrencyCode
 from ...core.text_bounds import NonEmptyList, NonEmptyStr, NonNegativeDecimal, PositiveCount, PositiveDecimal
 from ...domain.invoices.enums import InvoiceClass, InvoiceOperationDateRole, IvaRate, PaymentStatus
-from ...domain.invoices.validators import validate_counterparty_tax_id, validate_country_code
 from ...domain.iva.schema import InvoiceKind, IvaCategory, IvaRateKind
 
 
@@ -113,30 +110,6 @@ class CatalogueInvoiceRecordPayload(OutputSchema):
     grand_total_eur: NonNegativeDecimal | None = None
     # The cash the invoice settles for: the total less the retención withheld at source.
     settlement_amount: Decimal
-
-    @model_validator(mode="after")
-    @pydantic_validation_boundary
-    def _validate_counterparty_identity(self) -> Self:
-        """Reuse the rich invoice identity validators for the wire projection.
-
-        ``None`` is skipped rather than validated: a factura simplificada may
-        legitimately carry no counterparty tax id (RD 1619/2012 art. 6.1.d),
-        and the rich :class:`~domain.invoices.models.Invoice` this payload projects
-        already enforces the cases where one is mandatory.
-
-        WHICH regime applies is the domain's answer, through
-        :func:`~domain.invoices.validators.validate_counterparty_tax_id`. This surface used
-        to decide it here with its own ``country == "ES"``, so the rule sat in a
-        wire projection as well as in the invoice normaliser and a third regime
-        would have had to reach both.
-        """
-        if self.counterparty_tax_id is None:
-            return self
-        validate_counterparty_tax_id(
-            self.counterparty_tax_id,
-            country=validate_country_code(self.counterparty_country),
-        )
-        return self
 
 
 class CatalogueInvoiceCreatePayload(CatalogueInvoiceRecordPayload):

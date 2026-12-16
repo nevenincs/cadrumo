@@ -23,6 +23,7 @@ from ...core.identity.nif_iva import normalise_nif_iva
 from ...core.identity.tax_id import validate_spanish_tax_id
 from ...core.time.clock import today_madrid
 from ..calculations.registry.eu_member_state_catalogue import resolve_eu_member_state_catalogue
+from ..calculations.registry.governed_fact_boundary import require_explicit_authority
 from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ..calculations.registry.nif_iva_catalogue import resolve_nif_iva_catalogue
 from ..calculations.registry.tax_id_format import tax_id_format
@@ -110,7 +111,7 @@ def validate_iva_number(
     value: str,
     country: str,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> str:
     """Validate a non-ES IVA number shape against its country format.
 
@@ -127,7 +128,7 @@ def validate_iva_number(
     Args:
         value: Raw IVA identifier to validate.
         country: ISO-3166 alpha-2 country code already validated.
-        authority: Optional explicit governed-fact source.
+        authority: Explicit governed-fact source.
 
     Returns:
         The uppercased, whitespace-trimmed IVA identifier.
@@ -140,7 +141,7 @@ def validate_iva_number(
     if not normalized:
         raise InvoiceValidationError("IVA number must not be blank")
 
-    selected = require_governed_fact_authority(authority, subject="NIF-IVA catalogue")
+    selected = require_explicit_authority(authority, subject="NIF-IVA catalogue")
     spec = resolve_nif_iva_catalogue(authority=selected).format_for_country(country)
     if spec is not None:
         if not spec.pattern.match(normalized):
@@ -163,7 +164,7 @@ def validate_counterparty_tax_id(
     tax_id: str,
     *,
     country: str | None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> str:
     """Validate a counterparty's tax identifier under its country's regime.
 

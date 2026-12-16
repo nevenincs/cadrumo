@@ -165,7 +165,7 @@ def test_validate_spanish_tax_id_strips_es_iva_prefix() -> None:
         assert validate_runtime_spanish_tax_id(value) == expected, value
 
 
-def test_validate_iva_number_strips_dot_separators() -> None:
+def test_validate_iva_number_strips_dot_separators(_authority_scope: PinnedAuthorityOperation) -> None:
     """Non-ES IVA numbers frequently carry dot separators and must be normalised."""
     cases = (
         ("BE 0123.456.789", "BE", "BE0123456789"),
@@ -173,10 +173,10 @@ def test_validate_iva_number_strips_dot_separators() -> None:
     )
 
     for value, country, expected in cases:
-        assert validate_iva_number(value, country) == expected, (value, country)
+        assert validate_iva_number(value, country, authority=_authority_scope) == expected, (value, country)
 
 
-def test_validate_iva_number_accepts_expected_prefixes() -> None:
+def test_validate_iva_number_accepts_expected_prefixes(_authority_scope: PinnedAuthorityOperation) -> None:
     """Country-prefixed IVA bodies must pass the shape check."""
     cases = (
         ("DE123456789", "DE", "DE123456789"),
@@ -185,10 +185,10 @@ def test_validate_iva_number_accepts_expected_prefixes() -> None:
     )
 
     for value, country, expected in cases:
-        assert validate_iva_number(value, country) == expected, (value, country)
+        assert validate_iva_number(value, country, authority=_authority_scope) == expected, (value, country)
 
 
-def test_validate_iva_number_rejects_bad_shapes() -> None:
+def test_validate_iva_number_rejects_bad_shapes(_authority_scope: PinnedAuthorityOperation) -> None:
     """Missing or mismatched prefix and out-of-range bodies are rejected.
 
     Every IVA-number rejection message begins with ``IVA number``;
@@ -206,7 +206,7 @@ def test_validate_iva_number_rejects_bad_shapes() -> None:
 
     for value, country in cases:
         with pytest.raises(InvoiceValidationError, match=r"IVA number"):
-            validate_iva_number(value, country)
+            validate_iva_number(value, country, authority=_authority_scope)
 
 
 def test_validate_country_code_normalises() -> None:
@@ -228,7 +228,7 @@ def test_validate_country_code_rejects_invalid_shapes() -> None:
             validate_country_code(value)
 
 
-def test_validate_iva_number_accepts_wellformed_per_country() -> None:
+def test_validate_iva_number_accepts_wellformed_per_country(_authority_scope: PinnedAuthorityOperation) -> None:
     """A NIF-IVA matching its Member State's published structure is accepted.
 
     The Greek case proves the ISO/IVA-prefix mismatch is handled: country
@@ -246,10 +246,12 @@ def test_validate_iva_number_accepts_wellformed_per_country() -> None:
     )
 
     for value, country, expected in cases:
-        assert validate_iva_number(value, country) == expected, (value, country)
+        assert validate_iva_number(value, country, authority=_authority_scope) == expected, (value, country)
 
 
-def test_validate_iva_number_rejects_malformed_eu_with_instructive_message() -> None:
+def test_validate_iva_number_rejects_malformed_eu_with_instructive_message(
+    _authority_scope: PinnedAuthorityOperation,
+) -> None:
     """A structurally malformed EU NIF-IVA is refused naming the country and format."""
     cases = (
         ("DE12345678", "DE", "Germany"),  # 8 digits, needs 9 — the round-18 defect case
@@ -262,7 +264,7 @@ def test_validate_iva_number_rejects_malformed_eu_with_instructive_message() -> 
 
     for value, country, country_name in cases:
         with pytest.raises(InvoiceValidationError) as excinfo:
-            validate_iva_number(value, country)
+            validate_iva_number(value, country, authority=_authority_scope)
         message = str(excinfo.value)
         assert "IVA number" in message, (value, country)
         assert country_name in message, (value, country)
@@ -270,7 +272,7 @@ def test_validate_iva_number_rejects_malformed_eu_with_instructive_message() -> 
         assert "expected" in message, (value, country)
 
 
-def test_validate_iva_number_non_eu_falls_back_to_generic_shape() -> None:
+def test_validate_iva_number_non_eu_falls_back_to_generic_shape(_authority_scope: PinnedAuthorityOperation) -> None:
     """Non-EU counterparties carry no published NIF-IVA pattern and use the generic check."""
     cases = (
         ("US123456789", "US", "US123456789"),  # non-EU: generic prefix + body check
@@ -279,15 +281,15 @@ def test_validate_iva_number_non_eu_falls_back_to_generic_shape() -> None:
     )
 
     for value, country, expected in cases:
-        assert validate_iva_number(value, country) == expected, (value, country)
+        assert validate_iva_number(value, country, authority=_authority_scope) == expected, (value, country)
 
 
-def test_validate_iva_number_non_eu_generic_still_rejects_bad_shape() -> None:
+def test_validate_iva_number_non_eu_generic_still_rejects_bad_shape(_authority_scope: PinnedAuthorityOperation) -> None:
     """The generic non-EU fallback still rejects a missing prefix or an out-of-range body."""
     with pytest.raises(InvoiceValidationError, match=r"IVA number"):
-        validate_iva_number("123456789", "US")  # no US prefix
+        validate_iva_number("123456789", "US", authority=_authority_scope)  # no US prefix
     with pytest.raises(InvoiceValidationError, match=r"IVA number"):
-        validate_iva_number("USxx", "US")  # body too short
+        validate_iva_number("USxx", "US", authority=_authority_scope)  # body too short
 
 
 def test_every_eu_member_state_except_spain_has_a_nif_iva_format(

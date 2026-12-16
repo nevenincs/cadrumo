@@ -173,14 +173,14 @@ def _collect_wizard_field[T](
         return fallback
 
 
-def _validate_counterparty_nif(raw: str, *, country: str) -> str:
+def _validate_counterparty_nif(raw: str, *, country: str, authority: GovernedFactSource) -> str:
     stripped = raw.strip()
     if not stripped:
         raise WizardFieldError(field="counterparty_nif", reason="must not be blank")
     try:
         if country == "ES":
             return validate_runtime_spanish_tax_id(stripped)
-        return validate_iva_number(stripped, country)
+        return validate_iva_number(stripped, country, authority=authority)
     except (IdentityError, InvoiceValidationError) as exc:
         raise WizardFieldError(field="counterparty_nif", reason=resolve_error_message(exc)) from exc
 
@@ -533,7 +533,7 @@ def _validate_wizard_fields(
     resolved_country = _collect_wizard_field(field_errors, lambda: _validate_country_code(country_code), fallback="ES")
     resolved_nif = _collect_wizard_field(
         field_errors,
-        lambda: _validate_counterparty_nif(counterparty_nif, country=resolved_country),
+        lambda: _validate_counterparty_nif(counterparty_nif, country=resolved_country, authority=authority),
         fallback="",
     )
     resolved_name = _collect_wizard_field(

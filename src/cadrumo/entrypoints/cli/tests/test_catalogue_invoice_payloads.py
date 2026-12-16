@@ -133,13 +133,15 @@ def test_catalogue_invoice_record_projects_a_canonical_invoice() -> None:
         ("kind", "bogus"),
         ("issued_at", "not-a-date"),
         ("base_total", Decimal("-1")),
-        ("counterparty_tax_id", "12345678A"),
         ("linked_transaction_ids", ["bad"]),
         ("lines", []),
     ],
 )
 def test_catalogue_invoice_record_refuses_noncanonical_values(field: str, value: object) -> None:
-    """Identity, enum, date, total, and linked-id regressions fail at the CLI boundary."""
+    """Identity, enum, date, total, and linked-id regressions fail at the CLI boundary.
+
+    The counterparty tax id is the invoice's to check against the governed catalogue, not this projection's.
+    """
     payload = _canonical_invoice_payload()
     payload[field] = value
 

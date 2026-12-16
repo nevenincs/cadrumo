@@ -132,13 +132,17 @@ def _valid_country(country: str | None) -> tuple[str | None, tuple[InvoiceRuleFi
         )
 
 
-def _counterparty_rule_findings(request: InvoiceFiguresPreviewRequest) -> tuple[InvoiceRuleFinding, ...]:
+def _counterparty_rule_findings(
+    request: InvoiceFiguresPreviewRequest, *, authority: GovernedFactSource
+) -> tuple[InvoiceRuleFinding, ...]:
     """Judge the country and the tax id as the invoice's own normaliser judges them."""
     country, findings = _valid_country(request.counterparty_country)
     if request.counterparty_tax_id is None:
         return findings
     try:
-        validate_counterparty_tax_id(tax_id_identity_token(request.counterparty_tax_id), country=country)
+        validate_counterparty_tax_id(
+            tax_id_identity_token(request.counterparty_tax_id), country=country, authority=authority
+        )
     except RegistryValidationError:
         raise
     except (InvoiceValidationError, IdentityError, CoreValidationError) as refused:
@@ -296,7 +300,7 @@ def draft_rule_findings(
                 ),
                 *_name_length_findings(request.counterparty_name),
                 *_blank_finding(request.invoice_number, InvoiceRuleFindingCode.INVOICE_NUMBER_BLANK, "invoice_number"),
-                *_counterparty_rule_findings(request),
+                *_counterparty_rule_findings(request, authority=operation),
                 *_currency_rule_findings(request),
                 *_class_rule_findings(request, on_date, operation),
                 *_lease_rule_findings(request, authority=operation),
