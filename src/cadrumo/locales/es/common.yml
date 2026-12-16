@@ -1941,7 +1941,6 @@ desktop:
     unknown: Ahora no se ha podido leer el acceso a Google.
     waiting: Termina de iniciar sesión en Google en tu navegador.
   home:
-    aeat_evidence: 'Datos de la AEAT: {state}'
     availability_being_prepared: En preparación; se actualizará solo en un momento.
     availability_locked: 'Bloqueado: desbloquea este perfil para verlo'
     availability_never_captured: Aún sin leer
@@ -1951,13 +1950,11 @@ desktop:
     empty: No hay nada que mostrar aquí.
     failed: No se pudo leer el Inicio ({code}). Prueba a actualizarlo.
     heading_actions: Próximas acciones
-    heading_agenda: Fechas de presentación
     heading_declarations: Declaraciones
     heading_ledger: Estado de los registros
     heading_messages: Mensajes
     loading: Cargando el Inicio…
     messages_attention: '{count} requieren atención'
-    modelo: Modelo {modelo}
     observed: (última lectura el {date})
     panes:
       attention: Algo aquí necesita tu atención
@@ -6103,19 +6100,6 @@ desktop:
       unknown: No hemos podido confirmar si la contraseña ha cambiado. La próxima
         vez entra con la nueva contraseña y, si no funciona, con la anterior.
     progress: '{filled} de {total} datos rellenados'
-    record_groups:
-      empty: Tu perfil aún no tiene registros relacionados.
-      linked_rows: Movimientos del libro vinculados
-      linked_rows_none: No hay ningún movimiento del libro vinculado.
-      linked_rows_shown: Se muestran {shown} de {total}
-      more: Mostrar más
-      read_again: Volver a leer
-      read_failed: No se han podido leer los registros relacionados.
-      reading: Leyendo los registros relacionados…
-      reduction:
-        fact_not_stated: Sin indicar
-        fact_stated: Indicado
-      title: Registros relacionados
     refresh: Actualizar
     refused: No se han podido guardar estos cambios. Revisa las indicaciones de los
       campos y actualiza el perfil antes de volver a intentarlo.

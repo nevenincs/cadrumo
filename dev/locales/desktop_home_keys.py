@@ -9,7 +9,6 @@ from typing import Final
 
 DESKTOP_HOME_KEYS: Final[frozenset[str]] = frozenset(
     {
-        "desktop.home.aeat_evidence",
         "desktop.home.availability_being_prepared",
         "desktop.home.availability_locked",
         "desktop.home.availability_never_captured",
@@ -19,13 +18,11 @@ DESKTOP_HOME_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.home.empty",
         "desktop.home.failed",
         "desktop.home.heading_actions",
-        "desktop.home.heading_agenda",
         "desktop.home.heading_declarations",
         "desktop.home.heading_ledger",
         "desktop.home.heading_messages",
         "desktop.home.loading",
         "desktop.home.messages_attention",
-        "desktop.home.modelo",
         "desktop.home.observed",
         "desktop.home.panes.attention",
         "desktop.home.panes.filters",
