@@ -33,10 +33,17 @@ import type { UserProfile } from "@/shell/userProfile";
 
 const noop = () => undefined;
 
+/** The AEAT sync results as read, with no filed declaration in them, or a
+ * read that fails. */
+type ResultsMode = "read" | "empty" | "failed";
+
 // One results port for the frame, read by the past filings and the AEAT sync
 // tab alike, as the application shares one read between them.
-const results = (mode: "read" | "failed"): AeatSyncResultsPort => {
-  const port = aeatSyncResultsFixture("mixed", noop);
+const results = (mode: ResultsMode): AeatSyncResultsPort => {
+  const port = aeatSyncResultsFixture(
+    mode === "empty" ? "empty" : "mixed",
+    noop,
+  );
   return mode === "failed"
     ? {
         ...port,
@@ -65,8 +72,8 @@ export type HomeFrameProps = {
   /** What was brought from the AEAT, as the AEAT sync status says it. */
   aeat?: AeatSyncMode;
   /** The AEAT sync results both the past filings and the AEAT sync tab
-   * read: as read, or a read that fails. */
-  results?: "read" | "failed";
+   * read: as read, holding no filed declaration, or a read that fails. */
+  results?: ResultsMode;
   /** What the shown tab holds in place of its own view over the synthetic
    * ports: a story of that tab, or of a part of it. */
   content?: ReactNode;

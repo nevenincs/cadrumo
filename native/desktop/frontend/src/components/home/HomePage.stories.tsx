@@ -44,7 +44,12 @@ export const PastFilingsTab: Story = {
  * without marks and the status pane says so. */
 export const PastFilingsNeverBrought: Story = {
   name: "Past filings: AEAT side never brought",
-  args: { state: ready, tab: "past-filings", aeat: "never" },
+  args: {
+    state: ready,
+    tab: "past-filings",
+    aeat: "never",
+    results: "empty",
+  },
 };
 /** The AEAT sync results could not be read: the list stands and the status
  * pane offers to read them again. */
