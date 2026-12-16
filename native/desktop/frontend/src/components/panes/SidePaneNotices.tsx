@@ -9,9 +9,10 @@ import {
 import { createPortal } from "react-dom";
 
 /** Where a page's notices go: the element they are drawn in, while the page's
- * status pane is shown, and how many notices the page holds now. */
+ * status pane is shown, or where each is placed, for a view the application
+ * draws with no status pane; and how many notices the page holds now. */
 type NoticeTarget = {
-  place: HTMLElement | null;
+  place: HTMLElement | null | "inline";
   hold: () => () => void;
 };
 
@@ -55,16 +56,39 @@ export function SidePaneNoticesProvider({
   );
 }
 
+const INLINE: NoticeTarget = { place: "inline", hold: () => () => undefined };
+
+/**
+ * Notices drawn where they are placed, for a view the application mounts
+ * with no status pane beside it: the Borrador guide in a Renta
+ * declaration's comparison.
+ */
+export function InlineNotices({ children }: { children: ReactNode }) {
+  return (
+    <NoticeTargetContext.Provider value={INLINE}>
+      {children}
+    </NoticeTargetContext.Provider>
+  );
+}
+
 /**
  * A notice of the page: inside a page's provider it is drawn in the page's
- * status pane, and counted while that pane is hidden; outside one (a story,
- * a view on its own) it is drawn where it is placed. Render it only while
- * there is something to say: a mounted notice counts as one.
+ * status pane, and counted while that pane is hidden; inside `InlineNotices`
+ * it is drawn where it is placed. A notice outside both has no place the
+ * application gives it: it is drawn where it is placed and, in development,
+ * said as an error. Render it only while there is something to say: a
+ * mounted notice counts as one.
  */
 export function SidePaneNotices({ children }: { children: ReactNode }) {
   const target = useContext(NoticeTargetContext);
   const hold = target?.hold;
   useEffect(() => hold?.(), [hold]);
-  if (!target) return <>{children}</>;
+  useEffect(() => {
+    if (!target && import.meta.env.DEV)
+      console.error(
+        "SidePaneNotices outside a page frame: a notice is drawn in place of the status pane.",
+      );
+  }, [target]);
+  if (!target || target.place === "inline") return <>{children}</>;
   return target.place ? createPortal(children, target.place) : null;
 }
