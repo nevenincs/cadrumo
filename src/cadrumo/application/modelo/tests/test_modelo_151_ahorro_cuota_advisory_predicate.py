@@ -26,6 +26,8 @@ from functools import cache
 import pytest
 
 from ....core.casilla_id import validated_casilla_id
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.published_authority import (
     published_authored_revision,
     published_supported_filing_years,
@@ -73,11 +75,12 @@ def _predicate(year: int):
     pytest.fail(f"M151/{year} declares no predicate guarding the ahorro base/cuota pair")
 
 
-def _holds(year: int, base: str, cuota: str) -> bool:
+def _holds(year: int, base: str, cuota: str, *, authority: GovernedFactSource) -> bool:
     return evaluate_predicate_expression(
         _predicate(year).expression,
         {_BASE_AHORRO: Decimal(base), _CUOTA_AHORRO: Decimal(cuota)},
         _profile(),
+        authority=authority,
     )
 
 
@@ -91,26 +94,26 @@ def test_the_predicate_is_advisory_and_grounded(year: int) -> None:
 
 
 @pytest.mark.parametrize("year", _years())
-def test_it_fires_on_savings_income_declared_with_no_tax(year: int) -> None:
+def test_it_fires_on_savings_income_declared_with_no_tax(year: int, operation: PinnedAuthorityOperation) -> None:
     """The defect it exists for: a positive ahorro base and a zero ahorro cuota."""
-    assert _holds(year, "0", "0"), "a filer with no rentas del ahorro must not fire"
-    assert not _holds(year, "25000.00", "0"), (
+    assert _holds(year, "0", "0", authority=operation), "a filer with no rentas del ahorro must not fire"
+    assert not _holds(year, "25000.00", "0", authority=operation), (
         "a positive base liquidable del ahorro with a zero cuota must surface a finding"
     )
 
 
 @pytest.mark.parametrize("year", _years())
-def test_it_stays_quiet_when_the_branch_is_declared_properly(year: int) -> None:
+def test_it_stays_quiet_when_the_branch_is_declared_properly(year: int, operation: PinnedAuthorityOperation) -> None:
     """Non-vacuity from the other side: it must not fire on a correct filing."""
-    assert _holds(year, "25000.00", "5130.00")
-    assert _holds(year, "6000.00", "1140.00")
+    assert _holds(year, "25000.00", "5130.00", authority=operation)
+    assert _holds(year, "6000.00", "1140.00", authority=operation)
 
 
 @pytest.mark.parametrize("year", _years())
-def test_a_negative_or_zero_base_holds_trivially(year: int) -> None:
+def test_a_negative_or_zero_base_holds_trivially(year: int, operation: PinnedAuthorityOperation) -> None:
     """Material implication, so losses and empty branches are never findings."""
-    assert _holds(year, "-1500.00", "0")
-    assert _holds(year, "0", "0")
+    assert _holds(year, "-1500.00", "0", authority=operation)
+    assert _holds(year, "0", "0", authority=operation)
 
 
 @pytest.mark.parametrize("year", _years())

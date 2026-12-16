@@ -49,7 +49,7 @@ from cadrumo.application.modelo.verification_predicates import (
     evaluate_verification_predicates,
 )
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority, bundled_indexed_authority
 from cadrumo.domain.modelos.verification_report import ModeloVerificationFindingKind, ModeloVerificationFindingSeverity
 
 from .m131_incompatibility_advisory_support import (
@@ -83,28 +83,42 @@ def test_incompatibility_predicates_ship_on_the_modulos_orden_revision() -> None
     assert_incompatibility_predicates_ship(_ALL_PREDICATE_IDS)
 
 
-def test_pequena_dimension_advisory_fires_when_flag_positive() -> None:
+def test_pequena_dimension_advisory_fires_when_flag_positive(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     values: dict[CasillaId, Decimal] = {_CASILLA_PEQUENA_DIMENSION_FLAG: Decimal("1")}
-    assert evaluate_advisory_predicate_fires(_PEQUENA_DIMENSION_EXPRESSION, values) is True
+    assert (
+        evaluate_advisory_predicate_fires(_PEQUENA_DIMENSION_EXPRESSION, values, authority=governed_fact_scope) is True
+    )
 
 
-def test_pequena_dimension_advisory_does_not_fire_when_flag_zero() -> None:
+def test_pequena_dimension_advisory_does_not_fire_when_flag_zero(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     values: dict[CasillaId, Decimal] = {_CASILLA_PEQUENA_DIMENSION_FLAG: Decimal("0")}
-    assert evaluate_advisory_predicate_fires(_PEQUENA_DIMENSION_EXPRESSION, values) is False
+    assert (
+        evaluate_advisory_predicate_fires(_PEQUENA_DIMENSION_EXPRESSION, values, authority=governed_fact_scope) is False
+    )
 
 
-def test_pequena_dimension_advisory_does_not_fire_when_flag_absent() -> None:
-    assert evaluate_advisory_predicate_fires(_PEQUENA_DIMENSION_EXPRESSION, {}) is False
+def test_pequena_dimension_advisory_does_not_fire_when_flag_absent(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    assert evaluate_advisory_predicate_fires(_PEQUENA_DIMENSION_EXPRESSION, {}, authority=governed_fact_scope) is False
 
 
-def test_temporada_inicio_advisory_fires_when_flag_positive() -> None:
+def test_temporada_inicio_advisory_fires_when_flag_positive(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     values: dict[CasillaId, Decimal] = {_CASILLA_TEMPORADA_INICIO_FLAG: Decimal("1")}
-    assert evaluate_advisory_predicate_fires(_TEMPORADA_INICIO_EXPRESSION, values) is True
+    assert (
+        evaluate_advisory_predicate_fires(_TEMPORADA_INICIO_EXPRESSION, values, authority=governed_fact_scope) is True
+    )
 
 
-def test_temporada_inicio_advisory_does_not_fire_when_flag_zero() -> None:
+def test_temporada_inicio_advisory_does_not_fire_when_flag_zero(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     values: dict[CasillaId, Decimal] = {_CASILLA_TEMPORADA_INICIO_FLAG: Decimal("0")}
-    assert evaluate_advisory_predicate_fires(_TEMPORADA_INICIO_EXPRESSION, values) is False
+    assert (
+        evaluate_advisory_predicate_fires(_TEMPORADA_INICIO_EXPRESSION, values, authority=governed_fact_scope) is False
+    )
 
 
 def test_emits_single_advisory_warning_finding_when_pequena_dimension_ignored() -> None:

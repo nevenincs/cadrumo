@@ -464,29 +464,49 @@ def _irnr_profile_without_representante(country_code: str) -> TaxpayerProfile:
 _REPRESENTANTE_PREDICATE_EXPRESSION = 'profile_field_required("representante_fiscal_nif", "non_resident_irnr_non_eea")'
 
 
-def test_representante_predicate_holds_for_eea_resident_without_representante() -> None:
+def test_representante_predicate_holds_for_eea_resident_without_representante(
+    _generation_pinned_authority: PinnedAuthorityOperation,
+) -> None:
     """EEA-resident IRNR profile is exempt; predicate holds despite missing representante."""
 
     profile = _irnr_profile_without_representante("FR")
-    assert profile.ue_eee_status_on(_DEVENGO_DATE) is True
+    assert profile.ue_eee_status_on(_DEVENGO_DATE, authority=_generation_pinned_authority) is True
 
     assert (
-        evaluate_predicate_expression(_REPRESENTANTE_PREDICATE_EXPRESSION, {}, profile, fact_date=_DEVENGO_DATE) is True
+        evaluate_predicate_expression(
+            _REPRESENTANTE_PREDICATE_EXPRESSION,
+            {},
+            profile,
+            fact_date=_DEVENGO_DATE,
+            authority=_generation_pinned_authority,
+        )
+        is True
     )
 
 
-def test_representante_predicate_holds_for_eea_resident_with_representante() -> None:
+def test_representante_predicate_holds_for_eea_resident_with_representante(
+    _generation_pinned_authority: PinnedAuthorityOperation,
+) -> None:
     """EEA-resident IRNR profile with a representante — rule does not apply; predicate holds."""
 
     profile = _irnr_profile("FR")  # carries representante_fiscal_nif
-    assert profile.ue_eee_status_on(_DEVENGO_DATE) is True
+    assert profile.ue_eee_status_on(_DEVENGO_DATE, authority=_generation_pinned_authority) is True
 
     assert (
-        evaluate_predicate_expression(_REPRESENTANTE_PREDICATE_EXPRESSION, {}, profile, fact_date=_DEVENGO_DATE) is True
+        evaluate_predicate_expression(
+            _REPRESENTANTE_PREDICATE_EXPRESSION,
+            {},
+            profile,
+            fact_date=_DEVENGO_DATE,
+            authority=_generation_pinned_authority,
+        )
+        is True
     )
 
 
-def test_representante_predicate_violated_for_non_eea_resident_without_representante() -> None:
+def test_representante_predicate_violated_for_non_eea_resident_without_representante(
+    _generation_pinned_authority: PinnedAuthorityOperation,
+) -> None:
     """Non-EEA IRNR profile without representante — rule applies; predicate violated."""
 
     profile = TaxpayerProfile.model_construct(
@@ -496,23 +516,38 @@ def test_representante_predicate_violated_for_non_eea_resident_without_represent
         country_of_fiscal_residence="AR",
         representante_fiscal_nif=None,
     )
-    assert profile.ue_eee_status_on(_DEVENGO_DATE) is False
+    assert profile.ue_eee_status_on(_DEVENGO_DATE, authority=_generation_pinned_authority) is False
 
     assert (
-        evaluate_predicate_expression(_REPRESENTANTE_PREDICATE_EXPRESSION, {}, profile, fact_date=_DEVENGO_DATE)
+        evaluate_predicate_expression(
+            _REPRESENTANTE_PREDICATE_EXPRESSION,
+            {},
+            profile,
+            fact_date=_DEVENGO_DATE,
+            authority=_generation_pinned_authority,
+        )
         is False
     )
 
 
-def test_representante_predicate_holds_for_non_eea_resident_with_representante() -> None:
+def test_representante_predicate_holds_for_non_eea_resident_with_representante(
+    _generation_pinned_authority: PinnedAuthorityOperation,
+) -> None:
     """Non-EEA IRNR profile with representante — rule applies and is satisfied; predicate holds."""
 
     profile = _irnr_profile("AR")  # AR is non-EEA, _irnr_profile sets representante
-    assert profile.ue_eee_status_on(_DEVENGO_DATE) is False
+    assert profile.ue_eee_status_on(_DEVENGO_DATE, authority=_generation_pinned_authority) is False
     assert profile.representante_fiscal_nif == "12345678Z"
 
     assert (
-        evaluate_predicate_expression(_REPRESENTANTE_PREDICATE_EXPRESSION, {}, profile, fact_date=_DEVENGO_DATE) is True
+        evaluate_predicate_expression(
+            _REPRESENTANTE_PREDICATE_EXPRESSION,
+            {},
+            profile,
+            fact_date=_DEVENGO_DATE,
+            authority=_generation_pinned_authority,
+        )
+        is True
     )
 
 
@@ -547,7 +582,9 @@ def test_representante_predicate_emits_blocking_finding_via_evaluator() -> None:
     assert "trlirnr-rdleg-5-2004:art-10" in finding.legal_refs
 
 
-def test_applicability_filter_unknown_name_raises_value_error() -> None:
+def test_applicability_filter_unknown_name_raises_value_error(
+    _generation_pinned_authority: PinnedAuthorityOperation,
+) -> None:
     """An unknown applicability filter raises ValueError rather than silently passing.
 
     Anti-tautology proof: the dispatch path is the single source of
@@ -559,7 +596,7 @@ def test_applicability_filter_unknown_name_raises_value_error() -> None:
 
     profile = _irnr_profile("AR")
     with pytest.raises(ModeloApplicabilityFilterError, match="Unknown applicability filter"):
-        evaluate_applicability_filter("non_resident_irnr_eea_only", profile)
+        evaluate_applicability_filter("non_resident_irnr_eea_only", profile, authority=_generation_pinned_authority)
 
 
 class _DateRecordingSource:
@@ -595,18 +632,24 @@ def test_the_non_eea_filter_reads_residency_and_eu_eea_membership_at_the_fact_da
     with bundled_indexed_authority().operation() as operation:
         recorder = _DateRecordingSource(operation)
         with frozen_clock(run_date_years_after), validating_governed_facts(recorder):
-            applies = evaluate_applicability_filter("non_resident_irnr_non_eea", profile, fact_date=_DEVENGO_DATE)
+            applies = evaluate_applicability_filter(
+                "non_resident_irnr_non_eea", profile, fact_date=_DEVENGO_DATE, authority=recorder
+            )
 
     assert applies is True
     assert recorder.asked
     assert set(recorder.asked) == {_DEVENGO_DATE}
 
 
-def test_the_non_eea_filter_without_a_fact_date_is_refused() -> None:
+def test_the_non_eea_filter_without_a_fact_date_is_refused(
+    _generation_pinned_authority: PinnedAuthorityOperation,
+) -> None:
     profile = _non_eea_irnr_profile_without_representante()
 
     with pytest.raises(ModeloError) as refused:
-        evaluate_predicate_expression(_REPRESENTANTE_PREDICATE_EXPRESSION, {}, profile)
+        evaluate_predicate_expression(
+            _REPRESENTANTE_PREDICATE_EXPRESSION, {}, profile, authority=_generation_pinned_authority
+        )
 
     assert refused.value.context == {"filter": "non_resident_irnr_non_eea"}
     assert refused.value.terminal_precondition_verdict == caller_defect_verdict("applicability_filter_fact_date")

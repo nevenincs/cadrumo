@@ -244,7 +244,7 @@ def collect_bucket_aggregation_advisory_diagnostics(
         )
 
         return (
-            collect_official_box_unpopulated_diagnostics(revision, casilla_values)
+            collect_official_box_unpopulated_diagnostics(revision, casilla_values, authority=operation)
             + collect_prior_payment_not_deducted_diagnostics(
                 revision,
                 casilla_values,

@@ -527,7 +527,7 @@ def is_ue_eee_country_code(
     country_code: str | None,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return True when ``country_code`` is in the EU + EEA country set on ``effective_date``."""
     return is_ue_eea_country_code(country_code, effective_date=effective_date, authority=authority)
@@ -875,7 +875,7 @@ class TaxpayerProfile(BaseModel):
         self,
         effective_date: date,
         *,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> bool:
         """True when ``country_of_fiscal_residence`` is in the EU + EEA on ``effective_date``.
 

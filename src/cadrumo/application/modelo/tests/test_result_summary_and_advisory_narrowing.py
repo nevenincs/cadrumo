@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from typing import NoReturn
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 
@@ -99,14 +100,16 @@ class TestAdvisoryPredicateDecimalNarrowing:
         values: dict[str, decimal.Decimal],
         expected: bool,
     ) -> None:
-        result = evaluate_advisory_predicate_fires(expression, values)
+        result = evaluate_advisory_predicate_fires(expression, values, authority=pinned_operation_for_tests())
         assert result is expected, expression
 
     def test_a_non_numeric_threshold_is_refused_not_read_as_silent(self) -> None:
         values = {"num_id": decimal.Decimal("2"), "den_id": decimal.Decimal("1")}
         for _ in range(3):
             with pytest.raises(ModeloVerificationPredicateMalformedError) as raised:
-                evaluate_advisory_predicate_fires(self._INVALID_THR_EXPR, values)
+                evaluate_advisory_predicate_fires(
+                    self._INVALID_THR_EXPR, values, authority=pinned_operation_for_tests()
+                )
             assert raised.value.context == {
                 "predicate_expression_recognised": False,
                 "predicate_operator": VerificationPredicateOperator.ADVISORY_WHEN_RATIO_GE.value,

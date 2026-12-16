@@ -21,6 +21,7 @@ from ....core.i18n.render import tr
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.bindings import CasillaObservation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.calculations.registry.schema_verification import (
     VerificationFindingKind,
@@ -189,7 +190,9 @@ def _firing_values(predicate: VerificationPredicateDefinition) -> dict[CasillaId
     return {first: first_value} if second_value is None else {first: first_value, second: second_value}
 
 
-def _violating_values(predicate: VerificationPredicateDefinition) -> dict[CasillaId, Decimal] | None:
+def _violating_values(
+    predicate: VerificationPredicateDefinition, *, authority: GovernedFactSource
+) -> dict[CasillaId, Decimal] | None:
     """Two-casilla values the real evaluator reports as violating a blocking check, else ``None``."""
     if predicate.finding_kind is not VerificationFindingKind.BLOCKING_RULE:
         return None
@@ -200,7 +203,7 @@ def _violating_values(predicate: VerificationPredicateDefinition) -> dict[Casill
     for first_value, second_value in _VIOLATION_CANDIDATES:
         values = {first: first_value, second: second_value}
         try:
-            holds = evaluate_predicate_expression(predicate.expression, values, _profile())
+            holds = evaluate_predicate_expression(predicate.expression, values, _profile(), authority=authority)
         except (ValueError, LookupError):
             continue
         if not holds:
@@ -213,7 +216,10 @@ def _subject_at(operation: PinnedAuthorityOperation, edition: EditionBelowFiling
     work_unit = _work_unit(operation, edition.modelo, edition.filing_year, edition.period)
     predicates = operation.revision(work_unit.modelo, work_unit.revision_id).verification_predicates
     advisory = next(((item, values) for item in predicates if (values := _firing_values(item)) is not None), None)
-    blocking = next(((item, values) for item in predicates if (values := _violating_values(item)) is not None), None)
+    blocking = next(
+        ((item, values) for item in predicates if (values := _violating_values(item, authority=operation)) is not None),
+        None,
+    )
     if advisory is None or blocking is None:
         return None
     return _BelowFilingSubject(
@@ -295,7 +301,7 @@ def test_no_blocking_registry_check_is_evaluated_below_filing_grade(*, operation
     assert blocking.finding_kind is VerificationFindingKind.BLOCKING_RULE
     values = dict(subject.violating_values)
     # The values violate the edition's blocking check through the real evaluator.
-    assert not evaluate_predicate_expression(blocking.expression, values, _profile())
+    assert not evaluate_predicate_expression(blocking.expression, values, _profile(), authority=operation)
 
     findings, scenarios = _verify(operation, work_unit, values)
 

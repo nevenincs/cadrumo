@@ -11,6 +11,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from ...core.casilla_id import CasillaId, validated_casilla_id
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.queries import RegistryQueryService
 from ...domain.calculations.registry.renta_codes_catalogue import (
     is_ue_eea_country_code,
@@ -243,10 +244,7 @@ _LEGAL_ENTITY_DECLARANT_FILTER = "legal_entity_declarant"
 
 
 def evaluate_applicability_filter(
-    filter_name: str,
-    profile: TaxpayerProfile,
-    *,
-    fact_date: _date | None = None,
+    filter_name: str, profile: TaxpayerProfile, *, fact_date: _date | None = None, authority: GovernedFactSource
 ) -> bool:
     """Return whether the profile falls inside a predicate's named applicability filter.
 
@@ -275,9 +273,13 @@ def evaluate_applicability_filter(
                 context={"filter": filter_name},
                 precondition_verdict=caller_defect_verdict("applicability_filter_fact_date"),
             )
-        tax_regime = resolve_fiscal_residency_catalogue(effective_date=fact_date).definition(residency).tax_regime
+        tax_regime = (
+            resolve_fiscal_residency_catalogue(effective_date=fact_date, authority=authority)
+            .definition(residency)
+            .tax_regime
+        )
         return tax_regime == _IRNR_TAX_REGIME and not is_ue_eea_country_code(
-            profile.country_of_fiscal_residence, effective_date=fact_date
+            profile.country_of_fiscal_residence, effective_date=fact_date, authority=authority
         )
     raise ModeloApplicabilityFilterError(
         f"Unknown applicability filter: {filter_name!r}",
@@ -288,7 +290,14 @@ def evaluate_applicability_filter(
 
 
 _BlockingPredicateEvaluator = Callable[
-    [AdmittedPredicate, Mapping[CasillaId, Decimal], TaxpayerProfile, Mapping[CasillaId, str], _date | None],
+    [
+        AdmittedPredicate,
+        Mapping[CasillaId, Decimal],
+        TaxpayerProfile,
+        Mapping[CasillaId, str],
+        _date | None,
+        GovernedFactSource,
+    ],
     bool,
 ]
 
@@ -299,6 +308,7 @@ def _evaluate_all_nonzero(
     _profile: TaxpayerProfile,
     _text_values: Mapping[CasillaId, str],
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     return all(casilla_values.get(cid, Decimal(0)) != Decimal(0) for cid in predicate.casilla_ids)
 
@@ -309,6 +319,7 @@ def _evaluate_any_nonzero(
     _profile: TaxpayerProfile,
     _text_values: Mapping[CasillaId, str],
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     return any(casilla_values.get(cid, Decimal(0)) != Decimal(0) for cid in predicate.casilla_ids)
 
@@ -319,6 +330,7 @@ def _evaluate_at_most_one_positive(
     _profile: TaxpayerProfile,
     _text_values: Mapping[CasillaId, str],
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     return sum(1 for cid in predicate.casilla_ids if casilla_values.get(cid, Decimal(0)) > Decimal(0)) <= 1
 
@@ -329,6 +341,7 @@ def _evaluate_positive_amount_within_present_bound(
     _profile: TaxpayerProfile,
     _text_values: Mapping[CasillaId, str],
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     """Bound a positive amount by a present bound operand.
 
@@ -352,6 +365,7 @@ def _evaluate_application_equals_present_maximum(
     _profile: TaxpayerProfile,
     _text_values: Mapping[CasillaId, str],
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     """Require a mandatory application to equal its present maximum exactly.
 
@@ -370,6 +384,7 @@ def _evaluate_application_order_immaterial(
     _profile: TaxpayerProfile,
     _text_values: Mapping[CasillaId, str],
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     """Hold when the amounts applied from each stock do not turn on the order the stocks are taken in.
 
@@ -395,6 +410,7 @@ def _evaluate_equals(
     _profile: TaxpayerProfile,
     _text_values: Mapping[CasillaId, str],
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     lhs, rhs = (casilla_values.get(cid, Decimal(0)) for cid in predicate.casilla_ids)
     return lhs == rhs
@@ -406,6 +422,7 @@ def _evaluate_equals_sum(
     _profile: TaxpayerProfile,
     _text_values: Mapping[CasillaId, str],
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     _total_id, total, addend_sum = equals_sum_operands(predicate, casilla_values)
     return total == addend_sum
@@ -417,6 +434,7 @@ def _evaluate_implies_nonzero(
     _profile: TaxpayerProfile,
     _text_values: Mapping[CasillaId, str],
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     antecedent_id, consequent_id = predicate.casilla_ids
     antecedent = casilla_values.get(antecedent_id, Decimal(0))
@@ -432,6 +450,7 @@ def _evaluate_implies_any_nonzero(
     _profile: TaxpayerProfile,
     _text_values: Mapping[CasillaId, str],
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     antecedent_id, *consequent_ids = predicate.casilla_ids
     antecedent = casilla_values.get(antecedent_id, Decimal(0))
@@ -446,6 +465,7 @@ def _evaluate_casilla_equals_implies_nonzero(
     _profile: TaxpayerProfile,
     text_values: Mapping[CasillaId, str],
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     antecedent, consequent = predicate.casilla_ids
     if text_values.get(antecedent) != predicate.parsed.literal:
@@ -459,6 +479,7 @@ def _evaluate_casilla_equals_implies_zero(
     _profile: TaxpayerProfile,
     text_values: Mapping[CasillaId, str],
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     antecedent, consequent = predicate.casilla_ids
     if text_values.get(antecedent) != predicate.parsed.literal:
@@ -472,6 +493,7 @@ def _evaluate_limited_subtractions_respect_floor(
     _profile: TaxpayerProfile,
     _text_values: Mapping[CasillaId, str],
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     reading = floor_subtraction_reading(predicate, casilla_values)
     return not (reading.breached or reading.unresolved)
@@ -483,8 +505,11 @@ def _evaluate_profile_field_required(
     profile: TaxpayerProfile,
     _text_values: Mapping[CasillaId, str],
     fact_date: _date | None,
+    authority: GovernedFactSource,
 ) -> bool:
-    if not evaluate_applicability_filter(predicate.parsed.applicability_filter, profile, fact_date=fact_date):
+    if not evaluate_applicability_filter(
+        predicate.parsed.applicability_filter, profile, fact_date=fact_date, authority=authority
+    ):
         return True
     field_value = getattr(profile, predicate.parsed.profile_field, None)
     return not (field_value is None or (isinstance(field_value, str) and not field_value.strip()))
@@ -496,6 +521,7 @@ def _evaluate_roll_forward_balances(
     _profile: TaxpayerProfile,
     _text_values: Mapping[CasillaId, str],
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     return roll_forward_balance_reconciles(predicate.casilla_ids, casilla_values)
 
@@ -535,6 +561,7 @@ def evaluate_predicate_expression(
     text_values: Mapping[CasillaId, str] | None = None,
     *,
     fact_date: _date | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return True when the predicate holds, False when it is violated.
 
@@ -598,6 +625,7 @@ def evaluate_predicate_expression(
         profile,
         MappingProxyType({}) if text_values is None else text_values,
         fact_date,
+        authority,
     )
 
 
@@ -612,6 +640,7 @@ def evaluate_advisory_predicate_fires(
     profile: TaxpayerProfile | None = None,
     *,
     fact_date: _date | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return True when a registered ADVISORY predicate condition fires.
 
@@ -634,7 +663,7 @@ def evaluate_advisory_predicate_fires(
     """
     predicate = _required_parsed_predicate(expression, route=_ADVISORY_ROUTE)
     evaluator = ADVISORY_PREDICATE_EVALUATORS[predicate.parsed.operator]
-    return evaluator(predicate, casilla_values, text_values, profile, fact_date)
+    return evaluator(predicate, casilla_values, text_values, profile, fact_date, authority)
 
 
 #: Suffixes of the two suffered-retencion advisory predicates. Their remedy is
@@ -1151,7 +1180,13 @@ def evaluate_verification_predicates(
     if declared_casilla_ids is not None:
         _refuse_undeclared_blocking_casillas(predicates, declared_casilla_ids)
     return _evaluate_selected_predicate_findings(
-        predicates, casilla_values, profile, text_values, blocking_finding_observer, fact_date=fact_date
+        predicates,
+        casilla_values,
+        profile,
+        text_values,
+        blocking_finding_observer,
+        fact_date=fact_date,
+        authority=operation,
     )
 
 
@@ -1163,6 +1198,7 @@ def _evaluate_selected_predicate_findings(
     blocking_finding_observer: Callable[[ModeloVerificationFinding, VerificationPredicateDefinition], None] | None,
     *,
     fact_date: _date | None,
+    authority: GovernedFactSource,
 ) -> list[ModeloVerificationFinding]:
     """Preserve registry predicate order and notify only after a blocking finding."""
     findings: list[ModeloVerificationFinding] = []
@@ -1171,12 +1207,12 @@ def _evaluate_selected_predicate_findings(
             # ADVISORY predicates fire a WARNING finding when their condition IS met
             # (affirmative logic — opposite of BLOCKING_RULE predicates).
             if evaluate_advisory_predicate_fires(
-                predicate.expression, casilla_values, text_values, profile, fact_date=fact_date
+                predicate.expression, casilla_values, text_values, profile, fact_date=fact_date, authority=authority
             ):
                 findings.append(advisory_predicate_finding(predicate, casilla_values))
         else:
             if not evaluate_predicate_expression(
-                predicate.expression, casilla_values, profile, text_values, fact_date=fact_date
+                predicate.expression, casilla_values, profile, text_values, fact_date=fact_date, authority=authority
             ):
                 finding = _blocking_predicate_finding(predicate, casilla_values)
                 findings.append(finding)

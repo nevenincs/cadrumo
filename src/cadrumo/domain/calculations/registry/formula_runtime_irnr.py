@@ -499,10 +499,7 @@ def m210_allows_art_24_6_expenses(
     """
     return tipo_renta == tipo_renta_ue_residente_token(
         effective_date=effective_date, authority=authority
-    ) or is_ue_eea_country_code(
-        country_code,
-        effective_date=effective_date,
-    )
+    ) or is_ue_eea_country_code(country_code, effective_date=effective_date, authority=authority)
 
 
 def _m210_imputation_days(casilla_id: CasillaId, ctx: _EvalContext) -> Decimal:

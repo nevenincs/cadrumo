@@ -84,8 +84,8 @@ with validating_governed_facts(_BUNDLED_AUTHORITY):
     _OBJETIVA = irpf_estimation_regime_objetiva_token(authority=_BUNDLED_AUTHORITY)
     _SPECIAL_GENERAL = require_irpf_special_regime("general", authority=_BUNDLED_AUTHORITY)
     _IMPATRIADO = irpf_special_regime_impatriado_token(authority=_BUNDLED_AUTHORITY)
-    _RESIDENT_IRPF = require_fiscal_residency("resident_irpf")
-    _NON_RESIDENT_IRNR = require_fiscal_residency("non_resident_irnr")
+    _RESIDENT_IRPF = require_fiscal_residency("resident_irpf", authority=_BUNDLED_AUTHORITY)
+    _NON_RESIDENT_IRNR = require_fiscal_residency("non_resident_irnr", authority=_BUNDLED_AUTHORITY)
     _NON_PERIODIC_IVA_REGIMES = (
         require_iva_regime("EXENTO", authority=_BUNDLED_AUTHORITY),
         require_iva_regime("RECARGO_EQUIVALENCIA", authority=_BUNDLED_AUTHORITY),

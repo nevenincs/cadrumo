@@ -48,7 +48,7 @@ def test_the_annual_result_check_names_the_box_and_both_figures(
     )
     values = {result_box: Decimal("157.50"), settlements: Decimal("197.50")}
 
-    assert evaluate_advisory_predicate_fires(predicate.expression, values)
+    assert evaluate_advisory_predicate_fires(predicate.expression, values, authority=operation)
     finding = advisory_predicate_finding(predicate, values)
 
     assert finding.message_locale_key == "application.modelo.findings.advisory_boxes_disagree"

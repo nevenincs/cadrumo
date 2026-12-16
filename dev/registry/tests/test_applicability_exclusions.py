@@ -474,7 +474,7 @@ def _autonomo(*, authority: GovernedFactSource, **facts: object) -> TaxpayerProf
         irpf_estimation_regime=irpf_estimation_regime_directa_simplificada_token(
             authority=compiled_bundled_authority()
         ),
-        fiscal_residency=require_fiscal_residency("resident_irpf"),
+        fiscal_residency=require_fiscal_residency("resident_irpf", authority=authority),
         authority=authority,
         **facts,
     )

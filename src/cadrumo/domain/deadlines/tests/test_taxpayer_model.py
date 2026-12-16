@@ -428,16 +428,16 @@ class TestNonResidentAxis:
         assert profile.fiscal_residency == FiscalResidency.from_registry("non_resident_irnr")
         assert profile.country_of_fiscal_residence == "GB"
 
-    def test_ue_eee_status_true_for_eu_member(self) -> None:
+    def test_ue_eee_status_true_for_eu_member(self, operation: PinnedAuthorityOperation) -> None:
         profile = TaxpayerProfile(
             tax_id="X0001500M",
             iva_regime=IVARegime("GENERAL"),
             fiscal_residency=FiscalResidency.from_registry("non_resident_irnr"),
             country_of_fiscal_residence="FR",
         )
-        assert profile.ue_eee_status_on(_ON) is True
+        assert profile.ue_eee_status_on(_ON, authority=operation) is True
 
-    def test_ue_eee_status_false_for_gb_post_brexit(self) -> None:
+    def test_ue_eee_status_false_for_gb_post_brexit(self, operation: PinnedAuthorityOperation) -> None:
         # GB left the EU/EEA on 2020-12-31; representante is required.
         profile = TaxpayerProfile(
             tax_id="X0001500M",
@@ -447,11 +447,11 @@ class TestNonResidentAxis:
             representante_fiscal_nif="12345678Z",
             representante_fiscal_nombre="Test Representative",
         )
-        assert profile.ue_eee_status_on(_ON) is False
+        assert profile.ue_eee_status_on(_ON, authority=operation) is False
 
-    def test_ue_eee_status_false_when_country_none(self) -> None:
+    def test_ue_eee_status_false_when_country_none(self, operation: PinnedAuthorityOperation) -> None:
         profile = TaxpayerProfile(tax_id="12345678Z", iva_regime=IVARegime("GENERAL"))
-        assert profile.ue_eee_status_on(_ON) is False
+        assert profile.ue_eee_status_on(_ON, authority=operation) is False
 
     def test_non_resident_roundtrip_preserves_fiscal_residency_and_country(
         self, operation: PinnedAuthorityOperation

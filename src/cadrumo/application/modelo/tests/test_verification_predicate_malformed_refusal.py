@@ -23,6 +23,8 @@ from cadrumo.application.modelo.tests.verification_substance_fixtures import wor
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.errors.error_codes import ErrorCategory, get_registered_error_code, resolve_error_message
 from ....core.external_constants import OutputLanguage
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.schema_verification import (
     VERIFICATION_PREDICATE_SPECIFICATIONS,
     VerificationPredicateOperator,
@@ -132,10 +134,10 @@ def _derived_cases() -> Iterator[_RefusalCase]:
 _CASES: tuple[_RefusalCase, ...] = tuple(_derived_cases())
 
 
-def _evaluate(case: _RefusalCase) -> object:
+def _evaluate(case: _RefusalCase, *, authority: GovernedFactSource) -> object:
     if case.route is VerificationPredicateRoute.BLOCKING:
-        return evaluate_predicate_expression(case.expression, _VALUES, workflow_profile())
-    return evaluate_advisory_predicate_fires(case.expression, _VALUES, {}, workflow_profile())
+        return evaluate_predicate_expression(case.expression, _VALUES, workflow_profile(), authority=authority)
+    return evaluate_advisory_predicate_fires(case.expression, _VALUES, {}, workflow_profile(), authority=authority)
 
 
 def test_every_refusal_kind_has_a_case_on_every_route() -> None:
@@ -146,10 +148,12 @@ def test_every_refusal_kind_has_a_case_on_every_route() -> None:
 
 
 @pytest.mark.parametrize("case", _CASES, ids=lambda case: case.id)
-def test_each_refusal_raises_the_registered_refusal_on_every_call(case: _RefusalCase) -> None:
+def test_each_refusal_raises_the_registered_refusal_on_every_call(
+    case: _RefusalCase, authority_operation: PinnedAuthorityOperation
+) -> None:
     for _ in range(3):
         with pytest.raises(ModeloVerificationPredicateMalformedError) as raised:
-            _evaluate(case)
+            _evaluate(case, authority=authority_operation)
         registered = get_registered_error_code(raised.value)
         assert registered.code == _CODE
         assert registered.category is ErrorCategory.REFUSED
@@ -163,24 +167,46 @@ def test_each_refusal_raises_the_registered_refusal_on_every_call(case: _Refusal
         }
 
 
-def test_a_non_canonical_casilla_token_keeps_its_unregistered_modelo_error() -> None:
+def test_a_non_canonical_casilla_token_keeps_its_unregistered_modelo_error(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     with pytest.raises(ModeloError) as raised:
-        evaluate_predicate_expression('all_nonzero(["01", "bad key"])', _VALUES, workflow_profile())
+        evaluate_predicate_expression(
+            'all_nonzero(["01", "bad key"])', _VALUES, workflow_profile(), authority=authority_operation
+        )
     assert not isinstance(raised.value, ModeloVerificationPredicateMalformedError)
     assert raised.value.context == {"casilla_id_token": "bad key", "casilla_id_canonical": False}
 
 
-def test_well_formed_predicates_still_evaluate_on_both_routes() -> None:
+def test_well_formed_predicates_still_evaluate_on_both_routes(authority_operation: PinnedAuthorityOperation) -> None:
     profile = workflow_profile()
-    assert evaluate_predicate_expression('all_nonzero(["01", "02"])', _VALUES, profile) is True
-    assert evaluate_predicate_expression('equals_sum(["01", "02", "02"])', _VALUES, profile) is False
-    assert evaluate_advisory_predicate_fires('advisory_when_ratio_ge(["02", "01", "0.50"])', _VALUES) is False
-    assert evaluate_advisory_predicate_fires('advisory_when_ratio_ge(["01", "02", "0.50"])', _VALUES) is True
+    assert (
+        evaluate_predicate_expression('all_nonzero(["01", "02"])', _VALUES, profile, authority=authority_operation)
+        is True
+    )
+    assert (
+        evaluate_predicate_expression('equals_sum(["01", "02", "02"])', _VALUES, profile, authority=authority_operation)
+        is False
+    )
+    assert (
+        evaluate_advisory_predicate_fires(
+            'advisory_when_ratio_ge(["02", "01", "0.50"])', _VALUES, authority=authority_operation
+        )
+        is False
+    )
+    assert (
+        evaluate_advisory_predicate_fires(
+            'advisory_when_ratio_ge(["01", "02", "0.50"])', _VALUES, authority=authority_operation
+        )
+        is True
+    )
 
 
-def test_the_refusal_renders_its_own_catalogue_sentence_in_every_supported_locale() -> None:
+def test_the_refusal_renders_its_own_catalogue_sentence_in_every_supported_locale(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     with pytest.raises(ModeloVerificationPredicateMalformedError) as raised:
-        evaluate_advisory_predicate_fires('mystery_operator(["01"])', _VALUES)
+        evaluate_advisory_predicate_fires('mystery_operator(["01"])', _VALUES, authority=authority_operation)
     assert set(_LOCALE_REMEDY_WORD) == set(OutputLanguage)
     rendered = {locale: resolve_error_message(raised.value, locale=locale.value) for locale in OutputLanguage}
     assert all(sentence and sentence != _MESSAGE_KEY for sentence in rendered.values())

@@ -17,6 +17,7 @@ from cadrumo.application.modelo.tests.verification_substance_fixtures import (
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from ....core.casilla_id import CasillaId
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.schema_verification import (
     VerificationPredicateDefinition,
     VerificationPredicateOperator,
@@ -89,26 +90,32 @@ _ADVISORY_IMPLIES_M200_BASE_CASES: tuple[_AdvisoryPredicateCase, ...] = (
 )
 
 
-def test_advisory_when_ratio_ge_cases() -> None:
+def test_advisory_when_ratio_ge_cases(operation: PinnedAuthorityOperation) -> None:
     """advisory_when_ratio_ge fires at or above the threshold and stays silent below it or with no denominator."""
     for case_label, values, expected in _ADVISORY_RATIO_GE_CASES:
-        assert evaluate_advisory_predicate_fires(_ADVISORY_RATIO_GE, values) is expected, case_label
+        assert evaluate_advisory_predicate_fires(_ADVISORY_RATIO_GE, values, authority=operation) is expected, (
+            case_label
+        )
 
 
-def test_advisory_when_ratio_ge_rejects_noncanonical_casilla_id_token() -> None:
+def test_advisory_when_ratio_ge_rejects_noncanonical_casilla_id_token(operation: PinnedAuthorityOperation) -> None:
     values: dict[CasillaId, Decimal] = {
         CASILLA_00501: Decimal("100"),
         M200_BIN_GENERATED_CASILLA: Decimal("100"),
     }
 
     with pytest.raises(ModeloError):
-        evaluate_advisory_predicate_fires('advisory_when_ratio_ge(["DP200012:00501", "bad key", "0.70"])', values)
+        evaluate_advisory_predicate_fires(
+            'advisory_when_ratio_ge(["DP200012:00501", "bad key", "0.70"])', values, authority=operation
+        )
 
 
-def test_advisory_implies_nonzero_cases() -> None:
+def test_advisory_implies_nonzero_cases(operation: PinnedAuthorityOperation) -> None:
     """The M200 advisory fires only when positive resultado contable has no determined base."""
     for case_label, values, expected in _ADVISORY_IMPLIES_M200_BASE_CASES:
-        assert evaluate_advisory_predicate_fires(_ADVISORY_IMPLIES_M200_BASE, values) is expected, case_label
+        assert (
+            evaluate_advisory_predicate_fires(_ADVISORY_IMPLIES_M200_BASE, values, authority=operation) is expected
+        ), case_label
 
 
 def test_art109_profile_advisory_emits_warning_when_profile_flag_is_enabled() -> None:
@@ -169,7 +176,9 @@ def test_art109_profile_advisory_ignores_high_retention_amount_ratio_when_profil
         pytest.param("-Infinity", "compares True to every ratio, firing the advisory always", id="negative-infinity"),
     ),
 )
-def test_advisory_when_ratio_ge_refuses_a_non_finite_threshold(threshold: str, hazard: str) -> None:
+def test_advisory_when_ratio_ge_refuses_a_non_finite_threshold(
+    threshold: str, hazard: str, operation: PinnedAuthorityOperation
+) -> None:
     """A non-finite threshold is an unreadable registry literal, refused before any comparison.
 
     ``Decimal`` builds each of these without raising, and each would corrupt the
@@ -182,7 +191,7 @@ def test_advisory_when_ratio_ge_refuses_a_non_finite_threshold(threshold: str, h
 
     for _ in range(3):
         with pytest.raises(ModeloVerificationPredicateMalformedError) as raised:
-            evaluate_advisory_predicate_fires(expression, values)
+            evaluate_advisory_predicate_fires(expression, values, authority=operation)
         assert raised.value.context == {
             "predicate_expression_recognised": False,
             "predicate_operator": VerificationPredicateOperator.ADVISORY_WHEN_RATIO_GE.value,

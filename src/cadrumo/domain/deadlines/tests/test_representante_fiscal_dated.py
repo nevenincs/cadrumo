@@ -60,21 +60,23 @@ def test_the_published_membership_gives_one_answer_for_every_date(operation: Pin
     assert irnr_representante_fiscal_required_on_every_date(None, authority=operation) is False
 
 
-def test_a_country_that_leaves_between_editions_depends_on_the_date_of_the_fact() -> None:
+def test_a_country_that_leaves_between_editions_depends_on_the_date_of_the_fact(
+    operation: PinnedAuthorityOperation,
+) -> None:
     with _a_member_that_leaves_inside_the_envelope() as membership:
         assert ue_eea_membership_across_envelope("GB") is EnvelopeMembership.DEPENDS_ON_DATE
         assert ue_eea_membership_across_envelope("FR") is EnvelopeMembership.EVERY_EDITION
         assert irnr_representante_fiscal_required_on_every_date("GB", authority=membership) is None
-        assert is_ue_eea_country_code("GB", effective_date=_BEFORE) is True
-        assert is_ue_eea_country_code("GB", effective_date=_LEAVES_ON) is False
-        assert is_ue_eea_country_code("FR", effective_date=_LEAVES_ON) is True
+        assert is_ue_eea_country_code("GB", effective_date=_BEFORE, authority=membership) is True
+        assert is_ue_eea_country_code("GB", effective_date=_LEAVES_ON, authority=membership) is False
+        assert is_ue_eea_country_code("FR", effective_date=_LEAVES_ON, authority=membership) is True
 
 
 @pytest.mark.parametrize(
     "run_date",
     [date(_FLOOR - 3, 2, 1), date(_FLOOR, 3, 1), date(_HORIZON, 3, 1), date(_HORIZON + 3, 9, 1)],
 )
-def test_no_answer_changes_with_the_date_the_program_runs(run_date: date) -> None:
+def test_no_answer_changes_with_the_date_the_program_runs(run_date: date, operation: PinnedAuthorityOperation) -> None:
     with (
         _a_member_that_leaves_inside_the_envelope() as membership,
         frozen_clock(datetime(run_date.year, run_date.month, run_date.day, 12, tzinfo=UTC)),
@@ -82,8 +84,8 @@ def test_no_answer_changes_with_the_date_the_program_runs(run_date: date) -> Non
         assert today_madrid() == run_date
         assert irnr_representante_fiscal_required_on_every_date("GB", authority=membership) is None
         assert ue_eea_country_codes() == frozenset(_MEMBERS_BEFORE)
-        assert is_ue_eea_country_code("GB", effective_date=_BEFORE) is True
-        assert is_ue_eea_country_code("GB", effective_date=_LEAVES_ON) is False
+        assert is_ue_eea_country_code("GB", effective_date=_BEFORE, authority=membership) is True
+        assert is_ue_eea_country_code("GB", effective_date=_LEAVES_ON, authority=membership) is False
 
 
 def test_a_profile_decides_a_country_whose_membership_never_changes_without_a_date() -> None:

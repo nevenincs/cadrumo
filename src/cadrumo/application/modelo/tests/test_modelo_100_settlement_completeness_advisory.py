@@ -32,6 +32,7 @@ import pytest
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.schema_verification import VerificationPredicateDefinition
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.deadlines.models import IVARegime, TaxpayerProfile
@@ -72,7 +73,7 @@ def _predicate() -> VerificationPredicateDefinition:
 # ---------------------------------------------------------------------------
 
 
-def test_advisory_fires_when_base_positive_and_cuota_zero() -> None:
+def test_advisory_fires_when_base_positive_and_cuota_zero(operation: PinnedAuthorityOperation) -> None:
     """Positive base liquidable general + zero cuota resultante → advisory fires.
 
     The genuine silent under-declaration: positive taxable general base but the
@@ -82,16 +83,16 @@ def test_advisory_fires_when_base_positive_and_cuota_zero() -> None:
         _BASE_LIQUIDABLE_GENERAL: Decimal("18000"),
         _CUOTA_RESULTANTE: Decimal("0"),
     }
-    assert evaluate_advisory_predicate_fires(_EXPRESSION, values) is True
+    assert evaluate_advisory_predicate_fires(_EXPRESSION, values, authority=operation) is True
 
 
-def test_advisory_fires_when_base_positive_and_cuota_absent() -> None:
+def test_advisory_fires_when_base_positive_and_cuota_absent(operation: PinnedAuthorityOperation) -> None:
     """Positive base + absent cuota (reads as Decimal(0)) → advisory fires."""
     values: dict[CasillaId, Decimal] = {_BASE_LIQUIDABLE_GENERAL: Decimal("18000")}
-    assert evaluate_advisory_predicate_fires(_EXPRESSION, values) is True
+    assert evaluate_advisory_predicate_fires(_EXPRESSION, values, authority=operation) is True
 
 
-def test_advisory_does_not_fire_when_cuota_nonzero() -> None:
+def test_advisory_does_not_fire_when_cuota_nonzero(operation: PinnedAuthorityOperation) -> None:
     """Positive base + non-zero cuota → implication satisfied, no advisory.
 
     The dominant healthy path: positive taxable base produced a tax liability.
@@ -100,10 +101,10 @@ def test_advisory_does_not_fire_when_cuota_nonzero() -> None:
         _BASE_LIQUIDABLE_GENERAL: Decimal("18000"),
         _CUOTA_RESULTANTE: Decimal("2480.50"),
     }
-    assert evaluate_advisory_predicate_fires(_EXPRESSION, values) is False
+    assert evaluate_advisory_predicate_fires(_EXPRESSION, values, authority=operation) is False
 
 
-def test_advisory_does_not_fire_when_base_zero() -> None:
+def test_advisory_does_not_fire_when_base_zero(operation: PinnedAuthorityOperation) -> None:
     """Zero base liquidable general → implication holds trivially, no advisory.
 
     A filer with no general taxable base (e.g. savings-only or below the
@@ -113,10 +114,10 @@ def test_advisory_does_not_fire_when_base_zero() -> None:
         _BASE_LIQUIDABLE_GENERAL: Decimal("0"),
         _CUOTA_RESULTANTE: Decimal("0"),
     }
-    assert evaluate_advisory_predicate_fires(_EXPRESSION, values) is False
+    assert evaluate_advisory_predicate_fires(_EXPRESSION, values, authority=operation) is False
 
 
-def test_advisory_does_not_fire_when_base_negative() -> None:
+def test_advisory_does_not_fire_when_base_negative(operation: PinnedAuthorityOperation) -> None:
     """Negative base → strictly-positive antecedent test holds trivially, no fire.
 
     A loss / negative general base does not engage the implication.
@@ -125,7 +126,7 @@ def test_advisory_does_not_fire_when_base_negative() -> None:
         _BASE_LIQUIDABLE_GENERAL: Decimal("-3000"),
         _CUOTA_RESULTANTE: Decimal("0"),
     }
-    assert evaluate_advisory_predicate_fires(_EXPRESSION, values) is False
+    assert evaluate_advisory_predicate_fires(_EXPRESSION, values, authority=operation) is False
 
 
 # ---------------------------------------------------------------------------

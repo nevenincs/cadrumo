@@ -67,10 +67,11 @@ class _MalformedPredicateExecutor:
         request: OperationRequest[BaseModel],
         context: OperationExecutorContext,
     ) -> str | None:
-        del request, context
+        del request
         evaluate_advisory_predicate_fires(
             'equals_sum(["01", "02"])',
             {validated_casilla_id("01"): Decimal("1"), validated_casilla_id("02"): Decimal("1")},
+            authority=context.authority_operation,
         )
         return None
 

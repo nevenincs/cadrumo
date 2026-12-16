@@ -374,7 +374,7 @@ def test_a_source_kind_without_a_family_is_named(monkeypatch: pytest.MonkeyPatch
 def test_an_unknown_applicability_filter_is_named(operation: PinnedAuthorityOperation) -> None:
     profile = TaxpayerProfile(tax_id="X0001500M", iva_regime=IVARegime("GENERAL"))
     with pytest.raises(ModeloApplicabilityFilterError) as raised:
-        evaluate_applicability_filter("no-such-filter", profile)
+        evaluate_applicability_filter("no-such-filter", profile, authority=operation)
     _assert_words(raised.value, "application.modelo.errors.applicability_filter_unknown", "no-such-filter")
 
 
