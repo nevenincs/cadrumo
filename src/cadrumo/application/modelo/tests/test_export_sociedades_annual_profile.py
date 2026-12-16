@@ -16,9 +16,10 @@ from ....domain.calculations.registry.tests.authored_editions import open_ended_
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.deadlines.models import IVARegime, TaxpayerProfile
 from ....domain.modelos.work_unit import WorkUnit, WorkUnitState, derive_work_unit_id
-from ...filing.tests.producer_snapshot_support import TAXPAYER_TAX_ID
+from ...filing.producer_snapshot import DeclarationContactFacts
+from ...filing.tests.producer_snapshot_support import TAXPAYER_TAX_ID, taxpayer_identity
 from ..action_errors import ModeloProfileReadinessError
-from ..export_accounts import resolve_export_model_profile
+from ..export_accounts import ExportDeclarante, resolve_export_model_profile
 from ..export_ports import ModeloExportPorts
 from ..m200_page_002_profile import M200Page002Refusal
 from .empty_borrador_revision_support import empty_borrador_revision
@@ -76,6 +77,11 @@ def test_the_annual_sociedades_export_refuses_a_profile_with_no_administrador(
             export_layout=snapshot.revision.export_layouts[0],
             cited_producer_keys=frozenset(),
             periodo=None,
+            declarante=ExportDeclarante(
+                taxpayer_identity=taxpayer_identity(),
+                declaration_contact=DeclarationContactFacts(),
+                amendment_evidence=None,
+            ),
         )
 
     assert raised.value.context is not None

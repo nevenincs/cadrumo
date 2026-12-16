@@ -64,6 +64,10 @@ profile:
       does_intracomunitario: Conducts intra-community operations
       group_dominant_entity_enrolled: Enrolled as the dominant entity of an IVA group
       group_member_enrolled: Enrolled as a member entity of an IVA group
+      group_normativa_foral: IVA group subject to foral rules
+      group_numero_grupo: IVA group number assigned by AEAT
+      group_regimen_especial_avanzado: IVA group applies the advanced level of the
+        special regime (LIVA art. 163 sexies.cinco)
       hydrocarbon_deposit_advance_payment_deduction_entitled: Are you entitled to
         deduct advance payments under the hydrocarbon tax-deposit regime?
       intracommunity_operations_exceed_50000_eur: Intra-community operations exceed
@@ -519,6 +523,12 @@ profile:
           label: IVA group dominant entity (Modelo 353)
         group_member_enrolled:
           label: IVA group member (Modelo 322)
+        group_normativa_foral:
+          label: IVA group under foral rules (Modelo 353)
+        group_numero_grupo:
+          label: IVA group number (Modelo 353)
+        group_regimen_especial_avanzado:
+          label: IVA group advanced level (Modelo 353)
         hydrocarbon_deposit_advance_payment_deduction_entitled:
           label: Hydrocarbon tax-deposit advance-payment deduction entitlement
         intracommunity_operations_exceed_50000_eur:

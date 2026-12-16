@@ -34,6 +34,9 @@
 "profile.keys.iva.does_intracomunitario": "Végez intraközösségi ügyleteket",
 "profile.keys.iva.group_dominant_entity_enrolled": "IVA-csoport domináns szervezeteként bejelentkezett",
 "profile.keys.iva.group_member_enrolled": "IVA-csoport tagjaként bejelentkezett",
+"profile.keys.iva.group_normativa_foral": "Foral (tartományi) szabályok alá tartozó IVA-csoport",
+"profile.keys.iva.group_numero_grupo": "Az AEAT által kiosztott IVA-csoportszám",
+"profile.keys.iva.group_regimen_especial_avanzado": "Az IVA-csoport a különleges szabályozás haladó szintjét alkalmazza (LIVA art. 163 sexies.cinco)",
 "profile.keys.iva.hydrocarbon_deposit_advance_payment_deduction_entitled": "Jogosult a szénhidrogén-adóraktári előlegek levonására?",
 "profile.keys.iva.intracommunity_operations_exceed_50000_eur": "Intraközösségi ügyletek meghaladják az 50 000 EUR-t",
 "profile.keys.iva.m303_regime_composition": "Melyik Modelo 303 rendszerösszetétel alkalmazandó?",
@@ -292,6 +295,9 @@
 "profile.schema.field.iva.does_intracomunitario.label": "Közösségen belüli ügyletek",
 "profile.schema.field.iva.group_dominant_entity_enrolled.label": "IVA-csoport domináns tagja (Modelo 353)",
 "profile.schema.field.iva.group_member_enrolled.label": "IVA-csoporttag (Modelo 322)",
+"profile.schema.field.iva.group_normativa_foral.label": "Foral szabályok alá tartozó IVA-csoport (Modelo 353)",
+"profile.schema.field.iva.group_numero_grupo.label": "IVA-csoportszám (Modelo 353)",
+"profile.schema.field.iva.group_regimen_especial_avanzado.label": "IVA-csoport haladó szintje (Modelo 353)",
 "profile.schema.field.iva.hydrocarbon_deposit_advance_payment_deduction_entitled.label": "Szénhidrogén-adóraktári előleglevonási jogosultság",
 "profile.schema.field.iva.intracommunity_operations_exceed_50000_eur.label": "Közösségen belüli ügyletek 50.000 EUR felett",
 "profile.schema.field.iva.m303_regime_composition.choices.general": "Csak általános rendszer",
@@ -676,5 +682,5 @@
 "profile.validation.unknown_field": "Ismeretlen mező"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "a38dd22dc7253827f6626a5ad4464dcb92609e44b33836d14b61dc4e270696db"
+"source_sha256": "b16d909e7eece3e5c50abd292cd9f5faa5bde59871d732fdfb4ef0be9ebd308b"
 }

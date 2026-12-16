@@ -2694,6 +2694,36 @@ schedule_predicates = ["iva.group_dominant_entity_enrolled"]
 legal_refs = ["orden-eha-3434-2007:art-2", "rd-1624-1992:art-71"]
 
 [[sections.fields]]
+key = "group_numero_grupo"
+type = "string"
+required = false
+sensitivity = "identity"
+effective_dated = true
+description = "Numero de grupo of the IVA group-of-entities regime, as AEAT assigned it, which the Modelo 353 identification block carries (design 2026, position 109, ten positions). Absent means unstated; a Modelo 353 export refuses until it is stated."
+legal_refs = ["ley-37-1992:art-163-sexies", "orden-eha-3434-2007:art-8"]
+source_refs = ["aeat-dr-353-2021-2025", "aeat-dr-353-2026"]
+
+[[sections.fields]]
+key = "group_regimen_especial_avanzado"
+type = "boolean"
+required = false
+sensitivity = "financial"
+effective_dated = true
+description = "Whether the IVA group applies the advanced level of the special regime (LIVA art. 163 sexies.cinco), the obligatorio 1 Si / 2 No mark of the Modelo 353 identification block. true writes 1, false writes 2; unset is unstated and a Modelo 353 export refuses."
+legal_refs = ["ley-37-1992:art-163-sexies", "orden-eha-3434-2007:art-8"]
+source_refs = ["aeat-dr-353-2021-2025", "aeat-dr-353-2026"]
+
+[[sections.fields]]
+key = "group_normativa_foral"
+type = "boolean"
+required = false
+sensitivity = "financial"
+effective_dated = true
+description = "Whether the IVA group is subject to foral normativa, the X o blanco mark of the Modelo 353 identification block. true writes X, false writes the blank; unset is unstated and a Modelo 353 export whose design carries the mark refuses."
+legal_refs = ["ley-37-1992:art-163-sexies", "orden-eha-3434-2007:art-8"]
+source_refs = ["aeat-dr-353-2021-2025", "aeat-dr-353-2026"]
+
+[[sections.fields]]
 key = "sii_enrolled"
 type = "boolean"
 required = false

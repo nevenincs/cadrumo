@@ -34,6 +34,9 @@
 "profile.keys.iva.does_intracomunitario": "Realitza operacions intracomunitàries",
 "profile.keys.iva.group_dominant_entity_enrolled": "Alta com a entitat dominant d'un grup d'IVA",
 "profile.keys.iva.group_member_enrolled": "Alta com a entitat membre d'un grup d'IVA",
+"profile.keys.iva.group_normativa_foral": "Grup d'entitats d'IVA subjecte a normativa foral",
+"profile.keys.iva.group_numero_grupo": "Número de grup d'entitats d'IVA assignat per l'AEAT",
+"profile.keys.iva.group_regimen_especial_avanzado": "El grup d'entitats d'IVA aplica el nivell avançat del règim especial (LIVA art. 163 sexies.cinco)",
 "profile.keys.iva.hydrocarbon_deposit_advance_payment_deduction_entitled": "Té dret a deduir pagaments anticipats del règim de dipòsits fiscals d'hidrocarburs?",
 "profile.keys.iva.intracommunity_operations_exceed_50000_eur": "Operacions intracomunitàries superen 50.000 EUR",
 "profile.keys.iva.m303_regime_composition": "Quina composició de règims s'aplica al Model 303?",
@@ -292,6 +295,9 @@
 "profile.schema.field.iva.does_intracomunitario.label": "Operacions intracomunitàries",
 "profile.schema.field.iva.group_dominant_entity_enrolled.label": "Entitat dominant del grup d'IVA (Model 353)",
 "profile.schema.field.iva.group_member_enrolled.label": "Membre de grup d'IVA (Model 322)",
+"profile.schema.field.iva.group_normativa_foral.label": "Grup d'IVA sota normativa foral (Model 353)",
+"profile.schema.field.iva.group_numero_grupo.label": "Número de grup d'IVA (Model 353)",
+"profile.schema.field.iva.group_regimen_especial_avanzado.label": "Nivell avançat del grup d'IVA (Model 353)",
 "profile.schema.field.iva.hydrocarbon_deposit_advance_payment_deduction_entitled.label": "Dret a deduir bestretes de dipòsits d'hidrocarburs",
 "profile.schema.field.iva.intracommunity_operations_exceed_50000_eur.label": "Operacions intracomunitàries superiors a 50.000 EUR",
 "profile.schema.field.iva.m303_regime_composition.choices.general": "Només règim general",
@@ -676,5 +682,5 @@
 "profile.validation.unknown_field": "Camp desconegut"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "e4544cafec2a52f104c5bbf09d741a04f1733dae426998c2586863e6f14b95f6"
+"source_sha256": "522b6e70326c27ce6a01b525ff720efd6e55a9b7e7ea3e293a2287e3f3de82dd"
 }

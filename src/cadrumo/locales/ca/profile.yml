@@ -63,6 +63,10 @@ profile:
       does_intracomunitario: Realitza operacions intracomunitàries
       group_dominant_entity_enrolled: Alta com a entitat dominant d'un grup d'IVA
       group_member_enrolled: Alta com a entitat membre d'un grup d'IVA
+      group_normativa_foral: Grup d'entitats d'IVA subjecte a normativa foral
+      group_numero_grupo: Número de grup d'entitats d'IVA assignat per l'AEAT
+      group_regimen_especial_avanzado: El grup d'entitats d'IVA aplica el nivell avançat
+        del règim especial (LIVA art. 163 sexies.cinco)
       hydrocarbon_deposit_advance_payment_deduction_entitled: Té dret a deduir pagaments
         anticipats del règim de dipòsits fiscals d'hidrocarburs?
       intracommunity_operations_exceed_50000_eur: Operacions intracomunitàries superen
@@ -518,6 +522,12 @@ profile:
           label: Entitat dominant del grup d'IVA (Model 353)
         group_member_enrolled:
           label: Membre de grup d'IVA (Model 322)
+        group_normativa_foral:
+          label: Grup d'IVA sota normativa foral (Model 353)
+        group_numero_grupo:
+          label: Número de grup d'IVA (Model 353)
+        group_regimen_especial_avanzado:
+          label: Nivell avançat del grup d'IVA (Model 353)
         hydrocarbon_deposit_advance_payment_deduction_entitled:
           label: Dret a deduir bestretes de dipòsits d'hidrocarburs
         intracommunity_operations_exceed_50000_eur:

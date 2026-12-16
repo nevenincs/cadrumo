@@ -95,6 +95,7 @@ from ..calculations.observations_repository import (
 )
 from ..filing.producer_snapshot import (
     AmendmentEvidence,
+    DeclarationContactFacts,
     FilingElectionFacts,
     FilingModelProfileFacts,
     FilingProducerSnapshot,
@@ -136,6 +137,8 @@ from .export_contracts import (
 )
 from .export_field_refusal import export_design_fault_refusal, export_operator_decision_refusal
 from .export_m202_profile import modelo_202_producer_profile
+from .export_m296_profile import modelo_296_producer_profile
+from .export_m353_profile import modelo_353_producer_profile
 from .export_periodo_impositivo import PeriodoImpositivo, resolve_periodo_impositivo_start
 from .export_ports import M303ArrivalPorts, ModeloExportPorts
 from .export_preparation import (
@@ -597,6 +600,13 @@ def build_export_producer_snapshot(
             if cites_period_start or modelo == form_for_role("sociedades.instalment", authority=operation)
             else None
         )
+        # Read separately from the identity pair: AEAT's "persona con quien
+        # relacionarse" is a third party, and under a gestor it is routinely
+        # neither the taxpayer nor the presenter.
+        declaration_contact = resolve_declaration_contact(
+            bucket_id=work_unit.bucket_id,
+            operation=operation,
+        )
         model_profile, m303_filing_facts = resolve_export_model_profile(
             modelo=modelo,
             work_unit=work_unit,
@@ -609,6 +619,11 @@ def build_export_producer_snapshot(
             export_layout=export_layout,
             cited_producer_keys=cited_producer_keys,
             periodo=periodo,
+            declarante=ExportDeclarante(
+                taxpayer_identity=taxpayer_identity,
+                declaration_contact=declaration_contact,
+                amendment_evidence=amendment_evidence,
+            ),
         )
         if m360_solicitud is not None:
             account_page_refund_account = refund_account is not None
@@ -632,13 +647,7 @@ def build_export_producer_snapshot(
             account_page_refund_account=account_page_refund_account,
             m303_filing_facts=m303_filing_facts,
             authority=operation,
-            # Read separately from the identity pair: AEAT's "persona con quien
-            # relacionarse" is a third party, and under a gestor it is routinely
-            # neither the taxpayer nor the presenter.
-            declaration_contact=resolve_declaration_contact(
-                bucket_id=work_unit.bucket_id,
-                operation=operation,
-            ),
+            declaration_contact=declaration_contact,
             periodo_impositivo_start=None if periodo is None else periodo.start,
         )
     except FilingProducerSnapshotError as exc:
@@ -847,6 +856,14 @@ def require_m360_solicitud_for_export(
     )
 
 
+class ExportDeclarante(NamedTuple):
+    """Who files the export and whom AEAT contacts about it, as the export already resolved them."""
+
+    taxpayer_identity: TaxpayerIdentityFacts
+    declaration_contact: DeclarationContactFacts
+    amendment_evidence: AmendmentEvidence | None
+
+
 def resolve_export_model_profile(
     *,
     modelo: Modelo,
@@ -860,6 +877,7 @@ def resolve_export_model_profile(
     export_layout: ExportLayoutDefinition | None,
     cited_producer_keys: frozenset[FilingProducerKey],
     periodo: PeriodoImpositivo | None,
+    declarante: ExportDeclarante,
 ) -> tuple[FilingModelProfileFacts, M303FilingFacts | None]:
     """Return the model profile facts this modelo's export reads, and the Modelo 303 filing facts for a 303.
 
@@ -870,6 +888,8 @@ def resolve_export_model_profile(
     Sociedades reads from it how many page 002 rows of each family fit.
     ``periodo`` is the período impositivo a period without a calendar span is
     filed for, resolved by the caller; a Modelo 202 reads its rates from it.
+    ``declarante`` is who files and whom AEAT contacts, which an informativa's
+    declarante record states.
     """
     if m360_solicitud is not None:
         return m360_solicitud.facts, None
@@ -935,6 +955,26 @@ def resolve_export_model_profile(
                 ),
                 activity_start_date=workflow_profile.activity_start_date,
             ),
+        ), None
+    if modelo == form_for_role("irnr.withholding_annual", authority=operation):
+        return modelo_296_producer_profile(
+            filing_year=work_unit.filing_year,
+            taxpayer_tax_id=str(workflow_profile.tax_id),
+            taxpayer_identity=declarante.taxpayer_identity,
+            declaration_contact=declarante.declaration_contact,
+            amendment_evidence=declarante.amendment_evidence,
+        ), None
+    if modelo == form_for_role("iva.group_periodic", authority=operation):
+        return modelo_353_producer_profile(
+            work_unit=work_unit,
+            revision=revision,
+            profile_values=resolve_profile_path_values(
+                bucket_id=work_unit.bucket_id,
+                operation=operation,
+                as_of=work_unit.period.end_date,
+            ),
+            cited_producer_keys=cited_producer_keys,
+            operation=operation,
         ), None
     return _remaining_model_profile(
         modelo, workflow_profile=workflow_profile, work_unit=work_unit, operation=operation

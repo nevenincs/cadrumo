@@ -64,6 +64,10 @@ profile:
       does_intracomunitario: Végez intraközösségi ügyleteket
       group_dominant_entity_enrolled: IVA-csoport domináns szervezeteként bejelentkezett
       group_member_enrolled: IVA-csoport tagjaként bejelentkezett
+      group_normativa_foral: Foral (tartományi) szabályok alá tartozó IVA-csoport
+      group_numero_grupo: Az AEAT által kiosztott IVA-csoportszám
+      group_regimen_especial_avanzado: Az IVA-csoport a különleges szabályozás haladó
+        szintjét alkalmazza (LIVA art. 163 sexies.cinco)
       hydrocarbon_deposit_advance_payment_deduction_entitled: Jogosult a szénhidrogén-adóraktári
         előlegek levonására?
       intracommunity_operations_exceed_50000_eur: Intraközösségi ügyletek meghaladják
@@ -517,6 +521,12 @@ profile:
           label: IVA-csoport domináns tagja (Modelo 353)
         group_member_enrolled:
           label: IVA-csoporttag (Modelo 322)
+        group_normativa_foral:
+          label: Foral szabályok alá tartozó IVA-csoport (Modelo 353)
+        group_numero_grupo:
+          label: IVA-csoportszám (Modelo 353)
+        group_regimen_especial_avanzado:
+          label: IVA-csoport haladó szintje (Modelo 353)
         hydrocarbon_deposit_advance_payment_deduction_entitled:
           label: Szénhidrogén-adóraktári előleglevonási jogosultság
         intracommunity_operations_exceed_50000_eur:

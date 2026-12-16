@@ -34,6 +34,9 @@
 "profile.keys.iva.does_intracomunitario": "Realiza operaciones intracomunitarias",
 "profile.keys.iva.group_dominant_entity_enrolled": "Alta como entidad dominante de un grupo de IVA",
 "profile.keys.iva.group_member_enrolled": "Alta como entidad miembro de un grupo de IVA",
+"profile.keys.iva.group_normativa_foral": "Grupo de entidades de IVA sujeto a normativa foral",
+"profile.keys.iva.group_numero_grupo": "Número de grupo de entidades de IVA asignado por la AEAT",
+"profile.keys.iva.group_regimen_especial_avanzado": "El grupo de entidades de IVA aplica el nivel avanzado del régimen especial (LIVA art. 163 sexies.cinco)",
 "profile.keys.iva.hydrocarbon_deposit_advance_payment_deduction_entitled": "¿Tienes derecho a deducir pagos anticipados del régimen de depósitos fiscales de hidrocarburos?",
 "profile.keys.iva.intracommunity_operations_exceed_50000_eur": "Operaciones intracomunitarias superan 50.000 EUR",
 "profile.keys.iva.m303_regime_composition": "¿Qué composición de regímenes se aplica al Modelo 303?",
@@ -292,6 +295,9 @@
 "profile.schema.field.iva.does_intracomunitario.label": "Operaciones intracomunitarias",
 "profile.schema.field.iva.group_dominant_entity_enrolled.label": "Entidad dominante del grupo de IVA (Modelo 353)",
 "profile.schema.field.iva.group_member_enrolled.label": "Miembro de grupo de IVA (Modelo 322)",
+"profile.schema.field.iva.group_normativa_foral.label": "Grupo de IVA bajo normativa foral (Modelo 353)",
+"profile.schema.field.iva.group_numero_grupo.label": "Número de grupo de IVA (Modelo 353)",
+"profile.schema.field.iva.group_regimen_especial_avanzado.label": "Nivel avanzado del grupo de IVA (Modelo 353)",
 "profile.schema.field.iva.hydrocarbon_deposit_advance_payment_deduction_entitled.label": "Derecho a deducir anticipos de depósitos de hidrocarburos",
 "profile.schema.field.iva.intracommunity_operations_exceed_50000_eur.label": "Operaciones intracomunitarias superiores a 50.000 EUR",
 "profile.schema.field.iva.m303_regime_composition.choices.general": "Solo régimen general",
@@ -676,5 +682,5 @@
 "profile.validation.unknown_field": "Campo desconocido"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "3f617941c3ad8df1f90b6d0b560a33622a0a92506aaa897e76d88afa12eec23c"
+"source_sha256": "6822e1db28eb4edb71969bd832aaacb5bf7d48a1134fabb2a4a968df7691285a"
 }

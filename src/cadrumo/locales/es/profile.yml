@@ -63,6 +63,10 @@ profile:
       does_intracomunitario: Realiza operaciones intracomunitarias
       group_dominant_entity_enrolled: Alta como entidad dominante de un grupo de IVA
       group_member_enrolled: Alta como entidad miembro de un grupo de IVA
+      group_normativa_foral: Grupo de entidades de IVA sujeto a normativa foral
+      group_numero_grupo: Número de grupo de entidades de IVA asignado por la AEAT
+      group_regimen_especial_avanzado: El grupo de entidades de IVA aplica el nivel
+        avanzado del régimen especial (LIVA art. 163 sexies.cinco)
       hydrocarbon_deposit_advance_payment_deduction_entitled: ¿Tienes derecho a deducir
         pagos anticipados del régimen de depósitos fiscales de hidrocarburos?
       intracommunity_operations_exceed_50000_eur: Operaciones intracomunitarias superan
@@ -519,6 +523,12 @@ profile:
           label: Entidad dominante del grupo de IVA (Modelo 353)
         group_member_enrolled:
           label: Miembro de grupo de IVA (Modelo 322)
+        group_normativa_foral:
+          label: Grupo de IVA bajo normativa foral (Modelo 353)
+        group_numero_grupo:
+          label: Número de grupo de IVA (Modelo 353)
+        group_regimen_especial_avanzado:
+          label: Nivel avanzado del grupo de IVA (Modelo 353)
         hydrocarbon_deposit_advance_payment_deduction_entitled:
           label: Derecho a deducir anticipos de depósitos de hidrocarburos
         intracommunity_operations_exceed_50000_eur:
