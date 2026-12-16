@@ -67,8 +67,8 @@ from cadrumo.application.aggregation.tests.renta_income_aggregation_support impo
 from cadrumo.core.aggregation import LedgerIncomeGrounding, LedgerWithholdingDerivation
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.period import Period
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, ValidatedRegistryAuthority
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.ledger_renta_income_bindings import (
     ledger_renta_withholding_derivation_partition,
     resolve_ledger_renta_income_aggregation_binding_values,
@@ -82,14 +82,6 @@ from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransa
 from cadrumo.domain.transactions.retencion_facts import load_retencion_actividades_rates
 
 from .ledger_income_chain_oracle_support import modelo_130_revision
-
-
-def _pinned_operation() -> PinnedAuthorityOperation:
-    """The leased authority operation this test runs under."""
-    scoped = governed_facts_in_scope()
-    assert isinstance(scoped, PinnedAuthorityOperation)
-    return scoped
-
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
@@ -164,18 +156,19 @@ def _aggregated(*, declares_substrate: bool, cash: Decimal | None = None, author
     there, so constructing the observation here would skip exactly the link
     this module exists to cover.
     """
-    return aggregate_renta_income_ledger(
-        TransactionCatalogue.from_transactions(
-            (_invoice_row(declares_substrate=declares_substrate, cash=cash),), authority=authority
-        ),
-        bucket_id=_BUCKET,
-        period=_PERIOD,
-        modelo=M130_MODELO,
-        target_casilla_id=M130_INGRESOS_CASILLA,
-        activity_category_matcher=m130_activity_category_matcher,
-        employment_category_matcher=m130_employment_category_matcher,
-        authority=_pinned_operation(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return aggregate_renta_income_ledger(
+            TransactionCatalogue.from_transactions(
+                (_invoice_row(declares_substrate=declares_substrate, cash=cash),), authority=authority
+            ),
+            bucket_id=_BUCKET,
+            period=_PERIOD,
+            modelo=M130_MODELO,
+            target_casilla_id=M130_INGRESOS_CASILLA,
+            activity_category_matcher=m130_activity_category_matcher,
+            employment_category_matcher=m130_employment_category_matcher,
+            authority=operation,
+        )
 
 
 def test_the_worked_example_figures_satisfy_the_invoice_identity() -> None:
