@@ -686,11 +686,8 @@ def normalize_spending_category(
         The :class:`SpendingCategory` member for the given value.
     """
     if isinstance(value, SpendingCategory):
-        if authority is not None:
-            return require_spending_category(str(value), authority=authority)
-        return value
-    selected = require_governed_fact_authority(authority, subject="spending category catalogue")
-    return require_spending_category(value, authority=selected)
+        return require_spending_category(str(value), authority=authority)
+    return require_spending_category(value, authority=authority)
 
 
 def resolve_region_category_profiles(

@@ -267,15 +267,17 @@ class Modelo210AgrupacionRentaRowWireV1(_WireDetailRowMirror):
 
     def to_row(self) -> Modelo210AgrupacionRentaRow:
         """Translate back to the real, fully re-validated domain row."""
-        return Modelo210AgrupacionRentaRow(
-            source_id=self.source_id,
-            tipo_renta_code=self.tipo_renta_code,
-            importe=Decimal(self.importe),
-            tipo_gravamen=Decimal(self.tipo_gravamen),
-            pagador_mode=self.pagador_mode,
-            pagador_id=self.pagador_id,
-            deriva_de_bien_derecho=self.deriva_de_bien_derecho,
-            bien_derecho_id=self.bien_derecho_id,
+        return Modelo210AgrupacionRentaRow.model_validate(
+            {
+                "source_id": self.source_id,
+                "tipo_renta_code": self.tipo_renta_code,
+                "importe": Decimal(self.importe),
+                "tipo_gravamen": Decimal(self.tipo_gravamen),
+                "pagador_mode": self.pagador_mode,
+                "pagador_id": self.pagador_id,
+                "deriva_de_bien_derecho": self.deriva_de_bien_derecho,
+                "bien_derecho_id": self.bien_derecho_id,
+            },
         )
 
     def validate_governed_facts(self, authority: GovernedFactSource) -> Self:

@@ -730,6 +730,7 @@ def _persona_profile(
                 door=ProfileFactWriteDoor.MANAGER_FIELD,
                 expected_record=load_profile_record(world),
                 profile_decode_context=world.operation.profile_decode_context(),
+                authority=world.operation,
             )
         yield persona
 
@@ -1728,10 +1729,10 @@ def _household(name: str) -> tuple[tuple[str, object], ...]:
     from cadrumo.domain.contribuyente.renta_codes import RentaDeclaracionType, RentaMaritalStatus
 
     # The form codes the profile stores are the registry's own, read under a pinned authority.
-    with bundled_indexed_authority().operation():
-        married_code = RentaMaritalStatus.CASADO.code
-        single_code = RentaMaritalStatus.SOLTERO.code
-        individual_code = RentaDeclaracionType.INDIVIDUAL.code
+    with bundled_indexed_authority().operation() as operation:
+        married_code = RentaMaritalStatus.CASADO.code_for(operation)
+        single_code = RentaMaritalStatus.SOLTERO.code_for(operation)
+        individual_code = RentaDeclaracionType.INDIVIDUAL.code_for(operation)
     situation, children, apart = (
         "renta_family.situacion_familiar",
         "renta_family.minor_children_in_unit",

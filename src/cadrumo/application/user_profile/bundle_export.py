@@ -717,11 +717,9 @@ def _render_export_payload(
                 translated_message="errors.fail.profile_export",
                 context={"export_mode": "cleartext", "passphrase_supplied": True},
             )
-        if authority is not None:
-            from ...domain.calculations.registry.governed_fact_boundary import dump_governed_model_json
+        from ...domain.calculations.registry.governed_fact_boundary import dump_governed_model_json
 
-            return dump_governed_model_json(bundle, authority=authority, indent=2)
-        return bundle.model_dump_json(indent=2)
+        return dump_governed_model_json(bundle, authority=authority, indent=2)
     if request.passphrase is None:
         raise ProfileExportError(
             translated_message="errors.fail.profile_export",
