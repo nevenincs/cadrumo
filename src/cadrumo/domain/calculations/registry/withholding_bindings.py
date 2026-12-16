@@ -437,7 +437,11 @@ class WithholdingObservation(BaseModel):
             effective_date = info.data.get("transaction_date")
             if not isinstance(effective_date, date):
                 raise RegistryValidationError("retencion clave requires a validated transaction date")
-            return resolve_retencion_clave(value, effective_date)
+            return resolve_retencion_clave(
+                value,
+                effective_date,
+                authority=require_governed_fact_authority(None, subject="withholding observation clave"),
+            )
         return value
 
     @field_validator(

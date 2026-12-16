@@ -283,7 +283,9 @@ class IvaLedgerObservation(BaseModel):
         """Project raw input-use tokens through the dated prorrata catalogue."""
         if value is None or isinstance(value, InputClassification):
             return value
-        return require_input_classification(value)
+        return require_input_classification(
+            value, authority=require_governed_fact_authority(None, subject="require input classification")
+        )
 
     @field_validator("flow_direction", mode="before")
     @classmethod

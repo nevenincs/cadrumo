@@ -215,7 +215,7 @@ def resolve_prorrata_kind_definition(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataKindDefinition:
     """Return one prorrata lifecycle token's period policy."""
     return resolve_prorrata_kind_catalogue(
@@ -316,7 +316,7 @@ def require_input_classification(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> InputClassification:
     """Project one art. 106 input token through fact 0116."""
     return resolve_input_classification_catalogue(

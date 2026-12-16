@@ -237,7 +237,10 @@ class ReduccionLorcaOrdenAnual(BaseModel):
     def _matches_registry_reduction(self) -> Self:
         from ..calculations.registry.lorca_reduction import resolve_lorca_reduction
 
-        declared = resolve_lorca_reduction(effective_date=date(self.ejercicio, 12, 31))
+        declared = resolve_lorca_reduction(
+            effective_date=date(self.ejercicio, 12, 31),
+            authority=require_governed_fact_authority(None, subject="Lorca annual Orden reduction"),
+        )
         if (
             self.ejercicio != declared.ejercicio
             or self.municipality != declared.municipality
@@ -296,7 +299,9 @@ class M303RegimenSimplificadoScopeDecision(BaseModel):
             require_m303_regimen_simplificado_scope,
         )
 
-        return require_m303_regimen_simplificado_scope(value)
+        return require_m303_regimen_simplificado_scope(
+            value, authority=require_governed_fact_authority(None, subject="regimen simplificado scope")
+        )
 
     @property
     def is_not_claimed(self) -> bool:

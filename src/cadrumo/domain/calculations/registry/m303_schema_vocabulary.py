@@ -440,7 +440,7 @@ def require_m303_regimen_simplificado_scope(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> M303RegimenSimplificadoScope:
     """Validate one persisted simplified-regime scope against the dated composition fact."""
     return resolve_m303_regime_composition_catalogue(

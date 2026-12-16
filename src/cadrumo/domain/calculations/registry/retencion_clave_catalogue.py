@@ -49,7 +49,7 @@ def resolve_retencion_clave(
     effective_date: date,
     *,
     modelo: str | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> RetencionClave:
     """Project one raw clave through the selected registry vocabulary.
 

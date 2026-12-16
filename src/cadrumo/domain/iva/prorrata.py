@@ -247,10 +247,15 @@ class ProrrataResult(_ProrrataStrictFrozen):
         # sub-period or is annual-only.  The period grammar itself remains a
         # structural contract of this result model.
         from ..calculations.registry.errors import RegistryValidationError
+        from ..calculations.registry.governed_fact_scope import require_governed_fact_authority
         from ..calculations.registry.prorrata_vocabulary import resolve_prorrata_kind_definition
 
         try:
-            definition = resolve_prorrata_kind_definition(self.kind, effective_date=date(self.year, 1, 1))
+            definition = resolve_prorrata_kind_definition(
+                self.kind,
+                effective_date=date(self.year, 1, 1),
+                authority=require_governed_fact_authority(None, subject="prorrata result kind"),
+            )
         except RegistryValidationError as exc:
             raise ProrrataInputError(str(exc)) from exc
         if definition.period_required and self.period is None:

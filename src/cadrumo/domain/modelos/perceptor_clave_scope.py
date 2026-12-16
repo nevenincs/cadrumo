@@ -245,7 +245,7 @@ def perceptor_clave_scope_failures(
     scope: PerceptorClaveScope,
     *,
     casilla_ids: frozenset[CasillaId],
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> list[str]:
     """Return every scope declaration the given revision surface cannot honour."""
     failures = [
@@ -301,7 +301,7 @@ def check_perceptor_clave_scope(
         ]
     if scope.row_clave_binding not in revision_binding_ids:
         return []
-    failures = perceptor_clave_scope_failures(scope, casilla_ids=casilla_ids)
+    failures = perceptor_clave_scope_failures(scope, casilla_ids=casilla_ids, authority=authority)
     if scope.row_subclave_binding not in revision_binding_ids:
         failures.append(f"perceptor clave scope names absent subclave binding {scope.row_subclave_binding!r}")
     return failures
