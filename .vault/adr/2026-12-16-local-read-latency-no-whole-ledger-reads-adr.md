@@ -5,7 +5,7 @@ tags:
 date: '2026-12-16'
 modified: '2026-12-16'
 body_schema: 'body-v2'
-body_hash: 'sha256:963154d8e5265613ae3fbc1d5bc3ae8a522be83ab47b9d45ea9b813432b1b383'
+body_hash: 'sha256:75c519b79ef1b2c64c627eb8dc32533ed5fa50d2f4c8e9d7c576c6aa3e579b27'
 related:
   - "[[2026-12-12-local-read-latency-plain-index-columns-adr]]"
   - "[[2026-12-12-local-read-latency-adr]]"
@@ -13,7 +13,6 @@ related:
   - '[[2026-10-22-ledger-tui-doors-ledger-read-cost-audit]]'
   - '[[2026-07-06-ledger-perf-optimization-research]]'
 ---
-
 # `local-read-latency` adr: `No operation reads the whole transaction ledger` | (**status:** `accepted`)
 
 Accepted 2026-12-16 on the operator's ruling of that date: reading one element must not cost seconds, and no operation may need the whole ledger.
@@ -73,3 +72,18 @@ The cost was in decoding rows the operation never used, so the remedy removes th
 - A keyed digest of a low-entropy value is only as private as the profile key. This is the same exposure as the existing day-and-amount lookup and is accepted on that basis. A reader of the profile's files without the key additionally learns each row's booked and stated accrual dates.
 - Text search and sorting by a private value over the whole ledger have no index and are served by the paged walk.
 - Reconsider if a bounded read cannot be expressed through the dated-fact table or the keyed amount lookup without a further plaintext column, or if the operator revisits the exposure of keyed digests.
+
+## Amendment 2026-12-16: every operation is bound to a period, ids or an index
+
+- Authorisation: operator ruling of 2026-12-16. No operation reads the complete ledger, ever; everything is bound to a period, ids or an index; exports default to a period selector, a complete export stays possible but explicit; the enums-dates-ids index rule may yield where it hurts performance or design.
+- Rule: no production operation reads the whole transaction ledger. The whole-ledger walk in `src/cadrumo/domain/transactions/ledger_walk.py` has exactly two production callers, the ledger reset (`src/cadrumo/application/ledger/actions_lifecycle.py`) and the portable profile bundle (`src/cadrumo/application/user_profile/bundle.py`). `src/cadrumo/domain/transactions/tests/test_ledger_walk_callers.py` fails when another production module calls it.
+- The whole-catalogue transaction read-and-swap is removed from the repository protocol: `load_revisioned`, the paired save and `upsert_transaction` are gone for transactions. Every writer guards its own rows through the row-level guarded writes (`replace_rows_if_current_with_secure_object_writes`, `remove_if_current_with_secure_object_writes`, `replace_transactions_and_events`). `save` remains only for the reset.
+- Period rule: list and review selections that no index can answer need a dated period and are otherwise refused with `REFUSED_LEDGER_SELECTION_NEEDS_PERIOD`. `ledger.check` and the ledger export need a `period` or an explicit `every_period` flag; `every_period` sweeps year by year over the years the tally names, never one whole read. Rule apply takes an optional period and rule reaffirm requires one. A period with no date span reads nothing.
+- Recent window: a question with no period (search, known values, the review queue, diagnostics) reads the newest 2,000 dated rows (`RECENT_MOVEMENT_WINDOW` in `src/cadrumo/application/ledger/recent_movements.py`); the review queue is capped at 4,096 rows. Consequence: such answers ignore older rows unless a period is given.
+- Landing contract: the ledger workspace contract is version 2; it carries at most 200 entries plus `entry_total` and no longer lists review transaction ids. Home, the workbench and Modelo 202 instalment evidence read the plaintext state tally and month totals.
+- Stores without the plaintext indexes are refused with the store-needs-upgrade error (`store="ledger"`) instead of falling back to an encrypted scan; `adopt_stored_layout` builds the indexes.
+- New keyed route (schema decision): rental references are routed in `secure_object_route` under HMAC keys of the form `ledger-link:{bucket}:{arrendamiento|inmueble|posicion}:{ref}`, with a built marker `movement-ledger-links-built:{bucket}`, written in the same SQL transaction as the row; `transaction_ids_linked_to` reads it.
+- New bounded reads: `load_fully_validated_by_ids` (ids, with full dated-rule re-validation) and `transaction_ids_in_window` (ids only for a date window).
+- Approval digest: a draft approval hashes the ledger rows of the draft's filing year only. Consequence: approvals recorded before this change show stale once.
+- Inventory purchase claims read the book's own exercise plus the rows already claimed, by id.
+- Known gaps: `month_totals` still returns per-row fingerprints, so its cost grows with the rows asked for. The inventory write check still accepts a new claim on another year's row. The export's revision guard compares the ledger revision before and after its read and at commit, which leaves a small window. Timings at 12,000 rows for these steps were not yet measured when this amendment was written.
