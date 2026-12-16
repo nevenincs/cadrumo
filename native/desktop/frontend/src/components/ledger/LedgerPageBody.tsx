@@ -6,6 +6,7 @@ import { formatDay } from "../../shared/dateFormats";
 import { formatCount } from "../../shared/numbers";
 import { shownRows, windowProgress } from "../../shell/ledgerWindow";
 import { useStrings } from "../../shell/strings";
+import { SidePaneNotices } from "../panes/SidePaneNotices";
 import { HeldButton } from "./LedgerHeader";
 import type { LedgerPageProps } from "./LedgerPage";
 import { AssetsSection } from "./assets/AssetsSection";
@@ -247,19 +248,21 @@ export function LedgerPageBody({
       body = (
         <>
           {shownImport && (
-            <p className="ledger-shown-import flex flex-wrap items-center gap-2 px-3 pt-3 text-sm">
-              {t("desktop.ledger.import.shown", {
-                from: formatDay(locale, shownImport.span.from),
-                to: formatDay(locale, shownImport.span.to),
-              })}
-              <Button
-                variant="link"
-                size="xs"
-                onClick={() => setShownImport(null)}
-              >
-                {t("desktop.ledger.import.shown_clear")}
-              </Button>
-            </p>
+            <SidePaneNotices>
+              <p className="ledger-shown-import flex flex-wrap items-center gap-2 text-sm">
+                {t("desktop.ledger.import.shown", {
+                  from: formatDay(locale, shownImport.span.from),
+                  to: formatDay(locale, shownImport.span.to),
+                })}
+                <Button
+                  variant="link"
+                  size="xs"
+                  onClick={() => setShownImport(null)}
+                >
+                  {t("desktop.ledger.import.shown_clear")}
+                </Button>
+              </p>
+            </SidePaneNotices>
           )}
           <MovementsSection
             port={port}

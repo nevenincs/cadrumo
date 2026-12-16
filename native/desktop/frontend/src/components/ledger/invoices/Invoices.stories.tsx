@@ -8,6 +8,7 @@ import type { LedgerShape } from "@/dev/ledgerFixture";
 import type { LedgerPeriod } from "../../../shell/ledgerGrammar";
 import { translator } from "../../../shell/strings";
 import { usePagePause, WritePauseContext } from "../WritePause";
+import { InlineNotices } from "../../panes/SidePaneNotices";
 import { type EditorTarget } from "./InvoiceEditor";
 import { InvoicesSection } from "./InvoicesSection";
 import { fixtureDay } from "@/dev/fixtureDates";
@@ -58,6 +59,13 @@ const meta: Meta<Args> = {
   ),
   args: { locale: "en" },
   argTypes: { locale: { table: { disable: true } } },
+  decorators: [
+    (Story) => (
+      <InlineNotices>
+        <Story />
+      </InlineNotices>
+    ),
+  ],
   parameters: { fill: true, layout: "fullscreen" },
 };
 export default meta;

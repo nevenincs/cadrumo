@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { counted } from "../../../shell/compose";
 import { useStrings } from "../../../shell/strings";
+import { SidePaneNotices } from "../../panes/SidePaneNotices";
 
 /**
  * What the Movements section says above its grid about the selection and
@@ -63,89 +64,99 @@ export function MovementWindowNotices({
   return (
     <>
       {hiddenSelected > 0 && (
-        <div
-          role="alert"
-          className="ledger-hidden-selection flex flex-wrap items-center gap-2"
-        >
-          <Alert
-            tone="warning"
-            role="none"
-            icon={<Icon name="alert" />}
-            className="flex-1"
+        <SidePaneNotices>
+          <div
+            role="alert"
+            className="ledger-hidden-selection flex flex-wrap items-center gap-2"
           >
-            {counted(
-              t,
-              selected,
-              {
-                one: "desktop.ledger.selection.hidden_one",
-                many: "desktop.ledger.selection.hidden",
-              },
-              { hidden: hiddenSelected, selected },
-            )}
-          </Alert>
-          <Button variant="outline" size="sm" onClick={onShowHidden}>
-            {t("desktop.ledger.selection.show")}
-          </Button>
-          <Button variant="ghost" size="sm" onClick={onKeepVisible}>
-            {t("desktop.ledger.selection.keep_visible")}
-          </Button>
-        </div>
+            <Alert
+              tone="warning"
+              role="none"
+              icon={<Icon name="alert" />}
+              className="flex-1"
+            >
+              {counted(
+                t,
+                selected,
+                {
+                  one: "desktop.ledger.selection.hidden_one",
+                  many: "desktop.ledger.selection.hidden",
+                },
+                { hidden: hiddenSelected, selected },
+              )}
+            </Alert>
+            <Button variant="outline" size="sm" onClick={onShowHidden}>
+              {t("desktop.ledger.selection.show")}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={onKeepVisible}>
+              {t("desktop.ledger.selection.keep_visible")}
+            </Button>
+          </div>
+        </SidePaneNotices>
       )}
       {hiddenSelected === 0 &&
         selected > 1 &&
         allShownSelected &&
         hiddenByFilters > 0 && (
-          <p
-            role="status"
-            className="flex flex-wrap items-center gap-2 text-sm"
-          >
-            {t("desktop.ledger.selection.all_shown", { count: shown })}
-            <Button variant="link" size="xs" onClick={onSelectAll}>
-              {t("desktop.ledger.selection.select_all", {
-                count: loaded,
-                period,
-              })}
-            </Button>
-          </p>
+          <SidePaneNotices>
+            <p
+              role="status"
+              className="flex flex-wrap items-center gap-2 text-sm"
+            >
+              {t("desktop.ledger.selection.all_shown", { count: shown })}
+              <Button variant="link" size="xs" onClick={onSelectAll}>
+                {t("desktop.ledger.selection.select_all", {
+                  count: loaded,
+                  period,
+                })}
+              </Button>
+            </p>
+          </SidePaneNotices>
         )}
       {searching && partial && (
-        <p
-          role="status"
-          className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
-        >
-          {t("desktop.ledger.search.loaded", { found, loaded })}
-          <Button variant="link" size="xs" onClick={readMore}>
-            {t("desktop.operations.show_more")}
-          </Button>
-          <Button variant="link" size="xs" onClick={readAll}>
-            {t("desktop.ledger.search.load_all", { total })}
-          </Button>
-        </p>
+        <SidePaneNotices>
+          <p
+            role="status"
+            className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
+          >
+            {t("desktop.ledger.search.loaded", { found, loaded })}
+            <Button variant="link" size="xs" onClick={readMore}>
+              {t("desktop.operations.show_more")}
+            </Button>
+            <Button variant="link" size="xs" onClick={readAll}>
+              {t("desktop.ledger.search.load_all", { total })}
+            </Button>
+          </p>
+        </SidePaneNotices>
       )}
       {elsewhere !== null && elsewhere > 0 && (
-        <p
-          role="status"
-          className="ledger-elsewhere flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
-        >
-          {t("desktop.ledger.search.elsewhere", { count: elsewhere })}
-          <Button variant="link" size="xs" onClick={onElsewhere}>
-            {t("desktop.ledger.search.show")}
-          </Button>
-        </p>
+        <SidePaneNotices>
+          <p
+            role="status"
+            className="ledger-elsewhere flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
+          >
+            {t("desktop.ledger.search.elsewhere", { count: elsewhere })}
+            <Button variant="link" size="xs" onClick={onElsewhere}>
+              {t("desktop.ledger.search.show")}
+            </Button>
+          </p>
+        </SidePaneNotices>
       )}
       {partial && !searching && (
-        <p
-          role="status"
-          className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
-        >
-          {t("desktop.ledger.window.partial")}
-          <Button variant="link" size="xs" onClick={readMore}>
-            {t("desktop.operations.show_more")}
-          </Button>
-          <Button variant="link" size="xs" onClick={readAll}>
-            {t("desktop.ledger.search.load_all", { total })}
-          </Button>
-        </p>
+        <SidePaneNotices>
+          <p
+            role="status"
+            className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
+          >
+            {t("desktop.ledger.window.partial")}
+            <Button variant="link" size="xs" onClick={readMore}>
+              {t("desktop.operations.show_more")}
+            </Button>
+            <Button variant="link" size="xs" onClick={readAll}>
+              {t("desktop.ledger.search.load_all", { total })}
+            </Button>
+          </p>
+        </SidePaneNotices>
       )}
     </>
   );

@@ -63,6 +63,7 @@ import {
   type Readiness,
 } from "../../../shell/ledgerWindow";
 import { useStrings } from "../../../shell/strings";
+import { SidePaneNotices } from "../../panes/SidePaneNotices";
 import { useVocabulary } from "../suggestions/SuggestionsProvider";
 import { monthNames } from "../../../shared/dateFormats";
 import { formatCount } from "../../../shared/numbers";
@@ -1144,25 +1145,31 @@ export function MovementsSection({
         />
       </div>
       {filtering && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t("desktop.ledger.filters.reading")}
-        </p>
+        <SidePaneNotices>
+          <p role="status" className="text-sm text-muted-foreground">
+            {t("desktop.ledger.filters.reading")}
+          </p>
+        </SidePaneNotices>
       )}
       {membership.kind === "failed" && (
-        <Alert tone="warning" role="alert" icon={<Icon name="alert" />}>
-          {t("desktop.ledger.filters.failed")}
-        </Alert>
+        <SidePaneNotices>
+          <Alert tone="warning" role="alert" icon={<Icon name="alert" />}>
+            {t("desktop.ledger.filters.failed")}
+          </Alert>
+        </SidePaneNotices>
       )}
       {flagged.kind === "failed" && (
         // Unread is not "none": without this the marks would just vanish.
-        <Alert
-          tone="warning"
-          role="alert"
-          icon={<Icon name="alert" />}
-          className="ledger-duplicates-failed"
-        >
-          {t("desktop.ledger.duplicate.failed")}
-        </Alert>
+        <SidePaneNotices>
+          <Alert
+            tone="warning"
+            role="alert"
+            icon={<Icon name="alert" />}
+            className="ledger-duplicates-failed"
+          >
+            {t("desktop.ledger.duplicate.failed")}
+          </Alert>
+        </SidePaneNotices>
       )}
       <RowRevealNotice
         {...reveal}
@@ -1304,9 +1311,11 @@ export function MovementsSection({
         }
       />
       {!filtering && periodWindow.phase === "reading" && (
-        <p role="status" className="text-xs text-muted-foreground">
-          {t("desktop.ledger.loading")}
-        </p>
+        <SidePaneNotices>
+          <p role="status" className="text-xs text-muted-foreground">
+            {t("desktop.ledger.loading")}
+          </p>
+        </SidePaneNotices>
       )}
       <div aria-live="polite" className="sr-only">
         {spoken}

@@ -18,6 +18,7 @@ import type { LedgerPort } from "../../../shell/ledger";
 import type { StageEvent, StageState } from "../../../shell/ledgerStage";
 import { useNavigationGuard } from "../../../shell/navigation/hooks";
 import { useStrings } from "../../../shell/strings";
+import { SidePaneNotices } from "../../panes/SidePaneNotices";
 import { formatInstantDay } from "../../../shared/dateFormats";
 import {
   AttachmentQueue,
@@ -361,17 +362,19 @@ export function DocumentsSection({
     review = (
       <div className="flex min-h-0 flex-1 flex-col">
         {precondition !== null && (
-          <Alert
-            tone="warning"
-            icon={<Icon name="alert" />}
-            className="ledger-review-precondition rounded-none"
-          >
-            <span>{precondition.words}</span>
-            <ServedStep
-              step={precondition.next_step}
-              className="justify-self-start"
-            />
-          </Alert>
+          <SidePaneNotices>
+            <Alert
+              tone="warning"
+              icon={<Icon name="alert" />}
+              className="ledger-review-precondition"
+            >
+              <span>{precondition.words}</span>
+              <ServedStep
+                step={precondition.next_step}
+                className="justify-self-start"
+              />
+            </Alert>
+          </SidePaneNotices>
         )}
         <div className="flex min-h-0 flex-1">
           <div

@@ -9,6 +9,7 @@ import {
 import type { LedgerShape } from "@/dev/ledgerFixture";
 import { LedgerSuggestions } from "../suggestions/SuggestionsProvider";
 import { usePagePause, WritePauseContext } from "../WritePause";
+import { InlineNotices } from "../../panes/SidePaneNotices";
 import {
   DOCUMENT_TABS,
   DocumentsSection,
@@ -69,6 +70,13 @@ const meta: Meta<Args> = {
   ),
   args: { locale: "en", shape: "documents" },
   argTypes: { locale: { table: { disable: true } } },
+  decorators: [
+    (Story) => (
+      <InlineNotices>
+        <Story />
+      </InlineNotices>
+    ),
+  ],
   parameters: { fill: true, layout: "fullscreen" },
 };
 export default meta;
