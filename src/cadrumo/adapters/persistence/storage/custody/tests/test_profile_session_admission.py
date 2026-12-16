@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import profile_authority_contexts
 from cadrumo.adapters.persistence.storage.tests.profile_session_setup import reset_test_profile_session
@@ -40,6 +41,7 @@ def profiles(tmp_path: Path) -> Iterator[tuple[str, str]]:
                 passphrase=PROFILE_INPUT,
                 profile_create_context=create,
                 profile_decode_context=decode,
+                authority=pinned_operation_for_tests(),
             )
             identifiers.append(result.profile_id)
             reset_test_profile_session()

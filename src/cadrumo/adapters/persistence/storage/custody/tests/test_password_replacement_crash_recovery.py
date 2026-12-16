@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.custody.capsule import load_committed_profile_password_material
 from cadrumo.adapters.persistence.storage.custody.errors import ProfileCustodyRecordError
@@ -71,6 +72,7 @@ def _register() -> UUID:
         passphrase=_CURRENT,
         profile_create_context=create_context,
         profile_decode_context=decode_context,
+        authority=pinned_operation_for_tests(),
     )
     return UUID(outcome.profile_id)
 

@@ -12,6 +12,8 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from ....adapters.persistence.profile.tests.sealed_profile_world import (
     SealedProfileWorld,
     copied_profile_world,
@@ -54,6 +56,7 @@ def manager_subject_world(*, label: str, passphrase: str) -> SealedProfileWorld:
                 passphrase=passphrase,
                 profile_create_context=create_context,
                 profile_decode_context=decode_context,
+                authority=pinned_operation_for_tests(),
             ).profile_id
 
     return sealed_profile_world(("tui manager subject", label, passphrase), register)

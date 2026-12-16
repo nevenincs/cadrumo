@@ -101,6 +101,7 @@ def _registered_profile(tmp_path: Path) -> Generator[tuple[Path, PinnedAuthority
             passphrase=_CREDENTIAL_INPUT,
             profile_create_context=authority_operation.profile_create_context(),
             profile_decode_context=authority_operation.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
         authenticate_profile_for_invocation(
             name=_LABEL,

@@ -28,6 +28,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import SecretStr
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
@@ -192,6 +193,7 @@ def _register_active_profile(*, overrides: Mapping[str, str] | None = None) -> s
         passphrase=_OPERATOR_CREDENTIAL_INPUT,
         profile_create_context=_profile_create_context_for_test,
         profile_decode_context=_profile_decode_context_for_test,
+        authority=pinned_operation_for_tests(),
     )
     storage_root = load_settings().cadrumo_storage_root
     material = load_committed_profile_password_material(UUID(outcome.profile_id), root=storage_root)

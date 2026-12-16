@@ -13,6 +13,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.user_profile.authentication import ProfileAuthenticationRefusedError
 from .....application.user_profile.login_session import authenticate_profile_for_invocation
@@ -62,6 +63,7 @@ def _registered_world(label: str) -> SealedProfileWorld:
                 passphrase=_password(),
                 profile_create_context=create,
                 profile_decode_context=decode,
+                authority=pinned_operation_for_tests(),
             ).profile_id
         ),
     )
@@ -110,6 +112,7 @@ def test_a_world_sealed_by_other_producing_code_is_not_served_and_the_same_code_
             passphrase=_password(),
             profile_create_context=create,
             profile_decode_context=decode,
+            authority=pinned_operation_for_tests(),
         ).profile_id
         registered.append(profile_id)
         return profile_id
@@ -224,6 +227,7 @@ def test_a_copy_has_the_shape_of_a_world_registered_for_real(tmp_path: Path) -> 
             passphrase=_password(),
             profile_create_context=create,
             profile_decode_context=decode,
+            authority=pinned_operation_for_tests(),
         )
         close_active_bucket_session()
     copied = copy_sealed_tree(world.origin, tmp_path / "copied")

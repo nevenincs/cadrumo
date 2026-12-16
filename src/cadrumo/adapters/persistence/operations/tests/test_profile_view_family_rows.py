@@ -10,6 +10,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
 from cadrumo.application.user_profile.family_rows import (
@@ -60,6 +61,7 @@ def _register_profile(*, facts: tuple[UserProfileFact, ...] = ()) -> UUID:
             facts=facts,
             profile_create_context=authority.profile_create_context(),
             profile_decode_context=authority.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
         authenticate_profile_for_invocation(
             name=registered.profile_id,

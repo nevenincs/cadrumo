@@ -16,6 +16,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 from textual.containers import Vertical
 from textual.widgets import Button, Input, Static
 
@@ -60,6 +61,7 @@ def _enroll() -> UUID:
             facts=(),
             profile_create_context=_profile_create_context_for_test,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=pinned_operation_for_tests(),
         )
     return UUID(enrolled.profile_id)
 

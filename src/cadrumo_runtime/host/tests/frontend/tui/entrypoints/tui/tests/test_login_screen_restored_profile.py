@@ -21,6 +21,7 @@ from threading import Event
 from uuid import UUID, uuid4
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 from textual.app import App
 from textual.widgets import Button, Input
 
@@ -100,6 +101,7 @@ async def test_a_restored_profile_presents_and_unlocks_on_the_login_screen(
                 passphrase=_CREDENTIAL_INPUT,
                 profile_create_context=profile_create_context,
                 profile_decode_context=profile_decode_context,
+                authority=pinned_operation_for_tests(),
             )
         capsule = source_root / "buckets" / outcome.profile_id
         restored = restore_profile_capsule_with_password(

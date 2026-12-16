@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.tests.profile_session_setup import reset_test_profile_session
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
@@ -33,6 +34,7 @@ def _register(label: str) -> str:
         passphrase=_CREDENTIAL_INPUT,
         profile_create_context=create_context,
         profile_decode_context=decode_context,
+        authority=pinned_operation_for_tests(),
     )
     return outcome.bucket_id
 

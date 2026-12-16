@@ -6,6 +6,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.custody import kdf_supervision
 from cadrumo.adapters.persistence.storage.custody.capsule import load_committed_profile_password_material
@@ -40,6 +41,7 @@ def _register_profile() -> UUID:
             facts=(),
             profile_create_context=authority.profile_create_context(),
             profile_decode_context=authority.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
         authenticate_profile_for_invocation(
             name=registered.profile_id,

@@ -12,6 +12,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Final
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from cadrumo.adapters.persistence.storage.master_key.active_session import close_active_bucket_session
 from cadrumo.application.user_profile.registration import ProfileRegistrationOutcome, register_profile_with_credentials
 from cadrumo.core.config import override_settings
@@ -44,6 +46,7 @@ def register_password_only_profile(
             passphrase=passphrase,
             profile_create_context=operation.profile_create_context(),
             profile_decode_context=operation.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
         close_active_bucket_session()
     return outcome

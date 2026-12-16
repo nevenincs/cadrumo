@@ -50,6 +50,7 @@ def isolated_language_state(tmp_path: Path) -> Iterator[str]:
             passphrase=test_value,
             profile_create_context=operation.profile_create_context(),
             profile_decode_context=operation.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
         authenticate_profile_for_invocation(
             name=outcome.label,

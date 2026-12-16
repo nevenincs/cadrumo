@@ -19,6 +19,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.custody.tests.enrollment_support import PROFILE_INPUT
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import profile_authority_contexts
@@ -55,6 +56,7 @@ def _another_profile() -> UUID:
         passphrase=PROFILE_INPUT,
         profile_create_context=create,
         profile_decode_context=decode,
+        authority=pinned_operation_for_tests(),
     )
     return UUID(registered.profile_id)
 

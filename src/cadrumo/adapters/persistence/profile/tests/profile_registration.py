@@ -19,6 +19,7 @@ from uuid import UUID
 import keyring
 import pytest
 from keyring.backends.null import Keyring as NullKeyring
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.user_profile.lifecycle import ProfileCapsuleLifecycle
 from .....core.hashing import sha256_hex
@@ -160,6 +161,7 @@ def register_cli_profile(
                     ),
                     profile_create_context=create_context,
                     profile_decode_context=decode_context,
+                    authority=pinned_operation_for_tests(),
                 ).profile_id
             if complete:
                 identity = UUID(profile_id)

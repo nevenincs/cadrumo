@@ -12,6 +12,7 @@ from typing import cast
 from uuid import UUID
 
 from pydantic import BaseModel
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.outbound.aeat.browser.factory import BrowserRuntimeResourceScope, default_browser_session_factory
 from cadrumo.adapters.persistence.profile.tests.review_read_operation_test_support import (
@@ -551,6 +552,7 @@ def _registered_subject_world(
                 facts=(UserProfileFact(path="identity.tax_id", value="12345678Z"),),
                 profile_create_context=create_context,
                 profile_decode_context=decode_context,
+                authority=pinned_operation_for_tests(),
             ).profile_id
 
     return sealed_profile_world(

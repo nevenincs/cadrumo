@@ -22,6 +22,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 from textual.widgets import DataTable, OptionList
 from textual.widgets._footer import FooterKey
 
@@ -95,6 +96,7 @@ def _register_in(language: str) -> None:
             facts=(UserProfileFact(path=PROFILE_OUTPUT_LANGUAGE_PATH, value=language),),
             profile_create_context=_profile_create_context_for_test,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=pinned_operation_for_tests(),
         )
 
 

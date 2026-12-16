@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from pydantic import SecretBytes
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.custody.automation_client_credentials import NativeClientCredentialStore
 from cadrumo.adapters.persistence.storage.custody.automation_crypto import CustodyAutomationKeyIssuer
@@ -86,6 +87,7 @@ def test_installed_reference_reauthenticates_only_current_exact_native_credentia
             passphrase=PROFILE_INPUT,
             profile_create_context=create,
             profile_decode_context=decode,
+            authority=pinned_operation_for_tests(),
         )
         other_id = UUID(other.profile_id)
         assert other_id != profile_id

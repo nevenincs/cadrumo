@@ -11,6 +11,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.outbound.aeat.browser.factory import default_browser_session_factory
 from cadrumo.adapters.outbound.aeat.sede.censal_datos import fetch_censal_datos
@@ -123,6 +124,7 @@ def subject(tmp_path: Path) -> Generator[tuple[str, SecureObjectRepository, Prof
             facts=(UserProfileFact(path="identity.tax_id", value="12345678Z"),),
             profile_create_context=_profile_create_context_for_test,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=pinned_operation_for_tests(),
         )
         material = load_committed_profile_password_material(UUID(outcome.profile_id), root=root)
         unlocked = unlock_profile_custody(material.envelope, _CREDENTIAL_INPUT, sentinel=material.sentinel)

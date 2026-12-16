@@ -7,6 +7,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.custody.acceleration_receipt import profile_session_path
 from cadrumo.adapters.persistence.storage.custody.errors import ProfileCustodyRecordError
@@ -45,12 +46,14 @@ def _register_two_profiles(storage_root: Path) -> tuple[str, str]:
         passphrase=_CREDENTIAL_A,
         profile_create_context=_profile_create_context_for_test,
         profile_decode_context=_profile_decode_context_for_test,
+        authority=pinned_operation_for_tests(),
     )
     second = register_profile_with_credentials(
         label="Handover B",
         passphrase=_CREDENTIAL_B,
         profile_create_context=_profile_create_context_for_test,
         profile_decode_context=_profile_decode_context_for_test,
+        authority=pinned_operation_for_tests(),
     )
     return first.profile_id, second.profile_id
 

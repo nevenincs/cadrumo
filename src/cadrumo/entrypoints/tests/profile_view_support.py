@@ -7,6 +7,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from uuid import UUID
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from ...adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
 from ...application.user_profile.login_session import authenticate_profile_for_invocation
 from ...application.user_profile.registration import register_profile_with_credentials
@@ -38,6 +40,7 @@ def registered_profile(
             facts=tuple(UserProfileFact(path=path, value=value) for path, value in facts.items()),
             profile_create_context=operation.profile_create_context(),
             profile_decode_context=operation.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
         authenticate_profile_for_invocation(
             name=outcome.label,

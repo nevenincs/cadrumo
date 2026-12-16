@@ -18,6 +18,7 @@ from threading import Event, Thread
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.custody.capsule import load_committed_profile_password_material
 from cadrumo.adapters.persistence.storage.master_key.active_session import (
@@ -328,6 +329,7 @@ def worker_profiles(
                     passphrase=PROFILE_INPUT,
                     profile_create_context=create,
                     profile_decode_context=decode,
+                    authority=pinned_operation_for_tests(),
                 )
                 material = load_committed_profile_password_material(UUID(result.profile_id), root=root)
                 session = current_active_bucket_session()

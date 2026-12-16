@@ -11,6 +11,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.outbound.aeat.auth.certificate import CertificateHealthProbeAdapter
 from cadrumo.adapters.outbound.aeat.auth.clave_movil_support import ClaveIdentityProbeAdapter
@@ -119,6 +120,7 @@ def _register_profile() -> UUID:
         passphrase=_CURRENT,
         profile_create_context=_profile_create_context_for_test,
         profile_decode_context=_profile_decode_context_for_test,
+        authority=pinned_operation_for_tests(),
     )
     return UUID(registered.profile_id)
 

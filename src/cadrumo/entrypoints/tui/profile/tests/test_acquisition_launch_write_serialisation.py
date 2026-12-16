@@ -21,6 +21,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 from textual.widgets import Button
 
 from .....adapters.persistence.storage.tests.profile_capsule_runtime import (
@@ -70,6 +71,7 @@ def _build_overview() -> ProfileOverview:
             facts=(),
             profile_create_context=_profile_create_context_for_test,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=pinned_operation_for_tests(),
         )
         authenticate_profile_for_invocation(
             name=enrolled.profile_id,

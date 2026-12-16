@@ -17,6 +17,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import (
     profile_authority_contexts,
@@ -118,6 +119,7 @@ def _create_profile(storage_root: Path) -> str:
             facts=(UserProfileFact(path="identity.name", value="Session Lifecycle Operator"),),
             profile_create_context=_profile_create_context_for_test,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=pinned_operation_for_tests(),
         )
         close_active_bucket_session()
         assert current_active_bucket_session() is None

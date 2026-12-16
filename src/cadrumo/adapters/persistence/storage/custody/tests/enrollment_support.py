@@ -12,6 +12,7 @@ from threading import RLock
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, SecretBytes
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.sealed_profile_world import copied_profile_world, sealed_profile_world
 from cadrumo.adapters.persistence.storage.custody.automation_crypto import CustodyAutomationKeyIssuer
@@ -144,6 +145,7 @@ def administration_subject(
                 passphrase=PROFILE_INPUT,
                 profile_create_context=create,
                 profile_decode_context=decode,
+                authority=pinned_operation_for_tests(),
             ).profile_id
         ),
     )
@@ -251,6 +253,7 @@ def registered_profile(
                 passphrase=passphrase,
                 profile_create_context=create,
                 profile_decode_context=decode,
+                authority=pinned_operation_for_tests(),
             ).profile_id
         ),
     )

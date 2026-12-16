@@ -23,6 +23,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.custody.capsule import (
     inventory_committed_profile_custody_capsule,
@@ -77,6 +78,7 @@ def _register_and_sign_in(root: Path) -> UUID:
         passphrase=_CREDENTIAL_INPUT,
         profile_create_context=_profile_create_context_for_test,
         profile_decode_context=_profile_decode_context_for_test,
+        authority=pinned_operation_for_tests(),
     )
     authenticate_profile_for_invocation(
         name=outcome.profile_id,

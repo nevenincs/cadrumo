@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import (
     profile_authority_contexts,
@@ -85,6 +86,7 @@ def _register_in_sibling(tmp_path_text: str, barrier: Barrier, results: Queue[tu
                 passphrase=_CREDENTIAL_INPUT,
                 profile_create_context=_profile_create_context_for_test,
                 profile_decode_context=_profile_decode_context_for_test,
+                authority=pinned_operation_for_tests(),
             )
         except Exception as exc:
             results.put(("refused", type(exc).__name__))

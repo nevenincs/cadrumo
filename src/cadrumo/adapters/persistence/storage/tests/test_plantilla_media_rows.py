@@ -57,6 +57,7 @@ def profile(tmp_path: Path) -> Iterator[tuple[str, ProfileDecodeContext]]:
             passphrase=passphrase,
             profile_create_context=operation.profile_create_context(),
             profile_decode_context=operation.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
         authenticate_profile_for_invocation(
             name=outcome.label,

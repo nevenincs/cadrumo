@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.profile_registration import register_cli_profile
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import (
@@ -76,6 +77,7 @@ def test_setup_profile_roundtrip(tmp_path: Path) -> None:
             passphrase=dev_test_database_password(),
             profile_create_context=_profile_create_context_for_test,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=pinned_operation_for_tests(),
         )
 
         show = invoke_cached_cli(["--format", "json", "config", "profile", "list"])
