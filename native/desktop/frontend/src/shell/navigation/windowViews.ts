@@ -5,6 +5,7 @@
 // no gui element lacks an entry here, and no entry here names an element the
 // register does not give the window.
 
+import type { RegistersArea } from "../../components/ledger/setup/RegistersSection";
 import type { LedgerSection, PanelTab } from "../layout";
 import type { ViewerPosition } from "./history";
 
@@ -14,7 +15,6 @@ export type WindowPage =
   | "home"
   | "calendar"
   | "ledger"
-  | "withholding"
   | "reference"
   | "operations"
   | "declarations"
@@ -45,6 +45,8 @@ export type WindowView =
       /** The dialog the page opens as it is shown; absent for the page
        * itself. */
       readonly dialog?: WindowDialog;
+      /** The Registers area the Ledger opens on; absent for the section. */
+      readonly registersArea?: RegistersArea;
     }
   /** The agent column, beside the rail. */
   | { readonly kind: "agent" }
@@ -113,7 +115,16 @@ export const WINDOW_VIEWS: Readonly<Record<string, WindowViewEntry>> = {
   "ledger/rules": page("ledger", "rules", "ledger"),
   "ledger/registers": page("ledger", "registers", "ledger"),
   "ledger/health": page("ledger", "health", "ledger"),
-  withholding: page("withholding", null, "ledger"),
+  // The withholding certificates are the Ledger's own register.
+  withholding: {
+    ...page("ledger", "registers", "ledger"),
+    view: {
+      kind: "page",
+      page: "ledger",
+      section: "registers",
+      registersArea: "withholding",
+    },
+  },
   reference: page("reference", null, "views"),
   operations: page("operations", null, "views"),
   declarations: page("declarations", null, "modelo"),
@@ -151,7 +162,8 @@ export function pageViewId(
       view?.kind === "page" &&
       view.page === page &&
       view.section === section &&
-      view.dialog === undefined
+      view.dialog === undefined &&
+      view.registersArea === undefined
     );
   });
 }

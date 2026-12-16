@@ -183,7 +183,6 @@ export function App({ host }: { host: Host }) {
     homeVisible,
     calendarVisible,
     ledgerVisible,
-    withholdingVisible,
     referenceVisible,
     operationsVisible,
     declarationsVisible,
@@ -374,7 +373,6 @@ export function App({ host }: { host: Host }) {
     ledgerPage: navigation.ledgerPage,
     declarationsPage: navigation.declarationsPage,
     homePage: navigation.homePage,
-    withholdingPage: navigation.withholdingPage,
     referencePage: navigation.referencePage,
     operationsPage: navigation.operationsPage,
     calendarPage: navigation.calendarPage,
@@ -494,6 +492,9 @@ export function App({ host }: { host: Host }) {
       patch,
       showPage,
       changeLedgerView,
+      askRegistersArea: (area) => {
+        memories.ledgerMemory.current.registersArea = area;
+      },
       setAeatAsked: pageAsks.setAeatAsked,
       openTab,
       openInstallation: () => overlays.setInstallationOpen(true),
@@ -532,7 +533,6 @@ export function App({ host }: { host: Host }) {
     ledgerPage: navigation.ledgerPage,
     declarationsPage: navigation.declarationsPage,
     homePage: navigation.homePage,
-    withholdingPage: navigation.withholdingPage,
     referencePage: navigation.referencePage,
     operationsPage: navigation.operationsPage,
     calendarPage: navigation.calendarPage,
@@ -569,7 +569,6 @@ export function App({ host }: { host: Host }) {
     profileOn: visibility.profileOn,
     homeVisible,
     ledgerVisible,
-    withholdingVisible,
     referenceVisible,
     operationsVisible,
     declarationsVisible,
@@ -606,7 +605,6 @@ export function App({ host }: { host: Host }) {
       profileOn={visibility.profileOn}
       aeatSyncOn={visibility.aeatSyncOn}
       homeOn={visibility.homeOn}
-      withholdingOn={visibility.withholdingOn}
       referenceOn={visibility.referenceOn}
       operationsOn={visibility.operationsOn}
       calendarOn={visibility.calendarOn}
@@ -632,7 +630,6 @@ export function App({ host }: { host: Host }) {
       browserPage={navigation.browserPage}
       profilePage={navigation.profilePage}
       homePage={navigation.homePage}
-      withholdingPage={navigation.withholdingPage}
       referencePage={navigation.referencePage}
       operationsPage={navigation.operationsPage}
       calendarPage={navigation.calendarPage}
@@ -826,7 +823,6 @@ export function App({ host }: { host: Host }) {
               pageOn={pageOn}
               profileOn={visibility.profileOn}
               homeOn={visibility.homeOn}
-              withholdingOn={visibility.withholdingOn}
               referenceOn={visibility.referenceOn}
               operationsOn={visibility.operationsOn}
               calendarOn={visibility.calendarOn}

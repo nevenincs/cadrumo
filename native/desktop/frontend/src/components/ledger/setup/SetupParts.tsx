@@ -280,10 +280,13 @@ export function CallLine<R>({
   call,
   refusal,
   onReread,
+  onReadAgain,
 }: {
   call: SetupCall<R> | null;
   refusal?: (reason: string | null) => string | null;
   onReread?: () => void;
+  /** Given, a read that failed or was refused is read again on asking. */
+  onReadAgain?: () => void;
 }) {
   const t = useStrings();
   const pause = useWritePause();
@@ -292,8 +295,11 @@ export function CallLine<R>({
   const undetermined =
     call?.kind === "unknown" || call?.kind === "saved_unread";
   // While the page holds this write, its re-read is the page's.
-  const reread =
-    undetermined && pause.writes.length > 0 ? pause.reread : onReread;
+  const reread = undetermined
+    ? pause.writes.length > 0
+      ? pause.reread
+      : onReread
+    : onReadAgain;
   return (
     <Alert
       tone={undetermined ? "warning" : "danger"}
@@ -303,7 +309,7 @@ export function CallLine<R>({
     >
       <span>
         {said}
-        {undetermined && reread && (
+        {reread && (
           <>
             {" "}
             <Button

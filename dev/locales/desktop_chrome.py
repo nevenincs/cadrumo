@@ -66,7 +66,6 @@ from .desktop_modelo_choice_keys import MODELO_CHOICE_FAMILIES, MODELO_CHOICE_KE
 from .desktop_modelo_lifecycle_keys import DESKTOP_MODELO_LIFECYCLE_KEYS
 from .desktop_operations_keys import DESKTOP_OPERATIONS_FAMILIES, DESKTOP_OPERATIONS_KEYS
 from .desktop_reference_keys import DESKTOP_REFERENCE_KEYS
-from .desktop_withholding_keys import DESKTOP_WITHHOLDING_KEYS
 from .desktop_workspace_keys import workspace_families, workspace_keys
 from .errors import LocaleError
 from .invoice_figures_preview_keys import FINDING_KEYS, RATE_SLOT_KEYS, RULE_FINDING_KEYS
@@ -940,7 +939,6 @@ _STATIC_DESKTOP_CHROME_KEYS: Final[frozenset[str]] = (
     | DESKTOP_MODELO_LIFECYCLE_KEYS
     | DESKTOP_OPERATIONS_KEYS
     | DESKTOP_REFERENCE_KEYS
-    | DESKTOP_WITHHOLDING_KEYS
     | ASSET_KEYS
     | INVENTORY_KEYS
     | INVENTORY_EFFECT_KEYS

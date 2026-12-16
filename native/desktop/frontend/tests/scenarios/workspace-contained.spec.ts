@@ -85,11 +85,7 @@ test("every view of the rail opens without a TUI", async ({ page: target }) => {
   // The scenario offers the profile's views; a run that found none of them
   // proved nothing.
   expect(opened).toEqual(expect.arrayContaining(["ledger", "declarations"]));
-  for (const key of [
-    "desktop.withholding.title",
-    "desktop.reference.title",
-    "desktop.operations.title",
-  ]) {
+  for (const key of ["desktop.reference.title", "desktop.operations.title"]) {
     await openRailView(target, key);
     await staysClosed(target);
   }

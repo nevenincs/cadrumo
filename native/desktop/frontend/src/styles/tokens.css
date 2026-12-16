@@ -175,6 +175,10 @@
   --aeat-sync-area-min: 11rem;
   --aeat-sync-year-min: 4.5rem;
   --aeat-sync-form-min: 7rem;
+  /* The least a withholding certificate's figure takes beside the others,
+     and the least its figures take together: three side by side. */
+  --withholding-figure-min: 9rem;
+  --withholding-figures-min: 29rem;
   /* The Modelo form's least height: the short one on a window this tall, the
      tall one from this much taller, growing with the window between. */
   --form-least-short: 10rem;

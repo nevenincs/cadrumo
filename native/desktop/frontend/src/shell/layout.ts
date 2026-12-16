@@ -125,7 +125,6 @@ export type Layout = {
     | "calendar"
     | "profile"
     | "ledger"
-    | "withholding"
     | "reference"
     | "operations"
     | "declarations"
@@ -375,7 +374,6 @@ export function loadState(): { prefs: Prefs; layout: Layout } {
             "calendar",
             "profile",
             "ledger",
-            "withholding",
             "reference",
             "operations",
             "declarations",

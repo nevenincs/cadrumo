@@ -19,28 +19,40 @@ export type RegistersArea = Area;
  */
 export function RegistersSection(
   props: SetupProps & {
-    /** The area to open on, where another part of the window asked for one. */
+    /** The area to open on, where another part of the window asked for one;
+     * a later ask moves the section there. */
     initialArea?: RegistersArea;
+    /** The person chose an area, which ends the ask. */
+    onAreaChosen?: () => void;
   },
 ) {
+  const { initialArea, onAreaChosen, ...setup } = props;
   const t = useStrings();
-  const [area, setArea] = useState<Area>(props.initialArea ?? "accounts");
+  const [area, setArea] = useState<Area>(initialArea ?? "accounts");
+  const [asked, setAsked] = useState(initialArea);
+  if (asked !== initialArea) {
+    setAsked(initialArea);
+    if (initialArea) setArea(initialArea);
+  }
   return (
     <div className="ledger-setup-registers flex min-h-0 flex-1 flex-col">
       <SetupTabs<Area>
         label={t("desktop.ledger.registers.areas")}
         owner="ledger/registers"
         value={area}
-        onValue={setArea}
+        onValue={(next) => {
+          setArea(next);
+          onAreaChosen?.();
+        }}
         tabs={AREAS.map((value) => ({
           value,
           label: t(`desktop.ledger.registers.area.${value}`),
         }))}
       >
-        {area === "accounts" && <AccountsPane {...props} />}
-        {area === "prorrata" && <ProrrataPane {...props} />}
-        {area === "capital" && <CapitalGoodsPane {...props} />}
-        {area === "withholding" && <WithholdingPane {...props} />}
+        {area === "accounts" && <AccountsPane {...setup} />}
+        {area === "prorrata" && <ProrrataPane {...setup} />}
+        {area === "capital" && <CapitalGoodsPane {...setup} />}
+        {area === "withholding" && <WithholdingPane {...setup} />}
       </SetupTabs>
     </div>
   );

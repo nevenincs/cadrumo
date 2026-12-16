@@ -36,7 +36,6 @@ export function railItems({
   profileOn,
   homeVisible,
   ledgerVisible,
-  withholdingVisible,
   referenceVisible,
   operationsVisible,
   declarationsVisible,
@@ -71,7 +70,6 @@ export function railItems({
   profileOn: boolean;
   homeVisible: boolean;
   ledgerVisible: boolean;
-  withholdingVisible: boolean;
   referenceVisible: boolean;
   operationsVisible: boolean;
   declarationsVisible: boolean;
@@ -93,17 +91,6 @@ export function railItems({
     action: string;
     shown: boolean;
   }[] = [
-    ...(host.ledger
-      ? [
-          {
-            id: "withholding",
-            icon: "ledger" as const,
-            label: t("desktop.withholding.title"),
-            action: "view.withholding",
-            shown: withholdingVisible,
-          },
-        ]
-      : []),
     ...(views
       ? [
           {

@@ -5322,7 +5322,6 @@ desktop:
       absence:
         history: Indicacions retirades
         title: Sense retencions
-        what: Indica que cap pagador no va retenir en una classe de renda aquest any.
       action:
         attest: Indica sense retencions
         record: Anota un certificat
@@ -5330,6 +5329,7 @@ desktop:
       column:
         class: Classe de renda
         document: Document
+        figures: Imports
         note: Nota
         origin: Origen
         payer: Pagador
@@ -5369,8 +5369,6 @@ desktop:
       remove_of: Treu el certificat de {payer}
       remove_what: Vols treure el certificat de {payer} a {class}?
       title: Certificats de retencions
-      what: Anota les retencions que cada pagador et va practicar, tal com les indica
-        el seu certificat, o indica que una classe de renda no en té cap.
       withdraw: Retira
       withdraw_of: Retira la indicació de {class}
   logs:
@@ -6545,35 +6543,6 @@ desktop:
       Reinicia Cadrumo.
     window_recovered: La finestra ha deixat de funcionar i s'ha tornat a carregar.
       Comprova el teu últim canvi abans de repetir-lo.
-  withholding:
-    absences:
-      empty: No hi ha cap indicació vigent que no hi hagués retencions a {ejercicio}.
-      history: Indicacions retirades
-      title: Sense retencions
-    change: Canvia al Llibre
-    column:
-      class: Classe de renda
-      note: Nota
-      origin: Origen
-      payer: Pagador
-      state: Estat
-      stated_on: Declarat el
-      withdrawn_on: Retirat el
-    ejercicio: Any
-    empty: 'No hi ha res anotat per a {ejercicio}: cap certificat ni cap indicació
-      que no hi hagués retencions.'
-    failed: No s'ha pogut llegir ({code}).
-    loading: Llegint les retencions…
-    read_again: Torna a llegir
-    records:
-      empty: No hi ha cap certificat anotat per a {ejercicio}.
-      title: Certificats
-    refresh: Actualitza
-    signed_out: Inicia la sessió per veure les teves retencions.
-    title: Retencions
-    what: Les retencions que els teus pagadors et van practicar l'any que triïs, tal
-      com indica cada certificat, i les indicacions que una classe de renda no en
-      va tenir cap. Anota-les o canvia-les al Llibre.
 entries:
   portal_calendario_contribuyente:
     label: Calendari del contribuent

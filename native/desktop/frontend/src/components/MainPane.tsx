@@ -53,7 +53,6 @@ import type { PastFilingsMemory } from "./home/PastFilings";
 import { PastFilingsTab } from "./PastFilingsTab";
 import { OperationsPage } from "./operations/OperationsPage";
 import { ReferencePage } from "./reference/ReferencePage";
-import { WithholdingPage } from "./withholding/WithholdingPage";
 import type { LeaveGuard } from "./ledger/editing/LedgerEditing";
 import { LedgerPage, type LedgerMemory } from "./ledger/LedgerPage";
 import { DeclarationsPane } from "./modelo/declarations/DeclarationsPane";
@@ -93,7 +92,6 @@ export function MainPane({
   profileOn,
   aeatSyncOn,
   homeOn,
-  withholdingOn,
   referenceOn,
   operationsOn,
   calendarOn,
@@ -120,7 +118,6 @@ export function MainPane({
   browserPage,
   profilePage,
   homePage,
-  withholdingPage,
   referencePage,
   operationsPage,
   calendarPage,
@@ -190,7 +187,6 @@ export function MainPane({
   profileOn: boolean;
   aeatSyncOn: boolean;
   homeOn: boolean;
-  withholdingOn: boolean;
   referenceOn: boolean;
   operationsOn: boolean;
   calendarOn: boolean;
@@ -221,7 +217,6 @@ export function MainPane({
   browserPage: PageRef;
   profilePage: PageRef;
   homePage: PageRef;
-  withholdingPage: PageRef;
   referencePage: PageRef;
   operationsPage: PageRef;
   calendarPage: PageRef;
@@ -545,13 +540,7 @@ export function MainPane({
                 if (surface === "declarations")
                   guarded(() => openWorkUnit(null));
                 else if (surface === "ledger") runAction("view.ledger");
-                else if (surface === "withholding")
-                  // The Ledger page opens on the area asked for, once shown.
-                  openView("ledger/registers", {}, null, {
-                    opened: () => {
-                      ledgerMemory.current.registersArea = "withholding";
-                    },
-                  });
+                else if (surface === "withholding") openView("withholding");
                 else if (surface === "profile") setPage("profile");
               }}
               // Only an area this window has a page for is linked.
@@ -763,36 +752,6 @@ export function MainPane({
             guarded(() => {
               openWorkUnit(workUnitId);
               setPage("declarations");
-            })
-          }
-        />
-      )}
-      {withholdingOn && routedLedger && (
-        <WithholdingPage
-          key={reader ?? ""}
-          port={routedLedger}
-          reader={reader}
-          locale={locale}
-          page={withholdingPage}
-          pane={{
-            onToggleMaximize: () => toggleMaximize("docs"),
-            controls: [maximizeControl("docs", "desktop.pane.maximize_docs")],
-          }}
-          withheld={
-            <SignedOut
-              account={account}
-              lead={t("desktop.withholding.signed_out")}
-              quiet
-              onSignIn={askSignIn}
-            />
-          }
-          // The certificates are recorded and changed in the Ledger's own
-          // register, which opens on the withholding area once shown.
-          onOpenLedger={() =>
-            openView("ledger/registers", {}, null, {
-              opened: () => {
-                ledgerMemory.current.registersArea = "withholding";
-              },
             })
           }
         />

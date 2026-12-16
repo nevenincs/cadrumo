@@ -119,6 +119,9 @@ export function LedgerPageBody({
       <RegistersSection
         {...setupProps}
         initialArea={memory.current.registersArea}
+        onAreaChosen={() => {
+          memory.current.registersArea = undefined;
+        }}
       />
     );
   else if (section === "assets")

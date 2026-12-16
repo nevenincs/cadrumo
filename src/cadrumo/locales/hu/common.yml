@@ -5298,8 +5298,6 @@ desktop:
       absence:
         history: Visszavont jelzések
         title: Nincs levonás
-        what: Jelezd, hogy ebben az évben egy jövedelemosztályban egyetlen kifizető
-          sem vont le.
       action:
         attest: Nincs levonás jelzése
         record: Igazolás rögzítése
@@ -5307,6 +5305,7 @@ desktop:
       column:
         class: Jövedelemosztály
         document: Dokumentum
+        figures: Összegek
         note: Megjegyzés
         origin: Forrás
         payer: Kifizető
@@ -5348,8 +5347,6 @@ desktop:
       remove_of: '{payer} igazolásának eltávolítása'
       remove_what: Eltávolítod {payer} igazolását ({class})?
       title: Levonási igazolások
-      what: Rögzítsd, mennyit vont le az egyes kifizető a jövedelmedből, ahogyan az
-        igazolása mutatja, vagy jelezd, hogy egy jövedelemosztályban nem volt levonás.
       withdraw: Visszavonás
       withdraw_of: A(z) {class} jelzésének visszavonása
   logs:
@@ -6521,35 +6518,6 @@ desktop:
       a Cadrumót.
     window_recovered: Az ablak leállt, és újra betöltődött. Ellenőrizd az utolsó módosításodat,
       mielőtt megismétled.
-  withholding:
-    absences:
-      empty: Nincs érvényes jelzés arról, hogy a(z) {ejercicio} évben nem volt levonás.
-      history: Visszavont jelzések
-      title: Nincs levonás
-    change: Módosítás a Naplóban
-    column:
-      class: Jövedelemosztály
-      note: Megjegyzés
-      origin: Forrás
-      payer: Kifizető
-      state: Állapot
-      stated_on: Nyilatkozat dátuma
-      withdrawn_on: Visszavonás dátuma
-    ejercicio: Év
-    empty: 'A(z) {ejercicio} évre nincs rögzítve semmi: sem igazolás, sem a levonás
-      hiányára vonatkozó jelzés.'
-    failed: Nem sikerült beolvasni ({code}).
-    loading: Levonások beolvasása…
-    read_again: Beolvasás újra
-    records:
-      empty: Nincs rögzített igazolás a(z) {ejercicio} évre.
-      title: Igazolások
-    refresh: Frissítés
-    signed_out: Jelentkezz be a levonásaid megtekintéséhez.
-    title: Levonások
-    what: A kifizetőid által a választott évben levont összegek, ahogyan az egyes
-      igazolások mutatják, és azok a jelzések, hogy egy jövedelemosztályban nem volt
-      levonás. Rögzítsd vagy módosítsd őket a Naplóban.
 entries:
   portal_calendario_contribuyente:
     label: Adófizetői naptár

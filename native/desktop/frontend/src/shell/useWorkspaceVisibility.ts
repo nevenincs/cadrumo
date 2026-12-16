@@ -64,7 +64,6 @@ export function useWorkspaceVisibility({
   const homeOn = views !== undefined && homeTab !== null;
   const calendarOn = homeOn && homeTab === "calendar";
   const ledgerOn = host.ledger !== undefined && page === "ledger";
-  const withholdingOn = host.ledger !== undefined && page === "withholding";
   const referenceOn = views !== undefined && page === "reference";
   const operationsOn = views !== undefined && page === "operations";
   const declarationsOn = host.modelo !== undefined && page === "declarations";
@@ -75,7 +74,6 @@ export function useWorkspaceVisibility({
     homeOn ||
     profileOn ||
     ledgerOn ||
-    withholdingOn ||
     referenceOn ||
     operationsOn ||
     declarationsOn ||
@@ -172,7 +170,6 @@ export function useWorkspaceVisibility({
   const homeVisible = homeOn && firstPaneShown;
   const calendarVisible = calendarOn && firstPaneShown;
   const ledgerVisible = ledgerOn && firstPaneShown;
-  const withholdingVisible = withholdingOn && firstPaneShown;
   const referenceVisible = referenceOn && firstPaneShown;
   const operationsVisible = operationsOn && firstPaneShown;
   const declarationsVisible = declarationsOn && firstPaneShown;
@@ -191,7 +188,6 @@ export function useWorkspaceVisibility({
     homeTab,
     calendarOn,
     ledgerOn,
-    withholdingOn,
     referenceOn,
     operationsOn,
     declarationsOn,
@@ -210,7 +206,6 @@ export function useWorkspaceVisibility({
     homeVisible,
     calendarVisible,
     ledgerVisible,
-    withholdingVisible,
     referenceVisible,
     operationsVisible,
     declarationsVisible,

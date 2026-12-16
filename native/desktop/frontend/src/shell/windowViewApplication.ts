@@ -1,4 +1,5 @@
 import type { SetStateAction } from "react";
+import type { RegistersArea } from "../components/ledger/setup/RegistersSection";
 import type { Layout, LedgerView, Maximized } from "./layout";
 import type { WindowViewEntry } from "./navigation/windowViews";
 import type { useColumnCommands } from "./useColumnCommands";
@@ -16,6 +17,7 @@ export function windowViewApplication({
   patch,
   showPage,
   changeLedgerView,
+  askRegistersArea,
   setAeatAsked,
   openTab,
   openInstallation,
@@ -27,6 +29,8 @@ export function windowViewApplication({
   patch: (change: Partial<Layout>) => void;
   showPage: (page: Layout["page"]) => void;
   changeLedgerView: (update: (current: LedgerView) => LedgerView) => void;
+  /** Asks the Ledger to open Registers on `area`. */
+  askRegistersArea: (area: RegistersArea) => void;
   setAeatAsked: (asked: boolean) => void;
   openTab: Columns["openTab"];
   /** Opens the Instalación dialog. */
@@ -36,6 +40,7 @@ export function windowViewApplication({
     const view = entry.view;
     if (view.kind === "page") {
       const section = view.section;
+      if (view.registersArea) askRegistersArea(view.registersArea);
       if (section !== null)
         changeLedgerView((current) => ({ ...current, section }));
       setMaximized((area) => (area === "docs" ? area : null));
