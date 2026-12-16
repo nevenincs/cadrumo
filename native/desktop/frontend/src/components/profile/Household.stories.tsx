@@ -631,9 +631,11 @@ export const AddsAPerson: Story = {
     });
     await userEvent.type(born, "1950-02-03");
     await userEvent.tab();
-    await userEvent.click(
-      dialog.getByRole("button", { name: t("desktop.profile.save") }),
-    );
+    const save = dialog.getByRole("button", {
+      name: t("desktop.profile.save"),
+    });
+    await waitFor(() => expect(save).toBeEnabled());
+    await userEvent.click(save);
     await waitFor(() =>
       expect(
         canvasElement.querySelector(
@@ -726,9 +728,11 @@ export const RefusedAdd: Story = {
     });
     await userEvent.type(born, "1950-02-03");
     await userEvent.tab();
-    await userEvent.click(
-      dialog.getByRole("button", { name: t("desktop.profile.save") }),
-    );
+    const save = dialog.getByRole("button", {
+      name: t("desktop.profile.save"),
+    });
+    await waitFor(() => expect(save).toBeEnabled());
+    await userEvent.click(save);
     const refusal = await within(document.body).findByRole("alert");
     const words = (
       fixtures.refusals.ascendants_second_nif_invalid as Record<
