@@ -114,7 +114,7 @@ def _catalogue(entries: dict[str, object]) -> GastoCapitalInmobiliarioCatalogue:
 def resolve_gasto_capital_inmobiliario_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> GastoCapitalInmobiliarioCatalogue:
     """Resolve the rental-expense concept vocabulary.
 

@@ -11,6 +11,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
@@ -138,7 +139,9 @@ def test_every_supported_year_places_the_property_on_row_one_of_its_columns() ->
 def test_every_declared_column_is_one_the_source_reads_and_each_expense_fills_its_concept_box() -> None:
     for year in supported_exercises_with_projection("100"):
         declared = renta_inmueble_columns(m100_revision(year))
-        vocabulary = resolve_gasto_capital_inmobiliario_catalogue(effective_date=date(year, 12, 31))
+        vocabulary = resolve_gasto_capital_inmobiliario_catalogue(
+            effective_date=date(year, 12, 31), authority=pinned_operation_for_tests()
+        )
         deductible = {
             str(concept.token): concept.casilla_id for concept in vocabulary.concepts if not concept.capitalised
         }
