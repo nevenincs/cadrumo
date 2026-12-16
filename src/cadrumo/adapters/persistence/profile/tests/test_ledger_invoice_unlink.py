@@ -59,6 +59,7 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import filing_
 from cadrumo.domain.invoices.models import Invoice
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.transactions.enums import TransactionDirection
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import Transaction
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
@@ -92,11 +93,9 @@ class _Profile:
             yield ports
 
     def row(self, transaction_id: str, *, operation: PinnedAuthorityOperation) -> Transaction:
-        stored = (
-            TransactionCatalogueRepository(bucket_id=_BUCKET, objects=self.objects)
-            .load(operation=operation)
-            .get(transaction_id)
-        )
+        stored = every_transaction(
+            TransactionCatalogueRepository(bucket_id=_BUCKET, objects=self.objects), operation=operation
+        ).get(transaction_id)
         assert stored is not None
         return stored
 
@@ -109,11 +108,9 @@ class _Profile:
         return dict(BucketEventHistoryRepository(objects=self.objects).load().events)
 
     def stored(self, *, operation: PinnedAuthorityOperation) -> _Stored:
-        transactions = (
-            TransactionCatalogueRepository(bucket_id=_BUCKET, objects=self.objects)
-            .load(operation=operation)
-            .transactions
-        )
+        transactions = every_transaction(
+            TransactionCatalogueRepository(bucket_id=_BUCKET, objects=self.objects), operation=operation
+        ).transactions
         invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=self.objects).load().invoices
         return dict(transactions), dict(invoices), frozenset(self.events())
 
@@ -375,7 +372,9 @@ def test_a_link_held_only_by_the_movement_is_removed(profile: _Profile) -> None:
 
 def _paid_transaction_ids(profile: _Profile, *, operation: PinnedAuthorityOperation) -> frozenset[str]:
     """The movements the IVA invoice side counts as paying an invoice, as calculation reads them."""
-    window = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=profile.objects).load(operation=operation)
+    window = every_transaction(
+        TransactionCatalogueRepository(bucket_id=_BUCKET, objects=profile.objects), operation=operation
+    )
     stored = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=profile.objects).load()
     invoices = with_movement_side_links(tuple(stored.invoices.values()), window=window)
     with profile.ports() as ports:

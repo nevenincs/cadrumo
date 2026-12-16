@@ -13,6 +13,7 @@ from cadrumo.application.ledger.manual_update import update_manual_transaction_f
 from cadrumo.application.ledger.models import ManualLedgerTransactionCommand, ManualLedgerTransactionPatch
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .ledger_action_create_support import ledger_ports_for_test
@@ -136,7 +137,7 @@ def test_update_manual_transaction_fields_preserves_imported_source_jurisdiction
     assert created.transaction.source_jurisdiction == "FR"
     assert updated.transaction.source_jurisdiction == "FR"
     assert (
-        transaction_repository.load(operation=pinned_operation_for_tests())
+        every_transaction(transaction_repository, operation=pinned_operation_for_tests())
         .transactions[updated.ref.transaction_id]
         .source_jurisdiction
         == "FR"
@@ -250,7 +251,7 @@ def test_update_manual_transaction_fields_clears_a_business_category_and_keeps_t
             occurred_at=datetime(FILING_YEAR, 5, 2, 10, 0, tzinfo=UTC),
         )
 
-    stored = transaction_repository.load(operation=pinned_operation_for_tests()).transactions[
+    stored = every_transaction(transaction_repository, operation=pinned_operation_for_tests()).transactions[
         created.ref.transaction_id
     ]
     assert updated.transaction.category_id is None

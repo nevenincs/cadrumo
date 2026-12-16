@@ -101,6 +101,7 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
 from cadrumo.domain.transactions.errors import TransactionIdPrefixError
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.llm import PromptSpec
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
@@ -404,9 +405,9 @@ def test_secure_review_publication_and_result_bind_the_actual_encrypted_operand(
                 assert isinstance(result, OperationResultProjectionSuccessV1)
                 assert result.projection.reviewed_proposal_digest == pending.reviewed_proposal_digest
                 assert result.projection.outcome == "classified"
-                persisted = case.ports.ledger.transaction_repository.load(operation=authority_operation).get(
-                    case.baseline.transaction_id
-                )
+                persisted = every_transaction(
+                    case.ports.ledger.transaction_repository, operation=authority_operation
+                ).get(case.baseline.transaction_id)
                 assert persisted is not None and persisted.business_classification is BusinessClassification.PERSONAL
                 assert len(case.acquisitions) == 1
                 assert _REASON.encode() not in read_db_at_rest_bytes(case.database)
@@ -450,9 +451,9 @@ def test_consumed_response_recovers_without_classifier_reacquisition(
                 assert terminal.terminal_condition is OperationTerminalCondition.SUCCEEDED
                 assert terminal.effect is OperationEffect.UPDATED
                 assert terminal.consumed_interactions == consumed.consumed_interactions
-                persisted = case.ports.ledger.transaction_repository.load(operation=authority_operation).get(
-                    case.baseline.transaction_id
-                )
+                persisted = every_transaction(
+                    case.ports.ledger.transaction_repository, operation=authority_operation
+                ).get(case.baseline.transaction_id)
                 assert persisted is not None and persisted.business_classification is BusinessClassification.PERSONAL
                 assert len(case.acquisitions) == 1
             finally:
@@ -498,18 +499,18 @@ def test_stale_review_refuses_cas_without_overwrite_or_partial_audit(
                     assert changed.transaction_id != case.baseline.transaction_id
                     assert changed.raw.description == "competing real writer"
                     assert (
-                        case.ports.ledger.transaction_repository.load(operation=authority_operation).get(
+                        every_transaction(case.ports.ledger.transaction_repository, operation=authority_operation).get(
                             case.baseline.transaction_id
                         )
                         is None
                     )
-                competing = case.ports.ledger.transaction_repository.load(operation=authority_operation)
+                competing = every_transaction(case.ports.ledger.transaction_repository, operation=authority_operation)
                 history = case.ports.ledger.bucket_event_repository.load()
                 await _apply(services, submission, waiting)
                 terminal = await services.submission.supervisor.await_terminal(waiting.identity.operation_id)
                 assert terminal.terminal_condition is OperationTerminalCondition.FAILED
                 assert terminal.effect is OperationEffect.NONE
-                catalogue = case.ports.ledger.transaction_repository.load(operation=authority_operation)
+                catalogue = every_transaction(case.ports.ledger.transaction_repository, operation=authority_operation)
                 assert catalogue == competing
                 persisted = catalogue.get(changed.transaction_id)
                 assert persisted == changed
@@ -538,7 +539,7 @@ def test_a_reviewed_row_the_write_boundary_refuses_settles_the_shared_refusal_an
         async def run() -> None:
             try:
                 submission, waiting = await _publish(case, services)
-                catalogue = case.ports.ledger.transaction_repository.load(operation=authority_operation)
+                catalogue = every_transaction(case.ports.ledger.transaction_repository, operation=authority_operation)
                 history = case.ports.ledger.bucket_event_repository.load()
                 await _apply(services, submission, waiting)
                 terminal = await services.submission.supervisor.await_terminal(waiting.identity.operation_id)
@@ -547,7 +548,10 @@ def test_a_reviewed_row_the_write_boundary_refuses_settles_the_shared_refusal_an
                 assert receipt.condition is OperationTerminalCondition.REFUSED
                 assert receipt.effect is OperationEffect.NONE
                 assert receipt.refusal_ref == get_registered_error_code(LedgerWriteRefusedBeforeWriteError).code
-                assert case.ports.ledger.transaction_repository.load(operation=authority_operation) == catalogue
+                assert (
+                    every_transaction(case.ports.ledger.transaction_repository, operation=authority_operation)
+                    == catalogue
+                )
                 assert case.ports.ledger.bucket_event_repository.load() == history
             finally:
                 await services.shutdown()
@@ -616,9 +620,9 @@ def test_cancelling_a_waiting_review_releases_its_movement_with_no_effect(
                 request = OperationResponseApplyRequestV1(**_control(waiting).model_dump(), responded_at=_NOW)
                 late = await (await services.response(request, submission.response_capability)).apply(request)
                 assert not isinstance(late, OperationResponseMutationSuccessV1)
-                persisted = case.ports.ledger.transaction_repository.load(operation=authority_operation).get(
-                    case.baseline.transaction_id
-                )
+                persisted = every_transaction(
+                    case.ports.ledger.transaction_repository, operation=authority_operation
+                ).get(case.baseline.transaction_id)
                 assert persisted == case.baseline
                 assert case.ports.ledger.bucket_event_repository.load() == history
                 # The movement is free again: the next ask about it waits for its own answer.
@@ -649,9 +653,9 @@ def test_a_cancel_after_the_answer_was_taken_is_refused_and_the_answer_settles(
                 terminal = await services.submission.supervisor.await_terminal(waiting.identity.operation_id)
                 assert terminal.terminal_condition is OperationTerminalCondition.SUCCEEDED
                 assert terminal.effect is OperationEffect.UPDATED
-                persisted = case.ports.ledger.transaction_repository.load(operation=authority_operation).get(
-                    case.baseline.transaction_id
-                )
+                persisted = every_transaction(
+                    case.ports.ledger.transaction_repository, operation=authority_operation
+                ).get(case.baseline.transaction_id)
                 assert persisted is not None and persisted.business_classification is BusinessClassification.PERSONAL
             finally:
                 await services.shutdown()
@@ -680,7 +684,7 @@ def test_a_cancel_that_reaches_an_answered_review_before_its_write_stops_it_with
                 assert terminal.terminal_condition is OperationTerminalCondition.CANCELLED
                 assert terminal.effect is OperationEffect.NONE
                 assert (
-                    case.ports.ledger.transaction_repository.load(operation=authority_operation).get(
+                    every_transaction(case.ports.ledger.transaction_repository, operation=authority_operation).get(
                         case.baseline.transaction_id
                     )
                     == case.baseline
@@ -743,7 +747,7 @@ def test_a_handle_that_names_more_than_one_movement_is_refused_by_the_ledger_vie
 ) -> None:
     with _case(tmp_path, authority_operation) as case:
         repository = case.ports.ledger.transaction_repository
-        movements = dict(repository.load(operation=authority_operation).transactions)
+        movements = dict(every_transaction(repository, operation=authority_operation).transactions)
         row = 3
         # Among seventeen ids two share a first hex digit.
         while len({transaction_id[0] for transaction_id in movements}) == len(movements):

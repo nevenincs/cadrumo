@@ -22,6 +22,7 @@ from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .ledger_action_persistence_support import (
@@ -86,7 +87,7 @@ def test_remove_manual_transaction_deletes_row_detaches_purchase_evidence_and_em
 
     assert removed.removed is True
     assert removed.cascaded_purchase_invoice_evidence_ids == (purchase_evidence.invoice_id,)
-    assert transaction_repository.load(operation=operation).transactions == {}
+    assert every_transaction(transaction_repository, operation=operation).transactions == {}
     detached = invoice_repository.load().get(purchase_evidence.invoice_id)
     assert detached is not None
     assert detached.linked_transaction_ids == ()
@@ -133,7 +134,7 @@ def test_remove_manual_transaction_dry_run_reports_without_mutation(
 
     assert report.dry_run is True
     assert report.removed is False
-    assert transaction_repository.load(operation=operation).get(created.ref.transaction_id) is not None
+    assert every_transaction(transaction_repository, operation=operation).get(created.ref.transaction_id) is not None
     assert [event.event_type for event in event_repository.load().for_bucket(BUCKET_ID)] == [
         BucketEventType.LEDGER_TRANSACTION_CREATED,
     ]
@@ -222,7 +223,7 @@ def test_remove_manual_transaction_with_eight_attachments_can_construct_its_own_
     )
 
     assert removed.removed is True
-    assert transaction_repository.load(operation=operation).transactions == {}
+    assert every_transaction(transaction_repository, operation=operation).transactions == {}
     # The removal summary and the per-attachment detach events share the same
     # removal instant, so their relative order is the content-addressed
     # event_id tie-break (bucket_event_order_key), not a positional contract.

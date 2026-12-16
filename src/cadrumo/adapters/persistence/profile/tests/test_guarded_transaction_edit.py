@@ -12,6 +12,7 @@ from .....application.ledger.models import ManualLedgerTransactionCommand, Manua
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.transactions.enums import TransactionDirection
+from .....domain.transactions.ledger_walk import every_transaction
 from ...storage.sql.secure_objects import SecureObjectRepository
 from ..transactions import TransactionCatalogueRepository
 from .ledger_action_create_support import ledger_ports_for_test
@@ -59,8 +60,8 @@ def test_unlinked_detail_edit_replaces_only_its_row_with_durable_predecessor(
             occurred_at=datetime(2026, 5, 2, 9, 1, tzinfo=UTC),
         )
 
-    reopened = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects).load(
-        operation=authority_operation
+    reopened = every_transaction(
+        TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects), operation=authority_operation
     )
     assert reopened.get(baseline.transaction_id) is None
     assert reopened.get(updated.ref.transaction_id) == updated.transaction

@@ -20,6 +20,7 @@ from click.testing import Result
 from ....adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from ....core.bucket_pointer import resolve_active_bucket_id
 from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.transactions.ledger_walk import every_transaction
 from ....domain.transactions.models import TransactionCatalogue
 from ....tests.cli_envelope import unwrap_cli_result
 from ....tests.inventory import FIXTURES_DIR
@@ -46,7 +47,7 @@ def _import_statement(source: Path, *, json_format: bool = False) -> Result:
 def _stored_catalogue(bucket_id: str) -> TransactionCatalogue:
     # The test reads the store itself, outside any command, so it takes the lease a command would.
     with bundled_indexed_authority().operation() as operation:
-        return TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=operation)
+        return every_transaction(TransactionCatalogueRepository(bucket_id=bucket_id), operation=operation)
 
 
 def _ledger_rows() -> list[dict[str, Any]]:

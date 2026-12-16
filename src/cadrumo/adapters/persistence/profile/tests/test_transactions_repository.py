@@ -16,6 +16,7 @@ from .....domain.iva.deduction_facts import IvaDeductionClassificationProvenance
 from .....domain.iva.schema import IvaCategory, IvaRateKind
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
 from .....domain.transactions.errors import LedgerNoActiveBucketError, LedgerStorageError
+from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from .....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from .....tests.log_records import delivered_records
@@ -106,7 +107,9 @@ def test_transaction_repository_logs_bucket_fields(
     repo = TransactionCatalogueRepository(bucket_id=runtime_profile.bucket_id)
 
     with caplog.at_level("INFO", logger="cadrumo.adapters.persistence.profile.transactions"):
-        repo.save(repo.load(operation=pinned_operation_for_tests()), operation=pinned_operation_for_tests())
+        repo.save(
+            every_transaction(repo, operation=pinned_operation_for_tests()), operation=pinned_operation_for_tests()
+        )
 
     messages = [
         record.getMessage() for record in delivered_records(caplog, "cadrumo.adapters.persistence.profile.transactions")

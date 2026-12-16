@@ -19,6 +19,7 @@ from cadrumo.application.ledger.import_ports import (
 from cadrumo.application.ledger.models import LedgerSourceImportCommand
 from cadrumo.domain.transactions.enums import TransactionDirection
 from cadrumo.domain.transactions.errors import TransactionValidationError
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 from .....tests.log_records import delivered_records
 from .ledger_action_persistence_support import (
@@ -170,7 +171,7 @@ def test_import_dedup_keeps_opposite_direction_same_amount_narrative_date(
     assert second.skipped == 0
     assert {
         transaction.direction
-        for transaction in transaction_repository.load(operation=pinned_operation_for_tests()).values()
+        for transaction in every_transaction(transaction_repository, operation=pinned_operation_for_tests()).values()
     } == {
         TransactionDirection.INCOMING,
         TransactionDirection.OUTGOING,
@@ -217,7 +218,7 @@ def test_import_dedup_keeps_same_numeric_amount_in_different_currencies(
     assert second.skipped == 0
     assert {
         transaction.raw.currency
-        for transaction in transaction_repository.load(operation=pinned_operation_for_tests()).values()
+        for transaction in every_transaction(transaction_repository, operation=pinned_operation_for_tests()).values()
     } == {"EUR", "USD"}
 
 

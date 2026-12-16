@@ -7,8 +7,6 @@ import pytest
 from click.testing import Result
 
 from ....adapters.persistence.profile.transactions import TransactionCatalogueRepository
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.transactions.models import TransactionCatalogue
 from ...tests.ledger_corpus_support import (
     LEDGER_CORPUS_FILES,
     LEDGER_CORPUS_ROOT,
@@ -87,13 +85,18 @@ def test_an_imported_file_never_reads_the_whole_ledger(
     """
     import_ledger_corpus(invoke_cli=invoke_cli)
     loads: list[str] = []
-    load = TransactionCatalogueRepository.load
 
-    def counting(self: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
-        loads.append(self.bucket_id)
-        return load(self, operation=operation)
+    def counting_walk(name: str) -> Callable[..., object]:
+        walk = getattr(TransactionCatalogueRepository, name)
 
-    monkeypatch.setattr(TransactionCatalogueRepository, "load", counting)
+        def counting(self: TransactionCatalogueRepository, *args: object, **kwargs: object) -> object:
+            loads.append(self.bucket_id)
+            return walk(self, *args, **kwargs)
+
+        return counting
+
+    for walked in ("iter_filed_pages", "_load_catalogue"):
+        monkeypatch.setattr(TransactionCatalogueRepository, walked, counting_walk(walked))
     result = invoke_corpus_cli(
         ["app", "ledger", "import", "--file", str(LEDGER_CORPUS_ROOT / LEDGER_CORPUS_FILES[0]), "--provider", "csv"],
         invoke_cli=invoke_cli,

@@ -64,6 +64,7 @@ from cadrumo.entrypoints.tests.profile_persistence.verification_repository_suppo
 from cadrumo.tests.env_scope import ready_clave_settings
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.transactions.ledger_walk import every_transaction
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint, pytest.mark.usefixtures("authority_operation")]
 
@@ -139,7 +140,7 @@ def _stale(filed: _Filed) -> tuple[LedgerStaleFilingV1, ...]:
             bucket_id=BUCKET_ID,
             revisions=CalculationRevisionCatalogueRepository(objects=objects).load(operation=operation).revisions,
             work_units=work_units,
-            transactions=filed.transactions.load(operation=operation),
+            transactions=every_transaction(filed.transactions, operation=operation),
             register_reader=filed_register_reader(
                 bucket_id=BUCKET_ID, work_units=work_units, ports=ports, operation=operation
             ),
@@ -321,7 +322,7 @@ def test_an_invoice_saved_where_the_warning_named_a_presented_303_leaves_it_not_
             bucket_id=BUCKET_ID,
             revisions={presented.calculation_revision_id: presented},
             work_units=work_units,
-            transactions=filed.transactions.load(operation=operation),
+            transactions=every_transaction(filed.transactions, operation=operation),
             register_reader=filed_register_reader(
                 bucket_id=BUCKET_ID, work_units=work_units, ports=ports, operation=operation
             ),

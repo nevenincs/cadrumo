@@ -26,6 +26,7 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation,
 from ....domain.transactions.classification_rule import LedgerClassificationRule
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.errors import ClassificationRuleError
+from ....domain.transactions.ledger_walk import every_transaction
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ....domain.usage_ratios.model import UsageRatioProfile
@@ -169,7 +170,7 @@ def test_the_plan_matches_exactly_what_the_apply_writes(operation: PinnedAuthori
 
         written = {
             transaction.transaction_id: transaction
-            for transaction in scenario.ports.transaction_repository.load(operation=operation).values()
+            for transaction in every_transaction(scenario.ports.transaction_repository, operation=operation).values()
             if transaction.business_classification is not BusinessClassification.NOT_YET_PROCESSED
         }
         assert set(written) == {row.transaction_id for row in plan.matches}

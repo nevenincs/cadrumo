@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import date
+from typing import override
 
 import pytest
 
@@ -20,6 +21,7 @@ from ....domain.transactions.date_partition import (
 )
 from ....domain.transactions.models import TransactionCatalogue
 from ....domain.transactions.service import link_invoice
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ...tests.ledger_partition_support import partition_by_filing_date
 from ..catalogue_reads import verify_invoice_repository_links
 from ..catalogue_reads_ports import InvoiceCatalogueReadPorts
@@ -73,12 +75,13 @@ class _InvoiceCatalogueReader:
         return self._catalogue
 
 
-class _TransactionCatalogueReader:
+class _TransactionCatalogueReader(InMemoryLedgerReads):
     """Inward test fake for the application transaction projection capability."""
 
     def __init__(self, catalogue: TransactionCatalogue) -> None:
         self._catalogue = catalogue
 
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self._catalogue
 

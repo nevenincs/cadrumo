@@ -48,6 +48,7 @@ from cadrumo.domain.buckets.event import BucketEvent, BucketEventObjectType, Buc
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.modelos.invoice_fingerprint import InvoiceFingerprintVerdict
 from cadrumo.domain.modelos.participation_index import TransactionRevisionParticipationIndex
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import Transaction
 from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFact
 from cadrumo.entrypoints.cli.tests.modelo_work_scenarios import operator_profile_facts
@@ -248,7 +249,9 @@ def _read_encrypted_oracle(
     )
     try:
         ports = compose_ledger_action_ports(bucket_id=bucket_id, operation=authority_operation)
-        catalogue = TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=authority_operation)
+        catalogue = every_transaction(
+            TransactionCatalogueRepository(bucket_id=bucket_id), operation=authority_operation
+        )
         stored = catalogue.get(transaction_id)
         assert stored is not None
         assert stored.transaction_id == transaction_id

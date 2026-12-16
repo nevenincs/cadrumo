@@ -66,6 +66,7 @@ from ...domain.transactions.classification_job import (
     ClassificationProposal,
 )
 from ...domain.transactions.enums import BusinessClassification
+from ...domain.transactions.ledger_walk import every_transaction
 from .conformance_family_contract import (
     ConformanceFamily,
     ConformanceFamilyContext,
@@ -290,9 +291,9 @@ def _prepare_apply(context: ConformanceFamilyContext) -> ConformancePreparation:
         amount=Decimal("7.30"),
         description="classification job apply row",
     )
-    transaction = (
-        ledger_action_ports(context).transaction_repository.load(operation=context.operation).transactions[movement]
-    )
+    transaction = every_transaction(
+        ledger_action_ports(context).transaction_repository, operation=context.operation
+    ).transactions[movement]
     jobs = _jobs(context)
     job = ClassificationJob.enqueue(
         bucket_id=str(context.profile_id),
@@ -334,9 +335,9 @@ def _prepare_apply(context: ConformanceFamilyContext) -> ConformancePreparation:
         assert [(item.movement_id, item.outcome) for item in result.items] == [(movement, "applied")]
         stored = _jobs(context).get(job.job_id)
         assert [item.state for item in stored.items] == [ClassificationItemState.APPLIED]
-        applied = (
-            ledger_action_ports(context).transaction_repository.load(operation=context.operation).transactions[movement]
-        )
+        applied = every_transaction(
+            ledger_action_ports(context).transaction_repository, operation=context.operation
+        ).transactions[movement]
         assert applied.business_classification is BusinessClassification.PERSONAL
 
     return ConformancePreparation(

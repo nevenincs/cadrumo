@@ -35,6 +35,7 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.invoices.models import Invoice
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.transactions.enums import BusinessClassification
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import (
@@ -82,7 +83,7 @@ def _import_rows(
         bucket_event_repository=event_repository,
         operation=operation,
     )
-    catalogue = transaction_repository.load(operation=operation)
+    catalogue = every_transaction(transaction_repository, operation=operation)
     return [
         {"transaction_id": row.transaction_id, "expected_modified_at": row.modified_at.isoformat()}
         for row in sorted(catalogue.transactions.values(), key=lambda row: row.transaction_id)
@@ -111,7 +112,7 @@ def test_exclude_batch_answers_every_row_and_writes_only_the_seen_active_rows(
 
     with _ports(secure_objects) as ports:
         first = _run(LEDGER_EXCLUDE_BATCH_OPERATION_DEFINITION_ID, payload, ports)
-        catalogue = ports.transaction_repository.load(operation=operation)
+        catalogue = every_transaction(ports.transaction_repository, operation=operation)
 
     assert [(row.outcome, row.cause) for row in first] == [
         ("applied", None),
@@ -162,7 +163,7 @@ def test_link_and_attach_batches_write_each_row_through_the_single_actions(
     with _ports(secure_objects) as ports:
         linked = _run(LEDGER_LINK_BATCH_OPERATION_DEFINITION_ID, link, ports)
         attachments = {row["transaction_id"]: _attachment(ports, index) for index, row in enumerate(seen)}
-        current = ports.transaction_repository.load(operation=operation)
+        current = every_transaction(ports.transaction_repository, operation=operation)
         attach = LedgerAttachBatchRequest.model_validate(
             {
                 "profile_id": _PROFILE,
@@ -177,7 +178,7 @@ def test_link_and_attach_batches_write_each_row_through_the_single_actions(
             }
         )
         attached = _run(LEDGER_ATTACH_BATCH_OPERATION_DEFINITION_ID, attach, ports)
-        stored = ports.transaction_repository.load(operation=operation)
+        stored = every_transaction(ports.transaction_repository, operation=operation)
 
     assert [(row.outcome, row.cause) for row in linked] == [("applied", None), ("refused", "invalid")]
     assert stored.transactions[seen[0]["transaction_id"]].invoice_id == invoice.invoice_id
@@ -236,7 +237,7 @@ def test_one_thousand_row_batches_are_timed_per_form(
         )
         timings["link"] = time.perf_counter() - started
         attachments = {row["transaction_id"]: _attachment(ports, index) for index, row in enumerate(seen)}
-        current = ports.transaction_repository.load(operation=operation).transactions
+        current = every_transaction(ports.transaction_repository, operation=operation).transactions
         rows = tuple(
             {
                 "transaction_id": txid,
@@ -252,7 +253,7 @@ def test_one_thousand_row_batches_are_timed_per_form(
             ports,
         )
         timings["attach"] = time.perf_counter() - started
-        current = ports.transaction_repository.load(operation=operation).transactions
+        current = every_transaction(ports.transaction_repository, operation=operation).transactions
         rows = tuple(
             {"transaction_id": txid, "expected_modified_at": current[txid].modified_at.isoformat()}
             for txid in (row["transaction_id"] for row in seen)

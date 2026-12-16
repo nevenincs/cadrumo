@@ -23,6 +23,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from functools import cache
 from pathlib import Path
+from typing import override
 
 import pytest
 
@@ -56,6 +57,8 @@ from cadrumo.domain.user_profile.tests.imputation_criterion_facts import cash_cr
 from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
 
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.transactions.ledger_walk import every_transaction
+from .....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from .published_authority_support import published_authority_operation
 
 
@@ -69,12 +72,13 @@ class _InvoiceCatalogueReader:
         return self._catalogue
 
 
-class _TransactionCatalogueReader:
+class _TransactionCatalogueReader(InMemoryLedgerReads):
     """In-memory transaction reader for the resolver's application-owned port."""
 
     def __init__(self, catalogue: TransactionCatalogue) -> None:
         self._catalogue = catalogue
 
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self._catalogue
 
@@ -327,7 +331,7 @@ def _resolve_renta(repository: TransactionCatalogueRepository) -> CalculationSou
             transaction_repository=repository,
             ports=_catalogue_read_ports(
                 invoices=InvoiceCatalogue(),
-                transactions=repository.load(operation=operation),
+                transactions=every_transaction(repository, operation=operation),
             ),
         ).resolve(
             CalculationSourceContext(

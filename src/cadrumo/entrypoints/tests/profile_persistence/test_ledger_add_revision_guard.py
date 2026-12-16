@@ -27,6 +27,7 @@ from ....application.ledger.tests.manual_transaction_support import create_manua
 from ....core.secure_object_write import SecureObjectWrite
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
+from ....domain.transactions.ledger_walk import every_transaction
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ....domain.usage_ratios.model import UsageRatioProfile
@@ -131,7 +132,7 @@ def test_guarded_manual_add_is_stored_beside_a_concurrent_unrelated_row(
             add_command, ports=ports, occurred_at=_NOW, require_revision_guard=True, operation=operation
         )
 
-        saved = transactions.load(operation=operation)
+        saved = every_transaction(transactions, operation=operation)
         stored_events = events.load()
 
     assert raced

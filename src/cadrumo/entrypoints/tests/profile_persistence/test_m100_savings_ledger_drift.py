@@ -28,6 +28,7 @@ from cadrumo.core.retencion_soportada import RetencionSoportadaClase
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.modelos.calculation_revision import CalculationRevision
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.tests.savings_link_rows import savings_row
 from cadrumo.entrypoints.ledger_action_composition import compose_ledger_action_ports
@@ -149,7 +150,7 @@ def _drift_keys(revision: CalculationRevision) -> list[str]:
 
 def _replace(objects: SecureObjectRepository, row: Transaction, *, operation: PinnedAuthorityOperation) -> None:
     store = _store(objects)
-    rows = {item.transaction_id: item for item in store.load(operation=operation).values()}
+    rows = {item.transaction_id: item for item in every_transaction(store, operation=operation).values()}
     rows[row.transaction_id] = row
     store.save(TransactionCatalogue.from_transactions(tuple(rows.values()), authority=operation), operation=operation)
 

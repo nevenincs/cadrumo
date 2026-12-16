@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Iterator, Mapping
 from datetime import date
 from pathlib import Path
+from typing import override
 
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
@@ -24,6 +25,7 @@ from ....domain.transactions.date_partition import (
     OutOfWindowTransactionSummary,
 )
 from ....domain.transactions.models import Transaction, TransactionCatalogue
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ...calculations.observations_repository import (
     CalculationObservationStorageProtocol,
     ObservationEnvelopePayload,
@@ -32,7 +34,7 @@ from ...calculations.tests.observation_repository_stubs import ObservationReposi
 from ...filing.draft_review_ports import DraftReviewPorts
 
 
-class InMemoryTransactionRepository:
+class InMemoryTransactionRepository(InMemoryLedgerReads):
     """Minimal transaction capability with an explicit optional failure."""
 
     def __init__(
@@ -53,11 +55,13 @@ class InMemoryTransactionRepository:
             raise self._error
         return self._catalogue is not None
 
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         if self._error is not None:
             raise self._error
         return self._catalogue or TransactionCatalogue.from_transactions((), authority=operation)
 
+    @override
     def load_for_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:

@@ -14,6 +14,7 @@ from .....core.time.clock import now
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import TransactionCatalogue
 from ...storage.sql.secure_objects import SecureObjectRepository
 from ...storage.tests.secure_sql import isolated_runtime_profile
@@ -109,7 +110,7 @@ def test_index_rebuild_is_admitted_once_and_a_bucket_with_its_index_admits_nothi
             ).in_window
             == catalogue
         )
-        assert again.load(operation=authority_operation) == catalogue
+        assert every_transaction(again, operation=authority_operation) == catalogue
         assert admissions == adopted, "a bucket that has its index must not enter writer admission to read"
 
 
@@ -162,10 +163,11 @@ def test_date_edit_is_atomic_and_never_opens_the_full_catalogue(
             description="synthetic routing fixture",
         )
 
-        def refuse_full_read():
+        def refuse_full_read(*_args: object, **_kwargs: object) -> None:
             raise AssertionError("a single edit loaded the full ledger")
 
-        monkeypatch.setattr(repo, "load", refuse_full_read)
+        monkeypatch.setattr(repo, "iter_filed_pages", refuse_full_read)
+        monkeypatch.setattr(repo, "_load_catalogue", refuse_full_read)
         if fail_routing:
 
             def fault(_conn, _cursor, statement, _params, _context, _many):

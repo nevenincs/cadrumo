@@ -18,6 +18,7 @@ from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.transactions.enums import TransactionDirection
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .ledger_action_create_support import ledger_ports_for_test
@@ -99,7 +100,7 @@ def test_reset_ledger_catalogue_clears_bucket_when_unblocked_and_emits_event(
     assert report.reset is True
     assert report.removed_transaction_ids == tuple(sorted((first.ref.transaction_id, second.ref.transaction_id)))
     assert report.cascaded_purchase_invoice_evidence_ids == (purchase_evidence.invoice_id,)
-    assert transaction_repository.load(operation=operation).transactions == {}
+    assert every_transaction(transaction_repository, operation=operation).transactions == {}
     detached = invoice_repository.load().get(purchase_evidence.invoice_id)
     assert detached is not None
     assert detached.linked_transaction_ids == ()
@@ -154,7 +155,7 @@ def test_reset_ledger_catalogue_clears_a_large_ledger_without_payload_overflow(
             )
             created_ids.append(created.ref.transaction_id)
 
-    assert len(transaction_repository.load(operation=operation).transactions) == row_count
+    assert len(every_transaction(transaction_repository, operation=operation).transactions) == row_count
 
     report = reset_ledger_catalogue(
         bucket_id=BUCKET_ID,
@@ -170,7 +171,7 @@ def test_reset_ledger_catalogue_clears_a_large_ledger_without_payload_overflow(
 
     assert report.reset is True
     assert report.removed_transaction_ids == tuple(sorted(created_ids))
-    assert transaction_repository.load(operation=operation).transactions == {}
+    assert every_transaction(transaction_repository, operation=operation).transactions == {}
     reset_events = [
         event
         for event in event_repository.load().for_bucket(BUCKET_ID)

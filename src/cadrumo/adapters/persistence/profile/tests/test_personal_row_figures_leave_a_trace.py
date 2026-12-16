@@ -29,6 +29,7 @@ from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.iva.schema import IvaCashAccountingPaymentEvidence, IvaCashAccountingTreatment
 from .....domain.transactions.classification_effects import fields_refused_by_classification
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
+from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import TransactionCatalogue
 from .....domain.transactions.repository import transaction_object_key
 from ...storage.secure_object_namespaces import TRANSACTION_CATALOGUE_NAMESPACE
@@ -184,7 +185,7 @@ def test_a_write_through_another_repository_instance_records_the_dropped_figures
 ) -> None:
     transaction_id = _store_legacy_personal_row(ledger, operation=operation)
     events_before = {event.event_id for event in _events_for(ledger, transaction_id)}
-    loaded = ledger.transactions.load(operation=operation)
+    loaded = every_transaction(ledger.transactions, operation=operation)
     edited = loaded.transactions[transaction_id].model_copy(update={"notes": "edited elsewhere"})
 
     _another_instance(ledger).save(
@@ -209,7 +210,7 @@ def test_saving_an_untouched_legacy_row_through_another_instance_keeps_its_bytes
     transaction_id = _store_legacy_personal_row(ledger, operation=operation)
     before = _stored_envelope(ledger, transaction_id)[1].payload
     events_before = frozenset(ledger.events.load().events)
-    loaded = ledger.transactions.load(operation=operation)
+    loaded = every_transaction(ledger.transactions, operation=operation)
     copied = TransactionCatalogue.from_transactions((row.model_copy() for row in loaded.values()), authority=operation)
 
     _another_instance(ledger).save(loaded, operation=operation)

@@ -18,6 +18,7 @@ from .....domain.calculations.registry.authority import (
 from .....domain.categories.spending_category import SpendingCategory
 from .....domain.transactions.enums import BusinessClassification, TransactionLifecycleState
 from .....domain.transactions.errors import TransactionValidationError
+from .....domain.transactions.ledger_walk import every_transaction
 from ...storage.sql.secure_objects import SecureObjectRepository
 from ..buckets import BucketEventHistoryRepository
 from ..transactions import TransactionCatalogueRepository
@@ -85,7 +86,7 @@ def test_reject_split_suggestion_records_kind_split(
         payload = recorded[0].payload
         assert payload["suggestion_kind"] == "split"
         assert payload["child_count"] == "2"
-        txn = repository.load(operation=_authority_operation_for_test).get(tx_id)
+        txn = every_transaction(repository, operation=_authority_operation_for_test).get(tx_id)
         assert txn is not None
         assert txn.lifecycle_state is TransactionLifecycleState.ACTIVE
 

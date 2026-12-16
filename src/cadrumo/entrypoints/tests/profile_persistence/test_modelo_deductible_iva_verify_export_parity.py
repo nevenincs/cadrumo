@@ -52,6 +52,7 @@ from cadrumo.domain.modelos.calculation_repository import upsert_calculation_rev
 from cadrumo.domain.modelos.calculation_revision import CalculationRevisionState, derive_calculation_revision_id
 from cadrumo.domain.modelos.verification_report import ModeloVerificationFindingSeverity
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
@@ -216,7 +217,7 @@ def _verify_and_export(shape: _Revision, expense: Transaction, tmp_path: Path) -
         work_unit_id, baseline_id = _seed(shape, bucket_id=bucket_id, operation=operation)
         transactions = TransactionCatalogueRepository(bucket_id=bucket_id)
         transactions.save(TransactionCatalogue.from_transactions((expense,), authority=operation), operation=operation)
-        catalogue = transactions.load(operation=operation)
+        catalogue = every_transaction(transactions, operation=operation)
         revisions = CalculationRevisionCatalogueRepository()
         seeded = revisions.load(operation=operation).get(baseline_id)
         work_unit = WorkUnitCatalogueRepository().load().get(work_unit_id)

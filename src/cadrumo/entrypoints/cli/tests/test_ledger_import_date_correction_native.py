@@ -12,6 +12,7 @@ import pytest
 from ....adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ....domain.transactions.ledger_walk import every_transaction
 from ....domain.transactions.models import TransactionCatalogue, derive_transaction_id
 from ....tests.cli_envelope import unwrap_cli_result
 from ....tests.pdf_fixtures import text_pdf_bytes
@@ -34,7 +35,7 @@ def _ledger(profile: RegisteredCliProfile, *arguments: str) -> dict[str, Any]:
 
 def _catalogue(profile: RegisteredCliProfile, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
     bucket_id = reauthenticate_native_profile(profile, authority_operation=operation)
-    return TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=operation)
+    return every_transaction(TransactionCatalogueRepository(bucket_id=bucket_id), operation=operation)
 
 
 def test_native_imported_value_date_correction_keeps_statement_provenance_and_dedupes_replay(

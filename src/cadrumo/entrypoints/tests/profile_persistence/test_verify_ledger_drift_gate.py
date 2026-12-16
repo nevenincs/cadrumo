@@ -63,6 +63,7 @@ from cadrumo.domain.modelos.verification_report import (
     VerificationReport,
 )
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import Transaction
 from cadrumo.domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from cadrumo.entrypoints.adapter_composition_work_ports import (
@@ -135,7 +136,7 @@ def _verification_ports(repos: _Repos, *, operation: PinnedAuthorityOperation) -
 def _transaction(tx_repo: TransactionCatalogueRepositoryProtocol, transaction_id: str) -> Transaction | None:
     """Read one stored ledger row under the published authority its registry vocabulary validates against."""
     with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
-        return tx_repo.load(operation=operation).get(transaction_id)
+        return every_transaction(tx_repo, operation=operation).get(transaction_id)
 
 
 def _row(tx_repo: TransactionCatalogueRepository, transaction_id: str) -> Transaction:

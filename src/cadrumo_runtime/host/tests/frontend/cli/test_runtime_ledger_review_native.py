@@ -32,6 +32,7 @@ from cadrumo.core.model_roles import ModelRole
 from cadrumo.domain.buckets.event import BucketEvent, BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionLifecycleState
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import TransactionCatalogue
 from cadrumo.tests.cli_envelope import unwrap_cli_result
 from cadrumo.tests.llm_vision_evidence_support import json_array, json_object, png_image
@@ -171,7 +172,9 @@ class _NativeReview:
             profile_decode_context=self.operation.profile_decode_context(),
         )
         try:
-            catalogue = TransactionCatalogueRepository(bucket_id=login.bucket_id).load(operation=operation)
+            catalogue = every_transaction(
+                TransactionCatalogueRepository(bucket_id=login.bucket_id), operation=operation
+            )
             # Password observation emits login events. Compare ledger domain
             # events only, so a successful login cannot look like a row write.
             events = tuple(

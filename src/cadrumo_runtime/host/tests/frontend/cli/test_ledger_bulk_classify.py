@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from cadrumo.adapters.persistence.profile.tests.sealed_profile_world import copy_sealed_tree, sealed_tree
 from cadrumo.adapters.persistence.storage.master_key.active_session import close_active_bucket_session
 from cadrumo.core.config import override_settings
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.entrypoints.cli.ledger_rule_results import (
     ClassificationRulePayload,
     RuleApplyAppliedPayload,
@@ -170,11 +171,9 @@ def _stored_transaction(transaction_id: str) -> Any:
                 profile_decode_context=operation.profile_decode_context(),
             )
             assert login.bucket_id == bucket_id
-            return (
-                TransactionCatalogueRepository(bucket_id=bucket_id)
-                .load(operation=operation)
-                .transactions[transaction_id]
-            )
+            return every_transaction(
+                TransactionCatalogueRepository(bucket_id=bucket_id), operation=operation
+            ).transactions[transaction_id]
     finally:
         close_active_bucket_session()
 

@@ -19,6 +19,7 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.categories.spending_category import SpendingCategory
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
 from cadrumo.domain.transactions.errors import TransactionValidationError
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.usage_ratios.model import UsageRatioProfile
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
@@ -86,7 +87,9 @@ def test_update_manual_transaction_refuses_finalized_modelo_reference(
             occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
         )
 
-    assert tuple(transaction_repository.load(operation=operation).transactions) == (created.ref.transaction_id,)
+    assert tuple(every_transaction(transaction_repository, operation=operation).transactions) == (
+        created.ref.transaction_id,
+    )
     assert [event.event_type for event in event_repository.load().for_bucket(BUCKET_ID)] == [
         BucketEventType.LEDGER_TRANSACTION_CREATED,
     ]
@@ -145,7 +148,7 @@ def test_update_manual_transaction_rejects_usage_ratio_drift_without_event_or_sa
             occurred_at=datetime(2026, 5, 2, 10, 0, tzinfo=UTC),
         )
 
-    reloaded = transaction_repository.load(operation=pinned_operation_for_tests())
+    reloaded = every_transaction(transaction_repository, operation=pinned_operation_for_tests())
     assert tuple(reloaded.transactions) == (created.ref.transaction_id,)
     events = event_repository.load().for_bucket(BUCKET_ID)
     assert [event.event_type for event in events] == [BucketEventType.LEDGER_TRANSACTION_CREATED]

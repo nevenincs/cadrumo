@@ -35,6 +35,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from datetime import date
 from decimal import Decimal
+from typing import override
 
 import pytest
 
@@ -56,6 +57,7 @@ from .....domain.invoices.models import Invoice
 from .....domain.iva.schema import InvoiceKind, IvaCategory
 from .....domain.transactions.date_partition import LedgerDatePartition
 from .....domain.transactions.models import TransactionCatalogue
+from .....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ....outbound.fx.tests.recorded_ecb_rates import recorded_ecb_rate_provider
 from ...storage.sql.secure_objects import SecureObjectRepository
 from ..catalogue_reads import InvoiceCatalogueReadAdapter
@@ -72,7 +74,8 @@ _PERIOD = "1T"
 _BASE = Decimal("4500.00")
 
 
-class _EmptyTransactionCatalogueReader:
+class _EmptyTransactionCatalogueReader(InMemoryLedgerReads):
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue()
 

@@ -31,6 +31,7 @@ from ...core.operations import OperationEffect
 from ...domain.buckets.event import BucketEventHistoryCatalogue, BucketEventObjectType, BucketEventType
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.enums import TransactionDirection, TransactionLifecycleState
+from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.models import Transaction
 from ..ledger_action_composition import compose_ledger_action_ports
 
@@ -119,7 +120,7 @@ def prepare_ledger_lifecycle_operation_conformance_case(
             occurred_at=_SEED_AT + timedelta(minutes=1),
         )
 
-    transaction_before = ports.transaction_repository.load(operation=operation).get(transaction_id)
+    transaction_before = every_transaction(ports.transaction_repository, operation=operation).get(transaction_id)
     if transaction_before is None:
         raise RuntimeError("canonical lifecycle conformance transaction disappeared during setup")
     expected_before = TransactionLifecycleState.ARCHIVED if action == "restore" else TransactionLifecycleState.ACTIVE
@@ -164,7 +165,7 @@ def assert_ledger_lifecycle_operation_conformance_result(
 
     bucket_id = str(case.profile_id)
     ports = compose_ledger_action_ports(bucket_id=bucket_id, operation=case.operation)
-    transaction = ports.transaction_repository.load(operation=operation).get(case.transaction_id)
+    transaction = every_transaction(ports.transaction_repository, operation=operation).get(case.transaction_id)
     assert transaction is not None
     assert transaction.transaction_id == case.transaction_id
     assert transaction.lifecycle_state is _TARGET_STATE[case.definition_id]

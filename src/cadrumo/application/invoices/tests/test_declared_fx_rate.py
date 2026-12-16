@@ -15,6 +15,7 @@ from collections.abc import Iterable
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import override
 from uuid import UUID
 
 import pytest
@@ -31,6 +32,7 @@ from ....domain.invoices.models import Invoice
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.models import TransactionCatalogue
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ...aggregation.errors import AggregationValidationError
 from ...aggregation.modelo_bindings_invoice_iva import line_eur_amounts_or_refuse
 from ..bulk_import import import_invoices_from_rows, read_bulk_invoice_import_source
@@ -149,7 +151,8 @@ class _NoSealedRevisions:
         return ()
 
 
-class _UnusedTransactionReader:
+class _UnusedTransactionReader(InMemoryLedgerReads):
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         raise AssertionError("an exchange-rate correction must not read transactions")
 

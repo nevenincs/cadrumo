@@ -53,6 +53,7 @@ from cadrumo.domain.modelos.work_unit_repository import (
     WorkUnitCatalogueRepositoryProtocol,
 )
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import Transaction
 from cadrumo.domain.usage_ratios.model import UsageRatioProfile
 
@@ -216,7 +217,7 @@ def drive_create_manual_transaction(
         result = create_manual_transaction(
             command, ports=ports, occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=_UTC), operation=operation
         )
-    reloaded = transaction_repository.load(operation=operation)
+    reloaded = every_transaction(transaction_repository, operation=operation)
     persisted = reloaded.get(result.ref.transaction_id)
     assert persisted is not None
     assert tuple(reloaded.transactions) == (result.ref.transaction_id,)

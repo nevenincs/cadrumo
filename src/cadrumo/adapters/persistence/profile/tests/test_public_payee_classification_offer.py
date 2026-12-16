@@ -66,6 +66,7 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import filing_
 from cadrumo.domain.currency.service import CurrencyNormalizationService
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.transactions.enums import BusinessClassification
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.own_accounts import OwnAccountRegister
 
@@ -142,8 +143,8 @@ def _imported(secure_objects: SecureObjectRepository, operation: PinnedAuthority
 
 
 def _rows(secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation) -> dict[str, Transaction]:
-    catalogue = TransactionCatalogueRepository(bucket_id=str(PROFILE_ID), objects=secure_objects).load(
-        operation=operation
+    catalogue = every_transaction(
+        TransactionCatalogueRepository(bucket_id=str(PROFILE_ID), objects=secure_objects), operation=operation
     )
     return {row.raw.counterparty or "": row for row in catalogue.transactions.values()}
 

@@ -7,7 +7,7 @@ from collections.abc import AsyncGenerator, Iterable
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta, timezone
 from types import SimpleNamespace
-from typing import cast
+from typing import cast, override
 from uuid import UUID
 
 import pytest
@@ -52,6 +52,7 @@ from ....domain.transactions.classification_rule import LedgerClassificationRule
 from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.enums import BusinessClassification
 from ....domain.transactions.models import Transaction, TransactionCatalogue
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ..rule_contracts import (
     LedgerRuleAddProjection,
     LedgerRuleAddRequest,
@@ -121,11 +122,12 @@ def _executor_context(
     return context, operation, phases, effects, operands
 
 
-class _EmptyTransactionRepository:
+class _EmptyTransactionRepository(InMemoryLedgerReads):
     def __init__(self, *, bucket_id: str) -> None:
         self.bucket_id = bucket_id
         self.load_calls = 0
 
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         self.load_calls += 1
         return TransactionCatalogue()
@@ -502,7 +504,7 @@ class _EventHistoryProbe:
         return BucketEventHistoryCatalogue(), f"event-revision-{self.reads}"
 
 
-class _ConflictThenWriteProbe:
+class _ConflictThenWriteProbe(InMemoryLedgerReads):
     def __init__(self, fence: _FenceProbe, *, fail_after_mutation: bool) -> None:
         self._fence = fence
         self._fail_after_mutation = fail_after_mutation
@@ -513,9 +515,11 @@ class _ConflictThenWriteProbe:
     def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         return False
 
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue()
 
+    @override
     def load_for_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:

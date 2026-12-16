@@ -14,6 +14,7 @@ from .....domain.categories.spending_category import SpendingCategory
 from .....domain.iva.schema import IvaCategory
 from .....domain.transactions.enums import BusinessClassification, TransactionLifecycleState
 from .....domain.transactions.errors import TransactionValidationError
+from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import TransactionCatalogue
 from ...storage.sql.secure_objects import SecureObjectRepository
 from ..buckets import BucketEventHistoryRepository
@@ -119,7 +120,7 @@ def test_apply_evidence_classification_writes_in_place_from_the_lone_child(
             operation=operation,
         )
 
-    catalogue = repository.load(operation=operation)
+    catalogue = every_transaction(repository, operation=operation)
     parent = catalogue.get(tx_id)
     assert parent is not None
     assert parent.lifecycle_state is TransactionLifecycleState.ACTIVE
@@ -176,7 +177,7 @@ def test_no_split_reviewed_classification_refuses_stale_parent_and_preserves_enc
     """The lone-child apply cannot replace a row edited after evidence review."""
     repository, events, objects = repositories
     tx_id = seed_parent(repository, amount=Decimal("121.00"), operation=operation)
-    reviewed = repository.load(operation=operation).get(tx_id)
+    reviewed = every_transaction(repository, operation=operation).get(tx_id)
     assert reviewed is not None
     suggestion = suggest_evidence_split(
         bucket_id=BUCKET,
@@ -209,7 +210,7 @@ def test_no_split_reviewed_classification_refuses_stale_parent_and_preserves_enc
             expected_current=reviewed,
             operation=operation,
         )
-    stored = repository.load(operation=operation)
+    stored = every_transaction(repository, operation=operation)
     assert stored.get(tx_id) == newer
     assert tuple(stored.values()) == (newer,)
     assert newer.lifecycle_state is TransactionLifecycleState.ACTIVE

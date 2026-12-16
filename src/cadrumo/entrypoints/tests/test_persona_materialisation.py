@@ -59,6 +59,7 @@ from ...domain.contribuyente.inmueble_record import AdquisicionTitulo
 from ...domain.contribuyente.inventory.records import MovementKind
 from ...domain.modelos.calculation_revision import CalculationRevisionState
 from ...domain.modelos.filing_record import AeatConfirmationState, FilingOrigin, ModeloRecordStatus
+from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.models import TransactionCatalogue
 from ...domain.transactions.rental_link import RENTAL_LINK_IRPF_CATEGORY
 from ...domain.user_profile.values import ProfileSetupState
@@ -108,9 +109,12 @@ def test_a_persona_replays_through_production_operations(
     with materialised_persona(persona_id, tmp_path) as materialised:
         persona, world = materialised.persona, materialised.world
         record = load_profile_record(world)
-        stored = compose_ledger_action_ports(
-            bucket_id=str(world.profile_id), operation=world.operation
-        ).transaction_repository.load(operation=operation)
+        stored = every_transaction(
+            compose_ledger_action_ports(
+                bucket_id=str(world.profile_id), operation=world.operation
+            ).transaction_repository,
+            operation=operation,
+        )
         withholding = [
             row
             for ejercicio in {item.ejercicio.resolve(world.envelope) for item in persona.withholding_certificates}
@@ -355,9 +359,12 @@ def test_a_profile_scope_replay_records_the_profile_and_no_household_or_ledger(
         persona, world = materialised.persona, materialised.world
         values = _profile_values(world)
         setup_state = load_profile_record(world).setup_state
-        stored = compose_ledger_action_ports(
-            bucket_id=str(world.profile_id), operation=world.operation
-        ).transaction_repository.load(operation=operation)
+        stored = every_transaction(
+            compose_ledger_action_ports(
+                bucket_id=str(world.profile_id), operation=world.operation
+            ).transaction_repository,
+            operation=operation,
+        )
         withholding = run_operation(
             world,
             RETENCION_SOPORTADA_LIST_OPERATION_DEFINITION_ID,
@@ -422,9 +429,12 @@ def test_a_reused_replay_gives_each_consumer_an_isolated_profile(tmp_path: Path)
                         values=(ProfileRepeatableRowValue(field_key="description", value=marker),),
                     ),
                 )
-            stored = compose_ledger_action_ports(
-                bucket_id=str(world.profile_id), operation=world.operation
-            ).transaction_repository.load(operation=operation)
+            stored = every_transaction(
+                compose_ledger_action_ports(
+                    bucket_id=str(world.profile_id), operation=world.operation
+                ).transaction_repository,
+                operation=operation,
+            )
             assert set(stored.transactions) >= set(materialised.transactions.values())
             return _profile_values(world), materialised, opened
 

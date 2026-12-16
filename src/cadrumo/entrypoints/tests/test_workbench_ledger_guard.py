@@ -111,7 +111,7 @@ def _calls(codes: tuple[CodeType, ...], action: Callable[[], object]) -> dict[Co
     return counts
 
 
-_TRANSACTION_LOAD = TransactionCatalogueRepository.load.__code__
+_TRANSACTION_LOAD = TransactionCatalogueRepository._load_walk_page.__code__
 _INVOICE_LOAD = InvoiceCatalogueRepository.load.__code__
 
 

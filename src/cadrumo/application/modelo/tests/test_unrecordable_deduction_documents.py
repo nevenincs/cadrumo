@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import override
 
 import pytest
 
@@ -33,6 +34,7 @@ from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.enums import TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ..preconditions import ModeloPreconditionFailure
 from ..verification_iva_evidence import append_iva_selected_scope_evidence_finding
 from ..work_form_findings import finding_action_locale_key
@@ -46,7 +48,7 @@ _PERIOD = Period.from_year_and_code(_YEAR, "1T")
 
 
 @dataclass
-class Transactions:
+class Transactions(InMemoryLedgerReads):
     """Read-only typed unit fixture; a finding must never write the ledger."""
 
     bucket_id: str
@@ -55,6 +57,7 @@ class Transactions:
     def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         return True
 
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self.catalogue
 
@@ -66,6 +69,7 @@ class Transactions:
             authority=operation,
         )
 
+    @override
     def load_for_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:

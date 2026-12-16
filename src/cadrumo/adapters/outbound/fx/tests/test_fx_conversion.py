@@ -48,6 +48,7 @@ from cadrumo.domain.transactions.enums import TransactionDirection
 from cadrumo.tests.ecb_stub import ecb_csv_fetch
 
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.transactions.ledger_walk import every_transaction
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter, pytest.mark.usefixtures("operation")]
 
@@ -107,7 +108,7 @@ def test_usd_import_populates_fx_rate_and_value_in_eur(
     )
 
     assert result.summary.imported == 1, result
-    catalogue = repo.load(operation=operation)
+    catalogue = every_transaction(repo, operation=operation)
     transactions = list(catalogue.values())
     assert len(transactions) == 1
     tx = transactions[0]
@@ -140,7 +141,7 @@ def test_missing_rate_leaves_fx_fields_absent(
     )
 
     assert result.summary.imported == 1
-    catalogue = repo.load(operation=operation)
+    catalogue = every_transaction(repo, operation=operation)
     tx = next(iter(catalogue.values()))
     assert tx.fx_rate is None
     assert tx.value_in_eur is None
@@ -189,7 +190,7 @@ def test_anti_tautology_mutated_rate_changes_value_in_eur(
     )
     assert result_mutant.summary.imported == 1
 
-    catalogue = repo_canonical.load(operation=operation)
+    catalogue = every_transaction(repo_canonical, operation=operation)
     txs = {tx.raw.provider_transaction_id: tx for tx in catalogue.values()}
 
     canonical_eur = txs["usd-antitauto-canonical"].value_in_eur

@@ -42,6 +42,7 @@ from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.transactions.ledger_walk import every_transaction
 from .issued_invoice_support import paid_servicios_invoice
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -147,7 +148,7 @@ def test_event_rolls_back_with_the_catalogues_on_a_mid_batch_failure(tmp_path: P
         events.save(events.load())  # give the history row a revision to stale against
         result = link_invoice_transaction_catalogues(
             invoices_repo.load(),
-            transactions_repo.load(operation=pinned_operation_for_tests()),
+            every_transaction(transactions_repo, operation=pinned_operation_for_tests()),
             invoice_id=invoice.invoice_id,
             transaction_id=transaction.transaction_id,
         )
@@ -169,11 +170,9 @@ def test_event_rolls_back_with_the_catalogues_on_a_mid_batch_failure(tmp_path: P
 
         assert result.invoices.get(invoice.invoice_id) is not None  # the link was computed
         stored_invoice = InvoiceCatalogueRepository(bucket_id=profile.bucket_id).load().get(invoice.invoice_id)
-        stored_transaction = (
-            TransactionCatalogueRepository(bucket_id=profile.bucket_id)
-            .load(operation=pinned_operation_for_tests())
-            .get(transaction.transaction_id)
-        )
+        stored_transaction = every_transaction(
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=pinned_operation_for_tests()
+        ).get(transaction.transaction_id)
         assert stored_invoice is not None
         assert stored_transaction is not None
         assert stored_invoice.linked_transaction_ids == ()
@@ -216,11 +215,9 @@ def test_link_gives_a_movement_without_counterparty_the_invoice_counterparty(tmp
             profile.bucket_id, profile.repository, events, invoice, transaction, operation=pinned_operation_for_tests()
         )
 
-        stored = (
-            TransactionCatalogueRepository(bucket_id=profile.bucket_id)
-            .load(operation=pinned_operation_for_tests())
-            .get(transaction.transaction_id)
-        )
+        stored = every_transaction(
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=pinned_operation_for_tests()
+        ).get(transaction.transaction_id)
         assert stored is not None
         assert stored.invoice_id == invoice.invoice_id
         assert invoice.counterparty_name
@@ -245,11 +242,9 @@ def test_link_keeps_the_counterparty_a_movement_already_names(tmp_path: Path) ->
             profile.bucket_id, profile.repository, events, invoice, transaction, operation=pinned_operation_for_tests()
         )
 
-        stored = (
-            TransactionCatalogueRepository(bucket_id=profile.bucket_id)
-            .load(operation=pinned_operation_for_tests())
-            .get(transaction.transaction_id)
-        )
+        stored = every_transaction(
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=pinned_operation_for_tests()
+        ).get(transaction.transaction_id)
         assert stored is not None
         assert stored.invoice_id == invoice.invoice_id
         assert stored.raw.counterparty == "Otro nombre"

@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from datetime import date
 from decimal import Decimal
 from functools import cache
+from typing import override
 
 import pytest
 
@@ -26,6 +27,7 @@ from .....domain.invoices.models import Invoice, InvoiceLine
 from .....domain.iva.schema import InvoiceKind as CatalogueInvoiceKind
 from .....domain.transactions.date_partition import LedgerDatePartition
 from .....domain.transactions.models import TransactionCatalogue
+from .....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ...storage.sql.secure_objects import SecureObjectRepository
 from ..catalogue_reads import InvoiceCatalogueReadAdapter
 from ..invoices import InvoiceCatalogueRepository
@@ -43,7 +45,8 @@ class _EmptyInvoiceCatalogueReader:
         return InvoiceCatalogue()
 
 
-class _EmptyTransactionCatalogueReader:
+class _EmptyTransactionCatalogueReader(InMemoryLedgerReads):
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue()
 

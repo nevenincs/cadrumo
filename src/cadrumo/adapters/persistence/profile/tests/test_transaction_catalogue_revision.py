@@ -29,6 +29,7 @@ from cadrumo.domain.transactions.repository import transaction_object_key
 
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from .....domain.transactions.ledger_walk import every_transaction
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
@@ -173,7 +174,7 @@ def test_full_snapshot_cas_assertions_catch_a_row_change_at_batch_commit(
                 operation_catalogue, expected_revision_id=expected_revision, extra_writes=(), operation=operation
             )
 
-        saved = repository.load(operation=operation)
+        saved = every_transaction(repository, operation=operation)
         saved_parent = saved.get(parent.transaction_id)
         saved_other = saved.get(other.transaction_id)
 

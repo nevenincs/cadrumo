@@ -25,6 +25,7 @@ from cadrumo.application.ledger.read_ports import LedgerReadPorts
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
+from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from .....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from .....domain.transactions.repository import transaction_object_key
@@ -130,7 +131,7 @@ def test_full_load_and_manual_listing_equal_the_fully_validated_oracle(
             seeded, operation=authority_operation
         )
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        loaded = repository.load(operation=authority_operation)
+        loaded = every_transaction(repository, operation=authority_operation)
         oracle = _oracle_catalogue(profile.repository, list(loaded.transactions), authority=authority_operation)
         ports = LedgerReadPorts(
             operation=authority_operation,

@@ -109,6 +109,7 @@ from cadrumo.entrypoints.tests.profile_persistence.file_flow_test_support import
 from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ....adapters.persistence.profile.tests.ready_profile_support import seed_ready_profile
 from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.transactions.ledger_walk import every_transaction
 from .ready_profile_taxpayer import ready_profile_tax_id
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
@@ -753,7 +754,7 @@ def _with_unclassified_movement(quarter: _Quarter, *, operation: PinnedAuthority
             "source_jurisdiction": "ES",
         },
     )
-    held = quarter.transactions.load(operation=operation)
+    held = every_transaction(quarter.transactions, operation=operation)
     quarter.transactions.save(
         TransactionCatalogue.model_validate(
             {**{t.transaction_id: t for t in held.values()}, movement.transaction_id: movement},

@@ -21,6 +21,7 @@ from cadrumo.domain.calculations.registry.authority import bundled_indexed_autho
 from cadrumo.domain.categories.spending_category import SpendingCategory
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
 from cadrumo.domain.transactions.errors import TransactionValidationError
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.usage_ratios.model import UsageRatioProfile
 from cadrumo.entrypoints.ledger_action_composition import compose_ledger_action_ports
 
@@ -79,7 +80,9 @@ def test_create_manual_transaction_validates_and_persists_usage_ratio_reference(
             operation=pinned_operation_for_tests(),
         )
 
-    persisted = transaction_repository.load(operation=pinned_operation_for_tests()).get(result.ref.transaction_id)
+    persisted = every_transaction(transaction_repository, operation=pinned_operation_for_tests()).get(
+        result.ref.transaction_id
+    )
     assert persisted is not None
     assert persisted.usage_ratio_id == category.value
     assert persisted.business_pct == Decimal("0.60")
@@ -118,7 +121,7 @@ def test_create_manual_transaction_rejects_usage_ratio_reference_missing_from_pr
             operation=pinned_operation_for_tests(),
         )
 
-    assert transaction_repository.load(operation=pinned_operation_for_tests()).transactions == {}
+    assert every_transaction(transaction_repository, operation=pinned_operation_for_tests()).transactions == {}
     assert event_repository.load() == events_before
 
 
@@ -172,7 +175,7 @@ def test_create_manual_transaction_rejects_usage_ratio_alias_and_category_mismat
             operation=pinned_operation_for_tests(),
         )
 
-    assert transaction_repository.load(operation=pinned_operation_for_tests()).transactions == {}
+    assert every_transaction(transaction_repository, operation=pinned_operation_for_tests()).transactions == {}
     assert event_repository.load() == events_before
 
 
@@ -205,5 +208,5 @@ def test_create_manual_transaction_rejects_usage_ratio_business_pct_drift(
             operation=pinned_operation_for_tests(),
         )
 
-    assert transaction_repository.load(operation=pinned_operation_for_tests()).transactions == {}
+    assert every_transaction(transaction_repository, operation=pinned_operation_for_tests()).transactions == {}
     assert event_repository.load() == events_before

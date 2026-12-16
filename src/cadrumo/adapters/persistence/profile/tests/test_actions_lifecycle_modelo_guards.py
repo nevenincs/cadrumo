@@ -23,6 +23,7 @@ from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.transactions.enums import TransactionDirection, TransactionLifecycleState
 from cadrumo.domain.transactions.errors import TransactionValidationError
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import (
@@ -190,7 +191,7 @@ def test_finalized_modelo_reference_blocks_lifecycle_removal_prior_id_and_reset(
             operation=operation,
         )
 
-    persisted = transaction_repository.load(operation=operation)
+    persisted = every_transaction(transaction_repository, operation=operation)
     persisted_restore_row = persisted.get(restore_row.ref.transaction_id)
     persisted_lifecycle_row = persisted.get(lifecycle_row.ref.transaction_id)
     assert persisted_restore_row is not None

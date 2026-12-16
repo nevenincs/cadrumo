@@ -26,6 +26,7 @@ from cadrumo.domain.attachments.service import (
 )
 
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.transactions.ledger_walk import every_transaction
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import (
     BUCKET_ID,
@@ -82,7 +83,7 @@ def test_attaching_records_the_link_on_both_sides(secure_objects: SecureObjectRe
     )
 
     transaction_repository, _ = repositories(secure_objects)
-    reloaded = transaction_repository.load(operation=pinned_operation_for_tests()).get(resulting_id)
+    reloaded = every_transaction(transaction_repository, operation=pinned_operation_for_tests()).get(resulting_id)
     assert reloaded is not None
     assert attachment_id in reloaded.attachment_ids
 

@@ -97,13 +97,18 @@ def test_an_import_or_issue_listing_is_paged_in_date_order_without_reading_the_c
         secure_objects, tmp_path, operation=pinned_operation_for_tests()
     )
     loads: list[str] = []
-    original = TransactionCatalogueRepository.load
 
-    def counting(repository: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation) -> object:
-        loads.append("load")
-        return original(repository, operation=operation)
+    def counting_walk(name: str) -> object:
+        original = getattr(TransactionCatalogueRepository, name)
 
-    monkeypatch.setattr(TransactionCatalogueRepository, "load", counting)
+        def counting(*args: object, **kwargs: object) -> object:
+            loads.append(name)
+            return original(*args, **kwargs)
+
+        return counting
+
+    for walked in ("iter_filed_pages", "_load_catalogue"):
+        monkeypatch.setattr(TransactionCatalogueRepository, walked, counting_walk(walked))
 
     whole = _page(
         secure_objects,

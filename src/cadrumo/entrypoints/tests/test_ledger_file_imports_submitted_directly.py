@@ -36,6 +36,7 @@ from ...core.hashing import sha256_hex
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.iva.schema import InvoiceKind
+from ...domain.transactions.ledger_walk import every_transaction
 from ..ledger_action_composition import compose_ledger_action_ports
 from . import registered_executor_case_support as conformance
 
@@ -138,9 +139,10 @@ def test_a_directory_submitted_directly_imports_the_rows_its_listed_files_import
         assert (imported.rows, imported.imported, imported.skipped) == (3, 3, 0)
         assert imported.refused_files == previewed.refused_files
         assert imported.source_digests == previewed.source_digests
-        stored = compose_ledger_action_ports(
-            bucket_id=str(profile_id), operation=operation
-        ).transaction_repository.load(operation=operation)
+        stored = every_transaction(
+            compose_ledger_action_ports(bucket_id=str(profile_id), operation=operation).transaction_repository,
+            operation=operation,
+        )
         assert sorted(row.raw.description for row in stored.values()) == [
             "Pago alquiler oficina",
             "Transferencia recibida CLIENTE DOS",

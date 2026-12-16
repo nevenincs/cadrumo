@@ -104,6 +104,7 @@ from cadrumo.domain.modelos.calculation_revision import CalculationRevision
 from cadrumo.domain.modelos.filing_record import ModeloRecord
 from cadrumo.domain.modelos.protocols import CalculationRevisionCatalogueRepositoryProtocol
 from cadrumo.domain.modelos.work_unit import WorkUnit
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.usage_ratios.model import UsageRatioProfile
 from cadrumo.domain.user_profile.tests.profile_creation_authority import (
     profile_creation_context_for_test,
@@ -536,11 +537,9 @@ _DEFAULT_130_BASELINE_EXPENSE = Decimal("3000")  # economic-activity gross expen
 def _m130_ledger_totals(work_unit: WorkUnit, *, through: date) -> tuple[Decimal, Decimal]:
     """Return the seeded activity income and gastos dated in the work unit's year up to ``through``."""
     with bundled_indexed_authority().operation() as operation, open_test_profile_session(work_unit.bucket_id):
-        transactions = (
-            TransactionCatalogueRepository(bucket_id=work_unit.bucket_id)
-            .load(operation=operation)
-            .transactions.values()
-        )
+        transactions = every_transaction(
+            TransactionCatalogueRepository(bucket_id=work_unit.bucket_id), operation=operation
+        ).transactions.values()
     totals = {"m130_oracle_income": Decimal("0"), "m130_oracle_expense": Decimal("0")}
     for transaction in transactions:
         kind = transaction.raw.raw_fields.get("source_kind")

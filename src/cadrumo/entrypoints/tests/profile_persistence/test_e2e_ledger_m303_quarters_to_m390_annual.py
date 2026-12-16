@@ -91,6 +91,7 @@ from cadrumo.domain.modelos.calculation_revision import CalculationRevisionState
 from cadrumo.domain.modelos.source_disagreement import DisagreementDecimalValue, SourceDisagreementRole
 from cadrumo.domain.modelos.verification_report import VerificationCompletenessStatus
 from cadrumo.domain.transactions.enums import TransactionDirection
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import TransactionCatalogue
 from cadrumo.entrypoints.adapter_composition_work_ports import build_calculation_action_ports
 from cadrumo.entrypoints.tests.profile_persistence.m303_annual_ledger_support import (
@@ -188,7 +189,7 @@ def test_first_activity_2026_m303_calculates_linked_invoices_without_joint_retur
                 transaction.model_copy(update={"invoice_id": issued.invoice_id})
                 if transaction.direction is TransactionDirection.INCOMING
                 else transaction
-                for transaction in ledger.load(operation=operation).transactions.values()
+                for transaction in every_transaction(ledger, operation=operation).transactions.values()
             ),
             authority=operation,
         ),

@@ -14,8 +14,10 @@ puts it in the second quarter and the first quarter holds 0,00.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date
 from decimal import Decimal
+from typing import override
 
 import pytest
 
@@ -24,13 +26,13 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 
 from ....core.casilla_id import validated_casilla_id
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.categories.spending_category import SpendingCategory
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.models import Transaction, TransactionCatalogue
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ....domain.user_profile.values import UserProfileFact
 from ..renta_gasto_ledger import (
     RentaGastoLedgerAggregation,
@@ -40,8 +42,8 @@ from ..renta_gasto_ledger import (
 from ..renta_imputation import (
     ActivityImputationCriterion,
     ImputationCriteria,
+    read_rows_touching_window,
     received_invoice_reference,
-    rows_touching_window,
 )
 from .renta_income_aggregation_support import renta_income_aggregation_period
 from .renta_ledger_support import ledger_expense_transaction
@@ -52,6 +54,25 @@ BUCKET = "7a5e1c20-3f4b-4d6a-8b71-0c9d2e3f4a51"
 YEAR = newest_authored_edition("100")
 _CATEGORY = SpendingCategory.from_registry("asesoria_fiscal")
 _AMOUNT = Decimal("200.00")
+
+
+class _HeldRows(InMemoryLedgerReads):
+    """The ledger reads over the rows a test holds."""
+
+    def __init__(self, catalogue: TransactionCatalogue) -> None:
+        self._catalogue = catalogue
+
+    @override
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
+        return self._catalogue
+
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        wanted = set(transaction_ids)
+        return TransactionCatalogue.from_transactions(
+            tuple(row for row in self._catalogue.values() if row.transaction_id in wanted), authority=operation
+        )
 
 
 def criteria() -> ImputationCriteria:
@@ -179,16 +200,16 @@ def test_the_cumulative_window_keeps_a_row_whose_linked_invoice_accrues_in_it(
     invoice = _invoice(bare)
     linked = bare.model_copy(update={"invoice_id": invoice.invoice_id})
 
-    def kept(row: Transaction, *, authority: GovernedFactSource) -> int:
-        window = rows_touching_window(
-            TransactionCatalogue.from_transactions((row,), authority=authority),
+    def kept(row: Transaction, *, authority: PinnedAuthorityOperation) -> int:
+        window, _left_out = read_rows_touching_window(
+            _HeldRows(TransactionCatalogue.from_transactions((row,), authority=authority)),
             build_invoice_catalogue((invoice,)),
             kind=InvoiceKind.RECEIVED,
             invoice_id_of=received_invoice_reference,
             start=date(YEAR, 1, 1),
             end=date(YEAR, 3, 31),
             criteria=criteria(),
-            authority=authority,
+            operation=authority,
         )
         return len(window)
 

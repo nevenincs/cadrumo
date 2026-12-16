@@ -15,6 +15,7 @@ import pytest
 
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
+from ....domain.transactions.ledger_walk import every_transaction
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ..profile.transactions import TransactionCatalogueRepository
@@ -69,6 +70,6 @@ def test_the_same_row_loads_inside_an_operation(tmp_path: Path) -> None:
         _persist_one_row(profile.bucket_id)
 
         with bundled_indexed_authority().operation() as operation:
-            loaded = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=operation)
+            loaded = every_transaction(TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=operation)
 
     assert [transaction.raw.description for transaction in loaded.transactions.values()] == ["Office supplies"]

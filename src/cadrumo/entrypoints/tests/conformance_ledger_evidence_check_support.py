@@ -29,6 +29,7 @@ from ...core.document_shape import DocumentShape
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...domain.buckets.event import BucketEvent, BucketEventType
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ...domain.transactions.ledger_walk import every_transaction
 from ...tests.pdf_fixtures import multi_page_text_pdf_bytes
 from ..adapter_composition_work_ports import build_ledger_evidence_ports
 from .conformance_family_contract import (
@@ -157,7 +158,7 @@ def _prepare_release(context: ConformanceFamilyContext) -> ConformancePreparatio
         ports=ports,
         operation=context.operation,
     )
-    evidenced = ports.transaction_repository.load(operation=context.operation).get(transaction_id)
+    evidenced = every_transaction(ports.transaction_repository, operation=context.operation).get(transaction_id)
     assert evidenced is not None
     assert evidenced.purchase_invoice_evidence_id == record.evidence_id
     assert record.attachment_id not in evidenced.attachment_ids
@@ -167,7 +168,7 @@ def _prepare_release(context: ConformanceFamilyContext) -> ConformancePreparatio
         after = ledger_action_ports(context)
         # Kept as a document: the slot is cleared and the evidence's stored bytes stay
         # on the movement as an ordinary attachment. purchase_evidence_release.py.
-        transaction = after.transaction_repository.load(operation=context.operation).get(transaction_id)
+        transaction = every_transaction(after.transaction_repository, operation=context.operation).get(transaction_id)
         assert transaction is not None
         assert transaction.purchase_invoice_evidence_id is None
         assert transaction.attachment_ids == (record.attachment_id,)

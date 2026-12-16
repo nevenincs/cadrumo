@@ -7,15 +7,13 @@ on the real encrypted repository behind the real CLI.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from traceback import extract_stack
 
 import pytest
 from click.testing import Result
 
 from ....adapters.persistence.profile.transactions import TransactionCatalogueRepository
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.transactions.models import TransactionCatalogue
 from ....tests.cli_envelope import unwrap_cli_result
 from .cli_fixture_worlds import invoke_joined_cli as invoke_cached_cli
 from .profile_world_fixtures import recorded_fx_isolated_backend
@@ -61,16 +59,19 @@ def _add_row() -> str:
 def catalogue_loads(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Record every whole-catalogue decrypt while still performing it."""
     loads: list[str] = []
-    real_load = TransactionCatalogueRepository.load
 
-    def counting_load(
-        self: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation
-    ) -> TransactionCatalogue:
-        origin = " > ".join(frame.name for frame in extract_stack(limit=10)[:-1])
-        loads.append(f"{self.bucket_id}: {origin}")
-        return real_load(self, operation=operation)
+    def counting_walk(name: str) -> Callable[..., object]:
+        real_walk = getattr(TransactionCatalogueRepository, name)
 
-    monkeypatch.setattr(TransactionCatalogueRepository, "load", counting_load)
+        def counting_load(self: TransactionCatalogueRepository, *args: object, **kwargs: object) -> object:
+            origin = " > ".join(frame.name for frame in extract_stack(limit=10)[:-1])
+            loads.append(f"{self.bucket_id}: {origin}")
+            return real_walk(self, *args, **kwargs)
+
+        return counting_load
+
+    for walked in ("iter_filed_pages", "_load_catalogue"):
+        monkeypatch.setattr(TransactionCatalogueRepository, walked, counting_walk(walked))
     return loads
 
 

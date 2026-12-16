@@ -18,6 +18,7 @@ from cadrumo.application.ledger.models import LedgerSourceImportCommand
 from cadrumo.application.ledger.removal_receipt_projection import MAX_LEDGER_REMOVAL_RECEIPT_ITEMS
 from cadrumo.application.ledger.reset_operation import ledger_reset_operation_result
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 from .ledger_action_persistence_support import BUCKET_ID, import_ledger_source, repositories
 
@@ -46,7 +47,7 @@ def test_reset_beyond_receipt_bound_previews_and_commits_with_a_summarised_recei
         bucket_event_repository=event_repository,
         operation=operation,
     )
-    assert len(transaction_repository.load(operation=operation).transactions) == rows
+    assert len(every_transaction(transaction_repository, operation=operation).transactions) == rows
 
     def reset(*, dry_run: bool):
         return reset_ledger_catalogue(
@@ -68,7 +69,7 @@ def test_reset_beyond_receipt_bound_previews_and_commits_with_a_summarised_recei
     assert preview.report.removed_transaction_count == rows
     assert len(preview.report.removed_transaction_ids) == MAX_LEDGER_REMOVAL_RECEIPT_ITEMS
     assert preview.report.receipt_truncated is True
-    assert transaction_repository.load(operation=operation).transactions
+    assert every_transaction(transaction_repository, operation=operation).transactions
 
     started = time.perf_counter()
     committed = ledger_reset_operation_result(UUID(BUCKET_ID), reset(dry_run=False))
@@ -78,5 +79,5 @@ def test_reset_beyond_receipt_bound_previews_and_commits_with_a_summarised_recei
     assert committed.report.bucket_event_count == rows + 1
     assert len(committed.report.bucket_event_ids) == MAX_LEDGER_REMOVAL_RECEIPT_ITEMS
     assert committed.report.receipt_truncated is True
-    assert transaction_repository.load(operation=operation).transactions == {}
+    assert every_transaction(transaction_repository, operation=operation).transactions == {}
     print(f"reset rows={rows} preview={preview_seconds:.2f}s commit={commit_seconds:.2f}s")

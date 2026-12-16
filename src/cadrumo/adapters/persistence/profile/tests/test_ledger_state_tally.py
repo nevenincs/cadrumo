@@ -26,6 +26,7 @@ from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.transactions.dates import transaction_filing_date
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
+from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.state_tally import tallied_count, tally_transaction_states
 from ...storage.sql.secure_objects import SecureObjectRepository
 from ..transactions import TransactionCatalogueRepository
@@ -76,7 +77,7 @@ def _seed(repository: TransactionCatalogueRepository, *, operation: PinnedAuthor
 def _assert_tally_is_the_decoded_count(
     repository: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation
 ) -> None:
-    decoded = repository.load(operation=operation)
+    decoded = every_transaction(repository, operation=operation)
     assert repository.state_tally(operation=operation) == tally_transaction_states(decoded.values())
     for month in range(1, 13):
         start = date(_year(), month, 1)
@@ -194,7 +195,7 @@ def test_home_entry_counts_come_from_the_tally(
 ) -> None:
     transactions, _ = repositories(secure_objects)
     _seed(transactions, operation=authority_operation)
-    decoded = tally_transaction_states(transactions.load(operation=authority_operation).values())
+    decoded = tally_transaction_states(every_transaction(transactions, operation=authority_operation).values())
 
     counts = read_ledger_entry_counts(transactions, operation=authority_operation)
 
@@ -226,7 +227,7 @@ def test_the_whole_ledger_tally_and_its_active_years_equal_the_decoded_rows(
 ) -> None:
     transactions, _ = repositories(secure_objects)
     _seed_three_years(transactions, operation=authority_operation)
-    decoded = transactions.load(operation=authority_operation)
+    decoded = every_transaction(transactions, operation=authority_operation)
 
     assert transactions.state_tally(operation=authority_operation) == tally_transaction_states(decoded.values())
     active_years = tuple(

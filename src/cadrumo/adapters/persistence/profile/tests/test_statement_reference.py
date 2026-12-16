@@ -27,6 +27,7 @@ from .....application.ledger.models import (
 )
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.transactions.enums import TransactionDirection
+from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import derive_transaction_id
 from .....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from .....domain.transactions.repository import transaction_object_key
@@ -147,7 +148,7 @@ def test_a_row_without_the_field_keeps_its_bytes_and_revision_when_the_catalogue
     transaction_id = _import_without_reference(ledger, tmp_path, operation=operation)
     before = _stored_record(ledger, transaction_id)
 
-    ledger.transactions.save(ledger.transactions.load(operation=operation), operation=operation)
+    ledger.transactions.save(every_transaction(ledger.transactions, operation=operation), operation=operation)
 
     after = _stored_record(ledger, transaction_id)
     assert after.payload == before.payload
@@ -276,4 +277,4 @@ def test_the_reference_takes_no_part_in_the_transaction_id_or_duplicate_detectio
     assert first.summary.imported == 1
     assert second.summary.imported == 0
     assert second.summary.skipped == 1
-    assert len(ledger.transactions.load(operation=operation).transactions) == 1
+    assert len(every_transaction(ledger.transactions, operation=operation).transactions) == 1

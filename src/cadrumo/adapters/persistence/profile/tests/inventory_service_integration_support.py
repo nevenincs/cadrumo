@@ -37,6 +37,7 @@ from .....domain.contribuyente.inventory.records import (
     InventoryAcquisitionEvidence,
     InventoryAcquisitionEvidenceKind,
 )
+from .....domain.transactions.ledger_walk import every_transaction
 
 if TYPE_CHECKING:
     from cadrumo.domain.contribuyente.inventory import closing_authority_records
@@ -77,7 +78,9 @@ def claim_reads(
     objects = secure_object_repository_for_bucket(bucket_id, profile.settings)
     return InventoryClaimLedgerReads(
         transactions=partial(
-            TransactionCatalogueRepository(bucket_id=bucket_id, objects=objects).load, operation=operation
+            every_transaction,
+            TransactionCatalogueRepository(bucket_id=bucket_id, objects=objects),
+            operation=operation,
         ),
         asset_revisions=lambda: ActividadAssetHistoryRepository(bucket_id=bucket_id, objects=objects).load().revisions,
     )

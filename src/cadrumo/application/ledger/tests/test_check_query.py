@@ -18,6 +18,7 @@ from contextlib import contextmanager
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import override
 
 import pytest
 
@@ -31,6 +32,7 @@ from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ...invoices.catalogue_reads_ports import InvoiceCatalogueReadPorts
 from ..check_query import ledger_check_years, read_ledger_check
 
@@ -89,7 +91,7 @@ class _InvoiceReader:
         return self._catalogue
 
 
-class _UnreadTransactionReader:
+class _UnreadTransactionReader(InMemoryLedgerReads):
     """A transaction reader the check must not use: it checks the catalogue it was handed.
 
     Preflight and links describe one ledger. Reading the catalogue a second
@@ -97,6 +99,7 @@ class _UnreadTransactionReader:
     different instant from the rows the preflight inspected.
     """
 
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         raise AssertionError("the ledger check must check the catalogue it was given, not read it again")
 

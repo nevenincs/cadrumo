@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import get_args
+from typing import get_args, override
 from uuid import UUID
 
 import pydantic
@@ -35,6 +35,7 @@ from ....domain.transactions.own_accounts import (
 )
 from ....domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ...operations.access_resolution import (
     OperationAccessContext,
     ResolvedOperationAccess,
@@ -88,7 +89,7 @@ class _Register:
         return self.document
 
 
-class _Catalogue:
+class _Catalogue(InMemoryLedgerReads):
     def __init__(self, catalogue: TransactionCatalogue) -> None:
         self._catalogue = catalogue
 
@@ -99,9 +100,11 @@ class _Catalogue:
     def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         return True
 
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self._catalogue
 
+    @override
     def load_for_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:

@@ -17,6 +17,7 @@ from cadrumo.domain.transactions.models import TransactionCatalogue
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.transactions.ledger_walk import every_transaction
 from .ledger_action_create_support import (
     POST_UPDATE_EVENT_PAYLOADS,
     PRESERVED_CREATE_AUDIT_FIELDS,
@@ -93,7 +94,7 @@ def _drive_update_manual_transaction(
             ports=ports,
             occurred_at=datetime(2026, 5, 2, 10, 0, tzinfo=UTC),
         )
-    reloaded = transaction_repository.load(operation=operation)
+    reloaded = every_transaction(transaction_repository, operation=operation)
     events = tuple(event_repository.load().for_bucket(BUCKET_ID))
     return _UpdateManualOutcome(created=created, updated=updated, reloaded=reloaded, events=events)
 

@@ -27,6 +27,7 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.modelos.calculation_revision import CalculationRevisionState
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionLifecycleState
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import Transaction
 from cadrumo.entrypoints.cli.ledger_results import (
     LedgerAddResult,
@@ -161,7 +162,7 @@ def _apply_transition(
     """Run one lifecycle verb and check the transaction, its event and the full result it returned."""
     assert _reauthenticate(session.profile, authority_operation=session.authority_operation) == session.bucket_id
     ports = compose_ledger_action_ports(bucket_id=session.bucket_id, operation=session.authority_operation)
-    before_transaction = ports.transaction_repository.load(operation=operation).get(transaction_id)
+    before_transaction = every_transaction(ports.transaction_repository, operation=operation).get(transaction_id)
     assert before_transaction is not None
     assert before_transaction.lifecycle_state is prior_state
     before_history = ports.bucket_event_repository.load()
@@ -183,7 +184,7 @@ def _apply_transition(
 
     assert _reauthenticate(session.profile, authority_operation=session.authority_operation) == session.bucket_id
     ports = compose_ledger_action_ports(bucket_id=session.bucket_id, operation=session.authority_operation)
-    after_transaction = ports.transaction_repository.load(operation=operation).get(transaction_id)
+    after_transaction = every_transaction(ports.transaction_repository, operation=operation).get(transaction_id)
     assert after_transaction is not None
     assert after_transaction.lifecycle_state is next_state
     if verb == "exclude":
@@ -260,7 +261,9 @@ def _finalized_revision_blocks_archive(
     assert len(blockers) == 1
     blocker = blockers[0]
     assert blocker.calculation_revision_id == finalized_revision_id
-    before_blocked_transaction = ports.transaction_repository.load(operation=operation).get(transaction_id)
+    before_blocked_transaction = every_transaction(ports.transaction_repository, operation=operation).get(
+        transaction_id
+    )
     assert before_blocked_transaction is not None
     history_before_block = ports.bucket_event_repository.load()
 
@@ -300,7 +303,7 @@ def _finalized_revision_blocks_archive(
 
     assert _reauthenticate(session.profile, authority_operation=session.authority_operation) == session.bucket_id
     ports = compose_ledger_action_ports(bucket_id=session.bucket_id, operation=session.authority_operation)
-    after_blocked_transaction = ports.transaction_repository.load(operation=operation).get(transaction_id)
+    after_blocked_transaction = every_transaction(ports.transaction_repository, operation=operation).get(transaction_id)
     assert after_blocked_transaction == before_blocked_transaction
     _assert_no_lifecycle_write(
         history_before_block,
@@ -347,7 +350,7 @@ def test_native_lifecycle_commands_preserve_full_results_history_and_blocker_ref
 
         assert _reauthenticate(profile, authority_operation=authority_operation) == bucket_id
         ports = compose_ledger_action_ports(bucket_id=bucket_id, operation=authority_operation)
-        transaction = ports.transaction_repository.load(operation=authority_operation).get(transaction_id)
+        transaction = every_transaction(ports.transaction_repository, operation=authority_operation).get(transaction_id)
         assert transaction is not None
         created_event_ids = tuple(cast("list[str]", created_payload["bucket_event_ids"]))
         assert len(created_event_ids) == 1

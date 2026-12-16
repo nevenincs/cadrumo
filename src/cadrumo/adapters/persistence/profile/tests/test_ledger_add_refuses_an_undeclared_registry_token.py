@@ -38,6 +38,7 @@ from cadrumo.application.prorrata_register.ports import ProrrataRegisterServiceR
 from cadrumo.core.operations import OperationEffect, profile_operation_subject
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 from .....application.ledger.own_account_ports import OwnAccountRepositoryProtocol
 from .ledger_action_create_support import ledger_ports_for_test
@@ -140,5 +141,5 @@ async def test_an_undeclared_deduction_fact_kind_is_refused_as_a_validation_refu
     assert operand.outcome == "validation_error"
     assert operand.validation_code == "invalid_command"
     assert recorder.effects == []
-    assert transactions.load(operation=pinned_operation_for_tests()).transactions == {}
+    assert every_transaction(transactions, operation=pinned_operation_for_tests()).transactions == {}
     assert frozenset(events.load().events) == events_before

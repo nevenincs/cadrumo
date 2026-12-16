@@ -11,6 +11,7 @@ from collections.abc import Iterable
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import override
 
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
@@ -25,6 +26,7 @@ from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ...invoices.catalogue_reads_ports import InvoiceCatalogueReadPorts
 from ..retenciones import RetencionObservation
 from .ledger_source_mesh_support import scoped_ordinary_invoice_class
@@ -69,13 +71,14 @@ class InvoiceReader:
         return self._catalogue
 
 
-class MovementReader:
+class MovementReader(InMemoryLedgerReads):
     """Serve one fixed movement catalogue, read whole."""
 
     def __init__(self, catalogue: TransactionCatalogue) -> None:
         """Hold ``catalogue``."""
         self._catalogue = catalogue
 
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         """Return the held catalogue."""
         return self._catalogue

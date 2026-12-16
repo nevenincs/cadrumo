@@ -70,6 +70,7 @@ from ...domain.invoices.enums import IvaRate, PaymentStatus
 from ...domain.invoices.models import Invoice, InvoiceLine
 from ...domain.iva.schema import InvoiceKind
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
+from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ..ledger_action_composition import compose_ledger_action_ports
@@ -354,9 +355,9 @@ def test_home_counts_decoded_rows_while_the_stores_tally_is_incomplete(
     objects = secure_object_repository_for_bucket(bucket_id, load_settings())
     missing = next(
         iter(
-            TransactionCatalogueRepository(bucket_id=bucket_id)
-            .load(operation=pinned_operation_for_tests())
-            .transactions
+            every_transaction(
+                TransactionCatalogueRepository(bucket_id=bucket_id), operation=pinned_operation_for_tests()
+            ).transactions
         )
     )
     with objects.engine.begin() as connection:
@@ -443,9 +444,9 @@ _DECODING_READS: Final = (
     (
         TransactionCatalogueRepository,
         (
-            "load",
+            "iter_filed_pages",
+            "_load_catalogue",
             "load_revisioned",
-            "load_fully_validated",
             "load_for_date_range",
             "load_date_page",
             "load_facet_page",
@@ -477,7 +478,7 @@ def _live_to_fix(world: _HomeWorld) -> int:
         return ledger_movements_to_fix(
             bucket_id=bucket_id,
             ports=replace(ports, readiness_store=None),
-            catalogue=ports.transaction_repository.load(operation=world.operation),
+            catalogue=every_transaction(ports.transaction_repository, operation=world.operation),
             invoices=ports.invoice_repository.load(),
         )
 

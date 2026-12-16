@@ -76,6 +76,7 @@ from ...domain.renta.actividad_asset.disposal import ActivityAssetDisposalReason
 from ...domain.renta.actividad_asset.lifecycle import AssetKind
 from ...domain.renta.actividad_asset.register_records import ActivityAssetDescriptorFacts
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
+from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.own_accounts import OwnAccountHolding
 from ...tests.pdf_fixtures import text_pdf_bytes
 from ..adapter_composition_ports import build_bienes_inversion_repository, build_inventory_service_ports
@@ -347,7 +348,7 @@ def _ledger_batch_rows(
             ctx, ports, booked_date=_days_ago(1), amount="32.00", description=f"{description} two"
         ),
     )
-    catalogue = ports.transaction_repository.load(operation=ctx.operation)
+    catalogue = every_transaction(ports.transaction_repository, operation=ctx.operation)
     rows: list[LedgerBatchUpdateRow] = []
     for created in seeded:
         current = catalogue.get(created.ref.transaction_id)
@@ -424,7 +425,7 @@ def _seen_rows(
         )
         for index in range(count)
     )
-    catalogue = ports.transaction_repository.load(operation=ctx.operation)
+    catalogue = every_transaction(ports.transaction_repository, operation=ctx.operation)
     rows: list[dict[str, str]] = []
     for created in seeded:
         current = catalogue.get(created.ref.transaction_id)

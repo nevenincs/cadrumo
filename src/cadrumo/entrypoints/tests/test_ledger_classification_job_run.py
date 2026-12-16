@@ -72,6 +72,7 @@ from ...domain.transactions.classification_job import (
     ClassificationJobStatus,
 )
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
+from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.models import TransactionCatalogue
 from ..ledger_action_composition import compose_ledger_action_ports
 from .dependency_operation_gating_support import OperationRuntime, SettledOperation, operation_runtime
@@ -120,9 +121,12 @@ class _Queue:
         )
 
     def catalogue(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
-        return compose_ledger_action_ports(
-            bucket_id=str(self.profile_id), operation=self.operation
-        ).transaction_repository.load(operation=operation)
+        return every_transaction(
+            compose_ledger_action_ports(
+                bucket_id=str(self.profile_id), operation=self.operation
+            ).transaction_repository,
+            operation=operation,
+        )
 
     def enqueue(self, movements: tuple[str, ...] | None = None) -> ClassificationJob:
         settled = self.runtime.settle(

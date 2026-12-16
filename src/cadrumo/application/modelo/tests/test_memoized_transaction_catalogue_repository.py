@@ -19,8 +19,10 @@ import pytest
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.transactions.date_partition import LedgerDatePartition, OutOfWindowTransactionIndexEntry
+from ....domain.transactions.ledger_walk import every_transaction
 from ....domain.transactions.models import TransactionCatalogue
 from ....domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ..transaction_catalogue_cache import MemoizedTransactionCatalogueRepository
 from .memoized_transaction_catalogue_support import (
     memoized_catalogue,
@@ -39,7 +41,7 @@ def _month_window(month: int) -> tuple[date, date]:
     return date(_YEAR, month, 1), date(_YEAR, month, calendar.monthrange(_YEAR, month)[1])
 
 
-class _InMemoryTransactionCatalogueRepository(TransactionCatalogueRepositoryProtocol):
+class _InMemoryTransactionCatalogueRepository(InMemoryLedgerReads, TransactionCatalogueRepositoryProtocol):
     """Small protocol fake whose catalogue can change behind the cache."""
 
     def __init__(self) -> None:
@@ -120,26 +122,6 @@ def repository() -> _InMemoryTransactionCatalogueRepository:
     return _InMemoryTransactionCatalogueRepository()
 
 
-def test_load_cache_keeps_initial_catalogue_after_repository_changes(
-    repository: _InMemoryTransactionCatalogueRepository, operation: PinnedAuthorityOperation
-) -> None:
-    first_transaction = memoized_transaction("provider-row-1", date(_YEAR, 1, 15))
-    added_transaction = memoized_transaction("provider-row-2", date(_YEAR, 2, 15))
-    repository.save(memoized_catalogue(first_transaction, authority=operation), operation=operation)
-    memoized = MemoizedTransactionCatalogueRepository(repository)
-
-    first_load = memoized.load(operation=operation)
-    repository.save(memoized_catalogue(first_transaction, added_transaction, authority=operation), operation=operation)
-    repeated_load = memoized.load(operation=operation)
-
-    assert repeated_load is first_load
-    assert memoized_transaction_ids(repeated_load) == {first_transaction.transaction_id}
-    assert memoized_transaction_ids(repository.load(operation=operation)) == {
-        first_transaction.transaction_id,
-        added_transaction.transaction_id,
-    }
-
-
 def test_date_range_cache_is_keyed_by_exact_window(
     repository: _InMemoryTransactionCatalogueRepository, operation: PinnedAuthorityOperation
 ) -> None:
@@ -167,25 +149,6 @@ def test_date_range_cache_is_keyed_by_exact_window(
         january_transaction.transaction_id,
         added_january_transaction.transaction_id,
     }
-
-
-def test_full_load_and_date_range_caches_are_independent(
-    repository: _InMemoryTransactionCatalogueRepository, operation: PinnedAuthorityOperation
-) -> None:
-    january_transaction = memoized_transaction("provider-row-1", date(_YEAR, 1, 15))
-    february_transaction = memoized_transaction("provider-row-2", date(_YEAR, 2, 15))
-    repository.save(memoized_catalogue(january_transaction, authority=operation), operation=operation)
-    memoized = MemoizedTransactionCatalogueRepository(repository)
-
-    full_load = memoized.load(operation=operation)
-    repository.save(
-        memoized_catalogue(january_transaction, february_transaction, authority=operation), operation=operation
-    )
-    february_load = memoized.load_for_date_range(*_month_window(2), operation=operation)
-
-    assert memoized.load(operation=operation) is full_load
-    assert memoized_transaction_ids(full_load) == {january_transaction.transaction_id}
-    assert memoized_transaction_ids(february_load) == {february_transaction.transaction_id}
 
 
 def test_targeted_id_cache_is_canonical_and_independent(
@@ -285,7 +248,9 @@ def test_exists_save_and_bucket_id_delegate_to_repository(
     assert memoized.exists(operation=operation) is True
 
     march_window = _month_window(3)
-    assert memoized_transaction_ids(memoized.load(operation=operation)) == {first_transaction.transaction_id}
+    assert memoized_transaction_ids(every_transaction(memoized, operation=operation)) == {
+        first_transaction.transaction_id
+    }
     assert memoized_transaction_ids(memoized.load_for_date_range(*march_window, operation=operation)) == set()
     assert (
         memoized_transaction_ids(memoized.partition_by_date_range(*march_window, operation=operation).in_window)
@@ -298,7 +263,7 @@ def test_exists_save_and_bucket_id_delegate_to_repository(
     memoized.save(memoized_catalogue(replacement_transaction, authority=operation), operation=operation)
 
     expected = {replacement_transaction.transaction_id}
-    assert memoized_transaction_ids(memoized.load(operation=operation)) == expected
+    assert memoized_transaction_ids(every_transaction(memoized, operation=operation)) == expected
     assert memoized_transaction_ids(memoized.load_for_date_range(*march_window, operation=operation)) == expected
     assert (
         memoized_transaction_ids(memoized.partition_by_date_range(*march_window, operation=operation).in_window)

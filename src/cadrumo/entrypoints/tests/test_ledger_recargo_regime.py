@@ -19,6 +19,7 @@ from ...application.ledger.classify_requests import (
     LedgerClassifyPatch,
     LedgerClassifyRequest,
 )
+from ...domain.transactions.ledger_walk import every_transaction
 from ..ledger_action_composition import compose_ledger_action_ports
 from .persona_materialisation import materialised_persona
 from .persona_operations import settle_operation
@@ -38,11 +39,12 @@ def test_a_general_regime_profile_cannot_classify_a_purchase_with_recargo(tmp_pa
         transaction_id = materialised.transactions[_PURCHASE]
 
         def stored() -> tuple[Decimal | None, Decimal | None, Decimal | None]:
-            row = (
-                compose_ledger_action_ports(bucket_id=str(world.profile_id), operation=world.operation)
-                .transaction_repository.load(operation=pinned_operation_for_tests())
-                .transactions[transaction_id]
-            )
+            row = every_transaction(
+                compose_ledger_action_ports(
+                    bucket_id=str(world.profile_id), operation=world.operation
+                ).transaction_repository,
+                operation=pinned_operation_for_tests(),
+            ).transactions[transaction_id]
             return row.taxable_base, row.iva_amount, row.recargo_amount
 
         before = stored()

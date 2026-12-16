@@ -1,0 +1,288 @@
+"""The bounded ledger reads answer from the stored rows without reading the whole ledger first.
+
+Each read narrows by a plain dated, keyed or paged index of the stored rows:
+the rows any of whose dates lies in a window, the rows that state an accrual
+date, the movements that carry an amount key, the rows of a split group, the
+filed rows page by page and the count of rows filed on each day. These tests
+write rows through the repository's own write methods over real encrypted
+storage and compute every expected value from the rows they built.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Iterator
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from .....application.ledger import actions_manual
+from .....application.ledger.actions_split_merge import split_transaction
+from .....application.ledger.models import ManualLedgerTransactionCommand, SplitChildCommand
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
+from .....domain.transactions.amount_keys import movement_amount_keys_within
+from .....domain.transactions.dates import TransactionDateKind, transaction_filing_date
+from .....domain.transactions.enums import TransactionDirection
+from .....domain.transactions.ledger_walk import every_transaction
+from .....domain.transactions.models import Transaction
+from ...storage.sql.secure_objects import SecureObjectRepository
+from ...storage.tests.secure_sql import isolated_runtime_profile
+from ..transactions import TransactionCatalogueRepository
+from . import split_test_support
+from .ledger_action_create_support import ledger_ports_for_test
+from .ledger_action_persistence_support import BUCKET_ID, repositories
+
+pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
+
+
+@pytest.fixture
+def secure_objects(tmp_path: Path) -> Iterator[SecureObjectRepository]:
+    """A fresh encrypted profile per test: the dated-fact index of one test must not carry into the next."""
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
+        yield profile.repository
+
+
+def _anchor_year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
+
+
+def _day(month: int, day: int) -> date:
+    return date(_anchor_year(), month, day)
+
+
+def _occurred() -> datetime:
+    return datetime(_anchor_year(), 5, 1, 8, 0, tzinfo=UTC)
+
+
+def _row(
+    key: str,
+    *,
+    booked: date,
+    value: date | None = None,
+    accrual: date | None = None,
+    amount: Decimal = Decimal("10.00"),
+    direction: TransactionDirection = TransactionDirection.OUTGOING,
+    operation: PinnedAuthorityOperation,
+) -> Transaction:
+    return actions_manual.transaction_from_command(
+        ManualLedgerTransactionCommand(
+            bucket_id=BUCKET_ID,
+            booked_date=booked,
+            value_date=value,
+            accrual_date=accrual,
+            amount=amount,
+            direction=direction,
+            description=f"synthetic row {key}",
+            idempotency_key=key,
+        ),
+        occurred_at=_occurred(),
+        operation=operation,
+    )
+
+
+def _store(
+    repository: TransactionCatalogueRepository, rows: tuple[Transaction, ...], *, operation: PinnedAuthorityOperation
+) -> None:
+    repository.insert_with_secure_object_writes(rows, (), operation=operation)
+
+
+def _five_filed_rows(*, operation: PinnedAuthorityOperation) -> tuple[Transaction, ...]:
+    """Five rows on four filing days, two of them on the same day."""
+    return (
+        _row("five-a", booked=_day(3, 1), amount=Decimal("11.00"), operation=operation),
+        _row("five-b", booked=_day(3, 9), amount=Decimal("12.00"), operation=operation),
+        _row("five-c", booked=_day(3, 9), amount=Decimal("13.00"), operation=operation),
+        _row("five-d", booked=_day(4, 2), amount=Decimal("14.00"), operation=operation),
+        _row("five-e", booked=_day(2, 20), amount=Decimal("15.00"), operation=operation),
+    )
+
+
+def _filing_order(rows: tuple[Transaction, ...]) -> list[str]:
+    return [
+        row.transaction_id for row in sorted(rows, key=lambda row: (transaction_filing_date(row), row.transaction_id))
+    ]
+
+
+def test_a_window_read_returns_every_row_with_a_date_in_the_window(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    transactions, _events = repositories(secure_objects)
+    start, end = _day(3, 1), _day(3, 31)
+    booked_in_window = _row("booked-in-window", booked=_day(3, 10), value=_day(2, 20), operation=authority_operation)
+    accrued_in_window = _row(
+        "accrued-in-window", booked=_day(2, 5), value=_day(2, 6), accrual=_day(3, 15), operation=authority_operation
+    )
+    filed_in_window = _row("filed-in-window", booked=_day(3, 12), operation=authority_operation)
+    after_window = _row(
+        "after-window", booked=_day(4, 20), value=_day(4, 21), accrual=_day(4, 22), operation=authority_operation
+    )
+    _store(
+        transactions,
+        (booked_in_window, accrued_in_window, filed_in_window, after_window),
+        operation=authority_operation,
+    )
+
+    found = transactions.load_dated_in_range(start, end, operation=authority_operation)
+
+    assert transaction_filing_date(booked_in_window) < start
+    assert booked_in_window.raw.booked_date >= start
+    assert transaction_filing_date(accrued_in_window) < start
+    assert accrued_in_window.raw.booked_date < start
+    assert set(found.transactions) == {
+        booked_in_window.transaction_id,
+        accrued_in_window.transaction_id,
+        filed_in_window.transaction_id,
+    }
+    assert after_window.transaction_id not in found.transactions
+
+
+def test_the_accrual_dates_read_names_exactly_the_rows_that_state_one(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    transactions, _events = repositories(secure_objects)
+    early = _row("accrual-early", booked=_day(1, 5), accrual=_day(2, 1), operation=authority_operation)
+    late = _row("accrual-late", booked=_day(1, 6), accrual=_day(6, 1), operation=authority_operation)
+    plain = _row("accrual-none", booked=_day(1, 7), operation=authority_operation)
+    _store(transactions, (early, late, plain), operation=authority_operation)
+    stated = {row.transaction_id: row.accrual_date for row in (early, late, plain) if row.accrual_date is not None}
+
+    everything = transactions.dated_transaction_ids(TransactionDateKind.ACCRUAL, operation=authority_operation)
+    windowed = transactions.dated_transaction_ids(
+        TransactionDateKind.ACCRUAL, _day(1, 1), _day(3, 31), operation=authority_operation
+    )
+
+    assert dict(everything) == stated
+    assert plain.transaction_id not in everything
+    assert dict(windowed) == {
+        transaction_id: accrued for transaction_id, accrued in stated.items() if _day(1, 1) <= accrued <= _day(3, 31)
+    }
+    assert set(windowed) == {early.transaction_id}
+
+
+def test_an_edit_that_drops_the_accrual_date_removes_the_row_from_the_accrual_read(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    transactions, _events = repositories(secure_objects)
+    accrued = _row("accrual-edited", booked=_day(1, 5), accrual=_day(2, 1), operation=authority_operation)
+    kept = _row("accrual-kept", booked=_day(1, 6), accrual=_day(2, 2), operation=authority_operation)
+    _store(transactions, (accrued, kept), operation=authority_operation)
+    assert accrued.transaction_id in transactions.dated_transaction_ids(
+        TransactionDateKind.ACCRUAL, operation=authority_operation
+    )
+    edited = accrued.model_copy(update={"accrual_date": None, "modified_at": _occurred() + timedelta(hours=1)})
+
+    transactions.replace_if_current_with_secure_object_writes(accrued, edited, (), operation=authority_operation)
+
+    named = transactions.dated_transaction_ids(TransactionDateKind.ACCRUAL, operation=authority_operation)
+    assert accrued.transaction_id not in named
+    assert dict(named) == {kept.transaction_id: _day(2, 2)}
+
+
+def test_the_amount_read_names_the_row_that_moves_that_amount_and_not_one_a_unit_away(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    transactions, _events = repositories(secure_objects)
+    amount = Decimal("123.45")
+    direction = TransactionDirection.OUTGOING
+    exact = _row("amount-exact", booked=_day(1, 5), amount=amount, direction=direction, operation=authority_operation)
+    a_unit_away = _row(
+        "amount-away",
+        booked=_day(1, 6),
+        amount=amount + Decimal("1.00"),
+        direction=direction,
+        operation=authority_operation,
+    )
+    _store(transactions, (exact, a_unit_away), operation=authority_operation)
+
+    named = transactions.transaction_ids_moving_amounts(
+        movement_amount_keys_within(direction, exact.raw.currency, amount, Decimal("0.01")),
+        operation=authority_operation,
+    )
+
+    assert exact.transaction_id in named
+    assert a_unit_away.transaction_id not in named
+
+
+def test_filed_pages_hold_the_rows_in_filing_date_then_id_order(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    transactions, _events = repositories(secure_objects)
+    rows = _five_filed_rows(operation=authority_operation)
+    _store(transactions, rows, operation=authority_operation)
+
+    ascending = list(transactions.iter_filed_pages(page_size=2, operation=authority_operation))
+    descending = list(transactions.iter_filed_pages(page_size=2, descending=True, operation=authority_operation))
+
+    assert [len(page) for page in ascending] == [2, 2, 1]
+    assert [row.transaction_id for page in ascending for row in page] == _filing_order(rows)
+    assert [len(page) for page in descending] == [2, 2, 1]
+    assert [row.transaction_id for page in descending for row in page] == [
+        row.transaction_id
+        for row in sorted(sorted(rows, key=lambda row: row.transaction_id), key=transaction_filing_date, reverse=True)
+    ]
+
+
+def test_the_day_counts_hold_the_number_of_rows_filed_on_each_day(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    transactions, _events = repositories(secure_objects)
+    rows = _five_filed_rows(operation=authority_operation)
+    _store(transactions, rows, operation=authority_operation)
+
+    counts = transactions.filed_day_counts(operation=authority_operation)
+
+    assert sum(counts.values()) == len(rows)
+    assert dict(counts) == dict(Counter(transaction_filing_date(row) for row in rows))
+
+
+def test_the_explicit_whole_walk_holds_exactly_the_stored_rows(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    transactions, _events = repositories(secure_objects)
+    rows = _five_filed_rows(operation=authority_operation)
+    _store(transactions, rows, operation=authority_operation)
+
+    walked = every_transaction(transactions, operation=authority_operation)
+
+    assert set(walked.transactions) == {row.transaction_id for row in rows}
+    assert len(walked.transactions) == len(rows)
+
+
+def test_the_split_group_read_names_exactly_the_rows_a_split_put_in_the_group(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    transactions, events = split_test_support.repositories(secure_objects)
+    parent = split_test_support.create_parent(
+        secure_objects, transactions, events, amount=Decimal("100.00"), operation=authority_operation
+    )
+    unsplit = split_test_support.create_parent(
+        secure_objects, transactions, events, amount=Decimal("55.00"), operation=authority_operation
+    )
+    with ledger_ports_for_test(
+        bucket_id=split_test_support.BUCKET_ID,
+        objects=secure_objects,
+        bucket_event_repository=events,
+        transaction_repository=transactions,
+    ) as ports:
+        result = split_transaction(
+            bucket_id=split_test_support.BUCKET_ID,
+            transaction_id=parent.ref.transaction_id,
+            children=(
+                SplitChildCommand(amount=Decimal("60.00"), description="first part"),
+                SplitChildCommand(amount=Decimal("40.00"), description="second part"),
+            ),
+            actor="operator-A",
+            reason="separate the parts",
+            ports=ports,
+            occurred_at=datetime(_anchor_year(), 5, 4, 10, 0, tzinfo=UTC),
+        )
+
+    named = transactions.transaction_ids_in_split_groups((result.split_group_id,), operation=authority_operation)
+
+    assert set(named[result.split_group_id]) == {result.parent_transaction_id, *result.child_transaction_ids}
+    assert unsplit.ref.transaction_id not in named[result.split_group_id]

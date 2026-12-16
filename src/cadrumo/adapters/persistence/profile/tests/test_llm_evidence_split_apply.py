@@ -17,6 +17,7 @@ from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.iva.schema import IvaCategory
 from .....domain.transactions.enums import BusinessClassification, SplitRole, TransactionLifecycleState
 from .....domain.transactions.errors import TransactionValidationError
+from .....domain.transactions.ledger_walk import every_transaction
 from ...storage.sql.secure_objects import SecureObjectRepository
 from ..buckets import BucketEventHistoryRepository
 from ..transactions import TransactionCatalogueRepository
@@ -107,7 +108,7 @@ def test_apply_splits_parent_and_classifies_children(
     assert result.classified_child_count == 2
     assert len(result.child_transaction_ids) == 2
 
-    catalogue = repository.load(operation=operation)
+    catalogue = every_transaction(repository, operation=operation)
     parent = catalogue.get(tx_id)
     assert parent is not None
     assert parent.lifecycle_state is TransactionLifecycleState.SPLIT
@@ -135,7 +136,7 @@ def test_apply_links_parent_invoice_evidence_to_each_child(
     repository, events, objects = repositories
     evidence_id, _tx_id, result = _suggest_and_apply_two_line_split(repository, events, objects, operation=operation)
 
-    catalogue = repository.load(operation=operation)
+    catalogue = every_transaction(repository, operation=operation)
     for child_id in result.child_transaction_ids:
         child = catalogue.get(child_id)
         assert child is not None
@@ -153,7 +154,7 @@ def test_apply_child_numbers_are_registry_derived_not_model(
     suggestion = _suggest_two_line_split(repository, tx_id)
     result = _apply_split(suggestion, repository, events, _objects, operation=operation)
 
-    catalogue = repository.load(operation=operation)
+    catalogue = every_transaction(repository, operation=operation)
     children = []
     for child_id in result.child_transaction_ids:
         child = catalogue.get(child_id)
@@ -175,7 +176,7 @@ def test_split_children_retain_lineage_and_evidence_provenance(
     repository, events, objects = repositories
     evidence_id, tx_id, result = _suggest_and_apply_two_line_split(repository, events, objects, operation=operation)
 
-    catalogue = repository.load(operation=operation)
+    catalogue = every_transaction(repository, operation=operation)
     parent = catalogue.get(tx_id)
     assert parent is not None
     assert parent.lifecycle_state is TransactionLifecycleState.SPLIT
@@ -207,7 +208,7 @@ def test_split_children_keep_the_parents_deduction_kind(
 
     result = _apply_split(_suggest_two_line_split(repository, tx_id), repository, events, objects, operation=operation)
 
-    catalogue = repository.load(operation=operation)
+    catalogue = every_transaction(repository, operation=operation)
     for child_id in result.child_transaction_ids:
         child = catalogue.get(child_id)
         assert child is not None
@@ -247,7 +248,7 @@ def test_split_child_evidence_failure_leaves_everything_unchanged(
             operation=operation,
         )
 
-    catalogue = repository.load(operation=operation)
+    catalogue = every_transaction(repository, operation=operation)
     parent = catalogue.get(tx_id)
     assert parent is not None
     assert parent.lifecycle_state is TransactionLifecycleState.ACTIVE
@@ -299,7 +300,7 @@ def test_split_child_classification_that_changes_raw_id_is_refused(
             occurred_at=NOW,
         )
 
-    catalogue = repository.load(operation=pinned_operation_for_tests())
+    catalogue = every_transaction(repository, operation=pinned_operation_for_tests())
     parent = catalogue.get(tx_id)
     assert parent is not None
     assert parent.lifecycle_state is TransactionLifecycleState.ACTIVE

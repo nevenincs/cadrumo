@@ -22,6 +22,7 @@ from sqlalchemy import inspect as sa_inspect
 from .....core.hashing import sha256_hex
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
+from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from .....domain.transactions.repository import transaction_index_object_key
 from ...storage.envelope.contract import Envelope
@@ -111,7 +112,7 @@ def test_listed_rows_are_all_indexed_and_the_list_is_removed(
 
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
         repository.adopt_stored_layout(operation=authority_operation)
-        loaded = repository.load(operation=authority_operation)
+        loaded = every_transaction(repository, operation=authority_operation)
         indexed = all_date_index_rows(repository)
         counted = day_counted_rows(objects, _BUCKET)
         list_remains = _list_is_stored(objects)
@@ -133,7 +134,7 @@ def test_a_second_use_changes_nothing(tmp_path: Path, authority_operation: Pinne
         _store_as_membership_list(objects, rows, operation=authority_operation)
         first = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
         first.adopt_stored_layout(operation=authority_operation)
-        first.load(operation=authority_operation)
+        every_transaction(first, operation=authority_operation)
         indexed_once = all_date_index_rows(first)
         revision_once = first.load_revision()
         writes: list[str] = []
@@ -146,7 +147,7 @@ def test_a_second_use_changes_nothing(tmp_path: Path, authority_operation: Pinne
         try:
             second = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
             second.adopt_stored_layout(operation=authority_operation)
-            loaded_again = second.load(operation=authority_operation)
+            loaded_again = every_transaction(second, operation=authority_operation)
         finally:
             event.remove(objects.engine, "before_cursor_execute", record_write)
 
@@ -182,7 +183,7 @@ def test_a_failed_move_leaves_the_list_and_a_later_use_completes_it(
 
         resumed = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
         resumed.adopt_stored_layout(operation=authority_operation)
-        loaded = resumed.load(operation=authority_operation)
+        loaded = every_transaction(resumed, operation=authority_operation)
 
         assert {row.transaction_id for row in loaded.values()} == {row.transaction_id for row in rows}
         assert not _list_is_stored(objects)
@@ -201,7 +202,7 @@ def test_a_list_naming_a_row_that_is_not_stored_indexes_every_stored_row(
 
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
         repository.adopt_stored_layout(operation=authority_operation)
-        loaded = repository.load(operation=authority_operation)
+        loaded = every_transaction(repository, operation=authority_operation)
         indexed = all_date_index_rows(repository)
 
     assert dict(loaded.transactions) == {row.transaction_id: row for row in rows}

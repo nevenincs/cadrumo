@@ -31,6 +31,7 @@ from cadrumo.entrypoints.ledger_action_composition import compose_ledger_action_
 from cadrumo.tests.log_records import delivered_records
 
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ...domain.transactions.ledger_walk import every_transaction
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_persistence_adapter]
 
@@ -134,5 +135,5 @@ def test_bulk_classify_270_rows_persists_catalogue_once(
     assert elapsed < 30.0, f"bulk classify of {_ROW_COUNT} rows took {elapsed:.1f}s"
 
     # The classifications actually landed.
-    reloaded = ports.transaction_repository.load(operation=authority_operation)
+    reloaded = every_transaction(ports.transaction_repository, operation=authority_operation)
     assert all(txn.business_classification is BusinessClassification.BUSINESS for txn in reloaded.values())

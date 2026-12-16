@@ -14,6 +14,7 @@ from ...application.ledger.history_query import LedgerHistoryQuery, read_ledger_
 from ...application.ledger.list_query import LedgerTransactionListQuery, query_ledger_transaction_list
 from ...application.review.filter import LedgerReviewFilterSpec
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.transactions.ledger_walk import every_transaction
 from ..ledger_action_composition import compose_ledger_read_ports
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
@@ -30,7 +31,7 @@ def test_read_composition_and_history_reuse_real_encrypted_catalogue(
         profile = cProfile.Profile()
         with profile:
             ports = compose_ledger_read_ports(bucket_id=_BUCKET, operation=authority_operation)
-            catalogue = ports.transaction_repository.load(operation=authority_operation)
+            catalogue = every_transaction(ports.transaction_repository, operation=authority_operation)
             history = read_ledger_history(
                 LedgerHistoryQuery(transaction_id="a" * 64),
                 bucket_id=_BUCKET,
@@ -40,7 +41,10 @@ def test_read_composition_and_history_reuse_real_encrypted_catalogue(
                 operation=authority_operation,
             )
         calls = profile.getstats()
-        assert sum(row.callcount for row in calls if row.code is TransactionCatalogueRepository.load.__code__) == 1
+        assert (
+            sum(row.callcount for row in calls if row.code is TransactionCatalogueRepository.iter_filed_pages.__code__)
+            == 1
+        )
         forbidden = {
             "load_usage_ratios",
             "build_ledger_evidence_ports",

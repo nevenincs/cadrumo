@@ -14,6 +14,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import override
 
 import pytest
 
@@ -35,6 +36,7 @@ from ....domain.iva.rates import IVA_RATE_FACT_ID
 from ....domain.iva.schema import InvoiceKind, IvaRateKind
 from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.models import TransactionCatalogue
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ...invoices.catalogue_reads_ports import InvoiceCatalogueReadPorts
 from ..errors import AggregationValidationError
 from ..oss_ioss_resolver import OssIossLedgerSourceResolver
@@ -137,7 +139,8 @@ class Reader:
         return self._catalogue
 
 
-class Transactions:
+class Transactions(InMemoryLedgerReads):
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue()
 

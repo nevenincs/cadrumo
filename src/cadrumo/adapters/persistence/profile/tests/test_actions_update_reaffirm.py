@@ -23,6 +23,7 @@ from cadrumo.domain.transactions.errors import TransactionValidationError
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.transactions.ledger_walk import every_transaction
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import (
     BUCKET_ID,
@@ -245,6 +246,8 @@ def test_update_manual_transaction_fields_asset_link_only_patch_is_saved_not_ref
 
     assert result.bucket_event_ids != ()
     assert result.transaction.investment_asset_id == "bi-0001"
-    stored = transaction_repository.load(operation=pinned_operation_for_tests()).get(result.transaction.transaction_id)
+    stored = every_transaction(transaction_repository, operation=pinned_operation_for_tests()).get(
+        result.transaction.transaction_id
+    )
     assert stored is not None
     assert stored.investment_asset_id == "bi-0001"

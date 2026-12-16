@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 from click.testing import Result
 
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 if TYPE_CHECKING:
     from cadrumo.domain.transactions.models import TransactionCatalogue
@@ -102,7 +103,7 @@ def load_active_catalogue() -> TransactionCatalogue:
     bucket_id = resolve_active_bucket_id()
     assert bucket_id is not None
     with bundled_indexed_authority().operation() as operation:
-        return TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=operation)
+        return every_transaction(TransactionCatalogueRepository(bucket_id=bucket_id), operation=operation)
 
 
 def write_corpus_xlsx_mirror(csv_path: Path, out: Path) -> None:

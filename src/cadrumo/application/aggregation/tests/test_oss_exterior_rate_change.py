@@ -10,6 +10,7 @@ cuotas from that fact's raw percentages instead of through ``lookup_rate``.
 from collections.abc import Iterable
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import override
 
 import pytest
 
@@ -28,6 +29,7 @@ from ....domain.iva.oss import OssIossRegime
 from ....domain.iva.schema import InvoiceKind, IvaRateKind
 from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.models import TransactionCatalogue
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ...invoices.catalogue_reads_ports import InvoiceCatalogueReadPorts
 from ..errors import AggregationValidationError
 from ..oss_ioss_resolver import OssIossLedgerSourceResolver
@@ -128,7 +130,8 @@ class _Reader:
         return self._catalogue
 
 
-class _Transactions:
+class _Transactions(InMemoryLedgerReads):
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue()
 

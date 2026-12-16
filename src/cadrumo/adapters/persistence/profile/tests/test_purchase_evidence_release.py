@@ -64,6 +64,7 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.transactions.enums import TransactionDirection
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import Transaction
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
@@ -98,20 +99,16 @@ class _Profile:
             yield ports
 
     def row(self, transaction_id: str, *, operation: PinnedAuthorityOperation) -> Transaction:
-        stored = (
-            TransactionCatalogueRepository(bucket_id=_BUCKET, objects=self.objects)
-            .load(operation=operation)
-            .get(transaction_id)
-        )
+        stored = every_transaction(
+            TransactionCatalogueRepository(bucket_id=_BUCKET, objects=self.objects), operation=operation
+        ).get(transaction_id)
         assert stored is not None
         return stored
 
     def stored(self, *, operation: PinnedAuthorityOperation) -> tuple[dict[str, Transaction], frozenset[str]]:
-        transactions = (
-            TransactionCatalogueRepository(bucket_id=_BUCKET, objects=self.objects)
-            .load(operation=operation)
-            .transactions
-        )
+        transactions = every_transaction(
+            TransactionCatalogueRepository(bucket_id=_BUCKET, objects=self.objects), operation=operation
+        ).transactions
         return dict(transactions), frozenset(BucketEventHistoryRepository(objects=self.objects).load().events)
 
     def evidence_ids(self) -> set[str]:

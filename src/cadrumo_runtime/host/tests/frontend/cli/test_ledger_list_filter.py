@@ -27,7 +27,7 @@ from cadrumo.application.user_profile import profile_summary
 from cadrumo.application.user_profile.login_session import authenticate_profile_for_invocation, resolve_login_target
 from cadrumo.core.config import override_settings
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
-from cadrumo.domain.transactions.models import TransactionCatalogue
+from cadrumo.domain.transactions.models import Transaction
 from cadrumo.entrypoints.ledger_action_composition import compose_ledger_action_ports
 from cadrumo.tests.inventory import FIXTURES_DIR
 
@@ -342,13 +342,13 @@ def test_a_filtered_list_reads_the_ledger_once(
     assert login.bucket_id == bucket_id
 
     loads: list[str] = []
-    load = TransactionCatalogueRepository.load
+    walk = TransactionCatalogueRepository.iter_filed_pages
 
-    def counting(self: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
+    def counting(self: TransactionCatalogueRepository, *args: Any, **kwargs: Any) -> Iterator[tuple[Transaction, ...]]:
         loads.append(self.bucket_id)
-        return load(self, operation=operation)
+        return walk(self, *args, **kwargs)
 
-    monkeypatch.setattr(TransactionCatalogueRepository, "load", counting)
+    monkeypatch.setattr(TransactionCatalogueRepository, "iter_filed_pages", counting)
     try:
         ports = compose_ledger_action_ports(bucket_id=bucket_id, operation=authority_operation)
         keyed = query_ledger_transaction_list(

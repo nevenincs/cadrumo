@@ -41,6 +41,7 @@ from ...application.operations.registry import OperationRegistry
 from ...application.review.filter import LedgerReviewStatus
 from ...domain.buckets.event import BucketEvent
 from ...domain.modelos.calculation_revision import CalculationRevisionState
+from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.models import Transaction
 from ..ledger_action_composition import compose_ledger_action_ports
 from .registered_executor_case_support import ExecutionDriver, resolve_result_projection
@@ -68,7 +69,7 @@ def assert_ledger_track_result(
     assert isinstance(track, LedgerTrackProjection)
     transaction_id = resolve_lineage_transaction_id(
         payload.transaction_prefix,
-        TransactionCatalogueRepository(bucket_id=str(profile_id)).load(operation=operation),
+        every_transaction(TransactionCatalogueRepository(bucket_id=str(profile_id)), operation=operation),
     )
     assert track.profile_id == profile_id
     assert track.transaction_prefix == payload.transaction_prefix
@@ -117,7 +118,7 @@ def assert_ledger_participation_lookup_result(
     assert isinstance(participation_result, LedgerParticipationLookupProjection)
     transaction_id = resolve_lineage_transaction_id(
         payload.transaction_prefix,
-        TransactionCatalogueRepository(bucket_id=str(profile_id)).load(operation=operation),
+        every_transaction(TransactionCatalogueRepository(bucket_id=str(profile_id)), operation=operation),
     )
     assert participation_result.profile_id == profile_id
     assert participation_result.transaction_prefix == payload.transaction_prefix
@@ -154,7 +155,9 @@ def assert_ledger_participation_rebuild_result(
     persisted_revisions = CalculationRevisionCatalogueRepository().load(operation=operation).revisions
     assert rebuild_result.revision_count == len(persisted_revisions) > 0
     assert rebuild_result.stale_removed_count == 0
-    transactions = tuple(TransactionCatalogueRepository(bucket_id=str(profile_id)).load(operation=operation).values())
+    transactions = tuple(
+        every_transaction(TransactionCatalogueRepository(bucket_id=str(profile_id)), operation=operation).values()
+    )
     assert len(transactions) == 1
     index = TransactionParticipationIndexRepository(bucket_id=str(profile_id)).load(transactions[0].transaction_id)
     assert len(index.participations) == 1

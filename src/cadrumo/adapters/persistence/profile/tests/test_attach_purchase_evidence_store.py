@@ -45,6 +45,7 @@ from cadrumo.application.ledger.models import (
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.transactions.enums import TransactionDirection
 from cadrumo.domain.transactions.errors import TransactionValidationError
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .ledger_action_create_support import ledger_ports_for_test
@@ -169,7 +170,9 @@ def test_evidence_add_id_is_accepted_by_attach_and_persisted(
 
     assert attached.transaction.purchase_invoice_evidence_id == evidence_id
     # Real save->load assertion: reload the persisted catalogue from storage.
-    persisted = _transaction_repository(profile).load(operation=pinned_operation_for_tests()).get(transaction_id)
+    persisted = every_transaction(_transaction_repository(profile), operation=pinned_operation_for_tests()).get(
+        transaction_id
+    )
     assert persisted is not None
     assert persisted.purchase_invoice_evidence_id == evidence_id
 
@@ -183,7 +186,9 @@ def test_evidence_add_id_is_accepted_by_create(
         profile, idempotency_key="create-evidence-add", purchase_invoice_evidence_id=evidence_id, operation=operation
     )
 
-    persisted = _transaction_repository(profile).load(operation=pinned_operation_for_tests()).get(transaction_id)
+    persisted = every_transaction(_transaction_repository(profile), operation=pinned_operation_for_tests()).get(
+        transaction_id
+    )
     assert persisted is not None
     assert persisted.purchase_invoice_evidence_id == evidence_id
 
@@ -214,7 +219,9 @@ def test_generic_update_patch_refuses_evidence_field(
         )
 
     assert "aeat app ledger attach" in str(exc_info.value)
-    persisted = _transaction_repository(profile).load(operation=pinned_operation_for_tests()).get(transaction_id)
+    persisted = every_transaction(_transaction_repository(profile), operation=pinned_operation_for_tests()).get(
+        transaction_id
+    )
     assert persisted is not None
     assert persisted.purchase_invoice_evidence_id is None
 

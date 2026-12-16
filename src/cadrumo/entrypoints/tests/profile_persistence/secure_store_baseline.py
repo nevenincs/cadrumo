@@ -34,6 +34,7 @@ _TABLES = (
     "secure_object_route",
     "invoice_index",
     "ledger_transaction_index",
+    "ledger_transaction_dated_fact",
     "ledger_transaction_lineage",
     "ledger_transaction_day_count",
     "ledger_transaction_tally",

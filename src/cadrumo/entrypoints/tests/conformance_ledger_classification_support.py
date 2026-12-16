@@ -37,6 +37,7 @@ from ...domain.attachments.enums import AttachmentKind, AttachmentSource
 from ...domain.attachments.service import AttachmentBytesContent, AttachmentIngestionRequest, add_attachment
 from ...domain.buckets.event import BucketEventType
 from ...domain.transactions.enums import BusinessClassification
+from ...domain.transactions.ledger_walk import every_transaction
 from .conformance_family_contract import (
     ConformanceFamily,
     ConformanceFamilyContext,
@@ -72,7 +73,7 @@ def _prepare_iva_derive(context: ConformanceFamilyContext) -> ConformancePrepara
     )
     ports = ledger_action_ports(context)
     events_before = frozenset(ports.bucket_event_repository.load().events)
-    before = ports.transaction_repository.load(operation=context.operation).transactions[transaction_id]
+    before = every_transaction(ports.transaction_repository, operation=context.operation).transactions[transaction_id]
     category = "domestic_general"
 
     def verify(outcome: ConformanceOutcome) -> None:
@@ -93,7 +94,9 @@ def _prepare_iva_derive(context: ConformanceFamilyContext) -> ConformancePrepara
         # Only the IVA substrate changes; the business classification stays as the operator set it.
         # llm_classification.py `derive_operator_iva_substrate`.
         after_ports = ledger_action_ports(context)
-        after = after_ports.transaction_repository.load(operation=context.operation).transactions[transaction_id]
+        after = every_transaction(after_ports.transaction_repository, operation=context.operation).transactions[
+            transaction_id
+        ]
         assert after.business_classification is before.business_classification
         assert after.iva_category == category
         assert after.iva_rate == Decimal("0.21")

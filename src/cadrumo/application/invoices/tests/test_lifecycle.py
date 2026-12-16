@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import cast
+from typing import cast, override
 
 import pytest
 
@@ -27,6 +27,7 @@ from ....domain.invoices.rule_findings import InvoiceRuleFindingCode, rule_findi
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.models import TransactionCatalogue
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ...exchange_rate_provider import exchange_rate_provider
 from ..catalogue_creation import build_catalogue_invoice, create_catalogue_invoice
 from ..catalogue_creation_ports import CatalogueCreationPorts
@@ -55,7 +56,8 @@ _COUNTERPARTY_CIF = "B00010157"
 _ISSUED_AT = date(filing_year_envelope().horizon, 3, 10)
 
 
-class _FailOnUseTransactionCatalogueReader:
+class _FailOnUseTransactionCatalogueReader(InMemoryLedgerReads):
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         raise AssertionError("this invoice-only correction must not read transactions")
 

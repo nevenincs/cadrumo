@@ -27,6 +27,7 @@ from ....core.storage_taxonomy import StorageCategory
 from ....core.storage_taxonomy_locations import storage_path
 from ....domain.buckets.event import BucketEventType
 from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.transactions.ledger_walk import every_transaction
 from ....domain.user_profile.setup_answers import PROFILE_OUTPUT_LANGUAGE_PATH
 from .cli_fixture_worlds import invoke_joined_cli as invoke_cached_cli
 
@@ -559,7 +560,7 @@ def test_ledger_import_persists_transactions_as_ciphertext_envelope(encrypted_us
     _assert_secure_database_payload(bucket_id, canary, transaction_ref)
 
     with open_test_profile_session(bucket_id), bundled_indexed_authority().operation() as operation:
-        catalogue = TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=operation)
+        catalogue = every_transaction(TransactionCatalogueRepository(bucket_id=bucket_id), operation=operation)
         [stored] = list(catalogue.transactions.values())
         assert stored.raw.counterparty == canary
         assert stored.raw.provider_transaction_id == transaction_ref

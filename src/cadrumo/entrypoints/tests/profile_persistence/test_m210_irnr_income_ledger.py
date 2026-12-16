@@ -71,6 +71,7 @@ from ....core.casilla_id import validated_casilla_id
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.iva_regime_vocabulary import default_iva_regime
 from ....domain.modelos.calculation_revision_sources import bound_input_source_ref
+from ....domain.transactions.ledger_walk import every_transaction
 
 _OPERATOR_SCOPE_PORTS = build_operator_scope_ports()
 
@@ -365,7 +366,7 @@ def test_secure_store_keeps_explicit_classification_and_source_mutation_changes_
                 transaction_repository=transaction_repository,
                 operation=operation,
             )
-        persisted_foreign = transaction_repository.load(operation=operation).transactions[foreign_id]
+        persisted_foreign = every_transaction(transaction_repository, operation=operation).transactions[foreign_id]
 
     assert _gross_total(before_mutation) == Decimal("825.00")
     assert {observation.transaction_id for observation in before_mutation.observations} == {es_id}
@@ -560,7 +561,7 @@ def test_m210_gross_income_source_mode_keeps_manual_and_ledger_authority_exclusi
         ).revision
         ledger_snapshot = compute_ledger_filing_snapshot(
             source_transaction_ids=ledger.source_transaction_ids,
-            catalogue=transaction_repository.load(operation=operation),
+            catalogue=every_transaction(transaction_repository, operation=operation),
             captured_at=_CLOCK,
         )
         ledger_binding = next(
@@ -568,7 +569,7 @@ def test_m210_gross_income_source_mode_keeps_manual_and_ledger_authority_exclusi
         )
         ledger_evidence = compute_ledger_filing_evidence(
             source_transaction_ids=ledger.source_transaction_ids,
-            catalogue=transaction_repository.load(operation=operation),
+            catalogue=every_transaction(transaction_repository, operation=operation),
             snapshot_fingerprint=ledger_snapshot.snapshot_fingerprint,
             captured_at=_CLOCK,
             legal_refs=ledger_binding.legal_refs,
@@ -622,11 +623,11 @@ def test_m210_gross_income_source_mode_keeps_manual_and_ledger_authority_exclusi
                 occurred_at=_CLOCK,
             )
         classification_staleness = evaluate_ledger_filing_staleness(
-            ledger_snapshot, transaction_repository.load(operation=operation)
+            ledger_snapshot, every_transaction(transaction_repository, operation=operation)
         )
         jurisdiction_snapshot = compute_ledger_filing_snapshot(
             source_transaction_ids=ledger.source_transaction_ids,
-            catalogue=transaction_repository.load(operation=operation),
+            catalogue=every_transaction(transaction_repository, operation=operation),
             captured_at=_CLOCK,
         )
         with ledger_ports_for_test(
@@ -645,7 +646,7 @@ def test_m210_gross_income_source_mode_keeps_manual_and_ledger_authority_exclusi
                 occurred_at=_CLOCK,
             )
         jurisdiction_staleness = evaluate_ledger_filing_staleness(
-            jurisdiction_snapshot, transaction_repository.load(operation=operation)
+            jurisdiction_snapshot, every_transaction(transaction_repository, operation=operation)
         )
 
     _assert_manual_mode_calculation(manual_result, manual)

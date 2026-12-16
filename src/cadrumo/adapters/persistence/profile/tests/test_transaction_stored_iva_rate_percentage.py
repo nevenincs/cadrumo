@@ -18,6 +18,7 @@ import pytest
 from pydantic import ValidationError
 
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import Transaction
 from ...storage.envelope.contract import Envelope
 from ..transactions import TransactionCatalogueRepository
@@ -47,8 +48,8 @@ def test_a_stored_row_with_a_percentage_rate_loads_on_every_read_path(
         target = next(row for row in saved.values() if row.iva_rate is not None)
         _rewrite_row(objects, _BUCKET_ID, target.transaction_id, _mutate_payload("iva_rate", _PERCENTAGE))
 
-        loaded = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).load(
-            operation=_authority_operation
+        loaded = every_transaction(
+            TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects), operation=_authority_operation
         )
         targeted = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).load_by_ids(
             [target.transaction_id], operation=_authority_operation
@@ -69,7 +70,7 @@ def test_the_rate_is_still_refused_off_the_stored_row_read_and_replaced_by_a_fra
         _rewrite_row(objects, _BUCKET_ID, target.transaction_id, _mutate_payload("iva_rate", _PERCENTAGE))
         stored = _stored_payload(objects, _BUCKET_ID, target.transaction_id)
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects)
-        opened = repository.load(operation=_authority_operation).transactions[target.transaction_id]
+        opened = every_transaction(repository, operation=_authority_operation).transactions[target.transaction_id]
 
         with pytest.raises(ValidationError):
             Transaction.model_validate(opened.model_dump())
@@ -78,7 +79,7 @@ def test_the_rate_is_still_refused_off_the_stored_row_read_and_replaced_by_a_fra
 
         corrected = opened.model_copy(update={"iva_rate": Decimal("0.21")})
         repository.replace_if_current_with_secure_object_writes(opened, corrected, (), operation=_authority_operation)
-        reread = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).load(
-            operation=_authority_operation
+        reread = every_transaction(
+            TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects), operation=_authority_operation
         )
         assert reread.transactions[target.transaction_id].iva_rate == Decimal("0.21")

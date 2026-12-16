@@ -33,6 +33,7 @@ from .....domain.calculations.registry.tests.authored_editions import filing_yea
 from .....domain.transactions.classification_effects import fields_refused_by_classification
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
 from .....domain.transactions.errors import TransactionFiguresWithoutBusinessError
+from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from .....domain.transactions.repository import transaction_object_key
 from ...storage.secure_object_namespaces import TRANSACTION_CATALOGUE_NAMESPACE
@@ -138,12 +139,12 @@ def test_every_read_admits_a_stored_personal_row_without_its_business_figures(
     legacy, _ = _store_legacy_personal_expense(objects, operation=pinned_operation_for_tests())
     assert _stored_row(objects, legacy.transaction_id)["category_id"] == "asesoria_fiscal"
 
-    loaded = _repository(objects).load(operation=pinned_operation_for_tests()).transactions[legacy.transaction_id]
-    validated = (
-        _repository(objects)
-        .load_fully_validated(operation=pinned_operation_for_tests())
-        .transactions[legacy.transaction_id]
-    )
+    loaded = every_transaction(_repository(objects), operation=pinned_operation_for_tests()).transactions[
+        legacy.transaction_id
+    ]
+    validated = every_transaction(
+        _repository(objects), operation=pinned_operation_for_tests(), fully_validated=True
+    ).transactions[legacy.transaction_id]
     targeted = (
         _repository(objects)
         .load_by_ids([legacy.transaction_id], operation=pinned_operation_for_tests())
@@ -161,7 +162,9 @@ def test_saving_an_untouched_catalogue_keeps_the_stored_bytes(objects: SecureObj
     before = _stored_payload(objects, legacy.transaction_id)
 
     repository = _repository(objects)
-    repository.save(repository.load(operation=pinned_operation_for_tests()), operation=pinned_operation_for_tests())
+    repository.save(
+        every_transaction(repository, operation=pinned_operation_for_tests()), operation=pinned_operation_for_tests()
+    )
 
     assert _stored_payload(objects, legacy.transaction_id) == before
 
@@ -169,7 +172,7 @@ def test_saving_an_untouched_catalogue_keeps_the_stored_bytes(objects: SecureObj
 def test_the_rows_next_write_persists_the_absence_of_its_business_figures(objects: SecureObjectRepository) -> None:
     legacy, _ = _store_legacy_personal_expense(objects, operation=pinned_operation_for_tests())
     repository = _repository(objects)
-    current = repository.load(operation=pinned_operation_for_tests()).transactions[legacy.transaction_id]
+    current = every_transaction(repository, operation=pinned_operation_for_tests()).transactions[legacy.transaction_id]
 
     edited = current.model_copy(update={"notes": "reviewed"})
     repository.replace_if_current_with_secure_object_writes(current, edited, (), operation=pinned_operation_for_tests())
@@ -179,9 +182,9 @@ def test_the_rows_next_write_persists_the_absence_of_its_business_figures(object
     assert stored["notes"] == "reviewed"
     assert all(stored[name] is None for name in fields_refused_by_classification(_PERSONAL))
     assert (
-        _repository(objects)
-        .load_fully_validated(operation=pinned_operation_for_tests())
-        .transactions[legacy.transaction_id]
+        every_transaction(
+            _repository(objects), operation=pinned_operation_for_tests(), fully_validated=True
+        ).transactions[legacy.transaction_id]
         == edited
     )
 
@@ -191,7 +194,7 @@ def test_a_copied_personal_row_with_a_business_figure_is_refused_before_any_byte
 ) -> None:
     legacy, _ = _store_legacy_personal_expense(objects, operation=pinned_operation_for_tests())
     repository = _repository(objects)
-    current = repository.load(operation=pinned_operation_for_tests()).transactions[legacy.transaction_id]
+    current = every_transaction(repository, operation=pinned_operation_for_tests()).transactions[legacy.transaction_id]
     before = _stored_payload(objects, legacy.transaction_id)
 
     with pytest.raises(TransactionFiguresWithoutBusinessError):

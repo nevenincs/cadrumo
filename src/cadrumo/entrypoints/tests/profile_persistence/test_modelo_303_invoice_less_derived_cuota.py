@@ -49,6 +49,7 @@ from ....domain.iva.schema import IvaCategory
 from ....domain.iva_compensation.reconciliation import IvaCompensationReconciliationDecision
 from ....domain.modelos.verification_report import ModeloVerificationFindingSeverity, VerificationCompletenessStatus
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
+from ....domain.transactions.ledger_walk import every_transaction
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....tests.env_scope import ready_clave_settings
 from ...adapter_composition_work_ports import build_calculation_action_ports, build_verification_repository_bundle
@@ -156,13 +157,13 @@ def test_an_invoice_less_cuota_derived_from_its_category_is_named_on_the_row_and
             ledger_movements_to_fix(
                 bucket_id=_BUCKET_ID,
                 ports=ports,
-                catalogue=tx_repo.load(operation=operation),
+                catalogue=every_transaction(tx_repo, operation=operation),
                 invoices=ports.invoice_repository.load(),
             )
             == 1
         )
 
-    stored = tx_repo.load(operation=operation).get(charge.transaction_id)
+    stored = every_transaction(tx_repo, operation=operation).get(charge.transaction_id)
     assert stored is not None
     # The derivation states the figures the window shows: base 50,00, tipo 21 %, cuota 10,50.
     assert (stored.taxable_base, stored.iva_amount) == (Decimal("50.00"), Decimal("10.50"))

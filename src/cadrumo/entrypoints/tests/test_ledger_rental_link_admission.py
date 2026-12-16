@@ -46,6 +46,7 @@ from ...domain.calculations.registry.tests.authored_editions import filing_year_
 from ...domain.contribuyente.inmueble_facts import ARRENDAMIENTO_SECTION, INMUEBLE_SECTION
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
 from ...domain.transactions.errors import TransactionValidationError
+from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.models import Transaction
 from ...domain.transactions.rental_link import RENTAL_LINK_IRPF_CATEGORY
 from ...domain.user_profile.errors import UserProfileValidationError
@@ -95,7 +96,7 @@ def _update(world: _World, ports: LedgerActionPorts, transaction: Transaction, *
 
 
 def _stored(ports: LedgerActionPorts, transaction: Transaction, *, operation: PinnedAuthorityOperation) -> Transaction:
-    return ports.transaction_repository.load(operation=operation).transactions[transaction.transaction_id]
+    return every_transaction(ports.transaction_repository, operation=operation).transactions[transaction.transaction_id]
 
 
 @pytest.fixture

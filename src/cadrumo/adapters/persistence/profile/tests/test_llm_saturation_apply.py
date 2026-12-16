@@ -15,6 +15,7 @@ from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.iva.schema import IvaCategory
 from .....domain.transactions.enums import BusinessClassification
 from .....domain.transactions.errors import TransactionValidationError
+from .....domain.transactions.ledger_walk import every_transaction
 from ..buckets import BucketEventHistoryRepository
 from ..transactions import TransactionCatalogueRepository
 from .ledger_action_create_support import ledger_ports_for_test
@@ -82,7 +83,7 @@ def test_apply_persists_derived_substrate_with_llm_provenance(
     assert persisted.taxable_base == Decimal("100.00")
     assert persisted.iva_rate == Decimal("0.21")
     assert persisted.iva_amount == Decimal("21.00")
-    reloaded = repository.load(operation=operation).get(tx_id)
+    reloaded = every_transaction(repository, operation=operation).get(tx_id)
     assert reloaded is not None
     assert reloaded.taxable_base is not None and reloaded.iva_amount is not None
     assert reloaded.taxable_base + reloaded.iva_amount == gross

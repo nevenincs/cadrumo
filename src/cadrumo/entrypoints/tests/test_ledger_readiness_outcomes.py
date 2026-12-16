@@ -63,6 +63,7 @@ from ...domain.invoices.enums import IvaRate, PaymentStatus
 from ...domain.invoices.models import Invoice, InvoiceLine
 from ...domain.iva.schema import InvoiceKind
 from ...domain.transactions.enums import TransactionDirection
+from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.user_profile.values import UserProfileFact
 from ..ledger_action_composition import compose_ledger_action_ports
 
@@ -298,7 +299,7 @@ def _move_q1_to_q4(bucket: _Bucket, operation: PinnedAuthorityOperation) -> None
 def _save_catalogue(bucket: _Bucket, operation: PinnedAuthorityOperation) -> None:
     del bucket
     repository = TransactionCatalogueRepository(bucket_id=_BUCKET)
-    repository.save(repository.load(operation=operation), operation=operation)
+    repository.save(every_transaction(repository, operation=operation), operation=operation)
 
 
 def _adopt(bucket: _Bucket, operation: PinnedAuthorityOperation) -> None:

@@ -47,6 +47,7 @@ from .....application.tests.operation_host_fakes import IrreversibleSectionGrant
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.contribuyente.inventory.records import MovementKind, PurchaseLedgerRow
 from .....domain.renta.actividad_asset.lifecycle import ActivityAssetRevision
+from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import Transaction
 from .inventory_purchase_claim_support import (
     BASE,
@@ -71,7 +72,9 @@ def _ports(
             objects = secure_object_repository_for_bucket(inner, profile.settings)
             return InventoryClaimLedgerReads(
                 transactions=partial(
-                    TransactionCatalogueRepository(bucket_id=inner, objects=objects).load, operation=operation
+                    every_transaction,
+                    TransactionCatalogueRepository(bucket_id=inner, objects=objects),
+                    operation=operation,
                 ),
                 asset_revisions=lambda: (
                     *ActividadAssetHistoryRepository(bucket_id=inner, objects=objects).load().revisions,

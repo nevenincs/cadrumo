@@ -16,6 +16,7 @@ from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.transactions import models as transaction_models
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
 from .....domain.transactions.errors import LedgerStorageError, StoredTransactionDriftError
+from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from .....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from .....domain.transactions.repository import transaction_object_key
@@ -92,7 +93,9 @@ def test_loading_current_rows_runs_no_migration_read(
         migrations = _count(monkeypatch, "migrate_targets_atomically")
         version_scans = _count(monkeypatch, "peek_many_schema_versions")
 
-        loaded = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
+        loaded = every_transaction(
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=_authority_operation
+        )
 
     assert migrations == []
     assert version_scans == []
@@ -129,9 +132,9 @@ def test_catalogue_order_does_not_depend_on_index_set_iteration(
             index_ids = IndexIds(order)
             monkeypatch.setattr(repository, "_load_index_ids", lambda selected=index_ids, *, operation: selected)
             loaded = (
-                repository.load_fully_validated(operation=_authority_operation)
+                every_transaction(repository, operation=_authority_operation, fully_validated=True)
                 if fully_validated
-                else repository.load(operation=_authority_operation)
+                else every_transaction(repository, operation=_authority_operation)
             )
             observed.append(tuple(loaded.transactions))
 
@@ -162,7 +165,9 @@ def test_one_stale_row_still_refuses_the_whole_read(
             )
 
         with pytest.raises(LedgerStorageError, match="explicit IVA authority migration before read"):
-            TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
+            every_transaction(
+                TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=_authority_operation
+            )
 
 
 def test_the_explicit_revalidation_read_proves_every_stored_row(
@@ -184,9 +189,13 @@ def test_the_explicit_revalidation_read_proves_every_stored_row(
             return derive(*args, **kwargs)
 
         monkeypatch.setattr(transaction_models, "derive_transaction_id", counting)
-        TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
+        every_transaction(TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=_authority_operation)
         ordinary = len(derivations)
-        TransactionCatalogueRepository(bucket_id=profile.bucket_id).load_fully_validated(operation=_authority_operation)
+        every_transaction(
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id),
+            operation=_authority_operation,
+            fully_validated=True,
+        )
 
     assert ordinary == 0
     assert len(derivations) >= 3
@@ -224,6 +233,8 @@ def test_a_tampered_stored_row_is_refused_by_the_explicit_revalidation(
         )
 
         with pytest.raises(StoredTransactionDriftError):
-            TransactionCatalogueRepository(bucket_id=profile.bucket_id).load_fully_validated(
-                operation=_authority_operation
+            every_transaction(
+                TransactionCatalogueRepository(bucket_id=profile.bucket_id),
+                operation=_authority_operation,
+                fully_validated=True,
             )

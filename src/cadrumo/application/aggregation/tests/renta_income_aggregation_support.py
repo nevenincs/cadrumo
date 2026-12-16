@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from functools import cache
 from pathlib import Path
+from typing import override
 
 from cadrumo.domain.calculations.registry.tests.published_authority import (
     PublishedGovernedFactSource,
@@ -27,6 +28,7 @@ from ....domain.transactions.enums import BusinessClassification, TransactionDir
 from ....domain.transactions.irpf_categories import has_activity_irpf_category, has_employment_irpf_category
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ...invoices.catalogue_reads_ports import InvoiceCatalogueReadPorts
 
 _YEAR = newest_authored_editions("100", 2)[0]
@@ -42,12 +44,13 @@ class _InvoiceCatalogueReader:
         return self._catalogue
 
 
-class _TransactionCatalogueReader:
+class _TransactionCatalogueReader(InMemoryLedgerReads):
     """Inward fake for the application transaction projection capability."""
 
     def __init__(self, catalogue: TransactionCatalogue) -> None:
         self._catalogue = catalogue
 
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self._catalogue
 

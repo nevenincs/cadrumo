@@ -22,6 +22,7 @@ from cadrumo.domain.transactions.errors import TransactionValidationError
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.transactions.ledger_walk import every_transaction
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import (
     BUCKET_ID,
@@ -90,7 +91,7 @@ def test_create_manual_transaction_rejects_missing_purchase_evidence(
             operation=authority_operation,
         )
 
-    assert transaction_repository.load(operation=authority_operation).transactions == {}
+    assert every_transaction(transaction_repository, operation=authority_operation).transactions == {}
     assert event_repository.load().events == {}
 
 
@@ -124,7 +125,7 @@ def test_create_manual_transaction_rejects_missing_attachment_manifest(
             operation=authority_operation,
         )
 
-    assert transaction_repository.load(operation=authority_operation).transactions == {}
+    assert every_transaction(transaction_repository, operation=authority_operation).transactions == {}
     assert event_repository.load().events == {}
 
 
@@ -160,7 +161,7 @@ def test_create_manual_transaction_rejects_purchase_evidence_from_other_bucket(
             operation=authority_operation,
         )
 
-    assert transaction_repository.load(operation=authority_operation).transactions == {}
+    assert every_transaction(transaction_repository, operation=authority_operation).transactions == {}
     assert event_repository.load().events == {}
 
 
@@ -212,7 +213,7 @@ def test_create_manual_transaction_rejects_attachment_from_other_bucket(
             operation=authority_operation,
         )
 
-    assert transaction_repository.load(operation=authority_operation).transactions == {}
+    assert every_transaction(transaction_repository, operation=authority_operation).transactions == {}
     assert event_repository.load().events == {}
 
 
@@ -254,7 +255,7 @@ def test_attach_rejects_missing_purchase_evidence(
             operation=authority_operation,
         )
 
-    persisted = transaction_repository.load(operation=authority_operation).get(transaction_id)
+    persisted = every_transaction(transaction_repository, operation=authority_operation).get(transaction_id)
     assert persisted is not None
     assert persisted.purchase_invoice_evidence_id is None
 
@@ -290,7 +291,7 @@ def test_attach_rejects_purchase_evidence_from_other_bucket(
             operation=authority_operation,
         )
 
-    persisted = transaction_repository.load(operation=authority_operation).get(transaction_id)
+    persisted = every_transaction(transaction_repository, operation=authority_operation).get(transaction_id)
     assert persisted is not None
     assert persisted.purchase_invoice_evidence_id is None
 
@@ -323,7 +324,7 @@ def test_attach_rejects_missing_attachment_manifest(
             operation=authority_operation,
         )
 
-    persisted = transaction_repository.load(operation=authority_operation).get(transaction_id)
+    persisted = every_transaction(transaction_repository, operation=authority_operation).get(transaction_id)
     assert persisted is not None
     assert persisted.attachment_ids == ()
 
@@ -374,6 +375,6 @@ def test_attach_rejects_attachment_from_other_bucket(
             operation=authority_operation,
         )
 
-    persisted = transaction_repository.load(operation=authority_operation).get(transaction_id)
+    persisted = every_transaction(transaction_repository, operation=authority_operation).get(transaction_id)
     assert persisted is not None
     assert persisted.attachment_ids == ()
