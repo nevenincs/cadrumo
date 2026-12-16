@@ -596,7 +596,7 @@ def derive_modelo_applicability(
     Core types:
     :class:`~cadrumo.domain.calculations.registry.authority.ValidatedRegistryAuthority`.
     """
-    beckham_window_active = profile.beckham_window_active(reference_date)
+    beckham_window_active = profile.beckham_window_active(reference_date, authority=operation)
     if verdicts is None or modelo == form_for_role(_IS_INSTALMENT_ROLE, authority=operation):
         return _derived_modelo_applicability(
             profile,

@@ -367,7 +367,7 @@ class TestBeckhamWindow:
             special_regime_start_date=_ELECTION_DATE,
         )
 
-    def test_impatriado_window_boundaries(self) -> None:
+    def test_impatriado_window_boundaries(self, operation: PinnedAuthorityOperation) -> None:
         cases = (
             (date(_ELECTION_DATE.year, 6, 1), True),
             (date(_ELECTION_DATE.year + 4, 12, 31), True),
@@ -377,9 +377,9 @@ class TestBeckhamWindow:
         )
         profile = self._impatriado()
         for today, expected in cases:
-            assert profile.beckham_window_active(today) is expected, today
+            assert profile.beckham_window_active(today, authority=operation) is expected, today
 
-    def test_general_regime_profile_is_always_outside_window(self) -> None:
+    def test_general_regime_profile_is_always_outside_window(self, operation: PinnedAuthorityOperation) -> None:
         from datetime import date
 
         profile = TaxpayerProfile(
@@ -387,13 +387,13 @@ class TestBeckhamWindow:
             iva_regime=IVARegime("GENERAL"),
             irpf_special_regime=IrpfSpecialRegime.from_registry("general"),
         )
-        assert profile.beckham_window_active(date(_YEAR, 5, 27)) is False
+        assert profile.beckham_window_active(date(_YEAR, 5, 27), authority=operation) is False
 
-    def test_profile_without_special_regime_is_always_outside_window(self) -> None:
+    def test_profile_without_special_regime_is_always_outside_window(self, operation: PinnedAuthorityOperation) -> None:
         from datetime import date
 
         profile = TaxpayerProfile(tax_id="X0001500M", iva_regime=IVARegime("GENERAL"))
-        assert profile.beckham_window_active(date(_YEAR, 5, 27)) is False
+        assert profile.beckham_window_active(date(_YEAR, 5, 27), authority=operation) is False
 
 
 class TestNonResidentAxis:

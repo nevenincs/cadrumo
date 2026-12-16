@@ -854,7 +854,7 @@ class TaxpayerProfile(BaseModel):
         self,
         today: date,
         *,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> bool:
         """Return whether the selected special-regime window covers *today*."""
         from ..calculations.registry.irpf_regimes import (
