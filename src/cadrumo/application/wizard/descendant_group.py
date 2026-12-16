@@ -232,7 +232,7 @@ GASTOS_MENSUALES_INVALID_LOCALE_KEY = "wizard.setup.descendientes.gastos-guarder
 GASTOS_BOTH_DECLARED_LOCALE_KEY = "wizard.setup.descendientes.gastos-guarderia.both_declared"
 ENTRY_BEFORE_BIRTH_LOCALE_KEY = "wizard.setup.descendientes.entry-event.before_birth"
 ENTRY_IN_FUTURE_LOCALE_KEY = "wizard.setup.descendientes.entry-event.in_future"
-_ENTRY_RELACION_MISMATCH_LOCALE_KEY = "wizard.setup.descendientes.entry-event.relacion_mismatch"
+ENTRY_RELACION_MISMATCH_LOCALE_KEY = "wizard.setup.descendientes.entry-event.relacion_mismatch"
 
 # Format hints reuse the shared wizard.setup.format.* keys already shipped
 # by the format-hint decorator; the NIF failure verdict reuses the existing
@@ -533,7 +533,7 @@ def _entry_event_page_verdicts(
     if permitted is not None and relacion and relacion not in permitted:
         verdicts.append(
             ValidationVerdict.failed(
-                _ENTRY_RELACION_MISMATCH_LOCALE_KEY,
+                ENTRY_RELACION_MISMATCH_LOCALE_KEY,
                 instance=instance,
                 page=page_id,
                 accepted=", ".join(sorted(permitted)),

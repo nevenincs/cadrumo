@@ -25,7 +25,12 @@ from ....core.flows import (
 )
 from ....core.models import STRICT_FROZEN_CONFIG
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from ....domain.calculations.registry.descendant_relacion_catalogue import require_descendant_relacion
+from ....domain.calculations.registry.descendant_disability_catalogue import accepted_descendant_disability_grades
+from ....domain.calculations.registry.descendant_relacion_catalogue import (
+    descendant_relacion_adoption_token,
+    descendant_relacion_tokens,
+    require_descendant_relacion,
+)
 from ....domain.calculations.registry.entity_type import (
     entity_type_legal_entity_token,
     entity_type_natural_person_token,
@@ -34,6 +39,7 @@ from ....domain.contribuyente.household_person_name import household_person_name
 from ...flows.definition import CopyRef, FlowChoice, FlowDefinition, FlowPage, FlowSection
 from ...flows.engine import FlowState, answer, start_flow, visible_sequence
 from ...flows.validators import resolve_cross_field_validator
+from ...workflow.errors import WorkflowInputMismatchError
 from ..descendant_group import (
     ALTA_POSTERIOR_INVALID_RANGE_LOCALE_KEY,
     DESCENDANT_ENTRY_EVENT_VALIDATOR_ID,
@@ -42,6 +48,7 @@ from ..descendant_group import (
     DESCENDANTS_GROUP_ID,
     ENTRY_BEFORE_BIRTH_LOCALE_KEY,
     ENTRY_IN_FUTURE_LOCALE_KEY,
+    ENTRY_RELACION_MISMATCH_LOCALE_KEY,
     GASTOS_BOTH_DECLARED_LOCALE_KEY,
     GASTOS_INVALID_NEGATIVE_LOCALE_KEY,
     GASTOS_MENSUALES_INVALID_LOCALE_KEY,
@@ -625,3 +632,81 @@ def test_attach_descendant_group_refuses_without_a_familia_section(
     )
     with pytest.raises(ValueError, match="familia"):
         _attach(base)
+
+
+def _refusal_of(answers: dict[str, str]) -> WorkflowInputMismatchError:
+    with pytest.raises(WorkflowInputMismatchError) as raised:
+        _descendant_facts(answers)
+    return raised.value
+
+
+def _one_descendant(**pages: str) -> dict[str, str]:
+    answers = {"descendientes-count": "1", "descendientes#0.birth-date": "2018-04-02"}
+    answers.update({f"descendientes#0.{page}": value for page, value in pages.items()})
+    return answers
+
+
+def test_an_ungoverned_disability_grade_refuses_naming_its_page(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    accepted = accepted_descendant_disability_grades(authority=authority_operation)
+    refusal = _refusal_of(_one_descendant(discapacidad=str(max(accepted) + 1)))
+    assert refusal.translated_message == "flows.errors.select_unknown"
+    assert refusal.context is not None
+    assert refusal.context["page_id"] == "discapacidad"
+
+
+def test_a_governed_disability_grade_is_kept(authority_operation: PinnedAuthorityOperation) -> None:
+    grade = min(accepted_descendant_disability_grades(authority=authority_operation))
+    facts = dict(_descendant_facts(_one_descendant(discapacidad=str(grade))))
+    assert facts["renta_family.descendiente.0.discapacidad"] == str(grade)
+
+
+def test_an_inscription_on_a_non_adoptive_relacion_refuses_rather_than_dropping(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    adoption = descendant_relacion_adoption_token(authority=authority_operation)
+    other = next(t for t in descendant_relacion_tokens(authority=authority_operation) if t != adoption)
+    refusal = _refusal_of(
+        _one_descendant(relacion=other.value, **{"inscripcion-registro-civil": "2019-01-10"}),
+    )
+    assert refusal.translated_message == ENTRY_RELACION_MISMATCH_LOCALE_KEY
+    assert refusal.context is not None
+    assert refusal.context["page_id"] == "inscripcion-registro-civil"
+
+
+def test_an_acogimiento_without_a_relacion_refuses(authority_operation: PinnedAuthorityOperation) -> None:
+    refusal = _refusal_of(_one_descendant(**{"acogimiento-resolucion": "2019-01-10"}))
+    assert refusal.translated_message == ENTRY_RELACION_MISMATCH_LOCALE_KEY
+    assert refusal.context is not None
+    assert refusal.context["page_id"] == "acogimiento-resolucion"
+
+
+def test_an_inscription_with_the_adoptive_relacion_is_kept(authority_operation: PinnedAuthorityOperation) -> None:
+    adoption = descendant_relacion_adoption_token(authority=authority_operation)
+    facts = dict(
+        _descendant_facts(
+            _one_descendant(relacion=adoption.value, **{"inscripcion-registro-civil": "2019-01-10"}),
+        ),
+    )
+    assert "2019-01-10" in facts.values()
+
+
+def test_an_entry_date_before_birth_refuses_at_persistence(authority_operation: PinnedAuthorityOperation) -> None:
+    adoption = descendant_relacion_adoption_token(authority=authority_operation)
+    refusal = _refusal_of(
+        _one_descendant(relacion=adoption.value, **{"inscripcion-registro-civil": "2010-01-10"}),
+    )
+    assert refusal.translated_message == ENTRY_BEFORE_BIRTH_LOCALE_KEY
+
+
+def test_both_guarderia_shapes_refuse_at_persistence() -> None:
+    refusal = _refusal_of(
+        _one_descendant(**{"gastos-guarderia": "900", "gastos-guarderia-mensuales": "9-12:210"}),
+    )
+    assert refusal.translated_message == GASTOS_BOTH_DECLARED_LOCALE_KEY
+
+
+def test_an_unreadable_descendant_count_refuses() -> None:
+    refusal = _refusal_of({"descendientes-count": "dos"})
+    assert refusal.translated_message == "flows.errors.invalid_integer"
