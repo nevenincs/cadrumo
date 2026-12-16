@@ -1,7 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { userEvent, waitFor, within } from "storybook/test";
-import { STORY_PERIOD, STORY_READER, useLedgerPort } from "@/dev/LedgerStage";
+import {
+  STORY_PERIOD,
+  STORY_READER,
+  useLedgerPort,
+  useStoryStage,
+} from "@/dev/LedgerStage";
 import { fixtureLedger } from "@/dev/fixtures/ledger";
 import { typeAsAPerson } from "@/dev/personTyping";
 import type { LedgerShape } from "@/dev/ledgerFixture";
@@ -9,6 +14,7 @@ import type { LedgerPeriod } from "../../../shell/ledgerGrammar";
 import { translator } from "../../../shell/strings";
 import { usePagePause, WritePauseContext } from "../WritePause";
 import { InlineNotices } from "../../panes/SidePaneNotices";
+import { LedgerSuggestions } from "../suggestions/SuggestionsProvider";
 import { type EditorTarget } from "./InvoiceEditor";
 import { InvoicesSection } from "./InvoicesSection";
 import { fixtureDay } from "@/dev/fixtureDates";
@@ -28,25 +34,35 @@ type Args = {
 
 function Invoices({ shape, period = STORY_PERIOD, editor, locale }: Args) {
   const port = useLedgerPort(shape);
+  const { stage } = useStoryStage();
   const [shown, setShown] = useState<LedgerPeriod | null>(period);
   const [open, setOpen] = useState<EditorTarget | null>(editor ?? null);
   const pause = usePagePause({ reader: STORY_READER, afterReread: noop });
   return (
     <WritePauseContext.Provider value={pause}>
-      <div className="flex h-full min-h-0 flex-col">
-        <InvoicesSection
-          port={port}
-          reader={STORY_READER}
-          locale={locale}
-          period={shown}
-          shown
-          editor={open}
-          onEditor={setOpen}
-          copy={async () => undefined}
-          onPeriod={setShown}
-          linked={NO_LINK}
-        />
-      </div>
+      <LedgerSuggestions
+        port={port}
+        reader={STORY_READER}
+        rows={null}
+        stage={stage.content}
+        applied={stage.applied}
+        locale={locale}
+      >
+        <div className="flex h-full min-h-0 flex-col">
+          <InvoicesSection
+            port={port}
+            reader={STORY_READER}
+            locale={locale}
+            period={shown}
+            shown
+            editor={open}
+            onEditor={setOpen}
+            copy={async () => undefined}
+            onPeriod={setShown}
+            linked={NO_LINK}
+          />
+        </div>
+      </LedgerSuggestions>
     </WritePauseContext.Provider>
   );
 }
@@ -191,13 +207,17 @@ const added: NonNullable<Story["play"]> = async ({
   await typed("invoice_number", "F-2026-021");
   await typed("issued_at", fixtureDay(10, 23));
   await typed("currency", "EUR");
-  await userEvent.selectOptions(
-    within(editor).getByLabelText<HTMLSelectElement>(
+  // The categories are the ledger's to offer too.
+  const category = await waitFor(() => {
+    const found = within(editor).getByLabelText<HTMLSelectElement>(
       t("desktop.ledger.invoices.field.iva_category"),
       { exact: true, selector: "select" },
-    ),
-    "domestic_general",
-  );
+    );
+    if (!found.querySelector("option[value=domestic_general]"))
+      throw new Error("the ledger has not offered its categories yet");
+    return found;
+  });
+  await userEvent.selectOptions(category, "domestic_general");
   const cells = editor.querySelectorAll<HTMLElement>(
     ".ledger-invoice-lines tbody tr:first-child td",
   );

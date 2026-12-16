@@ -1066,19 +1066,22 @@ export function MovementsSection({
   const hiddenByFilters = rows.length - filtered.length;
   const shownPeriod = periodText(t, locale, period);
   const selectionActions =
-    selected.size > 1 ? (
-      <SelectionActions
-        availabilityOf={availabilityOf}
-        classify={(kind) => classifySelection(kind)}
-        count={selected.size}
-        onCategory={() => askCategory([...selected])}
-        onClearCategory={() => classify.clearCategory([...selected])}
-        hidden={hiddenSelected.length > 0}
-        onMakeRule={
-          onMakeRule ? () => onMakeRule({ ids: [...selected] }) : undefined
-        }
-      />
-    ) : null;
+    selected.size > 1
+      ? (submenu: boolean) => (
+          <SelectionActions
+            submenu={submenu}
+            availabilityOf={availabilityOf}
+            classify={(kind) => classifySelection(kind)}
+            count={selected.size}
+            onCategory={() => askCategory([...selected])}
+            onClearCategory={() => classify.clearCategory([...selected])}
+            hidden={hiddenSelected.length > 0}
+            onMakeRule={
+              onMakeRule ? () => onMakeRule({ ids: [...selected] }) : undefined
+            }
+          />
+        )
+      : null;
 
   return (
     <div

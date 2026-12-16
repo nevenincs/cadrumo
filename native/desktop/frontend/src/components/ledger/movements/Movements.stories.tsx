@@ -111,9 +111,9 @@ export const ReadinessUnsaved: Story = {
   args: { unsaved: 3, duplicates: 2 },
 };
 
-type ToolbarArgs = { view?: SavedViewId; grouped?: boolean };
+type ToolbarArgs = { view?: SavedViewId; grouped?: boolean; narrow?: boolean };
 
-function Toolbar({ view, grouped }: ToolbarArgs) {
+function Toolbar({ view, grouped, narrow }: ToolbarArgs) {
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<MovementFilters>(
     view ? viewFilters(view) : NO_FILTERS,
@@ -129,7 +129,7 @@ function Toolbar({ view, grouped }: ToolbarArgs) {
   const [density, setDensity] = useState<"compact" | "comfortable">("compact");
   const t = useStrings();
   return (
-    <div className="p-3">
+    <div className={narrow ? "w-dialog p-3" : "p-3"}>
       <MovementsToolbar
         search={search}
         onSearch={setSearch}
@@ -165,6 +165,26 @@ function Toolbar({ view, grouped }: ToolbarArgs) {
         groupLabels={["Studio", "Home office"]}
         reasons={["missing_category", "missing_proportionality_reference"]}
         status={t("desktop.ledger.movements_count", { count: 40 })}
+        selectionActions={
+          narrow
+            ? (submenu) => (
+                <SelectionActions
+                  availabilityOf={() => ({
+                    kind: "ready",
+                    ids: ["a", "b", "c"],
+                    skipped: 0,
+                    partial: false,
+                  })}
+                  classify={noop}
+                  count={3}
+                  hidden={false}
+                  onCategory={noop}
+                  onClearCategory={noop}
+                  submenu={submenu}
+                />
+              )
+            : null
+        }
       />
     </div>
   );
@@ -178,6 +198,22 @@ export const ToolbarWithView: StoryObj<ToolbarArgs> = {
   name: "Toolbar, a saved view and a grouping",
   args: { view: "to_classify", grouped: true },
   render: (args) => <Toolbar {...args} />,
+};
+
+export const ToolbarNarrow: StoryObj<ToolbarArgs> = {
+  name: "Toolbar, too narrow for its controls",
+  args: { narrow: true },
+  render: (args) => <Toolbar {...args} />,
+  play: async ({ canvasElement }) => {
+    const more = await waitFor(() => {
+      const found = canvasElement.querySelector<HTMLElement>(
+        ".ledger-toolbar-more",
+      );
+      if (!found) throw new Error("the more menu is not drawn yet");
+      return found;
+    });
+    await userEvent.click(more);
+  },
 };
 
 function Columns() {

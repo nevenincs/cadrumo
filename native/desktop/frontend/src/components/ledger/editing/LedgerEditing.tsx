@@ -19,7 +19,7 @@ import {
 import { useNavigationGuard } from "../../../shell/navigation/hooks";
 import type { SealedProgress, SealedRead } from "../useSealedMovements";
 import type { WritePause } from "../WritePause";
-import { ChangesTray } from "./ChangesTray";
+import { ChangesTray, TRAY_HEIGHT } from "./ChangesTray";
 import { stageTally } from "./editingModel";
 import { LeaveDialog } from "./LeaveDialog";
 import { ReviewDialog } from "./ReviewDialog";
@@ -236,16 +236,20 @@ export function useLedgerEditing({
 
   const dock = (
     <>
-      {staged && (
-        <ChangesTray
-          tally={tally}
-          paused={apply.paused}
-          canUndo={stage.undo.length > 0}
-          onUndo={() => dispatch({ type: "undo" })}
-          onDiscard={() => dispatch({ type: "discard" })}
-          onReview={openReview}
-        />
-      )}
+      {/* The tray's place is kept with nothing staged, so staging and
+        clearing move nothing above it. */}
+      <div className={`ledger-tray-slot shrink-0 ${TRAY_HEIGHT}`}>
+        {staged && (
+          <ChangesTray
+            tally={tally}
+            paused={apply.paused}
+            canUndo={stage.undo.length > 0}
+            onUndo={() => dispatch({ type: "undo" })}
+            onDiscard={() => dispatch({ type: "discard" })}
+            onReview={openReview}
+          />
+        )}
+      </div>
       {apply.state.phase !== "closed" && (
         <ReviewDialog
           apply={apply}

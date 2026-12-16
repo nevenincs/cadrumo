@@ -17,6 +17,12 @@ import type { StageTally } from "./editingModel";
 /** How long the tray says a change was undone. */
 const UNDONE_NOTE_MS = 5000;
 
+/** The tray's one height: a small control and the padding above and below
+ * it. The page keeps this place at its foot whether or not anything is
+ * staged. */
+export const TRAY_HEIGHT =
+  "h-[calc(var(--spacing-control-sm)+var(--spacing)*3)]";
+
 /** Staged changes at which the tray suggests saving in parts. */
 export const SAVE_IN_PARTS_AT = 50;
 
@@ -82,7 +88,7 @@ export function ChangesTray({
       role="region"
       aria-label={t("desktop.ledger.tray.region")}
       data-open={open || undefined}
-      className="ledger-tray flex min-h-control-lg shrink-0 flex-wrap items-center gap-2 bg-chrome px-3 py-1.5 shadow-docked"
+      className={`ledger-tray flex ${TRAY_HEIGHT} shrink-0 items-center gap-2 bg-chrome px-3 py-1.5 shadow-docked`}
     >
       <Tooltip>
         <TooltipTrigger asChild>
@@ -106,21 +112,21 @@ export function ChangesTray({
         </TooltipContent>
       </Tooltip>
       {open ? (
-        <span className="ledger-tray-detail flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-sm">
-          <span>{what}</span>
+        <span className="ledger-tray-detail flex min-w-0 flex-1 items-center gap-x-2 overflow-hidden text-sm whitespace-nowrap">
+          <span className="min-w-0 truncate">{what}</span>
           {tally.units >= SAVE_IN_PARTS_AT && (
-            <span className="text-muted-foreground">
+            <span className="min-w-0 truncate text-muted-foreground">
               {t("desktop.ledger.tray.in_parts")}
             </span>
           )}
           {paused && (
-            <span className="text-muted-foreground">
+            <span className="min-w-0 truncate text-muted-foreground">
               {t("desktop.ledger.tray.paused")}
             </span>
           )}
           <span
             role="status"
-            className="ledger-tray-undone text-muted-foreground"
+            className="ledger-tray-undone min-w-0 truncate text-muted-foreground"
           >
             {undone > 0
               ? countWords(
