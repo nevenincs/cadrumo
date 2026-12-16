@@ -201,7 +201,6 @@ def workspace_families() -> Mapping[str, tuple[str, ...]]:
 
 _LITERAL_WORKSPACE_KEYS: Final[frozenset[str]] = frozenset(
     {
-        "desktop.declarations.aeat_sync",
         "desktop.declarations.close",
         "desktop.declarations.loading",
         "desktop.declarations.maximize",

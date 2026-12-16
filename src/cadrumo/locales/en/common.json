@@ -989,7 +989,6 @@
 "desktop.compose.facts": "{head} · {tail}",
 "desktop.compose.labelled": "{label}: {value}",
 "desktop.compose.noted": "{text} ({note})",
-"desktop.declarations.aeat_sync": "Sync with the AEAT",
 "desktop.declarations.close": "Close declarations",
 "desktop.declarations.loading": "Reading your declarations…",
 "desktop.declarations.maximize": "Maximize declarations",
@@ -10966,5 +10965,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "ac00267d1f11c8b8ce99d7146930534e02ad014f9d048ad960767ea6d5d67685"
+"source_sha256": "ea7bdcfe1c7cecc92c0cc9b9882cd0c00ba7c07679c2488876af1ead4f828a97"
 }

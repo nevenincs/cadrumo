@@ -1745,7 +1745,6 @@ desktop:
     labelled: '{label}: {value}'
     noted: '{text} ({note})'
   declarations:
-    aeat_sync: Sincronitza amb l'AEAT
     close: Tanca les declaracions
     loading: S'estan llegint les teves declaracions…
     maximize: Maximitza les declaracions

@@ -28,7 +28,6 @@ export function DeclarationsPane({
   onViewChange,
   onOpen,
   onOpenWork,
-  onCensus,
   onAeatSync,
   onProfileStep,
   onOpenMovement,
@@ -62,10 +61,7 @@ export function DeclarationsPane({
   onOpen(workUnitId: string): void;
   /** Switching an open workspace must honor its staged-edit guard. */
   onOpenWork?: (workUnitId: string) => void;
-  /** Asks for the window's one census flow, where it has one. */
-  onCensus?: () => void;
-  /** Asks the window's AEAT sync page to update what the AEAT has as
-   * filed, where it has one. */
+  /** Opens the window's one AEAT sync panel, where it has one. */
   onAeatSync?: () => void;
   /** Takes the profile step a refusal here served to the profile page, where
    * the window has one. */
@@ -121,7 +117,6 @@ export function DeclarationsPane({
         pane={pane}
         memory={memory}
         onOpen={onOpen}
-        onCensus={onCensus}
         onAeatSync={onAeatSync}
         onProfileStep={onProfileStep}
       />

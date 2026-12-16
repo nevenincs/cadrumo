@@ -1688,7 +1688,6 @@ desktop:
     labelled: '{label}: {value}'
     noted: '{text} ({note})'
   declarations:
-    aeat_sync: Sync with the AEAT
     close: Close declarations
     loading: Reading your declarations…
     maximize: Maximize declarations

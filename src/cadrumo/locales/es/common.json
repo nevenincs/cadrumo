@@ -989,7 +989,6 @@
 "desktop.compose.facts": "{head} · {tail}",
 "desktop.compose.labelled": "{label}: {value}",
 "desktop.compose.noted": "{text} ({note})",
-"desktop.declarations.aeat_sync": "Sincronizar con la AEAT",
 "desktop.declarations.close": "Cerrar declaraciones",
 "desktop.declarations.loading": "Leyendo tus declaraciones…",
 "desktop.declarations.maximize": "Maximizar declaraciones",
@@ -10966,5 +10965,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "5079c9b50463799bf68971f248b1f5f94536a62373aecee5fed6e99d7ec1723b"
+"source_sha256": "e4a56c0fe65a8163bc5e2cbc48a091e7fd485537c2d8ae1fffb0628388f7e5ad"
 }

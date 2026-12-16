@@ -31,6 +31,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/components/ui/cn";
+import { AeatSyncButton } from "../../aeatSync/AeatSyncButton";
 import { PaneHeader, type PaneControl } from "../../PaneHeader";
 import { isProfileStep, type LedgerProfileStep } from "../../../shell/ledger";
 import type { ModeloPort } from "../../../shell/modelo";
@@ -332,7 +333,6 @@ export function DeclarationsPage({
   pane,
   memory,
   onOpen,
-  onCensus,
   onAeatSync,
   onProfileStep,
 }: {
@@ -355,9 +355,6 @@ export function DeclarationsPage({
   memory: RefObject<DeclarationsMemory>;
   /** Opens one declaration's workspace. */
   onOpen(workUnitId: string): void;
-  /** Asks for the window's one census flow; absent where the window has
-   * none to offer. */
-  onCensus?: () => void;
   /** Asks the window's AEAT sync page to update what the AEAT has as filed;
    * absent where the window has no such page. */
   onAeatSync?: () => void;
@@ -594,24 +591,10 @@ export function DeclarationsPage({
             />
           </div>
           {onAeatSync && (
-            <Button
-              variant="outline"
+            <AeatSyncButton
               className="declarations-aeat-sync"
-              onClick={onAeatSync}
-            >
-              <Icon name="sync" size="xs" />
-              {t("desktop.declarations.aeat_sync")}
-            </Button>
-          )}
-          {onCensus && (
-            <Button
-              variant="outline"
-              className="declarations-census"
-              onClick={onCensus}
-            >
-              <Icon name="user" size="xs" />
-              {t("desktop.profile.censo.pull")}
-            </Button>
+              onAsk={onAeatSync}
+            />
           )}
           <Button
             className="declarations-new"

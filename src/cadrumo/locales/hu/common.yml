@@ -1727,7 +1727,6 @@ desktop:
     labelled: '{label}: {value}'
     noted: '{text} ({note})'
   declarations:
-    aeat_sync: Szinkronizálás az AEAT-tal
     close: Bevallások bezárása
     loading: A bevallásaid beolvasása…
     maximize: Bevallások teljes méretben

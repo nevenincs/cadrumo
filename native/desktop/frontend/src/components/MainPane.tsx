@@ -449,17 +449,13 @@ export function MainPane({
               onViewChange={showDeclarationView}
               onOpen={openWorkUnit}
               onOpenWork={(id) => guarded(() => openWorkUnit(id))}
-              // The one census flow, as the palette offers it.
-              onCensus={
-                signedIn && host.censo && host.userProfile
-                  ? askCenso
-                  : undefined
-              }
-              // The AEAT sync page's own update of the AEAT's record of what
-              // was filed, asked there first, with its checks and its run.
+              // The AEAT sync panel, with what the declarations come from chosen.
               onAeatSync={
                 signedIn && host.aeatSync
-                  ? () => aeatSyncAsk.ask({ areas: ["filed", "expedientes"] })
+                  ? () =>
+                      aeatSyncAsk.ask({
+                        areas: ["filed", "expedientes", "census"],
+                      })
                   : undefined
               }
               // The door a readiness refusal here names; only the window that has

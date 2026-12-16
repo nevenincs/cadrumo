@@ -989,7 +989,6 @@
 "desktop.compose.facts": "{head} · {tail}",
 "desktop.compose.labelled": "{label}: {value}",
 "desktop.compose.noted": "{text} ({note})",
-"desktop.declarations.aeat_sync": "Sincronitza amb l'AEAT",
 "desktop.declarations.close": "Tanca les declaracions",
 "desktop.declarations.loading": "S'estan llegint les teves declaracions…",
 "desktop.declarations.maximize": "Maximitza les declaracions",
@@ -10966,5 +10965,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "4bf2a2ed64acb4edb1c3e3cd85120f228b55c39113b872213ca81433209f969d"
+"source_sha256": "bf0ce9fc2cd777569cd36551b2744746145dcd65ed4b45916164b6a447031a2d"
 }

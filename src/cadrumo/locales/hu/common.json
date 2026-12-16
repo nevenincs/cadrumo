@@ -989,7 +989,6 @@
 "desktop.compose.facts": "{head} · {tail}",
 "desktop.compose.labelled": "{label}: {value}",
 "desktop.compose.noted": "{text} ({note})",
-"desktop.declarations.aeat_sync": "Szinkronizálás az AEAT-tal",
 "desktop.declarations.close": "Bevallások bezárása",
 "desktop.declarations.loading": "A bevallásaid beolvasása…",
 "desktop.declarations.maximize": "Bevallások teljes méretben",
@@ -10966,5 +10965,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "6cbe1e9dffc5272cdac9f8d9f616a75fe5861bea1536818693ad1ebb0fcb2c27"
+"source_sha256": "c659496bac0d56f3103182fb35a1cedb31d7576640061a1dc9794b4fe9418c79"
 }
