@@ -863,7 +863,8 @@ def _verification_out_of_date(
     recorded = review.verification_sources_digest
     if recorded is None or head is None or transactions is None:
         return False
-    return verification_sources_digest(head, transactions.load(operation=operation)) != recorded
+    read = transactions.load_by_ids(head.source_transaction_ids, operation=operation)
+    return verification_sources_digest(head, read) != recorded
 
 
 @dataclass(frozen=True, slots=True)

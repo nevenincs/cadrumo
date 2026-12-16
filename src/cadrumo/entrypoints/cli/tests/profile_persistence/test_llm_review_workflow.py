@@ -8,7 +8,7 @@ Exercised against real SQLite persistence in an isolated profile, no mocks.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Generator, Iterator
+from collections.abc import Callable, Generator, Iterable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -46,6 +46,7 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.iva.schema import IvaCategory
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from cadrumo.domain.transactions.errors import TransactionValidationError
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.llm import LLMSplitResponse
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
@@ -363,7 +364,7 @@ def test_multi_child_split_apply_stamps_the_auto_split_origin_label(
 
     assert isinstance(applied, LLMSplitApplyResult)
     assert len(applied.child_transaction_ids) == 2
-    catalogue = repository.load(operation=operation)
+    catalogue = every_transaction(repository, operation=operation)
     parent = catalogue.get(tx_id)
     assert parent is not None
     assert parent.lifecycle_state is TransactionLifecycleState.SPLIT
@@ -404,7 +405,7 @@ def test_split_llm_origin_stamps_its_own_distinct_source_command(
         )
 
     assert isinstance(applied, LLMSplitApplyResult)
-    child = repository.load(operation=operation).get(applied.child_transaction_ids[0])
+    child = every_transaction(repository, operation=operation).get(applied.child_transaction_ids[0])
     assert child is not None
     assert child.source_command == "aeat app ledger split --llm"
     assert child.source_command == LlmReviewInvocationOrigin.SPLIT_LLM.source_command
@@ -451,7 +452,7 @@ def test_no_split_verdict_refuses_a_split_decision(
             operation=operation,
         )
 
-    parent = repository.load(operation=operation).get(tx_id)
+    parent = every_transaction(repository, operation=operation).get(tx_id)
     assert parent is not None
     assert parent.lifecycle_state is TransactionLifecycleState.ACTIVE
 
@@ -526,8 +527,6 @@ def test_cli_route_parity_split_apply_matches_direct_primitive(
         def _run(
             repository: TransactionCatalogueRepository,
             events: BucketEventHistoryRepository,
-            *,
-            operation: PinnedAuthorityOperation,
         ) -> list[dict[str, object]]:
             tx_id = _seed_parent(repository, operation=operation)
             with _workflow_ports(repository, events, operation) as (ports, llm_ports, settings):
@@ -560,7 +559,7 @@ def test_cli_route_parity_split_apply_matches_direct_primitive(
                         operation=operation,
                     )
             assert isinstance(applied, LLMSplitApplyResult)
-            catalogue = repository.load(operation=operation)
+            catalogue = every_transaction(repository, operation=operation)
             children: list[dict[str, object]] = []
             for child_id in applied.child_transaction_ids:
                 child = catalogue.get(child_id)
@@ -590,7 +589,7 @@ def test_reviewed_apply_refuses_stale_row_without_overwriting_newer_persistence(
     """The actual reviewed writers keep a later encrypted row and audit intact."""
     repository, events = repositories
     tx_id = _seed_parent(repository, operation=operation)
-    reviewed = repository.load(operation=operation).get(tx_id)
+    reviewed = every_transaction(repository, operation=operation).get(tx_id)
     assert reviewed is not None
     with _workflow_ports(repository, events, operation) as (ports, llm_ports, settings):
         suggestion: LLMClassificationSuggestion | LLMSaturatedSuggestion | LLMSplitSuggestion
@@ -630,7 +629,7 @@ def test_reviewed_apply_refuses_stale_row_without_overwriting_newer_persistence(
                 occurred_at=_NOW,
                 operation=operation,
             )
-    stored = repository.load(operation=operation)
+    stored = every_transaction(repository, operation=operation)
     assert stored.get(tx_id) == newer
     assert tuple(stored.values()) == (newer,)
     assert events.load() == before_events
@@ -644,7 +643,7 @@ def test_review_rejection_audits_fresh_current_row_without_replaying_reviewed_fi
     """Declining an older proposal writes an audit event and preserves the current row."""
     repository, events = repositories
     tx_id = _seed_parent(repository, operation=operation)
-    reviewed = repository.load(operation=operation).get(tx_id)
+    reviewed = every_transaction(repository, operation=operation).get(tx_id)
     assert reviewed is not None
     newer = reviewed.model_copy(update={"notes": "operator changed the row after review"})
     repository.save(TransactionCatalogue.from_transactions([newer], authority=operation), operation=operation)
@@ -661,7 +660,7 @@ def test_review_rejection_audits_fresh_current_row_without_replaying_reviewed_fi
             operation=operation,
         )
     assert isinstance(result, LLMSuggestionRejectionResult)
-    assert repository.load(operation=operation).get(tx_id) == newer
+    assert every_transaction(repository, operation=operation).get(tx_id) == newer
     rejected = _events_of(events, BucketEventType.LEDGER_TRANSACTION_LLM_SUGGESTION_REJECTED)
     assert len(rejected) == 1 and rejected[0].event_id == result.bucket_event_id
     assert rejected[0].payload["operator_reason"] == "decline this captured proposal"
@@ -669,7 +668,7 @@ def test_review_rejection_audits_fresh_current_row_without_replaying_reviewed_fi
     assert _events_of(events, BucketEventType.LEDGER_TRANSACTION_CLASSIFIED) == ()
 
 
-def test_review_rejection_refuses_actual_catalogue_revision_race_without_partial_audit(
+def test_review_rejection_refuses_a_concurrent_write_to_the_declined_row_without_partial_audit(
     repositories: tuple[TransactionCatalogueRepository, BucketEventHistoryRepository],
     *,
     operation: PinnedAuthorityOperation,
@@ -677,18 +676,26 @@ def test_review_rejection_refuses_actual_catalogue_revision_race_without_partial
     """A real write after the decline's read makes its encrypted co-commit refuse."""
     repository, events = repositories
     tx_id = _seed_parent(repository, operation=operation)
-    reviewed = repository.load(operation=operation).get(tx_id)
+    reviewed = every_transaction(repository, operation=operation).get(tx_id)
     assert reviewed is not None
     newer = reviewed.model_copy(update={"notes": "concurrent committed row"})
 
     class RacingRepository(TransactionCatalogueRepository):
+        raced = False
+
         @override
-        def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[TransactionCatalogue, str]:
-            catalogue, revision = super().load_revisioned(operation=operation)
-            # A separate real writer commits after the rejection captured its
-            # revision, before its genuine secure-object co-commit executes.
-            repository.save(TransactionCatalogue.from_transactions([newer], authority=operation), operation=operation)
-            return catalogue, revision
+        def load_by_ids(
+            self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+        ) -> TransactionCatalogue:
+            catalogue = super().load_by_ids(transaction_ids, operation=operation)
+            if not self.raced:
+                self.raced = True
+                # A separate real writer commits after the rejection read the
+                # row it judges, before its genuine secure-object co-commit.
+                repository.save(
+                    TransactionCatalogue.from_transactions([newer], authority=operation), operation=operation
+                )
+            return catalogue
 
     racing_repository = RacingRepository(bucket_id=_BUCKET, objects=repository._objects)
     before_events = events.load()
@@ -706,6 +713,6 @@ def test_review_rejection_refuses_actual_catalogue_revision_race_without_partial
             occurred_at=_NOW,
             operation=operation,
         )
-    assert repository.load(operation=operation).get(tx_id) == newer
+    assert every_transaction(repository, operation=operation).get(tx_id) == newer
     assert events.load() == before_events
     assert _events_of(events, BucketEventType.LEDGER_TRANSACTION_LLM_SUGGESTION_REJECTED) == ()

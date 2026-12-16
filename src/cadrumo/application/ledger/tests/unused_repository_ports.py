@@ -30,8 +30,38 @@ class ProfileOnlyCatalogueRepository[CatalogueT: BaseModel]:
     def load_by_ids(self, transaction_ids: object, **_kwargs: object) -> CatalogueT:
         raise AssertionError("this unit test does not read transaction identities")
 
+    def load_fully_validated_by_ids(self, transaction_ids: object, **_kwargs: object) -> CatalogueT:
+        raise AssertionError("this unit test does not re-validate transactions")
+
+    def transaction_ids_in_window(self, *_args: object, **_kwargs: object) -> Never:
+        raise AssertionError("this unit test does not read the ledger")
+
     def load_for_date_range(self, start: object, end: object, **_kwargs: object) -> CatalogueT:
         raise AssertionError("this unit test does not read a date window")
+
+    def load_dated_in_range(self, *_args: object, **_kwargs: object) -> CatalogueT:
+        raise AssertionError("this unit test does not read the ledger")
+
+    def dated_transaction_ids(self, *_args: object, **_kwargs: object) -> Never:
+        raise AssertionError("this unit test does not read the ledger")
+
+    def transaction_ids_citing_invoices(self, *_args: object, **_kwargs: object) -> Never:
+        raise AssertionError("this unit test does not read the ledger")
+
+    def transaction_ids_holding_evidence(self, *_args: object, **_kwargs: object) -> Never:
+        raise AssertionError("this unit test does not read the ledger")
+
+    def transaction_ids_moving_amounts(self, *_args: object, **_kwargs: object) -> Never:
+        raise AssertionError("this unit test does not read the ledger")
+
+    def transaction_ids_in_split_groups(self, *_args: object, **_kwargs: object) -> Never:
+        raise AssertionError("this unit test does not read the ledger")
+
+    def filed_day_counts(self, *_args: object, **_kwargs: object) -> Never:
+        raise AssertionError("this unit test does not read the ledger")
+
+    def iter_filed_pages(self, *_args: object, **_kwargs: object) -> Never:
+        raise AssertionError("this unit test does not read the ledger")
 
     def partition_by_date_range(self, start: object, end: object, **_kwargs: object) -> LedgerDatePartition:
         raise AssertionError("this unit test does not partition transactions")

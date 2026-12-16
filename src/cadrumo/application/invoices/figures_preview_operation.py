@@ -34,7 +34,6 @@ from ...core.operations import OperationEffect, profile_operation_subject
 from ...core.time.clock import now, today_madrid
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
-from ...domain.calculations.registry.facts.resolution import reading_dated_facts_below_support
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.invoices.enums import resolve_iva_rate_slot
 from ...domain.invoices.errors import InvoiceValidationError
@@ -67,7 +66,6 @@ from .catalogue_add_contracts import InvoiceAddLine, InvoiceAddRequest
 from .catalogue_add_operation import (
     build_invoice_from_add_request,
     invoice_add_lease,
-    invoice_date_outside_registry_support,
 )
 from .catalogue_creation import category_settles_no_cuota, rate_line_description
 from .catalogue_creation_ports import CatalogueInvoiceRateProviderPort
@@ -146,18 +144,10 @@ def _rate_date_findings(
 def _slots_on_date(
     on_date: date,
     operation: PinnedAuthorityOperation,
-) -> tuple[DatedRateSlot, ...] | None:
-    """Return the date's slots, or ``None`` when the date is outside what the registry serves.
-
-    A registry failure on a date inside its support is corrupt authority and stays a failure.
-    """
-    try:
-        with validating_governed_facts(operation):
-            return dated_rate_slots(on_date, authority=operation)
-    except RegistryValidationError:
-        if invoice_date_outside_registry_support(on_date, operation):
-            return None
-        raise
+) -> tuple[DatedRateSlot, ...]:
+    """Return the date's slots; a registry failure is corrupt authority and stays a failure."""
+    with validating_governed_facts(operation):
+        return dated_rate_slots(on_date, authority=operation)
 
 
 def _rate_undeclared_finding(token: str) -> FigureFinding:
@@ -420,8 +410,6 @@ def _verdict(
         )
     except RegistryValidationError:
         # Caught first: it is a CoreValidationError, and corrupt authority must stay a failure.
-        if invoice_date_outside_registry_support(on_date, operation):
-            return Verdict(FigureFindingCode.RATE_DATE_UNRESOLVED)
         raise
     except (InvoiceValidationError, ValidationError) as refused:
         code = _refusal_code_of(refused) or _first_refusal_code(findings) or INVALID_INVOICE_REFUSAL
@@ -497,8 +485,7 @@ def preview_invoice_figures(
     filing years reads the nearest declarations, and a finding says the answer
     is a projection; a declared legal start after the date still answers nothing.
     """
-    with reading_dated_facts_below_support():
-        return _preview_invoice_figures(request, operation=operation, rate_provider=rate_provider)
+    return _preview_invoice_figures(request, operation=operation, rate_provider=rate_provider)
 
 
 def _preview_invoice_figures(
@@ -507,7 +494,7 @@ def _preview_invoice_figures(
     operation: PinnedAuthorityOperation,
     rate_provider: CatalogueInvoiceRateProviderPort,
 ) -> InvoiceFiguresPreviewResult:
-    """Answer one draft inside the reach its date needs.
+    """Answer one draft.
 
     A refused draft always says why: a refusing figure finding, a rule finding, or
     ``other_invoice_rule`` when acceptance refused by a rule no code names yet.
@@ -536,7 +523,7 @@ def _preview_invoice_figures(
         input_digest=digest,
         on_date=on_date,
         on_date_source=on_date_source,
-        rate_slots=() if slots is None else tuple(project_slot(slot) for slot in slots),
+        rate_slots=tuple(project_slot(slot) for slot in slots),
         lines=project_lines(request, lines),
         totals=project_totals(invoice),
         retention=project_retention(invoice),

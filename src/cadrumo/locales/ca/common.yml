@@ -7219,8 +7219,6 @@ ledger:
         de R+D material requereix una classe de taula.
       residual_value_not_below_basis: El valor residual ha de ser inferior al cost
         amortitzable.
-      revision_begins_after_tax_year: L'edició disponible del Model 100 comença després
-        de l'exercici %{tax_year}.
       revision_first_cannot_supersede: La primera revisió d'un element no pot substituir
         una altra revisió.
       revision_requires_superseded: Una revisió posterior ha d'indicar la revisió
@@ -7553,9 +7551,6 @@ live:
     target_period_year_mismatch: L'any objectiu no coincideix amb l'exercici del període
       objectiu.
     year_range_invalid: El rang d'exercicis indicat no és vàlid.
-    year_range_outside_support_envelope: Els exercicis del %{year_from} al %{year_to}
-      inclouen un exercici fora dels exercicis admesos per Cadrumo, que comencen a
-      %{floor}. Tria exercicis dins d'aquest rang.
   filed:
     pull:
       submitted_file_extraction_failed: 'La declaració del model {modelo} {period}
@@ -10232,6 +10227,11 @@ operation:
         apply:
           description: Aplica les teves regles als moviments o mostra què canviarien.
           name: Aplicar les regles de classificació
+          request:
+            model:
+              PublicPeriod:
+                summary: Any i codi sense ganxos de coerció de domini en un esquema
+                  d'operació públic.
         list:
           description: Llista les teves regles de classificació.
           name: Regles de classificació
@@ -14308,6 +14308,8 @@ tui:
         priority_invalid: La prioritat ha de ser un nombre enter a partir d'1.
         prompt: Una regla classifica cada apunt la descripció del qual conté el seu
           patró. Previsualitza una execució abans d'aplicar-la.
+        reaffirm_needs_period: 'Substituir les classificacions fetes a mà es fa període
+          a període: tria un exercici i un període.'
         review_add: Revisa la regla nova
         scope_reaffirm: També els apunts classificats a mà (en substitueix la classificació)
         scope_unclassified: Només els apunts encara sense classificar

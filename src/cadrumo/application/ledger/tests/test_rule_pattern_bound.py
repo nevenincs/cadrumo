@@ -12,7 +12,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
-from typing import IO, Final, cast
+from typing import IO, Final, cast, override
 from uuid import UUID
 
 import pytest
@@ -22,6 +22,7 @@ from ....core import pattern_search
 from ....core.operations import OperationEffect, profile_operation_subject
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.classification_rule import RULE_PATTERN_ENTRY_MAX_LENGTH, LedgerClassificationRule
+from ....domain.transactions.dates import transaction_filing_date
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
@@ -58,6 +59,7 @@ from ..rule_trial_operation import (
     LedgerRuleTrialExecutor,
     LedgerRuleTrialRequest,
 )
+from .in_memory_plain_counts import InMemoryPlainCounts
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -133,18 +135,39 @@ class _Rules:
     deleted = False
 
 
-class _Movements:
+class _Movements(InMemoryPlainCounts):
     """Holds rows; any write fails the test, since a refused scan must not reach one."""
 
     def __init__(self, *rows: Transaction) -> None:
         self.bucket_id = str(_PROFILE)
         self._rows = {row.transaction_id: row for row in rows}
 
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue(transactions=self._rows)
 
     def load_by_ids(self, transaction_ids: tuple[str, ...], *, operation: PinnedAuthorityOperation) -> SimpleNamespace:
         return SimpleNamespace(transactions={item: self._rows[item] for item in transaction_ids})
+
+    @override
+    def load_date_page(
+        self,
+        start: date,
+        end: date,
+        *,
+        descending: bool,
+        after: tuple[date, str] | None,
+        limit: int,
+        operation: PinnedAuthorityOperation,
+    ) -> tuple[tuple[Transaction, ...], int]:
+        """Serve the first page of the window, newest first when asked, as the date index orders it."""
+        assert after is None, "a pattern check reads one page"
+        rows = sorted(
+            (row for row in self._rows.values() if start <= transaction_filing_date(row) <= end),
+            key=lambda row: row.transaction_id,
+        )
+        rows.sort(key=transaction_filing_date, reverse=descending)
+        return tuple(rows[:limit]), len(rows)
 
     def __getattr__(self, name: str) -> object:
         raise AssertionError(f"a refused scan reached {name}")
@@ -156,6 +179,7 @@ def _ports(movements: _Movements, operation: object) -> LedgerActionPorts:
         SimpleNamespace(
             operation=operation,
             transaction_repository=movements,
+            state_tally_reader=movements,
             invoice_repository=SimpleNamespace(bucket_id=str(_PROFILE)),
             work_unit_repository=SimpleNamespace(bucket_id=str(_PROFILE)),
             calculation_repository=SimpleNamespace(bucket_id=str(_PROFILE)),
@@ -168,7 +192,9 @@ async def _irreversible_section() -> AsyncGenerator[None]:
     yield
 
 
-def _context(definition_id: str) -> tuple[OperationExecutorContext, list[OperationEffect], list[BaseModel]]:
+def _context(
+    definition_id: str, authority: PinnedAuthorityOperation | None = None
+) -> tuple[OperationExecutorContext, list[OperationEffect], list[BaseModel]]:
     effects: list[OperationEffect] = []
     operands: list[BaseModel] = []
 
@@ -191,7 +217,7 @@ def _context(definition_id: str) -> tuple[OperationExecutorContext, list[Operati
                 definition_id=definition_id,
                 subject_ref=profile_operation_subject(str(_PROFILE)),
             ),
-            authority_operation=cast(PinnedAuthorityOperation, object()),
+            authority_operation=authority if authority is not None else cast(PinnedAuthorityOperation, object()),
             events=SimpleNamespace(phase=phase, effect=effect),
             operands=SimpleNamespace(put=put),
             cancellation=SimpleNamespace(irreversible_section=_irreversible_section),
@@ -392,7 +418,10 @@ def test_the_plan_finds_what_row_by_row_matching_found_over_a_table_of_rules(
         rule_repository=_Rules(*rules),
         operation=operation,
     )
-    expected = _row_by_row(rows, rules)
+    # The scan reads the unprocessed rows in filing-date then id order, as the classification index pages them.
+    expected = _row_by_row(
+        tuple(sorted(rows, key=lambda row: (transaction_filing_date(row), row.transaction_id))), rules
+    )
     assert [(row.transaction_id, row.matched_rule_id) for row in plan.matches] == expected
     assert plan.no_match == len(rows) - len(expected)
     assert plan.rules_evaluated == len(rules)
@@ -446,9 +475,10 @@ def test_adding_a_pattern_the_engine_will_not_take_refuses_typed_and_saves_nothi
 
 
 def test_adding_a_pattern_that_overruns_the_ledger_refuses_typed_and_saves_nothing(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
 ) -> None:
-    context, effects, operands = _context(LEDGER_RULE_ADD_OPERATION_DEFINITION_ID)
+    # The newest rows the pattern is tried on are read under the operation's authority.
+    context, effects, operands = _context(LEDGER_RULE_ADD_OPERATION_DEFINITION_ID, operation)
     monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(_PROFILE))
     monkeypatch.setattr(
         rule_trial_operation, "transaction_catalogue_repository", lambda *, bucket_id: _Movements(_row(_STUCK_TEXT))

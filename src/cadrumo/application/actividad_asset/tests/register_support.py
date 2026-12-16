@@ -183,12 +183,11 @@ def memory_register_authority(
         edition=_published_edition,
         m130_periods=_published_m130_periods,
         box_name=_published_box_name,
-        admits_filing_year=_published_support().admits_filing_year,
         m130_amortization_casilla=_published_m130_box,
         m100_amortization_casillas=lambda _year: activity_asset_amortization_casillas(_published_modelo_100()),
         projection_coordinate=lambda year: (
             _published_support().projection_coordinate(year)
-            if last_admitted_year is None or not _published_support().admits_filing_year(year)
+            if last_admitted_year is None or _published_support().clamp_coordinate(year) != year
             else min(year, last_admitted_year)
         ),
         clamp_filing_year=_published_support().clamp_coordinate,

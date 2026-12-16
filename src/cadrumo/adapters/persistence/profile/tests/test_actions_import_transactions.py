@@ -12,6 +12,7 @@ from cadrumo.adapters.inbound.financial.ledger_import import build_ledger_import
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.actions_import import import_ledger_transactions
 from cadrumo.domain.buckets.event import BucketEventObjectType, BucketEventType
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 from .ledger_action_persistence_support import (
     BUCKET_ID,
@@ -64,7 +65,7 @@ def test_import_ledger_transactions_persists_rows_and_emits_import_events(
     assert duplicate_import.summary.imported == 0
     assert duplicate_import.summary.skipped == 1
     assert duplicate_import.bucket_event_ids == ()
-    persisted = transaction_repository.load(operation=pinned_operation_for_tests())
+    persisted = every_transaction(transaction_repository, operation=pinned_operation_for_tests())
     assert tuple(sorted(persisted.transactions)) == tuple(
         sorted(ref.transaction_id for ref in first_import.summary.imported_refs),
     )
@@ -106,7 +107,7 @@ def test_import_keeps_genuine_intrabatch_twins_with_distinct_ids(
     )
     assert first.summary.imported == 2
     assert first.summary.skipped == 0
-    assert len(transaction_repository.load(operation=pinned_operation_for_tests()).transactions) == 2
+    assert len(every_transaction(transaction_repository, operation=pinned_operation_for_tests()).transactions) == 2
 
     second = import_ledger_transactions(
         bucket_id=BUCKET_ID,
@@ -120,7 +121,7 @@ def test_import_keeps_genuine_intrabatch_twins_with_distinct_ids(
     )
     assert second.summary.imported == 0
     assert second.summary.skipped == 2
-    assert len(transaction_repository.load(operation=pinned_operation_for_tests()).transactions) == 2
+    assert len(every_transaction(transaction_repository, operation=pinned_operation_for_tests()).transactions) == 2
 
 
 def test_import_skips_true_transaction_id_collision_within_batch(
@@ -145,4 +146,4 @@ def test_import_skips_true_transaction_id_collision_within_batch(
     )
     assert result.summary.imported == 1
     assert result.summary.skipped == 1
-    assert len(transaction_repository.load(operation=pinned_operation_for_tests()).transactions) == 1
+    assert len(every_transaction(transaction_repository, operation=pinned_operation_for_tests()).transactions) == 1

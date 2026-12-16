@@ -36,7 +36,9 @@ from .....core.modelo import Modelo
 from .....core.period import Period
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.bindings import RegistryModeloObservation
-from .....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError, RegistryValidationError
+from .....domain.calculations.registry.errors import (
+    RegistryValidationError,
+)
 from .....domain.calculations.registry.ids import BindingId
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.calculations.registry.tests.registry_observations import (
@@ -67,10 +69,7 @@ def _years_with_a_prior_return() -> tuple[int, ...]:
     assert support is not None
     admitted: list[int] = []
     for year in sorted(support.years):
-        try:
-            _snapshot_for(year)
-        except FilingYearOutsideSupportEnvelopeError:
-            continue
+        _snapshot_for(year)
         admitted.append(year)
     return tuple(year for year in admitted if year - 1 in admitted)
 

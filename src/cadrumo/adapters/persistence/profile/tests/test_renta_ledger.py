@@ -31,10 +31,7 @@ from cadrumo.application.aggregation.modelo_bindings_renta_expenses import (
 )
 from cadrumo.application.aggregation.renta_gasto_ledger import aggregate_renta_gasto_ledger_from_repositories
 from cadrumo.application.aggregation.renta_ledger import aggregate_renta_ledger_expenses_from_repositories
-from cadrumo.application.aggregation.renta_ledger_models import (
-    RentaLedgerAggregationIssueReason,
-    RentaLedgerExpenseAggregation,
-)
+from cadrumo.application.aggregation.renta_ledger_models import RentaLedgerExpenseAggregation
 from cadrumo.application.aggregation.source_mesh import (
     CalculationSourceContext,
 )
@@ -669,17 +666,17 @@ def test_repository_backed_aggregation_admits_a_transaction_whose_invoice_date_i
     assert result.issues == ()
 
 
-def test_repository_backed_aggregation_reports_out_of_period_catalogue_transactions_across_years(
+def test_repository_backed_aggregation_reads_only_the_window_and_the_invoice_linked_rows(
     secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    """A catalogue transaction from a different year must surface as an OUTSIDE_PERIOD issue.
+    """A row of another year that no invoice links to the window is not read, so it is neither observed nor reported.
 
-    Regression test: the repository-backed entry point must NOT pre-filter the
-    loaded catalogue by date range for a multi-year catalogue. ``OUTSIDE_PERIOD`` is a genuine
-    no-silent-under-declaration-class diagnostic -- an operator running a 10-year ledger history
-    against the 2025 annual window needs to see that a 2023-dated catalogue transaction exists
-    and was excluded, not have it silently vanish before the classifier ever runs (mirroring
-    ``test_iva_ledger.py::test_repository_backed_projection_reports_out_of_period_catalogue_transactions``).
+    The repository-backed entry point reads the rows any of whose dates lies in
+    the period and the rows linked to a catalogue invoice, never the whole
+    ledger. A 2023 row linked to no invoice cannot concern the 2025 annual
+    window, so it raises no ``OUTSIDE_PERIOD`` issue; a row of another year that
+    an invoice places in the window is still read (see the invoice-issue-date
+    test above).
     """
     in_year = ledger_expense_transaction("row-in-2025", booked_date=date(2025, 4, 5), value_date=date(2025, 4, 5))
     out_of_year = ledger_expense_transaction("row-in-2023", booked_date=date(2023, 6, 10), value_date=date(2023, 6, 10))
@@ -709,9 +706,7 @@ def test_repository_backed_aggregation_reports_out_of_period_catalogue_transacti
         )
 
     assert {o.transaction_id for o in result.observations} == {in_year.transaction_id}
-    assert len(result.issues) == 1
-    assert result.issues[0].reason is RentaLedgerAggregationIssueReason.OUTSIDE_PERIOD
-    assert result.issues[0].transaction_id == out_of_year.transaction_id
+    assert result.issues == ()
 
 
 # ---------------------------------------------------------------------------

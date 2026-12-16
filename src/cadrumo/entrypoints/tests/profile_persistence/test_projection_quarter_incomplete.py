@@ -36,6 +36,7 @@ from cadrumo.core.config import override_settings
 from cadrumo.core.external_constants import SUPPORTED_OUTPUT_LANGUAGES, OutputLanguage
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.tests.authored_editions import newest_filing_grade_exercise
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.entrypoints.adapter_composition import profile_adapter_composition
 from cadrumo.entrypoints.ledger_action_composition import compose_ledger_action_ports
 from cadrumo.entrypoints.tests.modelo_operator_work_storage import SeededOperatorWork, seeded_operator_work
@@ -102,7 +103,7 @@ def _estimate(work: SeededOperatorWork) -> ModeloProjectServiceResult:
 
 def _state_the_expense_accrual(work: SeededOperatorWork, *, operation: PinnedAuthorityOperation) -> None:
     """State the accrual date of the quarter's undocumented payment, the day it was paid, through the ledger edit."""
-    catalogue = work.ports.transaction_repository.load(operation=operation)
+    catalogue = every_transaction(work.ports.transaction_repository, operation=operation)
     (expense,) = (row for row in catalogue.transactions.values() if row.raw.description == UNPLACED_PAYMENT)
     bucket_id = work.work_unit.bucket_id
     update_manual_transaction_fields(

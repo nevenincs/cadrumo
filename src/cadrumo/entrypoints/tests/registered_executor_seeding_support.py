@@ -68,7 +68,7 @@ from ...domain.calculations.registry.authority_artifact import ProfileDecodeCont
 from ...domain.calculations.registry.tests.cross_period_seeding import resolved_revision
 from ...domain.deadlines.models import ObligationStatus
 from ...domain.invoices.catalogue import InvoiceCatalogue
-from ...domain.invoices.enums import IvaRate, PaymentStatus
+from ...domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ...domain.invoices.models import Invoice, InvoiceLine
 from ...domain.iva.schema import InvoiceKind
 from ...domain.modelos.calculation_revision import CalculationRevisionState
@@ -628,6 +628,7 @@ def seed_conformance_invoice(profile_id: UUID, *, operation: PinnedAuthorityOper
             "kind": InvoiceKind.RECEIVED,
             "bucket_id": str(profile_id),
             "invoice_number": "CONFORMANCE-INVOICE-2025-001",
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "issued_at": date(2025, 5, 1),
             "counterparty_name": "Conformance Supplier",
             "notes": "Conformance note preserved by partial update",

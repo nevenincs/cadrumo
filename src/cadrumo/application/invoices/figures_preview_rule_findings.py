@@ -39,7 +39,6 @@ from .catalogue_add_contracts import INVOICE_LINE_DESCRIPTION_MAX_LENGTH
 from .catalogue_add_operation import (
     declared_invoice_category,
     declared_invoice_class,
-    invoice_date_outside_registry_support,
 )
 from .figures_preview_contracts import (
     INVALID_INVOICE_REFUSAL,
@@ -292,28 +291,22 @@ def draft_rule_findings(
 ) -> tuple[LocatedRuleFinding, ...]:
     """Ask every document rule whose inputs the draft states, complete or not.
 
-    A date the registry does not serve leaves the dated vocabularies unasked; its
-    own finding already says so. On a complete draft the verdict stays acceptance's.
+    On a complete draft the verdict stays acceptance's.
     """
     lines = _line_rule_findings(request)
-    try:
-        with validating_governed_facts(operation):
-            document = (
-                *_blank_finding(
-                    request.counterparty_name, InvoiceRuleFindingCode.COUNTERPARTY_NAME_BLANK, "counterparty_name"
-                ),
-                *_name_length_findings(request.counterparty_name),
-                *_blank_finding(request.invoice_number, InvoiceRuleFindingCode.INVOICE_NUMBER_BLANK, "invoice_number"),
-                *_counterparty_rule_findings(request, authority=operation),
-                *_currency_rule_findings(request),
-                *_class_rule_findings(request, on_date, operation),
-                *_lease_rule_findings(request, authority=operation),
-                *_operation_date_rule_findings(request),
-            )
-    except RegistryValidationError:
-        if invoice_date_outside_registry_support(on_date, operation):
-            return lines
-        raise
+    with validating_governed_facts(operation):
+        document = (
+            *_blank_finding(
+                request.counterparty_name, InvoiceRuleFindingCode.COUNTERPARTY_NAME_BLANK, "counterparty_name"
+            ),
+            *_name_length_findings(request.counterparty_name),
+            *_blank_finding(request.invoice_number, InvoiceRuleFindingCode.INVOICE_NUMBER_BLANK, "invoice_number"),
+            *_counterparty_rule_findings(request, authority=operation),
+            *_currency_rule_findings(request),
+            *_class_rule_findings(request, on_date, operation),
+            *_lease_rule_findings(request, authority=operation),
+            *_operation_date_rule_findings(request),
+        )
     return (*(LocatedRuleFinding(item) for item in document), *lines)
 
 

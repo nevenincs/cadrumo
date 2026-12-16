@@ -137,11 +137,6 @@ def resolve_activity_asset_schedule_authority(
     Core types:
     :class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision`.
     """
-    if modelo_revision.valid_from.year > tax_year:
-        raise ActividadAssetUnsupportedError(
-            context={"revision_id": modelo_revision.id, "tax_year": tax_year},
-            translated_message="ledger.actividad_asset.errors.revision_begins_after_tax_year",
-        )
     election = asset_revision.amortization
     refusal = ACTIVITY_ASSET_REFUSED_METHOD_LOCALE_KEYS.get(election.method)
     if refusal is not None:

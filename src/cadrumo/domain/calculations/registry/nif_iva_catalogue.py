@@ -16,7 +16,8 @@ from .facts.string_mapping import (
     StringMappingFact,
     StringMappingPolicy,
 )
-from .governed_fact_scope import GovernedFactSource
+from .governed_fact_boundary import cache_for_authority
+from .governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from .schema_base import DateAxis
 
 _ENTRY_SUBJECT: Final = "NIF-IVA catalogue"
@@ -158,6 +159,13 @@ def resolve_nif_iva_catalogue(
     authority: GovernedFactSource,
 ) -> NifIvaCatalogue:
     """Resolve the selected NIF-IVA country/format fact."""
+    return _scoped_catalogue(require_governed_fact_authority(authority, subject=_ENTRY_SUBJECT), effective_date)
+
+
+# Every printed tax identifier an invoice decode reads asks for this catalogue; built once per
+# generation and date rather than once per identifier.
+@cache_for_authority(maxsize=512)
+def _scoped_catalogue(authority: GovernedFactSource, effective_date: date | None) -> NifIvaCatalogue:
     return _catalogue(_ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority))
 
 

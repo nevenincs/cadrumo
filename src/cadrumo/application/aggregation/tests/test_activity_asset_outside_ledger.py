@@ -197,7 +197,7 @@ def test_it_leaves_every_ledger_payment_a_candidate(operation: PinnedAuthorityOp
     row = acquisition_transaction()
 
     candidates = acquisition_candidates(
-        MemoryLedger(row).load(),
+        MemoryLedger(row).load_newest_outgoing(),
         ActivityAssetHistory(revisions=(_element(),)),
         {},
         input_classification=lambda value: resolve_input_classification_definition(value, authority=operation),

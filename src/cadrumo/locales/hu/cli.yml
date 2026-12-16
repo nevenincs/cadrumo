@@ -977,6 +977,10 @@ cli:
           other: 'próba futtatás: %{count} tranzakció kerülne osztályozásra'
         apply_help: Tárolt osztályozási szabályok alkalmazása az osztályozatlan ACTIVE
           tranzakciókra.
+        apply_period_help: 'A szabályok csak az ebben az időszakban bevallott tranzakciókra
+          futnak; add meg AEAT-időszakkódként: 1T-4T (negyedévek), 0A (éves), 01-12
+          (hónapok), a --year kapcsolóval együtt. Nélküle minden osztályozatlan tranzakció
+          sorra kerül. A --reaffirm kapcsolóhoz időszak kell.'
         apply_reaffirm_help: A kézzel osztályozott tranzakciók újraosztályozása is.
         apply_summary: 'szabályok: %{rules}, átvizsgálva: %{scanned}, egyezés: %{matched},
           kihagyva: %{skipped}, nincs_egyezés: %{no_match}'
@@ -3850,6 +3854,8 @@ cli:
         (nem kategóriacsaládos vagy összetett kulcs).
     check:
       bucket_id_help: 'Vizsgálandó bucket azonosítója (alapértelmezés: az aktív profil).'
+      every_period_help: Minden bevallási év vizsgálata a nyilvántartásban, évenként,
+        egyetlen időszak helyett.
       help: Tranzakciók vizsgálata a megcímzett profil nyilvántartásában, és a rendellenes
         sorok jelentése az összes érintett időszakra összesítve, valamint minden olyan
         számlakapcsolat jelentése, amelyben a számla- és a tranzakciókatalógus eltér.
@@ -4108,6 +4114,8 @@ cli:
       reason_help: Opcionális megjegyzés arról, miért van kizárva a sor.
       yes_help: Erősítsd meg az átnézett-kizárt döntést.
     export:
+      every_period_help: Minden bevallási év exportálása a nyilvántartásból, évenként,
+        egyetlen időszak helyett.
       format_help: Exportálási sorosítási formátum.
       help: Kanonikus nyilvántartási sorok exportálása az aktív profilból.
       include_inactive_help: Archivált és elrejtett tranzakciók bevonása.

@@ -986,6 +986,10 @@ cli:
           other: 'simulacro: %{count} transacciones se clasificarían'
         apply_help: Aplica las reglas de clasificación almacenadas a las transacciones
           ACTIVE sin clasificar.
+        apply_period_help: 'Ejecuta las reglas solo sobre las transacciones de este
+          periodo, como código de periodo AEAT: 1T-4T (trimestres), 0A (anual), 01-12
+          (meses); combínalo con --year. Sin él, se prueban todas las transacciones
+          sin clasificar. --reaffirm necesita un periodo.'
         apply_reaffirm_help: También reclasifica transacciones que ya se clasificaron
           manualmente.
         apply_summary: 'reglas: %{rules}, escaneadas: %{scanned}, coincidencias: %{matched},
@@ -3900,6 +3904,8 @@ cli:
         clave compuesta ni con prefijo de familia).
     check:
       bucket_id_help: Id del bucket a examinar (por defecto el perfil activo).
+      every_period_help: Examina cada ejercicio de tus registros, un año cada vez,
+        en lugar de un solo periodo.
       help: Examina los movimientos de tus registros del perfil indicado (por defecto
         el perfil activo) e informa de filas con anomalías agregadas en cada periodo
         que toquen los movimientos, además de cualquier vínculo de factura en el que
@@ -4161,6 +4167,8 @@ cli:
       reason_help: Nota opcional que registra por que la fila esta excluida.
       yes_help: Confirma la decisión de exclusión revisada.
     export:
+      every_period_help: Exporta cada ejercicio de tus registros, un año cada vez,
+        en lugar de un solo periodo.
       format_help: Formato de serialización de exportación
       help: Exportar movimientos canónicos de tus registros desde el perfil activo
       include_inactive_help: Incluir movimientos archivados y apartados

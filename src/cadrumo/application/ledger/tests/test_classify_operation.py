@@ -5,7 +5,7 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from types import SimpleNamespace
-from typing import cast
+from typing import cast, override
 from uuid import UUID, uuid4
 
 import pytest
@@ -20,6 +20,7 @@ from ....core.operations import (
     profile_operation_subject,
 )
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.transactions.models import TransactionCatalogue
 from ...operations.access_resolution import OperationAccessContext, resolve_operation_access
 from ...operations.models import OperationIdentity, OperationRequest, OperationTerminalReceipt
 from ...operations.owner import OperationExecutorContext
@@ -31,6 +32,7 @@ from .. import classify_requests, classify_result_contracts
 from ..action_ports import LedgerActionPorts, LedgerActionPortsFactory
 from ..classify_result_projection import project_classify_operation_result
 from ..transaction_projection import LedgerTransactionProjection
+from .in_memory_transaction_repository import InMemoryKeyedRowWrites
 from .ledger_input_rule_support import current_transaction
 from .recording_executor_context_support import RecordingEvents, RecordingOperands
 from .transaction_projection_support import ledger_transaction_projection
@@ -192,22 +194,23 @@ def test_terminal_projector_checks_effect_and_preserves_bounded_m210_refusal_kin
 
 
 @pytest.mark.asyncio
-@pytest.mark.usefixtures("operation")
 async def test_executor_loads_in_commit_and_passes_the_same_row_as_expected_current(
     monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
     in_commit = False
     loaded: list[object] = []
     mutations: list[dict[str, object]] = []
-    authority = cast(PinnedAuthorityOperation, object())
+    authority = authority_operation
     current = current_transaction("classify-executor-row")
     transaction_id = current.transaction_id
-    catalogue = SimpleNamespace(transactions={transaction_id: current})
+    catalogue = TransactionCatalogue.from_transactions((current,), authority=authority)
 
-    class TransactionRepository:
+    class TransactionRepository(InMemoryKeyedRowWrites):
         bucket_id = str(_PROFILE)
 
-        def load(self, *, operation: PinnedAuthorityOperation) -> object:
+        @override
+        def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
             assert in_commit
             loaded.append(catalogue)
             return catalogue

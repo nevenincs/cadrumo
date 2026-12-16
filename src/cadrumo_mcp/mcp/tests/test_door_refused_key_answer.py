@@ -1,4 +1,10 @@
-"""An outside agent cannot tell refused keys apart: every refusal at the door is the same bare 401."""
+"""An outside agent cannot tell refused keys apart, and is told to wait, not to replace its key, when the runtime cannot answer.
+
+Every refusal of the key itself is the same bare 401. A refusal that says
+nothing of the key (the key store unreadable, the runtime draining, busy or
+unreachable) is 503 with ``Retry-After``. A use the person switched off or
+narrowed is a bare 403.
+"""
 
 from __future__ import annotations
 
@@ -12,11 +18,12 @@ import pytest
 
 from cadrumo.adapters.persistence.storage.custody.api_key_form import mint_api_key
 from cadrumo_client.contracts.access_refusals import AccessDenialCode, KeyVerificationOutcome
+from cadrumo_client.contracts.contracts import RefusalCode
 from cadrumo_client.contracts.profile_access import AccessRefusal
 from cadrumo_client.contracts.service_access import KeyVerification
 from cadrumo_client.transport.framing import VerifiedConnection
 
-from ..http_door import MCP_PATH, DoorKeys, door_application
+from ..http_door import MCP_PATH, RETRY_AFTER_SECONDS, DoorKeys, door_application
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_inbound_adapter]
 
@@ -42,7 +49,7 @@ class _Held:
 class _RefusingConnection:
     """The runtime's end of a key's door connection, refusing the key with ``code``."""
 
-    def __init__(self, code: AccessDenialCode) -> None:
+    def __init__(self, code: AccessDenialCode | RefusalCode) -> None:
         self.code = code
         self.connection_id = uuid4()
         self.closed = False
@@ -80,26 +87,82 @@ async def _answer(connect: Callable[[], VerifiedConnection]) -> httpx.Response:
         )
 
 
-@pytest.mark.asyncio
-async def test_every_refused_key_and_an_unreachable_runtime_get_one_and_the_same_answer() -> None:
+_CREDENTIAL_DENIALS = (
+    AccessDenialCode.KEY_INACTIVE,
+    AccessDenialCode.KEY_EXPIRED,
+    AccessDenialCode.CUSTODY_CHANGED,
+    AccessDenialCode.PROFILE_MISMATCH,
+)
+
+
+def test_the_key_outcomes_are_the_ones_classified_here() -> None:
     assert set(_REFUSED_KEY_DENIALS) == {
         AccessDenialCode.KEY_INACTIVE,
         AccessDenialCode.KEY_EXPIRED,
         AccessDenialCode.CLOCK_UNTRUSTED,
         AccessDenialCode.KEY_STORE_UNAVAILABLE,
     }
+
+
+@pytest.mark.asyncio
+async def test_every_refused_key_gets_one_and_the_same_bare_401() -> None:
     answers: set[tuple[int, tuple[tuple[str, str], ...], bytes]] = set()
     connections: list[_RefusingConnection] = []
-    for code in _REFUSED_KEY_DENIALS:
+    for code in _CREDENTIAL_DENIALS:
         connection = _RefusingConnection(code)
         connections.append(connection)
         response = await _answer(lambda connection=connection: cast(VerifiedConnection, connection))
         answers.add((response.status_code, tuple(sorted(response.headers.items())), response.content))
-    unreachable = await _answer(_unreachable_runtime)
-    answers.add((unreachable.status_code, tuple(sorted(unreachable.headers.items())), unreachable.content))
     assert len(answers) == 1
     ((status, headers, body),) = answers
     assert status == 401
     assert dict(headers)["www-authenticate"] == "Bearer"
+    assert "retry-after" not in dict(headers)
     assert body == b""
     assert all(connection.closed for connection in connections)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "code",
+    [
+        AccessDenialCode.KEY_STORE_UNAVAILABLE,
+        AccessDenialCode.SUBJECT_BUSY,
+        AccessDenialCode.CLOCK_UNTRUSTED,
+        RefusalCode.DRAINING,
+        RefusalCode.INVALID_FRAME,
+    ],
+)
+async def test_a_runtime_that_cannot_answer_now_gets_503_with_retry_after(
+    code: AccessDenialCode | RefusalCode,
+) -> None:
+    connection = _RefusingConnection(code)
+    response = await _answer(lambda: cast(VerifiedConnection, connection))
+    assert response.status_code == 503
+    assert response.headers["retry-after"] == str(RETRY_AFTER_SECONDS)
+    assert "www-authenticate" not in response.headers
+    assert response.content == b""
+    assert connection.closed
+
+
+@pytest.mark.asyncio
+async def test_an_unreachable_runtime_gets_503_with_retry_after() -> None:
+    response = await _answer(_unreachable_runtime)
+    assert response.status_code == 503
+    assert response.headers["retry-after"] == str(RETRY_AFTER_SECONDS)
+    assert "www-authenticate" not in response.headers
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "code",
+    [AccessDenialCode.DOOR_SWITCHED_OFF, AccessDenialCode.AUTOMATION_SUSPENDED, AccessDenialCode.PRIVILEGE_EXPANSION],
+)
+async def test_a_use_the_person_denied_gets_a_bare_403(code: AccessDenialCode) -> None:
+    connection = _RefusingConnection(code)
+    response = await _answer(lambda: cast(VerifiedConnection, connection))
+    assert response.status_code == 403
+    assert "retry-after" not in response.headers
+    assert "www-authenticate" not in response.headers
+    assert response.content == b""
+    assert connection.closed

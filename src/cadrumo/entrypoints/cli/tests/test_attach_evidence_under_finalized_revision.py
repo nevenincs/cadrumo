@@ -55,6 +55,7 @@ from ....application.ledger.tests.manual_transaction_support import create_manua
 from ....domain.modelos.calculation_revision import CalculationRevisionState
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.errors import TransactionValidationError
+from ....domain.transactions.ledger_walk import every_transaction
 from ....domain.transactions.models import BucketTransactionRef, derive_transaction_id
 from ....tests.pdf_fixtures import text_pdf_bytes
 
@@ -183,7 +184,7 @@ def test_attach_evidence_proceeds_under_finalized_revision(
     assert attached.transaction.purchase_invoice_evidence_id == evidence_id
     # The citation still resolves: an evidence-only edit re-derives the same id.
     assert attached.transaction.transaction_id == transaction_id
-    persisted = _transactions(profile).load(operation=operation).get(transaction_id)
+    persisted = every_transaction(_transactions(profile), operation=operation).get(transaction_id)
     assert persisted is not None
     assert persisted.purchase_invoice_evidence_id == evidence_id
     # The operator is told which finalized revision now predates its evidence.
@@ -238,7 +239,7 @@ def test_value_affecting_update_still_refuses_under_finalized_revision(
             ports=ports,
         )
 
-    persisted = _transactions(profile).load(operation=operation).get(transaction_id)
+    persisted = every_transaction(_transactions(profile), operation=operation).get(transaction_id)
     assert persisted is not None
     assert persisted.business_classification is BusinessClassification.BUSINESS
 
@@ -269,7 +270,7 @@ def test_evidence_attachment_bundled_with_a_value_change_still_refuses(
             _evidence_authority=True,
         )
 
-    persisted = _transactions(profile).load(operation=operation).get(transaction_id)
+    persisted = every_transaction(_transactions(profile), operation=operation).get(transaction_id)
     assert persisted is not None
     assert persisted.purchase_invoice_evidence_id is None
     assert persisted.taxable_base == Decimal("500.00")
@@ -321,7 +322,7 @@ def test_stale_revision_advisory_names_no_harmful_recovery_verb(
         period="1T",
     )
     transaction_id = _deductible_expense_row(profile, idempotency_key="advisory-shape", operation=operation)
-    stored = _transactions(profile).load(operation=operation).get(transaction_id)
+    stored = every_transaction(_transactions(profile), operation=operation).get(transaction_id)
     assert stored is not None
     result = ManualLedgerTransactionResult(
         ref=BucketTransactionRef(bucket_id=_BUCKET, transaction_id=transaction_id),
@@ -356,7 +357,7 @@ def test_evidence_is_not_transaction_identity_and_only_the_current_field_set_has
     # current field set does watch the deduction evidence, so a draft recalculates
     # after an attach and an older anchor stays as quiet as it was.
     transaction_id = _deductible_expense_row(profile, idempotency_key="evidence-not-identity", operation=operation)
-    before = _transactions(profile).load(operation=operation).get(transaction_id)
+    before = every_transaction(_transactions(profile), operation=operation).get(transaction_id)
     assert before is not None
     evidence_id = _mint_evidence_id(profile, pdf_file)
 
@@ -370,7 +371,7 @@ def test_evidence_is_not_transaction_identity_and_only_the_current_field_set_has
             occurred_at=datetime(2026, 5, 2, 10, 0, tzinfo=UTC),
             operation=operation,
         )
-    after = _transactions(profile).load(operation=operation).get(transaction_id)
+    after = every_transaction(_transactions(profile), operation=operation).get(transaction_id)
     assert after is not None
     assert after.purchase_invoice_evidence_id is not None
 

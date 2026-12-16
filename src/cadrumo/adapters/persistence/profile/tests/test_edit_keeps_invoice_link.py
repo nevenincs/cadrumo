@@ -19,6 +19,7 @@ from .....application.ledger.tests.manual_transaction_support import create_manu
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
 from .....domain.transactions.errors import TransactionValidationError
+from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.service import link_invoice
 from ...storage.sql.secure_objects import SecureObjectRepository
 from .ledger_action_create_support import ledger_ports_for_test
@@ -55,7 +56,8 @@ def _linked_row(secure_objects: SecureObjectRepository, *, operation: PinnedAuth
         )
     transaction_id = created.ref.transaction_id
     transaction_repository.save(
-        link_invoice(transaction_repository.load(operation=operation), transaction_id, _INVOICE_ID), operation=operation
+        link_invoice(every_transaction(transaction_repository, operation=operation), transaction_id, _INVOICE_ID),
+        operation=operation,
     )
     return transaction_id
 
@@ -89,7 +91,7 @@ def test_classifying_a_linked_row_keeps_its_invoice_link(
     classified_id, _ = _classify(secure_objects, transaction_id)
 
     transaction_repository, _ = repositories(secure_objects)
-    stored = transaction_repository.load(operation=authority_operation).transactions[classified_id]
+    stored = every_transaction(transaction_repository, operation=authority_operation).transactions[classified_id]
     assert stored.business_classification is BusinessClassification.PERSONAL
     assert stored.invoice_id == _INVOICE_ID
 
@@ -112,7 +114,7 @@ def test_changing_a_linked_rows_identity_refuses_without_replacing_it(
 ) -> None:
     transaction_id = _linked_row(secure_objects, operation=authority_operation)
     transaction_repository, event_repository = repositories(secure_objects)
-    before = transaction_repository.load(operation=authority_operation)
+    before = every_transaction(transaction_repository, operation=authority_operation)
 
     with (
         ledger_ports_for_test(
@@ -133,4 +135,4 @@ def test_changing_a_linked_rows_identity_refuses_without_replacing_it(
             occurred_at=datetime(2026, 1, 10, 9, 0, tzinfo=UTC),
         )
 
-    assert transaction_repository.load(operation=authority_operation) == before
+    assert every_transaction(transaction_repository, operation=authority_operation) == before

@@ -10,6 +10,7 @@ import threading
 from collections.abc import Iterable
 from dataclasses import replace
 from datetime import date
+from typing import override
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -26,6 +27,7 @@ from ...core.secure_object_write import SecureObjectWrite
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.date_partition import LedgerDatePartition
+from ...domain.transactions.delegated_reads import DelegatedTransactionReads, KeyedTransactionReads
 from ...domain.transactions.errors import (
     TransactionIdPrefixError,
     TransactionNotFoundError,
@@ -117,37 +119,31 @@ class _PreparedLifecycleMutation(BaseModel):
     transaction_id: Hex64Str
 
 
-class _TrackedTransactionRepository:
-    """Observe the canonical action's read and its entry to the co-commit writer without replacing either."""
+class _TrackedTransactionRepository(DelegatedTransactionReads):
+    """Observe the canonical action's entry to the co-commit writer without replacing it."""
 
     def __init__(self, repository: TransactionCatalogueCoCommitWriterProtocol) -> None:
         self._repository = repository
         self.write_started = threading.Event()
-        self._read_before_write: TransactionCatalogue | None = None
         self._replaced_row: Transaction | None = None
 
     @property
     def bucket_id(self) -> str:
         return self._repository.bucket_id
 
+    @property
+    @override
+    def _keyed_reads(self) -> KeyedTransactionReads:
+        return self._repository
+
     def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         return self._repository.exists(operation=operation)
 
-    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
-        catalogue = self._repository.load(operation=operation)
-        # The action derives its replacement from its last full read, so that read is
-        # the state the write replaced. A read after the write would show the new row.
-        if not self.write_started.is_set():
-            self._read_before_write = catalogue
-        return catalogue
-
     def replaced(self, transaction_id: str) -> Transaction | None:
-        """Return the stored row the action read before it wrote, if it read one."""
+        """Return the stored row the action's write replaced, if it has written."""
         if self._replaced_row is not None and self._replaced_row.transaction_id == transaction_id:
             return self._replaced_row
-        if self._read_before_write is None:
-            return None
-        return self._read_before_write.get(transaction_id)
+        return None
 
     def load_for_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation

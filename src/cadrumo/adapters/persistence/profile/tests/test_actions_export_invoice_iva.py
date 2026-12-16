@@ -195,11 +195,13 @@ def _rows(secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityO
         with validating_governed_facts(ports.operation):
             result = export_ledger_transactions(
                 LedgerExportCommand(
+                    every_period=True,
                     bucket_id=BUCKET_ID,
                     export_format=ExportSerializationFormat.CSV,
                     language=OutputLanguage.ES,
                 ),
                 transaction_repository=transaction_repository,
+                ledger_state=transaction_repository,
                 bucket_event_repository=event_repository,
                 invoices=ports.invoice_repository.load(operation=ports.operation).invoices,
                 operation=ports.operation,

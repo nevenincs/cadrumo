@@ -23,7 +23,7 @@ from .evidence import PurchaseInvoiceEvidence
 from .protocols import (
     InvoiceCatalogueCoCommitWriterProtocol,
 )
-from .read_ports import FullyValidatedTransactionCatalogueReader, LedgerReadPorts
+from .read_ports import LedgerReadPorts
 from .readiness_outcomes import ReadinessOutcomeStore
 from .rental_link_admission import RentalProfileFactsLoader
 from .state_counts import TransactionStateTallyReader
@@ -44,10 +44,6 @@ class LedgerActionPorts(LedgerReadPorts):
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol
     purchase_invoice_evidence_records: Iterable[PurchaseInvoiceEvidence]
-    #: The explicit full re-validation read of the transaction catalogue. The
-    #: production composition always supplies it; a read that requires it
-    #: refuses rather than falling back to the ordinary read.
-    fully_validated_transaction_reader: FullyValidatedTransactionCatalogueReader | None = None
     #: Counts the stored rows by plain state without decrypting them. Without it,
     #: or while its tally is incomplete, counts are taken from decoded rows.
     state_tally_reader: TransactionStateTallyReader | None = None

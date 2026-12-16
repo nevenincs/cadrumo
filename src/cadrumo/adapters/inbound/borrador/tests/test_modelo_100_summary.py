@@ -12,7 +12,6 @@ import pytest
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from .....domain.calculations.registry.schema_extraction import ExtractionProfileDefinition, ExtractionTargetDefinition
-from .....domain.calculations.registry.schema_references import TemporalSupportEnvelope
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....tests.log_records import delivered_records
 from ...pdf.source_provenance import source_pdf_reference_path
@@ -30,11 +29,7 @@ pytestmark = [
 PRINTED_EXERCISE = filing_year_envelope().horizon
 """The exercise the synthetic artefacts print and the tests read them for."""
 
-_SUPPORT = TemporalSupportEnvelope(floor=filing_year_envelope().floor, horizon=filing_year_envelope().horizon)
-"""A synthetic envelope: these tests read one artefact, not the published span."""
-
-
-parse_borrador = partial(parser_parse_borrador, filing_year=PRINTED_EXERCISE, supported_filing_years=_SUPPORT)
+parse_borrador = partial(parser_parse_borrador, filing_year=PRINTED_EXERCISE)
 
 
 _CUOTA_INTEGRA_GENERAL_ESTATAL_CASILLA = validated_casilla_id(

@@ -91,6 +91,7 @@ from ....domain.modelos.verification_report import (
 )
 from ....domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
+from ....domain.transactions.ledger_walk import every_transaction
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....tests.env_scope import ready_clave_settings
 from ....tests.pdf_fixtures import text_pdf_bytes
@@ -421,7 +422,7 @@ def _persist_legacy_verified_revision(
     tx_repo: TransactionCatalogueRepository,
     operation: PinnedAuthorityOperation,
 ) -> CalculationRevision:
-    catalogue = tx_repo.load(operation=operation)
+    catalogue = every_transaction(tx_repo, operation=operation)
     snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=revision.source_transaction_ids,
         catalogue=catalogue,
@@ -598,7 +599,7 @@ def test_modelo_303_verify_uses_attached_purchase_invoice_evidence(
             )
 
         assert attached.transaction.purchase_invoice_evidence_id == evidence.record.evidence_id
-        reloaded = tx_repo.load(operation=operation).get(purchase.transaction_id)
+        reloaded = every_transaction(tx_repo, operation=operation).get(purchase.transaction_id)
         assert reloaded is not None
         assert reloaded.purchase_invoice_evidence_id == evidence.record.evidence_id
         assert (
@@ -703,7 +704,7 @@ def test_a_linked_invoice_blocks_until_its_factura_is_stored_then_verifies_and_f
         assert linked_transaction is not None
         assert linked_transaction.invoice_id == created.invoice.invoice_id
         assert linked_transaction.purchase_invoice_evidence_id is None
-        reloaded = tx_repo.load(operation=operation).get(purchase.transaction_id)
+        reloaded = every_transaction(tx_repo, operation=operation).get(purchase.transaction_id)
         assert reloaded is not None
         assert reloaded.invoice_id == created.invoice.invoice_id
         # An invoice entered in the period after the calculation moves the invoice

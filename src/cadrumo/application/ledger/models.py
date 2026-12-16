@@ -1040,11 +1040,13 @@ class LedgerExportCommand(BaseModel):
     export_format: ExportSerializationFormat = ExportSerializationFormat.CSV
     include_inactive: bool = False
     output_path: Path | None = None
-    # Optional period filter, carried as a typed :class:`Period` date span built
-    # from the ``(--year, AEAT token)`` pair: restrict the export to rows whose
-    # effective date falls in the period, so an export can hold just the
-    # quarter/year. None exports the whole bucket.
+    # The period filter, carried as a typed :class:`Period` date span built
+    # from the ``(--year, AEAT token)`` pair: the export takes the rows whose
+    # effective date falls in the period and reads only those.
     period: Period | None = None
+    # Asks for every period instead: the rows are read one filing year at a
+    # time, so the whole ledger is exported only when this is asked for.
+    every_period: bool = False
     actor: str = Field(default="operator", min_length=1, max_length=BUCKET_ACTOR_LABEL_MAX_LENGTH)
     source_command: str = Field(default="aeat app ledger export", min_length=1, max_length=128)
     language: OutputLanguage = DEFAULT_OUTPUT_LANGUAGE
@@ -1057,6 +1059,12 @@ class LedgerExportCommand(BaseModel):
         if not trimmed:
             raise TransactionValidationError("ledger export command text fields must not be blank")
         return trimmed
+
+    @model_validator(mode="after")
+    def _one_selection(self) -> Self:
+        if self.every_period and self.period is not None:
+            raise ValueError("a ledger export names one period or asks for every period, not both")
+        return self
 
 
 class BulkClassifyRow(BaseModel):

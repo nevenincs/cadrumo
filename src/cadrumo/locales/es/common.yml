@@ -7226,8 +7226,6 @@ ledger:
         de I+D material requiere una clase de tabla.
       residual_value_not_below_basis: El valor residual debe ser inferior al coste
         amortizable.
-      revision_begins_after_tax_year: La edición disponible del Modelo 100 empieza
-        después del ejercicio %{tax_year}.
       revision_first_cannot_supersede: La primera revisión de un elemento no puede
         sustituir a otra revisión.
       revision_requires_superseded: Una revisión posterior debe indicar la revisión
@@ -7561,9 +7559,6 @@ live:
     target_period_year_mismatch: El año objetivo no coincide con el ejercicio del
       periodo objetivo.
     year_range_invalid: El rango de ejercicios indicado no es válido.
-    year_range_outside_support_envelope: Los ejercicios del %{year_from} al %{year_to}
-      incluyen un ejercicio fuera de los ejercicios admitidos por Cadrumo, que empiezan
-      en %{floor}. Elige ejercicios dentro de ese rango.
   filed:
     pull:
       submitted_file_extraction_failed: 'La declaración del modelo {modelo} {period}
@@ -10278,6 +10273,11 @@ operation:
         apply:
           description: Aplica tus reglas a los movimientos o muestra qué cambiarían.
           name: Aplicar las reglas de clasificación
+          request:
+            model:
+              PublicPeriod:
+                summary: Año y código sin ganchos de coerción de dominio en un esquema
+                  de operación público.
         list:
           description: Lista tus reglas de clasificación.
           name: Reglas de clasificación
@@ -14415,6 +14415,8 @@ tui:
         priority_invalid: La prioridad debe ser un número entero a partir de 1.
         prompt: Una regla clasifica cada apunte cuya descripción contiene su patrón.
           Antes de aplicarla, revisa una simulación.
+        reaffirm_needs_period: 'Sustituir las clasificaciones hechas a mano se hace
+          periodo a periodo: elige un ejercicio y un periodo.'
         review_add: Revisar la regla nueva
         scope_reaffirm: También los apuntes clasificados a mano (sustituye su clasificación)
         scope_unclassified: Solo los apuntes aún sin clasificar

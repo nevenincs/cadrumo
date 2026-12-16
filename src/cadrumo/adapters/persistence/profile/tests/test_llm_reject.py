@@ -41,6 +41,7 @@ from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.transactions.ledger_walk import every_transaction
 from .llm_suggestion_support import classification_suggestion
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_persistence_adapter]
@@ -123,7 +124,7 @@ def test_reject_records_event_and_does_not_mutate(
     assert result.provenance == "llm:claude:test-model"
 
     # The transaction is UNCHANGED: still unclassified, still active.
-    txn = repository.load(operation=pinned_operation_for_tests()).get(tx_id)
+    txn = every_transaction(repository, operation=pinned_operation_for_tests()).get(tx_id)
     assert txn is not None
     assert txn.business_classification is BusinessClassification.NOT_YET_PROCESSED
     assert txn.lifecycle_state is TransactionLifecycleState.ACTIVE

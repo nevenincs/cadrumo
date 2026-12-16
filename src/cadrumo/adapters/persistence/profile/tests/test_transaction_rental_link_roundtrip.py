@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import TransactionCatalogue
 from .....domain.transactions.tests.rental_link_rows import rental_row
 from ...storage.tests.secure_sql import isolated_runtime_profile
@@ -38,11 +39,14 @@ def test_rental_links_round_trip_through_the_store(
             TransactionCatalogue.from_transactions(rows, authority=_authority_operation), operation=_authority_operation
         )
 
-        authenticated = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository).load(
-            operation=_authority_operation
+        authenticated = every_transaction(
+            TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository),
+            operation=_authority_operation,
         )
-        full = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository).load_fully_validated(
-            operation=_authority_operation
+        full = every_transaction(
+            TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository),
+            operation=_authority_operation,
+            fully_validated=True,
         )
 
     for loaded in (authenticated, full):

@@ -55,10 +55,11 @@ from ...domain.calculations.registry.tests.authored_editions import filing_year_
 from ...domain.contribuyente.posicion_facts import POSICION_SECTION
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
 from ...domain.transactions.errors import TransactionValidationError
+from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.models import Transaction
 from ...domain.transactions.savings_link import SAVINGS_LINK_IRPF_CATEGORY
 from ...domain.user_profile.errors import UserProfileValidationError
-from ..ledger_action_composition import compose_ledger_action_ports, load_ledger_rows_for_rental_references
+from ..ledger_action_composition import compose_ledger_action_ports, open_ledger_link_reader
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
@@ -104,7 +105,7 @@ def _remove_position(world: _World, row: str, *, authority: PinnedAuthorityOpera
         row_key=row,
         schema=decode.schema,
         profile_decode_context=decode,
-        rental_ledger_references=rental_ledger_references(load_ledger_rows_for_rental_references),
+        rental_ledger_references=rental_ledger_references(open_ledger_link_reader),
         authority=authority,
     )
 
@@ -154,7 +155,7 @@ def _update(world: _World, ports: LedgerActionPorts, transaction: Transaction, *
 
 
 def _stored(ports: LedgerActionPorts, transaction: Transaction, *, operation: PinnedAuthorityOperation) -> Transaction:
-    return ports.transaction_repository.load(operation=operation).transactions[transaction.transaction_id]
+    return every_transaction(ports.transaction_repository, operation=operation).transactions[transaction.transaction_id]
 
 
 @pytest.fixture

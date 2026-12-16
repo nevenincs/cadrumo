@@ -19,7 +19,7 @@ from ....domain.transactions.enums import BusinessClassification, TransactionDir
 from ....domain.transactions.errors import TransactionNotFoundError, TransactionValidationError
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
-from ..actions_common import remove_transaction, replace_transaction, upsert_transaction
+from ..actions_common import replace_transaction
 from ..actions_export import ledger_export_row
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -110,13 +110,9 @@ def test_an_assembled_catalogue_equals_a_validated_one(_authority_operation: Pin
         old_transaction_id=first.transaction_id,
         replacement=_relabelled(first, "Q1"),
     )
-    added = upsert_transaction(replaced, _transaction("row-new"))
-    removed = remove_transaction(added, transaction_id=first.transaction_id)
 
-    for assembled in (replaced, added, removed):
-        assert isinstance(assembled.transactions, MappingProxyType)
-        assert assembled == TransactionCatalogue.model_validate({"transactions": dict(assembled.transactions)})
-    assert first.transaction_id not in removed
+    assert isinstance(replaced.transactions, MappingProxyType)
+    assert replaced == TransactionCatalogue.model_validate({"transactions": dict(replaced.transactions)})
 
 
 def test_a_replacement_with_a_forged_id_is_refused(_authority_operation: PinnedAuthorityOperation) -> None:
@@ -127,8 +123,6 @@ def test_a_replacement_with_a_forged_id_is_refused(_authority_operation: PinnedA
 
     with pytest.raises((TransactionValidationError, ValidationError)):
         replace_transaction(ledger, old_transaction_id=first.transaction_id, replacement=forged)
-    with pytest.raises((TransactionValidationError, ValidationError)):
-        upsert_transaction(ledger, forged)
 
 
 def test_replacing_a_missing_member_is_refused(_authority_operation: PinnedAuthorityOperation) -> None:

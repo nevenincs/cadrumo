@@ -40,7 +40,6 @@ from pydantic import BaseModel, Field
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period, PeriodError
 from ..calculations.registry.errors import (
-    FilingYearOutsideSupportEnvelopeError,
     GovernedFactNotApplicableError,
     NoRevisionForPeriodError,
     RegistryValidationError,
@@ -260,11 +259,11 @@ def resolve_filing_window_clause(
     """Resolve the filing-window clause of one dated period, or ``None`` when none is declared.
 
     The coordinate is the end of the period on the filing-period axis, the same
-    coordinate every period-keyed deadline clause is selected by. A filing year
-    the support envelope gates addresses no clause, and neither does a period
-    whose window would run past the last date the calendar can write.
+    coordinate every period-keyed deadline clause is selected by. A period
+    whose window would run past the last date the calendar can write addresses
+    no clause.
     """
-    if not period.has_date_span() or not operation.supported_filing_years().admits_coordinate(period.filing_year):
+    if not period.has_date_span():
         return None
     if period.end_date.year >= date.max.year:
         return None
@@ -501,7 +500,7 @@ def scheduled_coordinate(
 
     try:
         metadata = select_revision_metadata(operation.modelo_directory(modelo), filing_year=filing_year, period=token)
-    except (FilingYearOutsideSupportEnvelopeError, NoRevisionForPeriodError):
+    except NoRevisionForPeriodError:
         return None
     schedule = next((item for item in metadata.filing_schedules if token in item.periods), None)
     if schedule is None:

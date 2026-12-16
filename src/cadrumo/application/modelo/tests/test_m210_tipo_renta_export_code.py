@@ -21,7 +21,9 @@ from ....core.filing_producer_key import FilingProducerKey
 from ....core.period import Period
 from ....core.prior_domiciliation_election import PriorDomiciliationElection
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError, RegistryValidationError
+from ....domain.calculations.registry.errors import (
+    RegistryValidationError,
+)
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.irnr_tipo_renta import m210_tipo_renta_code_projection
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
@@ -69,8 +71,6 @@ def _exported_years() -> tuple[int, ...]:
         try:
             published_snapshot(_MODELO, filing_year=year, period=_ANNUAL)
             _provider(year)
-        except FilingYearOutsideSupportEnvelopeError:
-            continue
         except RegistryValidationError as refused:
             if refused.translated_message != _PROJECTED_YEAR:
                 raise

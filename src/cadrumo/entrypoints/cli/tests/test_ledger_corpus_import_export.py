@@ -36,7 +36,8 @@ def test_export_each_format(tmp_path: Path, fmt: str, invoke_cli: Callable[..., 
     import_ledger_corpus(invoke_cli=invoke_cli)
     out = tmp_path / f"ledger-export.{fmt}"
     result = invoke_corpus_cli(
-        ["app", "ledger", "export", "--output", str(out), "--export-format", fmt], invoke_cli=invoke_cli
+        ["app", "ledger", "export", "--every-period", "--output", str(out), "--export-format", fmt],
+        invoke_cli=invoke_cli,
     )
     assert result.exit_code == 0, result.output
     assert out.exists() and out.stat().st_size > 0
@@ -48,7 +49,8 @@ def test_export_csv_is_refused_by_raw_bank_import_provider(tmp_path: Path, invok
     before = len(list_ledger_rows_via_cli())
     out = tmp_path / "ledger-export.csv"
     exported = invoke_corpus_cli(
-        ["app", "ledger", "export", "--output", str(out), "--export-format", "csv"], invoke_cli=invoke_cli
+        ["app", "ledger", "export", "--every-period", "--output", str(out), "--export-format", "csv"],
+        invoke_cli=invoke_cli,
     )
     assert exported.exit_code == 0, exported.output
     # A canonical ledger export is a rich local ledger artifact, not a bank CSV
@@ -132,7 +134,18 @@ def test_csv_export_rows_match_ledger_readback_and_digest(tmp_path: Path, invoke
 
     out = tmp_path / "ledger.csv"
     result = invoke_corpus_cli(
-        ["--format", "json", "app", "ledger", "export", "--output", str(out), "--export-format", "csv"],
+        [
+            "--format",
+            "json",
+            "app",
+            "ledger",
+            "export",
+            "--every-period",
+            "--output",
+            str(out),
+            "--export-format",
+            "csv",
+        ],
         invoke_cli=invoke_cli,
     )
     assert result.exit_code == 0, result.output

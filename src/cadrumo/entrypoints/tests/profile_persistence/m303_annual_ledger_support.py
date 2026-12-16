@@ -29,6 +29,7 @@ from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransa
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from ....domain.transactions.ledger_walk import every_transaction
 
 BUCKET_ID = "30330303-3030-4303-8303-303303303303"
 YEAR = 2025
@@ -395,7 +396,7 @@ def seed_m303_period_cuotas(
     quarter = work_unit.period.registry_token
     year = work_unit.filing_year
     ledger = TransactionCatalogueRepository(bucket_id=work_unit.bucket_id)
-    stored = tuple(ledger.load(operation=operation).transactions.values())
+    stored = tuple(every_transaction(ledger, operation=operation).transactions.values())
     present = {transaction.raw.provider_transaction_id for transaction in stored}
     transactions = []
     if repercutido and f"wallet-sale-{year}-{quarter}" not in present:

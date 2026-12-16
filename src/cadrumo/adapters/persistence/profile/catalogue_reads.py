@@ -8,7 +8,7 @@ Core types:
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from datetime import date
 from typing import override
 
@@ -22,8 +22,9 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.invoices.catalogue import InvoiceCatalogue, StoredInvoiceCatalogue
 from ....domain.invoices.errors import InvoicePersistenceError
 from ....domain.transactions.date_partition import LedgerDatePartition
-from ....domain.transactions.errors import TransactionPersistenceError
-from ....domain.transactions.models import TransactionCatalogue
+from ....domain.transactions.dates import TransactionDateKind
+from ....domain.transactions.errors import StoredTransactionDriftError, TransactionPersistenceError
+from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ..storage.errors import StorageError
 from ..storage.runtime_repository import secure_object_repository_for_bucket
 from ..storage.sql.secure_objects import SecureObjectRepository
@@ -116,10 +117,45 @@ class TransactionCatalogueReadAdapter(TransactionCatalogueReader):
         return self._repository.bucket_id
 
     @override
-    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
-        """Load the catalogue while hiding persistence implementation errors."""
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Load only the named transactions while hiding persistence implementation errors."""
         try:
-            return self._repository.load(operation=operation)
+            return self._repository.load_by_ids(transaction_ids, operation=operation)
+        except (TransactionPersistenceError, StorageError, OSError) as exc:
+            raise InvoiceCatalogueReadPersistenceError("transaction_catalogue_load") from exc
+
+    @override
+    def load_fully_validated_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Re-validate the named transactions in full; a row full validation refuses keeps its own error."""
+        try:
+            return self._repository.load_fully_validated_by_ids(transaction_ids, operation=operation)
+        except StoredTransactionDriftError:
+            # The refusal is the answer a re-validation exists to give, not a storage failure to hide.
+            raise
+        except (TransactionPersistenceError, StorageError, OSError) as exc:
+            raise InvoiceCatalogueReadPersistenceError("transaction_catalogue_load") from exc
+
+    @override
+    def transaction_ids_in_window(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> tuple[str, ...]:
+        """Read the ids in the window from the plain index while hiding persistence implementation errors."""
+        try:
+            return self._repository.transaction_ids_in_window(start, end, operation=operation)
+        except (TransactionPersistenceError, StorageError, OSError) as exc:
+            raise InvoiceCatalogueReadPersistenceError("transaction_catalogue_partition") from exc
+
+    @override
+    def transaction_ids_citing_invoices(
+        self, invoice_ids: Sequence[str], *, operation: PinnedAuthorityOperation
+    ) -> Mapping[str, tuple[str, ...]]:
+        """Return the movements citing each invoice, by key, while hiding persistence implementation errors."""
+        try:
+            return self._repository.transaction_ids_citing_invoices(invoice_ids, operation=operation)
         except (TransactionPersistenceError, StorageError, OSError) as exc:
             raise InvoiceCatalogueReadPersistenceError("transaction_catalogue_load") from exc
 
@@ -132,6 +168,105 @@ class TransactionCatalogueReadAdapter(TransactionCatalogueReader):
             return self._repository.partition_by_date_range(start, end, operation=operation)
         except (TransactionPersistenceError, StorageError, OSError) as exc:
             raise InvoiceCatalogueReadPersistenceError("transaction_catalogue_partition") from exc
+
+    @override
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Read through the repository's :meth:`load_for_date_range` while hiding persistence implementation errors."""
+        try:
+            return self._repository.load_for_date_range(start, end, operation=operation)
+        except (TransactionPersistenceError, StorageError, OSError) as exc:
+            raise InvoiceCatalogueReadPersistenceError("transaction_catalogue_load") from exc
+
+    @override
+    def load_dated_in_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Read through the repository's :meth:`load_dated_in_range` while hiding persistence implementation errors."""
+        try:
+            return self._repository.load_dated_in_range(start, end, operation=operation)
+        except (TransactionPersistenceError, StorageError, OSError) as exc:
+            raise InvoiceCatalogueReadPersistenceError("transaction_catalogue_load") from exc
+
+    @override
+    def dated_transaction_ids(
+        self,
+        kind: TransactionDateKind,
+        start: date | None = None,
+        end: date | None = None,
+        *,
+        operation: PinnedAuthorityOperation,
+    ) -> Mapping[str, date]:
+        """Read one kind of stated date while hiding persistence implementation errors."""
+        try:
+            return self._repository.dated_transaction_ids(kind, start, end, operation=operation)
+        except (TransactionPersistenceError, StorageError, OSError) as exc:
+            raise InvoiceCatalogueReadPersistenceError("transaction_catalogue_load") from exc
+
+    @override
+    def transaction_ids_holding_evidence(
+        self, references: Sequence[str], *, operation: PinnedAuthorityOperation
+    ) -> Mapping[str, tuple[str, ...]]:
+        """Read the rows holding each reference while hiding persistence implementation errors."""
+        try:
+            return self._repository.transaction_ids_holding_evidence(references, operation=operation)
+        except (TransactionPersistenceError, StorageError, OSError) as exc:
+            raise InvoiceCatalogueReadPersistenceError("transaction_catalogue_load") from exc
+
+    @override
+    def transaction_ids_moving_amounts(
+        self, amount_keys: Collection[str], *, operation: PinnedAuthorityOperation
+    ) -> frozenset[str]:
+        """Read the rows moving one of the amounts while hiding persistence implementation errors."""
+        try:
+            return self._repository.transaction_ids_moving_amounts(amount_keys, operation=operation)
+        except (TransactionPersistenceError, StorageError, OSError) as exc:
+            raise InvoiceCatalogueReadPersistenceError("transaction_catalogue_load") from exc
+
+    @override
+    def transaction_ids_in_split_groups(
+        self, split_group_ids: Sequence[str], *, operation: PinnedAuthorityOperation
+    ) -> Mapping[str, tuple[str, ...]]:
+        """Read the rows of each split or merge group while hiding persistence implementation errors."""
+        try:
+            return self._repository.transaction_ids_in_split_groups(split_group_ids, operation=operation)
+        except (TransactionPersistenceError, StorageError, OSError) as exc:
+            raise InvoiceCatalogueReadPersistenceError("transaction_catalogue_load") from exc
+
+    @override
+    def filed_day_counts(
+        self, start: date | None = None, end: date | None = None, *, operation: PinnedAuthorityOperation
+    ) -> Mapping[date, int]:
+        """Read through the repository's :meth:`filed_day_counts` while hiding persistence implementation errors."""
+        try:
+            return self._repository.filed_day_counts(start, end, operation=operation)
+        except (TransactionPersistenceError, StorageError, OSError) as exc:
+            raise InvoiceCatalogueReadPersistenceError("transaction_catalogue_load") from exc
+
+    @override
+    def iter_filed_pages(
+        self,
+        *,
+        page_size: int,
+        start: date = date.min,
+        end: date = date.max,
+        descending: bool = False,
+        fully_validated: bool = False,
+        operation: PinnedAuthorityOperation,
+    ) -> Iterator[tuple[Transaction, ...]]:
+        """Walk the repository's pages while hiding persistence implementation errors."""
+        try:
+            yield from self._repository.iter_filed_pages(
+                page_size=page_size,
+                start=start,
+                end=end,
+                descending=descending,
+                fully_validated=fully_validated,
+                operation=operation,
+            )
+        except (TransactionPersistenceError, StorageError, OSError) as exc:
+            raise InvoiceCatalogueReadPersistenceError("transaction_catalogue_load") from exc
 
 
 def build_invoice_catalogue_read_ports(

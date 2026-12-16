@@ -18,6 +18,7 @@ from ...domain.transactions.classification_rule import (
     RulePriority,
 )
 from ...domain.transactions.enums import BusinessClassification
+from ..operations.public_period import PublicPeriod
 
 MAX_RULE_VALIDATION_MESSAGES = 32
 _VALIDATION_MESSAGE = Annotated[str, Field(min_length=1, max_length=2048)]
@@ -141,15 +142,18 @@ class LedgerRuleListProjection(BaseModel):
 class LedgerRuleApplyRequest(BaseModel):
     """Private exact-profile rule apply or non-mutating preview request.
 
-    ``reaffirm`` widens the run to rows already classified by hand, replacing
-    what they carry. ``actor`` is recorded as sent for a person's session. An
-    automation's session is recorded under its own session label, whatever the
-    request carries.
+    ``period`` limits the run to the rows filed in it; without one every
+    unclassified row is tried. ``reaffirm`` widens the run to rows already
+    classified by hand, replacing what they carry, and needs a dated
+    ``period``: the run reads that period's rows. ``actor`` is recorded as
+    sent for a person's session. An automation's session is recorded under
+    its own session label, whatever the request carries.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     profile_id: UUID
+    period: PublicPeriod | None = None
     reaffirm: bool = False
     dry_run: bool = False
     actor: str | None = None

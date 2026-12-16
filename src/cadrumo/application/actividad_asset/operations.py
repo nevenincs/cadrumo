@@ -202,8 +202,7 @@ class ActivityAssetRegisterAuthority:
     """The pinned-authority and profile facts the register's reads and handoff depend on."""
 
     edition: Callable[[int], tuple[ActivityAssetEdition, ModeloRevision]]
-    admits_filing_year: Callable[[int], bool]
-    projection_coordinate: Callable[[int], int | None]
+    projection_coordinate: Callable[[int], int]
     clamp_filing_year: Callable[[int], int]
     agrarian_activities: Callable[[date], frozenset[TipoActividad]]
     declared_activities: Callable[[], tuple[TipoActividad, ...]]
@@ -627,7 +626,7 @@ class ActivityAssetOperations:
         ):
             return self._service.record_claim(claim)
         last_admitted_year = self._authority.projection_coordinate(forecast.tax_year)
-        if last_admitted_year is not None and last_admitted_year != forecast.tax_year:
+        if last_admitted_year < forecast.tax_year:
             raise ActividadAssetUnsupportedError(
                 context={"tax_year": forecast.tax_year, "last_admitted_year": last_admitted_year},
                 translated_message="ledger.actividad_asset.errors.claim_year_beyond_registry",
@@ -773,7 +772,6 @@ class ActivityAssetOperations:
             history=history,
             forecast=self._forecast_operation,
             edition=lambda tax_year: self._authority.edition(tax_year)[0],
-            admits_filing_year=self._authority.admits_filing_year,
             projection_coordinate=self._authority.projection_coordinate,
             election_year=self._election_year,
             today=self._authority.today(),
@@ -887,8 +885,8 @@ class ActivityAssetOperations:
         )
 
     def acquisition_candidates(self) -> tuple[ActivityAssetAcquisitionCandidate, ...]:
-        """List the business payments no element names as its acquisition yet."""
-        catalogue = self._ledger.load()
+        """List the newest business payments no element names as its acquisition yet."""
+        catalogue = self._ledger.load_newest_outgoing()
         fingerprints = self._ledger.purchase_evidence_fingerprints(
             row.purchase_invoice_evidence_id
             for row in catalogue.transactions.values()

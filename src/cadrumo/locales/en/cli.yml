@@ -930,6 +930,10 @@ cli:
           one: 'dry-run: %{count} transaction would be classified'
           other: 'dry-run: %{count} transactions would be classified'
         apply_help: Apply stored classification rules to unclassified ACTIVE transactions.
+        apply_period_help: 'Run the rules only on transactions filed in this period,
+          as an AEAT period code: 1T-4T (quarters), 0A (annual), 01-12 (months); combine
+          it with --year. Without it, every unclassified transaction is tried. --reaffirm
+          needs a period.'
         apply_reaffirm_help: Also re-classify transactions that were manually classified.
         apply_summary: 'rules: %{rules}, scanned: %{scanned}, matched: %{matched},
           skipped: %{skipped}, no_match: %{no_match}'
@@ -3639,6 +3643,8 @@ cli:
         or compound key).
     check:
       bucket_id_help: Bucket id to probe (defaults to the active profile).
+      every_period_help: Check every filing year your records hold, one year at a
+        time, instead of one period.
       help: Probe the transactions in your records for the addressed profile (defaults
         to the active profile) and report anomaly rows aggregated across every period
         a transaction touches, plus any invoice link the invoice and transaction catalogues
@@ -3888,6 +3894,8 @@ cli:
       reason_help: Optional note recording why the row is excluded.
       yes_help: Confirm the reviewed-excluded decision.
     export:
+      every_period_help: Export every filing year your records hold, one year at a
+        time, instead of one period.
       format_help: Export serialization format
       help: Export canonical rows of your records from the active profile
       include_inactive_help: Include archived and stashed transactions

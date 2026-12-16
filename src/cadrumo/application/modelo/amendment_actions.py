@@ -970,7 +970,7 @@ def amendment_ledger_anchor(
     """
     if not amendment_draft.source_transaction_ids:
         return (None, None)
-    catalogue = transaction_repository.load(operation=operation)
+    catalogue = transaction_repository.load_by_ids(amendment_draft.source_transaction_ids, operation=operation)
     snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=amendment_draft.source_transaction_ids,
         catalogue=catalogue,

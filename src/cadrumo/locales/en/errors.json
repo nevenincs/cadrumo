@@ -705,6 +705,7 @@
 "errors.refused.ledger_evidence_pdf_unopenable": "The file has a PDF header but cannot be opened as a PDF: it may be damaged or incomplete. Download or export it again and add the new copy.",
 "errors.refused.ledger_preflight": "Ledger preflight rejected the modelo run because it is not yet fileable.",
 "errors.refused.ledger_purchase_evidence_release": "The document can't be removed from this movement: {cause}.",
+"errors.refused.ledger_selection_needs_period": "This selection needs a period. Choose a year or a period to search, sort or group the ledger.",
 "errors.refused.ledger_source_jurisdiction_required": "Provide the taxpayer jurisdiction before adding this ledger transaction.",
 "errors.refused.ledger_summary_period_without_span": "This period has no calendar date span, so the ledger cannot total its records. Instalment periods such as 1P are payment events. Use a quarter, a month or 0A.",
 "errors.refused.ledger_unlink": "The invoice link can't be removed: {cause}.",
@@ -1082,8 +1083,6 @@
 "errors.refused.unsupported_currency": "The currency code provided is not supported.",
 "errors.snapshot.ambiguous_revision_selection": "More than one registry revision matches modelo %{modelo_id}: %{candidate_ids}.",
 "errors.snapshot.ambiguous_revision_selection_year_only": "More than one registry revision matches modelo %{modelo_id}: %{candidate_ids}. Supply the filing period, or an as-of date, to select one of them.",
-"errors.snapshot.filing_year_outside_support_envelope": "Filing year %{filing_year} period %{period} for modelo %{modelo_id} lies outside the supported filing years (floor %{floor}, horizon %{horizon}); revisions covering that coordinate: %{covering_revision_ids}.",
-"errors.snapshot.filing_year_outside_support_envelope_uncovered": "Filing year %{filing_year} period %{period} for modelo %{modelo_id} lies outside the supported filing years (floor %{floor}, horizon %{horizon}).",
 "errors.snapshot.filing_year_projected": "Modelo %{modelo_id} has no %{filing_year} edition yet. Period %{period} is worked out with the rules of %{authored_filing_year}, which can be calculated and previewed but not checked for filing or exported as a file for AEAT.",
 "errors.snapshot.modelo_not_registered": "Model is not registered in the registry.",
 "errors.snapshot.no_revision_for_period": "No registry revision covers modelo %{modelo_id} filing year %{filing_year} period %{period}; available revisions: %{available_revision_ids}.",
@@ -1128,5 +1127,5 @@
 "errors.transaction.unknown_ledger_provider": "Unknown ledger provider {provider!r}. Recognised providers: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "4b87b8adc87f2219a70b9e4794b8dcbe54d5b87c47c77ec0dece7e721f7f9adb"
+"source_sha256": "97ada40e8b1861ecf94df5e92fe4ac1a3f9bb2d622c33f409a30fb227f72e1e7"
 }

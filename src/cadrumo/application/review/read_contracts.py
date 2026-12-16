@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Annotated, Protocol, Self
+from typing import Annotated, Final, Protocol, Self
 from uuid import UUID
 
 from pydantic import Field, model_validator
@@ -23,6 +23,9 @@ REVIEW_QUEUE_OPERATION_DEFINITION_ID = "app.review.queue"
 
 
 REVIEW_VIEW_OPERATION_DEFINITION_ID = "app.review.view"
+
+REVIEW_QUEUE_ROW_CAP: Final = 4_096
+"""The most rows one review queue answer carries, and the most movements one review state reads."""
 
 
 _MAX_SELECTOR_COUNT = 128

@@ -13,21 +13,20 @@ from .....core.authority_grade import RegistryAuthorityGrade
 from .....core.casilla_id import CasillaId, validated_casilla_id, validated_casilla_id_map
 from ..binding_selector_utils import binding_row_set_selector
 from ..bindings import resolve_available_bound_inputs_by_casilla_id
-from ..errors import FilingYearOutsideSupportEnvelopeError
 from ..export import resolve_export_layout
 from ..export_parse import parse_export_payload
 from ..formula_runtime import calculate_registry_snapshot
 from ..schema import RegistrySnapshot
+from ..schema_references import TemporalProjectionDirection
+from ..tests.published_authority import assert_projected_outside_support
 from .authored_editions import (
     authored_revisions,
     filing_year_envelope,
-    revision_covering,
     revision_first_exercise,
     revision_serving_period,
 )
 from .published_authority import (
     PublishedGovernedFactSource,
-    published_authored_revision,
     published_supported_filing_years,
 )
 from .relation_fixture import resolve_relation_values
@@ -309,20 +308,14 @@ def test_committed_modelo_131_registry_snapshot_calculates_objective_estimation_
     assert any(ref.startswith("orden-") and ref.endswith(":art-4") for ref in snapshot.revision.legal_refs)
 
 
-def test_committed_modelo_131_refuses_the_year_below_the_supported_floor(
+def test_committed_modelo_131_projects_the_year_below_the_supported_floor(
     registry_snapshot: Callable[..., RegistrySnapshot],
 ) -> None:
     supported_years = published_supported_filing_years()
     assert supported_years is not None
-    # The revision covering the year below the floor is authored from before it, so this refusal comes from the
-    # support floor rather than from a missing authored edition -- and the refusal
-    # now SAYS so, rather than reporting an absence the corpus contradicts.
-    below_floor_revision = revision_covering("131", supported_years.floor - 1)
-    assert published_authored_revision("131", year=supported_years.floor - 1).id == below_floor_revision.id
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError) as excinfo:
-        registry_snapshot("131", supported_years.floor - 1, "1T", grade=RegistryAuthorityGrade.CALCULATION)
-    assert excinfo.value.floor == supported_years.floor
-    assert str(below_floor_revision.id) in excinfo.value.covering_revision_ids
+    snapshot = registry_snapshot("131", supported_years.floor - 1, "1T", grade=RegistryAuthorityGrade.CALCULATION)
+    assert_projected_outside_support(snapshot, TemporalProjectionDirection.BACKWARD)
+    assert snapshot.authored_filing_year == supported_years.floor
 
 
 def test_committed_modelo_180_registry_snapshot_calculates_annual_summary_from_modelo_115_relations_and_count_binding(

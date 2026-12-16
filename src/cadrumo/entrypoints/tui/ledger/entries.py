@@ -89,8 +89,8 @@ class LedgerEntriesScreen(LedgerWorkspaceScreen):
     they identify the entry, then the amount with the direction that says
     which way it moved, then the review status the operator is acting on.
 
-    Nothing is withheld -- every column returns as the terminal widens, and the
-    projection behind it always carries the full record.
+    No column is withheld -- every one returns as the terminal widens. The rows
+    are the workspace's newest entries; older ones are paged in the browse screen.
     """
 
     WORKSPACE_AREA: ClassVar[LedgerWorkspaceArea | None] = LedgerWorkspaceArea.ENTRIES

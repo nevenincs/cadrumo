@@ -839,11 +839,8 @@ def _classification_rule(gate: Gate, _tmp_path: Path, _operation: PinnedAuthorit
         entries={synthetic_id(1): ("Papelería Norte factura 12", BusinessClassification.NOT_YET_PROCESSED)}
     )
     add_door = MemoryDoor(book.add_rule)
-    controller = LedgerWorkspaceController(
-        ledger_context(), ledger_projection(), LedgerWorkspaceInjection(review_action=ledger_review_action())
-    )
     body = LedgerRulesScreen(
-        controller,
+        categorisation_controller(selected=None),
         list_door=cast(LedgerRuleListDoorV1, MemoryDoor(book.list_rules)),
         add_door=cast(LedgerRuleAddDoorV1, _HeldDoor(add_door, gate)),
         apply_door=cast(LedgerRuleApplyDoorV1, MemoryDoor(book.apply_rules)),

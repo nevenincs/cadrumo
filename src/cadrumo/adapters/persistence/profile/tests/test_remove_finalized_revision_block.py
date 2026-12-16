@@ -11,6 +11,7 @@ from cadrumo.application.ledger.actions_lifecycle import remove_manual_transacti
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.modelos.calculation_revision import CalculationRevisionState
 from cadrumo.domain.transactions.errors import TransactionValidationError
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 from .ledger_action_persistence_support import (
     BUCKET_ID,
@@ -63,4 +64,4 @@ def test_remove_finalized_revision_still_blocks_and_not_advised(
             calculation_repository=CalculationRevisionCatalogueRepository(objects=secure_objects),
             operation=operation,
         )
-    assert transaction_repository.load(operation=operation).get(transaction_id) is not None
+    assert every_transaction(transaction_repository, operation=operation).get(transaction_id) is not None

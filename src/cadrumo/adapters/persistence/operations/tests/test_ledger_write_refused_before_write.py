@@ -84,6 +84,7 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
 from cadrumo.domain.transactions.errors import TransactionValidationError
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import Transaction
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
@@ -136,7 +137,8 @@ class _Profile:
         return TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=self.objects)
 
     def revision(self, *, operation: PinnedAuthorityOperation) -> str:
-        return self.repository().load_revisioned(operation=operation)[1]
+        del operation
+        return self.repository().load_revision()
 
     def store(self, row: Transaction, *, operation: PinnedAuthorityOperation) -> str:
         self.repository().insert_with_secure_object_writes((row,), (), operation=operation)
@@ -379,7 +381,7 @@ def _row_with_purchase_evidence(profile: _Profile, evidence_id: str, *, operatio
 
 def test_purchase_evidence_release_refuses_with_the_shared_code_and_stores_nothing(profile: _Profile) -> None:
     movement = _row_with_purchase_evidence(profile, "5e5e5e5e5e5e5e5e", operation=pinned_operation_for_tests())
-    stored = profile.repository().load(operation=pinned_operation_for_tests()).get(movement)
+    stored = every_transaction(profile.repository(), operation=pinned_operation_for_tests()).get(movement)
     assert stored is not None
     before = profile.revision(operation=pinned_operation_for_tests())
 

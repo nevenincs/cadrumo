@@ -512,9 +512,7 @@ def _linked_invoice_ids(
     if not contributors:
         return frozenset[str]()
     named: set[str] = set()
-    for transaction in ports.transaction_reader.load(operation=operation).values():
-        if transaction.transaction_id not in contributors:
-            continue
+    for transaction in ports.transaction_reader.load_by_ids(contributors, operation=operation).values():
         for reference in (transaction.invoice_id, transaction.purchase_invoice_evidence_id):
             if reference is not None:
                 named.add(reference)
@@ -542,7 +540,9 @@ def _paying_movements_by_invoice(
     for invoice in invoices:
         for transaction_id in invoice.linked_transaction_ids:
             named_by_invoice.setdefault(transaction_id, set()).add(invoice.invoice_id)
-    for movement in ports.transaction_reader.load(operation=operation).values():
+    citing = ports.transaction_reader.transaction_ids_citing_invoices(sorted(paying), operation=operation)
+    concerned = {*named_by_invoice, *(movement for movements in citing.values() for movement in movements)}
+    for movement in ports.transaction_reader.load_by_ids(sorted(concerned), operation=operation).values():
         paid = set(named_by_invoice.get(movement.transaction_id, ()))
         if movement.invoice_id in paying:
             paid.add(movement.invoice_id)

@@ -269,7 +269,8 @@ def _replace_first_certificate(profile: RegisteredCliProfile, first: RetencionSo
 
 def _assert_invalid_records_refused(profile: RegisteredCliProfile) -> None:
     # Refusals: the taxpayer's own NIF, a payer ID whose check character fails, repercutido above the
-    # ingreso a cuenta, an unsupported ejercicio, a certificate without its fingerprint and an unreadable amount.
+    # ingreso a cuenta, a certificate without its fingerprint and an unreadable amount. An ejercicio below the
+    # support floor is recorded.
     own = _refusal_context(_record(profile, _TAXPAYER, retencion="10.00"))
     assert own["reason"] == "own_tax_id"
     assert own["refusal_code"] == "REFUSED_RETENCION_SOPORTADA_WRITE"
@@ -279,8 +280,8 @@ def _assert_invalid_records_refused(profile: RegisteredCliProfile) -> None:
         _record(profile, _PAYER_C, retencion="10.00", ingreso_a_cuenta="100.00", repercutido="100.01")
     )
     assert excess["reason"] == "repercutido_exceeds_ingreso_a_cuenta"
-    unsupported = _refusal_context(_record(profile, _PAYER_C, retencion="10.00", ejercicio="1999"))
-    assert unsupported["reason"] == "ejercicio_unsupported"
+    below_floor = _record(profile, _PAYER_C, retencion="10.00", ejercicio="1999")
+    assert below_floor.exit_code == 0, below_floor.output
     unfingerprinted = _refusal_context(_record(profile, _PAYER_C, retencion="10.00", certificate=None))
     assert unfingerprinted["reason"] == "certificate_fingerprint_required"
     # A fingerprint of bytes this profile never kept names no evidence.

@@ -13,6 +13,7 @@ from cadrumo.application.ledger.manual_read import query_ledger_review_rows
 from cadrumo.application.ledger.models import LedgerReviewQuery, ManualLedgerTransactionCommand
 from cadrumo.core.period import Period
 from cadrumo.domain.transactions.enums import TransactionDirection
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .ledger_action_create_support import ledger_ports_for_test
@@ -66,11 +67,13 @@ def test_query_ledger_review_rows_filters_exact_period_and_projects_rows(
         listed = query_ledger_review_rows(
             LedgerReviewQuery(bucket_id=BUCKET_ID, period=Period.from_year_and_code(2026, "05"), status="pending"),
             ports=ports,
+            catalogue=every_transaction(transaction_repository, operation=pinned_operation_for_tests()),
             operation=pinned_operation_for_tests(),
         )
         single = query_ledger_review_rows(
             LedgerReviewQuery(bucket_id=BUCKET_ID, transaction_id=may.ref.transaction_id),
             ports=ports,
+            catalogue=every_transaction(transaction_repository, operation=pinned_operation_for_tests()),
             operation=pinned_operation_for_tests(),
         )
         single_filtered_out = query_ledger_review_rows(
@@ -80,6 +83,7 @@ def test_query_ledger_review_rows_filters_exact_period_and_projects_rows(
                 transaction_id=may.ref.transaction_id,
             ),
             ports=ports,
+            catalogue=every_transaction(transaction_repository, operation=pinned_operation_for_tests()),
             operation=pinned_operation_for_tests(),
         )
 
@@ -126,11 +130,15 @@ def test_query_ledger_review_rows_filters_by_direction(secure_objects: SecureObj
         )
 
         full = query_ledger_review_rows(
-            LedgerReviewQuery(bucket_id=BUCKET_ID), ports=ports, operation=pinned_operation_for_tests()
+            LedgerReviewQuery(bucket_id=BUCKET_ID),
+            ports=ports,
+            catalogue=every_transaction(transaction_repository, operation=pinned_operation_for_tests()),
+            operation=pinned_operation_for_tests(),
         )
         outgoing = query_ledger_review_rows(
             LedgerReviewQuery(bucket_id=BUCKET_ID, direction=TransactionDirection.OUTGOING.value),
             ports=ports,
+            catalogue=every_transaction(transaction_repository, operation=pinned_operation_for_tests()),
             operation=pinned_operation_for_tests(),
         )
 

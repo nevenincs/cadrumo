@@ -126,11 +126,21 @@ async def test_a_declared_refusal_is_observed_with_its_refusal_document_and_no_f
 
     is_error, observed, result = await _observe(client, compact=compact)
 
-    assert observed["outcome"] == "reply" and is_error is False
+    # The read of the refusal document succeeds; the operation it reads was refused, so the call is an error.
+    assert observed["outcome"] == "reply" and is_error is True
     projection = observed["reply"]["observation"]["projection"]
     assert projection["terminal_condition"] == "refused"
     assert projection["refusal_ref"] == LEDGER_ADD_VALIDATION_REFUSAL_CODE
-    assert observed["completion"] == result == {"outcome": "reply", "document": _REFUSAL_DOCUMENT}
+    assert (
+        observed["completion"]
+        == result
+        == {
+            "outcome": "reply",
+            "document": _REFUSAL_DOCUMENT,
+            "operation_outcome": "refused",
+            "refusal_code": LEDGER_ADD_VALIDATION_REFUSAL_CODE,
+        }
+    )
     assert "next_call" not in observed and UNKNOWN_OUTCOME_MEMBER not in observed
     assert len(client.document_requests) == 2
 

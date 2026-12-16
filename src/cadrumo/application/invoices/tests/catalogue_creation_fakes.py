@@ -177,7 +177,9 @@ def in_memory_invoice_correction_commit(ports: CatalogueCreationPorts) -> Invoic
     """Run the correction policy for an in-memory catalogue with no movements or documents."""
 
     def commit(plan: InvoiceCorrectionPlan) -> InvoiceCorrection:
-        correction = plan(ports.invoice_repository.load(), TransactionCatalogue(), ())
+        correction = plan(
+            ports.invoice_repository.load(), lambda _invoice_ids, _transaction_ids: TransactionCatalogue(), ()
+        )
         (event,) = correction.events
         ports.audit_commit.mutate_with_event(lambda _: correction.catalogue, event)
         return correction

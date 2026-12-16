@@ -91,6 +91,16 @@ class _PageClient:
         self.closed = False
         self.document = _DOCUMENT if document is None else document
 
+    def operation(self, request: OperationObserve, *, deadline: float) -> OperationObserved:
+        # No operation is held here, so how one ended is never observed.
+        assert deadline > 0
+        refusal = OperationObservationRefusalV1(
+            code=OperationObservationRefusalCode.UNKNOWN_OPERATION, requested_version=None, diagnostic_ref=None
+        )
+        return OperationObserved(
+            request_id=request.request_id, runtime_boot_id=uuid4(), connection_id=uuid4(), observation=refusal
+        )
+
     def read_result_page(
         self, result: OperationResultProjectionRequestV1, page: ProjectionPageRequest, *, deadline: float
     ) -> ProjectionPage:
@@ -341,6 +351,7 @@ class ObservedClient(_PageClient):
         self.described: list[str] = []
         self.document_requests: list[OperationResultProjectionRequestV1] = []
 
+    @override
     def operation(self, request: OperationObserve, *, deadline: float) -> OperationObserved:
         assert deadline > 0
         self.observations.append(request)
@@ -421,12 +432,13 @@ async def test_result_by_operation_id_alone_reads_what_the_full_request_reads() 
     named = {"operation_id": expected.operation_id}
     try:
         full = await adapter.call("result", {"result": complete})
-        assert client.observations == []
+        # A complete request needs no observation to be read, only to say how the operation ended.
+        assert len(client.observations) == 1
         alone = await adapter.call("result", {"result": named})
-        assert alone == full == {"outcome": "reply", "document": _DOCUMENT}
+        assert alone == full == {"outcome": "reply", "document": _DOCUMENT, "operation_outcome": "succeeded"}
         assert client.document_requests == [expected, expected]
         observed = [(call.observation.operation_id, call.observation.after_cursor) for call in client.observations]
-        assert observed == [(expected.operation_id, 0)]
+        assert observed == [(expected.operation_id, 0)] * 2
         page = ProjectionPageRequest().model_dump(mode="json")
         full_page = await adapter.call("result_page", {"result": complete, "page": page})
         alone_page = await adapter.call("result_page", {"result": named, "page": page})
@@ -458,9 +470,10 @@ def test_a_result_named_after_an_observation_just_read_is_resolved_from_it_witho
 
     contracts = OperationContractCache(PublicOperationDescriptions())
 
-    resolved = resolve_result_request(lease, contracts, named, 1.0, observed=observed)
+    resolved, projection = resolve_result_request(lease, contracts, named, 1.0, observed=observed)
 
     assert resolved == expected
+    assert projection is not None and projection.operation_id == expected.operation_id
     assert len(client.observations) == 1
     # An observation of some other operation is never taken for this one's.
     last = expected.operation_id[-1]
@@ -551,6 +564,18 @@ class _StoppedClient(ObservedClient):
         self.recorded = recorded
 
     @override
+    def _settled(self) -> OperationObservationSuccessV1:
+        settled = super()._settled()
+        projection = settled.projection.model_copy(
+            update={
+                "terminal_condition": OperationTerminalCondition.REFUSED,
+                "result_ref": None,
+                "refusal_ref": _DETAIL.error_code,
+            }
+        )
+        return OperationObservationSuccessV1(projection=projection, event_page=settled.event_page)
+
+    @override
     def read_result_document(
         self, result: OperationResultProjectionRequestV1, *, deadline: float
     ) -> dict[str, JsonValue]:
@@ -596,6 +621,8 @@ async def test_the_result_of_a_stopped_operation_carries_what_it_recorded_about_
         "outcome": "reply",
         "document": _not_successful(),
         "code": "operation_not_successful",
+        "operation_outcome": "refused",
+        "refusal_code": _DETAIL.error_code,
         "error_detail": _DETAIL.model_dump(mode="json"),
     }
     detail_request = expected.model_copy(update={"result_schema": operation_error_detail_schema()})
@@ -625,7 +652,13 @@ async def test_a_stopped_operation_with_no_readable_detail_leaves_only_its_refus
         stopped = await adapter.call("result", {"result": {"operation_id": observed_operation_id()}})
     finally:
         await adapter.close()
-    assert stopped == {"outcome": "reply", "document": _not_successful(), "code": "operation_not_successful"}
+    assert stopped == {
+        "outcome": "reply",
+        "document": _not_successful(),
+        "code": "operation_not_successful",
+        "operation_outcome": "refused",
+        "refusal_code": _DETAIL.error_code,
+    }
     assert len(client.document_requests) == 2
 
 
@@ -658,7 +691,12 @@ async def test_a_refusal_that_is_not_about_the_operation_stopping_reads_no_detai
         stale = await adapter.call("result", {"result": {"operation_id": observed_operation_id()}})
     finally:
         await adapter.close()
-    assert stale == {"outcome": "reply", "document": _refusal_document(), "code": "stale_operation_revision"}
+    assert stale == {
+        "outcome": "reply",
+        "document": _refusal_document(),
+        "code": "stale_operation_revision",
+        "operation_outcome": "succeeded",
+    }
     assert len(client.document_requests) == 1
 
 

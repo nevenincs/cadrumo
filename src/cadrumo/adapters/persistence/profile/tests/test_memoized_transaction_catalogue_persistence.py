@@ -37,6 +37,8 @@ from cadrumo.application.modelo.tests.memoized_transaction_catalogue_support imp
     memoized_transaction_ids,
 )
 
+from .....domain.transactions.ledger_walk import every_transaction
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
 _BUCKET_ID = "51515151-5151-4151-9151-515151515151"
@@ -71,14 +73,14 @@ def test_load_round_trip_exposes_storage_changes(
         memoized_catalogue(first_transaction, authority=pinned_operation_for_tests()),
         operation=pinned_operation_for_tests(),
     )
-    first_load = repository.load(operation=pinned_operation_for_tests())
+    first_load = every_transaction(repository, operation=pinned_operation_for_tests())
     assert memoized_transaction_ids(first_load) == {first_transaction.transaction_id}
 
     _repository(runtime_profile).save(
         memoized_catalogue(first_transaction, added_transaction, authority=pinned_operation_for_tests()),
         operation=pinned_operation_for_tests(),
     )
-    repeated_load = repository.load(operation=pinned_operation_for_tests())
+    repeated_load = every_transaction(repository, operation=pinned_operation_for_tests())
 
     assert memoized_transaction_ids(repeated_load) == {
         first_transaction.transaction_id,
@@ -131,7 +133,7 @@ def test_full_and_date_range_reads_select_their_respective_rows(
         memoized_catalogue(january_transaction, february_transaction, authority=pinned_operation_for_tests()),
         operation=pinned_operation_for_tests(),
     )
-    full_load = repository.load(operation=pinned_operation_for_tests())
+    full_load = every_transaction(repository, operation=pinned_operation_for_tests())
     february_load = repository.load_for_date_range(
         date(2024, 2, 1), date(2024, 2, 29), operation=pinned_operation_for_tests()
     )
@@ -273,7 +275,7 @@ def test_exists_save_and_bucket_id_are_exposed_by_concrete_repository(
     assert repository.exists(operation=pinned_operation_for_tests()) is True
 
     march_window = (date(2024, 3, 1), date(2024, 3, 31))
-    assert memoized_transaction_ids(repository.load(operation=pinned_operation_for_tests())) == {
+    assert memoized_transaction_ids(every_transaction(repository, operation=pinned_operation_for_tests())) == {
         first_transaction.transaction_id
     }
     assert (
@@ -298,7 +300,7 @@ def test_exists_save_and_bucket_id_are_exposed_by_concrete_repository(
     )
 
     expected = {replacement_transaction.transaction_id}
-    assert memoized_transaction_ids(repository.load(operation=pinned_operation_for_tests())) == expected
+    assert memoized_transaction_ids(every_transaction(repository, operation=pinned_operation_for_tests())) == expected
     assert (
         memoized_transaction_ids(repository.load_for_date_range(*march_window, operation=pinned_operation_for_tests()))
         == expected

@@ -15,7 +15,6 @@ import pytest
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from ....domain.calculations.registry.schema import ModeloRevision
 from ....domain.calculations.registry.tests.published_authority import (
     leased_profile_create_context,
@@ -73,10 +72,7 @@ def _supported_revisions() -> tuple[tuple[int, ModeloRevision], ...]:
     assert support is not None
     revisions: list[tuple[int, ModeloRevision]] = []
     for year in sorted(support.years):
-        try:
-            revisions.append((year, published_snapshot("100", filing_year=year, period=_PERIOD).revision))
-        except FilingYearOutsideSupportEnvelopeError:
-            continue
+        revisions.append((year, published_snapshot("100", filing_year=year, period=_PERIOD).revision))
     assert revisions
     return tuple(revisions)
 

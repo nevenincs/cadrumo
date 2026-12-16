@@ -44,6 +44,7 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.modelos.filing_record import ExternalEvidenceKind
 from cadrumo.domain.modelos.work_unit import WorkUnit
 from cadrumo.domain.transactions.enums import TransactionDirection
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import TransactionCatalogue
 from cadrumo.tests.env_scope import ready_clave_settings
 
@@ -147,7 +148,7 @@ def _book_late_sale(
     )
     repository.save(
         TransactionCatalogue.from_transactions(
-            (*repository.load(operation=operation).values(), late), authority=operation
+            (*every_transaction(repository, operation=operation).values(), late), authority=operation
         ),
         operation=operation,
     )

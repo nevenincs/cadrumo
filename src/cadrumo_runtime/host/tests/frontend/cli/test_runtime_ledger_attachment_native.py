@@ -37,6 +37,7 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.modelos.calculation_revision import CalculationRevisionState
 from cadrumo.domain.transactions.enums import TransactionDirection
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import BucketTransactionRef, Transaction
 from cadrumo.entrypoints.cli.ledger_results import LedgerAttachResult, LedgerDetachResult
 from cadrumo.entrypoints.ledger_action_composition import compose_ledger_action_ports
@@ -274,7 +275,9 @@ def test_native_attach_detach_preserve_full_results_history_and_historical_manif
             bucket_id=bucket_id,
             operation=authority_operation,
         )
-        transaction_before = ports.transaction_repository.load(operation=authority_operation).get(transaction_id)
+        transaction_before = every_transaction(ports.transaction_repository, operation=authority_operation).get(
+            transaction_id
+        )
         assert transaction_before is not None
         assert transaction_before.attachment_ids == ()
         manifest_before = ports.attachment_store.load_manifest(attachment.attachment_id)
@@ -298,7 +301,9 @@ def test_native_attach_detach_preserve_full_results_history_and_historical_manif
 
         assert _reauthenticate(profile, authority_operation=authority_operation) == bucket_id
         ports = compose_ledger_action_ports(bucket_id=bucket_id, operation=authority_operation)
-        attached_transaction = ports.transaction_repository.load(operation=authority_operation).get(transaction_id)
+        attached_transaction = every_transaction(ports.transaction_repository, operation=authority_operation).get(
+            transaction_id
+        )
         assert attached_transaction is not None
         assert attached_transaction.attachment_ids == (attachment.attachment_id,)
         history_after_attach = ports.bucket_event_repository.load()
@@ -354,7 +359,9 @@ def test_native_attach_detach_preserve_full_results_history_and_historical_manif
 
         assert _reauthenticate(profile, authority_operation=authority_operation) == bucket_id
         ports = compose_ledger_action_ports(bucket_id=bucket_id, operation=authority_operation)
-        detached_transaction = ports.transaction_repository.load(operation=authority_operation).get(transaction_id)
+        detached_transaction = every_transaction(ports.transaction_repository, operation=authority_operation).get(
+            transaction_id
+        )
         assert detached_transaction is not None
         assert detached_transaction.attachment_ids == ()
         history_after_detach = ports.bucket_event_repository.load()

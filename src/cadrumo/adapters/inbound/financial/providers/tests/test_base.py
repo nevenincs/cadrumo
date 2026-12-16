@@ -267,3 +267,20 @@ def test_bank_statement_parse_error_is_financial_provider_error() -> None:
 
     err = BankStatementParseError("layout drift")
     assert isinstance(err, FinancialProviderError)
+
+
+@pytest.mark.parametrize("day_first", [True, False])
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [("2025-03-04", date(2025, 3, 4)), ("2025-3-4", date(2025, 3, 4)), ("2024-02-29", date(2024, 2, 29))],
+)
+def test_iso_calendar_dates_read_as_year_month_day_in_either_convention(
+    raw: str, expected: date, *, day_first: bool
+) -> None:
+    assert parse_date_value(raw, day_first=day_first) == expected
+
+
+@pytest.mark.parametrize("raw", ["2025-02-30", "2025-13-01"])
+def test_an_impossible_iso_calendar_date_is_refused(raw: str) -> None:
+    with pytest.raises(FinancialValidationError):
+        parse_date_value(raw)

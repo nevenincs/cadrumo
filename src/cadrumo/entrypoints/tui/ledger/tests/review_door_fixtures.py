@@ -75,7 +75,7 @@ def projection_review_rows(projection: LedgerWorkspaceProjectionV1) -> tuple[Led
             description=entries[transaction_id].description,
             status=LedgerReviewStatus(entries[transaction_id].review_status),
         )
-        for transaction_id in projection.review_transaction_ids
+        for transaction_id in tuple(entry.transaction_id for entry in projection.entries)
     )
 
 

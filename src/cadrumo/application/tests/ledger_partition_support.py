@@ -16,6 +16,7 @@ from ...domain.transactions.date_partition import (
 from ...domain.transactions.dates import transaction_filing_date
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
+from ...domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 
 
 def partition_by_filing_date(
@@ -43,7 +44,7 @@ def partition_by_filing_date(
     )
 
 
-class CatalogueTransactionRepository(TransactionCatalogueRepositoryProtocol):
+class CatalogueTransactionRepository(InMemoryLedgerReads, TransactionCatalogueRepositoryProtocol):
     """Inward fake for the transaction catalogue port, holding one catalogue in memory."""
 
     def __init__(self, *, bucket_id: str, catalogue: TransactionCatalogue) -> None:

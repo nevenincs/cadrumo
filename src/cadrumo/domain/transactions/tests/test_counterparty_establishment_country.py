@@ -30,7 +30,6 @@ from pydantic import ValidationError
 
 from cadrumo.core.errors.hierarchy import InternalInvariantError
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.iva.classification import require_iva_territorial_scope
 
@@ -140,13 +139,14 @@ def test_the_membership_is_decided_on_the_rows_own_date_across_the_support_envel
 
 
 def test_a_row_dated_outside_the_envelope_is_not_decided_on_the_run_date(operation: PinnedAuthorityOperation) -> None:
-    """The membership read takes the row's date: a date below the floor is refused, not replaced by today."""
+    """The membership read takes the row's date: a date below the floor is answered from the nearest edition."""
     envelope = operation.supported_filing_years().date_envelope()
     below_floor = date(envelope.floor.year - 1, 6, 1)
     row = _transaction(counterparty_country="DE", booked=below_floor, authority=operation)
 
-    with pytest.raises(RegistryValidationError, match="outside the supported filing years"):
-        _ = row.counterparty_eu_member_state_for(operation)
+    assert row.counterparty_eu_member_state_for(operation) == require_eu_member_state(
+        "DE", effective_date=below_floor, authority=operation
+    )
 
 
 @pytest.mark.parametrize("country", ("US", "XX"))

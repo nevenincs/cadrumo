@@ -9,7 +9,7 @@ an IAE row still names cannot be removed. Nothing is stored by a refusal.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from pathlib import Path
 
 import pytest
@@ -45,7 +45,14 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
 _ACTIVITIES = "activities"
 
 
-def _ledger_without_links(*, profile_id: str, operation: PinnedAuthorityOperation) -> RentalLedgerReferences:
+def _ledger_without_links(
+    *,
+    profile_id: str,
+    operation: PinnedAuthorityOperation,
+    leases: Collection[str] = (),
+    properties: Collection[str] = (),
+    positions: Collection[str] = (),
+) -> RentalLedgerReferences:
     return RentalLedgerReferences(leases={}, properties={})
 
 

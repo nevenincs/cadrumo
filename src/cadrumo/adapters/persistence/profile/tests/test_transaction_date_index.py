@@ -28,6 +28,7 @@ from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.iva.schema import IvaCashAccountingPaymentEvidence, IvaCashAccountingTreatment, IvaCategory
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
+from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from .....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ...storage.secure_object_namespaces import TRANSACTION_CATALOGUE_NAMESPACE
@@ -275,7 +276,9 @@ def test_load_for_date_range_matches_full_load_filtered_in_memory(
         via_index = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load_for_date_range(
             start, end, operation=authority_operation
         )
-        full = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=authority_operation)
+        full = every_transaction(
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=authority_operation
+        )
 
     expected_ids = {
         transaction_id
@@ -309,7 +312,9 @@ def test_load_by_ids_matches_exact_full_catalogue_subset_and_omits_missing(
         targeted = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load_by_ids(
             requested, operation=authority_operation
         )
-        full = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=authority_operation)
+        full = every_transaction(
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=authority_operation
+        )
 
     expected_ids = {rows[0].transaction_id, rows[2].transaction_id}
     assert set(targeted.transactions) == expected_ids
@@ -652,7 +657,9 @@ def test_partition_by_date_range_matches_full_load_filtered_in_memory(
         partition = TransactionCatalogueRepository(bucket_id=profile.bucket_id).partition_by_date_range(
             start, end, operation=authority_operation
         )
-        full = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=authority_operation)
+        full = every_transaction(
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=authority_operation
+        )
 
     expected_in_window = {
         transaction_id
@@ -717,7 +724,7 @@ def test_a_failed_index_write_stores_no_transaction_row(
             event.remove(engine, "before_cursor_execute", fail_index_write)
 
         reopened = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
-        stored = reopened.load(operation=authority_operation)
+        stored = every_transaction(reopened, operation=authority_operation)
         with session_scope(engine) as session:
             stored_rows = session.execute(
                 select(func.count())

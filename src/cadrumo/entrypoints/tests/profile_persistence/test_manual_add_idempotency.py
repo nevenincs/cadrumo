@@ -41,6 +41,7 @@ from ....adapters.persistence.profile.tests.ledger_action_persistence_support im
 )
 from ....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.transactions.ledger_walk import every_transaction
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint, pytest.mark.usefixtures("authority_operation")]
 _DEFAULT_AMOUNT = Decimal("25.00")
@@ -122,7 +123,7 @@ def test_retried_keyed_add_is_guarded_noop(
     repo, events, first = create_manual_row(
         secure_objects, description="cash sale", idempotency_key="k-001", operation=authority_operation
     )
-    first_tx = repo.load(operation=authority_operation).get(first.ref.transaction_id)
+    first_tx = every_transaction(repo, operation=authority_operation).get(first.ref.transaction_id)
     assert first_tx is not None
     first_created_at = first_tx.created_at
 
@@ -135,7 +136,7 @@ def test_retried_keyed_add_is_guarded_noop(
         operation=authority_operation,
     )
 
-    catalogue = repo.load(operation=authority_operation)
+    catalogue = every_transaction(repo, operation=authority_operation)
     assert tuple(catalogue.transactions) == (first.ref.transaction_id,)
     assert second.ref.transaction_id == first.ref.transaction_id
     assert second.bucket_event_ids == ()
@@ -163,7 +164,7 @@ def test_keyed_add_three_retries_still_one_row_one_event(
         )
         assert outcome.bucket_event_ids == ()
         assert outcome.ref.transaction_id == first.ref.transaction_id
-    assert tuple(repo.load(operation=authority_operation).transactions) == (first.ref.transaction_id,)
+    assert tuple(every_transaction(repo, operation=authority_operation).transactions) == (first.ref.transaction_id,)
     assert _created_event_count(events) == 1
 
 
@@ -191,7 +192,7 @@ def test_interleaved_retry_through_fresh_repo_is_noop(
     )
     assert second.ref.transaction_id == first.ref.transaction_id
     assert second.bucket_event_ids == ()
-    assert tuple(repo.load(operation=authority_operation).transactions) == (first.ref.transaction_id,)
+    assert tuple(every_transaction(repo, operation=authority_operation).transactions) == (first.ref.transaction_id,)
     assert _created_event_count(events) == 1
 
 
@@ -213,7 +214,7 @@ def test_same_key_different_content_raises_conflict(
             operation=authority_operation,
         )
     # The original row is untouched and no second row appeared.
-    assert len(repo.load(operation=authority_operation).transactions) == 1
+    assert len(every_transaction(repo, operation=authority_operation).transactions) == 1
     assert _created_event_count(events) == 1
 
 
@@ -249,7 +250,7 @@ def test_same_key_differing_only_in_recargo_raises_conflict(
             occurred_at=datetime(2026, 5, 4, 10, 0, tzinfo=UTC),
             operation=authority_operation,
         )
-    assert len(repo.load(operation=authority_operation).transactions) == 1
+    assert len(every_transaction(repo, operation=authority_operation).transactions) == 1
     assert _created_event_count(events) == 1
 
 
@@ -280,7 +281,7 @@ def test_same_key_differing_only_in_source_jurisdiction_raises_conflict(
             occurred_at=datetime(2026, 5, 4, 10, 0, tzinfo=UTC),
             operation=authority_operation,
         )
-    assert len(repo.load(operation=authority_operation).transactions) == 1
+    assert len(every_transaction(repo, operation=authority_operation).transactions) == 1
     assert _created_event_count(events) == 1
 
 
@@ -327,9 +328,9 @@ def test_same_key_differing_only_in_investment_asset_id_raises_conflict(
             occurred_at=datetime(2026, 5, 4, 11, 0, tzinfo=UTC),
             operation=authority_operation,
         )
-    assert tuple(repo.load(operation=authority_operation).transactions) == (first.ref.transaction_id,)
+    assert tuple(every_transaction(repo, operation=authority_operation).transactions) == (first.ref.transaction_id,)
     assert _created_event_count(events) == 1
-    stored = repo.load(operation=authority_operation).get(first.ref.transaction_id)
+    stored = every_transaction(repo, operation=authority_operation).get(first.ref.transaction_id)
     assert stored is not None
     assert stored.investment_asset_id is None
 
@@ -365,7 +366,7 @@ def test_same_key_differing_only_in_classified_by_override_raises_conflict(
             occurred_at=_DEFAULT_OCCURRED_AT,
             operation=authority_operation,
         )
-    stored = repo.load(operation=authority_operation).get(first.ref.transaction_id)
+    stored = every_transaction(repo, operation=authority_operation).get(first.ref.transaction_id)
     assert stored is not None
     assert stored.classified_by == "rule:office-supplies"
 
@@ -382,9 +383,9 @@ def test_same_key_differing_only_in_classified_by_override_raises_conflict(
         )
 
     # The refusal is loud, and the stored provenance is neither overwritten nor lost.
-    assert len(repo.load(operation=authority_operation).transactions) == 1
+    assert len(every_transaction(repo, operation=authority_operation).transactions) == 1
     assert _created_event_count(events) == 1
-    unchanged = repo.load(operation=authority_operation).get(first.ref.transaction_id)
+    unchanged = every_transaction(repo, operation=authority_operation).get(first.ref.transaction_id)
     assert unchanged is not None
     assert unchanged.classified_by == "rule:office-supplies"
 
@@ -430,7 +431,7 @@ def test_same_key_repeating_the_same_classified_by_override_is_a_noop(
         )
     assert retry.ref.transaction_id == first.ref.transaction_id
     assert retry.bucket_event_ids == ()
-    assert tuple(repo.load(operation=authority_operation).transactions) == (first.ref.transaction_id,)
+    assert tuple(every_transaction(repo, operation=authority_operation).transactions) == (first.ref.transaction_id,)
     assert _created_event_count(events) == 1
 
 
@@ -445,7 +446,7 @@ def test_deliberate_duplicate_via_distinct_keys_two_rows(
         secure_objects, repo, events, description="retainer", idempotency_key="dup-B", operation=authority_operation
     )
     assert first.ref.transaction_id != second.ref.transaction_id
-    assert set(repo.load(operation=authority_operation).transactions) == {
+    assert set(every_transaction(repo, operation=authority_operation).transactions) == {
         first.ref.transaction_id,
         second.ref.transaction_id,
     }
@@ -474,7 +475,7 @@ def test_keyless_identical_same_day_movements_both_persist(
         operation=authority_operation,
     )
     assert first.ref.transaction_id != second.ref.transaction_id
-    assert set(repo.load(operation=authority_operation).transactions) == {
+    assert set(every_transaction(repo, operation=authority_operation).transactions) == {
         first.ref.transaction_id,
         second.ref.transaction_id,
     }
@@ -500,8 +501,8 @@ def test_same_key_across_two_buckets_yields_two_distinct_rows(
     )
     assert first.ref.transaction_id != second.ref.transaction_id
     assert second.bucket_event_ids != ()
-    assert tuple(repo_a.load(operation=authority_operation).transactions) == (first.ref.transaction_id,)
-    assert tuple(repo_b.load(operation=authority_operation).transactions) == (second.ref.transaction_id,)
+    assert tuple(every_transaction(repo_a, operation=authority_operation).transactions) == (first.ref.transaction_id,)
+    assert tuple(every_transaction(repo_b, operation=authority_operation).transactions) == (second.ref.transaction_id,)
 
 
 def test_zero_amount_add_is_refused_not_silently_deduped(
@@ -519,7 +520,7 @@ def test_zero_amount_add_is_refused_not_silently_deduped(
             idempotency_key="z-1",
             operation=authority_operation,
         )
-    assert len(repo.load(operation=authority_operation).transactions) == 0
+    assert len(every_transaction(repo, operation=authority_operation).transactions) == 0
 
 
 def test_keyed_retry_is_clock_free_across_boundary_timestamps(
@@ -543,7 +544,7 @@ def test_keyed_retry_is_clock_free_across_boundary_timestamps(
     )
     assert retry.ref.transaction_id == first.ref.transaction_id
     assert retry.bucket_event_ids == ()
-    assert tuple(repo.load(operation=authority_operation).transactions) == (first.ref.transaction_id,)
+    assert tuple(every_transaction(repo, operation=authority_operation).transactions) == (first.ref.transaction_id,)
 
 
 def test_manual_row_carries_content_fingerprint_surviving_reload(
@@ -561,7 +562,7 @@ def test_manual_row_carries_content_fingerprint_surviving_reload(
     repo, _events, created = create_manual_row(
         secure_objects, description="cash sale", idempotency_key="fp-1", operation=authority_operation
     )
-    original = repo.load(operation=authority_operation).get(created.ref.transaction_id)
+    original = every_transaction(repo, operation=authority_operation).get(created.ref.transaction_id)
     assert original is not None
     assert original.import_fingerprint is not None
     assert len(original.import_fingerprint) == 64
@@ -570,7 +571,7 @@ def test_manual_row_carries_content_fingerprint_surviving_reload(
     # Strict save->load equality across a fresh repository reading the same store:
     # every field, the non-default import_fingerprint included, roundtrips exactly.
     fresh_repo, _fresh_events = repositories(secure_objects)
-    reloaded = fresh_repo.load(operation=authority_operation).get(created.ref.transaction_id)
+    reloaded = every_transaction(fresh_repo, operation=authority_operation).get(created.ref.transaction_id)
     assert reloaded is not None
     assert reloaded == original
 
@@ -586,7 +587,7 @@ def test_manual_row_carries_content_fingerprint_surviving_reload(
         bucket_id=OTHER_BUCKET_ID,
         operation=authority_operation,
     )
-    other_row = other_repo.load(operation=authority_operation).get(other.ref.transaction_id)
+    other_row = every_transaction(other_repo, operation=authority_operation).get(other.ref.transaction_id)
     assert other_row is not None
     assert other_row.import_fingerprint is not None
     assert other_row.import_fingerprint != original.import_fingerprint
@@ -615,4 +616,4 @@ def test_import_recognises_a_prior_manual_movement(
     )
     assert outcome.summary.imported == 0
     assert outcome.summary.skipped == 1
-    assert tuple(repo.load(operation=authority_operation).transactions) == (manual.ref.transaction_id,)
+    assert tuple(every_transaction(repo, operation=authority_operation).transactions) == (manual.ref.transaction_id,)

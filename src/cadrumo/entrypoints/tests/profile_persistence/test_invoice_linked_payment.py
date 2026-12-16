@@ -99,6 +99,7 @@ from ....domain.invoices.errors import InvoiceValidationError
 from ....domain.invoices.models import Invoice
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
+from ....domain.transactions.ledger_walk import every_transaction
 from ...adapter_composition_ports import build_invoice_lifecycle_ports
 from ...invoice_inspection_composition import build_invoice_inspection_read_ports
 from ..supervised_operation_rig import build_supervised_operation, run_to_terminal
@@ -190,9 +191,9 @@ def _link(
 def _unlink(
     objects: SecureObjectRepository, transaction_id: str, invoice_id: str, *, operation: PinnedAuthorityOperation
 ) -> None:
-    movement = (
-        TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects).load(operation=operation).get(transaction_id)
-    )
+    movement = every_transaction(
+        TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects), operation=operation
+    ).get(transaction_id)
     invoice = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load(operation=operation).get(invoice_id)
     assert movement is not None
     assert invoice is not None
@@ -415,7 +416,7 @@ def test_the_collection_of_an_issued_invoice_is_offered_the_business_classificat
     unlinked = _movement(objects, "1210.00", TransactionDirection.INCOMING, "suelto", operation=operation)
     _link(objects, collection, issued.invoice_id, operation=operation)
     _link(objects, payment, received.invoice_id, operation=operation)
-    rows = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects).load(operation=operation)
+    rows = every_transaction(TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects), operation=operation)
     invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load(operation=operation)
 
     def reading(transaction_id: str) -> tuple[str, BusinessClassification | None] | None:
@@ -507,7 +508,7 @@ def test_figure_update_replaces_every_exact_pointer_and_appends_correlated_histo
     original_document = _store_correction_document(store, old_id)
     transactions = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
     history = BucketEventHistoryRepository(objects=objects)
-    before_rows = transactions.load(operation=operation)
+    before_rows = every_transaction(transactions, operation=operation)
     before_events = history.load().events
     displayed = _read(InvoiceViewRequest(profile_id=_PROFILE, invoice_id=old_id), operation)
     assert isinstance(displayed, InvoiceViewResult)
@@ -548,7 +549,7 @@ def test_figure_update_replaces_every_exact_pointer_and_appends_correlated_histo
         )
     ]
     assert all(event.payload["invoice_correction_event_id"] == correction.event_id for event in link_changes)
-    after_rows = transactions.load(operation=operation)
+    after_rows = every_transaction(transactions, operation=operation)
     for movement_id in (first, second):
         assert after_rows.transactions[movement_id] == before_rows.transactions[movement_id].model_copy(
             update={"invoice_id": corrected.invoice_id, "modified_at": correction.occurred_at}
@@ -630,7 +631,7 @@ def test_update_compares_payment_facts_even_when_invoice_and_link_ids_did_not_ch
     invoice = invoices.load(operation=operation).invoices[old_id].model_copy(update={"payment_id": first})
     invoices.save(InvoiceCatalogue(invoices={old_id: invoice}), operation=operation)
     movements = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
-    complete = movements.load(operation=operation)
+    complete = every_transaction(movements, operation=operation)
     movements.save(
         complete.model_copy(
             update={"transactions": {key: value for key, value in complete.transactions.items() if key != first}}
@@ -825,7 +826,10 @@ def test_a_linked_movement_the_write_boundary_refuses_settles_the_shared_refusal
     )
     transactions = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
     invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
-    rows_before, invoices_before = transactions.load(operation=operation), invoices.load(operation=operation)
+    rows_before, invoices_before = (
+        every_transaction(transactions, operation=operation),
+        invoices.load(operation=operation),
+    )
     monkeypatch.setattr(
         TransactionCatalogueRepository,
         "_serialise_transaction",
@@ -844,7 +848,7 @@ def test_a_linked_movement_the_write_boundary_refuses_settles_the_shared_refusal
     asyncio.run(settle())
 
     monkeypatch.undo()
-    assert transactions.load(operation=operation) == rows_before
+    assert every_transaction(transactions, operation=operation) == rows_before
     assert invoices.load(operation=operation) == invoices_before
 
 

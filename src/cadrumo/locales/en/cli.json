@@ -468,6 +468,7 @@
 "cli.app.ledger.rule.apply_dry_run_summary.one": "dry-run: %{count} transaction would be classified",
 "cli.app.ledger.rule.apply_dry_run_summary.other": "dry-run: %{count} transactions would be classified",
 "cli.app.ledger.rule.apply_help": "Apply stored classification rules to unclassified ACTIVE transactions.",
+"cli.app.ledger.rule.apply_period_help": "Run the rules only on transactions filed in this period, as an AEAT period code: 1T-4T (quarters), 0A (annual), 01-12 (months); combine it with --year. Without it, every unclassified transaction is tried. --reaffirm needs a period.",
 "cli.app.ledger.rule.apply_reaffirm_help": "Also re-classify transactions that were manually classified.",
 "cli.app.ledger.rule.apply_summary": "rules: %{rules}, scanned: %{scanned}, matched: %{matched}, skipped: %{skipped}, no_match: %{no_match}",
 "cli.app.ledger.rule.category_id_help": "Optional spending category to apply.",
@@ -1905,6 +1906,7 @@
 "cli.ledger.categories.irpf_use_column": "use",
 "cli.ledger.categories.usage_example": "Pass the bare id, e.g. --category-id {example} (not a family-prefixed or compound key).",
 "cli.ledger.check.bucket_id_help": "Bucket id to probe (defaults to the active profile).",
+"cli.ledger.check.every_period_help": "Check every filing year your records hold, one year at a time, instead of one period.",
 "cli.ledger.check.help": "Probe the transactions in your records for the addressed profile (defaults to the active profile) and report anomaly rows aggregated across every period a transaction touches, plus any invoice link the invoice and transaction catalogues disagree about. Local-only; never contacts AEAT.",
 "cli.ledger.check.link_inconsistency_notice.one": "{link_count} invoice link disagrees between the invoice and transaction catalogues; the affected invoice association cannot be trusted.",
 "cli.ledger.check.link_inconsistency_notice.other": "{link_count} invoice links disagree between the invoice and transaction catalogues; the affected invoice association cannot be trusted.",
@@ -2017,6 +2019,7 @@
 "cli.ledger.exclude.help": "Mark one reviewed transaction in your records as deliberately excluded from filing.",
 "cli.ledger.exclude.reason_help": "Optional note recording why the row is excluded.",
 "cli.ledger.exclude.yes_help": "Confirm the reviewed-excluded decision.",
+"cli.ledger.export.every_period_help": "Export every filing year your records hold, one year at a time, instead of one period.",
 "cli.ledger.export.format_help": "Export serialization format",
 "cli.ledger.export.help": "Export canonical rows of your records from the active profile",
 "cli.ledger.export.include_inactive_help": "Include archived and stashed transactions",
@@ -2557,5 +2560,5 @@
 "cli.root.version_help": "Show the version number and exit."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "50f899e560312f3533f80149ac7890172319686b47c580d1698c50f08eb98c1c"
+"source_sha256": "fb9c057dd9ae7f63df117db1650c891e060354c45d3e3433ab0dbb0da4618b2d"
 }

@@ -1,8 +1,8 @@
 """Repository-backed invoice link-consistency query.
 
-:func:`verify_invoice_repository_links` loads both catalogue projections from
-the required application read ports, because a one-sided link is only
-meaningful across the pair. A caller that already holds the whole transaction
+:func:`verify_invoice_repository_links` compares the invoice catalogue with
+the movements the caller read for the question, because a one-sided link is
+only meaningful across the pair. A caller that already holds the invoice
 catalogue passes it instead of having it read again.
 """
 
@@ -15,22 +15,29 @@ from ...domain.invoices.service import LinkInconsistency, verify_link_consistenc
 from .catalogue_reads_ports import InvoiceCatalogueReadPorts
 
 if TYPE_CHECKING:
+    from ...domain.invoices.catalogue import InvoiceCatalogue
     from ...domain.transactions.models import TransactionCatalogue
 
 
 def verify_invoice_repository_links(
     *,
     ports: InvoiceCatalogueReadPorts,
-    transactions: TransactionCatalogue | None = None,
+    transactions: TransactionCatalogue,
+    invoices: InvoiceCatalogue | None = None,
     operation: PinnedAuthorityOperation,
 ) -> tuple[LinkInconsistency, ...]:
-    """Load both catalogues and return one-sided invoice/transaction links.
+    """Return the one-sided invoice/transaction links among ``transactions`` and the invoices.
 
-    ``transactions`` must be the whole :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`,
-    never a period's
-    rows: a row outside the caller's period can still hold a one-sided link.
+    ``transactions`` are the movements the question concerns: a link is found
+    only where its movement is among them, so a caller checking every invoice
+    passes the movements those invoices name and those citing them, read by
+    key, beside the rows of its period. ``invoices`` must be the whole
+    catalogue as :meth:`InvoiceCatalogueReader.load` returns it; omitted, it
+    is read here.
+
+    Core types: :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
     """
     return verify_link_consistency(
-        ports.invoice_reader.load(operation=operation),
-        transactions if transactions is not None else ports.transaction_reader.load(operation=operation),
+        invoices if invoices is not None else ports.invoice_reader.load(operation=operation),
+        transactions,
     )

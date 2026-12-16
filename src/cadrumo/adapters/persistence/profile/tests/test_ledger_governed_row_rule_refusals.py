@@ -56,6 +56,7 @@ from .....domain.calculations.registry.tests.authored_editions import filing_yea
 from .....domain.iva.schema import IvaCashAccountingTreatment
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
 from .....domain.transactions.errors import TransactionValidationError
+from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import Transaction
 from .....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ...storage.sql.secure_objects import SecureObjectRepository
@@ -137,10 +138,11 @@ class _StoredLedger:
         return row.transaction_id
 
     def revision(self, *, operation: PinnedAuthorityOperation) -> str:
-        return self.repository().load_revisioned(operation=operation)[1]
+        del operation
+        return self.repository().load_revision()
 
     def row(self, transaction_id: str, *, operation: PinnedAuthorityOperation) -> Transaction:
-        return self.repository().load(operation=operation).transactions[transaction_id]
+        return every_transaction(self.repository(), operation=operation).transactions[transaction_id]
 
     def compose(self, *, bucket_id: str, operation: PinnedAuthorityOperation) -> LedgerActionPorts:
         assert bucket_id == _BUCKET_ID
@@ -328,7 +330,7 @@ def test_a_rule_breaking_row_is_refused_on_its_own_and_the_batch_applies_the_res
     (failure,) = result.failures
     assert failure.transaction_id == refused
     assert failure.reason == tr("errors.error.ledger_gross_above_cash_needs_withholding_category", locale="en")
-    stored = ledger.repository().load(operation=pinned_operation_for_tests()).transactions
+    stored = every_transaction(ledger.repository(), operation=pinned_operation_for_tests()).transactions
     assert stored[refused] == refused_before
     (applied,) = (row for row in stored.values() if row.transaction_id != refused)
     assert (applied.taxable_base, applied.iva_amount) == (Decimal("1000.00"), Decimal("210.00"))
@@ -378,7 +380,7 @@ def test_a_new_amount_the_split_no_longer_matches_is_refused_with_a_sentence_nam
 ) -> None:
     stored = _office_rent(ledger, operation=pinned_operation_for_tests())
     before = ledger.revision(operation=pinned_operation_for_tests())
-    catalogue_before = ledger.repository().load(operation=pinned_operation_for_tests()).transactions
+    catalogue_before = every_transaction(ledger.repository(), operation=pinned_operation_for_tests()).transactions
     events_before = ledger.ports.bucket_event_repository.load().events
 
     outcome = _correct(ledger, stored, language=language, amount="850")
@@ -401,7 +403,9 @@ def test_a_new_amount_the_split_no_longer_matches_is_refused_with_a_sentence_nam
         assert developer_text not in sentence
     assert ledger.revision(operation=pinned_operation_for_tests()) == before
     assert set(catalogue_before) == {stored.transaction_id}
-    assert ledger.repository().load(operation=pinned_operation_for_tests()).transactions == catalogue_before
+    assert (
+        every_transaction(ledger.repository(), operation=pinned_operation_for_tests()).transactions == catalogue_before
+    )
     assert ledger.ports.bucket_event_repository.load().events == events_before
 
 
@@ -449,7 +453,7 @@ def test_a_replacement_breaking_the_cash_accounting_axis_is_refused(ledger: _Sto
     )
     repository = ledger.repository()
     replaced = replace_transaction(
-        repository.load(operation=pinned_operation_for_tests()),
+        every_transaction(repository, operation=pinned_operation_for_tests()),
         old_transaction_id=first.transaction_id,
         replacement=forged,
     )

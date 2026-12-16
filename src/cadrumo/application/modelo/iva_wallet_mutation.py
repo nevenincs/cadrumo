@@ -17,7 +17,7 @@ from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..ledger.read_access import resolve_ledger_commit_access
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
-from ..operations.capabilities import RECORDED_NON_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES
+from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES
 from ..operations.events import OperationEventCode
 from ..operations.models import (
     OperationRequest,
@@ -103,7 +103,7 @@ def build_iva_wallet_mutation_definition(
         ),
         phase_codes=phase_codes,
         interaction_kinds=frozenset(),
-        capabilities=RECORDED_NON_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
+        capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
         reconciliation_policy=OperationReconciliationPolicy.INTERRUPT,
         # A refusal is worded from its catalogue key and its scrubbed context
         # (period and the blocking declaration), never from the amount sent.

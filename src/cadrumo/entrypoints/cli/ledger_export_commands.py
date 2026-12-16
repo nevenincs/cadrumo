@@ -19,6 +19,7 @@ def ledger_export(
     include_inactive: bool = False,
     period: str | None = None,
     year: int | None = None,
+    every_period: bool = False,
     actor: str | None = None,
 ) -> None:
     """Export canonical exact-profile ledger rows through the authenticated worker."""
@@ -30,6 +31,7 @@ def ledger_export(
         export_format=export_kind,
         include_inactive=include_inactive,
         period=optional_canonical_period(period, year=year),
+        every_period=every_period,
         actor=actor,
     )
     from .ledger_interchange_results import LedgerExportPayload

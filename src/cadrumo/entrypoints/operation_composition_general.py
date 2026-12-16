@@ -434,27 +434,26 @@ def compose_user_profile_operations(inputs: OperationCompositionInputs) -> Opera
         build_user_profile_operation_definitions,
         build_user_profile_operation_registrations,
     )
-    from .ledger_action_composition import load_ledger_rows_for_rental_references
+    from .ledger_action_composition import open_ledger_link_reader
 
     del inputs
-    definitions = build_user_profile_operation_definitions(
-        rental_ledger_references(load_ledger_rows_for_rental_references)
-    )
+    definitions = build_user_profile_operation_definitions(rental_ledger_references(open_ledger_link_reader))
     return built(definitions, build_user_profile_operation_registrations(definitions))
 
 
 def compose_user_profile_record_group_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
     """Compose the grouped read of related profile rows and the ledger rows naming them."""
+    from ..application.ledger.rental_link_admission import rental_ledger_rows
     from ..application.user_profile.record_group_operation import (
         build_record_groups_definition,
         build_record_groups_registration,
     )
-    from .ledger_action_composition import load_ledger_rows_for_rental_references, load_work_units_for_record_groups
+    from .ledger_action_composition import load_work_units_for_record_groups, open_ledger_link_reader
     from .prevision_social_contribution_composition import build_prevision_social_contribution_ports
 
     del inputs
     definition = build_record_groups_definition(
-        load_ledger_rows_for_rental_references,
+        rental_ledger_rows(open_ledger_link_reader),
         load_work_units_for_record_groups,
         build_prevision_social_contribution_ports,
     )

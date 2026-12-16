@@ -1,7 +1,9 @@
 """Complete Exterior service membership comes from a bound catalogue and wire layout."""
 
+from collections.abc import Iterable
 from datetime import date
 from decimal import Decimal
+from typing import override
 
 import pytest
 
@@ -21,6 +23,7 @@ from ....domain.iva.oss import OssIossRegime
 from ....domain.iva.schema import InvoiceKind, IvaRateKind
 from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.models import TransactionCatalogue
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ...invoices.catalogue_reads_ports import InvoiceCatalogueReadPersistenceError, InvoiceCatalogueReadPorts
 from .. import oss_ioss_resolver
 from ..errors import AggregationValidationError
@@ -47,9 +50,23 @@ class _InvoiceReader:
         return self.catalogue
 
 
-class _Transactions:
+class _Transactions(InMemoryLedgerReads):
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue()
+
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        named = set(transaction_ids)
+        return TransactionCatalogue.from_transactions(
+            (
+                transaction
+                for transaction in self.load(operation=operation).values()
+                if transaction.transaction_id in named
+            ),
+            authority=operation,
+        )
 
     def partition_by_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation

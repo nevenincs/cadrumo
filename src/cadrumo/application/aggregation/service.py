@@ -35,6 +35,7 @@ from ...core.log_extra import LogExtra
 from ...core.logging import get_logger
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
+from ...domain.calculations.registry.governed_fact_editions import answer_per_generation
 from ...domain.calculations.registry.invoice_bindings import (
     CollectibleInvoiceProvider,
     M347ThirdPartyOperationProvider,
@@ -256,8 +257,15 @@ def supported_per_modelo_modelos(
     *,
     operation: PinnedAuthorityOperation,
 ) -> tuple[str, ...]:
-    """Return the exact accepted modelo ids in canonical registry order."""
-    grouped = registered_per_modelo_provider_modelos(operation=operation)
+    """Return the exact accepted modelo ids in canonical registry order.
+
+    The inventory decodes every revision in the registry, so it is kept once per authority generation.
+    """
+    return answer_per_generation(_supported_per_modelo_modelos, authority=operation)
+
+
+def _supported_per_modelo_modelos(*, authority: PinnedAuthorityOperation) -> tuple[str, ...]:
+    grouped = registered_per_modelo_provider_modelos(operation=authority)
     return tuple(sorted(modelo for modelos in grouped.values() for modelo in modelos))
 
 

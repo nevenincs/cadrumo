@@ -210,6 +210,7 @@ async def test_export_to_a_typed_path_reports_what_was_written(tmp_path: Path) -
     assert request.output_path == _export_path(tmp_path)
     assert request.export_format is ExportSerializationFormat.CSV
     assert request.period == PublicPeriod(filing_year=_YEAR, code="1T")
+    assert not request.every_period
     assert request.include_inactive
 
 
@@ -227,6 +228,9 @@ async def test_a_partial_export_says_partial(tmp_path: Path) -> None:
             status = _text(screen, "#ledger-flow-status")
             assert tr("tui.ledger.entry_tools.export.partial", path=_export_path(tmp_path)) in status
             assert tr("tui.ledger.entry_tools.export.written", path=_export_path(tmp_path)) not in status
+    # No period was chosen, so the export asks for every period rather than a whole read.
+    [request] = [cast(LedgerExportRequest, request) for request in ledger.requested("export")]
+    assert request.period is None and request.every_period
 
 
 @pytest.mark.asyncio
@@ -282,6 +286,7 @@ async def test_status_and_checks_read_a_chosen_period_in_words() -> None:
     period = PublicPeriod(filing_year=_YEAR, code="1T")
     assert cast(LedgerStatusRequest, ledger.requested("status")[0]).period == period
     assert cast(LedgerCheckRequest, ledger.requested("check")[0]).period == period
+    assert not cast(LedgerCheckRequest, ledger.requested("check")[0]).every_period
     assert len(ledger.requested("preflight")) == 1
 
 
@@ -298,6 +303,9 @@ async def test_without_a_period_readiness_is_not_measured_and_preflight_is_not_r
                 "tui.ledger.entry_tools.health.preflight_needs_period"
             )
     assert ledger.requested("preflight") == []
+    # The check without a period asks for every period, one year at a time.
+    [check] = [cast(LedgerCheckRequest, request) for request in ledger.requested("check")]
+    assert check.period is None and check.every_period
 
 
 @pytest.mark.asyncio

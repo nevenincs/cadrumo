@@ -115,7 +115,7 @@ def test_check_surfaces_both_years_as_touched_periods() -> None:
     straddles a year boundary: ``periods`` lists ``2025`` and ``2026``. It is a
     period inventory, not a reconciliation of cross-year transactions.
     """
-    checked = _invoke(["--format", "json", "app", "ledger", "check"])
+    checked = _invoke(["--format", "json", "app", "ledger", "check", "--every-period"])
     assert checked.exit_code == 0, checked.output
     result = json.loads(checked.output)["result"]
     assert "2025" in result["periods"], result["periods"]

@@ -14,7 +14,6 @@ import pytest
 
 from ....core.casilla_id import validated_casilla_id
 from ....core.external_constants import OutputLanguage
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from ....domain.calculations.registry.fixed_width_codec import render_fixed_width_export_field
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.schema_surfaces import CasillaConstraints
@@ -47,10 +46,7 @@ def _supported_years() -> tuple[int, ...]:
     assert support is not None
     years: list[int] = []
     for year in sorted(support.years):
-        try:
-            published_snapshot("360", filing_year=year, period=_PERIOD)
-        except FilingYearOutsideSupportEnvelopeError:
-            continue
+        published_snapshot("360", filing_year=year, period=_PERIOD)
         years.append(year)
     return tuple(years)
 

@@ -18,8 +18,7 @@ operator lineage handle across edits:
   row's edit-lineage chain, the resolver returns that current row's id,
   so an old handle written down before an edit keeps answering.
 - :func:`resolve_lineage_transaction` answers the same question from a
-  repository, reading one row when the handle is a full live id and the
-  whole catalogue only when the prefix or lineage resolution needs it.
+  repository's id and lineage indexes, reading only the one row resolved.
 
 The matching rule: a prefix matches a full id when the full id starts
 with the prefix (lowercase, hex). A prefix that equals a full id resolves
@@ -38,6 +37,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+from ...core.errors.hierarchy import InternalInvariantError
 from ...core.hashing import HEX_ALPHABET
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.errors import TransactionIdPrefixError
@@ -99,19 +99,18 @@ def resolve_stored_transaction_id(
 ) -> str:
     """Resolve ``prefix`` to the one stored transaction id it names, as :func:`resolve_transaction_id` does.
 
-    A repository that keeps an id index answers from it, reading no
-    transaction. A repository without one is resolved against the ids of its
-    loaded catalogue. The refusals are the same either way.
+    The repository's id index answers it, reading no transaction.
 
     Raises:
         TransactionIdPrefixError: As :func:`resolve_transaction_id`.
+        InternalInvariantError: When the repository keeps no id index.
     """
     normalized = normalise_transaction_id_prefix(prefix)
-    if isinstance(repository, TransactionRowWriterProtocol):
-        return _resolve_normalised_transaction_id(
-            prefix, normalized, repository.transaction_ids_with_prefix(normalized, operation=operation)
-        )
-    return _resolve_normalised_transaction_id(prefix, normalized, repository.load(operation=operation).transactions)
+    if not isinstance(repository, TransactionRowWriterProtocol):
+        raise InternalInvariantError("resolving a transaction id needs the ledger's id index")
+    return _resolve_normalised_transaction_id(
+        prefix, normalized, repository.transaction_ids_with_prefix(normalized, operation=operation)
+    )
 
 
 def open_stored_transaction(
@@ -268,9 +267,9 @@ def resolve_lineage_transaction(
     the bucket holds: ids are unique, so it is the only live match, and step 1
     of the lineage resolver returns it before any lineage is walked. That row
     is read on its own. Any other handle -- a shorter prefix, a superseded id,
-    an id that names nothing -- is resolved against the whole catalogue, so
-    every refusal (no match, ambiguous prefix, malformed input) is the one the
-    lineage resolver gives.
+    an id that names nothing -- is resolved through the repository's id and
+    lineage indexes, so every refusal (no match, ambiguous prefix, malformed
+    input) is the one the lineage resolver gives.
 
     Args:
         prefix: A user-supplied prefix or full id. Lowercase hex.
@@ -278,23 +277,22 @@ def resolve_lineage_transaction(
         operation: The pinned authority operation the caller holds.
 
     Returns:
-        The resolved live id and a catalogue holding that row: the row alone
-        when the full id was read directly, else the whole catalogue it was
-        resolved against.
+        The resolved live id and a catalogue holding that row alone.
 
     Raises:
         TransactionIdPrefixError: As :func:`resolve_lineage_transaction_id`.
+        InternalInvariantError: When a handle other than a live full id meets a
+            repository without the id and lineage indexes.
     """
     normalized = normalise_transaction_id_prefix(prefix)
     if len(normalized) == _FULL_ID_LENGTH:
         addressed = repository.load_by_ids((normalized,), operation=operation)
         if normalized in addressed:
             return normalized, addressed
-    if isinstance(repository, TransactionRowWriterProtocol):
-        resolved = _resolve_stored_lineage_transaction_id(prefix, normalized, repository, operation=operation)
-        return resolved, repository.load_by_ids((resolved,), operation=operation)
-    catalogue = repository.load(operation=operation)
-    return resolve_lineage_transaction_id(prefix, catalogue), catalogue
+    if not isinstance(repository, TransactionRowWriterProtocol):
+        raise InternalInvariantError("resolving a transaction handle needs the ledger's id and lineage indexes")
+    resolved = _resolve_stored_lineage_transaction_id(prefix, normalized, repository, operation=operation)
+    return resolved, repository.load_by_ids((resolved,), operation=operation)
 
 
 def _resolve_stored_lineage_transaction_id(

@@ -11,7 +11,7 @@ from collections.abc import Iterator
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import override
+from typing import Any, override
 
 import pytest
 from test_support.authority_operation import pinned_operation_for_tests
@@ -23,7 +23,7 @@ from .....application.ledger.tests.manual_transaction_support import create_manu
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
-from .....domain.transactions.models import TransactionCatalogue
+from .....domain.transactions.models import Transaction, TransactionCatalogue
 from ...storage.tests.secure_sql import TestRuntimeProfile, isolated_runtime_profile
 from ..buckets import BucketEventHistoryRepository
 from ..modelos_calculation import CalculationRevisionCatalogueRepository
@@ -48,9 +48,14 @@ class _CountingTransactionRepository(TransactionCatalogueRepository):
     loads = 0
 
     @override
-    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
+    def _load_catalogue(self, *args: Any, **kwargs: Any) -> TransactionCatalogue:
         self.loads += 1
-        return super().load(operation=operation)
+        return super()._load_catalogue(*args, **kwargs)
+
+    @override
+    def iter_filed_pages(self, *args: Any, **kwargs: Any) -> Iterator[tuple[Transaction, ...]]:
+        self.loads += 1
+        return super().iter_filed_pages(*args, **kwargs)
 
 
 type _Counted = tuple[_CountingTransactionRepository, str, LedgerActionPorts]

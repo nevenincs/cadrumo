@@ -17,6 +17,7 @@ from cadrumo.application.ledger.batch_update_contracts import (
 )
 from cadrumo.application.ledger.sealed_read_operation import LedgerSealedReadRequest, read_sealed_rows
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 from .ledger_action_persistence_support import (
     BUCKET_ID,
@@ -64,7 +65,7 @@ def test_two_hundred_sealed_movements_are_answered_in_one_read_as_the_batch_guar
 
     # The batch edit refuses exactly the movements the read calls sealed.
     properties = LedgerPropertySet(fields=("group_label",), group_label="synthetic group")
-    stored = repositories(secure_objects)[0].load(operation=operation).transactions
+    stored = every_transaction(repositories(secure_objects)[0], operation=operation).transactions
     probe = (sealed_ids[0], sealed_ids[-1], *open_ids[:2])
     newest = max(row.modified_at for row in stored.values())
     with _ports(secure_objects) as ports:

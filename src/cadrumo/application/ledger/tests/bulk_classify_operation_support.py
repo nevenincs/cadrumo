@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Iterable
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from types import SimpleNamespace
@@ -49,12 +49,11 @@ class CommitFence:
 
 
 class RevisionedCatalogueRepository(InMemoryTransactionRepository):
-    """In-memory CAS with explicit confirmed and uncertain writer outcomes."""
+    """In-memory keyed row writes with explicit confirmed and uncertain writer outcomes."""
 
     def __init__(self, catalogue: TransactionCatalogue, fence: CommitFence) -> None:
         super().__init__(bucket_id=BUCKET, catalogue=catalogue, permit_secure_object_writes=True)
         self.fence = fence
-        self.revision = "a" * 64
         self.loads = 0
         self.write_attempts = 0
         self.committed_writes = 0
@@ -66,11 +65,13 @@ class RevisionedCatalogueRepository(InMemoryTransactionRepository):
         """Inspect stored rows without simulating another service catalogue load."""
         return self._catalogue
 
-    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[TransactionCatalogue, str]:
-        """Return exactly one guarded catalogue snapshot per batch."""
-        assert not self.fence.active, "parsing and catalogue reads must not retain COMMIT authority"
+    @override
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Read the named rows, counted as the batch's one read of the rows it changes."""
         self.loads += 1
-        return self._catalogue, self.revision
+        return super().load_by_ids(transaction_ids, operation=operation)
 
     @override
     def save_with_secure_object_writes(
@@ -80,25 +81,24 @@ class RevisionedCatalogueRepository(InMemoryTransactionRepository):
         *,
         operation: PinnedAuthorityOperation,
     ) -> None:
-        """Detect an accidental bypass of the canonical whole-catalogue CAS."""
-        raise AssertionError("CSV batch must carry the loaded catalogue revision")
+        """Detect an accidental bypass of the keyed row writes."""
+        raise AssertionError("CSV batch must write the rows it opened by key")
 
-    def save_if_revision_with_secure_object_writes(
+    @override
+    def commit_keyed_rows(
         self,
         catalogue: TransactionCatalogue,
-        *,
-        expected_revision_id: str,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
         operation: PinnedAuthorityOperation,
     ) -> None:
-        """Persist only while the concrete operation fence and loaded revision agree."""
+        """Persist a keyed unit only inside the concrete operation fence, so staleness and failure apply."""
         assert self.fence.active, "the canonical writer must run inside COMMIT authority"
         assert extra_writes, "batch classification must co-commit its bucket history"
         self.write_attempts += 1
-        if self.stale or expected_revision_id != self.revision:
+        if self.stale:
             raise LedgerPersistenceConflictError("synthetic stale catalogue")
         self._catalogue = catalogue
-        self.revision = "b" * 64
         self.committed_writes += 1
         if self.fail_after_write:
             raise ValueError("synthetic writer failed after committing")

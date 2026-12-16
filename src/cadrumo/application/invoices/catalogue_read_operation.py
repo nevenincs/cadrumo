@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field, model_validator
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.async_cleanup import await_cancellation_complete
-from ...core.errors.hierarchy import CoreValidationError
+from ...core.errors.hierarchy import CoreValidationError, InternalInvariantError
 from ...core.hex import Hex64Str
 from ...core.identity.hex_ids import InvoiceId
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -360,12 +360,12 @@ def _linked_movements(
     """Return, for each of ``invoices``, the movements linked to it, read by key.
 
     A link is held by either record, so the movements read are the ones each
-    invoice names and the ones that cite it. A ledger that cannot find the
-    citing movements by key is read whole instead.
+    invoice names and the ones that cite it.
     """
     if not isinstance(movements, InvoiceCitingMovementsReaderProtocol):
-        transactions = movements.load(operation=operation).transactions
-        return {invoice.invoice_id: transactions for invoice in invoices}
+        raise InternalInvariantError(
+            "an invoice's linked movements need the ledger's keyed read of the movements citing it"
+        )
     # One keyed read answers for every invoice listed; a read per invoice made a page cost its length in queries.
     citing = movements.transaction_ids_citing_invoices(
         tuple(invoice.invoice_id for invoice in invoices), operation=operation

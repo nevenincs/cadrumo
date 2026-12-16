@@ -1,4 +1,4 @@
-"""A calendar range outside the filing-year envelope reads as unsupported, never as a calendar with nothing due."""
+"""A calendar range reaching outside the filing-year envelope reads as projected, with its registry deadlines."""
 
 from __future__ import annotations
 
@@ -47,26 +47,29 @@ def test_the_served_envelope_is_the_pinned_catalogue(authority_operation: Pinned
     )
 
 
-def test_the_floor_and_the_horizon_are_supported_years_with_deadlines(
+def test_the_horizon_is_supported_and_the_floor_reads_the_year_before_it_as_projected(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     envelope = authority_operation.supported_filing_years()
-    for year in (envelope.floor, envelope.horizon):
-        snapshot = _snapshot(authority_operation, year)
+    horizon = _snapshot(authority_operation, envelope.horizon)
+    floor = _snapshot(authority_operation, envelope.floor)
 
-        assert snapshot.support.state is OverviewCalendarSupportState.SUPPORTED, year
-        assert _registry_rows(snapshot), year
+    assert horizon.support.state is OverviewCalendarSupportState.SUPPORTED
+    assert _registry_rows(horizon)
+    # A calendar year covers the filing year before it, which for the floor lies below the span.
+    assert floor.support.state is OverviewCalendarSupportState.PROJECTED
+    assert _registry_rows(floor)
 
 
-def test_a_year_below_the_floor_is_unsupported_rather_than_empty(
+def test_a_range_below_the_floor_is_projected_and_carries_registry_deadlines(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     envelope = authority_operation.supported_filing_years()
     snapshot = _snapshot(authority_operation, envelope.floor - 1)
 
-    assert snapshot.support.state is OverviewCalendarSupportState.BELOW_FLOOR
-    assert snapshot.support.unsupported
-    assert _registry_rows(snapshot) == 0
+    assert snapshot.support.state is OverviewCalendarSupportState.PROJECTED
+    assert not snapshot.support.unsupported
+    assert _registry_rows(snapshot)
 
 
 def test_a_year_past_an_open_horizon_is_projected_with_its_deadlines(
@@ -75,43 +78,22 @@ def test_a_year_past_an_open_horizon_is_projected_with_its_deadlines(
     envelope = authority_operation.supported_filing_years()
     snapshot = _snapshot(authority_operation, envelope.horizon + 1)
 
-    expected = (
-        OverviewCalendarSupportState.PROJECTED
-        if envelope.hard_ceiling is None or envelope.hard_ceiling > envelope.horizon
-        else OverviewCalendarSupportState.SUPPORTED
-    )
-    assert snapshot.support.state is expected
+    assert snapshot.support.state is OverviewCalendarSupportState.PROJECTED
     assert _registry_rows(snapshot)
 
 
-def test_a_range_across_the_floor_is_partial(authority_operation: PinnedAuthorityOperation) -> None:
+def test_a_range_across_the_floor_is_projected(authority_operation: PinnedAuthorityOperation) -> None:
     envelope = authority_operation.supported_filing_years()
     across = OverviewCalendarRange(from_date=date(envelope.floor - 1, 1, 1), to_date=date(envelope.floor, 12, 31))
 
-    assert calendar_support_state(across, envelope) is OverviewCalendarSupportState.PARTIAL
+    assert calendar_support_state(across, envelope) is OverviewCalendarSupportState.PROJECTED
 
 
-def test_a_range_past_a_declared_ceiling_is_unsupported(authority_operation: PinnedAuthorityOperation) -> None:
+def test_a_range_past_a_declared_ceiling_is_projected(authority_operation: PinnedAuthorityOperation) -> None:
     catalogue = authority_operation.supported_filing_years()
     ceiling = TemporalSupportEnvelope(floor=catalogue.floor, horizon=catalogue.horizon, hard_ceiling=catalogue.horizon)
 
-    assert calendar_support_state(_year(catalogue.horizon + 1), ceiling) is OverviewCalendarSupportState.SUPPORTED
-    assert calendar_support_state(_year(catalogue.horizon + 2), ceiling) is OverviewCalendarSupportState.ABOVE_CEILING
-
-
-def test_a_snapshot_refuses_registry_deadlines_in_an_unsupported_range(
-    authority_operation: PinnedAuthorityOperation,
-) -> None:
-    catalogue = authority_operation.supported_filing_years()
-    ceiling = TemporalSupportEnvelope(floor=catalogue.floor, horizon=catalogue.horizon, hard_ceiling=catalogue.horizon)
-    beyond = _year(catalogue.horizon + 2)
-    calendar = build_overview_calendar(
-        profile(), beyond, operation=authority_operation, today=date(catalogue.horizon, 6, 1), raw_values={}
-    )
-    assert calendar.entries
-
-    with pytest.raises(ValidationError, match="registry deadlines"):
-        OverviewCalendarSnapshot.from_calendar(calendar, envelope=ceiling)
+    assert calendar_support_state(_year(catalogue.horizon + 2), ceiling) is OverviewCalendarSupportState.PROJECTED
 
 
 def test_a_support_state_that_disagrees_with_its_range_is_refused(

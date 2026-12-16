@@ -46,6 +46,7 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.currency.service import CurrencyNormalizationService
 from cadrumo.domain.transactions.import_fingerprints import StoredImportKeys
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.own_accounts import OwnAccountRegister
 
 from ..buckets import BucketEventHistoryRepository
@@ -159,9 +160,9 @@ def _import(
 
 def _stored_rows(secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation) -> int:
     return len(
-        TransactionCatalogueRepository(bucket_id=str(_PROFILE), objects=secure_objects)
-        .load(operation=operation)
-        .transactions
+        every_transaction(
+            TransactionCatalogueRepository(bucket_id=str(_PROFILE), objects=secure_objects), operation=operation
+        ).transactions
     )
 
 

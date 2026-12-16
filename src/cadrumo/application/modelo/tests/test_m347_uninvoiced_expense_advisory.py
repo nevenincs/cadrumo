@@ -15,6 +15,7 @@ from collections.abc import Iterable
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import override
 
 import pytest
 
@@ -25,6 +26,7 @@ from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ...aggregation.source_mesh import CalculationSourceDiagnostic
 from ..m347_uninvoiced_expense_advisory import (
     M347_UNINVOICED_EXPENSE_SOURCE_KIND,
@@ -38,7 +40,7 @@ _YEAR = filing_year_envelope().horizon
 _BUCKET_ID = "cd7a6304-2000-4200-8200-000000000348"
 
 
-class _EjercicioCatalogue:
+class _EjercicioCatalogue(InMemoryLedgerReads):
     """Hand the collector a fixed catalogue and keep the filing-date window it requested.
 
     Only the windowed read is the collector's to make; every other repository
@@ -53,6 +55,7 @@ class _EjercicioCatalogue:
     def bucket_id(self) -> str:
         return _BUCKET_ID
 
+    @override
     def load_for_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:
@@ -62,6 +65,7 @@ class _EjercicioCatalogue:
     def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         raise AssertionError("the collector reads only the ejercicio window")
 
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         raise AssertionError("the collector reads only the ejercicio window")
 

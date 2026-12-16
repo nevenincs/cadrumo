@@ -47,6 +47,7 @@ from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.iva.schema import InvoiceKind
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import Transaction
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
@@ -74,7 +75,7 @@ class _Profile:
         return InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=self.objects)
 
     def row(self, transaction_id: str, *, operation: PinnedAuthorityOperation) -> Transaction:
-        stored = self.transactions().load(operation=operation).get(transaction_id)
+        stored = every_transaction(self.transactions(), operation=operation).get(transaction_id)
         assert stored is not None
         return stored
 

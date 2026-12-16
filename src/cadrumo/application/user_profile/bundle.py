@@ -8,9 +8,9 @@ units, ledger transactions, calculation revisions, and filing records.
 The v3 shape additionally carries the generic secure-object custody
 schema and coverage manifest, default-empty until the transport-aware
 phases populate them.
-The ledger category is loaded as a
-:class:`~cadrumo.domain.transactions.models.TransactionCatalogue` through its
-application-owned repository port.
+The ledger category is the explicit walk of every stored
+:class:`~cadrumo.domain.transactions.models.Transaction`, read a page at a
+time through its application-owned repository port.
 
 Bundles carry typed domain-model payloads, not encrypted blobs, key
 material, or raw secure-storage rows. Export reads domain records from
@@ -24,6 +24,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Final
 
 from ...core.storage_taxonomy import StorageCustodyProfile
+from ...domain.transactions.ledger_walk import walk_transactions
 
 __all__ = [
     "serialize_profile_bundle",
@@ -88,8 +89,11 @@ def serialize_profile_bundle(
     work_unit_catalogue = work_unit_catalogue_repository(bucket_id=bucket_id).load()
     work_units = tuple(work_unit_catalogue.values())
 
-    transaction_catalogue = transaction_catalogue_repository(bucket_id=bucket_id).load(operation=authority_operation)
-    ledger_transactions = tuple(transaction_catalogue.values())
+    # The portable export carries every row, so the rows are taken from the walk's pages as they
+    # come rather than first gathered into a catalogue.
+    ledger_transactions = tuple(
+        walk_transactions(transaction_catalogue_repository(bucket_id=bucket_id), operation=authority_operation)
+    )
 
     revision_catalogue = calculation_revision_catalogue_repository(
         bucket_id=bucket_id, operation=authority_operation

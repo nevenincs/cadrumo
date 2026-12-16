@@ -14,6 +14,7 @@ from cadrumo.application.ledger.manual_read import query_ledger_review_rows
 from cadrumo.application.ledger.models import LedgerReviewQuery, LedgerSourceImportCommand
 from cadrumo.core.period import Period
 from cadrumo.domain.buckets.event import BucketEventType
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 from .ledger_action_persistence_support import (
     BUCKET_ID,
@@ -87,6 +88,7 @@ def test_query_ledger_review_rows_filters_quarter_import_and_issue_events(
         quarter_rows = query_ledger_review_rows(
             LedgerReviewQuery(bucket_id=BUCKET_ID, period=Period.from_year_and_code(2026, "2T")),
             ports=ports,
+            catalogue=every_transaction(transaction_repository, operation=pinned_operation_for_tests()),
             operation=pinned_operation_for_tests(),
         )
     with ledger_ports_for_test(
@@ -98,6 +100,7 @@ def test_query_ledger_review_rows_filters_quarter_import_and_issue_events(
         imported_rows = query_ledger_review_rows(
             LedgerReviewQuery(bucket_id=BUCKET_ID, import_id=first_import.import_batch_id),
             ports=ports,
+            catalogue=every_transaction(transaction_repository, operation=pinned_operation_for_tests()),
             operation=pinned_operation_for_tests(),
         )
     with ledger_ports_for_test(
@@ -109,6 +112,7 @@ def test_query_ledger_review_rows_filters_quarter_import_and_issue_events(
         duplicate_rows = query_ledger_review_rows(
             LedgerReviewQuery(bucket_id=BUCKET_ID, issue="duplicate", import_id=duplicate_import.import_batch_id),
             ports=ports,
+            catalogue=every_transaction(transaction_repository, operation=pinned_operation_for_tests()),
             operation=pinned_operation_for_tests(),
         )
     with ledger_ports_for_test(
@@ -120,6 +124,7 @@ def test_query_ledger_review_rows_filters_quarter_import_and_issue_events(
         gap_rows = query_ledger_review_rows(
             LedgerReviewQuery(bucket_id=BUCKET_ID, issue="gap", import_id=first_import.import_batch_id),
             ports=ports,
+            catalogue=every_transaction(transaction_repository, operation=pinned_operation_for_tests()),
             operation=pinned_operation_for_tests(),
         )
 

@@ -36,6 +36,7 @@ from cadrumo.domain.transactions.enums import TransactionDirection
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from .....domain.transactions.ledger_walk import every_transaction
 from .ledger_action_persistence_support import BUCKET_ID
 
 
@@ -121,11 +122,9 @@ def test_an_accrual_date_is_added_updated_cleared_and_read_back_apart_from_the_o
             source_command="ledger.update",
             ports=ports,
         )
-    reloaded = (
-        TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
-        .load(operation=authority_operation)
-        .get(transaction_id)
-    )
+    reloaded = every_transaction(
+        TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects), operation=authority_operation
+    ).get(transaction_id)
     assert reloaded is not None
     assert reloaded.accrual_date is None
     assert reloaded.operation_date == _BOOKED
@@ -148,8 +147,9 @@ def test_an_undated_row_keeps_no_accrual_date_and_the_export_carries_the_stated_
         ).transaction
         output = tmp_path / "ledger.csv"
         export_ledger_transactions(
-            LedgerExportCommand(bucket_id=BUCKET_ID, output_path=output),
+            LedgerExportCommand(every_period=True, bucket_id=BUCKET_ID, output_path=output),
             transaction_repository=ports.transaction_repository,
+            ledger_state=TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects),
             bucket_event_repository=ports.bucket_event_repository,
             operation=_pinned_operation(),
         )

@@ -9,12 +9,13 @@ depends on the window depends on the window the production repository applies.
 from __future__ import annotations
 
 from datetime import date
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.dates import transaction_filing_date
 from ....domain.transactions.models import Transaction, TransactionCatalogue
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -22,7 +23,7 @@ if TYPE_CHECKING:
 __all__ = ["TransactionCatalogueFake"]
 
 
-class TransactionCatalogueFake:
+class TransactionCatalogueFake(InMemoryLedgerReads):
     """Protocol-conforming ledger store over real transaction records."""
 
     def __init__(self, *transactions: Transaction, bucket_id: str = "bucket") -> None:
@@ -41,10 +42,12 @@ class TransactionCatalogueFake:
         """Report whether a catalogue has been persisted."""
         return bool(self._catalogue.transactions)
 
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         """Return the held catalogue."""
         return self._catalogue
 
+    @override
     def load_for_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:

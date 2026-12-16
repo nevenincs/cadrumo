@@ -32,6 +32,7 @@ from cadrumo.domain.transactions.errors import TransactionValidationError
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.transactions.ledger_walk import every_transaction
 from .ledger_action_persistence_support import (
     BUCKET_ID,
     purchase_invoice,
@@ -154,7 +155,7 @@ def test_update_manual_transaction_refuses_direct_evidence_change(
 
     assert "aeat app ledger attach" in str(exc_info.value)
     # On-disk state unchanged: still evidence-free, no attach event emitted.
-    persisted = transaction_repository.load(operation=authority_operation).get(created.ref.transaction_id)
+    persisted = every_transaction(transaction_repository, operation=authority_operation).get(created.ref.transaction_id)
     assert persisted is not None
     assert persisted.purchase_invoice_evidence_id is None
     events = event_repository.load().for_bucket(BUCKET_ID)
@@ -194,7 +195,7 @@ def test_update_manual_transaction_fields_refuses_evidence_patch(
         )
 
     assert "aeat app ledger attach" in str(exc_info.value)
-    persisted = transaction_repository.load(operation=authority_operation).get(created.ref.transaction_id)
+    persisted = every_transaction(transaction_repository, operation=authority_operation).get(created.ref.transaction_id)
     assert persisted is not None
     assert persisted.purchase_invoice_evidence_id is None
 
@@ -247,7 +248,7 @@ def test_generic_field_edit_preserves_existing_evidence(
         )
 
     assert edited.transaction.purchase_invoice_evidence_id == purchase_evidence.invoice_id
-    persisted = transaction_repository.load(operation=authority_operation).get(edited.ref.transaction_id)
+    persisted = every_transaction(transaction_repository, operation=authority_operation).get(edited.ref.transaction_id)
     assert persisted is not None
     assert persisted.purchase_invoice_evidence_id == purchase_evidence.invoice_id
 
@@ -314,7 +315,7 @@ def test_invoice_linkage_does_not_mutate_evidence(
 
     assert linked.invoice_id == purchase_evidence.invoice_id
     assert created.ref.transaction_id in linked.invoice.linked_transaction_ids
-    persisted = transaction_repository.load(operation=authority_operation).get(created.ref.transaction_id)
+    persisted = every_transaction(transaction_repository, operation=authority_operation).get(created.ref.transaction_id)
     assert persisted is not None
     # Evidence preserved verbatim.
     assert persisted.purchase_invoice_evidence_id == purchase_evidence.invoice_id
@@ -373,7 +374,7 @@ def test_failed_attach_leaves_transaction_and_history_unchanged(
             operation=authority_operation,
         )
 
-    persisted = transaction_repository.load(operation=authority_operation).get(created.ref.transaction_id)
+    persisted = every_transaction(transaction_repository, operation=authority_operation).get(created.ref.transaction_id)
     assert persisted is not None
     assert persisted.purchase_invoice_evidence_id is None
     assert persisted.evidence_provenance == ()
@@ -426,7 +427,7 @@ def test_failed_invoice_link_leaves_transaction_and_history_unchanged(
             operation=authority_operation,
         )
 
-    persisted = transaction_repository.load(operation=authority_operation).get(created.ref.transaction_id)
+    persisted = every_transaction(transaction_repository, operation=authority_operation).get(created.ref.transaction_id)
     assert persisted is not None
     assert persisted.purchase_invoice_evidence_id is None
     events = event_repository.load().for_bucket(BUCKET_ID)

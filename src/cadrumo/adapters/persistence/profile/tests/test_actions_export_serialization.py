@@ -21,6 +21,7 @@ from cadrumo.domain.transactions.enums import BusinessClassification, Transactio
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from .....domain.transactions.ledger_walk import every_transaction
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import (
     BUCKET_ID,
@@ -83,11 +84,13 @@ def test_export_ledger_transactions_serializes_active_bucket_rows_and_emits_even
 
     result = export_ledger_transactions(
         LedgerExportCommand(
+            every_period=True,
             bucket_id=BUCKET_ID,
             export_format=ExportSerializationFormat.CSV,
             actor="operator-A",
         ),
         transaction_repository=transaction_repository,
+        ledger_state=transaction_repository,
         bucket_event_repository=event_repository,
         occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
         operation=_pinned_operation(),
@@ -101,7 +104,10 @@ def test_export_ledger_transactions_serializes_active_bucket_rows_and_emits_even
     assert [row["Descripción"] for row in parsed] == ["client payment", "material oficina"]
     assert parsed[1]["Base imponible"] == "100,00"
     assert [row.transaction_id for row in result.rows] == [second.ref.transaction_id, first.ref.transaction_id]
-    assert transaction_repository.load(operation=pinned_operation_for_tests()).get(first.ref.transaction_id) is not None
+    assert (
+        every_transaction(transaction_repository, operation=pinned_operation_for_tests()).get(first.ref.transaction_id)
+        is not None
+    )
     events = event_repository.load().for_bucket(BUCKET_ID)
     assert events[-1].event_type is BucketEventType.LEDGER_TRANSACTION_EXPORTED
     assert events[-1].object_type is BucketEventObjectType.LEDGER_EXPORT
@@ -144,8 +150,9 @@ def test_export_ledger_transactions_serializes_iva_category_and_counterparty_cou
         )
 
     exported = export_ledger_transactions(
-        LedgerExportCommand(bucket_id=BUCKET_ID, export_format=ExportSerializationFormat.CSV),
+        LedgerExportCommand(every_period=True, bucket_id=BUCKET_ID, export_format=ExportSerializationFormat.CSV),
         transaction_repository=transaction_repository,
+        ledger_state=transaction_repository,
         bucket_event_repository=event_repository,
         occurred_at=datetime(2026, 5, 6, 10, 0, tzinfo=UTC),
         operation=_pinned_operation(),

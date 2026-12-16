@@ -2,7 +2,10 @@
 
 Every call reads the stored records under the operation's exact profile. Nothing
 is kept between calls and no index holds these values, so a read costs what the
-named sources cost to decrypt: ask only for the kinds a field needs.
+named sources cost to decrypt: ask only for the kinds a field needs. Values
+taken from movements come from the newest ledger rows
+(:data:`~cadrumo.application.ledger.recent_movements.RECENT_MOVEMENT_WINDOW`), so a
+value's ``uses`` counts its uses within that window, not across the whole ledger.
 """
 
 from __future__ import annotations
@@ -10,16 +13,18 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date
-from typing import Final, Self
+from typing import Final, Protocol, Self, runtime_checkable
 from uuid import UUID
 
 from pydantic import BaseModel, Field, NonNegativeInt, model_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
+from ...core.errors.hierarchy import InternalInvariantError
 from ...core.ledger_known_values import LedgerKnownValueKind
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.text_fold import fold_diacritics
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.invoices.catalogue import StoredInvoiceCatalogue
 from ...domain.transactions.enums import TransactionLifecycleState
@@ -40,6 +45,7 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .read_access import resolve_ledger_request_read_access
 from .read_ports import LedgerReadPortsFactory
+from .recent_movements import read_recent_movements
 
 LEDGER_KNOWN_VALUES_OPERATION_DEFINITION_ID = "ledger.known-values"
 
@@ -57,9 +63,17 @@ _MOVEMENT_KINDS: Final = frozenset(
         LedgerKnownValueKind.GROUP_LABEL,
         LedgerKnownValueKind.M210_PAYER,
         LedgerKnownValueKind.M210_ASSET,
-        LedgerKnownValueKind.LEDGER_YEAR,
     }
 )
+
+
+@runtime_checkable
+class _FilingYearsReader(Protocol):
+    """The ledger's plain tally, which names the years its rows are filed in without decrypting one."""
+
+    def tallied_filing_years(
+        self, lifecycle_state: TransactionLifecycleState, *, operation: PinnedAuthorityOperation
+    ) -> tuple[int, ...] | None: ...
 
 
 class LedgerKnownValuesRequest(CredentialFreeOperationRequest):
@@ -105,7 +119,9 @@ class LedgerKnownValuesProjection(BaseModel):
     """The values of each requested kind, most recent first, and which kinds were cut short.
 
     ``ledger_years`` are the calendar years of the ledger's filing dates that hold a
-    movement or a catalogue invoice, oldest first. They are not capped.
+    movement or a catalogue invoice, oldest first. They are not capped. Every
+    other kind read from movements is read from the newest ledger window, and
+    its ``uses`` count uses within that window.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -314,10 +330,32 @@ class LedgerKnownValuesExecutor:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         return tuple(
             row
-            for row in ports.transaction_repository.load(operation=operation).values()
+            # No plain index holds a movement's private text, so values are offered from the
+            # newest window, which costs the same however long the ledger has grown.
+            for row in read_recent_movements(ports.transaction_repository, operation=operation).values()
             # A split parent's text lives on in its children.
             if row.lifecycle_state is not TransactionLifecycleState.SPLIT
         )
+
+    def _movement_years(self, bucket_id: str, context: OperationExecutorContext) -> frozenset[int]:
+        """The filing years of the stored movements, from the ledger's plain tally alone."""
+        operation = context.authority_operation
+        ports = self._ports.ledger(bucket_id=bucket_id, operation=operation)
+        if ports.transaction_repository.bucket_id != bucket_id or ports.operation is not operation:
+            raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+        repository = ports.transaction_repository
+        if not isinstance(repository, _FilingYearsReader):
+            raise InternalInvariantError("the ledger's years need the ledger's plain tally")
+        years: set[int] = set()
+        for state in TransactionLifecycleState:
+            # A split parent lives on in its children, as for every other value read here.
+            if state is TransactionLifecycleState.SPLIT:
+                continue
+            tallied = repository.tallied_filing_years(state, operation=operation)
+            if tallied is None:
+                raise InternalInvariantError("the ledger's plain tally does not hold every stored row")
+            years.update(tallied)
+        return frozenset(years)
 
     def _from_invoices[Answer](
         self, bucket_id: str, context: OperationExecutorContext, answer: Callable[[StoredInvoiceCatalogue], Answer]
@@ -346,22 +384,15 @@ class LedgerKnownValuesExecutor:
         )
 
     def _ledger_years(
-        self,
-        bucket_id: str,
-        context: OperationExecutorContext,
-        movements: tuple[Transaction, ...],
-        *,
-        authority: GovernedFactSource,
+        self, bucket_id: str, context: OperationExecutorContext, *, authority: GovernedFactSource
     ) -> tuple[int, ...]:
         """The years of the movements' filing dates and of the invoices' issue dates, oldest first."""
+        movement_years = self._movement_years(bucket_id, context)
         return self._from_invoices(
             bucket_id,
             context,
             lambda catalogue: tuple(
-                sorted(
-                    {_dated(row).year for row in movements}
-                    | {invoice.issued_at.year for invoice in catalogue.values(authority=authority)}
-                )
+                sorted(movement_years | {invoice.issued_at.year for invoice in catalogue.values(authority=authority)})
             ),
         )
 
@@ -374,7 +405,7 @@ class LedgerKnownValuesExecutor:
         found: dict[str, object] = {}
         cut: list[LedgerKnownValueKind] = []
         if LedgerKnownValueKind.LEDGER_YEAR in kinds:
-            found["ledger_years"] = self._ledger_years(bucket_id, context, movements, authority=authority)
+            found["ledger_years"] = self._ledger_years(bucket_id, context, authority=authority)
 
         def keep(kind: LedgerKnownValueKind, field: str, section: tuple[tuple[BaseModel, ...], bool]) -> None:
             found[field] = section[0]

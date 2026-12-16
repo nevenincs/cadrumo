@@ -22,6 +22,7 @@ from .....core.classification.policies import SensitivityClass
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
 from .....domain.transactions.errors import TransactionValidationError
+from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from .....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from .....domain.transactions.repository import transaction_object_key
@@ -115,7 +116,7 @@ def test_save_refuses_a_changed_row_and_stores_nothing(tmp_path: Path, operation
 
         assert _stored_payload(profile.repository, profile.bucket_id, stored.transaction_id) == before
         assert _stored_payload(profile.repository, profile.bucket_id, fresh.transaction_id) is None
-        reloaded = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=operation)
+        reloaded = every_transaction(TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=operation)
         assert set(reloaded.transactions) == {stored.transaction_id}
         assert reloaded.transactions[stored.transaction_id].taxable_base is None
 
@@ -171,7 +172,7 @@ def test_replace_refuses_and_keeps_the_stored_row(tmp_path: Path, operation: Pin
         stored = _transaction("funnel-replace", Decimal("77.00"))
         repo.insert_with_secure_object_writes((stored,), (), operation=operation)
         before = _stored_payload(profile.repository, profile.bucket_id, stored.transaction_id)
-        current = repo.load(operation=operation).transactions[stored.transaction_id]
+        current = every_transaction(repo, operation=operation).transactions[stored.transaction_id]
 
         with pytest.raises(LedgerWriteRefusedBeforeWriteError):
             repo.replace_if_current_with_secure_object_writes(
@@ -187,7 +188,7 @@ def test_replace_rows_refuses_the_whole_unit(tmp_path: Path, operation: PinnedAu
         stored = _transaction("funnel-rows", Decimal("77.00"))
         repo.insert_with_secure_object_writes((stored,), (), operation=operation)
         before = _stored_payload(profile.repository, profile.bucket_id, stored.transaction_id)
-        current = repo.load(operation=operation).transactions[stored.transaction_id]
+        current = every_transaction(repo, operation=operation).transactions[stored.transaction_id]
         sibling = _transaction("funnel-rows-sibling", Decimal("40.00"))
 
         with pytest.raises(LedgerWriteRefusedBeforeWriteError):
@@ -208,7 +209,7 @@ def test_replace_rows_with_one_bad_row_among_several_stores_none_of_them(
         repo.insert_with_secure_object_writes(stored, (), operation=operation)
         ids = [row.transaction_id for row in stored]
         before = {key: _stored_payload(profile.repository, profile.bucket_id, key) for key in ids}
-        opened = tuple(repo.load(operation=operation).transactions[key] for key in ids)
+        opened = tuple(every_transaction(repo, operation=operation).transactions[key] for key in ids)
         edited = (
             opened[0].model_copy(update={"group_label": "kept apart", "modified_at": _EDITED_AT}),
             _gross_breaking(opened[1]),
@@ -244,7 +245,7 @@ def test_invoice_correction_is_refused_before_any_write_is_prepared(
             (_transaction("funnel-correction", Decimal("77.00")),), (), operation=operation
         )
         repo = _CorrectionBreakingRepository(bucket_id=profile.bucket_id)
-        current = next(iter(repo.load(operation=operation).transactions.values()))
+        current = next(iter(every_transaction(repo, operation=operation).transactions.values()))
         before = _stored_payload(profile.repository, profile.bucket_id, current.transaction_id)
 
         with pytest.raises(LedgerWriteRefusedBeforeWriteError):

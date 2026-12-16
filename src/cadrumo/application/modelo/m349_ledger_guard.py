@@ -106,10 +106,15 @@ def raise_if_m349_intracom_ledger_rows_need_operator_rows(
     categories = _guarded_ledger_categories(work_unit, operation=operation)
     if not categories:
         return
+    period = work_unit.period
+    if not period.has_date_span():
+        return
     transaction_ids = tuple(
         sorted(
             transaction.transaction_id
-            for transaction in transaction_repository.load(operation=operation).transactions.values()
+            for transaction in transaction_repository.load_dated_in_range(
+                period.start_date, period.end_date, operation=operation
+            ).transactions.values()
             if is_active_guarded_transaction_in_period(transaction, work_unit.period, categories)
         ),
     )

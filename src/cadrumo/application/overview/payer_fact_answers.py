@@ -172,15 +172,12 @@ def ledger_source_answer(
     operation: PinnedAuthorityOperation,
     profile: ModeloWorkProfile | None,
 ) -> PayerFactAnswer | None:
-    """Resolve a fact's source modelo for one year; ``None`` outside that modelo's supported years.
+    """Resolve a fact's source modelo for one year.
 
     Raises:
         RegistryValidationError: The source modelo's revision for the year does
             not declare the source's record-count binding.
     """
-    support = operation.supported_filing_years()
-    if not support.admits_filing_year(filing_year):
-        return None
     revision = operation.revision_for_context(source.modelo, filing_year=filing_year, period=source.period)
     if all(binding.id != source.record_count_binding for binding in revision.bindings):
         raise RegistryValidationError(
@@ -222,14 +219,8 @@ def ledger_answers_for_year(
     operation: PinnedAuthorityOperation,
     profile: ModeloWorkProfile,
 ) -> dict[str, PayerFactAnswer]:
-    """Resolve every payer fact the year's catalogue answers from a ledger source, by token.
-
-    A year outside the registry's supported filing years, or outside a source
-    modelo's, gives no answer for it.
-    """
+    """Resolve every payer fact the year's catalogue answers from a ledger source, by token."""
     answers: dict[str, PayerFactAnswer] = {}
-    if not operation.supported_filing_years().admits_filing_year(filing_year):
-        return answers
     resolver = InvoiceCatalogueSourceResolver(ports=invoice_source_ports)
     with validating_governed_facts(operation):
         for fact in resolve_payer_fact_catalogue(effective_date=date(filing_year, 12, 31), authority=operation):

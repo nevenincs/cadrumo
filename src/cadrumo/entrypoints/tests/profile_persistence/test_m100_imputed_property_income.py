@@ -33,7 +33,6 @@ from ....application.modelo.edit_models import (
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.casilla_id import validated_casilla_id
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from ....domain.calculations.registry.ids import BindingId
 from ....domain.calculations.registry.renta_inmueble_bindings import renta_inmueble_columns
 from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
@@ -72,12 +71,9 @@ def _renta_years() -> tuple[int, ...]:
     assert support is not None
     admitted: list[int] = []
     for year in sorted(support.years):
-        try:
-            published_authority_operation().snapshot(
-                "100", filing_year=year, period="0A", grade=RegistryAuthorityGrade.CALCULATION
-            )
-        except FilingYearOutsideSupportEnvelopeError:
-            continue
+        published_authority_operation().snapshot(
+            "100", filing_year=year, period="0A", grade=RegistryAuthorityGrade.CALCULATION
+        )
         admitted.append(year)
     return tuple(admitted)
 

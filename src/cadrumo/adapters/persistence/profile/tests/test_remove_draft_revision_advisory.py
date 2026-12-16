@@ -27,6 +27,7 @@ from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObject
 from cadrumo.application.ledger.actions_lifecycle import remove_manual_transaction
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.modelos.calculation_revision import CalculationRevisionState
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 from .ledger_action_persistence_support import (
     BUCKET_ID,
@@ -68,7 +69,7 @@ def test_remove_advises_on_draft_revision_and_still_removes(
     # Removal PROCEEDS for a draft-cited row.
     assert report.removed is True
     assert report.blocking_modelo_references == ()
-    assert transaction_repository.load(operation=operation).get(transaction_id) is None
+    assert every_transaction(transaction_repository, operation=operation).get(transaction_id) is None
     # The draft is named in the non-blocking advisory.
     assert len(report.stale_draft_revision_references) == 1
     advisory = report.stale_draft_revision_references[0]
@@ -110,7 +111,7 @@ def test_remove_dry_run_surfaces_draft_advisory_without_mutation(
 
     assert report.dry_run is True
     assert report.removed is False
-    assert transaction_repository.load(operation=operation).get(transaction_id) is not None
+    assert every_transaction(transaction_repository, operation=operation).get(transaction_id) is not None
     assert [r.calculation_revision_id for r in report.stale_draft_revision_references] == [draft_revision_id]
 
 

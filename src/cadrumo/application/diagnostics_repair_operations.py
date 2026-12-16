@@ -57,7 +57,7 @@ from .operations.access_resolution import (
     with_commit_action,
 )
 from .operations.capabilities import (
-    RECORDED_NON_IDEMPOTENT_JOURNALED_UPDATE_CAPABILITIES,
+    RECORDED_IDEMPOTENT_JOURNALED_UPDATE_CAPABILITIES,
     RECORDED_NON_IDEMPOTENT_REQUEST_BOUND_SECURE_INPUT_READ_CAPABILITIES,
 )
 from .operations.execution_actor import OperationExecutionCallerReader, execution_actor_label
@@ -411,7 +411,7 @@ def build_secure_objects_quarantine_definition(factory: DiagnosticsPortsFactory)
         result_type=RepairQuarantineDocument,
         executor_type=SecureObjectsQuarantineExecutor,
         build=lambda: SecureObjectsQuarantineExecutor(factory),
-        capabilities=RECORDED_NON_IDEMPOTENT_JOURNALED_UPDATE_CAPABILITIES,
+        capabilities=RECORDED_IDEMPOTENT_JOURNALED_UPDATE_CAPABILITIES,
     )
 
 
@@ -427,7 +427,7 @@ def build_workflow_progress_reset_definition(
         result_type=RepairResetProgressDocument,
         executor_type=WorkflowProgressResetExecutor,
         build=lambda: WorkflowProgressResetExecutor(execution_caller_reader=execution_caller_reader),
-        capabilities=RECORDED_NON_IDEMPOTENT_JOURNALED_UPDATE_CAPABILITIES,
+        capabilities=RECORDED_IDEMPOTENT_JOURNALED_UPDATE_CAPABILITIES,
     )
 
 

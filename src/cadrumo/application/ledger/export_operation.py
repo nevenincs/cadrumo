@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, model_validator
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.projection_pages import PROJECTION_DOCUMENT_MAX_BYTES
 
+from ...core.errors.hierarchy import InternalInvariantError
 from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
 from ...core.hashing import canonical_json_bytes
 from ...core.hex import Hex64Str
@@ -23,7 +24,7 @@ from ...core.time.clock import now
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ..export.tabular import ExportSerializationFormat
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
-from ..operations.capabilities import RECORDED_NON_IDEMPOTENT_REQUEST_BOUND_SECURE_INPUT_PARTIAL_UPDATE_CAPABILITIES
+from ..operations.capabilities import RECORDED_IDEMPOTENT_REQUEST_BOUND_SECURE_INPUT_PARTIAL_UPDATE_CAPABILITIES
 from ..operations.execution_actor import OperationExecutionCallerReader, execution_actor_label
 from ..operations.models import OperationRequest, OperationTerminalReceipt, terminal_receipt_matches
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
@@ -35,11 +36,11 @@ from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPortsFactory
-from .actions_common import resolve_revision_guarded_transaction_repository
-from .actions_export import export_ledger_transactions
+from .actions_common import resolve_transaction_repository
+from .actions_export import LedgerExportStateReader, export_ledger_transactions
 from .commit_fence import (
     LedgerCommitAttemptTracker,
-    RevisionGuardedTrackedLedgerTransactionRepository,
+    RowTrackedLedgerTransactionRepository,
     run_with_ledger_commit_fence,
 )
 from .export_link_operation_ports import (
@@ -47,6 +48,7 @@ from .export_link_operation_ports import (
     settle_export_link_failure,
 )
 from .models import LedgerExportCommand
+from .protocols import TransactionRowCoCommitWriterProtocol
 
 LEDGER_EXPORT_OPERATION_DEFINITION_ID = "ledger.export"
 _PathText = Annotated[str, Field(min_length=1, max_length=4096, pattern=r"\S")]
@@ -56,7 +58,9 @@ class LedgerExportRequest(BaseModel):
     """The operator's explicit artifact destination, canonical export filters and the file's language.
 
     ``output_language`` is the language the file's headings, words, dates and
-    figures are written in.
+    figures are written in. The export reads the rows of ``period``, or of
+    every filing year one year at a time when ``every_period`` asks for the
+    whole ledger; asking for neither is refused when the export runs.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -65,6 +69,7 @@ class LedgerExportRequest(BaseModel):
     export_format: ExportSerializationFormat = ExportSerializationFormat.CSV
     include_inactive: bool = False
     period: PublicPeriod | None = None
+    every_period: bool = False
     actor: Annotated[str, Field(min_length=1, max_length=64)] | None = None
     output_language: OutputLanguage = DEFAULT_OUTPUT_LANGUAGE
 
@@ -73,6 +78,12 @@ class LedgerExportRequest(BaseModel):
         # A relative path would resolve against the runtime's working directory, not the caller's.
         if not Path(self.output_path).is_absolute():
             raise ValueError("ledger export output path must be absolute")
+        return self
+
+    @model_validator(mode="after")
+    def _one_selection(self) -> Self:
+        if self.every_period and self.period is not None:
+            raise ValueError("a ledger export names one period or asks for every period, not both")
         return self
 
 
@@ -185,10 +196,14 @@ class LedgerExportExecutor:
             ports = self._factory(bucket_id=str(payload.profile_id), operation=context.authority_operation)
             if ports.operation is not context.authority_operation:
                 raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
-            original = resolve_revision_guarded_transaction_repository(
+            original = resolve_transaction_repository(
                 bucket_id=str(payload.profile_id), repository=ports.transaction_repository
             )
-            repository = RevisionGuardedTrackedLedgerTransactionRepository(original, tracker)
+            if not isinstance(original, TransactionRowCoCommitWriterProtocol) or not isinstance(
+                original, LedgerExportStateReader
+            ):
+                raise InternalInvariantError("a ledger export needs keyed row persistence and the plain ledger state")
+            repository = RowTrackedLedgerTransactionRepository(original, tracker)
 
             def publish(write: Callable[[], None]) -> None:
                 nonlocal artifact_confirmed
@@ -206,6 +221,7 @@ class LedgerExportExecutor:
                         export_format=payload.export_format,
                         include_inactive=payload.include_inactive,
                         period=payload.period.to_period() if payload.period else None,
+                        every_period=payload.every_period,
                         actor=actor,
                         source_command="aeat app ledger export",
                         language=payload.output_language,
@@ -214,6 +230,7 @@ class LedgerExportExecutor:
                     bucket_event_repository=ports.bucket_event_repository,
                     mutation_writer=publish,
                     invoices=invoices,
+                    ledger_state=original,
                     operation=context.authority_operation,
                 )
             return LedgerExportProjection.model_validate(
@@ -287,7 +304,7 @@ def build_ledger_export_definition(
         result_type=LedgerExportExecutionResult,
         executor_type=LedgerExportExecutor,
         build=lambda: LedgerExportExecutor(factory, execution_caller_reader=execution_caller_reader),
-        capabilities=RECORDED_NON_IDEMPOTENT_REQUEST_BOUND_SECURE_INPUT_PARTIAL_UPDATE_CAPABILITIES,
+        capabilities=RECORDED_IDEMPOTENT_REQUEST_BOUND_SECURE_INPUT_PARTIAL_UPDATE_CAPABILITIES,
     )
 
 

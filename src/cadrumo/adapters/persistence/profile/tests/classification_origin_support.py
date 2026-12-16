@@ -32,6 +32,7 @@ from cadrumo.domain.transactions.models import Transaction
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .....domain.iva.schema import InvoiceKind
+from .....domain.transactions.ledger_walk import every_transaction
 from .ledger_action_create_support import ledger_ports_for_test
 
 BUCKET_ID = "43434343-4343-4343-8343-434343434343"
@@ -54,13 +55,15 @@ class Ledger:
     attachments: AttachmentStore
 
     def row(self, transaction_id: str, *, operation: PinnedAuthorityOperation) -> Transaction:
-        stored = self.transactions.load(operation=operation).get(transaction_id)
+        stored = every_transaction(self.transactions, operation=operation).get(transaction_id)
         assert stored is not None
         return stored
 
     def stored(self, *, operation: PinnedAuthorityOperation) -> tuple[dict[str, Transaction], frozenset[str]]:
         """Every stored row and event id: what a refused write must leave exactly as it was."""
-        return dict(self.transactions.load(operation=operation).transactions), frozenset(self.events.load().events)
+        return dict(every_transaction(self.transactions, operation=operation).transactions), frozenset(
+            self.events.load().events
+        )
 
 
 @contextmanager

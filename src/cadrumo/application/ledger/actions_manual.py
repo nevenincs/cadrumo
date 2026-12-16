@@ -2,7 +2,7 @@
 
 The services build :class:`~cadrumo.domain.transactions.models.Transaction` records from
 :class:`~cadrumo.application.ledger.models.ManualLedgerTransactionCommand`, persist them
-in a loaded :class:`TransactionCatalogue`, append bucket events, and return
+through the transaction repository's row writes, append bucket events, and return
 :class:`~cadrumo.application.ledger.models.ManualLedgerTransactionResult` values.
 Evidence paths validate purchase-invoice, attachment, and
 :class:`~cadrumo.domain.usage_ratios.model.UsageRatioProfile` references before
@@ -50,7 +50,7 @@ from ...domain.transactions.lineage_models import (
     TransactionEvidenceProvenanceEntry,
     TransactionLifecycleLineageEntry,
 )
-from ...domain.transactions.models import Transaction, TransactionCatalogue
+from ...domain.transactions.models import Transaction
 from ...domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ..operations.execution_actor import actor_label_is_automation
 from .action_ports import LedgerActionPorts
@@ -61,16 +61,14 @@ from .actions_common import (
     commit_with_guarded_events,
     normalise_timestamp,
     optional_decimal,
+    replace_transactions_and_events,
     require_actor,
     require_source_command,
     require_transaction,
     resolve_attachment_store,
     resolve_bucket_event_repository,
     resolve_invoice_repository,
-    resolve_revision_guarded_transaction_repository,
     resolve_transaction_repository,
-    save_transaction_catalogue_and_events,
-    upsert_transaction,
     verify_evidence_references,
     verify_usage_ratio_reference,
 )
@@ -84,9 +82,9 @@ from .models import (
 from .persistence_ports import LedgerPersistenceConflictError
 from .protocols import (
     BucketEventHistoryCoCommitWriterProtocol,
-    RevisionGuardedTransactionCatalogueCoCommitWriterProtocol,
     TransactionCatalogueCoCommitWriterProtocol,
     TransactionInsertWriterProtocol,
+    TransactionRowWriterProtocol,
 )
 from .rental_link_admission import verify_rental_link_references
 from .savings_link_admission import verify_savings_link_references
@@ -125,16 +123,13 @@ SOURCE_HASH_FIELDS_OMITTED_WHEN_ABSENT = frozenset(
 class PreparedManualTransaction:
     """A manual add that passed every refusal and has not written anything yet.
 
-    ``catalogue`` is ``None`` when the repository adds rows without reading
-    the stored ledger; the add is then guarded on its own row and provider id
-    rather than on a catalogue revision.
+    The repository adds rows without reading the stored ledger, so the add is
+    guarded on its own row and provider id.
     """
 
     command: ManualLedgerTransactionCommand
     repository: TransactionCatalogueCoCommitWriterProtocol
     event_repository: BucketEventHistoryCoCommitWriterProtocol
-    catalogue: TransactionCatalogue | None
-    catalogue_revision: str | None
     transaction: Transaction
     event: BucketEvent
 
@@ -145,7 +140,6 @@ def prepare_manual_transaction(
     ports: LedgerActionPorts,
     occurred_at: datetime | None = None,
     currency_normalizer: CurrencyNormalizationService | None = None,
-    require_revision_guard: bool = False,
 ) -> PreparedManualTransaction | ManualLedgerTransactionResult:
     """Run every refusal of a manual add without writing, so a caller can tell a refusal from a write.
 
@@ -153,15 +147,18 @@ def prepare_manual_transaction(
     given as a percentage, a gross that is not base plus cuota), so a refusal
     raised here has provably written nothing. An idempotent retry of a stored
     row returns its unchanged result instead of a preparation.
+
+    Raises:
+        InternalInvariantError: When the repository cannot add a row without
+            reading the stored ledger.
     """
     now = normalise_timestamp(occurred_at)
     repository = resolve_transaction_repository(bucket_id=command.bucket_id, repository=ports.transaction_repository)
     event_repository = resolve_bucket_event_repository(
         bucket_id=command.bucket_id, repository=ports.bucket_event_repository
     )
-    catalogue, catalogue_revision = _catalogue_for_manual_add(
-        repository, require_revision_guard=require_revision_guard, operation=ports.operation
-    )
+    if not isinstance(repository, TransactionInsertWriterProtocol):
+        raise InternalInvariantError("a manual add requires row-insert persistence")
     if command.idempotency_key is not None:
         # The idempotency key is authoritative for row identity: a keyed row
         # carries the clock-free provider id `manual:{bucket}:{key}` on
@@ -170,14 +167,7 @@ def prepare_manual_transaction(
         # key always names the same logical add regardless of which content
         # fields it carries.
         provider_id = _provider_transaction_id(command, occurred_at=now)
-        existing: Transaction | None = None
-        if catalogue is not None:
-            existing = next(
-                (row for row in catalogue.values() if row.raw.provider_transaction_id == provider_id),
-                None,
-            )
-        elif isinstance(repository, TransactionInsertWriterProtocol):
-            existing = repository.find_by_provider_transaction_id(provider_id, operation=ports.operation)
+        existing = repository.find_by_provider_transaction_id(provider_id, operation=ports.operation)
         if existing is not None:
             if command_matches_current(command, existing):
                 # Guarded idempotent retry: same idempotency key, identical content.
@@ -244,8 +234,6 @@ def prepare_manual_transaction(
         command=command,
         repository=repository,
         event_repository=event_repository,
-        catalogue=catalogue,
-        catalogue_revision=catalogue_revision,
         transaction=transaction,
         event=event,
     )
@@ -256,52 +244,22 @@ def commit_manual_transaction(
 ) -> ManualLedgerTransactionResult:
     """Write a prepared manual add: the row and its event co-commit, then the attachment back-references."""
     transaction = prepared.transaction
-    if prepared.catalogue is None:
-        _insert_prepared_transaction(prepared, operation=operation)
-    else:
-        save_transaction_catalogue_and_events(
-            transaction_repository=prepared.repository,
-            event_repository=prepared.event_repository,
-            catalogue=upsert_transaction(prepared.catalogue, transaction),
-            events=(prepared.event,),
-            expected_catalogue_revision=prepared.catalogue_revision,
-            operation=operation,
-        )
+    _insert_prepared_transaction(prepared, operation=operation)
     record_attachment_back_references(transaction, attachment_store=ports.attachment_store)
     return build_manual_ledger_result(prepared.command.bucket_id, transaction, (prepared.event.event_id,))
-
-
-def _catalogue_for_manual_add(
-    repository: TransactionCatalogueCoCommitWriterProtocol,
-    *,
-    require_revision_guard: bool,
-    operation: PinnedAuthorityOperation,
-) -> tuple[TransactionCatalogue | None, str | None]:
-    """Return the loaded catalogue an add is written through, or none when the repository adds rows directly."""
-    if isinstance(repository, TransactionInsertWriterProtocol):
-        return None, None
-    if require_revision_guard:
-        guarded_repository = resolve_revision_guarded_transaction_repository(
-            bucket_id=repository.bucket_id,
-            repository=repository,
-        )
-        return guarded_repository.load_revisioned(operation=operation)
-    if isinstance(repository, RevisionGuardedTransactionCatalogueCoCommitWriterProtocol):
-        return repository.load_revisioned(operation=operation)
-    return repository.load(operation=operation), None
 
 
 def _insert_prepared_transaction(prepared: PreparedManualTransaction, *, operation: PinnedAuthorityOperation) -> None:
     """Add the prepared row and its event in one transaction, guarded on the row and its idempotency key.
 
     A keyless add whose row is already stored (the same content at the same
-    instant) replaces that row, as an add through a loaded catalogue does. A
+    instant) replaces that row, guarded on the stored row it read. A
     keyed add that meets a stored row of its key was raced by another add of
     the same key and is refused; its retry returns the stored row.
     """
     repository = prepared.repository
     if not isinstance(repository, TransactionInsertWriterProtocol):
-        raise InternalInvariantError("a manual add prepared without a catalogue requires row-insert persistence")
+        raise InternalInvariantError("a manual add requires row-insert persistence")
     transaction = prepared.transaction
     keyed = prepared.command.idempotency_key is not None
     try:
@@ -316,15 +274,15 @@ def _insert_prepared_transaction(prepared: PreparedManualTransaction, *, operati
             ),
         )
     except LedgerPersistenceConflictError:
-        if keyed or not isinstance(repository, RevisionGuardedTransactionCatalogueCoCommitWriterProtocol):
+        if keyed or not isinstance(repository, TransactionRowWriterProtocol):
             raise
-        catalogue, revision = repository.load_revisioned(operation=operation)
-        save_transaction_catalogue_and_events(
+        stored = repository.load_by_ids((transaction.transaction_id,), operation=operation)
+        replace_transactions_and_events(
             transaction_repository=repository,
             event_repository=prepared.event_repository,
-            catalogue=upsert_transaction(catalogue, transaction),
+            opened=tuple(stored.values()),
+            written=(transaction,),
             events=(prepared.event,),
-            expected_catalogue_revision=revision,
             operation=operation,
         )
 

@@ -52,6 +52,7 @@ from cadrumo.domain.transactions.models import Transaction
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.transactions.ledger_walk import every_transaction
 from .classification_origin_support import (
     AUTOMATION,
     BUCKET_ID,
@@ -135,10 +136,13 @@ def _sealed_row_automation_classified(
     )
     snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=(row,),
-        catalogue=ledger.transactions.load(operation=operation),
+        catalogue=every_transaction(ledger.transactions, operation=operation),
         captured_at=datetime(2025, 2, 1, tzinfo=UTC),
     )
-    assert evaluate_ledger_filing_staleness(snapshot, ledger.transactions.load(operation=operation)).is_stale is False
+    assert (
+        evaluate_ledger_filing_staleness(snapshot, every_transaction(ledger.transactions, operation=operation)).is_stale
+        is False
+    )
     return row, snapshot
 
 
@@ -194,7 +198,7 @@ def test_a_person_confirming_a_sealed_row_in_canonical_text_takes_it_and_moves_n
     assert row_fingerprint(after) == row_fingerprint(before)
     assert (
         evaluate_ledger_filing_staleness(
-            snapshot, ledger.transactions.load(operation=pinned_operation_for_tests())
+            snapshot, every_transaction(ledger.transactions, operation=pinned_operation_for_tests())
         ).is_stale
         is False
     )
@@ -218,7 +222,7 @@ def test_a_bulk_confirmation_of_a_sealed_row_is_admitted_as_a_single_one_is(ledg
     assert _stored_apart_from_the_restatement(after) == _stored_apart_from_the_restatement(before)
     assert (
         evaluate_ledger_filing_staleness(
-            snapshot, ledger.transactions.load(operation=pinned_operation_for_tests())
+            snapshot, every_transaction(ledger.transactions, operation=pinned_operation_for_tests())
         ).is_stale
         is False
     )
@@ -248,7 +252,7 @@ def test_a_write_that_changes_a_value_of_a_sealed_row_is_refused_and_stores_noth
     assert ledger.stored(operation=pinned_operation_for_tests()) == before
     assert (
         evaluate_ledger_filing_staleness(
-            snapshot, ledger.transactions.load(operation=pinned_operation_for_tests())
+            snapshot, every_transaction(ledger.transactions, operation=pinned_operation_for_tests())
         ).is_stale
         is False
     )
@@ -287,7 +291,7 @@ def test_a_person_restating_their_own_sealed_row_in_canonical_text_writes_nothin
     assert _written_forms(ledger.row(row, operation=pinned_operation_for_tests())) == _STORED_TEXT
     assert (
         evaluate_ledger_filing_staleness(
-            snapshot, ledger.transactions.load(operation=pinned_operation_for_tests())
+            snapshot, every_transaction(ledger.transactions, operation=pinned_operation_for_tests())
         ).is_stale
         is False
     )

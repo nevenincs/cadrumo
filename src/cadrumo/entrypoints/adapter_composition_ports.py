@@ -18,7 +18,6 @@ Core types:
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from functools import partial
 from typing import TYPE_CHECKING, override
 
 if TYPE_CHECKING:
@@ -526,7 +525,7 @@ def build_inventory_service_ports(*, bucket_id: str, operation: PinnedAuthorityO
     from ..adapters.persistence.profile.inventory_documents import attachment_source_file_name
     from ..adapters.persistence.profile.transactions import TransactionCatalogueRepository
     from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
-    from ..application.inventory.movement_claim_checks import InventoryClaimLedgerReads
+    from ..application.inventory.movement_claim_checks import InventoryClaimLedgerReads, ledger_claim_reads
     from ..application.inventory.ports import InventoryServicePorts
 
     normalized_bucket_id = bucket_id.strip()
@@ -541,11 +540,9 @@ def build_inventory_service_ports(*, bucket_id: str, operation: PinnedAuthorityO
     def claim_reads_factory(requested_bucket_id: str) -> InventoryClaimLedgerReads:
         """Read the bucket's ledger and asset register when a claim is checked, not before."""
         requested_objects = secure_object_repository_for_bucket(requested_bucket_id)
-        return InventoryClaimLedgerReads(
-            transactions=partial(
-                TransactionCatalogueRepository(bucket_id=requested_bucket_id, objects=requested_objects).load,
-                operation=operation,
-            ),
+        return ledger_claim_reads(
+            TransactionCatalogueRepository(bucket_id=requested_bucket_id, objects=requested_objects),
+            operation=operation,
             asset_revisions=lambda: (
                 ActividadAssetHistoryRepository(bucket_id=requested_bucket_id, objects=requested_objects)
                 .load()

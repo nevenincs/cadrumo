@@ -28,6 +28,7 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.errors import TransactionValidationError
+from ....domain.transactions.ledger_walk import every_transaction
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
@@ -130,7 +131,7 @@ def test_supplying_no_answer_at_all_asks_for_nothing(operation: PinnedAuthorityO
     with _stored(
         _transaction(provider_id="a", direction=TransactionDirection.INCOMING), authority=operation
     ) as repository:
-        transaction_id = next(iter(repository.load(operation=operation).transactions))
+        transaction_id = next(iter(every_transaction(repository, operation=operation).transactions))
         result = resolve_m210_income_classification(
             bucket_id=_BUCKET, transaction_id=transaction_id, transaction_repository=repository, authority=operation
         )
@@ -143,7 +144,7 @@ def test_a_complete_declaration_on_an_incoming_row_is_built(operation: PinnedAut
     with _stored(
         _transaction(provider_id="a", direction=TransactionDirection.INCOMING), authority=operation
     ) as repository:
-        transaction_id = next(iter(repository.load(operation=operation).transactions))
+        transaction_id = next(iter(every_transaction(repository, operation=operation).transactions))
         result = resolve_m210_income_classification(
             bucket_id=_BUCKET,
             transaction_id=transaction_id,
@@ -173,7 +174,7 @@ def test_omitting_any_single_answer_refuses(omitted: str, operation: PinnedAutho
     with _stored(
         _transaction(provider_id="a", direction=TransactionDirection.INCOMING), authority=operation
     ) as repository:
-        transaction_id = next(iter(repository.load(operation=operation).transactions))
+        transaction_id = next(iter(every_transaction(repository, operation=operation).transactions))
         with pytest.raises(TransactionValidationError) as excinfo:
             resolve_m210_income_classification(
                 bucket_id=_BUCKET,
@@ -195,7 +196,7 @@ def test_an_outgoing_row_cannot_carry_the_declaration(operation: PinnedAuthority
     with _stored(
         _transaction(provider_id="a", direction=TransactionDirection.OUTGOING), authority=operation
     ) as repository:
-        transaction_id = next(iter(repository.load(operation=operation).transactions))
+        transaction_id = next(iter(every_transaction(repository, operation=operation).transactions))
         with pytest.raises(TransactionValidationError) as excinfo:
             resolve_m210_income_classification(
                 bucket_id=_BUCKET,
@@ -241,7 +242,7 @@ def test_the_direction_rule_is_checked_only_after_completeness(operation: Pinned
     with _stored(
         _transaction(provider_id="a", direction=TransactionDirection.OUTGOING), authority=operation
     ) as repository:
-        transaction_id = next(iter(repository.load(operation=operation).transactions))
+        transaction_id = next(iter(every_transaction(repository, operation=operation).transactions))
         with pytest.raises(TransactionValidationError) as excinfo:
             resolve_m210_income_classification(
                 bucket_id=_BUCKET,

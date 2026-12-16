@@ -28,6 +28,7 @@ from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.i18n.render import tr
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
@@ -114,7 +115,7 @@ def prepare_review_read_conformance_case(
     repository = TransactionCatalogueRepository(bucket_id=bucket_id)
     source = _transaction()
     repository.save(TransactionCatalogue.from_transactions((source,), authority=operation), operation=operation)
-    persisted = repository.load(operation=operation).get(source.transaction_id)
+    persisted = every_transaction(repository, operation=operation).get(source.transaction_id)
     if persisted is None:
         raise AssertionError("encrypted transaction fixture did not survive canonical repository readback")
 

@@ -83,7 +83,7 @@ def test_split_transitions_parent_to_split_and_creates_children(
             occurred_at=datetime(2026, 5, 4, 10, 0, tzinfo=UTC),
         )
 
-    catalogue = transaction_repository.load(operation=operation)
+    catalogue = transaction_repository.load_by_ids((result.parent_transaction_id,), operation=operation)
     parent = catalogue.get(result.parent_transaction_id)
     assert parent is not None
     assert parent.lifecycle_state is TransactionLifecycleState.SPLIT
@@ -137,7 +137,7 @@ def test_split_children_inherit_the_parents_deduction_kind(
             ports=ports,
         )
 
-    catalogue = transaction_repository.load(operation=operation)
+    catalogue = transaction_repository.load_by_ids(result.child_transaction_ids, operation=operation)
     for child_id in result.child_transaction_ids:
         child = catalogue.get(child_id)
         assert child is not None
@@ -384,7 +384,7 @@ def test_split_is_refused_by_a_concurrent_change_to_the_row_it_splits_and_by_no_
         else:
             split()
 
-    catalogue = transaction_repository.load(operation=operation)
+    catalogue = transaction_repository.load_by_ids((parent_result.ref.transaction_id, edited_id), operation=operation)
     saved_parent = catalogue.get(parent_result.ref.transaction_id)
     saved_edited = catalogue.get(edited_id)
     split_events = tuple(

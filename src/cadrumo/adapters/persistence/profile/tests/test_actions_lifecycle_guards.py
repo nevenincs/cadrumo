@@ -15,6 +15,7 @@ from cadrumo.application.ledger.models import ManualLedgerTransactionCommand
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.transactions.enums import TransactionDirection, TransactionLifecycleState
 from cadrumo.domain.transactions.errors import TransactionValidationError
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .ledger_action_create_support import ledger_ports_for_test
@@ -82,7 +83,9 @@ def test_update_manual_transaction_rejects_archived_row_without_reactivating_it(
             occurred_at=datetime(2026, 5, 3, 10, 0, tzinfo=UTC),
         )
 
-    persisted = transaction_repository.load(operation=pinned_operation_for_tests()).get(created.ref.transaction_id)
+    persisted = every_transaction(transaction_repository, operation=pinned_operation_for_tests()).get(
+        created.ref.transaction_id
+    )
     assert persisted is not None
     assert persisted.lifecycle_state is TransactionLifecycleState.ARCHIVED
     assert persisted.lifecycle_lineage[-1].bucket_event_id == archived.bucket_event_ids[0]

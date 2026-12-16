@@ -41,6 +41,7 @@ from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransa
 from cadrumo.tests.write_unit_recorder import WriteUnitRecorder
 
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.transactions.ledger_walk import every_transaction
 from .issued_invoice_support import paid_servicios_invoice
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
@@ -69,12 +70,10 @@ def test_link_invoice_transaction_repositories_binds_both_catalogues_to_requeste
             .load(operation=pinned_operation_for_tests())
             .get(invoice.invoice_id)
         )
-        reloaded_transaction = (
-            TransactionCatalogueRepository(bucket_id=profile.bucket_id)
-            .load(operation=pinned_operation_for_tests())
-            .get(
-                transaction.transaction_id,
-            )
+        reloaded_transaction = every_transaction(
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=pinned_operation_for_tests()
+        ).get(
+            transaction.transaction_id,
         )
         assert result.transaction_id == transaction.transaction_id
         assert reloaded_invoice is not None
@@ -106,8 +105,8 @@ def test_link_commits_both_catalogues_in_one_write_transaction(tmp_path: Path) -
         assert recorder.commits_between_writes() == 0
 
         invoices = InvoiceCatalogueRepository(bucket_id=profile.bucket_id).load(operation=pinned_operation_for_tests())
-        transactions = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(
-            operation=pinned_operation_for_tests()
+        transactions = every_transaction(
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=pinned_operation_for_tests()
         )
         assert verify_link_consistency(invoices, transactions) == ()
 
@@ -126,7 +125,7 @@ def test_split_write_shape_commits_between_the_two_catalogues(tmp_path: Path) ->
         transactions_repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
         result = link_invoice_transaction_catalogues(
             invoices_repo.load(operation=pinned_operation_for_tests()),
-            transactions_repo.load(operation=pinned_operation_for_tests()),
+            every_transaction(transactions_repo, operation=pinned_operation_for_tests()),
             invoice_id=invoice.invoice_id,
             transaction_id=transaction.transaction_id,
         )
@@ -154,7 +153,7 @@ def test_mid_batch_failure_rolls_back_both_catalogues(tmp_path: Path) -> None:
         opened = invoices_repo.load(operation=pinned_operation_for_tests())
         result = link_invoice_transaction_catalogues(
             opened,
-            transactions_repo.load(operation=pinned_operation_for_tests()),
+            every_transaction(transactions_repo, operation=pinned_operation_for_tests()),
             invoice_id=invoice.invoice_id,
             transaction_id=transaction.transaction_id,
         )
@@ -173,8 +172,8 @@ def test_mid_batch_failure_rolls_back_both_catalogues(tmp_path: Path) -> None:
             )
 
         invoices = InvoiceCatalogueRepository(bucket_id=profile.bucket_id).load(operation=pinned_operation_for_tests())
-        transactions = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(
-            operation=pinned_operation_for_tests()
+        transactions = every_transaction(
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=pinned_operation_for_tests()
         )
         stored_invoice = invoices.get(invoice.invoice_id)
         stored_transaction = transactions.get(transaction.transaction_id)
@@ -205,8 +204,8 @@ def test_link_roundtrips_every_populated_field_through_both_catalogues(tmp_path:
         )
 
         invoices = InvoiceCatalogueRepository(bucket_id=profile.bucket_id).load(operation=pinned_operation_for_tests())
-        transactions = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(
-            operation=pinned_operation_for_tests()
+        transactions = every_transaction(
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=pinned_operation_for_tests()
         )
         assert invoices.get(invoice.invoice_id) == result.invoices.get(invoice.invoice_id)
         assert transactions.get(transaction.transaction_id) == result.transactions.get(transaction.transaction_id)
@@ -239,8 +238,8 @@ def test_one_sided_link_on_disk_is_reported_as_inconsistent(tmp_path: Path) -> N
         )
 
         invoices = InvoiceCatalogueRepository(bucket_id=profile.bucket_id).load(operation=pinned_operation_for_tests())
-        transactions = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(
-            operation=pinned_operation_for_tests()
+        transactions = every_transaction(
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=pinned_operation_for_tests()
         )
         assert transactions.get(transaction.transaction_id) != result.transactions.get(transaction.transaction_id)
         inconsistencies = verify_link_consistency(invoices, transactions)

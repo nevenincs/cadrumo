@@ -5403,7 +5403,6 @@
 "ledger.actividad_asset.errors.research_development_free_excludes_buildings": "A K+F szabad értékcsökkenés nem terjed ki épületekre (LIS 12.3.b cikk).",
 "ledger.actividad_asset.errors.research_development_free_table_class_required": "Az anyagi K+F szabad értékcsökkenéshez táblázati osztály szükséges.",
 "ledger.actividad_asset.errors.residual_value_not_below_basis": "A maradványértéknek kisebbnek kell lennie az értékcsökkenési alapnál.",
-"ledger.actividad_asset.errors.revision_begins_after_tax_year": "A rendelkezésre álló Modelo 100 kiadás a(z) %{tax_year}. adóév után kezdődik.",
 "ledger.actividad_asset.errors.revision_first_cannot_supersede": "Egy eszköz első változata nem válthat le másik változatot.",
 "ledger.actividad_asset.errors.revision_requires_superseded": "A későbbi változatnak meg kell neveznie a lecserélt változatot.",
 "ledger.actividad_asset.errors.schedule_authority_election_mismatch": "Ez megváltozott, mióta megnyitottad. Frissíts, és próbáld újra.",
@@ -5623,7 +5622,6 @@
 "live.errors.iva_history_modelo_303_only": "Az IVA-kompenzáció előzmények letöltése csak a Modelo 303 megfigyeléseket fogadja el.",
 "live.errors.target_period_year_mismatch": "A célidőszak éve nem egyezik.",
 "live.errors.year_range_invalid": "A kezdő évnek kisebbnek vagy egyenlőnek kell lennie a záró évvel.",
-"live.errors.year_range_outside_support_envelope": "A %{year_from} és %{year_to} közötti tartomány olyan évet is tartalmaz, amely a Cadrumo által támogatott bevallási éveken kívül esik (alsó határ: %{floor}). Válassz a támogatott tartományon belüli éveket.",
 "live.filed.pull.submitted_file_extraction_failed": "A Modelo {modelo} {period} {ejercicio} bevallása (ügyiratszám: {expediente_id}) nem volt olvasható a benyújtott fájl elrendezésén keresztül. A bevallás PDF-je, ha az AEAT biztosította, továbbra is az egyetlen kinyerési út. Az elemző oka: {reason}",
 "live.filed.pull_all.denominator_note_profile": "A mérés alapja {expected} pár, amelyet az adózó saját bevallott adatai várnak. További {offered_only} pár kizárólag az AEAT felkínált választéklistájából származik, és nem támaszt alá lefedettségi állítást.",
 "live.filed.pull_all.denominator_note_register_only.one": "Nincs az adózóhoz kötött nevező: mind a(z) {offered_only} bejárt pár az AEAT felkínált választéklistájából származik, amelynek ehhez a NIF-hez való tartozása nem igazolt. Ez a futás semmit nem mér.",
@@ -6421,6 +6419,7 @@
 "operation.definition.ledger.rule.add.request.model.BusinessClassification.summary": "A támogatott üzleti besorolási állapotok.\n\nA három *besorolt* eredmény a :attr:`BUSINESS`, a :attr:`PERSONAL` és a :attr:`MIXED`. A többi tag mind a folyamat vagy az ellenőrzés egy-egy külön állapotát rögzíti, hogy egy későbbi felhasználó félreérthető gyűjtőértékek nélkül megválaszolhassa: „megnézte ezt a folyamat, és mit döntött?”.\n\nAttribútumok: BUSINESS: Biztosan üzleti kiadás vagy bevétel. PERSONAL: Biztosan személyes kiadás vagy bevétel. MIXED: Részben üzleti, részben személyes; mellé ``[0, 1]`` tartományú ``business_pct`` szükséges. NOT_YET_PROCESSED: A folyamat még nem értékelte ezt a tranzakciót; importáláskor ez az alapértelmezett állapot. PROCESSED_UNCLASSIFIED: A besoroló lefutott, de nem tudott dönteni. SKIPPED_BY_RULE: Egy szabály kifejezetten kihagyta ezt a tranzakciót. FAILED_VALIDATION: A besoroló kimenete nem ment át az érvényesítésen; a folyamat megőrzi a korábbi döntést. REVIEWED_EXCLUDED: A kezelő átnézte ezt a tranzakciót, és szándékosan kizárta a bevallásból. A ``NOT_YET_PROCESSED`` (soha meg nem nézett) és a besorolt eredmény (üzleti/személyes/vegyes) mellett külön végső állapot: a kezelő kijelentette, hogy „láttam, nem releváns a bevallás szempontjából, ne mutasd többé”. Minden adóösszesítésből kizárásra kerül, és kikerül az ellenőrzési sorból; a sor továbbra is látható a főkönyvben ``excluded`` ellenőrzési állapottal.",
 "operation.definition.ledger.rule.apply.description": "Alkalmazza a szabályaidat a tételekre, vagy előre megmutatja a változásokat.",
 "operation.definition.ledger.rule.apply.name": "Besorolási szabályok alkalmazása",
+"operation.definition.ledger.rule.apply.request.model.PublicPeriod.summary": "Év és kód tartományi kényszerítési horgok nélkül egy nyilvános műveletsémában.",
 "operation.definition.ledger.rule.list.description": "Listázza a besorolási szabályaidat.",
 "operation.definition.ledger.rule.list.name": "Besorolási szabályok",
 "operation.definition.ledger.rule.remove.description": "Töröl egy besorolási szabályodat.",
@@ -8315,6 +8314,7 @@
 "tui.ledger.categorisation.rules.priority": "Prioritás (az 1 fut először; alapértelmezés 100)",
 "tui.ledger.categorisation.rules.priority_invalid": "A prioritás legalább 1 legyen, egész számként.",
 "tui.ledger.categorisation.rules.prompt": "Egy szabály minden olyan tételt besorol, amelynek leírása tartalmazza a mintát. Alkalmazás előtt nézd meg az előnézetet.",
+"tui.ledger.categorisation.rules.reaffirm_needs_period": "A kézi besorolások felülírása időszakonként történik: válassz adóévet és időszakot.",
 "tui.ledger.categorisation.rules.review_add": "Új szabály áttekintése",
 "tui.ledger.categorisation.rules.scope_reaffirm": "A kézzel besorolt tételek is (felülírja a besorolásukat)",
 "tui.ledger.categorisation.rules.scope_unclassified": "Csak a még be nem sorolt tételek",
@@ -10932,5 +10932,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "8972c92cf22137ed6b79505fe8e9f738b2d8af6137884f1fcc7666b647f49159"
+"source_sha256": "7cda7b112a43e0692fd41d1711d2b9ea2139ea1e1d79928412050ad9f8de3abc"
 }

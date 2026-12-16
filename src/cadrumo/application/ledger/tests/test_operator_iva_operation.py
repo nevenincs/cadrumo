@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
-from typing import cast
+from typing import cast, override
 from uuid import UUID, uuid4
 
 import pytest
@@ -23,7 +23,7 @@ from ....core.operations import (
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.iva.schema import IvaCategory
 from ....domain.transactions.errors import TransactionValidationError
-from ....domain.transactions.models import BucketTransactionRef
+from ....domain.transactions.models import BucketTransactionRef, TransactionCatalogue
 from ...operations.access_resolution import OperationAccessContext, resolve_operation_access
 from ...operations.models import OperationIdentity, OperationRequest, OperationTerminalReceipt
 from ...operations.owner import OperationExecutorContext
@@ -40,6 +40,7 @@ from ..classify_result_contracts import (
 from ..llm_classification_ports import OperatorIvaDerivationResult
 from ..models import ManualLedgerTransactionResult
 from ..persistence_ports import LedgerPersistenceConflictError
+from .in_memory_transaction_repository import InMemoryKeyedRowWrites
 from .ledger_input_rule_support import current_transaction
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -67,7 +68,7 @@ class _ExecutorPort:
     def __init__(self, monkeypatch: pytest.MonkeyPatch, authority: PinnedAuthorityOperation) -> None:
         self.in_commit = False
         self.current = current_transaction()
-        self.catalogue = SimpleNamespace(transactions={self.current.transaction_id: self.current})
+        self.catalogue = TransactionCatalogue.from_transactions((self.current,), authority=authority)
         self.loads = 0
         self.writes: list[dict[str, object]] = []
         self.writer_failure: Exception | None = None
@@ -75,10 +76,11 @@ class _ExecutorPort:
         self.operands = _Operands()
         owner = self
 
-        class Repository:
+        class Repository(InMemoryKeyedRowWrites):
             bucket_id = str(_PROFILE)
 
-            def load(self, *, operation: PinnedAuthorityOperation) -> object:
+            @override
+            def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
                 assert owner.in_commit
                 owner.loads += 1
                 return owner.catalogue

@@ -239,10 +239,6 @@ class Modelo232RelatedPartyStore(Modelo232RelatedPartyReader, Protocol):
 class Modelo232WriteAuthority(Protocol):
     """What the pinned authority says about the ejercicio a statement is made for."""
 
-    def admits_ejercicio(self, ejercicio: int) -> bool:
-        """Return whether ``ejercicio`` is inside the supported filing years."""
-        ...
-
     def declared_codes(self, ejercicio: int, key: str) -> frozenset[str]:
         """Return the record design's codes under ``key`` for the edition that governs ``ejercicio``."""
         ...
@@ -257,10 +253,6 @@ class Modelo232PinnedWriteAuthority:
     """Answer the write authority's questions from one pinned authority generation."""
 
     operation: PinnedAuthorityOperation
-
-    def admits_ejercicio(self, ejercicio: int) -> bool:
-        """Return whether the generation's support envelope admits ``ejercicio``."""
-        return self.operation.supported_filing_years().admits_filing_year(ejercicio)
 
     def declared_codes(self, ejercicio: int, key: str) -> frozenset[str]:
         """Return the codes the pinned ``form-row-codes`` fact declares under ``key`` at the end of ``ejercicio``."""
@@ -284,8 +276,6 @@ class Modelo232RelatedPartyWritePorts:
 
 
 def _read_admitted(ports: Modelo232RelatedPartyWritePorts, ejercicio: int) -> Modelo232YearView:
-    if not ports.authority.admits_ejercicio(ejercicio):
-        raise Modelo232RelatedPartyRefusedError("ejercicio_unsupported", ejercicio=ejercicio)
     return ports.store.read_year(ejercicio)
 
 

@@ -236,14 +236,12 @@ def test_a_record_the_edition_does_not_place_is_refused_before_it_is_stored(
             assert repository.load_records(year) == ()
 
 
-def test_an_ejercicio_outside_the_envelope_is_refused(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
+def test_an_ejercicio_below_the_floor_is_stored(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     below = _years(operation)[0] - 1
     with isolated_runtime_profile(tmp_path=tmp_path):
         repository = _repository()
-        with pytest.raises(PrevisionSocialContributionWriteRefusedError) as refused:
-            _write(repository, _record(repository, below, _C.CLAVE_A, _S.SUBCLAVE_01, "10.00"), operation)
-        assert refused.value.reason == "ejercicio_unsupported"
-        assert repository.load_records(below) == ()
+        _write(repository, _record(repository, below, _C.CLAVE_A, _S.SUBCLAVE_01, "10.00"), operation)
+        assert len(repository.load_records(below)) == 1
 
 
 def test_a_certificate_outside_custody_and_a_forged_reference_are_refused(

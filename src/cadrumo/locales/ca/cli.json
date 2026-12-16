@@ -468,6 +468,7 @@
 "cli.app.ledger.rule.apply_dry_run_summary.one": "simulacre: %{count} transacció es classificaria",
 "cli.app.ledger.rule.apply_dry_run_summary.other": "simulacre: %{count} transaccions es classificarien",
 "cli.app.ledger.rule.apply_help": "Aplica les regles de classificació emmagatzemades a les transaccions ACTIVE sense classificar.",
+"cli.app.ledger.rule.apply_period_help": "Executa les regles només sobre les transaccions d'aquest període, com a codi de període AEAT: 1T-4T (trimestres), 0A (anual), 01-12 (mesos); combina'l amb --year. Sense ell, es proven totes les transaccions sense classificar. --reaffirm necessita un període.",
 "cli.app.ledger.rule.apply_reaffirm_help": "També reclassifica transaccions que ja es van classificar manualment.",
 "cli.app.ledger.rule.apply_summary": "regles: %{rules}, escanejades: %{scanned}, coincidències: %{matched}, omeses: %{skipped}, sense_coincidència: %{no_match}",
 "cli.app.ledger.rule.category_id_help": "Categoria de despesa opcional a aplicar.",
@@ -1905,6 +1906,7 @@
 "cli.ledger.categories.irpf_use_column": "ús",
 "cli.ledger.categories.usage_example": "Passa l'id sense prefix, p. ex. --category-id {example} (no una clau composta ni amb prefix de família).",
 "cli.ledger.check.bucket_id_help": "Id del bucket a examinar (per defecte el perfil actiu).",
+"cli.ledger.check.every_period_help": "Examina cada exercici dels teus registres, un any cada vegada, en lloc d'un sol període.",
 "cli.ledger.check.help": "Examina els moviments dels teus registres del perfil indicat (per defecte el perfil actiu) i informa de files amb anomalies agregades en cada període que toquin els moviments, a més de qualsevol vincle de factura en què el catàleg de factures i el de moviments no coincideixin. Només local; mai contacta amb l'AEAT.",
 "cli.ledger.check.link_inconsistency_notice.one": "{link_count} vincle de factura no coincideix entre el catàleg de factures i el de transaccions; l'associació de factura afectada no és fiable.",
 "cli.ledger.check.link_inconsistency_notice.other": "{link_count} vincles de factura no coincideixen entre el catàleg de factures i el de transaccions; l'associació de factura afectada no és fiable.",
@@ -2017,6 +2019,7 @@
 "cli.ledger.exclude.help": "Marca un moviment revisat dels teus registres com a exclòs deliberadament de la declaració.",
 "cli.ledger.exclude.reason_help": "Nota opcional que registra per que la fila queda exclosa.",
 "cli.ledger.exclude.yes_help": "Confirma la decisió d'exclusió revisada.",
+"cli.ledger.export.every_period_help": "Exporta cada exercici dels teus registres, un any cada vegada, en lloc d'un sol període.",
 "cli.ledger.export.format_help": "Format de serialització d'exportació",
 "cli.ledger.export.help": "Exportar moviments canònics dels teus registres des del perfil actiu",
 "cli.ledger.export.include_inactive_help": "Incloure moviments arxivats i apartats",
@@ -2557,5 +2560,5 @@
 "cli.root.version_help": "Mostra el número de versió i surt."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "ad9ee9917257504ef22da95555e8e9148c9c3607cbca6a9d0871db5c189cd54d"
+"source_sha256": "be0a1823056c540519c7c6ff87cfd8f34ae15ae10a9bdd6965e85477e9599e34"
 }

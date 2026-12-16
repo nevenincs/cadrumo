@@ -285,6 +285,49 @@ Columns:
 - ``direction``: The transaction's direction token.
 """
 
+ledger_transaction_dated_fact_table = Table(
+    "ledger_transaction_dated_fact",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("bucket_id", String(64), nullable=False),
+    Column("transaction_id", String(64), nullable=False),
+    Column("date_kind", String(16), nullable=False),
+    Column("on_date", Date(), nullable=False),
+    UniqueConstraint(
+        "bucket_id",
+        "transaction_id",
+        "date_kind",
+        name="uq_ledger_transaction_dated_fact_identity",
+    ),
+    Index(
+        "ix_ledger_transaction_dated_fact_bucket_kind_date",
+        "bucket_id",
+        "date_kind",
+        "on_date",
+        "transaction_id",
+    ),
+)
+"""The dates of a stored ledger transaction, other than its filing date, that a period read selects rows by.
+
+A reader of one period must not decrypt every row to find the few another
+date places in it. ``ledger_transaction_index`` answers for the filing date
+and the IVA eligible span; each further date a reader selects by has one row
+here, naming which date it is by a closed token. It holds nothing else: a
+date, its kind and the transaction id the index already holds. It is
+maintained with ``ledger_transaction_index`` in the same transaction and can
+be rebuilt from the rows.
+
+Columns:
+
+- ``id``: Auto-increment primary key.
+- ``bucket_id``: Owning profile bucket.
+- ``transaction_id``: The stored transaction. The one row with the empty
+  string here records that the bucket's rows written before this table
+  existed have been read into it.
+- ``date_kind``: Which of the transaction's dates the row holds.
+- ``on_date``: That date.
+"""
+
 ledger_readiness_period_table = Table(
     "ledger_readiness_period",
     metadata,

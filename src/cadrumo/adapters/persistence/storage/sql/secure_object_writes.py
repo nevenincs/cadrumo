@@ -26,6 +26,7 @@ from .....core.secure_object_write import (
 from .....core.time.utc import validate_utc_aware
 from ..crypto.encrypted_columns import (
     HashedLookup,
+    SecureObjectCallKeys,
     encrypt_secure_object_payload,
     secure_object_key_digest,
     secure_object_payload_aad,
@@ -73,7 +74,7 @@ def routed_lookups_held(session: Connection, namespace: str, lookup_keys: Sequen
     A batch precondition calls it under the batch's write reservation, so a
     lookup it does not find cannot be routed before the batch commits.
     """
-    digest_to_lookup = {secure_object_key_digest(lookup_key): lookup_key for lookup_key in lookup_keys}
+    digest_to_lookup = _lookup_by_digest(lookup_keys)
     digests = tuple(digest_to_lookup)
     held: set[str] = set()
     for start in range(0, len(digests), OBJECT_KEY_SELECT_CHUNK):
@@ -87,6 +88,13 @@ def routed_lookups_held(session: Connection, namespace: str, lookup_keys: Sequen
         )
         held.update(digest_to_lookup[bytes(digest)] for digest in session.execute(statement).scalars())
     return frozenset(held)
+
+
+def _lookup_by_digest(lookup_keys: Sequence[str]) -> dict[bytes, str]:
+    """Digest every lookup text under one sub-key resolution, keyed by its digest."""
+    if not lookup_keys:
+        return {}
+    return {digest: lookup_key for lookup_key, digest in HashedLookup.compute_many(lookup_keys).items()}
 
 
 def advance_namespace_generations(session: Connection, namespaces: set[str]) -> None:
@@ -148,8 +156,12 @@ def replace_routes_of_objects(
     keeps its order while they are rewritten. New routes are inserted in the
     order they are given, so their ids keep the order a writer chose for them.
     """
+    # One sub-key resolution for the whole call rather than one per route: each
+    # resolution rechecks the profile session and its storage root.
+    lookups = [route.lookup_key for routes in routes_by_object.values() for route in routes]
+    digests = HashedLookup.compute_many(lookups) if lookups else {}
     wanted: dict[tuple[str, bytes], dict[tuple[bytes, str], None]] = {
-        target: dict.fromkeys((HashedLookup.compute(route.lookup_key), route.value) for route in routes)
+        target: dict.fromkeys((digests[route.lookup_key], route.value) for route in routes)
         for target, routes in routes_by_object.items()
     }
     by_namespace: dict[str, list[bytes]] = {}
@@ -393,7 +405,7 @@ class SecureObjectWriteOperations:
         carries. A lookup nothing is found by maps to an empty tuple.
         """
         self._check_session_freshness(namespace)
-        digest_to_lookup = {secure_object_key_digest(lookup_key): lookup_key for lookup_key in lookup_keys}
+        digest_to_lookup = _lookup_by_digest(lookup_keys)
         found: dict[str, list[str]] = {lookup_key: [] for lookup_key in digest_to_lookup.values()}
         if not digest_to_lookup:
             return dict[str, tuple[str, ...]]()
@@ -461,20 +473,27 @@ class SecureObjectWriteOperations:
         for assertion in assertions:
             self._registered_namespace_definition(assertion.namespace)
         self._check_session_freshness()
-        pending = tuple(
-            self._pending_write(
-                namespace=write.namespace,
-                key=write.object_key,
-                classification=write.classification,
-                schema_version=write.schema_version,
-                written_at=write.written_at,
-                payload=write.payload,
-                write_provenance=write.write_provenance,
-                source_event_id=write.source_event_id,
-                expected_revision_id=write.expected_revision_id,
-                routes=write.routes,
+        # A batch with no writes seals nothing, so it resolves no keys.
+        call_keys = SecureObjectCallKeys() if writes else None
+        pending = (
+            ()
+            if call_keys is None
+            else tuple(
+                self._pending_write(
+                    call_keys,
+                    namespace=write.namespace,
+                    key=write.object_key,
+                    classification=write.classification,
+                    schema_version=write.schema_version,
+                    written_at=write.written_at,
+                    payload=write.payload,
+                    write_provenance=write.write_provenance,
+                    source_event_id=write.source_event_id,
+                    expected_revision_id=write.expected_revision_id,
+                    routes=write.routes,
+                )
+                for write in writes
             )
-            for write in writes
         )
 
         def commit() -> None:
@@ -611,6 +630,7 @@ class SecureObjectWriteOperations:
             object_key=key if isinstance(key, str) else None,
         )
         pending = self._pending_write(
+            SecureObjectCallKeys(),
             namespace=namespace,
             key=key,
             classification=classification,
@@ -638,6 +658,7 @@ class SecureObjectWriteOperations:
 
     def _pending_write(
         self,
+        call_keys: SecureObjectCallKeys,
         *,
         namespace: str,
         key: str | bytes,
@@ -665,11 +686,15 @@ class SecureObjectWriteOperations:
         ``object_key`` HashedLookup column persists, what the previous-row
         read matches on, and what the AEAD associated data binds, so all
         three surfaces provably share one spelling of the row identity.
+        ``call_keys`` are the keys the storage call resolved once for all its
+        writes, so the session is not resolved again per digest and payload.
         """
-        object_key_digest = secure_object_key_digest(key)
+        object_key_digest = secure_object_key_digest(key, lookup_key=call_keys.lookup_key)
         instant = validate_utc_aware(written_at)
         payload_wire = encrypt_secure_object_payload(
-            payload, associated_data=secure_object_payload_aad(namespace, object_key_digest, schema_version)
+            payload,
+            associated_data=secure_object_payload_aad(namespace, object_key_digest, schema_version),
+            key=call_keys.payload_key,
         )
         return _PendingSecureObjectWrite(
             namespace=namespace,

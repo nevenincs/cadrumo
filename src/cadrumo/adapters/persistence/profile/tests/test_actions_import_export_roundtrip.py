@@ -19,6 +19,7 @@ from cadrumo.domain.transactions.enums import TransactionDirection
 
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from .....domain.transactions.ledger_walk import every_transaction
 from .ledger_action_persistence_support import (
     BUCKET_ID,
     import_ledger_source,
@@ -56,14 +57,15 @@ def test_import_ledger_source_honors_explicit_direction_column_on_positive_amoun
         operation=pinned_operation_for_tests(),
     )
     exported = export_ledger_transactions(
-        LedgerExportCommand(bucket_id=BUCKET_ID, export_format=ExportSerializationFormat.CSV),
+        LedgerExportCommand(every_period=True, bucket_id=BUCKET_ID, export_format=ExportSerializationFormat.CSV),
         transaction_repository=transaction_repository,
+        ledger_state=transaction_repository,
         bucket_event_repository=event_repository,
         operation=_pinned_operation(),
     )
 
     assert imported.imported == 1
-    (stored,) = transaction_repository.load(operation=pinned_operation_for_tests()).values()
+    (stored,) = every_transaction(transaction_repository, operation=pinned_operation_for_tests()).values()
     assert stored.raw.amount == Decimal("48.40")
     assert stored.direction is TransactionDirection.OUTGOING
     assert stored.source_jurisdiction == "FR"

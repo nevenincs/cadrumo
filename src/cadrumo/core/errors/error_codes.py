@@ -324,6 +324,11 @@ RETIRED_ERROR_CODE_SUCCESSORS: Final[Mapping[str, str]] = MappingProxyType(
         "FAIL_EVIDENCE_BUNDLE_PERSISTENCE": "FAIL_STORAGE_PERSISTENCE",
         # The review package's signing key became the profile signing key.
         "ERROR_MODELO_REVIEW_PACKAGE_SIGNING": "ERROR_PROFILE_SIGNING_KEY",
+        # A year outside the declared filing years is answered from the nearest edition; the one
+        # year refusal left is a modelo's declared inception, which reads as no revision for the period.
+        "ERROR_CALCULATIONS_REGISTRY_FILING_YEAR_OUTSIDE_SUPPORT_ENVELOPE": (
+            "ERROR_CALCULATIONS_REGISTRY_NO_REVISION_FOR_PERIOD"
+        ),
     }
 )
 """Every code no longer declared that a persisted record can still hold, with the code it now reads as.

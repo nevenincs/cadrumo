@@ -24,6 +24,7 @@ from .....application.ledger.persistence_ports import LedgerPersistenceConflictE
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.transactions.enums import TransactionDirection
 from .....domain.transactions.errors import TransactionIdPrefixError, TransactionNotFoundError
+from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import Transaction
 from ...storage.sql.secure_objects import SecureObjectRepository
 from ..buckets import BucketEventHistoryRepository
@@ -74,7 +75,7 @@ def _refuse_whole_ledger_reads(repository: TransactionCatalogueRepository, monke
     def refuse(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("a ledger removal read the whole stored ledger")
 
-    for reader in ("load", "load_revisioned", "load_fully_validated", "_load_catalogue", "_load_index_ids"):
+    for reader in ("iter_filed_pages", "_load_catalogue", "_load_index_ids"):
         monkeypatch.setattr(repository, reader, refuse)
 
 
@@ -122,7 +123,7 @@ def test_a_removal_deletes_its_row_index_entry_and_records_its_event_without_rea
 
     assert report.removed is True
     assert resolved == target.transaction_id
-    remaining = reader.load(operation=authority_operation)
+    remaining = every_transaction(reader, operation=authority_operation)
     assert set(remaining.transactions) == {row.transaction_id for row in rows} - {target.transaction_id}
     assert len(all_date_index_rows(reader)) == day_counted_rows(secure_objects, BUCKET_ID) == _SEEDED - 1
     recorded = events.load().events

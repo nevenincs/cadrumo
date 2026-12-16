@@ -705,6 +705,7 @@
 "errors.refused.ledger_evidence_pdf_unopenable": "El fitxer té capçalera PDF, però no es pot obrir com a PDF: pot estar malmès o incomplet. Torna'l a baixar o exportar i afegeix la còpia nova.",
 "errors.refused.ledger_preflight": "La comprovació prèvia del llibre ha rebutjat l'execució del model perquè encara no es pot presentar.",
 "errors.refused.ledger_purchase_evidence_release": "No pots treure el document d'aquest moviment: {cause}.",
+"errors.refused.ledger_selection_needs_period": "Aquesta selecció necessita un període. Tria un exercici o un període per cercar, ordenar o agrupar el llibre.",
 "errors.refused.ledger_source_jurisdiction_required": "Indica la jurisdicció fiscal del contribuent abans d'afegir aquest moviment al llibre.",
 "errors.refused.ledger_summary_period_without_span": "Aquest període no abasta dates del calendari, així que el registre no pot totalitzar els seus moviments. Els períodes de pagament fraccionat com 1P són terminis de pagament. Fes servir un trimestre, un mes o 0A.",
 "errors.refused.ledger_unlink": "No pots treure el vincle de la factura: {cause}.",
@@ -1082,8 +1083,6 @@
 "errors.refused.unsupported_currency": "El codi de moneda indicat no és compatible.",
 "errors.snapshot.ambiguous_revision_selection": "Més d'una revisió del registre coincideix amb el model %{modelo_id}: %{candidate_ids}.",
 "errors.snapshot.ambiguous_revision_selection_year_only": "Més d'una revisió del registre coincideix amb el model %{modelo_id}: %{candidate_ids}. Indica el període de declaració, o una data de referència, per seleccionar-ne una.",
-"errors.snapshot.filing_year_outside_support_envelope": "L'exercici %{filing_year} i el període %{period} del model %{modelo_id} queden fora dels exercicis admesos (mínim %{floor}, horitzó %{horizon}); revisions que cobreixen aquesta coordenada: %{covering_revision_ids}.",
-"errors.snapshot.filing_year_outside_support_envelope_uncovered": "L'exercici %{filing_year} i el període %{period} del model %{modelo_id} queden fora dels exercicis admesos (mínim %{floor}, horitzó %{horizon}).",
 "errors.snapshot.filing_year_projected": "El model %{modelo_id} encara no té edició de %{filing_year}. El període %{period} es calcula amb les regles de %{authored_filing_year}, que serveixen per calcular i previsualitzar el model, però no per comprovar-lo per presentar-lo ni exportar-lo com a fitxer per a l'AEAT.",
 "errors.snapshot.modelo_not_registered": "El model no està registrat al registre.",
 "errors.snapshot.no_revision_for_period": "Cap revisió del registre cobreix el model %{modelo_id} de l'exercici %{filing_year} i període %{period}; revisions disponibles: %{available_revision_ids}.",
@@ -1128,5 +1127,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveïdor de llibre {provider!r} desconegut. Proveïdors reconeguts: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d9326e2ea7b33a628aae038a3dbf79605147795a1d397f0388c3b00523a6955b"
+"source_sha256": "d5c0406df681cc6cd267773834ce24a86158a99a6b8b5b5ebfcf98f1b094c898"
 }

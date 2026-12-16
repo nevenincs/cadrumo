@@ -58,7 +58,6 @@ from ..calculations.cross_period_models import (
     CrossPeriodCleanStateBlocker,
     CrossPeriodCleanStateVerdict,
     CrossPeriodDependencyEvidence,
-    CrossPeriodDependencyOrigin,
     CrossPeriodDependencyRequirement,
     CrossPeriodExpectedMemberSet,
     OperatorAttestedValue,
@@ -269,7 +268,7 @@ def modelo_202_instalment_resolver_for_snapshot(
     """
     if not any(
         is_modelo_202(requirement.source_modelo, operation=operation)
-        for requirement in cross_period_dependency_requirements(snapshot, support=operation.supported_filing_years())
+        for requirement in cross_period_dependency_requirements(snapshot)
     ):
         return None
     work_units = stores.work_units
@@ -280,7 +279,7 @@ def modelo_202_instalment_resolver_for_snapshot(
             observations=stores.observations,
             work_units=WorkUnitCatalogue if work_units is None else work_units.load,
             calculations=stores.calculations,
-            transactions=None if transactions is None else partial(transactions.load, operation=operation),
+            transactions=None if transactions is None else partial(transactions.load_by_ids, operation=operation),
             activity_start_date=activity_start_date,
             election_for=art_40_3_election_reader_for_bucket(bucket_id, operation=operation),
         ),
@@ -1028,13 +1027,9 @@ def cross_period_door(
     now states differently is put right by calculating the target again, when
     the ``target`` is known.
 
-    A previous-filing source whose year the support envelope refuses cannot be
-    created, filed or captured here, so no return can ever prove it. The door
-    for it, when the ``target`` declaration is known, is the operator stating
-    the figure for the binding that still lacks that statement, and it is the
-    only door.
-
-    Inside the envelope, a source whose figure the operator may state, because
+    A source whose held return the current return's marks set aside has the
+    operator's statement of its figure as its only door, when the ``target``
+    declaration is known. A source whose figure the operator may state, because
     the application holds no return for it, keeps its create or capture door
     first and offers the statement after it, when the ``target`` is known.
     """
@@ -1043,10 +1038,7 @@ def cross_period_door(
         return CrossPeriodDoor(_STATED_FIGURE_STALE_SCENARIO, {"work_unit_id": target.work_unit_id})
     if not evidence.blockers or requirement.requires_member_fan_in:
         return CrossPeriodDoor(_UNROUTED_SCENARIO, None)
-    if target is not None and (
-        _outside_envelope_previous_filing(requirement)
-        or evidence.blockers[0] is CrossPeriodCleanStateBlocker.HELD_SOURCE_SET_ASIDE
-    ):
+    if target is not None and evidence.blockers[0] is CrossPeriodCleanStateBlocker.HELD_SOURCE_SET_ASIDE:
         return CrossPeriodDoor(_ATTEST_PRIOR_VALUE_SCENARIO, _attest_prior_value_arguments(target, requirement))
     door = _source_door(
         evidence,
@@ -1108,14 +1100,6 @@ def _source_door(
     if first in _FILED_CAPTURE_BLOCKERS or first is CrossPeriodCleanStateBlocker.MISSING_OBSERVATION:
         return _filed_capture_door(requirement)
     return CrossPeriodDoor(_UNROUTED_SCENARIO, None)
-
-
-def _outside_envelope_previous_filing(requirement: CrossPeriodDependencyRequirement) -> bool:
-    """Whether the requirement reads a previous filing the pinned support envelope refuses."""
-    return (
-        requirement.origin is CrossPeriodDependencyOrigin.PREVIOUS_FILING_BINDING
-        and requirement.source_outside_envelope
-    )
 
 
 def _standing_door(

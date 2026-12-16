@@ -17,6 +17,7 @@ import pytest
 from test_support.authority_operation import pinned_operation_for_tests
 
 from .....domain.transactions.enums import TransactionDirection, TransactionLifecycleState
+from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from .....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ...storage.sql.secure_objects import SecureObjectRepository
@@ -84,8 +85,8 @@ def test_each_bucket_ledger_is_independent(secure_objects: SecureObjectRepositor
         operation=pinned_operation_for_tests(),
     )
 
-    autonoma_rows = tuple(autonoma.load(operation=pinned_operation_for_tests()).values())
-    retailer_rows = tuple(retailer.load(operation=pinned_operation_for_tests()).values())
+    autonoma_rows = tuple(every_transaction(autonoma, operation=pinned_operation_for_tests()).values())
+    retailer_rows = tuple(every_transaction(retailer, operation=pinned_operation_for_tests()).values())
 
     assert [t.transaction_id for t in autonoma_rows] == [autonoma_tx.transaction_id]
     assert [t.transaction_id for t in retailer_rows] == [retailer_tx.transaction_id]
@@ -101,7 +102,8 @@ def test_unknown_bucket_loads_empty(secure_objects: SecureObjectRepository) -> N
         ),
         operation=pinned_operation_for_tests(),
     )
-    fresh = TransactionCatalogueRepository(bucket_id="never-used", objects=secure_objects).load(
-        operation=pinned_operation_for_tests()
+    fresh = every_transaction(
+        TransactionCatalogueRepository(bucket_id="never-used", objects=secure_objects),
+        operation=pinned_operation_for_tests(),
     )
     assert tuple(fresh.values()) == ()

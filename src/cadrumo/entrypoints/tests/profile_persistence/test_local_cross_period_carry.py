@@ -96,6 +96,7 @@ from ....domain.calculations.registry.tests.registry_observations import (
 )
 from ....domain.modelos.source_disagreement import DisagreementDecimalValue, SourceDisagreementRole
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
+from ....domain.transactions.ledger_walk import every_transaction
 from ....domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
 from .file_flow_test_support import (
     FILE_FLOW_DEFAULT_130_BINDING_VALUES,
@@ -214,7 +215,7 @@ def _seed_2t_130_income(repos_: FileFlowRepos, *, operation: PinnedAuthorityOper
             occurred_at=_T4,
             operation=operation,
         )
-    persisted = transactions.load(operation=operation).get(created.ref.transaction_id)
+    persisted = every_transaction(transactions, operation=operation).get(created.ref.transaction_id)
     assert persisted is not None
     assert persisted.raw.value_date == date(2026, 5, 15)
     assert persisted.raw.amount == _2T_INCOME

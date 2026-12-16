@@ -45,8 +45,10 @@ from ..workbench_generation_contracts import (
 )
 from .workbench_generation_support import (
     NOW,
-    ChangingLedgerStore,
+    ChangingLedger,
     Repository,
+    RevisionedStableStore,
+    StableLedger,
     StableStore,
     admission,
     inputs,
@@ -89,8 +91,8 @@ def test_secure_profile_provider_refuses_a_ledger_written_during_capture(
         filings=filings,
         ledger_action_ports=ledger_ports(
             authority_operation,
-            transactions=ChangingLedgerStore(TransactionCatalogue(), written),
-            invoices=StableStore(InvoiceCatalogue()),
+            transactions=ChangingLedger(written),
+            invoices=RevisionedStableStore(InvoiceCatalogue()),
         ),
     )
 
@@ -120,7 +122,7 @@ def test_a_quiet_ledger_publishes_its_generation(
         filings=filings,
         ledger_action_ports=ledger_ports(
             authority_operation,
-            transactions=StableStore(TransactionCatalogue()),
+            transactions=StableLedger(TransactionCatalogue()),
             invoices=StableStore(InvoiceCatalogue()),
         ),
     )
@@ -263,7 +265,7 @@ def _ledger_projection_with_statuses(
             for area in LedgerWorkspaceArea
         ),
         entries=(),
-        review_transaction_ids=(),
+        entry_total=0,
         invoice_reconciliations=(),
         link_inconsistencies=(),
         affected_declarations=(),

@@ -50,6 +50,7 @@ from ...domain.transactions.enums import (
     TransactionDirection,
     TransactionLifecycleState,
 )
+from ...domain.transactions.models import TransactionCatalogue
 from ..modelo.work_selection import (
     ModeloWorkSelectionMode,
     ModeloWorkSelectorRequest,
@@ -194,11 +195,17 @@ def build_data_prep_walkthrough(
         phase, each carrying its declared continuation where one is fully
         determined.
     """
-    catalogue = transaction_repository.load(operation=operation)
-    all_transactions = tuple(catalogue.transactions.values())
-    active_transactions = tuple(t for t in all_transactions if t.lifecycle_state in _ACTIVE_LIFECYCLE_STATES)
+    # The steps weigh the period's own rows, which the filing-date window holds;
+    # a period without a date span files no row, so nothing is read for it.
+    catalogue = (
+        transaction_repository.load_for_date_range(period.start_date, period.end_date, operation=operation)
+        if period.has_date_span()
+        else TransactionCatalogue()
+    )
     period_transactions = tuple(
-        t for t in active_transactions if period.contains(t.raw.value_date or t.raw.booked_date)
+        t
+        for t in catalogue.transactions.values()
+        if t.lifecycle_state in _ACTIVE_LIFECYCLE_STATES and period.contains(t.raw.value_date or t.raw.booked_date)
     )
 
     steps: list[DataPrepStep] = []

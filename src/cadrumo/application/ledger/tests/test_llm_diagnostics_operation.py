@@ -84,7 +84,7 @@ class _UsageReader:
 
 
 class _TransactionReader:
-    def load_transactions(self) -> tuple[()]:
+    def load_transactions(self, *, since: date | None, until: date | None) -> tuple[()]:
         return ()
 
 

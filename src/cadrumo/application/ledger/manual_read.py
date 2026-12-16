@@ -29,6 +29,7 @@ from ...domain.transactions.classification_origin import classification_decided_
 from ...domain.transactions.dates import transaction_filing_date
 from ...domain.transactions.enums import TransactionLifecycleState
 from ...domain.transactions.models import BucketTransactionRef, Transaction, TransactionCatalogue
+from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ...domain.transactions.state_tally import TransactionStateTally, tallied_count, tally_transaction_states
 from ...domain.transactions.withheld_figures import withhold_figures_without_business
 from ..review.filter import LedgerReviewStatus
@@ -39,7 +40,7 @@ from .actions_common import (
     require_transaction,
     resolve_transaction_repository,
 )
-from .business_money import MonthTotals, business_money_contribution
+from .business_money import MonthTotals, business_money_contribution, read_month_totals
 from .models import (
     LedgerReviewQuery,
     LedgerReviewQueryResult,
@@ -50,12 +51,13 @@ from .models import (
     LedgerTransactionTrackingPayload,
     ManualLedgerTransactionResult,
 )
-from .preflight import LedgerPreflightReport, preflight_ledger_tax_readiness
+from .preflight import LedgerPreflightReport, load_period_preflight_catalogue, preflight_ledger_tax_readiness
 from .protocols import (
     TransactionCatalogueCoCommitWriterProtocol,
 )
 from .read_ports import LedgerReadPorts
 from .review_projection import ledger_transaction_review_status, project_ledger_review_query
+from .state_counts import ledger_state_tally
 from .usage_ratio_repository import UsageRatioProfileLoader
 
 
@@ -77,7 +79,7 @@ def get_manual_transaction(
     """
     if catalogue is None:
         repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-        catalogue = repository.load(operation=operation)
+        catalogue = repository.load_by_ids((transaction_id,), operation=operation)
     transaction = require_transaction(catalogue, transaction_id)
     return build_manual_ledger_result(bucket_id, transaction, ())
 
@@ -85,23 +87,19 @@ def get_manual_transaction(
 def list_manual_transactions(
     *,
     bucket_id: str,
-    ports: LedgerReadPorts,
-    catalogue: TransactionCatalogue | None = None,
-    operation: PinnedAuthorityOperation,
+    catalogue: TransactionCatalogue,
 ) -> tuple[ManualLedgerTransactionResult, ...]:
-    """Return every transaction in a bucket, sorted by effective date and id.
+    """Return the rows of ``catalogue``, sorted by effective date and id.
 
     Each element is a
     :class:`~cadrumo.application.ledger.models.ManualLedgerTransactionResult` for one
-    stored transaction. ``catalogue`` is the bucket's already-loaded catalogue
-    when the caller holds one; otherwise it is loaded here.
+    stored transaction. ``catalogue`` holds the rows the caller selected, a
+    period's rows or the rows a keyed read named; the ledger is never read
+    whole to list it.
 
     Core types:
     :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
     """
-    if catalogue is None:
-        repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-        catalogue = repository.load(operation=operation)
     transactions = sorted(
         catalogue.values(),
         key=lambda transaction: (
@@ -135,21 +133,18 @@ def query_ledger_review_rows(
     query: LedgerReviewQuery,
     *,
     ports: LedgerReadPorts,
-    catalogue: TransactionCatalogue | None = None,
+    catalogue: TransactionCatalogue,
     operation: PinnedAuthorityOperation,
 ) -> LedgerReviewQueryResult:
     """Return review rows for bucket-local ledger transactions.
 
     Returns a :class:`~cadrumo.application.ledger.models.LedgerReviewQueryResult`.
-    ``catalogue`` is the query bucket's already-loaded catalogue when the caller
-    holds one; otherwise it is loaded here.
+    ``catalogue`` holds the rows the caller selected: a period's rows, or the
+    one row a handle resolved to.
 
     Core types:
     :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
     """
-    if catalogue is None:
-        repository = resolve_transaction_repository(bucket_id=query.bucket_id, repository=ports.transaction_repository)
-        catalogue = repository.load(operation=operation)
     return project_ledger_review_query(
         query=query,
         catalogue=catalogue,
@@ -315,19 +310,53 @@ def ledger_transaction_tracking_payload(transaction: Transaction) -> LedgerTrans
     )
 
 
-def _manual_transaction_snapshot(
+def _summary_rows(
     *,
     bucket_id: str,
+    period: Period | None,
     transaction_repository: TransactionCatalogueCoCommitWriterProtocol | None,
     catalogue: TransactionCatalogue | None,
     operation: PinnedAuthorityOperation,
 ) -> TransactionCatalogue:
-    """Load one stable transaction snapshot, reusing a caller-owned catalogue."""
-    if catalogue is None:
-        catalogue = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository).load(
-            operation=operation
-        )
-    return catalogue
+    """Return the rows a summary still has to read: the caller's, or the period's own.
+
+    A summary of the whole ledger is answered by the store's plain tally and
+    month totals; without them there is nothing bounded to count, so it is
+    refused instead of reading every row.
+    """
+    if catalogue is not None:
+        return catalogue
+    if period is None:
+        raise InternalInvariantError("a summary of the whole ledger needs the ledger's plain tally and month totals")
+    repository = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository)
+    return load_period_preflight_catalogue(repository, period, operation=operation)
+
+
+class LedgerSelectionNeedsPeriodError(CadrumoError):
+    """A ledger selection the indexes cannot answer was asked for without a period.
+
+    A text search, an order other than by date, a group partition and a hidden
+    model rejection are answered from the rows themselves. Tax is settled by
+    period, so those rows are a period's, never the whole ledger's.
+    """
+
+    def __init__(self) -> None:
+        """Carry no context: the refusal names no stored value."""
+        super().__init__(translated_message="errors.refused.ledger_selection_needs_period")
+
+
+def read_period_selection(
+    repository: TransactionCatalogueRepositoryProtocol, period: Period | None, *, operation: PinnedAuthorityOperation
+) -> TransactionCatalogue:
+    """Read the rows a selection over ``period`` can keep, refusing a selection without a dated period.
+
+    The rows are the period's date partition, a superset chosen by each row's
+    eligible date span; the caller's period predicate still narrows it to the
+    filing date.
+    """
+    if period is None or not period.has_date_span():
+        raise LedgerSelectionNeedsPeriodError
+    return repository.partition_by_date_range(period.start_date, period.end_date, operation=operation).in_window
 
 
 def _readiness_summary(
@@ -451,10 +480,15 @@ def summarize_manual_transactions(
     :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
     """
     require_summary_period_span(period)
+    if tally is None and catalogue is None and ports.state_tally_reader is not None:
+        tally = ledger_state_tally(ports.state_tally_reader, period, operation=ports.operation)
+    if money is None and catalogue is None:
+        money = read_month_totals(ports.month_totals_reader, period, operation=ports.operation)
     rows_needed = tally is None or money is None or (period is not None and preflight is None)
     snapshot = (
-        _manual_transaction_snapshot(
+        _summary_rows(
             bucket_id=bucket_id,
+            period=period,
             transaction_repository=ports.transaction_repository,
             catalogue=catalogue,
             operation=ports.operation,
@@ -462,7 +496,12 @@ def summarize_manual_transactions(
         if rows_needed
         else TransactionCatalogue()
     )
-    transactions = tuple(snapshot.values())
+    # The period's rows are a superset chosen by eligible span; a summary counts the rows filed in it.
+    transactions = tuple(
+        transaction
+        for transaction in snapshot.values()
+        if catalogue is not None or period is None or period.contains(transaction_filing_date(transaction))
+    )
     counted = tally_transaction_states(transactions) if tally is None else tally
     checked, issue_count, ready = _readiness_summary(
         bucket_id=bucket_id,

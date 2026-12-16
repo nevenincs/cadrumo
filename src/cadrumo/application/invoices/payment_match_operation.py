@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Mapping
+from datetime import timedelta
 from typing import Annotated, Final, Literal
 from uuid import UUID
 
@@ -37,6 +38,8 @@ from ...domain.invoices.payment_matching import (
     movement_choices,
     suggest_payments,
 )
+from ...domain.invoices.service import INVOICE_MATCH_TOLERANCE, invoice_settlement, invoice_settling_direction
+from ...domain.transactions.amount_keys import movement_amount_keys_within
 from ...domain.transactions.models import Transaction
 from ..ledger.read_access import resolve_ledger_request_read_access
 from ..ledger.transaction_repository import transaction_catalogue_repository
@@ -221,8 +224,8 @@ def _suggestion_out(found: PaymentSuggestion) -> LedgerInvoiceMatchSuggestion:
 
 def _load_profile_records(
     factory: InvoiceInspectionReadPortsFactory, profile: str, operation: PinnedAuthorityOperation
-) -> tuple[tuple[Invoice, ...], tuple[Transaction, ...]]:
-    """Return the exact profile's invoices and movements, refusing any record of another profile."""
+) -> tuple[Invoice, ...]:
+    """Return the exact profile's invoices, refusing any record of another profile."""
     ports = factory(bucket_id=profile, operation=operation)
     if ports.bucket_id != profile or ports.invoices.bucket_id != profile:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
@@ -231,8 +234,51 @@ def _load_profile_records(
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
     stored = (catalogue.get(invoice_id, authority=operation) for invoice_id in sorted(catalogue.invoice_ids()))
     invoices = tuple(invoice for invoice in stored if invoice is not None)
-    transactions = tuple(transaction_catalogue_repository(bucket_id=profile).load(operation=operation).values())
-    return invoices, transactions
+    return invoices
+
+
+def _concerned_movements(
+    payload: LedgerInvoiceMatchRequest,
+    invoices: tuple[Invoice, ...],
+    weighed: tuple[Invoice, ...],
+    *,
+    operation: PinnedAuthorityOperation,
+) -> tuple[Transaction, ...]:
+    """Read the movements this answer can name, and no other row of the ledger.
+
+    A movement settles an invoice only by moving its settlement amount in its
+    flow and currency, so the movements a weighed invoice can be paired with are
+    found by the keys of that amount. The movements the request itself names are
+    read by id, and the ones offered for a picked invoice by their date.
+    """
+    repository = transaction_catalogue_repository(bucket_id=str(payload.profile_id))
+    keys = {
+        key
+        for invoice in weighed
+        if not invoice.linked_transaction_ids
+        for key in movement_amount_keys_within(
+            invoice_settling_direction(invoice.kind),
+            invoice.currency,
+            invoice_settlement(invoice, authority=operation),
+            INVOICE_MATCH_TOLERANCE,
+        )
+    }
+    named = {
+        *repository.transaction_ids_moving_amounts(keys, operation=operation),
+        *(link.transaction_id for link in payload.judge),
+        *(link.transaction_id for link in payload.staged),
+        *(() if payload.transaction_id is None else (payload.transaction_id,)),
+    }
+    read = dict(repository.load_by_ids(sorted(named), operation=operation).transactions)
+    picked = next((invoice for invoice in invoices if invoice.invoice_id == payload.invoice_id), None)
+    if picked is not None:
+        horizon = timedelta(days=PICK_HORIZON_DAYS)
+        read.update(
+            repository.load_dated_in_range(
+                picked.issued_at - horizon, picked.issued_at + horizon, operation=operation
+            ).transactions
+        )
+    return tuple(read[transaction_id] for transaction_id in sorted(read))
 
 
 def _judgement_out(
@@ -313,9 +359,10 @@ class LedgerInvoiceMatchExecutor:
     def _answer(
         self, payload: LedgerInvoiceMatchRequest, operation: PinnedAuthorityOperation
     ) -> LedgerInvoiceMatchResult:
-        invoices, transactions = _load_profile_records(self._factory, str(payload.profile_id), operation)
+        invoices = _load_profile_records(self._factory, str(payload.profile_id), operation)
         staged = {link.transaction_id: link.invoice_id for link in payload.staged}
         weighed = tuple(invoice for invoice in invoices if payload.invoice_id in (None, invoice.invoice_id))
+        transactions = _concerned_movements(payload, invoices, weighed, operation=operation)
         found = suggest_payments(transactions, weighed, staged=staged, authority=operation)
         by_invoice = {invoice.invoice_id: invoice for invoice in invoices}
         by_movement = {transaction.transaction_id: transaction for transaction in transactions}

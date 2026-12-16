@@ -692,26 +692,35 @@ export function setupOperations(ledger: FixtureLedger, tools: Tools) {
     if (typeof reason !== "string" || reason.length > 4096) invalid();
     const dryRun = request.dry_run === true;
     const blockers = sealedBlockers();
-    const report = (removed: string[], done: boolean): JsonObject => ({
-      profile_id: profileId,
-      report: {
-        bucket_id: profileId,
-        dry_run: dryRun,
-        actor: "person",
-        reason,
-        cascaded_purchase_invoice_evidence_ids: ledger.evidence.map(
-          (found) => found.evidence_id,
-        ),
-        cascaded_attachment_ids: ledger.evidence.map(
-          (found) => found.attachment_id,
-        ),
-        blocking_modelo_references: blockers,
-        stale_draft_revision_references: [],
-        bucket_event_ids: done ? events() : [],
-        removed_transaction_ids: removed,
-        reset: done,
-      },
-    });
+    const report = (removed: string[], done: boolean): JsonObject => {
+      const evidenceIds = ledger.evidence.map((found) => found.evidence_id);
+      const attachmentIds = ledger.evidence.map((found) => found.attachment_id);
+      const staleReferences: JsonObject[] = [];
+      const eventIds = done ? events() : [];
+      return {
+        profile_id: profileId,
+        report: {
+          bucket_id: profileId,
+          dry_run: dryRun,
+          actor: "person",
+          reason,
+          cascaded_purchase_invoice_evidence_ids: evidenceIds,
+          cascaded_attachment_ids: attachmentIds,
+          blocking_modelo_references: blockers,
+          stale_draft_revision_references: staleReferences,
+          bucket_event_ids: eventIds,
+          removed_transaction_ids: removed,
+          reset: done,
+          removed_transaction_count: removed.length,
+          cascaded_purchase_invoice_evidence_count: evidenceIds.length,
+          cascaded_attachment_count: attachmentIds.length,
+          blocking_modelo_reference_count: blockers.length,
+          stale_draft_revision_reference_count: staleReferences.length,
+          bucket_event_count: eventIds.length,
+          receipt_truncated: false,
+        },
+      };
+    };
     const ids = ledger.movements.map(
       (movement) => movement.transaction.transaction_id,
     );

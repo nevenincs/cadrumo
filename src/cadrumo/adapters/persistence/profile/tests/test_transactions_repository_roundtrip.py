@@ -41,6 +41,7 @@ from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.iva.schema import IvaCashAccountingPaymentEvidence, IvaCashAccountingTreatment, IvaCategory
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
 from .....domain.transactions.errors import StoredTransactionDriftError
+from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import Transaction, TransactionCatalogue, derive_transaction_id
 from .....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from .....domain.transactions.repository import transaction_object_key
@@ -154,7 +155,9 @@ def test_transaction_catalogue_survives_encrypted_storage_roundtrip(
         )
         original = TransactionCatalogue.from_transactions([mixed_txn, personal_txn], authority=_authority_operation)
         repo.save(original, operation=_authority_operation)
-        loaded = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
+        loaded = every_transaction(
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=_authority_operation
+        )
 
     assert loaded == original
     assert set(loaded.transactions.keys()) == {
@@ -207,7 +210,10 @@ def test_transaction_catalogue_persists_only_to_the_secure_database_object(
         repo.save(original, operation=_authority_operation)
 
         assert (
-            TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation) == original
+            every_transaction(
+                TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=_authority_operation
+            )
+            == original
         )
         assert not storage_path(StorageCategory.FINANCIAL_TRANSACTIONS).exists()
 
@@ -236,7 +242,10 @@ def test_transaction_catalogue_refuses_foreign_payload_rekeyed_under_an_indexed_
         # Baseline: full and date-indexed reads both faithfully project genuine
         # encrypted rows before the identity substitution below.
         assert (
-            TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation) == original
+            every_transaction(
+                TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=_authority_operation
+            )
+            == original
         )
         assert (
             TransactionCatalogueRepository(bucket_id=profile.bucket_id).load_for_date_range(
@@ -277,7 +286,9 @@ def test_transaction_catalogue_refuses_foreign_payload_rekeyed_under_an_indexed_
 
         expected_identifier = transaction_object_key(profile.bucket_id, indexed.transaction_id)
         with pytest.raises(SecureObjectRowIdentityError) as full_read:
-            TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
+            every_transaction(
+                TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=_authority_operation
+            )
         assert full_read.value.expected_identifier == expected_identifier
 
         with pytest.raises(SecureObjectRowIdentityError) as date_indexed_read:
@@ -338,7 +349,9 @@ def test_transaction_catalogue_load_uses_json_mode_for_derived_id_roundtrip(
         assert isinstance(persisted["business_pct"], str)
         assert isinstance(persisted["created_at"], str)
 
-        loaded = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
+        loaded = every_transaction(
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=_authority_operation
+        )
 
     loaded_transaction = loaded.transactions[transaction.transaction_id]
     assert loaded_transaction == transaction
@@ -471,7 +484,9 @@ def test_transaction_catalogue_dropped_business_pct_surfaces_at_load(
         )
 
         with pytest.raises(StoredTransactionDriftError) as exc_info:
-            TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
+            every_transaction(
+                TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=_authority_operation
+            )
         # The load boundary wraps the raw pydantic ValidationError in
         # StoredTransactionDriftError so the CLI surface routes the
         # failure to the repair-oriented stored-data-validation path.
@@ -523,7 +538,10 @@ def test_transaction_catalogue_inner_classification_mismatch_is_structured(
         )
 
         with pytest.raises(ClassificationError) as exc_info:
-            TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
+            every_transaction(
+                TransactionCatalogueRepository(bucket_id=profile.bucket_id),
+                operation=_authority_operation,
+            )
 
     assert exc_info.value.translated_message == "errors.integrity.integrity_storage_classification"
     assert exc_info.value.context == {
@@ -576,7 +594,10 @@ def test_transaction_catalogue_inner_schema_version_mismatch_is_structured(
         )
 
         with pytest.raises(EnvelopeVersionError) as exc_info:
-            TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
+            every_transaction(
+                TransactionCatalogueRepository(bucket_id=profile.bucket_id),
+                operation=_authority_operation,
+            )
 
     assert exc_info.value.translated_message == "errors.integrity.integrity_storage_envelope_version"
     assert exc_info.value.context == {
@@ -613,7 +634,9 @@ def test_transaction_catalogue_preserves_source_jurisdiction_through_encrypted_s
         )
         original = TransactionCatalogue.from_transactions([spanish_txn], authority=_authority_operation)
         repo.save(original, operation=_authority_operation)
-        loaded = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
+        loaded = every_transaction(
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=_authority_operation
+        )
 
     assert loaded == original
     loaded_txn = loaded.transactions[spanish_txn.transaction_id]
@@ -671,7 +694,9 @@ def test_transaction_catalogue_rejects_missing_source_jurisdiction_key(
         )
 
         with pytest.raises(StoredTransactionDriftError) as exc_info:
-            TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
+            every_transaction(
+                TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=_authority_operation
+            )
         assert isinstance(exc_info.value.original_exception, ValidationError)
         assert "source_jurisdiction" in str(exc_info.value.original_exception)
 
@@ -702,7 +727,9 @@ def test_transaction_catalogue_preserves_group_label_through_encrypted_storage(
         )
         original = TransactionCatalogue.from_transactions([labelled], authority=_authority_operation)
         repo.save(original, operation=_authority_operation)
-        loaded = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
+        loaded = every_transaction(
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=_authority_operation
+        )
 
     assert loaded == original
     loaded_txn = loaded.transactions[labelled.transaction_id]
@@ -760,7 +787,9 @@ def test_transaction_catalogue_rejects_missing_group_label_key(
         )
 
         with pytest.raises(StoredTransactionDriftError) as exc_info:
-            TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
+            every_transaction(
+                TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=_authority_operation
+            )
         assert isinstance(exc_info.value.original_exception, ValidationError)
         assert "group_label" in str(exc_info.value.original_exception)
 
@@ -798,7 +827,9 @@ def test_transaction_catalogue_preserves_nonnegative_amount_and_direction(
         )
         original = TransactionCatalogue.from_transactions([outgoing, transfer], authority=_authority_operation)
         repo.save(original, operation=_authority_operation)
-        loaded = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
+        loaded = every_transaction(
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=_authority_operation
+        )
 
     assert loaded == original
     loaded_out = loaded.transactions[outgoing.transaction_id]
@@ -839,7 +870,9 @@ def test_transaction_catalogue_preserves_created_modified_at_through_encrypted_s
         )
         original = TransactionCatalogue.from_transactions([stamped], authority=_authority_operation)
         repo.save(original, operation=_authority_operation)
-        loaded = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
+        loaded = every_transaction(
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=_authority_operation
+        )
 
     assert loaded == original
     loaded_txn = loaded.transactions[stamped.transaction_id]
@@ -906,7 +939,10 @@ def test_transaction_catalogue_rejects_missing_created_at_key(
         )
 
         with pytest.raises(StoredTransactionDriftError) as exc_info:
-            TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
+            every_transaction(
+                TransactionCatalogueRepository(bucket_id=profile.bucket_id),
+                operation=_authority_operation,
+            )
 
         assert isinstance(exc_info.value.original_exception, ValidationError)
         assert exc_info.value.translated_message == "errors.storage.stored_data_validation_boundary"
@@ -968,7 +1004,10 @@ def test_transaction_timestamp_witness_rejects_missing_modified_at_from_decoded_
         )
 
         with pytest.raises(StoredTransactionDriftError) as exc_info:
-            TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
+            every_transaction(
+                TransactionCatalogueRepository(bucket_id=profile.bucket_id),
+                operation=_authority_operation,
+            )
 
         assert isinstance(exc_info.value.original_exception, ValidationError)
         assert "modified_at" in str(exc_info.value.original_exception)
@@ -1024,7 +1063,9 @@ def test_transaction_catalogue_negative_amount_payload_rejected_at_load(
         )
 
         with pytest.raises(StoredTransactionDriftError) as exc_info:
-            TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
+            every_transaction(
+                TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=_authority_operation
+            )
         assert isinstance(exc_info.value.original_exception, ValidationError)
 
 
@@ -1061,7 +1102,7 @@ def test_load_then_save_reuses_the_memoized_hash_for_an_unchanged_row(
         )
 
         reload_repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
-        loaded = reload_repo.load(operation=_authority_operation)
+        loaded = every_transaction(reload_repo, operation=_authority_operation)
         assert loaded.transactions[unchanged.transaction_id] is not unchanged
 
         reload_repo.save(loaded, operation=_authority_operation)
@@ -1109,7 +1150,7 @@ def test_cache_miss_on_content_edited_replacement_instance_still_detects_the_cha
         )
 
         reload_repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
-        loaded = reload_repo.load(operation=_authority_operation)
+        loaded = every_transaction(reload_repo, operation=_authority_operation)
         loaded_transaction = loaded.transactions[original.transaction_id]
         edited = loaded_transaction.model_copy(
             update={
@@ -1171,7 +1212,7 @@ def test_loaded_envelope_bytes_equal_fresh_serialization_of_the_same_instance(
         assert stored_record is not None
 
         reload_repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
-        loaded = reload_repo.load(operation=_authority_operation)
+        loaded = every_transaction(reload_repo, operation=_authority_operation)
         loaded_transaction = loaded.transactions[txn.transaction_id]
 
         fresh_bytes = reload_repo._serialise_transaction(
@@ -1229,7 +1270,9 @@ def test_transaction_catalogue_preserves_populated_cash_accounting_evidence_thro
         )
         original = TransactionCatalogue.from_transactions([cash_purchase], authority=_authority_operation)
         repo.save(original, operation=_authority_operation)
-        loaded = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(operation=_authority_operation)
+        loaded = every_transaction(
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=_authority_operation
+        )
 
     assert loaded == original
     loaded_txn = loaded.transactions[cash_purchase.transaction_id]

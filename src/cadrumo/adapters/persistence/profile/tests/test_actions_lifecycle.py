@@ -14,6 +14,7 @@ from cadrumo.application.ledger.actions_lifecycle import archive_manual_transact
 from cadrumo.application.ledger.models import ManualLedgerTransactionCommand
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.transactions.enums import TransactionDirection, TransactionLifecycleState
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .ledger_action_persistence_support import (
@@ -54,7 +55,9 @@ def test_archive_manual_transaction_records_lifecycle_lineage_and_event(secure_o
             occurred_at=datetime(2026, 5, 2, 10, 0, tzinfo=UTC),
         )
 
-    persisted = transaction_repository.load(operation=pinned_operation_for_tests()).get(created.ref.transaction_id)
+    persisted = every_transaction(transaction_repository, operation=pinned_operation_for_tests()).get(
+        created.ref.transaction_id
+    )
     assert persisted is not None
     assert persisted.lifecycle_state is TransactionLifecycleState.ARCHIVED
     assert persisted.lifecycle_lineage[-1].previous_state is TransactionLifecycleState.ACTIVE
@@ -101,7 +104,9 @@ def test_stash_manual_transaction_records_lifecycle_lineage_and_event(secure_obj
             occurred_at=datetime(2026, 5, 2, 10, 0, tzinfo=UTC),
         )
 
-    persisted = transaction_repository.load(operation=pinned_operation_for_tests()).get(created.ref.transaction_id)
+    persisted = every_transaction(transaction_repository, operation=pinned_operation_for_tests()).get(
+        created.ref.transaction_id
+    )
     assert persisted is not None
     assert persisted.lifecycle_state is TransactionLifecycleState.STASHED
     assert persisted.lifecycle_lineage[-1].state is TransactionLifecycleState.STASHED

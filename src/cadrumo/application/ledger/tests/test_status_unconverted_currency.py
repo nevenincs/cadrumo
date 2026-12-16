@@ -81,6 +81,8 @@ def _summarise(*transactions: Transaction, operation: PinnedAuthorityOperation):
     ports = LedgerActionPorts(
         operation=operation,
         transaction_repository=transaction_repository,
+        state_tally_reader=transaction_repository,
+        month_totals_reader=transaction_repository,
         bucket_event_repository=InMemoryEventRepository(),
         invoice_repository=EmptyInvoiceRepository(bucket_id=_BUCKET),
         attachment_store=InMemoryAttachmentStore(),

@@ -490,7 +490,9 @@ class RentaInmuebleSourceResolver:
         if context.profile is None:
             return self._withheld(binding_ids, ("the profile was not loaded",))
         try:
-            transactions = self._transaction_repository.load(operation=context.operation)
+            transactions = self._transaction_repository.load_dated_in_range(
+                date(context.filing_year, 1, 1), date(context.filing_year, 12, 31), operation=context.operation
+            )
             withholding = self._retencion_soportada_ports.repository.load_records(context.filing_year)
             prior_return_held = self._prior_return_held is not None and self._prior_return_held(context)
         except (RetencionSoportadaPersistenceError, *STORAGE_DEGRADATION_ERRORS) as exc:

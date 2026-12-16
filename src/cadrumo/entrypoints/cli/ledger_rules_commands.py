@@ -21,6 +21,7 @@ from ...application.ledger.rule_contracts import (
     LedgerRuleListRequest,
 )
 from ...application.ledger.rule_remove_operation import LedgerRuleRemoveRequest
+from ...application.operations.public_period import PublicPeriod
 from ...core.i18n.render import tr
 from ...domain.transactions.enums import BusinessClassification
 from .common import active_bucket_id_or_refuse, emit_envelope
@@ -30,6 +31,7 @@ from .operation_ledger_rules import (
     submit_ledger_rule_list,
     submit_ledger_rule_remove,
 )
+from .period_parsing import optional_canonical_period
 
 
 def _short_display_id(value: str) -> str:
@@ -190,14 +192,18 @@ def rule_apply(
     ctx: typer.Context,
     reaffirm: bool = False,
     dry_run: bool = False,
+    period: str | None = None,
+    year: int | None = None,
     actor: str | None = None,
 ) -> None:
-    """Apply stored rules to ACTIVE NOT_YET_PROCESSED transactions."""
+    """Apply stored rules to ACTIVE NOT_YET_PROCESSED transactions, those filed in a period when one is given."""
+    selected = optional_canonical_period(period, year=year)
     profile_id = UUID(active_bucket_id_or_refuse())
     completed = submit_ledger_rule_apply(
         ctx,
         LedgerRuleApplyRequest(
             profile_id=profile_id,
+            period=PublicPeriod.from_period(selected) if selected is not None else None,
             reaffirm=reaffirm,
             dry_run=dry_run,
             actor=actor,

@@ -29,7 +29,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
 from ...core.type_guards import is_object_mapping
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError, RegistrySnapshotError
+from ...domain.calculations.registry.errors import RegistrySnapshotError
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.schema_references import RegistrySnapshotRef
@@ -295,14 +295,11 @@ def borrador_100_snapshot_refusal(
     """Return why the pinned authority refuses ``snapshot``, or ``None`` when it reads."""
     if revision_carry_outcome(snapshot.registry_snapshot_ref, operation=operation).refused:
         return Borrador100SnapshotRefusalReason.REGISTRY_COORDINATE_UNCONFIRMED
-    try:
-        revision = operation.reading_snapshot(
-            snapshot.modelo,
-            filing_year=snapshot.filing_year,
-            period=snapshot.period.registry_token,
-        ).revision
-    except FilingYearOutsideSupportEnvelopeError:
-        return Borrador100SnapshotRefusalReason.COORDINATE_OUTSIDE_SUPPORT
+    revision = operation.reading_snapshot(
+        snapshot.modelo,
+        filing_year=snapshot.filing_year,
+        period=snapshot.period.registry_token,
+    ).revision
     if borrador_keys_not_admitted(snapshot.binding_values, revision):
         return Borrador100SnapshotRefusalReason.BINDING_KEYS_NOT_ADMITTED
     if unresolved_printed_observations(

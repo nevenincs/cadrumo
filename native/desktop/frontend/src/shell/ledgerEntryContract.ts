@@ -254,6 +254,12 @@ export type LedgerResetOperationResult = {
 
 /**
  * Bounded wire projection of every canonical catalogue-reset finding.
+ *
+ * A whole-catalogue reset can touch more rows than one receipt may list. Each
+ * collection therefore carries its complete count beside at most
+ * `MAX_LEDGER_REMOVAL_RECEIPT_ITEMS` identities in canonical order, and
+ * `receipt_truncated` states when any list is a leading sample; the audit
+ * events the reset writes keep every identity.
  */
 export type LedgerResetReportProjection = {
   bucket_id: string;
@@ -267,6 +273,13 @@ export type LedgerResetReportProjection = {
   bucket_event_ids: string[];
   removed_transaction_ids: string[];
   reset: boolean;
+  removed_transaction_count: number;
+  cascaded_purchase_invoice_evidence_count: number;
+  cascaded_attachment_count: number;
+  blocking_modelo_reference_count: number;
+  stale_draft_revision_reference_count: number;
+  bucket_event_count: number;
+  receipt_truncated: boolean;
 };
 
 /**

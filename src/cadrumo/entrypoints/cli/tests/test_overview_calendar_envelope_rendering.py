@@ -1,4 +1,4 @@
-"""The CLI calendar renders the served filing-year support and never an empty unsupported year.
+"""The CLI calendar renders the served filing-year support, and a year outside the span as projected.
 
 Each case reads the calendar through the registered operation and renders it through the command line's calendar output.
 """
@@ -31,11 +31,10 @@ def _cli_support(read: OverviewCalendarSnapshot) -> tuple[list[str], list[str]]:
     ]
 
 
-def test_the_cli_calendar_renders_the_served_support_and_never_an_empty_unsupported_year(tmp_path: Path) -> None:
+def test_the_cli_calendar_renders_the_served_support_and_a_year_below_the_floor_as_projected(tmp_path: Path) -> None:
     with materialised_persona(PERSONA, tmp_path, ReplayScope.PROFILE, reuse=True) as replayed:
         world = replayed.world
         envelope = world.operation.supported_filing_years()
-        assert envelope.admits_coordinate(envelope.horizon + 1)
         supported = overview_calendar(world, envelope.horizon)
         projected = overview_calendar(world, envelope.horizon + 1)
         below = overview_calendar(world, envelope.floor - 1)
@@ -43,5 +42,6 @@ def test_the_cli_calendar_renders_the_served_support_and_never_an_empty_unsuppor
 
     assert _cli_support(supported) == (["supported", floor], [])
     assert _cli_support(projected) == (["projected", floor], ["overview.calendar.support.projected"])
-    assert _cli_support(below) == (["below_floor", floor], ["overview.calendar.support.below_floor"])
+    assert _cli_support(below) == (["projected", floor], ["overview.calendar.support.projected"])
     assert registry_deadline_rows(projected)
+    assert registry_deadline_rows(below)

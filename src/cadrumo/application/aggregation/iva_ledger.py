@@ -674,10 +674,12 @@ def aggregate_iva_ledger_observations_from_repositories(
     # Only the in-window subset is decrypted and classified. Out-of-window
     # catalogue rows come from the plaintext date index and are reported
     # uniformly as ``OUTSIDE_PERIOD`` because decrypted-field gates cannot run
-    # for those rows. A period with no calendar span falls back to the
-    # unfiltered load.
+    # for those rows. A period with no calendar span is given the rows dated
+    # in its filing year, the only ones it can concern.
     if not period.has_date_span():
-        window = repository.load(operation=operation)
+        window = repository.load_dated_in_range(
+            date(period.filing_year, 1, 1), date(period.filing_year, 12, 31), operation=operation
+        )
         out_of_window_summary = None
     else:
         date_partition = repository.partition_by_date_range(period.start_date, period.end_date, operation=operation)

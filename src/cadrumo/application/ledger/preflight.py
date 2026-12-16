@@ -450,7 +450,8 @@ def load_period_preflight_catalogue(
     and the preflight reports it as unsupported.
     """
     if not period.has_date_span():
-        return repository.load(operation=operation)
+        # Such a period files no row, so nothing is read for it; the preflight reports it as unsupported.
+        return TransactionCatalogue()
     return repository.partition_by_date_range(period.start_date, period.end_date, operation=operation).in_window
 
 

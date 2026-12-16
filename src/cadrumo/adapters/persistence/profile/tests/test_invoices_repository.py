@@ -22,6 +22,7 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 from .....domain.invoices.enums import IvaRate
 from .....domain.invoices.models import Invoice
 from .....domain.transactions.enums import TransactionDirection
+from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from .....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ...tests.runtime_profile_fixture import bucket_scoped_runtime_profile_fixture
@@ -100,7 +101,9 @@ class TestTransactionCatalogueRoundTrip:
     """Save -> fresh repository -> load must yield a value-equal catalogue."""
 
     def test_empty_catalogue_loads_when_nothing_persisted(self) -> None:
-        catalogue = TransactionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=pinned_operation_for_tests())
+        catalogue = every_transaction(
+            TransactionCatalogueRepository(bucket_id=_BUCKET_ID), operation=pinned_operation_for_tests()
+        )
         assert len(catalogue) == 0
 
     def test_transaction_round_trip_preserves_model(self) -> None:
@@ -109,5 +112,7 @@ class TestTransactionCatalogueRoundTrip:
             original = TransactionCatalogue.from_transactions(transactions, authority=pinned_operation_for_tests())
             TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(original, operation=pinned_operation_for_tests())
 
-            reloaded = TransactionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=pinned_operation_for_tests())
+            reloaded = every_transaction(
+                TransactionCatalogueRepository(bucket_id=_BUCKET_ID), operation=pinned_operation_for_tests()
+            )
             assert reloaded == original

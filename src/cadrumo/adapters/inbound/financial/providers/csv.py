@@ -25,6 +25,7 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from functools import lru_cache
 from pathlib import Path
 from typing import override
 
@@ -594,10 +595,17 @@ def _has_aeat_ledger_export_header(rows: list[list[str]]) -> bool:
     return any(set(header_lookup(row)) >= _AEAT_LEDGER_EXPORT_HEADERS for row in rows[:10] if any(row))
 
 
+@lru_cache(maxsize=512)
+def _normalized_aliases(aliases: tuple[str, ...]) -> tuple[str, ...]:
+    # Every row of a statement resolves the same alias tuples; normalizing them
+    # once rather than per row and per alias was most of a large file's read.
+    return tuple(normalize_header(alias) for alias in aliases)
+
+
 def find_column(lookup: Mapping[str, str], aliases: tuple[str, ...]) -> str | None:
     """Resolve the first matching original header for ``aliases``."""
-    for alias in aliases:
-        header = lookup.get(normalize_header(alias))
+    for alias in _normalized_aliases(aliases):
+        header = lookup.get(alias)
         if header is not None:
             return header
     return None

@@ -92,9 +92,6 @@ class _UndeclaredFamilyAuthority:
     def __init__(self, operation: PinnedAuthorityOperation) -> None:
         self._pinned = PinnedRetencionSoportadaWriteAuthority(operation)
 
-    def admits_ejercicio(self, ejercicio: int) -> bool:
-        return self._pinned.admits_ejercicio(ejercicio)
-
     def declares_family(self, ejercicio: int) -> bool:
         del ejercicio
         return False
@@ -279,27 +276,23 @@ def test_a_payer_carrying_the_taxpayers_own_tax_id_is_refused(
         assert repository.load_records(_EJERCICIO) == ()
 
 
-def test_the_real_authority_refuses_an_unsupported_ejercicio_and_declares_the_family_for_a_supported_one(
+def test_the_real_authority_records_an_ejercicio_below_the_floor_and_declares_the_family_for_a_supported_one(
     tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     authority = PinnedRetencionSoportadaWriteAuthority(operation)
-    unsupported = 2000
-    assert not authority.admits_ejercicio(unsupported)
-    assert authority.admits_ejercicio(_EJERCICIO)
+    below = operation.supported_filing_years().floor - 1
     assert authority.declares_family(_EJERCICIO)
     with isolated_runtime_profile(tmp_path=tmp_path):
         repository = _repository()
-        with pytest.raises(RetencionSoportadaWriteRefusedError) as refused:
-            record_retencion_soportada(
-                _record(repository, ejercicio=unsupported),
-                repository=repository,
-                authority=authority,
-                custody=active_bucket_custody(),
-                taxpayer_tax_id=_TAXPAYER,
-                expected_revision_id=ABSENT_SECURE_OBJECT_REVISION_ID,
-            )
-        assert refused.value.reason == "ejercicio_unsupported"
-        assert repository.load_records(unsupported) == ()
+        record_retencion_soportada(
+            _record(repository, ejercicio=below),
+            repository=repository,
+            authority=authority,
+            custody=active_bucket_custody(),
+            taxpayer_tax_id=_TAXPAYER,
+            expected_revision_id=ABSENT_SECURE_OBJECT_REVISION_ID,
+        )
+        assert len(repository.load_records(below)) == 1
 
 
 def test_an_ejercicio_whose_revision_declares_no_family_member_is_refused(

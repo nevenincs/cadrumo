@@ -40,9 +40,14 @@ mode, behind a bearer key on every request (:class:`DoorKeys`). The bearer's
 form is judged by the door alone; a request without a key of the current form,
 or with a key anywhere in its URL, is refused at once. Each key is verified by
 the runtime on a ticketed door connection of its own before any MCP code runs
-for the request, and before the secret has matched every refusal is the same
-401 with ``WWW-Authenticate: Bearer``, no reason and no body read. Neither
-Host nor Origin is checked, and no CORS header or OAuth metadata is served.
+for the request. A refusal of the credential itself (a key absent, removed,
+expired or not matching, or no bearer of the current form) is the same 401
+with ``WWW-Authenticate: Bearer``, no reason and no body read. A refusal that
+says nothing of the key, because the runtime or its key store cannot answer
+now, is 503 with ``Retry-After`` instead, so an agent waits rather than asks
+for a new key; a use the person has switched off or narrowed is a bare 403
+(:func:`door_refusal`). Neither Host nor Origin is checked, and
+no CORS header or OAuth metadata is served.
 """
 
 from __future__ import annotations
@@ -52,12 +57,14 @@ import contextlib
 import errno
 import io
 import ipaddress
+import math
 import socket
 import sys
 import threading
 import time
 from collections.abc import Callable, Generator
 from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Final, override
@@ -70,6 +77,8 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from cadrumo.adapters.persistence.storage.custody.api_key_form import API_KEY_PREFIX, parse_api_key
 from cadrumo_client.contracts import service_access
+from cadrumo_client.contracts.access_refusals import AccessDenialCode
+from cadrumo_client.contracts.automation_codes import AutomationCustodyCode
 from cadrumo_client.contracts.contracts import RefusalError
 from cadrumo_client.contracts.service_access import DoorSwitch
 from cadrumo_client.transport.framing import VerifiedConnection
@@ -388,9 +397,99 @@ _BEARER: Final = b"bearer"
 _AUTHORIZATION: Final = b"authorization"
 
 
-async def _refuse(scope: Scope, receive: Receive, send: Send) -> None:
-    """The one refusal before a key's secret matched: no reason, no body, the same for every cause."""
+RETRY_AFTER_SECONDS: Final = 2
+"""How long a transient refusal asks the agent to wait before it presents its key again."""
+
+_TRANSIENT_DENIALS: Final = frozenset(
+    {
+        AccessDenialCode.KEY_STORE_UNAVAILABLE.value,
+        AccessDenialCode.SUBJECT_BUSY.value,
+        AccessDenialCode.RUNTIME_CHANGED.value,
+        AccessDenialCode.STORAGE_UNAVAILABLE.value,
+        AccessDenialCode.CUSTODY_UNAVAILABLE.value,
+        AccessDenialCode.CUSTODY_RECOVERING.value,
+        AccessDenialCode.CLOCK_UNTRUSTED.value,
+        AccessDenialCode.CLOCK_INVALID.value,
+        AccessDenialCode.PROFILE_LOCKED.value,
+        AccessDenialCode.OS_SESSION_UNAVAILABLE.value,
+        AccessDenialCode.DOOR_UNAVAILABLE.value,
+        AccessDenialCode.CONNECTION_MISMATCH.value,
+        AccessDenialCode.AUTHENTICATION_REQUIRED.value,
+        AccessDenialCode.SESSION_INACTIVE.value,
+        AutomationCustodyCode.UNAVAILABLE.value,
+        AutomationCustodyCode.CONFLICT.value,
+    }
+)
+"""Key refusals of a condition on the runtime's side that a later request can find cleared."""
+
+_DENIED_DENIALS: Final = frozenset(
+    {
+        AccessDenialCode.AUTOMATION_SUSPENDED.value,
+        AccessDenialCode.DOOR_SWITCHED_OFF.value,
+        AccessDenialCode.PRIVILEGE_EXPANSION.value,
+    }
+)
+"""Refusals the person chose: the key is sound, and neither a new key nor a retry soon is admitted."""
+
+
+@dataclass(frozen=True, slots=True)
+class DoorRefusal:
+    """Why the door refused a request before its key was admitted.
+
+    ``status`` is 401 when the key cannot be used, 403 when the person denies
+    its use, and 503 when the runtime cannot answer now; only a 503 has
+    ``retry_after``, the whole seconds to wait.
+    """
+
+    status: int = 401
+    retry_after: int | None = None
+
+
+CREDENTIAL_REFUSAL: Final = DoorRefusal()
+DENIED_REFUSAL: Final = DoorRefusal(status=403)
+TRANSIENT_REFUSAL: Final = DoorRefusal(status=503, retry_after=RETRY_AFTER_SECONDS)
+
+
+def _seconds_until(instant: datetime) -> int:
+    return max(1, math.ceil((instant - datetime.now(UTC)).total_seconds()))
+
+
+def door_refusal(error: RefusalError | FrontendRefusedError | OSError) -> DoorRefusal:
+    """Classify a refusal met while the runtime verified a key: unusable key (401), denied (403) or transient (503).
+
+    A transport refusal never speaks of the key, so it is always transient. A
+    refusal not named here stays a credential refusal, so the door never
+    invites a retry the runtime would not honour.
+    """
+    if isinstance(error, (OSError, RefusalError)):
+        return TRANSIENT_REFUSAL
+    if error.reason in _DENIED_DENIALS:
+        return DENIED_REFUSAL
+    if error.reason not in _TRANSIENT_DENIALS:
+        return CREDENTIAL_REFUSAL
+    releases_by = error.holder_releases_by
+    if releases_by is not None:
+        return DoorRefusal(status=503, retry_after=_seconds_until(releases_by))
+    return TRANSIENT_REFUSAL
+
+
+async def _refuse(scope: Scope, receive: Receive, send: Send, refusal: DoorRefusal = CREDENTIAL_REFUSAL) -> None:
+    """Answer a refusal before a key was admitted: no reason and no body, whatever its cause.
+
+    An unusable key is the one 401 with ``WWW-Authenticate: Bearer``; a denied
+    one is a bare 403; a transient one is 503 with ``Retry-After``.
+    """
+    if refusal.retry_after is not None:
+        await _unavailable(scope, receive, send, refusal.retry_after)
+        return
+    if refusal.status == 403:
+        await Response(status_code=403)(scope, receive, send)
+        return
     await Response(status_code=401, headers={"WWW-Authenticate": "Bearer"})(scope, receive, send)
+
+
+async def _unavailable(scope: Scope, receive: Receive, send: Send, retry_after: int = RETRY_AFTER_SECONDS) -> None:
+    await Response(status_code=503, headers={"Retry-After": str(retry_after)})(scope, receive, send)
 
 
 def presented_key(scope: Scope) -> tuple[UUID, bytearray] | None:
@@ -504,27 +603,28 @@ class DoorKeys:
         self._admitting = asyncio.Lock()
         self._sweeper: asyncio.Task[None] | None = None
 
-    def _open_client(self, key_id: UUID, key: bytearray) -> FrontendClient | None:
+    def _open_client(self, key_id: UUID, key: bytearray) -> FrontendClient | DoorRefusal:
         try:
             connection = self._connect()
         except (RefusalError, FrontendRefusedError, OSError):
+            # No key was presented: whatever refused the connection, it says nothing of the key.
             _wipe(key)
-            return None
+            return TRANSIENT_REFUSAL
         try:
             return FrontendClient.on_door_key(connection, key_id, key, deadline=time.monotonic() + _KEY_FRAME_SECONDS)
-        except (RefusalError, FrontendRefusedError, OSError):
+        except (RefusalError, FrontendRefusedError, OSError) as error:
             connection.close()
-            return None
+            return door_refusal(error)
         except BaseException:
             connection.close()
             raise
         finally:
             _wipe(key)
 
-    async def _open(self, key_id: UUID, key: bytearray) -> _KeyBinding | None:
+    async def _open(self, key_id: UUID, key: bytearray) -> _KeyBinding | DoorRefusal:
         client = await asyncio.to_thread(self._open_client, key_id, key)
-        if client is None:
-            return None
+        if isinstance(client, DoorRefusal):
+            return client
         binding = _KeyBinding(key_id, client)
         loop = asyncio.get_running_loop()
 
@@ -554,30 +654,33 @@ class DoorKeys:
                 if binding.in_flight == 0 and binding.last_used <= deadline:
                     self._retire(binding)
 
-    async def _admitted(self, key_id: UUID, key: bytearray) -> _KeyBinding | None:
-        """Return the key's binding with this request's key verified and its lock held, or ``None`` when refused."""
+    async def _admitted(self, key_id: UUID, key: bytearray) -> _KeyBinding | DoorRefusal:
+        """Return the key's binding with this request's key verified and its lock held, or why it was refused."""
         async with self._admitting:
             binding = self._bindings.get(key_id)
             if binding is not None and not binding.live:
                 self._retire(binding)
                 binding = None
             if binding is None:
-                binding = await self._open(key_id, key)
-                if binding is None:
-                    return None
-                self._bindings[key_id] = binding
-                await binding.lock.acquire()
-                return binding
+                opened = await self._open(key_id, key)
+                if isinstance(opened, DoorRefusal):
+                    return opened
+                self._bindings[key_id] = opened
+                await opened.lock.acquire()
+                return opened
         await binding.lock.acquire()
         try:
             await asyncio.to_thread(
                 binding.client.present_door_key, key_id, key, deadline=time.monotonic() + _KEY_FRAME_SECONDS
             )
-        except (RefusalError, FrontendRefusedError, OSError):
+        except (RefusalError, FrontendRefusedError, OSError) as error:
             binding.lock.release()
             if not binding.live:
+                # The runtime retired the session or lost the connection, as when it restarts:
+                # the next request opens a fresh binding and gets the key's own answer.
                 self._retire(binding)
-            return None
+                return TRANSIENT_REFUSAL
+            return door_refusal(error)
         except BaseException:
             binding.lock.release()
             raise
@@ -586,7 +689,7 @@ class DoorKeys:
         if not binding.live:
             binding.lock.release()
             self._retire(binding)
-            return None
+            return TRANSIENT_REFUSAL
         return binding
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -596,8 +699,8 @@ class DoorKeys:
             await _refuse(scope, receive, send)
             return
         binding = await self._admitted(*presented)
-        if binding is None:
-            await _refuse(scope, receive, send)
+        if isinstance(binding, DoorRefusal):
+            await _refuse(scope, receive, send, binding)
             return
         binding.in_flight += 1
         try:
@@ -635,7 +738,7 @@ def door_application(admitted: Callable[[], bool], keys: DoorKeys) -> ASGIApp:
         if scope["type"] != "http":
             return
         if not admitted():
-            await Response(status_code=503)(scope, receive, send)
+            await _unavailable(scope, receive, send)
             return
         if scope.get("path") == MCP_PATH:
             await keys(scope, receive, send)

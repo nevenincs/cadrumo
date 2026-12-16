@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Protocol
 
@@ -53,6 +53,7 @@ from .record_group_pension import read_pension_group_items
 from .record_group_reduction import LeaseReductionServer, reduction_works
 from .record_group_words import group_kind_words, ledger_row_kind_words, member_kind_words, refusal_words, row_actions
 from .record_row_words import record_relation_words, record_row_summary_words, summarised_sections
+from .rental_records import canonical_rental_ref
 
 if TYPE_CHECKING:
     from ...core.external_constants import OutputLanguage
@@ -64,10 +65,18 @@ if TYPE_CHECKING:
 
 
 class LedgerRowsLoader(Protocol):
-    """Read every ledger row of one profile, in any lifecycle state, without writing it."""
+    """Read the ledger rows of one profile, in any lifecycle state, naming given leases or properties."""
 
-    def __call__(self, profile_id: str, /, *, operation: PinnedAuthorityOperation) -> Iterable[Transaction]:
-        """Return the rows of ``profile_id`` decoded under ``operation``."""
+    def __call__(
+        self,
+        profile_id: str,
+        /,
+        *,
+        leases: Collection[str],
+        properties: Collection[str],
+        operation: PinnedAuthorityOperation,
+    ) -> Iterable[Transaction]:
+        """Return the rows of ``profile_id`` naming one of ``leases`` or ``properties``, decoded under ``operation``."""
         ...
 
 
@@ -151,6 +160,11 @@ def _group_order(
             placed.add(head)
             groups.append((head, _members(head, children, placed)))
     return groups
+
+
+def _rental_refs(section_key: str, path_values: Mapping[str, str]) -> tuple[str, ...]:
+    """Return the references a ledger row carries to name each row the profile holds in ``section_key``."""
+    return tuple(canonical_rental_ref(row_key) for row_key in sorted(rows_from_facts(section_key, path_values)))
 
 
 def _ledger_index(rows: Mapping[str, _Row], ledger_rows: Iterable[Transaction]) -> dict[str, list[Transaction]]:
@@ -365,7 +379,12 @@ def _stream(
         path_values,
         schema=schema,
         kind=request.group_kind,
-        ledger_rows=ledger_rows(profile_id, operation=authority_operation),
+        ledger_rows=ledger_rows(
+            profile_id,
+            leases=_rental_refs(ARRENDAMIENTO_SECTION, path_values),
+            properties=_rental_refs(INMUEBLE_SECTION, path_values),
+            operation=authority_operation,
+        ),
         language=language,
         reductions=LeaseReductionServer(
             reduction_works(work_units(profile_id)), operation=authority_operation, schema=schema, language=language

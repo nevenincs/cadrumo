@@ -20,7 +20,6 @@ from cadrumo_client.contracts.service_access import PeerClass
 from ....core.operations import OperationEffect
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.schema_extraction import ExtractionProfileDefinition
-from ....domain.calculations.registry.schema_references import TemporalSupportEnvelope
 from ...operations.access_resolution import ResolvedOperationAccess
 from ...operations.owner import OperationExecutorContext
 from ...operations.registry import OperationRegistry
@@ -104,7 +103,6 @@ class Parser:
         pdf_bytes: bytes,
         *,
         filing_year: int,
-        supported_filing_years: TemporalSupportEnvelope,
         extraction_profile: ExtractionProfileDefinition,
     ) -> Borrador100ImportObservation:
         assert not self.fence.active, "PDF parsing must finish before COMMIT authority"

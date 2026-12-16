@@ -155,7 +155,7 @@ def test_common_ledger_parameters_keep_their_full_command_order_and_identity() -
         ),
         "app_ledger_archive": ("transaction_id", "reason", "yes", "actor"),
         "app_ledger_attach": ("transaction_id", "purchase_invoice_evidence_id", "attachment_ids", "actor"),
-        "app_ledger_check": ("bucket_id_option", "period", "year"),
+        "app_ledger_check": ("bucket_id_option", "period", "year", "every_period"),
         "app_ledger_restore": ("transaction_id", "reason", "yes", "actor"),
         "app_ledger_stash": ("transaction_id", "reason", "yes", "actor"),
         "app_ledger_status": ("period", "year"),

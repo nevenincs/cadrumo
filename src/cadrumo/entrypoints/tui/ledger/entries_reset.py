@@ -37,15 +37,15 @@ def reset_preview_lines(preview: LedgerResetOperationResult) -> tuple[str, ...]:
     """Say what resetting would do, as the dry run reported it."""
     report = preview.report
     lines = [
-        tr("tui.ledger.entry_tools.reset.would_remove", count=len(report.removed_transaction_ids)),
+        tr("tui.ledger.entry_tools.reset.would_remove", count=report.removed_transaction_count),
         tr(
             "tui.ledger.entry_tools.reset.cascade",
-            evidence=len(report.cascaded_purchase_invoice_evidence_ids),
-            attachments=len(report.cascaded_attachment_ids),
+            evidence=report.cascaded_purchase_invoice_evidence_count,
+            attachments=report.cascaded_attachment_count,
         ),
     ]
     if report.stale_draft_revision_references:
-        lines.append(tr("tui.ledger.entry_tools.stale_drafts", count=len(report.stale_draft_revision_references)))
+        lines.append(tr("tui.ledger.entry_tools.stale_drafts", count=report.stale_draft_revision_reference_count))
     if report.blocking_modelo_references:
         lines.append(tr("tui.ledger.entry_tools.reset.blocked"))
         lines.extend(
@@ -203,7 +203,7 @@ class LedgerResetScreen(LedgerConfirmationFlowScreen):
         preview = self.preview
         if preview is None:
             raise InternalInvariantError("a reset was confirmed without a preview")
-        count = len(preview.report.removed_transaction_ids)
+        count = preview.report.removed_transaction_count
 
         def decided(accepted: bool | None) -> None:
             if accepted is not True:
@@ -248,7 +248,7 @@ class LedgerResetScreen(LedgerConfirmationFlowScreen):
     @staticmethod
     def _result_text(result: LedgerResetOperationResult) -> str:
         if result.report.reset:
-            return tr("tui.ledger.entry_tools.reset.done", count=len(result.report.removed_transaction_ids))
+            return tr("tui.ledger.entry_tools.reset.done", count=result.report.removed_transaction_count)
         return tr("tui.ledger.entry_tools.reset.not_done")
 
     def _offer_again(self) -> None:

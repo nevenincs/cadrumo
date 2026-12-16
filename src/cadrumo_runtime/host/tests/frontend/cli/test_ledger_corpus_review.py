@@ -109,13 +109,21 @@ def _find(rows: list[dict[str, Any]], needle: str) -> dict[str, Any]:
     return next(row for row in rows if needle in row["description"])
 
 
+def _first_exercise(profile: NativeCliProfileFixture) -> str:
+    """Return the filing year of the corpus's earliest row; a review reads one period's rows."""
+    return min(str(row["date"]) for row in _list_rows(profile))[:4]
+
+
 def _set_group(profile: NativeCliProfileFixture, transaction_id: str, label: str) -> None:
     result = _invoke(profile, ["app", "ledger", "update", transaction_id, "--group", label])
     assert result.exit_code == 0, result.output
 
 
 def test_review_renders_corpus(_corpus_profile: NativeCliProfileFixture) -> None:
-    result = _invoke(_corpus_profile, ["app", "ledger", "review"])
+    exercise = _first_exercise(_corpus_profile)
+    result = _invoke(
+        _corpus_profile, ["app", "ledger", "review", "--filter", "period=0A", "--filter", f"year={exercise}"]
+    )
     assert result.exit_code == 0, result.output
 
 
@@ -144,14 +152,28 @@ def test_review_filter_by_period_and_status(_corpus_profile: NativeCliProfileFix
         ["app", "ledger", "review", "--filter", "period=1T", "--filter", "year=2025"],
     )
     assert by_period.exit_code == 0, by_period.output
-    by_status = _invoke(_corpus_profile, ["app", "ledger", "review", "--filter", "status=pending"])
+    exercise = _first_exercise(_corpus_profile)
+    by_status = _invoke(
+        _corpus_profile,
+        [
+            "app",
+            "ledger",
+            "review",
+            "--filter",
+            "status=pending",
+            "--filter",
+            "period=0A",
+            "--filter",
+            f"year={exercise}",
+        ],
+    )
     assert by_status.exit_code == 0, by_status.output
 
 
 def test_preflight_and_check_surface_missing_facts(_corpus_profile: NativeCliProfileFixture) -> None:
     preflight = _invoke(_corpus_profile, ["app", "ledger", "preflight", "--period", "1T", "--year", "2025"])
     assert preflight.exit_code == 0, preflight.output
-    check = _invoke(_corpus_profile, ["app", "ledger", "check"])
+    check = _invoke(_corpus_profile, ["app", "ledger", "check", "--every-period"])
     assert check.exit_code == 0, check.output
 
 
@@ -210,7 +232,13 @@ def test_group_label_assign_filter_and_grouped_display(_corpus_profile: NativeCl
     labels = {row["group_label"] for row in _list_rows(_corpus_profile)}
     assert "Proyecto Acme" in labels and None in labels
 
-    grouped = _invoke(_corpus_profile, ["app", "ledger", "list", "--by-group"])
+    # A grouped listing reads a period's rows: the exercise both grouped rows were filed in.
+    exercise = str(a["date"])[:4]
+    assert str(b["date"])[:4] == exercise
+    grouped = _invoke(
+        _corpus_profile,
+        ["app", "ledger", "list", "--by-group", "--filter", "period=0A", "--filter", f"year={exercise}"],
+    )
     assert grouped.exit_code == 0, grouped.output
     assert "# Proyecto Acme" in grouped.output
 

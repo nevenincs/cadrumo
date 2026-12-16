@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import replace
 from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
@@ -36,12 +35,11 @@ from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPortsFactory, require_exact_ledger_action_ports
-from .actions_common import display_decimal, resolve_revision_guarded_transaction_repository
+from .actions_common import display_decimal, require_transaction
 from .actions_split_merge import split_transaction
-from .id_resolution import resolve_transaction_id
+from .id_resolution import open_stored_transaction
 from .models import SplitChildCommand, SplitTransactionResult
 from .persistence_ports import LedgerWriteRefusedBeforeWriteError
-from .pinned_transaction_repository import PinnedRevisionedTransactionRepository
 from .read_access import resolve_ledger_request_commit_access
 
 LEDGER_SPLIT_OPERATION_DEFINITION_ID = "ledger.split.manual"
@@ -178,7 +176,7 @@ class LedgerSplitExecutionResult(BaseModel):
 
 
 class LedgerSplitExecutor:
-    """Resolve the prefix and commit its split under one pinned full-catalogue revision."""
+    """Resolve the prefix by the id index and split the one row it names, guarded on that row."""
 
     def __init__(
         self,
@@ -210,13 +208,10 @@ class LedgerSplitExecutor:
             operation: PinnedAuthorityOperation = context.authority_operation
             ports = self._ports_factory(bucket_id=bucket_id, operation=operation)
             require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
-            revisioned_repository = resolve_revision_guarded_transaction_repository(
-                bucket_id=bucket_id,
-                repository=ports.transaction_repository,
+            transaction_id, opened = open_stored_transaction(
+                payload.transaction_id, ports.transaction_repository, operation=operation
             )
-            catalogue, revision_id = revisioned_repository.load_revisioned(operation=operation)
-            transaction_id = resolve_transaction_id(payload.transaction_id, catalogue.transactions)
-            current = catalogue.transactions[transaction_id]
+            current = require_transaction(opened, transaction_id)
             children = tuple(
                 SplitChildCommand(
                     amount=_decode_decimal(child.amount),
@@ -230,13 +225,7 @@ class LedgerSplitExecutor:
                 child_count=len(children),
                 parent_business_classification=current.business_classification,
             )
-            pinned_repository = PinnedRevisionedTransactionRepository(
-                repository=revisioned_repository,
-                catalogue=catalogue,
-                revision_id=revision_id,
-                action="split",
-            )
-            pinned_ports = replace(ports, transaction_repository=pinned_repository)
+            # The split reads its parent again by id and writes it guarded on that read.
             result = split_transaction(
                 bucket_id=bucket_id,
                 transaction_id=transaction_id,
@@ -244,7 +233,7 @@ class LedgerSplitExecutor:
                 actor=actor,
                 source_command="aeat app ledger split",
                 reason=payload.reason,
-                ports=pinned_ports,
+                ports=ports,
             )
             return _operation_result(
                 profile_id=payload.profile_id,

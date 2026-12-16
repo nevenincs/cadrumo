@@ -24,10 +24,12 @@ implementations and unauthorised CLI surfaces.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date
 from decimal import Decimal
 from functools import cache
 from pathlib import Path
+from typing import override
 
 import pytest
 
@@ -57,6 +59,7 @@ from ....domain.iva.oss import OssIossRegime
 from ....domain.iva.schema import EUMemberState, InvoiceKind, IvaRateKind
 from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.models import TransactionCatalogue
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ....tests.inventory import REPO_ROOT
 from ...invoices.catalogue_reads_ports import InvoiceCatalogueReadPorts
 from .. import oss_ioss_resolver as oss_ioss_module
@@ -144,9 +147,23 @@ class _OneInvoiceReader:
         return self._catalogue
 
 
-class _EmptyTransactionReader:
+class _EmptyTransactionReader(InMemoryLedgerReads):
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue()
+
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        named = set(transaction_ids)
+        return TransactionCatalogue.from_transactions(
+            (
+                transaction
+                for transaction in self.load(operation=operation).values()
+                if transaction.transaction_id in named
+            ),
+            authority=operation,
+        )
 
     def partition_by_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation

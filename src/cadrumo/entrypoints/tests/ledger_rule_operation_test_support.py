@@ -47,6 +47,7 @@ from ...domain.buckets.event import (
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.classification_rule import LedgerClassificationRule
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
+from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..ledger_action_composition import compose_ledger_action_ports
 
@@ -244,7 +245,7 @@ def prepare_ledger_rule_operation_conformance_case(
             expected_effect = OperationEffect.UPDATED
 
     rules_before = repository.list_rules()
-    transactions_before = ports.transaction_repository.load(operation=operation)
+    transactions_before = every_transaction(ports.transaction_repository, operation=operation)
     history_before = ports.bucket_event_repository.load()
     return LedgerRuleOperationConformanceCase(
         definition_id=operation_id,
@@ -325,7 +326,7 @@ def _assert_rule_added(
     assert stored.actor == (case.request.actor or bucket_id)
     assert len(stored_rules) == len(case.rules_before) + 1
     assert all(by_id.get(str(rule.rule_id)) == rule for rule in case.rules_before)
-    assert ports.transaction_repository.load(operation=operation) == case.transactions_before
+    assert every_transaction(ports.transaction_repository, operation=operation) == case.transactions_before
     assert ports.bucket_event_repository.load() == case.history_before
 
 
@@ -340,7 +341,7 @@ def _assert_rule_listed(
     assert isinstance(projection, LedgerRuleListProjection)
     assert projection.profile_id == case.profile_id
     assert projection.rules == tuple(LedgerRuleRowProjection.from_rule(rule) for rule in case.rules_before)
-    assert ports.transaction_repository.load(operation=operation) == case.transactions_before
+    assert every_transaction(ports.transaction_repository, operation=operation) == case.transactions_before
     assert ports.bucket_event_repository.load() == case.history_before
 
 
@@ -358,7 +359,7 @@ def _assert_rules_applied(
     assert isinstance(projection, LedgerRuleApplyProjection)
     plan = case.expected_plan
     assert plan is not None
-    after_catalogue = ports.transaction_repository.load(operation=operation)
+    after_catalogue = every_transaction(ports.transaction_repository, operation=operation)
     after_history = ports.bucket_event_repository.load()
     assert all(after_history.events.get(event_id) == event for event_id, event in case.history_before.events.items())
     new_events = tuple(

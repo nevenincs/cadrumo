@@ -14,12 +14,14 @@ from pydantic import BaseModel, NonNegativeInt, model_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
+from ...core.errors.hierarchy import InternalInvariantError
 from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
 from ...core.gasto_capital_inmobiliario import GastoCapitalInmobiliario
 from ...core.i18n.render import tr
 from ...core.ledger_sort import LedgerSortField, LedgerSortOrder
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.categories.public_payee import DatedPublicPayees
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
 from ...domain.transactions.models import Transaction, TransactionCatalogue
@@ -118,6 +120,7 @@ def ledger_list_row(
     invoices: InvoiceLookup | None = None,
     language: OutputLanguage = DEFAULT_OUTPUT_LANGUAGE,
     operation: PinnedAuthorityOperation,
+    public_payees: DatedPublicPayees | None = None,
 ) -> LedgerTransactionReviewProjection:
     """One listed row: the canonical payload plus the list's own facts, its reason's words said in ``language``.
 
@@ -125,7 +128,9 @@ def ledger_list_row(
     declarations read it; empty when it pays none that states a retención.
     ``invoices`` finds the catalogue invoice the movement is linked to, whose
     kind decides whether its document makes it a purchase; omitted, the
-    movement is read as linked to none.
+    movement is read as linked to none. ``public_payees`` is the page's one
+    reader of the registry's public payees through ``operation``; omitted, this
+    row reads its own.
     """
     source = classification_reason_source(transaction.classification_reason)
     words = classification_reason_words(source, language)
@@ -133,7 +138,9 @@ def ledger_list_row(
     scope_words = iva_scope_words(transaction, language, operation=operation)
     lookup: InvoiceLookup = invoices if invoices is not None else dict[str, Invoice]()
     classification = linked_invoice_classification(transaction, lookup)
-    payee_offer = public_payee_classification(transaction, authority=operation)
+    payee_offer = public_payee_classification(
+        transaction, payees=public_payees if public_payees is not None else DatedPublicPayees(operation)
+    )
     return LedgerTransactionReviewProjection(
         transaction=LedgerTransactionProjection.from_payload(
             ledger_transaction_payload(transaction, authority=operation), language=language
@@ -201,15 +208,14 @@ def listed_movement_withholding(
     listed = {transaction.transaction_id: transaction for transaction in transactions}
     repository = ports.transaction_repository
     paying = {transaction_id for invoice in invoices.values() for transaction_id in invoice.linked_transaction_ids}
-    if isinstance(repository, InvoiceCitingMovementsReaderProtocol):
-        citing = repository.transaction_ids_citing_invoices(tuple(invoices.invoices), operation=ports.operation)
-        paying.update(transaction_id for transaction_ids in citing.values() for transaction_id in transaction_ids)
-        others = repository.load_by_ids(sorted(paying - set(listed)), operation=ports.operation).transactions
-        movements = TransactionCatalogue.from_transactions(
-            (*listed.values(), *others.values()), authority=ports.operation
+    if not isinstance(repository, InvoiceCitingMovementsReaderProtocol):
+        raise InternalInvariantError(
+            "a listed retención needs the ledger's keyed read of the movements citing an invoice"
         )
-    else:
-        movements = repository.load(operation=ports.operation)
+    citing = repository.transaction_ids_citing_invoices(tuple(invoices.invoices), operation=ports.operation)
+    paying.update(transaction_id for transaction_ids in citing.values() for transaction_id in transaction_ids)
+    others = repository.load_by_ids(sorted(paying - set(listed)), operation=ports.operation).transactions
+    movements = TransactionCatalogue.from_transactions((*listed.values(), *others.values()), authority=ports.operation)
     found = received_invoice_movement_withholding(
         invoices,
         movements,
@@ -320,6 +326,7 @@ class LedgerListExecutor:
             # Only what the page's own rows are linked to is read: a page costs the same whatever the ledger holds.
             invoices = listed_movement_invoices(listed, ports=ports, operation=operation)
             withholding = listed_movement_withholding(listed, bucket_id=bucket_id, ports=ports, invoices=invoices)
+            public_payees = DatedPublicPayees(operation)
             return LedgerListProjection(
                 profile_id=payload.profile_id,
                 items=tuple(
@@ -329,6 +336,7 @@ class LedgerListExecutor:
                         invoices=invoices,
                         language=payload.output_language,
                         operation=operation,
+                        public_payees=public_payees,
                     )
                     for item in page.results
                 ),

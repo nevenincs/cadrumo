@@ -27,7 +27,6 @@ from ....application.modelo.projection_declaration import modelo_projection_avai
 from ....application.modelo.projection_operation import ModeloProjectOperationProjection
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.period import Period
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from ....domain.contribuyente.inmueble_record import UsoInmueble, UsoInmuebleTipo, ValorCatastral
 from ....domain.user_profile.values import UserProfileFact
@@ -49,12 +48,7 @@ def _projectable_years() -> tuple[int, ...]:
     operation = published_authority_operation()
     admitted: list[int] = []
     for year in sorted(support.years):
-        try:
-            snapshot = operation.snapshot(
-                "100", filing_year=year, period="0A", grade=RegistryAuthorityGrade.CALCULATION
-            )
-        except FilingYearOutsideSupportEnvelopeError:
-            continue
+        snapshot = operation.snapshot("100", filing_year=year, period="0A", grade=RegistryAuthorityGrade.CALCULATION)
         if modelo_projection_available(
             modelo="100",
             period=Period.from_year_and_code(year, "0A"),

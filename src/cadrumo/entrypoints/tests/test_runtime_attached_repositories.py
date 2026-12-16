@@ -83,6 +83,7 @@ from ...domain.calculations.registry.iva_compensation_annual_partition_bindings 
 from ...domain.calculations.registry.tests.published_authority import published_snapshot
 from ...domain.contribuyente.inventory.records import InventoryLedgerDocument
 from ...domain.modelos.work_unit import WorkUnitCatalogue
+from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.models import TransactionCatalogue
 from ...domain.usage_ratios.model import UsageRatioProfile
 from ...tests.log_records import delivered_text
@@ -212,7 +213,10 @@ with bundled_indexed_authority().operation() as operation:
             lambda: FiledDeclaracionObservationStore(Path("sede-cache")).load_observation(Path("observation")),
         ),
         ("attachment", lambda: AttachmentStore().read_bytes("a" * 64)),
-        ("transactions", lambda: TransactionCatalogueRepository(bucket_id=BUCKET_A_ID).load(operation=operation)),
+        (
+            "transactions",
+            lambda: every_transaction(TransactionCatalogueRepository(bucket_id=BUCKET_A_ID), operation=operation),
+        ),
         ("invoices", lambda: InvoiceCatalogueRepository().load(operation=operation)),
         ("filing_drafts", lambda: ModeloDraftRepository(bucket_id=BUCKET_A_ID).load("d" * 64)),
         ("submission", lambda: SubmissionRepository().list_submission_ids()),
@@ -416,7 +420,7 @@ def test_transaction_repository_default_isolates_bucket_writes(
 
     with active_runtime(tmp_path, BUCKET_B_ID):
         repo = TransactionCatalogueRepository(bucket_id=BUCKET_B_ID)
-        assert len(repo.load(operation=operation).transactions) == 0
+        assert len(every_transaction(repo, operation=operation).transactions) == 0
         repo.save(
             TransactionCatalogue.from_transactions(
                 (runtime_attached_repositories_transaction(BUCKET_B_ID),), authority=operation
@@ -425,7 +429,7 @@ def test_transaction_repository_default_isolates_bucket_writes(
         )
 
     with active_runtime(tmp_path, BUCKET_A_ID):
-        loaded = TransactionCatalogueRepository(bucket_id=BUCKET_A_ID).load(operation=operation)
+        loaded = every_transaction(TransactionCatalogueRepository(bucket_id=BUCKET_A_ID), operation=operation)
 
     assert len(loaded.transactions) == 1
     transaction = next(iter(loaded.transactions.values()))

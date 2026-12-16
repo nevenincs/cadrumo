@@ -78,6 +78,7 @@ from ...domain.contribuyente.inventory.closing_foundations import (
 )
 from ...domain.filing_evidence import FilingEvidenceReference
 from ...domain.renta.retencion_soportada import RetencionSoportadaOrigen
+from ...domain.transactions.ledger_walk import every_transaction
 from ...tests.pdf_fixtures import text_pdf_bytes
 from ...tests.persona_invoices import render_facturae
 from ...tests.persona_types import InventoryBook, Persona, PersonaDocument, WithholdingCertificate, YearEnvelope
@@ -257,9 +258,10 @@ def _imported_transactions(
         raise PersonaMaterialisationError(
             f"{persona.id}: imported {result.imported} of {len(rows)} rows, refused {result.refused_files}"
         )
-    stored = compose_ledger_action_ports(
-        bucket_id=str(world.profile_id), operation=world.operation
-    ).transaction_repository.load(operation=operation)
+    stored = every_transaction(
+        compose_ledger_action_ports(bucket_id=str(world.profile_id), operation=world.operation).transaction_repository,
+        operation=operation,
+    )
     refs = {row.ref for row in rows}
     by_ref = {
         transaction.raw.provider_transaction_id: transaction_id

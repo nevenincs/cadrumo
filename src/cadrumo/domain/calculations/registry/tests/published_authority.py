@@ -24,7 +24,12 @@ from ..facts.resolution import GovernedFactQuery, ResolvedGovernedFact
 from ..governed_fact_scope import governed_facts_in_scope
 from ..ids import RevisionId
 from ..schema import ModeloDefinition, ModeloRevision, RegistrySnapshot
-from ..schema_references import LegalReference, SourceReference
+from ..schema_references import (
+    LegalReference,
+    SourceReference,
+    TemporalProjectionDirection,
+    reachable_authority_grade,
+)
 from ..snapshot_globals import SupportedFilingYearsCatalogue
 from ..static_inspection import RegistryRevisionInspection
 from .legal_quotation import legal_quotation_is_grounded
@@ -48,6 +53,14 @@ class PublishedGovernedFactSource:
         """Return the support envelope of the published generation."""
         with bundled_indexed_authority().operation() as operation:
             return operation.supported_filing_years()
+
+
+def assert_projected_outside_support(snapshot: RegistrySnapshot, direction: TemporalProjectionDirection) -> None:
+    """Assert a snapshot for a year outside the authored span is a projection at calculation grade at most."""
+    assert snapshot.revision_projection_direction is direction
+    ladder = tuple(RegistryAuthorityGrade)
+    reached = reachable_authority_grade(snapshot.revision.effective_authority_grade, direction)
+    assert ladder.index(reached) <= ladder.index(RegistryAuthorityGrade.CALCULATION)
 
 
 def published_snapshot(

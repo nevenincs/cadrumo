@@ -23,6 +23,7 @@ from cadrumo.core.bucket_pointer import resolve_active_bucket_id
 from cadrumo.core.tipos_actividad import TipoActividad
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from cadrumo.domain.user_profile.tests.imputation_criterion_facts import cash_criterion_facts
@@ -125,7 +126,7 @@ def seed_m130_income_transaction(
             },
         )
         with open_test_profile_session(bucket_id):
-            existing = TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=operation)
+            existing = every_transaction(TransactionCatalogueRepository(bucket_id=bucket_id), operation=operation)
             transactions = (*tuple(existing.transactions.values()), income)
             TransactionCatalogueRepository(bucket_id=bucket_id).save(
                 TransactionCatalogue.from_transactions(transactions, authority=operation), operation=operation
@@ -194,7 +195,7 @@ def seed_m130_expense_transaction(
             },
         )
         with open_test_profile_session(bucket_id):
-            existing = TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=operation)
+            existing = every_transaction(TransactionCatalogueRepository(bucket_id=bucket_id), operation=operation)
             transactions = (*tuple(existing.transactions.values()), expense)
             TransactionCatalogueRepository(bucket_id=bucket_id).save(
                 TransactionCatalogue.from_transactions(transactions, authority=operation), operation=operation

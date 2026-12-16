@@ -59,6 +59,7 @@ from .workbench_generation_support import (
     NOW,
     PROFILE_ID,
     Repository,
+    StableLedger,
     StableStore,
     censal_test_operation_definition,
     declaration_work_unit,
@@ -136,7 +137,7 @@ def _declaration_list_door(operation: PinnedAuthorityOperation) -> SecureProfile
         clock=lambda: NOW,
         bucket_event_repository=cast(Any, Repository(BucketEventHistoryCatalogue())),
         ledger_action_ports=ledger_ports(
-            operation, transactions=StableStore(TransactionCatalogue()), invoices=StableStore(InvoiceCatalogue())
+            operation, transactions=StableLedger(TransactionCatalogue()), invoices=StableStore(InvoiceCatalogue())
         ),
         notification_custody_reader=_Custody(4),
         census_observation_reader=_Census(None),
@@ -188,7 +189,6 @@ def test_the_declaration_list_capture_records_every_phase_with_its_seconds_and_c
         "declarations_portfolio",
         "declaration_summaries",
         "ledger_revision",
-        "ledger_transactions",
         "ledger_invoices",
         "related_party_revision",
         "calendar_aeat_evidence",
@@ -198,7 +198,6 @@ def test_the_declaration_list_capture_records_every_phase_with_its_seconds_and_c
         "recheck_work_units",
         "recheck_calculation_revisions",
         "recheck_filings",
-        "recheck_ledger_transactions",
         "recheck_ledger_invoices",
         "recheck_ledger",
         "recheck_related_party",
@@ -216,7 +215,7 @@ def test_the_declaration_list_capture_records_every_phase_with_its_seconds_and_c
     counts = {record.__dict__["phase"]: record.__dict__.get("item_count") for record in records}
     assert counts["work_units"] == counts["declarations_portfolio"] == counts["declaration_summaries"] == 1
     assert counts["calculation_revisions"] == counts["filings"] == counts["bucket_events"] == 0
-    assert counts["ledger_transactions"] == counts["ledger_invoices"] == 0
+    assert counts["ledger_invoices"] == 0
     assert counts["calendar_inputs"] is None, "a phase that counts nothing says so rather than claiming zero"
     _assert_phase_records_are_timed_correlated_and_value_free(records)
 
@@ -258,7 +257,6 @@ def test_both_surfaces_capture_declaration_sources_in_the_same_order(
         "declarations_portfolio",
         "declaration_summaries",
         "ledger_revision",
-        "ledger_transactions",
         "ledger_invoices",
         "related_party_revision",
         "calendar_aeat_evidence",

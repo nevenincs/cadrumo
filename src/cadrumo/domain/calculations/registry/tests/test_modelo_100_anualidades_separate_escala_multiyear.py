@@ -51,10 +51,11 @@ from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from ..authority import PinnedAuthorityOperation
-from ..errors import FilingYearOutsideSupportEnvelopeError
 from ..formula_runtime import calculate_registry_snapshot
 from ..runtime_graph import expression_casilla_refs
 from ..schema import RegistrySnapshot
+from ..schema_references import TemporalProjectionDirection
+from ..tests.published_authority import assert_projected_outside_support
 from .authored_editions import (
     authored_revisions_where,
     filing_grade_exercises,
@@ -346,10 +347,10 @@ def test_regime_off_when_anualidades_reach_base(registry_authority: PinnedAuthor
 
 
 @pytest.mark.parametrize("year", _MANUAL_ANUALIDADES_YEARS)
-def test_pre_floor_casilla_0527_is_authored_manual_and_filing_selection_refuses(
+def test_pre_floor_casilla_0527_is_authored_manual_and_selection_projects_backward(
     registry_authority: PinnedAuthorityOperation, year: int
 ) -> None:
-    """2020-2021 declare 0527 (IMPALIM) as a plain manual scalar; filing refuses the year."""
+    """2020-2021 declare 0527 (IMPALIM) as a plain manual scalar; selection reads the year from the floor."""
     revision = published_authored_revision("100", year=year)
     casilla = next(c for c in revision.casillas if c.id == _c("0527"))
     assert casilla.input_kind == "manual"
@@ -359,8 +360,10 @@ def test_pre_floor_casilla_0527_is_authored_manual_and_filing_selection_refuses(
     supported_years = published_supported_filing_years()
     assert supported_years is not None
     assert year < supported_years.floor
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError):
-        _snapshot(registry_authority, year)
+    assert_projected_outside_support(
+        registry_authority.reading_snapshot("100", filing_year=year, period="0A"),
+        TemporalProjectionDirection.BACKWARD,
+    )
 
 
 @pytest.mark.parametrize("revision_id", _ANEXO_C_OVERLAP_REVISIONS)

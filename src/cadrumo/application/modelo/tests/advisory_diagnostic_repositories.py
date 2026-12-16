@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from typing import override
 
 from ....core.period import Period
 from ....core.secure_object_write import SecureObjectWrite
@@ -28,6 +29,7 @@ from ....domain.prorrata_register.register import (
 from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.models import TransactionCatalogue
 from ....domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ...bienes_inversion.ports import BienesInversionIvaRegisterRepositoryProtocol
 from ...calculations.observations_repository import (
     CalculationObservationRepositoryProtocol,
@@ -233,7 +235,7 @@ class EmptyInvoiceCatalogueReader:
         return InvoiceCatalogue()
 
 
-class EmptyTransactionCatalogueRepository:
+class EmptyTransactionCatalogueRepository(InMemoryLedgerReads):
     """Empty transaction port copied from the Modelo 130 advisory tests."""
 
     def __init__(self, *, bucket_id: str) -> None:
@@ -248,10 +250,12 @@ class EmptyTransactionCatalogueRepository:
         return False
 
     @staticmethod
+    @override
     def load(*, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue()
 
     @staticmethod
+    @override
     def load_for_date_range(start: date, end: date, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         del start, end
         return TransactionCatalogue()

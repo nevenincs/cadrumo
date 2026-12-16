@@ -23,6 +23,7 @@ See Also:
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 from typing import TYPE_CHECKING
@@ -182,7 +183,9 @@ def derive_art109_activity_income_coverage_for_work_unit(
     if repository.bucket_id != work_unit.bucket_id:
         return _insufficient("repository_bucket_mismatch")
     return derive_art109_activity_income_coverage(
-        repository.load(operation=operation), period=period, operation=operation
+        repository.load_dated_in_range(date(period.filing_year, 1, 1), period.end_date, operation=operation),
+        period=period,
+        operation=operation,
     )
 
 

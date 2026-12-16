@@ -28,6 +28,7 @@ from ....domain.buckets.event import BucketEventType
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
+from ....domain.transactions.ledger_walk import every_transaction
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ...operations.models import OperationRequest
@@ -156,7 +157,7 @@ async def test_a_new_amount_with_a_base_and_iva_amount_that_agree_is_written_wit
     assert run.events.effects == [OperationEffect.UNKNOWN, OperationEffect.UPDATED]
     assert run.detail.outcome == "updated"
     assert run.detail.result is not None and run.detail.result.bucket_event_ids
-    (saved,) = run.scenario.ports.transaction_repository.load(operation=operation).transactions.values()
+    (saved,) = every_transaction(run.scenario.ports.transaction_repository, operation=operation).transactions.values()
     assert (saved.raw.amount, saved.taxable_base, saved.iva_amount) == (
         Decimal("850.00"),
         Decimal("702.48"),

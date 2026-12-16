@@ -48,7 +48,7 @@ def build_modelo_spreadsheet_definitions(
                     durability=OperationDurability.RECORDED,
                     cancellation=OperationCancellation.UNSUPPORTED,
                     deadline=OperationDeadline.ABSENT,
-                    replay=OperationReplayPolicy.NONE,
+                    replay=OperationReplayPolicy.IDEMPOTENT_SUBMIT,
                     baseline=OperationBaselinePolicy.REQUEST_BOUND,
                     request_storage=OperationRequestStoragePolicy.SECURE_REFERENCE,
                     sensitive_input=OperationSensitiveInputPolicy.SECURE_REFERENCE,

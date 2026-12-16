@@ -41,6 +41,7 @@ OPERATION_FAMILY_MODULES: Final[tuple[str, ...]] = (
     "cadrumo.application.ledger.allocate_operation",
     "cadrumo.application.ledger.lifecycle_mutation_operation",
     "cadrumo.application.ledger.attachment_mutation_operation",
+    "cadrumo.application.ledger.row_batch_operation",
     "cadrumo.application.bienes_inversion.registered_operation",
     "cadrumo.application.bienes_inversion.registered_executor",
     "cadrumo.application.ledger.check_operation",

@@ -128,6 +128,7 @@ from ...core.operations import (
 from ...core.period import Period
 from ...domain.buckets.event import BucketEventType
 from ...domain.categories.spending_category_catalogue import require_spending_category
+from ...domain.transactions.ledger_walk import every_transaction
 from ..adapter_composition_ports import build_bienes_inversion_repository, build_prorrata_register_repository
 from ..adapter_composition_work_ports import build_verification_repository_bundle
 from .activity_asset_operation_test_support import assert_activity_asset_conformance_result
@@ -664,7 +665,7 @@ def assert_overview_pipeline_outcome(ctx: ExecutorOutcome) -> None:
     assert result.report.ledger.total_count == len(ctx.overview_catalogues_before[0].transactions)
     overview_bundle_after = build_verification_repository_bundle(str(ctx.profile_id), operation=ctx.operation)
     assert (
-        overview_bundle_after.transaction.load(operation=ctx.operation),
+        every_transaction(overview_bundle_after.transaction, operation=ctx.operation),
         overview_bundle_after.work_unit.load(),
         overview_bundle_after.calculation.load(operation=ctx.operation),
         overview_bundle_after.filing.load(operation=published_authority_operation()),

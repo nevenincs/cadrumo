@@ -39,9 +39,11 @@ from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.transactions.dates import transaction_filing_date
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
+from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from ...storage.secure_object_namespaces import LEDGER_MONTH_TOTALS_NAMESPACE
 from ...storage.sql.secure_objects import SecureObjectRepository
+from ..store_upgrade import ProfileStoreNeedsUpgradeError
 from ..transactions import TransactionCatalogueRepository
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import BUCKET_ID, repositories
@@ -114,7 +116,7 @@ def _month_bounds(month: int) -> tuple[date, date]:
 def _assert_objects_are_the_recomputation(
     repository: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation
 ) -> None:
-    decoded = tuple(repository.load(operation=operation).values())
+    decoded = tuple(every_transaction(repository, operation=operation).values())
     assert repository.month_totals(operation=operation) == _recomputed(decoded)
     for month in range(1, 13):
         start, end = _month_bounds(month)
@@ -166,7 +168,9 @@ def test_the_month_objects_hold_the_recomputation_through_every_kind_of_write(
 
     # A whole-catalogue save that drops one row and rewrites another.
     kept = [
-        row for row in transactions.load(operation=authority_operation).values() if row.transaction_id != seeded[12]
+        row
+        for row in every_transaction(transactions, operation=authority_operation).values()
+        if row.transaction_id != seeded[12]
     ]
     transactions.save(
         TransactionCatalogue.from_transactions(kept, authority=authority_operation), operation=authority_operation
@@ -210,7 +214,8 @@ def test_a_store_without_month_objects_answers_nothing_until_its_upgrade(
             {"namespace": LEDGER_MONTH_TOTALS_NAMESPACE.namespace},
         )
     reopened, _ = repositories(secure_objects)
-    assert reopened.month_totals(operation=authority_operation) is None
+    with pytest.raises(ProfileStoreNeedsUpgradeError):
+        reopened.month_totals(operation=authority_operation)
     # A write to a store whose objects do not hold every row starts none.
     reopened.insert_with_secure_object_writes(
         (
@@ -221,7 +226,8 @@ def test_a_store_without_month_objects_answers_nothing_until_its_upgrade(
         (),
         operation=authority_operation,
     )
-    assert reopened.month_totals(operation=authority_operation) is None
+    with pytest.raises(ProfileStoreNeedsUpgradeError):
+        reopened.month_totals(operation=authority_operation)
     reopened.adopt_stored_layout(operation=authority_operation)
     _assert_objects_are_the_recomputation(reopened, operation=authority_operation)
     reopened.adopt_stored_layout(operation=authority_operation)
@@ -246,8 +252,10 @@ def test_a_month_the_objects_do_not_hold_whole_answers_nothing(
             ),
             {"bucket": BUCKET_ID, "day": start},
         )
-    assert transactions.month_totals(start, end, operation=authority_operation) is None
-    assert transactions.month_totals(operation=authority_operation) is None
+    with pytest.raises(ProfileStoreNeedsUpgradeError):
+        transactions.month_totals(start, end, operation=authority_operation)
+    with pytest.raises(ProfileStoreNeedsUpgradeError):
+        transactions.month_totals(operation=authority_operation)
 
 
 def test_a_summary_and_staleness_from_the_stored_totals_equal_those_of_the_decoded_rows(
@@ -257,7 +265,7 @@ def test_a_summary_and_staleness_from_the_stored_totals_equal_those_of_the_decod
     seeded = _seed(transactions, operation=authority_operation)
     snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=seeded,
-        catalogue=transactions.load(operation=authority_operation),
+        catalogue=every_transaction(transactions, operation=authority_operation),
         captured_at=_occurred(),
     )
     with ledger_ports_for_test(
@@ -278,7 +286,7 @@ def test_a_summary_and_staleness_from_the_stored_totals_equal_those_of_the_decod
         money = transactions.month_totals(operation=authority_operation)
         assert tally is not None
         assert money is not None
-        decoded = transactions.load(operation=authority_operation)
+        decoded = every_transaction(transactions, operation=authority_operation)
         stored = summarize_manual_transactions(
             bucket_id=BUCKET_ID, ports=ports, catalogue=TransactionCatalogue(), tally=tally, money=money
         )

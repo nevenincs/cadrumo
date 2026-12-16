@@ -181,6 +181,27 @@ def _states_retencion(invoice: Invoice) -> bool:
     )
 
 
+def _received_stating_retencion(invoice: Invoice, *, bucket_id: str) -> bool:
+    return _states_retencion(invoice) and invoice.bucket_id in (None, bucket_id)
+
+
+def holds_received_retencion(invoices: InvoiceCatalogue, *, bucket_id: str) -> bool:
+    """Whether any of the bucket's received invoices states a retención, so the movements paying it need reading.
+
+    Without one, :func:`received_invoice_withholding` reads nothing from the movements it is given.
+    """
+    return any(_received_stating_retencion(invoice, bucket_id=bucket_id) for invoice in invoices.values())
+
+
+def received_retencion_invoices(invoices: InvoiceCatalogue, *, bucket_id: str) -> tuple[Invoice, ...]:
+    """The bucket's received invoices that state a retención: the only ones whose payments the reading uses.
+
+    :func:`received_invoice_withholding` reads, from the movements it is given, only the
+    ones these invoices name and the ones that name these invoices.
+    """
+    return tuple(invoice for invoice in invoices.values() if _received_stating_retencion(invoice, bucket_id=bucket_id))
+
+
 def _live(transactions: TransactionCatalogue) -> dict[str, Transaction]:
     return {
         movement.transaction_id: movement
@@ -392,11 +413,7 @@ def _stated_invoices(
     invoices: InvoiceCatalogue, live: Mapping[str, Transaction], *, bucket_id: str, authority: GovernedFactSource
 ) -> Iterable[tuple[Invoice, tuple[Transaction, ...]]]:
     """Yield each received invoice stating a retención with its live paying movements."""
-    received = tuple(
-        invoice
-        for invoice in invoices.values()
-        if _states_retencion(invoice) and invoice.bucket_id in (None, bucket_id)
-    )
+    received = received_retencion_invoices(invoices, bucket_id=bucket_id)
     for invoice in with_movement_side_links(
         received, window=TransactionCatalogue.from_transactions(live.values(), authority=authority)
     ):
@@ -681,9 +698,11 @@ __all__ = [
     "ReceivedInvoiceWithholdingFinding",
     "ReceivedInvoiceWithholdingFindingKind",
     "captured_invoice_ids",
+    "holds_received_retencion",
     "page_has_received_retencion",
     "received_invoice_movement_withholding",
     "received_invoice_withholding",
+    "received_retencion_invoices",
     "recipient_tax_regime",
     "withholding_subjectness",
 ]

@@ -259,31 +259,15 @@ def prepare_public_window_deadlines(operation: PinnedAuthorityOperation, year: i
 def _window_owner(
     directory: ModeloRevisionDirectory,
     window: DeadlineWindowDefinition,
-) -> RevisionSelectionMetadata | None:
-    """Return the revision that owns an authored window's coordinate, or ``None`` when none does.
+) -> RevisionSelectionMetadata:
+    """Return the revision that owns an authored window's coordinate."""
+    from ..calculations.registry.temporal import select_revision_metadata
 
-    The window a past year's revision authors is a dated fact of law whether or
-    not the product files that year, so a year the envelope gates is answered by
-    the design the law applied to it. It still selects only an exact coordinate.
-    """
-    from ..calculations.registry.errors import NoRevisionForPeriodError
-    from ..calculations.registry.temporal import select_authored_revision_metadata, select_revision_metadata
-
-    support = directory.supported_filing_years
-    if support is None or support.admits_filing_year(window.filing_year):
-        return select_revision_metadata(
-            directory,
-            filing_year=window.filing_year,
-            period=window.period.registry_token,
-        )
-    try:
-        return select_authored_revision_metadata(
-            directory,
-            filing_year=window.filing_year,
-            period=window.period.registry_token,
-        )
-    except NoRevisionForPeriodError:
-        return None
+    return select_revision_metadata(
+        directory,
+        filing_year=window.filing_year,
+        period=window.period.registry_token,
+    )
 
 
 def _owned_directory_windows(
@@ -296,7 +280,7 @@ def _owned_directory_windows(
             if metadata_window.filing_year != year:
                 continue
             selected = _window_owner(directory, metadata_window)
-            if selected is not None and selected.id == metadata.id:
+            if selected.id == metadata.id:
                 yield metadata, metadata_window
 
 

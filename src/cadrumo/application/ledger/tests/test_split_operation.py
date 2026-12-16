@@ -1,4 +1,4 @@
-"""Manual split requests and execution stay exact-profile and revision-pinned."""
+"""Manual split requests and execution stay exact-profile and read and write the named rows only."""
 
 from __future__ import annotations
 
@@ -37,9 +37,9 @@ from ...user_profile.access_errors import ProfileAccessRefusedError
 from .. import split_operation as operation
 from ..action_ports import LedgerActionPorts
 from ..models import SplitChildCommand, SplitTransactionResult
-from .full_catalogue_commit_harness import FullCatalogueCommitHarness
 from .personal_manual_row_support import personal_outgoing_manual_row
 from .registration_access_context_support import registration_access_context
+from .row_commit_harness import RowCommitHarness
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -215,20 +215,20 @@ def test_result_over_its_byte_bound_fails_as_validation_not_profile_mismatch(
 
 
 @pytest.mark.asyncio
-async def test_executor_resolves_and_writes_against_the_same_fresh_revision(
+async def test_executor_resolves_by_the_id_index_and_hands_the_split_the_row_writer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     parent = _parent_transaction()
     catalogue = TransactionCatalogue.model_validate({parent.transaction_id: parent})
     split_calls: list[dict[str, object]] = []
-    harness = FullCatalogueCommitHarness(profile_id=_PROFILE, catalogue=catalogue, verb="split", result_ref="d" * 64)
+    harness = RowCommitHarness(profile_id=_PROFILE, catalogue=catalogue, verb="split", result_ref="d" * 64)
 
     action_results: list[SplitTransactionResult] = []
     monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: str(_PROFILE))
 
     def canonical_split(**kwargs: object) -> SplitTransactionResult:
         ports = cast(LedgerActionPorts, kwargs["ports"])
-        harness.exercise_pinned_commit(ports, operation=ports.operation)
+        harness.require_row_writer(ports)
         split_calls.append(kwargs)
         commands = cast(tuple[SplitChildCommand, ...], kwargs["children"])
         child_transactions = tuple(
@@ -300,8 +300,8 @@ async def test_executor_resolves_and_writes_against_the_same_fresh_revision(
     result_ref = await executor.execute(request, context)
 
     assert result_ref == "d" * 64
-    assert harness.revision_calls == [catalogue]
-    assert harness.guarded_writes == ["revision-one"]
+    assert harness.prefix_reads == [parent.transaction_id[:12]]
+    assert harness.keyed_reads == [(parent.transaction_id,)]
     assert len(split_calls) == 1
     assert split_calls[0]["transaction_id"] == parent.transaction_id
     assert split_calls[0]["actor"] == str(_PROFILE)

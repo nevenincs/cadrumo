@@ -50,8 +50,8 @@ class LlmUsageDiagnosticsReader(Protocol):
 class LlmTransactionDiagnosticsReader(Protocol):
     """Read the domain transaction facts used for confidence diagnostics."""
 
-    def load_transactions(self) -> Sequence[Transaction]:
-        """Return all transactions in the explicitly composed bucket."""
+    def load_transactions(self, *, since: date | None, until: date | None) -> Sequence[Transaction]:
+        """Return the transactions filed in ``[since, until]`` when both are given, else the newest ledger window."""
         ...
 
 

@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
@@ -42,27 +43,79 @@ LEDGER_RESET_OPERATION_DEFINITION_ID = "ledger.reset"
 LEDGER_RESET_PHASE = "ledger.reset"
 
 
+_ReceiptCount = Annotated[int, Field(ge=0)]
+
+
 class LedgerResetReportProjection(LedgerRemovalReceiptProjection):
-    """Bounded wire projection of every canonical catalogue-reset finding."""
+    """Bounded wire projection of every canonical catalogue-reset finding.
+
+    A whole-catalogue reset can touch more rows than one receipt may list. Each
+    collection therefore carries its complete count beside at most
+    ``MAX_LEDGER_REMOVAL_RECEIPT_ITEMS`` identities in canonical order, and
+    ``receipt_truncated`` states when any list is a leading sample; the audit
+    events the reset writes keep every identity.
+    """
 
     removed_transaction_ids: LedgerRemovalReceiptIdentities = ()
     reset: bool = False
+    removed_transaction_count: _ReceiptCount = 0
+    cascaded_purchase_invoice_evidence_count: _ReceiptCount = 0
+    cascaded_attachment_count: _ReceiptCount = 0
+    blocking_modelo_reference_count: _ReceiptCount = 0
+    stale_draft_revision_reference_count: _ReceiptCount = 0
+    bucket_event_count: _ReceiptCount = 0
+    receipt_truncated: bool = False
+
+    @model_validator(mode="after")
+    def _counts_cover_lists(self) -> LedgerResetReportProjection:
+        pairs = (
+            (self.removed_transaction_count, self.removed_transaction_ids),
+            (self.cascaded_purchase_invoice_evidence_count, self.cascaded_purchase_invoice_evidence_ids),
+            (self.cascaded_attachment_count, self.cascaded_attachment_ids),
+            (self.blocking_modelo_reference_count, self.blocking_modelo_references),
+            (self.stale_draft_revision_reference_count, self.stale_draft_revision_references),
+            (self.bucket_event_count, self.bucket_event_ids),
+        )
+        if any(count < len(items) for count, items in pairs):
+            raise ValueError("a reset receipt counts at least every identity it lists")
+        if self.receipt_truncated != any(count > len(items) for count, items in pairs):
+            raise ValueError("a reset receipt is truncated exactly when a count exceeds its list")
+        return self
+
+
+def _sample[T](items: tuple[T, ...]) -> tuple[T, ...]:
+    return items[:MAX_LEDGER_REMOVAL_RECEIPT_ITEMS]
 
 
 def _project_report(report: LedgerCatalogueResetReport) -> LedgerResetReportProjection:
-    """Preserve every canonical reset field in the bounded operation result."""
+    """Count every canonical reset collection and list a bounded leading sample of each."""
+    collections = (
+        report.removed_transaction_ids,
+        report.cascaded_purchase_invoice_evidence_ids,
+        report.cascaded_attachment_ids,
+        report.blocking_modelo_references,
+        report.stale_draft_revision_references,
+        report.bucket_event_ids,
+    )
     return LedgerResetReportProjection(
         bucket_id=report.bucket_id,
-        removed_transaction_ids=report.removed_transaction_ids,
+        removed_transaction_ids=_sample(report.removed_transaction_ids),
         reset=report.reset,
         dry_run=report.dry_run,
         actor=report.actor,
         reason=report.reason,
-        cascaded_purchase_invoice_evidence_ids=report.cascaded_purchase_invoice_evidence_ids,
-        cascaded_attachment_ids=report.cascaded_attachment_ids,
-        blocking_modelo_references=project_removal_blockers(report.blocking_modelo_references),
-        stale_draft_revision_references=project_removal_blockers(report.stale_draft_revision_references),
-        bucket_event_ids=report.bucket_event_ids,
+        cascaded_purchase_invoice_evidence_ids=_sample(report.cascaded_purchase_invoice_evidence_ids),
+        cascaded_attachment_ids=_sample(report.cascaded_attachment_ids),
+        blocking_modelo_references=project_removal_blockers(_sample(report.blocking_modelo_references)),
+        stale_draft_revision_references=project_removal_blockers(_sample(report.stale_draft_revision_references)),
+        bucket_event_ids=_sample(report.bucket_event_ids),
+        removed_transaction_count=len(report.removed_transaction_ids),
+        cascaded_purchase_invoice_evidence_count=len(report.cascaded_purchase_invoice_evidence_ids),
+        cascaded_attachment_count=len(report.cascaded_attachment_ids),
+        blocking_modelo_reference_count=len(report.blocking_modelo_references),
+        stale_draft_revision_reference_count=len(report.stale_draft_revision_references),
+        bucket_event_count=len(report.bucket_event_ids),
+        receipt_truncated=any(len(items) > MAX_LEDGER_REMOVAL_RECEIPT_ITEMS for items in collections),
     )
 
 
@@ -126,7 +179,6 @@ class LedgerResetExecutor:
                 invoice_repository=ports.invoice_repository,
                 work_unit_repository=ports.work_unit_repository,
                 calculation_repository=ports.calculation_repository,
-                max_receipt_items=MAX_LEDGER_REMOVAL_RECEIPT_ITEMS,
                 operation=context.authority_operation,
             )
 
@@ -134,7 +186,7 @@ class LedgerResetExecutor:
 
             async def preview() -> str:
                 report = await asyncio.to_thread(reset, dry_run=True)
-                result = _operation_result(payload.profile_id, report)
+                result = ledger_reset_operation_result(payload.profile_id, report)
                 await context.events.effect(OperationEffect.NONE)
                 return await context.operands.put(result, written_at=now())
 
@@ -143,12 +195,8 @@ class LedgerResetExecutor:
         async def commit() -> str:
             async with context.cancellation.irreversible_section():
                 # Fresh COMMIT authority fences both preflight and mutation.
-                # The canonical dry-run proves the complete receipt is
-                # representable for the facts it observes; it performs no
-                # writes. The canonical mutator repeats the receipt bound after
-                # loading current facts and immediately before persistence.
+                # The canonical dry run performs no writes.
                 preflight = await asyncio.to_thread(reset, dry_run=True)
-                _operation_result(payload.profile_id, preflight)
                 if preflight.blocking_modelo_references:
                     raise TransactionValidationError(
                         "ledger catalogue reset refused because finalized modelo revisions cite transactions",
@@ -162,7 +210,7 @@ class LedgerResetExecutor:
                 await context.events.effect(OperationEffect.UNKNOWN)
                 report = await asyncio.to_thread(reset, dry_run=False)
                 await context.events.effect(OperationEffect.UPDATED if report.reset else OperationEffect.NONE)
-                result = _operation_result(payload.profile_id, report)
+                result = ledger_reset_operation_result(payload.profile_id, report)
                 return await context.operands.put(result, written_at=now())
 
         return await await_cancellation_complete(commit(), task_name="ledger-reset-commit")
@@ -186,8 +234,8 @@ def build_ledger_reset_definition(
     )
 
 
-def _operation_result(profile_id: UUID, report: LedgerCatalogueResetReport) -> LedgerResetOperationResult:
-    """Validate profile identity and all bounds before publishing a receipt."""
+def ledger_reset_operation_result(profile_id: UUID, report: LedgerCatalogueResetReport) -> LedgerResetOperationResult:
+    """Validate profile identity and summarise every collection into the bounded receipt."""
     if report.bucket_id != str(profile_id):
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
     return LedgerResetOperationResult(profile_id=profile_id, report=_project_report(report))
@@ -223,5 +271,6 @@ __all__ = [
     "LedgerResetRequest",
     "build_ledger_reset_definition",
     "build_ledger_reset_registration",
+    "ledger_reset_operation_result",
     "resolve_ledger_reset_access",
 ]

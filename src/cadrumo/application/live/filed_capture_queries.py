@@ -84,9 +84,11 @@ def _filed_capture_revisions_for_year(
     revisions: Sequence[ModeloRevision],
     *,
     year: int,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[ModeloRevision, ...]:
-    """Return this modelo's revisions that cover the requested filing year."""
-    return tuple(revision for revision in revisions if revision.period_selector.includes_year(year))
+    """Return this modelo's revisions that cover the requested filing year, keyed into the declared span."""
+    keyed_year = operation.supported_filing_years().projection_coordinate(year)
+    return tuple(revision for revision in revisions if revision.period_selector.includes_year(keyed_year))
 
 
 def _registered_modelo_revisions(
@@ -102,27 +104,6 @@ def _registered_modelo_revisions(
     return revisions or None
 
 
-def require_filed_years_supported(*, year_from: int, year_to: int, operation: PinnedAuthorityOperation) -> None:
-    """Refuse a register range reaching a year the registry support envelope refuses.
-
-    Each year of the range is one authenticated walk of the register, so a
-    year the product does not serve is refused before any session opens. The
-    envelope is one interval, so its two ends decide the whole range.
-    """
-    envelope = operation.supported_filing_years()
-    if envelope.admits_filing_year(year_from) and envelope.admits_filing_year(year_to):
-        return
-    raise LiveApplicationInputError(
-        translated_message="live.errors.year_range_outside_support_envelope",
-        context={
-            "year_from": year_from,
-            "year_to": year_to,
-            "floor": envelope.floor,
-            "hard_ceiling": "" if envelope.hard_ceiling is None else envelope.hard_ceiling,
-        },
-    )
-
-
 def filed_capture_unsupported_reason(
     *,
     modelo: str,
@@ -130,16 +111,10 @@ def filed_capture_unsupported_reason(
     operation: PinnedAuthorityOperation,
 ) -> str | None:
     """Explain why the registry does not authorize this register query."""
-    envelope = operation.supported_filing_years()
-    if not envelope.admits_filing_year(year):
-        return (
-            f"filing year {year} lies outside the filing years this deployment's registry supports "
-            f"(from {envelope.floor}), so the declarations register was not queried for it"
-        )
     revisions = _registered_modelo_revisions(modelo, operation=operation)
     if revisions is None:
         return f"registry has no modelo definition for {modelo!r}"
-    revisions = _filed_capture_revisions_for_year(revisions, year=year)
+    revisions = _filed_capture_revisions_for_year(revisions, year=year, operation=operation)
     if not revisions:
         return f"registry has no revision for modelo {modelo!r} filing year {year}"
     if declares_filed_declarations_read_surface(revisions):
@@ -200,12 +175,7 @@ def plan_filed_capture_queries(
     Returns:
         The queryable ``(modelo, year)`` pairs and the unsupported failure rows,
         each in walk order.
-
-    Raises:
-        LiveApplicationInputError: When the range reaches a year outside the
-            registry's supported filing years; nothing is planned or walked.
     """
-    require_filed_years_supported(year_from=year_from, year_to=year_to, operation=operation)
     return plan_filed_capture_pair_queries(
         tuple((code, year) for code in resolved_modelos for year in range(year_to, year_from - 1, -1)),
         operation=operation,
@@ -316,7 +286,6 @@ async def list_filed_data(
             translated_message="live.errors.year_range_invalid",
         )
 
-    require_filed_years_supported(year_from=year_from, year_to=year_to, operation=authority_operation)
     rows: list[FiledDataListingRow] = []
     register_scope = filed_data_port.open_register(
         operation="live-expedientes-read",

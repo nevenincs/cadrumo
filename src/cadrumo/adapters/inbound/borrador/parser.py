@@ -3,8 +3,7 @@
 Reads the PDF's page text once and composes the artefact-kind detector
 (:func:`~adapters.inbound.borrador.detect.detect_artefact_kind_from_pages`) with the
 observed-value extractor into the single function callers should depend on. The parser
-does not infer the tax year from the PDF: every caller names the filing year, and the
-pinned support envelope decides whether it is inside what the product claims. The row
+does not infer the tax year from the PDF: every caller names the filing year. The row
 grammar does not vary by year, so the year selects no implementation.
 
 Unlike the declaración parser, this adapter does not resolve registry snapshots.
@@ -20,7 +19,6 @@ from pathlib import Path
 
 from ....core.hashing import sha256_hex
 from ....core.logging import get_logger
-from ....domain.calculations.registry.schema_references import TemporalSupportEnvelope
 from ..pdf.page_text_extraction import extract_pages_text_from_bytes
 from ..pdf.source_provenance import sha256_file
 from .detect import detect_artefact_kind_from_pages
@@ -41,7 +39,6 @@ def parse_borrador(
     pdf_path: Path | bytes,
     *,
     filing_year: int,
-    supported_filing_years: TemporalSupportEnvelope,
     artefact_kind_override: ArtefactKind | None = None,
     extraction_profile: BorradorExtractionProfile | None = None,
     parse_mode: BorradorParseMode = BorradorParseMode.OBSERVED,
@@ -51,8 +48,6 @@ def parse_borrador(
     Args:
         pdf_path: Path to the borrador / predeclaración / declaración PDF, or its observed bytes.
         filing_year: The filing year the caller reads this artefact for.
-        supported_filing_years: The pinned authority's support envelope; a year outside
-            its hard gates is refused before any PDF work.
         artefact_kind_override: Skip auto-detection and force the
             :class:`~adapters.inbound.borrador.schema.ArtefactKind`.
         extraction_profile: Optional caller-supplied registry extraction-profile
@@ -66,15 +61,12 @@ def parse_borrador(
         with observed casilla rows extracted.
 
     Raises:
-        BorradorParseError: When ``filing_year`` is outside the support envelope,
-            when the PDF has no recognisable VISTA PREVIA / BORRADOR /
+        BorradorParseError: When the PDF has no recognisable VISTA PREVIA / BORRADOR /
             CSV marker and ``artefact_kind_override`` is not supplied, or for other
             parse errors (PDF not found, empty text, missing header fields,
             missing registry profile in ``REGISTRY_PROFILE`` mode, or coverage
             below the supplied profile minimum).
     """
-    if not supported_filing_years.admits_coordinate(filing_year):
-        raise BorradorParseError(f"filing year {filing_year} is outside the supported filing years")
     if isinstance(pdf_path, bytes):
         return _parse_borrador_bytes(
             pdf_path,

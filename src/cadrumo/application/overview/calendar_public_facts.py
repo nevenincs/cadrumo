@@ -48,20 +48,17 @@ def prepare_calendar_public_facts(operation: PinnedAuthorityOperation, *, today:
     derived here once for the generation; a calendar then judges only what
     concerns its own taxpayer.
 
-    A year the registry does not support, or has no windows or published
-    holidays for, is skipped: the calendar that asks for it reports it itself.
+    A year the registry has no windows or published holidays for is skipped: the calendar that asks for it reports
+    it itself.
     """
     calendar_range = OverviewCalendarRange(from_date=today, to_date=today + _PREPARED_HORIZON)
     modelo_ids = operation.modelo_ids()
-    support = operation.supported_filing_years() if modelo_ids else None
     if modelo_ids:
         published_applicability_fragment(operation, modelo_ids[0])
     build_profile_grounding_index(operation)
     with validating_governed_facts(operation):
         # Home's calendar starts with the last completed year, so it reads the year before that too.
         for year in (calendar_range.from_date.year - 2, *calendar_range.covered_years()):
-            if support is not None and not support.admits_filing_year(year):
-                continue
             try:
                 prepare_public_window_deadlines(operation, year)
             except (NoDeadlineWindowsError, DeadlineValidationError):
@@ -93,9 +90,6 @@ def _prepare_payer_fact_source_revisions(operation: PinnedAuthorityOperation) ->
         for fact in resolve_payer_fact_catalogue(effective_date=date(year, 12, 31), authority=operation):
             source = fact.ledger_source or fact.records_source
             if source is None:
-                continue
-            support = operation.supported_filing_years()
-            if not support.admits_filing_year(year):
                 continue
             records = fact.records_source
             if records is None:

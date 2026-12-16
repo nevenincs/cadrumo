@@ -21,10 +21,12 @@ from ....domain.buckets.event import (
 )
 from ....domain.buckets.event_repository import append_bucket_event, build_bucket_event
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from ....domain.transactions.amount_keys import movement_amount_key
 from ....domain.transactions.import_fingerprints import (
     derive_movement_day_key,
     existing_transaction_import_fingerprints,
 )
+from ....domain.transactions.ledger_links import LedgerLinkSubject, ledger_link_of
 from ....domain.transactions.models import Transaction, validate_stored_transaction_json
 from ....domain.transactions.repository import transaction_object_key
 from ....domain.transactions.withheld_figures import (
@@ -86,6 +88,31 @@ def import_keys_built_lookup(bucket_id: str) -> str:
     return f"movement-import-keys-built:{bucket_id}"
 
 
+def movement_amount_lookup(bucket_id: str, amount_key: str) -> str:
+    """Return the lookup text the movements of ``bucket_id`` moving one amount in one flow and currency are found by."""
+    return f"movement-amount:{bucket_id}:{amount_key}"
+
+
+def split_group_lookup(bucket_id: str, split_group_id: str) -> str:
+    """Return the lookup text the rows of one split or merge group of ``bucket_id`` are found by."""
+    return f"split-group:{bucket_id}:{split_group_id}"
+
+
+def movement_amounts_built_lookup(bucket_id: str) -> str:
+    """Return the lookup recording that every stored row of the bucket carries its amount and split-group lookups."""
+    return f"movement-amounts-built:{bucket_id}"
+
+
+def ledger_link_lookup(bucket_id: str, subject: LedgerLinkSubject, ref: str) -> str:
+    """Return the lookup text the rows of ``bucket_id`` linked to one lease, property or position are found by."""
+    return f"ledger-link:{bucket_id}:{subject.value}:{ref}"
+
+
+def ledger_links_built_lookup(bucket_id: str) -> str:
+    """Return the lookup recording that every stored row of the bucket carries its ledger-link lookup."""
+    return f"movement-ledger-links-built:{bucket_id}"
+
+
 def held_evidence_references(transaction: Transaction) -> tuple[str, ...]:
     """Return the evidence a movement holds: its purchase-invoice evidence and its attachments, each once."""
     references = (
@@ -99,11 +126,14 @@ def transaction_row_routes(bucket_id: str, transaction: Transaction) -> tuple[Se
     """Return the keyed lookups of one transaction row.
 
     The row is found by the invoice it cites, the evidence it holds, every
-    fingerprint a re-import of its movement would carry, and its day and
-    amount, each without any row being decrypted.
+    fingerprint a re-import of its movement would carry, its day and amount,
+    the amount it moves in its flow and currency, the split or merge group it
+    belongs to, and the lease, property or position it is linked to, each
+    without any row being decrypted.
     """
     from ....core.secure_object_write import SecureObjectRoute
 
+    link = ledger_link_of(transaction)
     lookups = (
         *(() if transaction.invoice_id is None else (invoice_citation_lookup(bucket_id, transaction.invoice_id),)),
         *(evidence_reference_lookup(bucket_id, reference) for reference in held_evidence_references(transaction)),
@@ -112,6 +142,13 @@ def transaction_row_routes(bucket_id: str, transaction: Transaction) -> tuple[Se
             for fingerprint in sorted(existing_transaction_import_fingerprints(transaction))
         ),
         movement_day_lookup(bucket_id, derive_movement_day_key(transaction.raw)),
+        movement_amount_lookup(bucket_id, movement_amount_key(transaction)),
+        *(
+            ()
+            if transaction.split_lineage is None
+            else (split_group_lookup(bucket_id, transaction.split_lineage.split_group_id),)
+        ),
+        *(() if link is None else (ledger_link_lookup(bucket_id, *link),)),
     )
     return tuple(SecureObjectRoute(lookup_key=lookup, value=transaction.transaction_id) for lookup in lookups)
 

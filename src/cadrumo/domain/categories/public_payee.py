@@ -106,24 +106,43 @@ def resolve_public_payees(*, effective_date: date, authority: GovernedFactSource
     )
 
 
+class DatedPublicPayees:
+    """The public payees in force on each date asked, resolved once per date for this reader's life.
+
+    A listing reads the payees for every row it serves; a page's rows share few
+    dates, so each date's payees are resolved once rather than once per row.
+    """
+
+    __slots__ = ("_authority", "_by_date")
+
+    def __init__(self, authority: GovernedFactSource) -> None:
+        """Read every date through ``authority``."""
+        self._authority = authority
+        self._by_date: dict[date, tuple[PublicPayee, ...]] = {}
+
+    def on(self, effective_date: date) -> tuple[PublicPayee, ...]:
+        """The public payees in force on ``effective_date``, in their declared order."""
+        payees = self._by_date.get(effective_date)
+        if payees is None:
+            payees = resolve_public_payees(effective_date=effective_date, authority=self._authority)
+            self._by_date[effective_date] = payees
+        return payees
+
+
 def recognised_public_payee(
     counterparty: str | None,
     direction: TransactionDirection,
     *,
     effective_date: date,
-    authority: GovernedFactSource,
+    payees: DatedPublicPayees,
 ) -> PublicPayee | None:
     """The first public payee ``counterparty`` names for a movement flowing in ``direction``; else ``None``."""
     if counterparty is None:
         return None
     return next(
-        (
-            payee
-            for payee in resolve_public_payees(effective_date=effective_date, authority=authority)
-            if payee.direction is direction and payee.named_by(counterparty)
-        ),
+        (payee for payee in payees.on(effective_date) if payee.direction is direction and payee.named_by(counterparty)),
         None,
     )
 
 
-__all__ = ["PublicPayee", "payee_words", "recognised_public_payee", "resolve_public_payees"]
+__all__ = ["DatedPublicPayees", "PublicPayee", "payee_words", "recognised_public_payee", "resolve_public_payees"]

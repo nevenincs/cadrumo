@@ -159,6 +159,17 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.ledger.manual_read.LedgerSelectionNeedsPeriodError",
+        ErrorCode(
+            code="REFUSED_LEDGER_SELECTION_NEEDS_PERIOD",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.ledger_selection_needs_period",
+            retryable=False,
+            public_message_from_registry=True,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.prorrata_register.sector_lifecycle.ProrrataSectorLifecycleUnavailableError",
         ErrorCode(
             code="REFUSED_PROFILE_PRORRATA_SECTOR_LIFECYCLE",

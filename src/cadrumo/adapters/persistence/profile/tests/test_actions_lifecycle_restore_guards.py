@@ -15,6 +15,7 @@ from cadrumo.application.ledger.models import ManualLedgerTransactionCommand
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.transactions.enums import TransactionDirection, TransactionLifecycleState
 from cadrumo.domain.transactions.errors import TransactionValidationError
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import TransactionCatalogue
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
@@ -56,7 +57,9 @@ def test_restore_refuses_an_already_active_transaction(secure_objects: SecureObj
             operation=pinned_operation_for_tests(),
         )
 
-    persisted = transaction_repository.load(operation=pinned_operation_for_tests()).get(created.ref.transaction_id)
+    persisted = every_transaction(transaction_repository, operation=pinned_operation_for_tests()).get(
+        created.ref.transaction_id
+    )
     assert persisted is not None
     assert persisted.lifecycle_state is TransactionLifecycleState.ACTIVE
     assert [event.event_type for event in event_repository.load().for_bucket(BUCKET_ID)] == [
@@ -118,12 +121,14 @@ def test_restore_roundtrip_survives_storage_reload_and_breaks_on_corruption(
         )
 
     fresh_repository, _ = repositories(secure_objects)
-    reloaded = fresh_repository.load(operation=pinned_operation_for_tests()).get(created.ref.transaction_id)
+    reloaded = every_transaction(fresh_repository, operation=pinned_operation_for_tests()).get(
+        created.ref.transaction_id
+    )
     assert reloaded is not None
     assert reloaded.lifecycle_state is TransactionLifecycleState.ACTIVE
 
     corrupted = reloaded.model_copy(update={"lifecycle_state": TransactionLifecycleState.STASHED})
-    catalogue = fresh_repository.load(operation=pinned_operation_for_tests())
+    catalogue = every_transaction(fresh_repository, operation=pinned_operation_for_tests())
     fresh_repository.save(
         TransactionCatalogue.model_validate(
             {"transactions": {**dict(catalogue.transactions), corrupted.transaction_id: corrupted}},
@@ -131,6 +136,8 @@ def test_restore_roundtrip_survives_storage_reload_and_breaks_on_corruption(
         operation=pinned_operation_for_tests(),
     )
     poisoned_repository, _ = repositories(secure_objects)
-    poisoned = poisoned_repository.load(operation=pinned_operation_for_tests()).get(created.ref.transaction_id)
+    poisoned = every_transaction(poisoned_repository, operation=pinned_operation_for_tests()).get(
+        created.ref.transaction_id
+    )
     assert poisoned is not None
     assert poisoned.lifecycle_state is TransactionLifecycleState.STASHED

@@ -73,17 +73,18 @@ class LedgerLinkInconsistencyPayload(OutputSchema):
 class LedgerCheckResult(OutputSchema):
     """JSON envelope for ``aeat app ledger check``.
 
-    ``check`` is a report-only audit over one explicit period or every period the
-    ledger touches.  It aggregates
+    ``check`` is a report-only audit over one explicit period or, when asked,
+    every filing year the ledger holds, one year at a time. It aggregates
     :func:`preflight_transaction_catalogue` issue rows
     into a bucket-level readiness verdict without mutating transactions.
 
-    ``link_inconsistencies`` is the second, period-independent channel: the
-    one-sided invoice/transaction links
+    ``link_inconsistencies`` is the second channel: the one-sided
+    invoice/transaction links
     :func:`~cadrumo.application.invoices.catalogue_reads.verify_invoice_repository_links`
-    reports over the whole bucket. ``ready`` is false when either channel is
-    non-empty, because a disagreeing link makes the affected rows' invoice
-    association untrustworthy just as a missing fact does.
+    reports over every stored invoice and its movements, and over the checked
+    periods' rows for a link only a movement states. ``ready`` is false when
+    either channel is non-empty, because a disagreeing link makes the affected
+    rows' invoice association untrustworthy just as a missing fact does.
     """
 
     bucket_id: BucketId

@@ -139,7 +139,8 @@ def _refusal(transaction_id: str, cause: LedgerBatchRowCause, messages: tuple[st
     )
 
 
-def _error_cause(error: Exception) -> LedgerBatchRowCause:
+def batch_row_error_cause(error: Exception) -> LedgerBatchRowCause:
+    """Name a row refusal ``sealed`` when a finalized declaration blocks it, else ``invalid``."""
     context = error.context if isinstance(error, CadrumoError) else None
     return "sealed" if context is not None and _SEALED_CONTEXT_KEY in context else "invalid"
 
@@ -210,7 +211,7 @@ def _plan_row(
             _require_category_bearing(prepared[0])
     except _ROW_REFUSALS as error:
         sentence = ledger_refusal_sentence(error, fallback=type(error).__name__)
-        return _RowPlan(_refusal(transaction_id, _error_cause(error), (sentence,)), working)
+        return _RowPlan(_refusal(transaction_id, batch_row_error_cause(error), (sentence,)), working)
     if prepared is None:
         unchanged = LedgerBatchRowResult(
             transaction_id=transaction_id,
@@ -346,6 +347,7 @@ def write_batch_update(
 __all__ = [
     "BatchUpdatePlan",
     "LedgerBatchPlanChangedError",
+    "batch_row_error_cause",
     "plan_batch_update",
     "plan_digest",
     "property_set_of",

@@ -5403,7 +5403,6 @@
 "ledger.actividad_asset.errors.research_development_free_excludes_buildings": "R&D free depreciation excludes buildings (LIS art. 12.3.b).",
 "ledger.actividad_asset.errors.research_development_free_table_class_required": "Material R&D free depreciation requires a table class.",
 "ledger.actividad_asset.errors.residual_value_not_below_basis": "The residual value must be below the cost that can be amortised.",
-"ledger.actividad_asset.errors.revision_begins_after_tax_year": "The available Modelo 100 edition begins after tax year %{tax_year}.",
 "ledger.actividad_asset.errors.revision_first_cannot_supersede": "The first revision of an element cannot replace another revision.",
 "ledger.actividad_asset.errors.revision_requires_superseded": "A later revision must name the revision it replaces.",
 "ledger.actividad_asset.errors.schedule_authority_election_mismatch": "This changed since you opened it. Refresh and try again.",
@@ -5623,7 +5622,6 @@
 "live.errors.iva_history_modelo_303_only": "IVA compensation history pull only accepts Modelo 303 observations.",
 "live.errors.target_period_year_mismatch": "The target year does not match the target period's filing year.",
 "live.errors.year_range_invalid": "From-year must be less than or equal to to-year.",
-"live.errors.year_range_outside_support_envelope": "The years %{year_from} to %{year_to} include a year outside the filing years Cadrumo supports, which start at %{floor}. Choose years inside that range.",
 "live.filed.pull.submitted_file_extraction_failed": "Modelo {modelo} filing {period} {ejercicio} (expediente {expediente_id}) could not be read through its submitted-file layout. The declaration-PDF fallback, if AEAT provided it, remains the only extraction path. Parser reason: {reason}",
 "live.filed.pull_all.denominator_note_profile": "Pairs the taxpayer's own declared facts expect, which the measure uses: {expected}. Pairs that came only from AEAT's offered option list and support no coverage claim: {offered_only}.",
 "live.filed.pull_all.denominator_note_register_only.one": "No taxpayer-specific denominator: the {offered_only} walked pair came from AEAT's offered option list, whose scoping to this NIF is unconfirmed. This run measures nothing.",
@@ -6421,6 +6419,7 @@
 "operation.definition.ledger.rule.add.request.model.BusinessClassification.summary": "Supported business-classification states.\n\nThe three *classified* outcomes are :attr:`BUSINESS`, :attr:`PERSONAL`, and :attr:`MIXED`. The remaining members each capture a distinct pipeline or review disposition so a downstream consumer can answer \"did the pipeline look at this, and what did it decide?\" without ambiguous catch-all values.\n\nAttributes: BUSINESS: Certain business expense or income. PERSONAL: Certain personal expense or income. MIXED: Partially business, partially personal; requires a ``business_pct`` companion in ``[0, 1]``. NOT_YET_PROCESSED: Pipeline has not yet evaluated this transaction; the default state on import. PROCESSED_UNCLASSIFIED: Classifier ran but could not decide. SKIPPED_BY_RULE: A rule explicitly skipped this transaction. FAILED_VALIDATION: Classifier output failed validation; the pipeline preserves the prior decision. REVIEWED_EXCLUDED: The operator reviewed this transaction and deliberately excluded it from filing. A final disposition distinct from ``NOT_YET_PROCESSED`` (never looked at) and from a classified outcome (business/personal/mixed): the operator asserted \"I saw this, it is not filing-relevant, stop surfacing it.\" Excluded from every tax aggregation and dropped from the review queue; the row stays visible in the ledger with review status ``excluded``.",
 "operation.definition.ledger.rule.apply.description": "Apply your rules to the movements, or preview what they would change.",
 "operation.definition.ledger.rule.apply.name": "Apply classification rules",
+"operation.definition.ledger.rule.apply.request.model.PublicPeriod.summary": "Year and code without domain coercion hooks in a public operation schema.",
 "operation.definition.ledger.rule.list.description": "List your classification rules.",
 "operation.definition.ledger.rule.list.name": "Classification rules",
 "operation.definition.ledger.rule.remove.description": "Remove one of your classification rules.",
@@ -8315,6 +8314,7 @@
 "tui.ledger.categorisation.rules.priority": "Priority (1 runs first; default 100)",
 "tui.ledger.categorisation.rules.priority_invalid": "The priority must be a whole number from 1 upwards.",
 "tui.ledger.categorisation.rules.prompt": "A rule classifies every entry whose description contains its pattern. Preview a run before applying it.",
+"tui.ledger.categorisation.rules.reaffirm_needs_period": "Replacing classifications made by hand works one period at a time: choose a filing year and a period.",
 "tui.ledger.categorisation.rules.review_add": "Review new rule",
 "tui.ledger.categorisation.rules.scope_reaffirm": "Also entries classified by hand (replaces their classification)",
 "tui.ledger.categorisation.rules.scope_unclassified": "Only entries not classified yet",
@@ -10932,5 +10932,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "9c3b69f553ab580eacf3b43d02e3e6073b99674c8bf00c738d9f7b7be758762e"
+"source_sha256": "038e28b0ff24969d355f63c9e043ba763053554b89549a89ef0de1d905e7ddf4"
 }

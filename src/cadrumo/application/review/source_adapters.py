@@ -12,14 +12,14 @@ encrypted repositories remain outer composition concerns.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, time
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from pathlib import Path
 
 from pydantic import ValidationError
 
 from ...core.config import Settings
-from ...core.errors.hierarchy import CadrumoError
+from ...core.errors.hierarchy import CadrumoError, InternalInvariantError
 from ...core.errors.severity import BaseSeverity
 from ...core.i18n.translatable import Translatable as tr
 from ...core.logging import get_logger
@@ -30,10 +30,13 @@ from ...domain.invoices.enums import PaymentStatus
 from ...domain.invoices.models import Invoice
 from ...domain.submission.models import ModeloDraftStatus
 from ...domain.transactions.enums import BusinessClassification, is_classified
+from ...domain.transactions.facets import TransactionFacet
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..filing.draft_review import ModeloApprovalStaleReason
 from ..filing.draft_review_ports import DraftReviewPorts, DraftReviewProfileRepositoryProtocol
 from ..filing.draft_revision_gate import require_modelo_draft_coordinates_current
+from ..ledger.read_ports import FacetMovementPageReader
+from ..ledger.recent_movements import read_recent_movements
 from .enums import ReviewSeverity
 from .errors import ReviewDraftsUnattributedError, ReviewSourceLoadError
 from .models import (
@@ -41,6 +44,7 @@ from .models import (
     InvoiceReviewItem,
     TransactionReviewItem,
 )
+from .read_contracts import REVIEW_QUEUE_ROW_CAP
 
 _LOGGER = get_logger(__name__)
 
@@ -55,8 +59,11 @@ def transactions_pending(
 ) -> tuple[TransactionReviewItem, ...]:
     """Return one :class:`TransactionReviewItem` per pending-review transaction.
 
-    ``catalogue`` is an optional :class:`TransactionCatalogue` override; the repository is
-    loaded when ``None``.
+    ``catalogue`` is an optional :class:`TransactionCatalogue` override. When
+    ``None``, each classification state that wants attention is read from the
+    ledger's keyed facet rows, newest first and at most
+    :data:`~cadrumo.application.review.read_contracts.REVIEW_QUEUE_ROW_CAP` rows
+    per state; no other row is read.
 
     Skips fully-classified rows (BUSINESS / PERSONAL / MIXED), rows
     explicitly skipped by rule (``SKIPPED_BY_RULE``), and rows the
@@ -65,7 +72,7 @@ def transactions_pending(
     attention.
     """
     if catalogue is None:
-        catalogue = load_transactions(ports=ports, operation=operation)
+        catalogue = _load_pending_transactions(ports=ports, operation=operation)
         if catalogue is None:
             return ()
     items: list[TransactionReviewItem] = []
@@ -91,7 +98,8 @@ def transactions_low_confidence(
         threshold: Minimum acceptable confidence; transactions strictly below
             this value are included.
         catalogue: Optional :class:`TransactionCatalogue` override; when ``None``
-            the catalogue is loaded from the composed repository.
+            the newest ledger window is read from the composed repository, so
+            an older movement is not surfaced.
         operation: The pinned authority operation the caller holds.
 
     Surfaces every transaction whose ``classification_confidence`` is
@@ -102,7 +110,7 @@ def transactions_low_confidence(
     Each element in the returned tuple is a :class:`TransactionReviewItem`.
     """
     if catalogue is None:
-        catalogue = load_transactions(ports=ports, operation=operation)
+        catalogue = _load_recent_transactions(ports=ports, operation=operation)
         if catalogue is None:
             return ()
     items: list[TransactionReviewItem] = []
@@ -136,20 +144,62 @@ def _classify_transaction(state: BusinessClassification) -> ReviewSeverity | Non
     return ReviewSeverity.NORMAL
 
 
-def load_transactions(*, ports: DraftReviewPorts, operation: PinnedAuthorityOperation) -> TransactionCatalogue | None:
-    """Load the transaction catalogue through the composed application port."""
+_ATTENTION_STATES: tuple[BusinessClassification, ...] = tuple(
+    state for state in BusinessClassification if _classify_transaction(state) is not None
+)
+"""The classification states a pending movement can be in; every other state has a final disposition."""
+
+
+def _load_pending_transactions(
+    *, ports: DraftReviewPorts, operation: PinnedAuthorityOperation
+) -> TransactionCatalogue | None:
+    """Read the newest rows of each pending classification state from the ledger's keyed facet rows."""
     repository = ports.transaction_repository
     try:
         if not repository.exists(operation=operation):
             _LOGGER.debug("transactions catalogue secure object absent")
             return None
-        return repository.load(operation=operation)
+        if not isinstance(repository, FacetMovementPageReader):
+            raise InternalInvariantError("the review queue needs the ledger's classification index")
+        rows: list[Transaction] = []
+        for state in _ATTENTION_STATES:
+            page = repository.load_facet_page(
+                date.min,
+                date.max,
+                facets=((TransactionFacet.CLASSIFICATION, state.value),),
+                descending=True,
+                after=None,
+                limit=REVIEW_QUEUE_ROW_CAP,
+                operation=operation,
+            )
+            if page is None:
+                raise InternalInvariantError("the ledger's classification index names a row the store holds elsewhere")
+            rows.extend(page[0])
+        return TransactionCatalogue.from_transactions(rows, authority=operation)
     except (CadrumoError, ValidationError, OSError, ValueError) as exc:
-        raise ReviewSourceLoadError(
-            message="failed to load transactions catalogue from secure backend",
-            translated_message="review.adapters.errors.transactions_load_failed",
-            context=_load_failure_context(exc),
-        ) from exc
+        raise _transactions_load_failure(exc) from exc
+
+
+def _load_recent_transactions(
+    *, ports: DraftReviewPorts, operation: PinnedAuthorityOperation
+) -> TransactionCatalogue | None:
+    """Read the newest ledger window through the composed application port."""
+    repository = ports.transaction_repository
+    try:
+        if not repository.exists(operation=operation):
+            _LOGGER.debug("transactions catalogue secure object absent")
+            return None
+        return read_recent_movements(repository, operation=operation)
+    except (CadrumoError, ValidationError, OSError, ValueError) as exc:
+        raise _transactions_load_failure(exc) from exc
+
+
+def _transactions_load_failure(exc: BaseException) -> ReviewSourceLoadError:
+    return ReviewSourceLoadError(
+        message="failed to load transactions catalogue from secure backend",
+        translated_message="review.adapters.errors.transactions_load_failed",
+        context=_load_failure_context(exc),
+    )
 
 
 def _to_transaction_item(

@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import override
 
 import pytest
 from test_support.authority_operation import pinned_operation_for_tests
@@ -26,6 +27,8 @@ from cadrumo.domain.transactions.date_partition import LedgerDatePartition
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.transactions.ledger_walk import every_transaction
+from .....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
@@ -57,7 +60,7 @@ def _recorded() -> list[str]:
     return sorted(event.object_id for event in catalogue.events.values() if (event.object_id or "") in _MARKERS)
 
 
-class _InterleavingTransactionWriter:
+class _InterleavingTransactionWriter(InMemoryLedgerReads):
     """Inject one real competing event write before the first transaction batch."""
 
     def __init__(
@@ -76,9 +79,11 @@ class _InterleavingTransactionWriter:
     def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         return self._delegate.exists(operation=operation)
 
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
-        return self._delegate.load(operation=operation)
+        return every_transaction(self._delegate, operation=operation)
 
+    @override
     def load_for_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:

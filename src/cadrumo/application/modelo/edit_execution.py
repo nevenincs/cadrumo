@@ -1146,7 +1146,7 @@ def _prepare_edit(
         attestable_sources=attestable_sources,
         held_returns=_held_earlier_returns(
             submission,
-            declared=declared_attestable_carry_requirements(snapshot, support=operation.supported_filing_years()),
+            declared=declared_attestable_carry_requirements(snapshot),
             attestable=attestable_sources,
             observation_repository=ports.observation_repository,
             filing_catalogue=filing_catalogue,

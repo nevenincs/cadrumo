@@ -5,12 +5,13 @@ from __future__ import annotations
 import pytest
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
+from ....domain.calculations.registry.schema_references import TemporalProjectionDirection
 from ....domain.calculations.registry.tests.authored_editions import (
     authored_revisions,
     filing_year_envelope,
     open_ended_revision,
 )
+from ....domain.calculations.registry.tests.published_authority import assert_projected_outside_support
 from ..m145_communication import build_m145_communication_service_contract
 from ..m145_communication_period import M145CommunicationPeriod
 
@@ -36,19 +37,20 @@ def test_contract_carries_the_requested_declared_period(
     assert contract.revision_id == _REVISION_ID
 
 
-def test_contract_refuses_a_year_no_modelo_145_revision_declares(
+def test_contract_answers_a_year_no_modelo_145_revision_declares_as_a_backward_projection(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    # The year before the first authored edition is refused by the envelope, and the refusal reports that the corpus
-    # has nothing for it either -- a strictly stronger claim than the message
-    # match this replaces, which could not tell the two causes apart.
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError) as excinfo:
-        build_m145_communication_service_contract(
-            period_token=M145CommunicationPeriod.COMMUNICATION,
-            filing_year=_BEFORE_INCEPTION,
-            operation=authority_operation,
-        )
+    assert_projected_outside_support(
+        authority_operation.reading_snapshot(
+            "145", filing_year=_BEFORE_INCEPTION, period=M145CommunicationPeriod.COMMUNICATION.value
+        ),
+        TemporalProjectionDirection.BACKWARD,
+    )
 
-    assert excinfo.value.filing_year == _BEFORE_INCEPTION
-    assert excinfo.value.covering_revision_ids == ()
-    assert "no modelo 145 revision covers it either" in str(excinfo.value)
+    contract = build_m145_communication_service_contract(
+        period_token=M145CommunicationPeriod.COMMUNICATION,
+        filing_year=_BEFORE_INCEPTION,
+        operation=authority_operation,
+    )
+
+    assert contract.period_token == M145CommunicationPeriod.COMMUNICATION.value

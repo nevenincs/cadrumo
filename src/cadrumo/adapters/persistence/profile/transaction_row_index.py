@@ -22,12 +22,14 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from ....core.hashing import sha256_hex
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from ....domain.transactions.dates import TransactionDateKind, transaction_dated_facts
 from ....domain.transactions.facets import TransactionFacet, transaction_facets
 from ....domain.transactions.models import Transaction
 from ....domain.transactions.state_tally import TransactionStateKey, transaction_state_key
 from ..storage.crypto.encrypted_columns import HashedLookup
 from ..storage.sql.secure_object_writes import OBJECT_KEY_SELECT_CHUNK
 from ..storage.sql.tables import (
+    ledger_transaction_dated_fact_table,
     ledger_transaction_day_count_table,
     ledger_transaction_facet_table,
     ledger_transaction_index_table,
@@ -50,6 +52,75 @@ _FACETS_BUILT = ""
 _TALLY = ledger_transaction_tally_table
 #: The tally row recording that a bucket's earlier rows have been read into the tally table.
 _TALLY_BUILT = ""
+_DATED = ledger_transaction_dated_fact_table
+#: The dated-fact row recording that a bucket's earlier rows have been read into the dated-fact table.
+_DATED_BUILT = ""
+
+
+def _dated_fact_rows(bucket_id: str, transactions: Iterable[Transaction]) -> list[dict[str, object]]:
+    """The dated-fact rows of ``transactions``: one per date a period read finds a row by besides its filing date."""
+    return [
+        {"bucket_id": bucket_id, "transaction_id": transaction.transaction_id, "date_kind": kind.value, "on_date": day}
+        for transaction in transactions
+        for kind, day in transaction_dated_facts(transaction).items()
+    ]
+
+
+def _dated_facts_built_row(bucket_id: str) -> dict[str, object]:
+    return {"bucket_id": bucket_id, "transaction_id": _DATED_BUILT, "date_kind": "", "on_date": date.min}
+
+
+def _insert_dated_fact_rows(session: Connection, rows: list[dict[str, object]]) -> None:
+    if rows:
+        session.execute(sqlite_insert(_DATED).on_conflict_do_nothing(), rows)
+
+
+def dated_fact_index_built(session: Connection, bucket_id: str) -> bool:
+    """Return whether the bucket's rows written before the dated-fact table existed have been read into it."""
+    built = select(_DATED.c.id).where(_DATED.c.bucket_id == bucket_id, _DATED.c.transaction_id == _DATED_BUILT)
+    return session.execute(built.limit(1)).first() is not None
+
+
+def build_dated_fact_index(session: Connection, bucket_id: str, transactions: Iterable[Transaction]) -> None:
+    """Record the dated facts of those of ``transactions`` the bucket still holds, and that they have been built.
+
+    The rows were read before this transaction began, so one removed since is
+    left out, and one written since already recorded its own dates.
+    """
+    held = indexed_transaction_ids(session, bucket_id)
+    _insert_dated_fact_rows(
+        session,
+        [
+            *_dated_fact_rows(bucket_id, (row for row in transactions if row.transaction_id in held)),
+            _dated_facts_built_row(bucket_id),
+        ],
+    )
+
+
+def mark_dated_facts_built_while_unindexed(session: Connection, bucket_id: str) -> None:
+    """Record the dated facts as built when the bucket holds no rows yet: every row to come records its own."""
+    if not bucket_holds_transactions(session, bucket_id):
+        _insert_dated_fact_rows(session, [_dated_facts_built_row(bucket_id)])
+
+
+def dated_facts(
+    session: Connection,
+    bucket_id: str,
+    kind: TransactionDateKind,
+    start: date | None = None,
+    end: date | None = None,
+) -> dict[str, date]:
+    """Return the ``kind`` date of each transaction stating one, within ``[start, end]`` when given.
+
+    One range read of the plain dated-fact rows; nothing is decrypted.
+    """
+    scope = [_DATED.c.bucket_id == bucket_id, _DATED.c.date_kind == kind.value, _DATED.c.transaction_id != _DATED_BUILT]
+    if start is not None:
+        scope.append(_DATED.c.on_date >= start)
+    if end is not None:
+        scope.append(_DATED.c.on_date <= end)
+    rows = session.execute(select(_DATED.c.transaction_id, _DATED.c.on_date).where(*scope)).all()
+    return {str(transaction_id): on_date for transaction_id, on_date in rows}
 
 
 def _tally_rows(
@@ -628,6 +699,12 @@ def delete_index_rows(session: Connection, bucket_id: str, transaction_ids: Sequ
                 _TALLY.c.transaction_id.in_(transaction_ids[start : start + OBJECT_KEY_SELECT_CHUNK]),
             )
         )
+        session.execute(
+            delete(_DATED).where(
+                _DATED.c.bucket_id == bucket_id,
+                _DATED.c.transaction_id.in_(transaction_ids[start : start + OBJECT_KEY_SELECT_CHUNK]),
+            )
+        )
     _adjust_day_counts(session, bucket_id, removed)
     return -sum(removed.values())
 
@@ -663,6 +740,7 @@ def insert_index_rows(
         _insert_lineage_rows(session, _lineage_rows(bucket_id, indexed))
         _insert_facet_rows(session, _facet_rows(bucket_id, indexed, authority=authority))
         _insert_tally_rows(session, _tally_rows(bucket_id, indexed, authority=authority))
+        _insert_dated_fact_rows(session, _dated_fact_rows(bucket_id, indexed))
 
 
 def replace_index_rows(
@@ -688,13 +766,15 @@ def rewrite_bucket_index(
     session.execute(delete(_LINEAGE).where(_LINEAGE.c.bucket_id == bucket_id))
     session.execute(delete(_FACETS).where(_FACETS.c.bucket_id == bucket_id))
     session.execute(delete(_TALLY).where(_TALLY.c.bucket_id == bucket_id))
+    session.execute(delete(_DATED).where(_DATED.c.bucket_id == bucket_id))
     insert_index_rows(session, bucket_id, transactions, authority=authority)
-    # Every row of the bucket was just indexed, so its lineage, facets and tally are complete.
+    # Every row of the bucket was just indexed, so its lineage, facets, tally and dated facts are complete.
     _insert_lineage_rows(
         session, [{"bucket_id": bucket_id, "superseded_transaction_id": _LINEAGE_BUILT, "transaction_id": ""}]
     )
     _insert_facet_rows(session, [_facets_built_row(bucket_id)])
     _insert_tally_rows(session, [_tally_built_row(bucket_id)])
+    _insert_dated_fact_rows(session, [_dated_facts_built_row(bucket_id)])
 
 
 def index_rows_unchanged(current: Transaction, replacement: Transaction, *, authority: GovernedFactSource) -> bool:
@@ -708,6 +788,7 @@ def index_rows_unchanged(current: Transaction, replacement: Transaction, *, auth
         == {entry.previous_transaction_id for entry in replacement.edit_lineage}
         and transaction_facets(current) == transaction_facets(replacement)
         and transaction_state_key(current) == transaction_state_key(replacement)
+        and transaction_dated_facts(current) == transaction_dated_facts(replacement)
     )
 
 

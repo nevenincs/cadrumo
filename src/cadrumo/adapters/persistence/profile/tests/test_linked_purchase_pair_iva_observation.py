@@ -29,6 +29,7 @@ from .....domain.calculations.registry.tests.authored_editions import filing_yea
 from .....domain.invoices.catalogue import InvoiceCatalogue
 from .....domain.iva.schema import InvoiceKind, IvaCategory
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
+from .....domain.transactions.ledger_walk import every_transaction
 from ....outbound.fx.tests.recorded_ecb_rates import recorded_ecb_rate_provider
 from ...storage.tests.secure_sql import TestRuntimeProfile, isolated_runtime_profile
 from ..invoices import InvoiceCatalogueRepository
@@ -136,11 +137,9 @@ def test_a_manual_purchase_linked_to_its_received_invoice_is_declared_once(
             operation=ports.operation,
         )
 
-    stored = (
-        TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
-        .load(operation=pinned_operation_for_tests())
-        .get(transaction_id)
-    )
+    stored = every_transaction(
+        TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects), operation=pinned_operation_for_tests()
+    ).get(transaction_id)
     assert stored is not None
     (observation,) = aggregation.observations
     assert observation.ledger_id == f"invoice:{invoice.invoice_id}:0"
@@ -265,11 +264,9 @@ def test_a_linked_classification_the_invoice_refutes_is_reported_by_name(
             operation=ports.operation,
         )
 
-    stored = (
-        TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
-        .load(operation=pinned_operation_for_tests())
-        .get(transaction_id)
-    )
+    stored = every_transaction(
+        TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects), operation=pinned_operation_for_tests()
+    ).get(transaction_id)
     assert stored is not None
     assert stored.deduction_provenance is not None
     assert [finding.reason for finding in aggregation.invoice_findings] == [

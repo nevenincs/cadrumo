@@ -196,7 +196,7 @@ def test_export_surfaces_the_eur_equivalent_beside_the_native_amount(tmp_path: P
     names its currency, and the EUR column holds the converted figure.
     """
     out = tmp_path / "revolut-export.csv"
-    exported = _invoke(["app", "ledger", "export", "--output", str(out), "--export-format", "csv"])
+    exported = _invoke(["app", "ledger", "export", "--every-period", "--output", str(out), "--export-format", "csv"])
     assert exported.exit_code == 0, exported.output
     language = output_language()
     with out.open(encoding="utf-8-sig", newline="") as handle:

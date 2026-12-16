@@ -25,6 +25,7 @@ from cadrumo.domain.categories.spending_category import SpendingCategory
 from cadrumo.domain.iva.schema import IvaCategory
 from cadrumo.domain.transactions.enums import BusinessClassification
 from cadrumo.domain.transactions.errors import TransactionValidationError
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_persistence_adapter]
 
@@ -61,7 +62,7 @@ def test_operator_derive_persists_substrate_with_derived_provenance(
     assert derivation.iva_amount == Decimal("21.00")
     assert derivation.result is not None
 
-    reloaded = repository.load(operation=pinned_operation_for_tests()).get(tx_id)
+    reloaded = every_transaction(repository, operation=pinned_operation_for_tests()).get(tx_id)
     assert reloaded is not None
     assert reloaded.classified_by == "derived:iva-category"
     assert reloaded.business_classification is BusinessClassification.BUSINESS
@@ -99,7 +100,7 @@ def test_operator_derive_non_derivable_returns_reason_and_leaves_row_unmutated(
     assert derivation.taxable_base is None
     assert derivation.note
 
-    reloaded = repository.load(operation=pinned_operation_for_tests()).get(tx_id)
+    reloaded = every_transaction(repository, operation=pinned_operation_for_tests()).get(tx_id)
     assert reloaded is not None
     assert reloaded.iva_category is None
     assert reloaded.taxable_base is None

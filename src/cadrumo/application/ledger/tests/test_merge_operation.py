@@ -1,4 +1,4 @@
-"""Manual merge requests and execution remain profile-bound and revision-pinned."""
+"""Manual merge requests and execution remain profile-bound and read and write the named rows only."""
 
 from __future__ import annotations
 
@@ -32,9 +32,9 @@ from ...user_profile.access_errors import ProfileAccessRefusedError
 from .. import merge_operation as operation
 from ..action_ports import LedgerActionPorts
 from ..models import MergeTransactionsResult
-from .full_catalogue_commit_harness import FullCatalogueCommitHarness
 from .personal_manual_row_support import personal_outgoing_manual_row
 from .registration_access_context_support import registration_access_context
+from .row_commit_harness import RowCommitHarness
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -189,18 +189,18 @@ def test_registration_is_secure_and_requires_exact_profile_commit() -> None:
 
 
 @pytest.mark.asyncio
-async def test_executor_resolves_and_writes_against_the_same_fresh_revision(
+async def test_executor_resolves_by_the_id_index_and_hands_the_merge_the_row_writer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     result, children, catalogue = _canonical_result()
     merge_calls: list[dict[str, object]] = []
-    harness = FullCatalogueCommitHarness(profile_id=_PROFILE, catalogue=catalogue, verb="merge", result_ref="f" * 64)
+    harness = RowCommitHarness(profile_id=_PROFILE, catalogue=catalogue, verb="merge", result_ref="f" * 64)
 
     monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: str(_PROFILE))
 
     def canonical_merge(**kwargs: object) -> MergeTransactionsResult:
         ports = cast(LedgerActionPorts, kwargs["ports"])
-        harness.exercise_pinned_commit(ports, operation=ports.operation)
+        harness.require_row_writer(ports)
         merge_calls.append(kwargs)
         action_child_ids = cast(tuple[str, ...], kwargs["child_transaction_ids"])
         assert set(action_child_ids) == set(result.source_child_ids)
@@ -225,8 +225,8 @@ async def test_executor_resolves_and_writes_against_the_same_fresh_revision(
     result_ref = await executor.execute(request, context)
 
     assert result_ref == "f" * 64
-    assert harness.revision_calls == [catalogue]
-    assert harness.guarded_writes == ["revision-one"]
+    assert harness.prefix_reads == [children[0].transaction_id[:12], children[1].transaction_id[:12]]
+    assert harness.keyed_reads == []
     assert len(merge_calls) == 1
     assert events.effects == [OperationEffect.UNKNOWN, OperationEffect.UPDATED]
     assert isinstance(operands.value, operation.LedgerMergeExecutionResult)

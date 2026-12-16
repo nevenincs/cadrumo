@@ -70,6 +70,7 @@ from ....domain.modelos.codes import ModeloCode
 from ....domain.modelos.work_unit import WorkUnit, WorkUnitState, derive_work_unit_id
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.eur_tax_substrate import EurTaxSubstrateDerivationRefusal, EurTaxSubstrateOrigin
+from ....domain.transactions.ledger_walk import every_transaction
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ...aggregation.source_mesh import CalculationSourceContext
 from ...aggregation.tests.ledger_source_mesh_support import (
@@ -341,7 +342,7 @@ def _declared(catalogue: TransactionCatalogue, year: int, *, operation: PinnedAu
 
 
 def _stored(scenario: ClassificationScenario, *, operation: PinnedAuthorityOperation) -> Transaction:
-    (row,) = scenario.ports.transaction_repository.load(operation=operation).values()
+    (row,) = every_transaction(scenario.ports.transaction_repository, operation=operation).values()
     return row
 
 
@@ -373,7 +374,9 @@ async def test_the_period_is_refused_until_the_derived_euro_figures_reach_the_re
     assert derived.origin is EurTaxSubstrateOrigin.DERIVED_FROM_STORED_RATE
     assert (derived.rate, derived.rate_date, derived.rate_source) == (_RATE, _paid_on(year), ECB_RATE_SOURCE_ID)
     _preflight(scenario, operation, year)
-    declared = _declared(scenario.ports.transaction_repository.load(operation=operation), year, operation=operation)
+    declared = _declared(
+        every_transaction(scenario.ports.transaction_repository, operation=operation), year, operation=operation
+    )
     assert declared.get(_SELF_ASSESSED_BASE) == _EUR_BASE, declared
     assert declared.get(_SELF_ASSESSED_CUOTA) == _EUR_CUOTA, declared
     assert declared.get(_DEDUCTED_BASE) == _EUR_BASE, declared
@@ -405,7 +408,9 @@ async def test_a_stated_pair_replaces_the_derived_one_and_the_history_keeps_both
         (EurTaxSubstrateOrigin.DERIVED_FROM_STORED_RATE, _EUR_BASE, _EUR_CUOTA),
         (EurTaxSubstrateOrigin.STATED, _STATED_BASE, _STATED_CUOTA),
     ]
-    declared = _declared(scenario.ports.transaction_repository.load(operation=operation), year, operation=operation)
+    declared = _declared(
+        every_transaction(scenario.ports.transaction_repository, operation=operation), year, operation=operation
+    )
     assert declared.get(_SELF_ASSESSED_BASE) == _STATED_BASE, declared
     assert declared.get(_DEDUCTED_CUOTA) == _STATED_CUOTA, declared
 
@@ -480,9 +485,9 @@ async def test_a_recargo_sale_is_refused_until_its_euro_recargo_is_held_then_dec
     )
     assert figures.origin is EurTaxSubstrateOrigin.DERIVED_FROM_STORED_RATE
     _preflight(scenario, operation, year)
-    assert _declared(scenario.ports.transaction_repository.load(operation=operation), year, operation=operation).get(
-        _GENERAL_RECARGO_CUOTA
-    ) == (_SALE_EUR_RECARGO)
+    assert _declared(
+        every_transaction(scenario.ports.transaction_repository, operation=operation), year, operation=operation
+    ).get(_GENERAL_RECARGO_CUOTA) == (_SALE_EUR_RECARGO)
 
 
 @pytest.mark.asyncio
@@ -506,9 +511,9 @@ async def test_a_stated_euro_recargo_replaces_the_derived_one_and_keeps_the_held
         _SALE_STATED_RECARGO,
     )
     _preflight(scenario, operation, year)
-    assert _declared(scenario.ports.transaction_repository.load(operation=operation), year, operation=operation).get(
-        _GENERAL_RECARGO_CUOTA
-    ) == (_SALE_STATED_RECARGO)
+    assert _declared(
+        every_transaction(scenario.ports.transaction_repository, operation=operation), year, operation=operation
+    ).get(_GENERAL_RECARGO_CUOTA) == (_SALE_STATED_RECARGO)
 
 
 # A payment for an operation outside the Spanish IVA taxable event (LIVA arts. 4 and 7; a service whose place
@@ -611,7 +616,7 @@ def test_a_foreign_payment_outside_spanish_iva_needs_no_euro_figures(
 
     _preflight(scenario, operation, year)
     reasons = _iva_diagnostic_reasons(
-        scenario.ports.transaction_repository.load(operation=operation), year, operation=operation
+        every_transaction(scenario.ports.transaction_repository, operation=operation), year, operation=operation
     )
     assert not any("missing_" in reason for reason in reasons), reasons
 
@@ -633,7 +638,7 @@ def test_a_foreign_non_subject_supply_the_taxpayer_makes_still_needs_its_euro_ba
 
     assert _refused_reason(scenario, operation, year) == "missing_eur_tax_substrate"
     reasons = _iva_diagnostic_reasons(
-        scenario.ports.transaction_repository.load(operation=operation), year, operation=operation
+        every_transaction(scenario.ports.transaction_repository, operation=operation), year, operation=operation
     )
     assert any("missing_eur_tax_substrate" in reason for reason in reasons), reasons
 

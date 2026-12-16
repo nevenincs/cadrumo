@@ -349,6 +349,7 @@ LEDGER_FOUNDATION_COMMAND_SPECS: tuple[CommandSpec, ...] = (
             optional_text_option("bucket_id_option", ("--bucket-id",), "cli.ledger.check.bucket_id_help"),
             optional_text_option("period", ("--period",), "cli.ledger.check.period_help"),
             OPTIONAL_YEAR_OPTION,
+            boolean_flag_option("every_period", ("--every-period",), "cli.ledger.check.every_period_help"),
         ),
         policy=POLICY_6,
         handler=LazyBinding.available(DeferredTarget(".ledger_read_commands", "ledger_check", __package__)),

@@ -15,6 +15,7 @@ from pydantic import BaseModel, NonNegativeInt, field_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
+from ...core.errors.hierarchy import InternalInvariantError
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -236,15 +237,14 @@ class LedgerStatusExecutor:
             # A kept readiness report spares the partition when the plain tally
             # and month totals answer the counts and money: only the movements
             # its issues name are read, to explain them. Without a period the
-            # whole catalogue is the snapshot, unless the tally and month
-            # totals already answer it.
+            # plain tally and month totals answer it: no row is decoded.
             preflight: LedgerPreflightReport | None = None
             if period is None:
-                transactions = (
-                    TransactionCatalogue()
-                    if tally is not None and money is not None
-                    else ports.transaction_repository.load(operation=operation)
-                )
+                if tally is None or money is None:
+                    raise InternalInvariantError(
+                        "a status of the whole ledger needs the ledger's plain tally and month totals"
+                    )
+                transactions = TransactionCatalogue()
             else:
                 partition: list[TransactionCatalogue] = []
 

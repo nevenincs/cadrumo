@@ -62,6 +62,7 @@ from cadrumo.application.user_profile.login_session import authenticate_profile_
 from cadrumo.core.flows import FlowMode
 from cadrumo.core.operator_action_enums import ActionConditionality, NoRecoveryOutcome
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.entrypoints.cli import modelo_work_wizard_cli
 from cadrumo.entrypoints.cli.modelo_work_wizard_payloads import WizardPromptedCasillaPayload
 from cadrumo.tests.cli_envelope import unwrap_schema_envelope
@@ -273,7 +274,9 @@ def _assert_encrypted_calculation_matches_cli(
     assert all(Decimal(str(public_values[key])) == persisted_values[key] for key in public_values)
 
     if expect_ledger_sources:
-        transactions = TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=operation).transactions
+        transactions = every_transaction(
+            TransactionCatalogueRepository(bucket_id=bucket_id), operation=operation
+        ).transactions
         assert len(revision.source_transaction_ids) == 2
         assert set(revision.source_transaction_ids) <= set(transactions)
 

@@ -68,6 +68,7 @@ from ....domain.transactions.date_partition import (
 from ....domain.transactions.dates import transaction_eligible_date_span, transaction_filing_date
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ....domain.usage_ratios.model import UsageRatioProfile
 from ....domain.user_profile.tests.imputation_criterion_facts import cash_criterion_facts
 from ....domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
@@ -103,11 +104,14 @@ class _EmptyInvoiceCatalogueReader:
         return InvoiceCatalogue()
 
 
-class _EmptyTransactionCatalogueReader:
+class _EmptyTransactionCatalogueReader(InMemoryLedgerReads):
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue()
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         return TransactionCatalogue()
 
     def partition_by_date_range(
@@ -179,7 +183,7 @@ def prior_m303_snapshot_ref():
     return published_snapshot("303", filing_year=_YEAR, period="4T").snapshot_ref
 
 
-class InMemoryTransactionCatalogueRepository:
+class InMemoryTransactionCatalogueRepository(InMemoryLedgerReads):
     """Inward fake for the transaction read capability used by resolver tests."""
 
     def __init__(self, *, bucket_id: str) -> None:
@@ -190,6 +194,7 @@ class InMemoryTransactionCatalogueRepository:
     def bucket_id(self) -> str:
         return self._bucket_id
 
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self._catalogue
 
@@ -205,6 +210,7 @@ class InMemoryTransactionCatalogueRepository:
             authority=operation,
         )
 
+    @override
     def load_for_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:

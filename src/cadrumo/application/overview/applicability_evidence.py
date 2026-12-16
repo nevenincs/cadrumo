@@ -306,8 +306,6 @@ def derive_ledger_payer_facts(
         raise ValueError("payer fact profile must serve the read's bucket and authority generation")
     resolver = InvoiceCatalogueSourceResolver(ports=invoice_source_ports)
     derived: dict[str, LedgerPayerFactDerivation] = {}
-    if not operation.supported_filing_years().admits_filing_year(filing_year):
-        return derived
     year_ended = filing_year < today.year
     with validating_governed_facts(operation):
         for fact in resolve_payer_fact_catalogue(effective_date=date(filing_year, 12, 31), authority=operation):
@@ -357,7 +355,7 @@ def _derive_from_stated_records(
     operation: PinnedAuthorityOperation,
     year_ended: bool,
 ) -> None:
-    """Record the derivation of a fact answered by the stated records, and its note, when the year is supported."""
+    """Record the derivation of a fact answered by the stated records, and its note."""
     stated = _stated_records_derivation(
         records,
         reader,
@@ -380,7 +378,7 @@ def _stated_records_derivation(
     operation: PinnedAuthorityOperation,
     year_ended: bool,
 ) -> StatedRecordsDerivation | None:
-    """Derive a fact from the records the taxpayer states; ``None`` outside the source modelo's supported years.
+    """Derive a fact from the records the taxpayer states.
 
     A threshold already passed cannot be undone by later operations, so a derived
     yes stands. A derived no, a stated "none" included, only describes the
@@ -389,9 +387,6 @@ def _stated_records_derivation(
     period is not the calendar year is judged at that date too, because no
     fiscal-year-end field exists to read.
     """
-    support = operation.supported_filing_years()
-    if not support.admits_filing_year(filing_year):
-        return None
     # One store kind exists today; a new kind adds its own branch on ``source.kind`` here.
     stated = stated_records_derivation(
         reader, filing_year, operation=operation, modelo=source.modelo, period=source.period

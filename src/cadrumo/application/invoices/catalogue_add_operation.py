@@ -19,7 +19,6 @@ from ...core.period import Period, PeriodError
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
-from ...domain.calculations.registry.facts.resolution import reading_dated_facts_below_support
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.calculations.registry.invoice_legal_classification import (
     InvoiceLegalClassificationCatalogue,
@@ -121,14 +120,8 @@ class InvoiceAddExecutor:
         except (InvoiceValidationError, ValidationError) as error:
             async with context.cancellation.irreversible_section():
                 return await _record_invoice_add_refusal(context, payload, "invalid_invoice", refused_by=error)
-        except RegistryValidationError as error:
-            if not invoice_date_outside_registry_support(
-                payload.operation_date or payload.issued_at,
-                authority_operation,
-            ):
-                raise
-            async with context.cancellation.irreversible_section():
-                return await _record_invoice_add_refusal(context, payload, "invalid_invoice", refused_by=error)
+        except RegistryValidationError:
+            raise
         except (CoreValidationError, DecimalException) as error:
             # After the registry clause: RegistryValidationError is a CoreValidationError too.
             async with context.cancellation.irreversible_section():
@@ -223,9 +216,7 @@ async def _commit_invoice_add(
             or created.invoice.bucket_id != profile
         ):
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-        # The stored invoice is projected under the same reach that built it: its
-        # category is read on its own date, which may precede the filing years.
-        with validating_governed_facts(authority_operation), reading_dated_facts_below_support():
+        with validating_governed_facts(authority_operation):
             snapshot = CatalogueInvoiceSnapshot.from_invoice(
                 created.invoice, documents=documents, authority=authority_operation
             )
@@ -289,7 +280,9 @@ def _invoice_add_category(
         None,
     )
     if category is None:
-        raise InvoiceValidationError("IVA category is not declared by the active registry")
+        raise InvoiceValidationError(
+            "IVA category is not declared by the active registry", context={"fields": ("iva_category",)}
+        )
     return category
 
 
@@ -312,7 +305,9 @@ def _invoice_add_class(
         None,
     )
     if invoice_class is None:
-        raise InvoiceValidationError("invoice class is not declared by the active registry")
+        raise InvoiceValidationError(
+            "invoice class is not declared by the active registry", context={"fields": ("invoice_class",)}
+        )
     return invoice_class
 
 
@@ -360,11 +355,6 @@ def declared_invoice_class(class_input: str | None, *, authority: GovernedFactSo
     return _invoice_add_class(class_input, _resolve_invoice_add_class_catalogue(class_input, authority=authority))
 
 
-def invoice_date_outside_registry_support(on_date: date, operation: PinnedAuthorityOperation) -> bool:
-    """Tell a date the registry does not serve from a registry failure on one it does."""
-    return not operation.supported_filing_years().date_envelope().admits_coordinate(on_date)
-
-
 def invoice_add_lease(
     payload: InvoiceAddRequest,
     *,
@@ -379,7 +369,7 @@ def invoice_add_lease(
         )
 
 
-def _elected_period(value: str | None) -> Period | None:
+def _elected_period(value: str | None, *, field: str) -> Period | None:
     """Parse one elected declaración-liquidación from the canonical display form.
 
     The request carries a period as ``"YYYY <registry-code>"`` because a typed
@@ -395,7 +385,7 @@ def _elected_period(value: str | None) -> Period | None:
         raise InvoiceValidationError(
             str(exc),
             translated_message="application.invoices.add.errors.elected_period_not_a_period",
-            context={"period": value},
+            context={"period": value, "fields": (field,)},
         ) from exc
 
 
@@ -461,10 +451,14 @@ def build_invoice_from_add_request(
         document_received_on=payload.document_received_on,
         issuer_increase_election=payload.issuer_increase_election,
         issuer_minoracion_election=payload.issuer_minoracion_election,
-        issuer_minoracion_regularisation_period=_elected_period(payload.issuer_minoracion_regularisation_period),
-        recipient_increase_period=_elected_period(payload.recipient_increase_period),
+        issuer_minoracion_regularisation_period=_elected_period(
+            payload.issuer_minoracion_regularisation_period, field="issuer_minoracion_regularisation_period"
+        ),
+        recipient_increase_period=_elected_period(payload.recipient_increase_period, field="recipient_increase_period"),
         art_80_tres_obligations_attested=payload.art_80_tres_obligations_attested,
-        exercised_deduction_period=_elected_period(payload.exercised_deduction_period),
+        exercised_deduction_period=_elected_period(
+            payload.exercised_deduction_period, field="exercised_deduction_period"
+        ),
         recargo_amount=(None if payload.recargo_amount is None else Decimal(payload.recargo_amount.decimal)),
         business_premises_lease=business_premises_lease,
         lines=lines or None,
@@ -502,24 +496,21 @@ def prepare_invoice_add(
     # The transport carries plain text; re-enter the domain owner before port creation.
     business_premises_lease = invoice_add_lease(payload, authority_operation=authority_operation)
     ports = factory(bucket_id=profile, operation=authority_operation)
-    # An invoice older than the filing years is still a dated record: its facts
-    # are read as a projection, and filing never reaches this scope.
-    with reading_dated_facts_below_support():
-        if not payload.lines:
-            with validating_governed_facts(authority_operation):
-                require_stated_iva_rate(
-                    iva_rate=None if payload.iva_rate is None else Decimal(payload.iva_rate.decimal),
-                    iva_category=category_input,
-                    on_date=payload.operation_date or payload.issued_at,
-                    operation=authority_operation,
-                )
-        invoice, advisory_required = build_invoice_from_add_request(
-            payload=payload,
-            business_premises_lease=business_premises_lease,
-            profile=profile,
-            authority_operation=authority_operation,
-            rate_provider=ports.rate_provider,
-        )
+    if not payload.lines:
+        with validating_governed_facts(authority_operation):
+            require_stated_iva_rate(
+                iva_rate=None if payload.iva_rate is None else Decimal(payload.iva_rate.decimal),
+                iva_category=category_input,
+                on_date=payload.operation_date or payload.issued_at,
+                operation=authority_operation,
+            )
+    invoice, advisory_required = build_invoice_from_add_request(
+        payload=payload,
+        business_premises_lease=business_premises_lease,
+        profile=profile,
+        authority_operation=authority_operation,
+        rate_provider=ports.rate_provider,
+    )
     return ports, invoice, advisory_required
 
 
@@ -579,6 +570,5 @@ __all__ = [
     "declared_invoice_category",
     "declared_invoice_class",
     "invoice_add_lease",
-    "invoice_date_outside_registry_support",
     "resolve_invoice_add_access",
 ]

@@ -203,7 +203,7 @@ def _apply_one(
     if share_refusal is not None:
         return _Decided(movement_id, share_refusal)
     with validating_governed_facts(operation):
-        current = ledger.transaction_repository.load(operation=operation).transactions.get(movement_id)
+        current = ledger.transaction_repository.load_by_ids((movement_id,), operation=operation).get(movement_id)
         if current is None or current.lifecycle_state is not TransactionLifecycleState.ACTIVE:
             return _Decided(movement_id, LedgerClassifyJobApplyRefusal.MOVEMENT_NOT_FOUND)
         if movement_revision_id(current) != proposal.movement_revision_id:

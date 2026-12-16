@@ -1,17 +1,16 @@
 """Application service for explicit invoice-to-transaction linking.
 
-:func:`link_invoice_transaction_repositories` loads both the
-:class:`InvoiceCatalogue` via :class:`InvoiceCatalogueRepository` and
-the :class:`TransactionCatalogue` via :class:`TransactionCatalogueRepository`,
-applies the bidirectional link, and commits both updated catalogues in one
-unit of work through
-:meth:`TransactionCatalogueRepository.save_if_revision_with_secure_object_writes`.
+:func:`link_invoice_transaction_repositories` reads the invoice and the one
+movement it links by id, applies the bidirectional link, and commits both
+rows in one unit of work through
+:meth:`TransactionCatalogueRepository.replace_link_if_current_with_secure_object_writes`.
 """
 
 from __future__ import annotations
 
 from pydantic import BaseModel
 
+from ...core.errors.hierarchy import InternalInvariantError
 from ...core.identity.hex_ids import InvoiceId
 from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_CONFIG
@@ -23,7 +22,7 @@ from ...domain.invoices.models import Invoice
 from ...domain.invoices.service import link_transaction, unlink_transaction
 from ...domain.transactions.models import TransactionCatalogue
 from ...domain.transactions.service import link_invoice, unlink_invoice
-from ..ledger.actions_common import resolve_revision_guarded_transaction_repository
+from ..ledger.actions_common import resolve_transaction_repository
 from ..ledger.protocols import (
     InvoiceCatalogueCoCommitWriterProtocol,
     TransactionCatalogueCoCommitWriterProtocol,
@@ -178,9 +177,9 @@ def link_invoice_transaction_repositories(
             context={"bucket_id": bucket_id},
         )
     invoices_repo = invoice_repository
-    transactions_repo = resolve_revision_guarded_transaction_repository(
-        bucket_id=bucket_id, repository=transaction_repository
-    )
+    transactions_repo = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository)
+    if not isinstance(transactions_repo, TransactionRowWriterProtocol):
+        raise InternalInvariantError("an invoice link needs the ledger's guarded row writes")
     # The link changes one invoice: it is read and written by its key, guarded
     # on that row, so a concurrent change to it refuses before either side is
     # replaced and no other invoice is read or contended with.
@@ -206,34 +205,19 @@ def link_invoice_transaction_repositories(
             tuple(invoice_catalogue.invoices.values()), tuple(result.invoices.invoices.values()), operation=operation
         )
 
-    if isinstance(transactions_repo, TransactionRowWriterProtocol):
-        # The link changes one movement: it is read and written by its key,
-        # guarded on that row, so no other movement is read or contended with.
-        opened = transactions_repo.load_by_ids({transaction_id, transaction_id.strip().lower()}, operation=operation)
-        result = link_invoice_transaction_catalogues(
-            invoice_catalogue,
-            opened,
-            invoice_id=invoice_id,
-            transaction_id=transaction_id,
-        )
-        transactions_repo.replace_link_if_current_with_secure_object_writes(
-            opened.transactions[result.transaction_id],
-            result.transactions.transactions[result.transaction_id],
-            (*invoice_writes(result), *extra_writes),
-            operation=operation,
-        )
-        return result
-    transactions, transaction_revision_id = transactions_repo.load_revisioned(operation=operation)
+    # The link changes one movement: it is read and written by its key,
+    # guarded on that row, so no other movement is read or contended with.
+    opened = transactions_repo.load_by_ids({transaction_id, transaction_id.strip().lower()}, operation=operation)
     result = link_invoice_transaction_catalogues(
         invoice_catalogue,
-        transactions,
+        opened,
         invoice_id=invoice_id,
         transaction_id=transaction_id,
     )
-    transactions_repo.save_if_revision_with_secure_object_writes(
-        result.transactions,
-        expected_revision_id=transaction_revision_id,
-        extra_writes=(*invoice_writes(result), *extra_writes),
+    transactions_repo.replace_link_if_current_with_secure_object_writes(
+        opened.transactions[result.transaction_id],
+        result.transactions.transactions[result.transaction_id],
+        (*invoice_writes(result), *extra_writes),
         operation=operation,
     )
     return result

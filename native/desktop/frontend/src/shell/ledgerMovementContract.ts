@@ -160,13 +160,23 @@ export type LedgerAddRequest = {
 };
 
 /**
- * Bounded display projection and effect receipt for one allocation.
+ * Bounded display projection and effect receipt for one allocation, or its
+ * category refusal.
+ *
+ * An unknown category is refused by the operation, which holds the pinned
+ * authority the spending catalogue is read from; the refusal carries one
+ * accepted category as an example and is published as refusal detail with no
+ * effect.
  */
 export type LedgerAllocateOperationResult = {
   profile_id: string;
-  transaction: LedgerTransactionProjection;
-  review_status: LedgerReviewStatus;
+  outcome: "allocated" | "validation_error";
+  transaction: LedgerTransactionProjection | null;
+  review_status: LedgerReviewStatus | null;
   bucket_event_ids: BucketEventId[];
+  validation_code: "category" | null;
+  validation_messages: string[];
+  category_example: string | null;
 };
 
 /**

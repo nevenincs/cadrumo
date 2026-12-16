@@ -208,7 +208,8 @@ def _modelo_202_instalment_facts(
                 profile_record=record,
             ).calculation_repository(),
             transactions=partial(
-                TransactionCatalogueRepository(bucket_id=bucket_id, objects=objects).load, operation=operation
+                TransactionCatalogueRepository(bucket_id=bucket_id, objects=objects).load_by_ids,
+                operation=operation,
             ),
             activity_start_date=parse_iso8601_date(fact_value(record, "censo.activity_start_date")),
             election_for=art_40_3_election_reader(record, schema=operation.profile_decode_context().schema),

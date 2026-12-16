@@ -71,7 +71,6 @@ from .action_ports import LedgerActionPorts
 from .actions_common import (
     build_ledger_bucket_event,
     build_manual_ledger_result,
-    resolve_revision_guarded_transaction_repository,
     resolve_transaction_repository,
     save_transaction_catalogue_and_events,
     withheld_figures_event_payload,
@@ -413,7 +412,7 @@ def apply_llm_classification(
     occurred = coerce_utc_aware(occurred_at or now())
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository)
     event_repository = bucket_event_repository
-    catalogue = repository.load(operation=operation)
+    catalogue = repository.load_by_ids((suggestion.transaction_id,), operation=operation)
     current = _validate_active_llm_transaction(catalogue, suggestion.transaction_id)
     if expected_current is not None and expected_current.transaction_id != suggestion.transaction_id:
         raise TransactionValidationError(
@@ -963,8 +962,8 @@ def reject_llm_suggestion(
     ``LEDGER_TRANSACTION_LLM_SUGGESTION_REJECTED`` bucket event, and **mutates
     no transaction fields** — the current transaction's classification, numbers,
     and lifecycle are untouched, including changes made since this proposal was
-    reviewed. The audit event and freshly loaded catalogue revision are committed
-    conditionally together, so a concurrent catalogue write refuses the decline.
+    reviewed. The audit event commits guarded on the freshly read row and its
+    stored revision, so a concurrent write to that row refuses the decline.
     No regulated number is written; the model emitted none and reject writes none.
 
     Args:
@@ -988,8 +987,8 @@ def reject_llm_suggestion(
         TransactionNotFoundError: When the transaction id is unknown.
         TransactionValidationError: When the transaction is not active.
     """
-    repository = resolve_revision_guarded_transaction_repository(bucket_id=bucket_id, repository=transaction_repository)
-    catalogue, catalogue_revision = repository.load_revisioned(operation=operation)
+    repository = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository)
+    catalogue = repository.load_by_ids((suggestion.transaction_id,), operation=operation)
     transaction = catalogue.get(suggestion.transaction_id)
     if transaction is None:
         raise TransactionNotFoundError(
@@ -1038,17 +1037,18 @@ def reject_llm_suggestion(
         object_id=suggestion.transaction_id,
         payload=payload,
     )
-    # Persist the event through the transaction repository's secure-write batch
-    # (the unchanged catalogue rides along as a no-op), exactly as the apply path
-    # does — the caller-composed event repository stays bound to the active
-    # bucket store in the CLI flow.
+    # The event commits in the transaction repository's secure-write batch, guarded
+    # on the row it judges being the one read, exactly as the apply path does. The
+    # caller-composed event repository stays bound to the active bucket store in
+    # the CLI flow.
     _event_repo_arg = bucket_event_repository
     save_transaction_catalogue_and_events(
         transaction_repository=repository,
         event_repository=_event_repo_arg,
         catalogue=catalogue,
         events=(event,),
-        expected_catalogue_revision=catalogue_revision,
+        expected_current=transaction,
+        replacement=transaction,
         operation=operation,
     )
     _logger.info(

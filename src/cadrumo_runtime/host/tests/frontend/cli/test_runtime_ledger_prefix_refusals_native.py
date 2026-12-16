@@ -25,6 +25,7 @@ from cadrumo.core.operations import OperationEffect, OperationTerminalCondition
 from cadrumo.core.operator_action_enums import NoRecoveryOutcome
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.transactions.enums import TransactionDirection
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.entrypoints.ledger_action_composition import compose_ledger_action_ports
 from cadrumo.tests.cli_envelope import require_error_document
 
@@ -153,7 +154,7 @@ def _seed_real_transactions_and_find_prefixes(
 
     assert len(transaction_ids) == len(set(transaction_ids))
     ambiguous = next(prefix for prefix, members in prefix_groups.items() if len(members) > 1)
-    catalogue = TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=operation)
+    catalogue = every_transaction(TransactionCatalogueRepository(bucket_id=bucket_id), operation=operation)
     persisted_ids = {transaction.transaction_id for transaction in catalogue.values()}
     assert set(transaction_ids) <= persisted_ids
     historical_handles = {

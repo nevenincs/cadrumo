@@ -12,7 +12,7 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction
 from ...core.hashing import content_hash_hex
 from ...core.operations import OperationLifecycle
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
-from .capabilities import OperationRequestStoragePolicy
+from .capabilities import OperationReplayPolicy, OperationRequestStoragePolicy
 from .lifecycle_timing import log_operation_timing
 from .models import OperationId, OperationIdentity, OperationRequest, new_operation_id
 from .operation_definition import OperationDefinition
@@ -76,6 +76,14 @@ class SupervisorSubmissionMixin(SupervisorHost):
         definition = self.registry.lookup(request.definition_id)
         definition_contract = self.registry.lookup_public_contract(request.definition_id)
         self._validate_request_payload(request.payload, definition.request_type)
+        if (
+            request.idempotency_key not in (None, "")
+            and definition.ephemeral_secret is not None
+            and definition.capabilities.replay is OperationReplayPolicy.NONE
+        ):
+            # The document arrives after admission as a one-use secret, so a key bound to the
+            # request alone would return an earlier operation for a different document.
+            raise ValueError("an operation whose input arrives as a one-use secret refuses an idempotency key")
         # Validators that read governed facts read this supervisor's pinned generation, whoever built the payload.
         with validating_governed_facts(self._authority_operation):
             definition.request_type.model_validate(request.payload.model_dump(mode="python"))

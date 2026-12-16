@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from datetime import date
 from typing import TYPE_CHECKING
 
@@ -10,7 +10,8 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
 if TYPE_CHECKING:
     from ...domain.transactions.date_partition import LedgerDatePartition
-    from ...domain.transactions.models import TransactionCatalogue
+    from ...domain.transactions.dates import TransactionDateKind
+    from ...domain.transactions.models import Transaction, TransactionCatalogue
     from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 
 
@@ -22,15 +23,23 @@ class MemoizedTransactionCatalogueRepository:
     most once while delegating writes directly to the authority repository.
     """
 
-    __slots__ = ("_catalogue", "_date_range_catalogues", "_id_catalogues", "_partition_catalogues", "_repository")
+    __slots__ = (
+        "_date_range_catalogues",
+        "_dated_catalogues",
+        "_dated_ids",
+        "_id_catalogues",
+        "_partition_catalogues",
+        "_repository",
+    )
 
     def __init__(self, repository: TransactionCatalogueRepositoryProtocol) -> None:
         """Wrap the repository and start with every catalogue view uncached."""
         self._repository = repository
-        self._catalogue: TransactionCatalogue | None = None
         self._date_range_catalogues: dict[tuple[date, date], TransactionCatalogue] = {}
         self._id_catalogues: dict[tuple[str, ...], TransactionCatalogue] = {}
         self._partition_catalogues: dict[tuple[date, date], LedgerDatePartition] = {}
+        self._dated_catalogues: dict[tuple[date, date], TransactionCatalogue] = {}
+        self._dated_ids: dict[tuple[TransactionDateKind, date | None, date | None], Mapping[str, date]] = {}
 
     @property
     def bucket_id(self) -> str:
@@ -40,12 +49,6 @@ class MemoizedTransactionCatalogueRepository:
     def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         """Delegate the repository's cheap index-only existence read."""
         return self._repository.exists(operation=operation)
-
-    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
-        """Load the full catalogue from storage at most once."""
-        if self._catalogue is None:
-            self._catalogue = self._repository.load(operation=operation)
-        return self._catalogue
 
     def load_for_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
@@ -91,6 +94,18 @@ class MemoizedTransactionCatalogueRepository:
             self._id_catalogues[key] = cached
         return cached
 
+    def load_fully_validated_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Delegate the re-validation, which a cached ordinary read must never answer."""
+        return self._repository.load_fully_validated_by_ids(transaction_ids, operation=operation)
+
+    def transaction_ids_in_window(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> tuple[str, ...]:
+        """Delegate the plain index read, which decrypts nothing worth keeping."""
+        return self._repository.transaction_ids_in_window(start, end, operation=operation)
+
     def partition_by_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> LedgerDatePartition:
@@ -102,13 +117,91 @@ class MemoizedTransactionCatalogueRepository:
             self._partition_catalogues[key] = cached
         return cached
 
+    def load_dated_in_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Load the rows dated in an exact window at most once."""
+        key = (start, end)
+        cached = self._dated_catalogues.get(key)
+        if cached is None:
+            cached = self._repository.load_dated_in_range(start, end, operation=operation)
+            self._dated_catalogues[key] = cached
+        return cached
+
+    def dated_transaction_ids(
+        self,
+        kind: TransactionDateKind,
+        start: date | None = None,
+        end: date | None = None,
+        *,
+        operation: PinnedAuthorityOperation,
+    ) -> Mapping[str, date]:
+        """Read one kind of stated date over an exact window at most once."""
+        key = (kind, start, end)
+        cached = self._dated_ids.get(key)
+        if cached is None:
+            cached = self._repository.dated_transaction_ids(kind, start, end, operation=operation)
+            self._dated_ids[key] = cached
+        return cached
+
+    def transaction_ids_citing_invoices(
+        self, invoice_ids: Sequence[str], *, operation: PinnedAuthorityOperation
+    ) -> Mapping[str, tuple[str, ...]]:
+        """Delegate the keyed lookup, which reads no row."""
+        return self._repository.transaction_ids_citing_invoices(invoice_ids, operation=operation)
+
+    def transaction_ids_holding_evidence(
+        self, references: Sequence[str], *, operation: PinnedAuthorityOperation
+    ) -> Mapping[str, tuple[str, ...]]:
+        """Delegate the keyed lookup, which reads no row."""
+        return self._repository.transaction_ids_holding_evidence(references, operation=operation)
+
+    def transaction_ids_moving_amounts(
+        self, amount_keys: Collection[str], *, operation: PinnedAuthorityOperation
+    ) -> frozenset[str]:
+        """Delegate the keyed lookup, which reads no row."""
+        return self._repository.transaction_ids_moving_amounts(amount_keys, operation=operation)
+
+    def transaction_ids_in_split_groups(
+        self, split_group_ids: Sequence[str], *, operation: PinnedAuthorityOperation
+    ) -> Mapping[str, tuple[str, ...]]:
+        """Delegate the keyed lookup, which reads no row."""
+        return self._repository.transaction_ids_in_split_groups(split_group_ids, operation=operation)
+
+    def filed_day_counts(
+        self, start: date | None = None, end: date | None = None, *, operation: PinnedAuthorityOperation
+    ) -> Mapping[date, int]:
+        """Delegate the plain per-day counts, which read no row."""
+        return self._repository.filed_day_counts(start, end, operation=operation)
+
+    def iter_filed_pages(
+        self,
+        *,
+        page_size: int,
+        start: date = date.min,
+        end: date = date.max,
+        descending: bool = False,
+        fully_validated: bool = False,
+        operation: PinnedAuthorityOperation,
+    ) -> Iterator[tuple[Transaction, ...]]:
+        """Delegate a walk, whose pages a consumer does not keep."""
+        return self._repository.iter_filed_pages(
+            page_size=page_size,
+            start=start,
+            end=end,
+            descending=descending,
+            fully_validated=fully_validated,
+            operation=operation,
+        )
+
     def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         """Delegate a :class:`TransactionCatalogue` write to the authority repository."""
         self._repository.save(catalogue, operation=operation)
-        self._catalogue = None
         self._date_range_catalogues.clear()
         self._id_catalogues.clear()
         self._partition_catalogues.clear()
+        self._dated_catalogues.clear()
+        self._dated_ids.clear()
 
 
 __all__ = ["MemoizedTransactionCatalogueRepository"]

@@ -26,7 +26,6 @@ from cadrumo.core.absence_attestation_family import AbsenceAttestationFamily
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.config import load_settings
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
-from cadrumo.domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from cadrumo.domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from cadrumo.entrypoints.tests.profile_persistence.general_iva_profile_facts_support import renta_single_taxpayer_facts
 from cadrumo.tests.cli_envelope import require_error_document, require_schema_envelope
@@ -72,10 +71,7 @@ def _renta_years(operation: PinnedAuthorityOperation) -> tuple[int, ...]:
     assert support is not None
     admitted: list[int] = []
     for year in sorted(support.years):
-        try:
-            operation.snapshot("100", filing_year=year, period="0A", grade=RegistryAuthorityGrade.CALCULATION)
-        except FilingYearOutsideSupportEnvelopeError:
-            continue
+        operation.snapshot("100", filing_year=year, period="0A", grade=RegistryAuthorityGrade.CALCULATION)
         admitted.append(year)
     assert admitted
     return tuple(admitted)

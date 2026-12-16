@@ -26,6 +26,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Iterator, Mapping
 from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import override
 
 import pytest
 
@@ -68,6 +69,7 @@ from cadrumo.domain.modelos.filing_kind_evidence import ObservedFilingKind
 from cadrumo.domain.submission.models import ModeloDraftStatus
 from cadrumo.domain.transactions.date_partition import LedgerDatePartition
 from cadrumo.domain.transactions.models import TransactionCatalogue
+from cadrumo.domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_persistence_adapter]
 
@@ -126,7 +128,7 @@ def _ready_draft(*, operation: PinnedAuthorityOperation) -> ModeloDraft:
     )
 
 
-class _EmptyTransactionRepository:
+class _EmptyTransactionRepository(InMemoryLedgerReads):
     """Keep unrelated catalogue state deterministic for review integration cases."""
 
     @property
@@ -138,10 +140,12 @@ class _EmptyTransactionRepository:
         return False
 
     @staticmethod
+    @override
     def load(*, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue()
 
     @staticmethod
+    @override
     def load_for_date_range(start: date, end: date, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         del start, end
         return TransactionCatalogue()

@@ -15,8 +15,7 @@ from pathlib import Path
 import pytest
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.errors import RegistryValidationError
-from ....domain.categories.public_payee import recognised_public_payee
+from ....domain.categories.public_payee import DatedPublicPayees, recognised_public_payee
 from ....domain.transactions.dates import transaction_operation_date
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.models import Transaction
@@ -61,18 +60,18 @@ def test_a_movement_below_the_floor_reads_its_offer_without_refusing(operation: 
     envelope = operation.supported_filing_years()
     below = _pending(date(envelope.floor - 1, 6, 30))
 
-    # The domain read alone refuses a date below the floor; the offer reads it
-    # as the backward projection.
-    with pytest.raises(RegistryValidationError):
-        recognised_public_payee(
-            _PAYEE, below.direction, effective_date=transaction_operation_date(below), authority=operation
-        )
-    public_payee_classification(below, authority=operation)
+    recognised_public_payee(
+        _PAYEE,
+        below.direction,
+        effective_date=transaction_operation_date(below),
+        payees=DatedPublicPayees(operation),
+    )
+    public_payee_classification(below, payees=DatedPublicPayees(operation))
 
 
 def test_a_supported_year_still_offers_the_payee(operation: PinnedAuthorityOperation) -> None:
     offer = public_payee_classification(
-        _pending(date(operation.supported_filing_years().horizon, 6, 30)), authority=operation
+        _pending(date(operation.supported_filing_years().horizon, 6, 30)), payees=DatedPublicPayees(operation)
     )
 
     assert offer is not None

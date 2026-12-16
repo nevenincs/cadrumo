@@ -6,6 +6,7 @@ import asyncio
 from pathlib import Path
 
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 from ...adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from ...adapters.persistence.profile.iva_compensation_history import IvaCompensationHistoryRepository
@@ -94,7 +95,7 @@ def run_registered_executor_conformance_case(
         subject_ref, payload, secret = submission.subject_ref, submission.payload, submission.secret
         bulk_classify_before = (
             (
-                TransactionCatalogueRepository(bucket_id=str(profile_id)).load(operation=operation),
+                every_transaction(TransactionCatalogueRepository(bucket_id=str(profile_id)), operation=operation),
                 bucket_event_history_repository(bucket_id=str(profile_id)).load(),
             )
             if case.definition_id == LEDGER_BULK_CLASSIFY_OPERATION_DEFINITION_ID
@@ -181,7 +182,7 @@ def run_registered_executor_conformance_case(
         if case.definition_id == "overview.pipeline":
             overview_bundle = build_verification_repository_bundle(str(profile_id), operation=operation)
             overview_catalogues_before = (
-                overview_bundle.transaction.load(operation=operation),
+                every_transaction(overview_bundle.transaction, operation=operation),
                 overview_bundle.work_unit.load(),
                 overview_bundle.calculation.load(operation=operation),
                 overview_bundle.filing.load(operation=operation),

@@ -34,6 +34,7 @@ from ...operations.models import OperationIdentity, OperationRequest, OperationT
 from ...operations.refusal_evidence import OperationRefusalEvidence
 from ...operations.registry import OperationRegistry
 from ...operations.registry_schema_validation import strict_model_json_schema
+from ...tests.ledger_partition_support import CatalogueTransactionRepository
 from ...user_profile.access_contracts import SessionKind
 from ...user_profile.access_errors import ProfileAccessRefusedError
 from .. import bulk_classify_operation as operation
@@ -42,7 +43,6 @@ from ..models import BulkClassifyResult
 from ..persistence_ports import LedgerPersistenceConflictError
 from ..protocols import InvoiceCatalogueCoCommitWriterProtocol
 from .bulk_classify_operation_support import PROFILE_ID, BulkClassifySubject
-from .in_memory_transaction_repository import InMemoryTransactionRepository
 from .test_classification_rule_plan import BUCKET, transaction
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
@@ -267,16 +267,12 @@ def test_exact_profile_and_authority_mismatch_refuses_before_csv_storage(
     assert subject.repository.loads == 0 and subject.repository.write_attempts == 0
 
 
-def test_nonrevision_catalogue_port_refuses_before_mutation(subject: BulkClassifySubject) -> None:
+def test_a_catalogue_port_without_keyed_row_writes_refuses_before_mutation(subject: BulkClassifySubject) -> None:
     subject.ports = replace(
         subject.ports,
-        transaction_repository=InMemoryTransactionRepository(
-            bucket_id=BUCKET,
-            catalogue=subject.repository.current,
-            permit_secure_object_writes=True,
-        ),
+        transaction_repository=CatalogueTransactionRepository(bucket_id=BUCKET, catalogue=subject.repository.current),
     )
-    with pytest.raises(InternalInvariantError, match="revision-guarded"):
+    with pytest.raises(InternalInvariantError, match="keyed row persistence"):
         asyncio.run(operation.LedgerBulkClassifyExecutor(subject.compose).execute(_request(""), subject.context))
     assert subject.repository.loads == 0 and subject.repository.write_attempts == 0
 

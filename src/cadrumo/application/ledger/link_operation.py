@@ -59,13 +59,13 @@ from .action_ports import LedgerActionPorts, LedgerActionPortsFactory
 from .actions_common import (
     build_manual_ledger_result,
     resolve_invoice_repository,
-    resolve_revision_guarded_transaction_repository,
+    resolve_row_writing_transaction_repository,
 )
 from .actions_manual import link_manual_transaction_invoice
 from .commit_fence import (
     LedgerCommitAttemptTracker,
+    RowTrackedLedgerTransactionRepository,
     run_with_ledger_commit_fence,
-    tracked_revision_guarded_repository,
 )
 from .export_link_operation_ports import (
     resolve_export_link_access,
@@ -268,11 +268,11 @@ class LedgerLinkExecutor:
         ports = self._factory(bucket_id=profile_id, operation=context.authority_operation)
         if ports.operation is not context.authority_operation:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
-        original = resolve_revision_guarded_transaction_repository(
+        original = resolve_row_writing_transaction_repository(
             bucket_id=profile_id,
             repository=ports.transaction_repository,
         )
-        repository = tracked_revision_guarded_repository(original, tracker)
+        repository = RowTrackedLedgerTransactionRepository(original, tracker)
         with validating_governed_facts(context.authority_operation):
             transaction_id = resolve_stored_transaction_id(
                 payload.transaction_id, original, operation=context.authority_operation
@@ -448,7 +448,7 @@ def build_ledger_link_definition(
             durability=OperationDurability.RECORDED,
             cancellation=OperationCancellation.UNSUPPORTED,
             deadline=OperationDeadline.ABSENT,
-            replay=OperationReplayPolicy.NONE,
+            replay=OperationReplayPolicy.IDEMPOTENT_SUBMIT,
             baseline=OperationBaselinePolicy.REQUEST_BOUND,
             request_storage=OperationRequestStoragePolicy.SECURE_REFERENCE,
             sensitive_input=OperationSensitiveInputPolicy.SECURE_REFERENCE,

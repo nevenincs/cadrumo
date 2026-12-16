@@ -33,6 +33,7 @@ from cadrumo.domain.transactions.models import Transaction
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .....application.ledger.tests.transaction_row_support import outgoing_manual_row
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.transactions.ledger_walk import every_transaction
 from .split_test_support import BUCKET_ID, repositories
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
@@ -115,9 +116,9 @@ def test_a_split_leaving_a_negative_last_child_is_refused_and_persists_nothing(
         )
 
     transaction_repository, _ = repositories(secure_objects)
-    states = {t.lifecycle_state.name for t in transaction_repository.load(operation=operation).transactions.values()}
-    assert states == {"ACTIVE"}, "the parent must stay ACTIVE and no child may be stored"
-    assert len(transaction_repository.load(operation=operation).transactions) == 1
+    stored = every_transaction(transaction_repository, operation=operation)
+    assert {t.lifecycle_state.name for t in stored.values()} == {"ACTIVE"}, "the parent must stay ACTIVE"
+    assert len(stored.transactions) == 1, "no child may be stored"
 
 
 def test_a_split_whose_last_child_is_far_from_its_own_conversion_is_refused(

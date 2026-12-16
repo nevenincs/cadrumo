@@ -66,6 +66,7 @@ from .commit_fence import (
     is_refused_before_any_write,
     run_with_ledger_commit_fence,
 )
+from .manual_read import LedgerSelectionNeedsPeriodError
 from .models import ApplyRulesAppliedRow, ApplyRulesResult
 from .persistence_ports import LedgerWriteRefusedBeforeWriteError
 from .read_access import resolve_ledger_commit_access, resolve_ledger_read_access
@@ -362,6 +363,7 @@ class LedgerRuleApplyExecutor:
                 plan_classification_rules,
                 bucket_id=bucket_id,
                 reaffirm=payload.reaffirm,
+                period=payload.period.to_period() if payload.period is not None else None,
                 ports=ports,
                 rule_repository=repository,
                 operation=operation,
@@ -369,6 +371,10 @@ class LedgerRuleApplyExecutor:
         except ClassificationRuleSearchRefusedError as error:
             await context.events.effect(OperationEffect.NONE)
             return await publish_rule_apply_refusal(context, build_rule_apply_search_refusal(payload.profile_id, error))
+        except LedgerSelectionNeedsPeriodError:
+            # Refused before any row was read for writing, so the run settles as having written nothing.
+            await context.events.effect(OperationEffect.NONE)
+            raise
 
         if payload.dry_run:
             projection = build_rule_dry_run_projection(payload.profile_id, plan)

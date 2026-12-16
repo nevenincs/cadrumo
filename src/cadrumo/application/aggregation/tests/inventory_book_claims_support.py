@@ -9,7 +9,7 @@ from pathlib import Path
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from ....core.aggregation import BindingAggregation, BindingAggregationOp
-from ....core.period import Period
+from ....core.period import Period, StandardPeriodCode
 from ....core.tipos_actividad import TipoActividad
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.inventory_bindings import InventoryProjectionOperation
@@ -22,6 +22,7 @@ from ....domain.contribuyente.inventory.records import (
     MovementRecord,
     PurchaseLedgerRow,
 )
+from ....domain.transactions.dates import transaction_eligible_date_span
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
@@ -76,14 +77,14 @@ def inventory_context(*, activities: int = 1) -> CalculationSourceContext:
         )
 
 
-def expense_row(*, base: str, activity: TipoActividad | None = None) -> Transaction:
+def expense_row(*, base: str, activity: TipoActividad | None = None, year: int = YEAR) -> Transaction:
     gross = Decimal(base) + Decimal("21.00")
     return Transaction.model_validate(
         {
             "raw": RawTransaction(
                 provider_transaction_id="row-1",
-                booked_date=date(YEAR, 2, 1),
-                value_date=date(YEAR, 2, 1),
+                booked_date=date(year, 2, 1),
+                value_date=date(year, 2, 1),
                 amount=gross,
                 currency="EUR",
                 counterparty="Mayorista SL",
@@ -93,7 +94,7 @@ def expense_row(*, base: str, activity: TipoActividad | None = None) -> Transact
                     source_sha256="d" * 64,
                     source_row_index=1,
                     source_format=SourceFormat.CSV,
-                    ingested_at=datetime(YEAR, 2, 2, tzinfo=UTC),
+                    ingested_at=datetime(year, 2, 2, tzinfo=UTC),
                     provider_name="CSV provider",
                 ),
                 raw_fields={"Concepto": "Compra de existencias"},
@@ -138,8 +139,28 @@ def resolve_book(
 def resolve_books(
     ledgers: tuple[InventoryLedger, ...], *rows: Transaction, authority: GovernedFactSource
 ) -> CalculationSourceResolution:
-    catalogue = TransactionCatalogue.from_transactions(list(rows), authority=authority)
-    reads = InventoryClaimLedgerReads(transactions=lambda: catalogue, asset_revisions=tuple)
-    return InventorySourceResolver(inventory_repository=InventoryBooks(*ledgers), claim_reads=reads).resolve(
-        inventory_context(activities=len(ledgers))
+    return InventorySourceResolver(
+        inventory_repository=InventoryBooks(*ledgers), claim_reads=bounded_claim_reads(rows, authority=authority)
+    ).resolve(inventory_context(activities=len(ledgers)))
+
+
+def bounded_claim_reads(rows: tuple[Transaction, ...], *, authority: GovernedFactSource) -> InventoryClaimLedgerReads:
+    """The claim reads over rows held in memory, bounded by the rule the stored ledger's index applies."""
+
+    def exercise_transactions(year: int) -> TransactionCatalogue:
+        annual = Period.from_year_and_code(year, StandardPeriodCode.ANNUAL.value)
+
+        def overlaps(row: Transaction) -> bool:
+            first, last = transaction_eligible_date_span(row, authority=authority)
+            return first <= annual.end_date and last >= annual.start_date
+
+        return TransactionCatalogue.from_transactions([row for row in rows if overlaps(row)], authority=authority)
+
+    def transactions_by_id(transaction_ids: frozenset[str]) -> TransactionCatalogue:
+        return TransactionCatalogue.from_transactions(
+            [row for row in rows if row.transaction_id in transaction_ids], authority=authority
+        )
+
+    return InventoryClaimLedgerReads(
+        exercise_transactions=exercise_transactions, transactions_by_id=transactions_by_id, asset_revisions=tuple
     )

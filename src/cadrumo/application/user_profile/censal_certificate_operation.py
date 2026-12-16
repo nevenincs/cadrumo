@@ -42,7 +42,7 @@ from ..operations.access_resolution import (
     OperationAccessContext,
     ResolvedOperationAccess,
 )
-from ..operations.capabilities import RECORDED_NON_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES
+from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES
 from ..operations.models import OperationRequest, OperationTerminalReceipt, require_terminal_receipt_match
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
@@ -326,7 +326,7 @@ def build_censal_certificate_operation_definition(parse_certificate: CensalCerti
             CENSAL_CERTIFICATE_PHASE_RESULT,
         ),
         interaction_kinds=frozenset(),
-        capabilities=RECORDED_NON_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
+        capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
         reconciliation_policy=OperationReconciliationPolicy.INTERRUPT,
         # A file that is no certificate, or whose layout cannot be read yet, is
         # refused with a reason the caller has to see to act on it.

@@ -32,8 +32,10 @@ screen. No mocks, stubs, skips, or xfail.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date
 from decimal import Decimal
+from typing import override
 
 import pytest
 from test_support.authority_operation import pinned_operation_for_tests
@@ -56,6 +58,7 @@ from .....domain.invoices.models import Invoice
 from .....domain.iva.schema import InvoiceKind, IvaCategory
 from .....domain.transactions.date_partition import LedgerDatePartition
 from .....domain.transactions.models import TransactionCatalogue
+from .....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ....outbound.fx.tests.recorded_ecb_rates import recorded_ecb_rate_provider
 from ...storage.sql.secure_objects import SecureObjectRepository
 from ..catalogue_reads import InvoiceCatalogueReadAdapter
@@ -72,9 +75,23 @@ _PERIOD = "1T"
 _BASE = Decimal("4500.00")
 
 
-class _EmptyTransactionCatalogueReader:
+class _EmptyTransactionCatalogueReader(InMemoryLedgerReads):
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue()
+
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        named = set(transaction_ids)
+        return TransactionCatalogue.from_transactions(
+            (
+                transaction
+                for transaction in self.load(operation=operation).values()
+                if transaction.transaction_id in named
+            ),
+            authority=operation,
+        )
 
     def partition_by_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation

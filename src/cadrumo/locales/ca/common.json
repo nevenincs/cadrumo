@@ -5403,7 +5403,6 @@
 "ledger.actividad_asset.errors.research_development_free_excludes_buildings": "La llibertat d'amortització de R+D exclou els edificis (LIS art. 12.3.b).",
 "ledger.actividad_asset.errors.research_development_free_table_class_required": "La llibertat d'amortització de R+D material requereix una classe de taula.",
 "ledger.actividad_asset.errors.residual_value_not_below_basis": "El valor residual ha de ser inferior al cost amortitzable.",
-"ledger.actividad_asset.errors.revision_begins_after_tax_year": "L'edició disponible del Model 100 comença després de l'exercici %{tax_year}.",
 "ledger.actividad_asset.errors.revision_first_cannot_supersede": "La primera revisió d'un element no pot substituir una altra revisió.",
 "ledger.actividad_asset.errors.revision_requires_superseded": "Una revisió posterior ha d'indicar la revisió que substitueix.",
 "ledger.actividad_asset.errors.schedule_authority_election_mismatch": "Això ha canviat des que ho vas obrir. Actualitza i torna-ho a provar.",
@@ -5623,7 +5622,6 @@
 "live.errors.iva_history_modelo_303_only": "L'historial d'IVA només està disponible per al Model 303.",
 "live.errors.target_period_year_mismatch": "L'any objectiu no coincideix amb l'exercici del període objectiu.",
 "live.errors.year_range_invalid": "El rang d'exercicis indicat no és vàlid.",
-"live.errors.year_range_outside_support_envelope": "Els exercicis del %{year_from} al %{year_to} inclouen un exercici fora dels exercicis admesos per Cadrumo, que comencen a %{floor}. Tria exercicis dins d'aquest rang.",
 "live.filed.pull.submitted_file_extraction_failed": "La declaració del model {modelo} {period} {ejercicio} (expedient {expediente_id}) no s'ha pogut llegir mitjançant el disseny del fitxer presentat. El PDF de la declaració, si l'AEAT el va proporcionar, continua sent l'única via d'extracció. Motiu de l'analitzador: {reason}",
 "live.filed.pull_all.denominator_note_profile": "Parells que esperen les dades declarades pel mateix contribuent, sobre els quals es mesura: {expected}. Parells que provenen només de la llista d'opcions que ofereix l'AEAT i no sustenten cap afirmació de cobertura: {offered_only}.",
 "live.filed.pull_all.denominator_note_register_only.one": "Sense denominador propi del contribuent: {offered_only} parell recorregut prové de la llista d'opcions que ofereix l'AEAT, la vinculació de la qual a aquest NIF no està confirmada. Aquesta execució no mesura res.",
@@ -6421,6 +6419,7 @@
 "operation.definition.ledger.rule.add.request.model.BusinessClassification.summary": "Estats admesos de classificació empresarial.\n\nEls tres resultats *classificats* són :attr:`BUSINESS`, :attr:`PERSONAL` i :attr:`MIXED`. Els altres membres recullen cadascun una situació diferent del procés o de la revisió, perquè un consumidor posterior pugui respondre «ho va mirar el procés i què va decidir?» sense valors comodí ambigus.\n\nAtributs: BUSINESS: Despesa o ingrés empresarial segur. PERSONAL: Despesa o ingrés personal segur. MIXED: En part empresarial i en part personal; requereix un ``business_pct`` acompanyant a ``[0, 1]``. NOT_YET_PROCESSED: El procés encara no ha avaluat aquesta transacció; l'estat per defecte en importar. PROCESSED_UNCLASSIFIED: El classificador es va executar però no va poder decidir. SKIPPED_BY_RULE: Una regla va ometre explícitament aquesta transacció. FAILED_VALIDATION: La sortida del classificador no va superar la validació; el procés conserva la decisió prèvia. REVIEWED_EXCLUDED: L'operador va revisar aquesta transacció i la va excloure deliberadament de la presentació. Una disposició final diferent de ``NOT_YET_PROCESSED`` (mai mirada) i d'un resultat classificat (empresarial/personal/mixt): l'operador va afirmar «l'he vista, no és rellevant per a la presentació, deixa de mostrar-me-la». S'exclou de tota agregació fiscal i surt de la cua de revisió; la fila continua visible al llibre amb l'estat de revisió ``excluded``.",
 "operation.definition.ledger.rule.apply.description": "Aplica les teves regles als moviments o mostra què canviarien.",
 "operation.definition.ledger.rule.apply.name": "Aplicar les regles de classificació",
+"operation.definition.ledger.rule.apply.request.model.PublicPeriod.summary": "Any i codi sense ganxos de coerció de domini en un esquema d'operació públic.",
 "operation.definition.ledger.rule.list.description": "Llista les teves regles de classificació.",
 "operation.definition.ledger.rule.list.name": "Regles de classificació",
 "operation.definition.ledger.rule.remove.description": "Treu una de les teves regles de classificació.",
@@ -8315,6 +8314,7 @@
 "tui.ledger.categorisation.rules.priority": "Prioritat (1 s'aplica primer; per defecte 100)",
 "tui.ledger.categorisation.rules.priority_invalid": "La prioritat ha de ser un nombre enter a partir d'1.",
 "tui.ledger.categorisation.rules.prompt": "Una regla classifica cada apunt la descripció del qual conté el seu patró. Previsualitza una execució abans d'aplicar-la.",
+"tui.ledger.categorisation.rules.reaffirm_needs_period": "Substituir les classificacions fetes a mà es fa període a període: tria un exercici i un període.",
 "tui.ledger.categorisation.rules.review_add": "Revisa la regla nova",
 "tui.ledger.categorisation.rules.scope_reaffirm": "També els apunts classificats a mà (en substitueix la classificació)",
 "tui.ledger.categorisation.rules.scope_unclassified": "Només els apunts encara sense classificar",
@@ -10932,5 +10932,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "1733f25ea9a7f942648818718a8566fbbab511547c0914196f6cc94f897893c9"
+"source_sha256": "7c8222e3797dee8f49ea7da9420e8aad09e37f0659b11d1888c43642b8118195"
 }

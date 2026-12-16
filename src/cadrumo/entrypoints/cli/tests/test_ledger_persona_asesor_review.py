@@ -12,7 +12,7 @@ The journey exercised here:
 1. Import the operating-scale corpus (4 accounts, ~514 rows).
 2. Run ``check`` (all-period anomaly probe) and ``preflight --period 1T --year 2025``
    to surface the rows that block a clean filing.
-3. Use ``review --filter status=pending`` to triage the unclassified backlog.
+3. Use ``review --filter status=pending`` over an exercise to triage the unclassified backlog.
 4. Inspect ``history`` / ``track`` lineage on a single transaction.
 5. Locate the recargo-equivalencia supplier anomaly row
    ("Compra genero con recargo equivalencia") and a personal/ignorable row
@@ -99,9 +99,26 @@ def test_asesor_triage_pending_backlog_via_review_filter() -> None:
     """``review --filter status=pending`` is the asesor's triage queue.
 
     The pending backlog must be reachable as a typed filter, and the recargo
-    anomaly + a personal row must both be in it before any disposition.
+    anomaly + a personal row must both be in it before any disposition. A
+    review reads a period's rows, so the asesor triages the exercise the
+    recargo row was filed in.
     """
-    pending = _invoke(["--format", "json", "app", "ledger", "review", "--filter", "status=pending"])
+    exercise = str(_find(list_ledger_rows_via_cli(), _RECARGO_DESC)["date"])[:4]
+    pending = _invoke(
+        [
+            "--format",
+            "json",
+            "app",
+            "ledger",
+            "review",
+            "--filter",
+            "status=pending",
+            "--filter",
+            "period=0A",
+            "--filter",
+            f"year={exercise}",
+        ]
+    )
     assert pending.exit_code == 0, pending.output
     json_result = unwrap_schema_envelope(pending.output)
     rows_val = json_result.get("rows", [])
@@ -124,7 +141,7 @@ def test_check_surfaces_all_period_anomalies_without_mutating() -> None:
     missing-classification gap, so the probe must report ``ready=false`` with a
     non-empty issue list, and never silently green-light the ledger.
     """
-    check = _invoke(["--format", "json", "app", "ledger", "check"])
+    check = _invoke(["--format", "json", "app", "ledger", "check", "--every-period"])
     assert check.exit_code == 0, check.output
     result = unwrap_schema_envelope(check.output)
     assert result.get("ready") is False, result
@@ -323,7 +340,9 @@ def test_check_clears_recargo_row_once_personal_and_business_dispositioned() -> 
     ``check`` issue count must strictly drop — review work visibly converges
     toward a clean filing rather than staying flat.
     """
-    before_issues_val = unwrap_schema_envelope(_invoke(["--format", "json", "app", "ledger", "check"]).output).get(
+    before_issues_val = unwrap_schema_envelope(
+        _invoke(["--format", "json", "app", "ledger", "check", "--every-period"]).output
+    ).get(
         "issues",
         [],
     )
@@ -335,7 +354,9 @@ def test_check_clears_recargo_row_once_personal_and_business_dispositioned() -> 
         ["app", "ledger", "classify", tx_val, "--classification", "PERSONAL"],
     )
     assert classify.exit_code == 0, classify.output
-    after_issues_val = unwrap_schema_envelope(_invoke(["--format", "json", "app", "ledger", "check"]).output).get(
+    after_issues_val = unwrap_schema_envelope(
+        _invoke(["--format", "json", "app", "ledger", "check", "--every-period"]).output
+    ).get(
         "issues",
         [],
     )

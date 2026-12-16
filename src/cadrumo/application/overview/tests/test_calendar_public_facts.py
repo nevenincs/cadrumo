@@ -46,13 +46,11 @@ def test_preparing_loads_each_covered_year_s_windows_and_holidays_for_the_pinned
     today = today_madrid()
     prepare_calendar_public_facts(operation, today=today)
 
-    support = operation.modelo_directory(operation.modelo_ids()[0]).supported_filing_years
     covered = OverviewCalendarRange(from_date=today, to_date=today + timedelta(days=90)).covered_years()
-    supported = [year for year in covered if support is None or support.admits_filing_year(year)]
-    assert supported
+    assert covered
     windows = {year for pin, year in engine.DEADLINE_WINDOW_INDEX if pin == operation.pin()}
     holidays = {year for pin, year in festivos._holiday_calendar_cache if pin == operation.pin()}
-    assert set(supported) <= windows
+    assert set(covered) <= windows
     assert holidays
     assert profile_grounding._grounding_index_cache, "the profile grounding index was left for the first read"
 
@@ -95,8 +93,7 @@ def test_preparing_decodes_the_payer_fact_source_revisions_and_category_catalogu
         for year in operation.supported_filing_years().years:
             for fact in resolve_payer_fact_catalogue(effective_date=date(year, 12, 31), authority=operation):
                 source = fact.ledger_source
-                support = None if source is None else operation.modelo_directory(source.modelo).supported_filing_years
-                if source is None or (support is not None and not support.admits_filing_year(year)):
+                if source is None:
                     continue
                 operation.revision_for_context(source.modelo, filing_year=year, period=source.period)
                 selected += 1

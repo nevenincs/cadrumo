@@ -251,9 +251,6 @@ class _UndeclaredFamilyAuthority:
     def __init__(self, operation: PinnedAuthorityOperation) -> None:
         self._pinned = PinnedRetencionSoportadaWriteAuthority(operation)
 
-    def admits_ejercicio(self, ejercicio: int) -> bool:
-        return self._pinned.admits_ejercicio(ejercicio)
-
     def declares_family(self, ejercicio: int) -> bool:
         del ejercicio
         return False
@@ -304,16 +301,6 @@ def test_every_refusal_reason_serves_its_own_sentence_in_the_workers_language(
         refusals["not_attested"] = _withdraw(
             operation, ABSENT_SECURE_OBJECT_REVISION_ID, income_class=RetencionSoportadaClase.GANANCIA_PATRIMONIAL
         )[1]
-        refusals["ejercicio_unsupported"] = _run(
-            operation,
-            RETENCION_SOPORTADA_ABSENCE_ATTEST_OPERATION_DEFINITION_ID,
-            RetencionSoportadaAbsenceAttestRequest(
-                profile_id=UUID(_PROFILE),
-                ejercicio=2000,
-                income_class=RetencionSoportadaClase.CAPITAL_MOBILIARIO,
-                note=_NOTE,
-            ),
-        )[1]
         refusals["family_not_declared"] = _attest_without_a_declared_family(operation)
         seed_payer_certificate(
             operation=operation,
@@ -329,7 +316,6 @@ def test_every_refusal_reason_serves_its_own_sentence_in_the_workers_language(
         "already_attested",
         "stale_revision",
         "not_attested",
-        "ejercicio_unsupported",
         "family_not_declared",
         "records_present",
     }

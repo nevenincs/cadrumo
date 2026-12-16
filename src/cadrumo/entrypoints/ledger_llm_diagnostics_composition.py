@@ -17,6 +17,7 @@ from ..application.ledger.llm_diagnostics_ports import (
     LlmDiagnosticsReadError,
     LlmUsageDiagnosticRecord,
 )
+from ..application.ledger.recent_movements import read_recent_movements
 from ..application.user_profile.access_errors import ProfileAccessRefusedError
 from ..core.bucket_pointer import require_active_bucket_id
 from ..domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -60,11 +61,17 @@ def compose_ledger_llm_diagnostics_ports(*, bucket_id: str, operation: PinnedAut
                 raise LlmDiagnosticsReadError("Unable to load LLM usage diagnostics.") from exc
 
     class TransactionDiagnosticsAdapter:
-        """Translate the bucket catalogue to the domain facts the report needs."""
+        """Translate the movements of the asked window to the domain facts the report needs."""
 
-        def load_transactions(self) -> tuple[Transaction, ...]:
+        def load_transactions(self, *, since: date | None, until: date | None) -> tuple[Transaction, ...]:
             try:
-                return tuple(transaction_repository.load(operation=operation).values())
+                # An open-ended window would read the whole ledger, so it is answered from the newest rows.
+                catalogue = (
+                    transaction_repository.load_for_date_range(since, until, operation=operation)
+                    if since is not None and until is not None
+                    else read_recent_movements(transaction_repository, operation=operation)
+                )
+                return tuple(catalogue.values())
             except Exception as exc:
                 raise LlmDiagnosticsReadError("Unable to load ledger confidence diagnostics.") from exc
 

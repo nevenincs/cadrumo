@@ -376,13 +376,16 @@ def test_a_walk_into_an_unpublished_year_has_an_unknown_close(operation: PinnedA
     assert projected.closes_on == projected.nominal_closes_on
 
 
-def test_a_year_below_the_floor_projects_nothing(
+def test_a_year_below_the_floor_projects_its_window(
     operation: PinnedAuthorityOperation, supplied_calendars: tuple[HolidayCalendar, ...]
 ) -> None:
     below = operation.supported_filing_years().floor - 1
     period = Period.from_year_and_code(below, "1T")
 
-    assert project_filing_window(operation, modelo="303", period=period, calendars=supplied_calendars) is None
+    projected = project_filing_window(operation, modelo="303", period=period, calendars=supplied_calendars)
+
+    assert isinstance(projected, ProjectedFilingWindow)
+    assert projected.nominal_closes_on == _oracle_nominal_close("303", period)
 
 
 def _iva_profile() -> TaxpayerProfile:

@@ -33,6 +33,7 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
+from ....domain.transactions.ledger_walk import every_transaction
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
@@ -134,7 +135,9 @@ def test_two_adds_a_link_and_an_unrelated_update_made_together_all_commit(
         ]
         first_new, second_new, _linked, after_update = (future.result(timeout=60) for future in futures)
 
-    ledger = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects).load(operation=operation).transactions
+    ledger = every_transaction(
+        TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects), operation=operation
+    ).transactions
     assert {first_new, second_new, linked_id, after_update} == set(ledger)
     assert len(ledger) == 4
     assert ledger[linked_id].invoice_id == invoice.invoice_id

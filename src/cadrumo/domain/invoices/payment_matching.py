@@ -33,6 +33,7 @@ from .service import (
 
 if TYPE_CHECKING:
     from ..calculations.registry.governed_fact_scope import GovernedFactSource
+    from ..transactions.enums import TransactionDirection
 
 #: Paid up to this many days before the invoice's date still ranks by the gap; earlier ranks after
 #: every payment made on or after issue.
@@ -63,8 +64,12 @@ def settles(transaction: Transaction, invoice: Invoice, *, authority: GovernedFa
     return (
         transaction.direction is invoice_settling_direction(invoice.kind)
         and transaction.raw.currency == invoice.currency
-        and abs(transaction.raw.amount - invoice_settlement(invoice, authority=authority)) <= INVOICE_MATCH_TOLERANCE
+        and _settles_amount(transaction, invoice_settlement(invoice, authority=authority))
     )
+
+
+def _settles_amount(transaction: Transaction, settlement: Decimal) -> bool:
+    return abs(transaction.raw.amount - settlement) <= INVOICE_MATCH_TOLERANCE
 
 
 def _reference(text: str) -> str:
@@ -107,8 +112,9 @@ class PaymentSuggestion:
     others: tuple[PaymentPair, ...] = field(default=())
 
 
-def _pair(transaction: Transaction, invoice: Invoice, *, authority: GovernedFactSource) -> PaymentPair | None:
-    if not settles(transaction, invoice, authority=authority):
+def _pair(transaction: Transaction, invoice: Invoice, settlement: Decimal) -> PaymentPair | None:
+    """Pair a movement already of the invoice's flow and currency, given what the invoice settles for."""
+    if not _settles_amount(transaction, settlement):
         return None
     gap = days_after_issue(transaction, invoice)
     number = names_invoice_number(transaction, invoice)
@@ -123,7 +129,7 @@ def _pair(transaction: Transaction, invoice: Invoice, *, authority: GovernedFact
             0 if number else 1,
             abs(gap) if gap >= -EARLY_RANK_GAP_DAYS else _LATE_RANK - gap,
             0 if counterparty else 1,
-            abs(transaction.raw.amount - invoice_settlement(invoice, authority=authority)),
+            abs(transaction.raw.amount - settlement),
         ),
     )
 
@@ -160,14 +166,21 @@ def _candidate_pairs(
     *,
     authority: GovernedFactSource,
 ) -> list[PaymentPair]:
-    """Return every settling pair of an open movement and an unmatched invoice, best rank first."""
-    open_movements = _open_movements(transactions, taken)
-    pairs = [
-        pair
-        for invoice in _unmatched_invoices(invoices, taken)
-        for transaction in open_movements
-        if (pair := _pair(transaction, invoice, authority=authority)) is not None
-    ]
+    """Return every settling pair of an open movement and an unmatched invoice, best rank first.
+
+    Each invoice is weighed only against the open movements of its flow and currency, and what it
+    settles for is read once, when it has any such movement.
+    """
+    by_flow: dict[tuple[TransactionDirection, str], list[Transaction]] = {}
+    for transaction in _open_movements(transactions, taken):
+        by_flow.setdefault((transaction.direction, transaction.raw.currency), []).append(transaction)
+    pairs: list[PaymentPair] = []
+    for invoice in _unmatched_invoices(invoices, taken):
+        movements = by_flow.get((invoice_settling_direction(invoice.kind), invoice.currency))
+        if movements is None:
+            continue
+        settlement = invoice_settlement(invoice, authority=authority)
+        pairs.extend(pair for transaction in movements if (pair := _pair(transaction, invoice, settlement)) is not None)
     pairs.sort(key=lambda pair: (pair.rank, _invoice_id(pair), _movement_id(pair)))
     return pairs
 
@@ -320,14 +333,14 @@ def movement_choices(
     ]
     found.sort(
         key=lambda transaction: (
-            not settles(transaction, invoice, authority=authority),
+            not _settles_amount(transaction, settlement),
             abs(transaction.raw.amount - settlement),
             abs(days_after_issue(transaction, invoice)),
             transaction.transaction_id,
         )
     )
     return tuple(
-        MovementChoice(transaction=transaction, settles=settles(transaction, invoice, authority=authority))
+        MovementChoice(transaction=transaction, settles=_settles_amount(transaction, settlement))
         for transaction in found
     )
 

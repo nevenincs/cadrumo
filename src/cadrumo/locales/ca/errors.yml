@@ -1546,6 +1546,8 @@ errors:
       model perquè encara no es pot presentar.
     ledger_purchase_evidence_release: 'No pots treure el document d''aquest moviment:
       {cause}.'
+    ledger_selection_needs_period: Aquesta selecció necessita un període. Tria un
+      exercici o un període per cercar, ordenar o agrupar el llibre.
     ledger_source_jurisdiction_required: Indica la jurisdicció fiscal del contribuent
       abans d'afegir aquest moviment al llibre.
     ledger_summary_period_without_span: Aquest període no abasta dates del calendari,
@@ -2454,12 +2456,6 @@ errors:
     ambiguous_revision_selection_year_only: 'Més d''una revisió del registre coincideix
       amb el model %{modelo_id}: %{candidate_ids}. Indica el període de declaració,
       o una data de referència, per seleccionar-ne una.'
-    filing_year_outside_support_envelope: 'L''exercici %{filing_year} i el període
-      %{period} del model %{modelo_id} queden fora dels exercicis admesos (mínim %{floor},
-      horitzó %{horizon}); revisions que cobreixen aquesta coordenada: %{covering_revision_ids}.'
-    filing_year_outside_support_envelope_uncovered: L'exercici %{filing_year} i el
-      període %{period} del model %{modelo_id} queden fora dels exercicis admesos
-      (mínim %{floor}, horitzó %{horizon}).
     filing_year_projected: El model %{modelo_id} encara no té edició de %{filing_year}.
       El període %{period} es calcula amb les regles de %{authored_filing_year}, que
       serveixen per calcular i previsualitzar el model, però no per comprovar-lo per

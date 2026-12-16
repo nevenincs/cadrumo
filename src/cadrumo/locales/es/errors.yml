@@ -1524,6 +1524,8 @@ errors:
       porque aún no se puede presentar.
     ledger_purchase_evidence_release: 'No puedes quitar el documento de este movimiento:
       {cause}.'
+    ledger_selection_needs_period: Esta selección necesita un periodo. Elige un ejercicio
+      o un periodo para buscar, ordenar o agrupar el libro.
     ledger_source_jurisdiction_required: Indica la jurisdicción fiscal del contribuyente
       antes de añadir este movimiento al libro.
     ledger_summary_period_without_span: Este periodo no abarca fechas del calendario,
@@ -2434,12 +2436,6 @@ errors:
     ambiguous_revision_selection_year_only: 'Más de una revisión del registro coincide
       con el modelo %{modelo_id}: %{candidate_ids}. Indica el periodo de declaración,
       o una fecha de referencia, para seleccionar una de ellas.'
-    filing_year_outside_support_envelope: 'El ejercicio %{filing_year} y el periodo
-      %{period} del modelo %{modelo_id} quedan fuera de los ejercicios admitidos (mínimo
-      %{floor}, horizonte %{horizon}); revisiones que cubren esa coordenada: %{covering_revision_ids}.'
-    filing_year_outside_support_envelope_uncovered: El ejercicio %{filing_year} y
-      el periodo %{period} del modelo %{modelo_id} quedan fuera de los ejercicios
-      admitidos (mínimo %{floor}, horizonte %{horizon}).
     filing_year_projected: El modelo %{modelo_id} aún no tiene edición de %{filing_year}.
       El periodo %{period} se calcula con las reglas de %{authored_filing_year}, que
       sirven para calcular y ver el modelo, pero no para comprobarlo para su presentación

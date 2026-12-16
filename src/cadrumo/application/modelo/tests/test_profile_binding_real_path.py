@@ -38,7 +38,6 @@ import pytest
 from cadrumo.domain.user_profile.values import create_user_profile_record
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from ....domain.calculations.registry.profile_bindings import ProfileProvider
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.tests.published_authority import (
@@ -660,10 +659,7 @@ def _m100_supported_years() -> tuple[int, ...]:
     assert support is not None
     years: list[int] = []
     for year in sorted(support.years):
-        try:
-            published_snapshot("100", filing_year=year, period=_PERIOD)
-        except FilingYearOutsideSupportEnvelopeError:
-            continue
+        published_snapshot("100", filing_year=year, period=_PERIOD)
         years.append(year)
     return tuple(years)
 

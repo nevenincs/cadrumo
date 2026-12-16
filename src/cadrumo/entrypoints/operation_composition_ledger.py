@@ -591,14 +591,16 @@ def compose_ledger_classification_job_operation(inputs: OperationCompositionInpu
         build_ledger_classify_job_enqueue_definition,
         build_ledger_classify_job_enqueue_registration,
     )
-    from ..application.ledger.classification_job_ports import ClassificationJobEnqueuePorts
-    from ..domain.transactions.models import TransactionCatalogue
+    from ..application.ledger.classification_job_ports import (
+        ClassificationJobEnqueuePorts,
+        ClassificationJobMovementReader,
+    )
     from .ledger_classification_consent_composition import LedgerClassificationConsentGrants
 
     jobs, reads = _classification_job_repository, inputs.ledger_reads()
 
-    def movements(*, bucket_id: str, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
-        return reads(bucket_id=bucket_id, operation=operation).transaction_repository.load(operation=operation)
+    def movements(*, bucket_id: str, operation: PinnedAuthorityOperation) -> ClassificationJobMovementReader:
+        return reads(bucket_id=bucket_id, operation=operation).transaction_repository
 
     enqueue = build_ledger_classify_job_enqueue_definition(
         ClassificationJobEnqueuePorts(
@@ -774,6 +776,30 @@ def compose_ledger_batch_update_operation(inputs: OperationCompositionInputs) ->
         (preview, write),
         (build_ledger_batch_update_preview_registration(preview), build_ledger_batch_update_registration(write)),
     )
+
+
+def compose_ledger_row_batch_operations(inputs: OperationCompositionInputs) -> OperationGroupBuild:
+    """Compose the batch forms of ledger exclude, link and attach."""
+    from ..application.ledger.row_batch_contracts import (
+        LEDGER_ATTACH_BATCH_OPERATION_DEFINITION_ID,
+        LEDGER_EXCLUDE_BATCH_OPERATION_DEFINITION_ID,
+        LEDGER_LINK_BATCH_OPERATION_DEFINITION_ID,
+    )
+    from ..application.ledger.row_batch_operation import (
+        build_ledger_row_batch_definition,
+        build_ledger_row_batch_registration,
+    )
+
+    ports = inputs.ledger_actions()
+    definitions = tuple(
+        build_ledger_row_batch_definition(operation_id, ports, execution_caller_reader=inputs.execution_caller_reader)
+        for operation_id in (
+            LEDGER_EXCLUDE_BATCH_OPERATION_DEFINITION_ID,
+            LEDGER_LINK_BATCH_OPERATION_DEFINITION_ID,
+            LEDGER_ATTACH_BATCH_OPERATION_DEFINITION_ID,
+        )
+    )
+    return built(definitions, tuple(build_ledger_row_batch_registration(definition) for definition in definitions))
 
 
 def compose_ledger_sealed_read_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:

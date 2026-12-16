@@ -50,8 +50,7 @@ from .actions_common import (
     require_source_command,
     require_transaction,
     resolve_bucket_event_repository,
-    resolve_revision_guarded_transaction_repository,
-    save_transaction_catalogue_and_events,
+    resolve_row_writing_transaction_repository,
     transaction_modelo_source_ids,
     withheld_figures_event_payload,
 )
@@ -148,7 +147,7 @@ def split_transaction(
     require_recordable_reason(reason, operation="ledger split")
     trimmed_source_command = require_source_command(source_command, operation="ledger split")
     require_splittable_child_count(bucket_id=bucket_id, transaction_id=transaction_id, children=children)
-    repository = resolve_revision_guarded_transaction_repository(
+    repository = resolve_row_writing_transaction_repository(
         bucket_id=bucket_id,
         repository=ports.transaction_repository,
     )
@@ -464,7 +463,7 @@ def split_transaction_with_classified_children(
             "each split child must carry exactly one classification patch",
             context={"children": len(children), "classifications": len(child_classifications)},
         )
-    repository = resolve_revision_guarded_transaction_repository(
+    repository = resolve_row_writing_transaction_repository(
         bucket_id=bucket_id,
         repository=ports.transaction_repository,
     )
@@ -908,21 +907,23 @@ def merge_transactions(
             context={"bucket_id": bucket_id, "child_transaction_ids": tuple(child_transaction_ids)},
         )
 
-    repository = resolve_revision_guarded_transaction_repository(
+    repository = resolve_row_writing_transaction_repository(
         bucket_id=bucket_id,
         repository=ports.transaction_repository,
     )
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=ports.bucket_event_repository)
-    catalogue, catalogue_revision = repository.load_revisioned(operation=ports.operation)
+    named = repository.load_by_ids(child_transaction_ids, operation=ports.operation)
 
-    children = tuple(require_transaction(catalogue, child_id) for child_id in child_transaction_ids)
+    children = tuple(require_transaction(named, child_id) for child_id in child_transaction_ids)
     split_group_id = _resolve_merge_split_group(
         children=children,
         bucket_id=bucket_id,
         child_transaction_ids=child_transaction_ids,
     )
+    group_ids = repository.transaction_ids_in_split_groups((split_group_id,), operation=ports.operation)[split_group_id]
+    group = repository.load_by_ids(group_ids, operation=ports.operation)
     parent = _resolve_merge_parent(
-        catalogue=catalogue,
+        catalogue=group,
         bucket_id=bucket_id,
         split_group_id=split_group_id,
         child_transaction_ids=child_transaction_ids,
@@ -930,9 +931,7 @@ def merge_transactions(
 
     _reject_merge_with_finalized_modelo_blockers(
         bucket_id=bucket_id,
-        catalogue=catalogue,
-        parent=parent,
-        child_transaction_ids=child_transaction_ids,
+        members=(parent, *children),
         work_unit_repository=ports.work_unit_repository,
         calculation_repository=ports.calculation_repository,
         operation=ports.operation,
@@ -947,7 +946,10 @@ def merge_transactions(
         actor=trimmed_actor,
         source_command=trimmed_source_command,
     )
-    if merged_transaction.transaction_id in catalogue.transactions:
+    if (
+        merged_transaction.transaction_id
+        in repository.load_by_ids((merged_transaction.transaction_id,), operation=ports.operation).transactions
+    ):
         raise TransactionValidationError(
             "ledger merge produced an id that already exists in the catalogue",
             context={"merged_transaction_id": merged_transaction.transaction_id},
@@ -974,19 +976,22 @@ def merge_transactions(
         sorted_child_ids=sorted_child_ids,
     )
 
-    updated_transactions = dict(catalogue.transactions)
-    updated_transactions[parent_after.transaction_id] = parent_after
+    # Every row read is opened, so a concurrent change to the parent, a child or
+    # another member of the group refuses the write. A parent row appearing in
+    # the group after this read is not guarded: the group id is derived from the
+    # parent's own id, so no other row can be split into the same group.
+    opened = {**group.transactions, **{child.transaction_id: child for child in children}}
+    written = {**opened, parent_after.transaction_id: parent_after}
     for archived_child in archived_children:
-        updated_transactions[archived_child.transaction_id] = archived_child
-    updated_transactions[merged_transaction.transaction_id] = merged_transaction
-    new_catalogue = TransactionCatalogue.model_validate({"transactions": updated_transactions})
+        written[archived_child.transaction_id] = archived_child
+    written[merged_transaction.transaction_id] = merged_transaction
 
-    save_transaction_catalogue_and_events(
+    replace_transactions_and_events(
         transaction_repository=repository,
         event_repository=event_repository,
-        catalogue=new_catalogue,
+        opened=tuple(opened.values()),
+        written=tuple(written.values()),
         events=(event,),
-        expected_catalogue_revision=catalogue_revision,
         operation=ports.operation,
     )
 
@@ -1005,17 +1010,13 @@ def merge_transactions(
 def _reject_merge_with_finalized_modelo_blockers(
     *,
     bucket_id: str,
-    catalogue: TransactionCatalogue,
-    parent: Transaction,
-    child_transaction_ids: tuple[str, ...],
+    members: tuple[Transaction, ...],
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol,
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol,
     operation: PinnedAuthorityOperation,
 ) -> None:
-    transaction_ids_under_check = (parent.transaction_id, *child_transaction_ids)
     blocking_pool: list[str] = []
-    for member_id in transaction_ids_under_check:
-        member = require_transaction(catalogue, member_id)
+    for member in members:
         blocking_pool.extend(transaction_modelo_source_ids(member))
     blockers = blocking_modelo_references(
         bucket_id=bucket_id,

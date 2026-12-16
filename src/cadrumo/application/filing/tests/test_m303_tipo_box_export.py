@@ -41,7 +41,6 @@ from ....domain.bienes_inversion.tests.explicit_parameters import params_for
 from ....domain.calculations.export_field_kind import CasillaFieldKind
 from ....domain.calculations.registry.errors import (
     CasillaConstraintViolationError,
-    FilingYearOutsideSupportEnvelopeError,
 )
 from ....domain.calculations.registry.formula_runtime import RegistryCalculationResult, calculate_registry_snapshot
 from ....domain.calculations.registry.formula_runtime_ops import (
@@ -149,10 +148,7 @@ def _supported_quarters() -> tuple[Period, ...]:
     with bundled_indexed_authority().operation() as operation:
         for year in sorted(support.years):
             for code in _QUARTERS:
-                try:
-                    operation.snapshot(_MODELO, filing_year=year, period=code)
-                except FilingYearOutsideSupportEnvelopeError:
-                    continue
+                operation.snapshot(_MODELO, filing_year=year, period=code)
                 quarters.append(Period.from_year_and_code(year, code))
     return tuple(quarters)
 

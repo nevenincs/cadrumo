@@ -241,7 +241,6 @@ def _activity_asset_operations(
             ),
             m130_periods=pinned_m130_periods(operation),
             box_name=pinned_box_name(operation),
-            admits_filing_year=operation.supported_filing_years().admits_filing_year,
             projection_coordinate=operation.supported_filing_years().projection_coordinate,
             clamp_filing_year=operation.supported_filing_years().clamp_coordinate,
             agrarian_activities=agrarian_activities,

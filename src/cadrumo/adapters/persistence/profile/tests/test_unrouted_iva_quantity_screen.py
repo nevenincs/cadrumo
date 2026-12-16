@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from functools import cache
 from pathlib import Path
+from typing import override
 
 import pytest
 from test_support.authority_operation import pinned_operation_for_tests
@@ -39,6 +41,7 @@ from .....domain.transactions.date_partition import LedgerDatePartition
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from .....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
+from .....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ...storage.tests.secure_sql import isolated_runtime_profile
 from ..prorrata_register import ProrrataRegisterRepository
 from ..transactions import TransactionCatalogueRepository
@@ -58,9 +61,23 @@ class _EmptyInvoiceCatalogueReader:
         return InvoiceCatalogue()
 
 
-class _EmptyTransactionCatalogueReader:
+class _EmptyTransactionCatalogueReader(InMemoryLedgerReads):
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue()
+
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        named = set(transaction_ids)
+        return TransactionCatalogue.from_transactions(
+            (
+                transaction
+                for transaction in self.load(operation=operation).values()
+                if transaction.transaction_id in named
+            ),
+            authority=operation,
+        )
 
     def partition_by_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation

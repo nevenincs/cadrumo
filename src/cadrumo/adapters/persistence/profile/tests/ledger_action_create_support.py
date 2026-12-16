@@ -53,6 +53,7 @@ from cadrumo.domain.modelos.work_unit_repository import (
     WorkUnitCatalogueRepositoryProtocol,
 )
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import Transaction
 from cadrumo.domain.usage_ratios.model import UsageRatioProfile
 
@@ -143,6 +144,12 @@ def ledger_ports_for_test(
         yield LedgerActionPorts(
             operation=operation,
             transaction_repository=resolved_transaction_repository,
+            state_tally_reader=resolved_transaction_repository
+            if isinstance(resolved_transaction_repository, TransactionCatalogueRepository)
+            else None,
+            month_totals_reader=resolved_transaction_repository
+            if isinstance(resolved_transaction_repository, TransactionCatalogueRepository)
+            else None,
             bucket_event_repository=resolved_bucket_event_repository,
             invoice_repository=resolved_invoice_repository,
             attachment_store=resolved_attachment_store,
@@ -216,7 +223,7 @@ def drive_create_manual_transaction(
         result = create_manual_transaction(
             command, ports=ports, occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=_UTC), operation=operation
         )
-    reloaded = transaction_repository.load(operation=operation)
+    reloaded = every_transaction(transaction_repository, operation=operation)
     persisted = reloaded.get(result.ref.transaction_id)
     assert persisted is not None
     assert tuple(reloaded.transactions) == (result.ref.transaction_id,)

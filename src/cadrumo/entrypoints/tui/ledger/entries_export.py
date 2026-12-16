@@ -215,6 +215,8 @@ class LedgerEntriesExportScreen(LedgerConfirmationFlowScreen):
                 ),
                 include_inactive=self.query_one("#entries-export-inactive", Checkbox).value,
                 period=period,
+                # No period chosen exports every period, one year at a time.
+                every_period=period is None,
                 # The file is written in the workbench's language.
                 output_language=OutputLanguage(output_language()),
             )

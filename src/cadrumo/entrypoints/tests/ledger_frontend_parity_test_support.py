@@ -42,6 +42,7 @@ from ...domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ...domain.invoices.models import Invoice, InvoiceLine
 from ...domain.iva.schema import InvoiceKind
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
+from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.models import Transaction
 from ..ledger_action_composition import compose_ledger_action_ports
 from . import registered_executor_case_support as conformance
@@ -213,11 +214,10 @@ def seed_invoice(profile_id: UUID, *, number: str, operation: PinnedAuthorityOpe
 
 
 def stored_row(profile_id: UUID, transaction_id: str, operation: PinnedAuthorityOperation) -> Transaction:
-    stored = (
-        compose_ledger_action_ports(bucket_id=str(profile_id), operation=operation)
-        .transaction_repository.load(operation=operation)
-        .get(transaction_id)
-    )
+    stored = every_transaction(
+        compose_ledger_action_ports(bucket_id=str(profile_id), operation=operation).transaction_repository,
+        operation=operation,
+    ).get(transaction_id)
     assert stored is not None
     return stored
 
@@ -231,7 +231,9 @@ def stored_state(
 ) -> tuple[dict[str, Transaction], dict[str, BucketEvent]]:
     """Every stored row and every stored event: what an act that does not take effect leaves as it was."""
     ports = compose_ledger_action_ports(bucket_id=str(profile_id), operation=operation)
-    return dict(ports.transaction_repository.load(operation=operation).transactions), stored_events(profile_id)
+    return dict(every_transaction(ports.transaction_repository, operation=operation).transactions), stored_events(
+        profile_id
+    )
 
 
 def declared_subject(

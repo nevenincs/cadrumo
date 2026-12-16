@@ -47,6 +47,7 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.categories.spending_category import SpendingCategory
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .evidence_test_support import store_evidence
@@ -200,7 +201,7 @@ def test_the_parts_of_a_split_purchase_keep_its_deduction_kind_and_its_deduction
     for index, part in enumerate(parts):
         _classify_and_attach(profile, part, evidence_id=f"evidence-part-{index}", operation=operation)
 
-    stored = profile.transactions().load(operation=operation)
+    stored = every_transaction(profile.transactions(), operation=operation)
     for part in parts:
         row = stored.get(part)
         assert row is not None

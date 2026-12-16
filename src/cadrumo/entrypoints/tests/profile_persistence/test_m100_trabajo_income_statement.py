@@ -39,7 +39,6 @@ from ....core.absence_attestation_family import PRIOR_CARRY_FAMILIES, AbsenceAtt
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.external_constants import OutputLanguage
 from ....core.retencion_soportada import RetencionSoportadaClase
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from ....domain.modelos.calculation_repository import upsert_calculation_revision
 from ....domain.modelos.calculation_revision import CalculationRevision, CalculationRevisionState
@@ -81,12 +80,9 @@ def _renta_years() -> tuple[int, ...]:
     assert support is not None
     admitted: list[int] = []
     for year in sorted(support.years):
-        try:
-            published_authority_operation().snapshot(
-                "100", filing_year=year, period="0A", grade=RegistryAuthorityGrade.CALCULATION
-            )
-        except FilingYearOutsideSupportEnvelopeError:
-            continue
+        published_authority_operation().snapshot(
+            "100", filing_year=year, period="0A", grade=RegistryAuthorityGrade.CALCULATION
+        )
         admitted.append(year)
     return tuple(admitted)
 

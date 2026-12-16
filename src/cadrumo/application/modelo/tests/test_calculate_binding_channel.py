@@ -23,7 +23,6 @@ import pytest
 
 from ....core.errors.error_codes import build_error_envelope
 from ....core.errors.hierarchy import CadrumoError
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from ....domain.calculations.registry.ids import BindingId
 from ....domain.calculations.registry.runtime_graph import enum_consumed_binding_ids, revision_date_binding_ids
 from ....domain.calculations.registry.tests.authored_editions import newest_authored_edition, revision_covering
@@ -123,10 +122,7 @@ def test_a_profile_derived_boolean_binding_refuses_a_caller_override_in_every_su
     assert support is not None
     checked = 0
     for year in sorted(support.years):
-        try:
-            revision = published_snapshot("100", filing_year=year, period="0A").revision
-        except FilingYearOutsideSupportEnvelopeError:
-            continue
+        revision = published_snapshot("100", filing_year=year, period="0A").revision
         known = {binding.id for binding in revision.bindings}
         with pytest.raises(ModeloCalculateBindingInputError) as exc_info:
             validated_binding_input_channel(

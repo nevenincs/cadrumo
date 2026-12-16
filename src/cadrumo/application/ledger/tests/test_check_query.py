@@ -8,31 +8,33 @@ with three different spellings, so nothing held the branches together.
 
 The year derivation is the other decision covered here. A sweep over years the
 ledger does not span would report on nothing; a sweep that misses a year would
-declare a ledger ready without looking at part of it.
+declare a ledger ready without looking at part of it. Each year is read through
+its own window, never the whole ledger at once.
 """
 
 from __future__ import annotations
 
-from collections.abc import Generator
-from contextlib import contextmanager
+from collections.abc import Iterable
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import override
 
 import pytest
 
+from ....core.errors.hierarchy import InternalInvariantError
+from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
-from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ...invoices.catalogue_reads_ports import InvoiceCatalogueReadPorts
-from ..check_query import ledger_check_years, read_ledger_check
+from ..check_query import LedgerCheckV1, ledger_check_years, read_ledger_check
+from .in_memory_plain_counts import InMemoryPlainCounts
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -89,27 +91,37 @@ class _InvoiceReader:
         return self._catalogue
 
 
-class _UnreadTransactionReader:
-    """A transaction reader the check must not use: it checks the catalogue it was handed.
+class _Ledger(InMemoryPlainCounts):
+    """A ledger held in memory that records the windows the check reads its rows through."""
 
-    Preflight and links describe one ledger. Reading the catalogue a second
-    time for the links would cost a second whole decrypt and could describe a
-    different instant from the rows the preflight inspected.
-    """
+    def __init__(self, *transactions: Transaction) -> None:
+        self._rows = transactions
+        self.windows: list[tuple[date, date]] = []
 
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
-        raise AssertionError("the ledger check must check the catalogue it was given, not read it again")
+        return TransactionCatalogue.from_transactions(self._rows, authority=operation)
 
-    def partition_by_date_range(
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        named = set(transaction_ids)
+        return TransactionCatalogue.from_transactions(
+            (row for row in self._rows if row.transaction_id in named), authority=operation
+        )
+
+    @override
+    def transaction_ids_in_window(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
-    ) -> LedgerDatePartition:
-        raise AssertionError(f"the ledger check must not read a partition ({start}..{end})")
+    ) -> tuple[str, ...]:
+        self.windows.append((start, end))
+        return super().transaction_ids_in_window(start, end, operation=operation)
 
 
-def _read_ports(*, invoices: InvoiceCatalogue | None = None) -> InvoiceCatalogueReadPorts:
+def _read_ports(ledger: _Ledger, *, invoices: InvoiceCatalogue | None = None) -> InvoiceCatalogueReadPorts:
     return InvoiceCatalogueReadPorts(
         invoice_reader=_InvoiceReader(invoices if invoices is not None else InvoiceCatalogue()),
-        transaction_reader=_UnreadTransactionReader(),
+        transaction_reader=ledger,
     )
 
 
@@ -150,37 +162,69 @@ def _invoice_citing_a_missing_row() -> InvoiceCatalogue:
     return InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
 
 
-@contextmanager
-def _stored(*transactions: Transaction, authority: GovernedFactSource) -> Generator[TransactionCatalogue]:
-    """Build the deterministic catalogue consumed by the application query."""
-    yield TransactionCatalogue.from_transactions(transactions, authority=authority)
+def _horizon(operation: PinnedAuthorityOperation) -> int:
+    """The newest filing year the pinned authority supports; the years below are read from it, not written."""
+    return operation.supported_filing_years().horizon
 
 
-def test_the_years_swept_come_from_the_rows_not_the_calendar(operation: PinnedAuthorityOperation) -> None:
-    """A sweep must cover exactly the years the ledger spans."""
-    catalogue = TransactionCatalogue.from_transactions(
-        (
-            _transaction(provider_id="a", booked=date(2023, 6, 1)),
-            _transaction(provider_id="b", booked=date(2025, 2, 3)),
-            _transaction(provider_id="c", booked=date(2023, 9, 9)),
-        ),
-        authority=operation,
+def _check(
+    ledger: _Ledger,
+    operation: PinnedAuthorityOperation,
+    *,
+    invoices: InvoiceCatalogue | None = None,
+    period: Period | None = None,
+) -> LedgerCheckV1:
+    return read_ledger_check(
+        bucket_id=_BUCKET,
+        ports=_read_ports(ledger, invoices=invoices),
+        profile_record=None,
+        operation=operation,
+        period=period,
+        state_tally_reader=ledger,
     )
 
-    assert ledger_check_years(catalogue) == (2023, 2025)
+
+def test_the_years_swept_come_from_the_tally_not_the_calendar(operation: PinnedAuthorityOperation) -> None:
+    """A sweep must cover exactly the years the ledger holds rows in."""
+    ledger = _Ledger(
+        _transaction(provider_id="a", booked=date(2023, 6, 1)),
+        _transaction(provider_id="b", booked=date(2025, 2, 3)),
+        _transaction(provider_id="c", booked=date(2023, 9, 9)),
+    )
+
+    assert ledger_check_years(ledger, operation=operation) == (2023, 2025)
 
 
-def test_an_empty_ledger_spans_no_years() -> None:
+def test_an_empty_ledger_spans_no_years(operation: PinnedAuthorityOperation) -> None:
     """Nothing to check is a real state, distinct from a year with no issues."""
-    assert ledger_check_years(TransactionCatalogue()) == ()
+    assert ledger_check_years(_Ledger(), operation=operation) == ()
+
+
+def test_a_check_of_every_period_without_the_plain_tally_is_refused(operation: PinnedAuthorityOperation) -> None:
+    """Without the tally the years could only come from reading every row."""
+    with pytest.raises(InternalInvariantError):
+        ledger_check_years(None, operation=operation)
+
+
+def test_every_period_is_checked_one_year_at_a_time(operation: PinnedAuthorityOperation) -> None:
+    """Each year's rows are read through that year's window and no other."""
+    latest = _horizon(operation)
+    earlier = latest - 1
+    ledger = _Ledger(
+        _transaction(provider_id="a", booked=date(earlier, 6, 1)),
+        _transaction(provider_id="b", booked=date(latest, 2, 3)),
+    )
+
+    check = _check(ledger, operation)
+
+    assert check.periods == (str(earlier), str(latest))
+    assert check.checked_transaction_count == 2
+    assert ledger.windows == [(date(year, 1, 1), date(year, 12, 31)) for year in (earlier, latest)]
 
 
 def test_a_clean_ledger_with_no_link_problems_is_ready(operation: PinnedAuthorityOperation) -> None:
     """The baseline both other cases are measured against."""
-    with _stored(_transaction(provider_id="a", booked=date(2024, 4, 10)), authority=operation) as catalogue:
-        check = read_ledger_check(
-            bucket_id=_BUCKET, transactions=catalogue, ports=_read_ports(), profile_record=None, operation=operation
-        )
+    check = _check(_Ledger(_transaction(provider_id="a", booked=date(2024, 4, 10))), operation)
 
     assert check.ready is True
     assert check.link_inconsistencies == ()
@@ -191,18 +235,10 @@ def test_a_one_sided_invoice_link_alone_makes_a_ledger_not_ready(operation: Pinn
     """The conjunction's load-bearing half: links can block on their own.
 
     A branch spelling readiness as preflight-only would pass this ledger, and
-    the operator would file against catalogues that disagree.
+    the operator would file against catalogues that disagree. The row cites an
+    invoice that is not stored, so it is found among the period's rows.
     """
-    with _stored(
-        _transaction(provider_id="a", booked=date(2024, 4, 10)), _one_sided_link_row(), authority=operation
-    ) as catalogue:
-        check = read_ledger_check(
-            bucket_id=_BUCKET,
-            transactions=catalogue,
-            ports=_read_ports(),
-            profile_record=None,
-            operation=operation,
-        )
+    check = _check(_Ledger(_transaction(provider_id="a", booked=date(2024, 4, 10)), _one_sided_link_row()), operation)
 
     assert check.issues == ()
     assert [(link.invoice_id, link.direction.value) for link in check.link_inconsistencies] == [
@@ -211,20 +247,27 @@ def test_a_one_sided_invoice_link_alone_makes_a_ledger_not_ready(operation: Pinn
     assert check.ready is False
 
 
+def test_a_link_outside_the_checked_period_is_found_through_its_invoice(operation: PinnedAuthorityOperation) -> None:
+    """A movement of another year citing a stored invoice that does not list it is read by key, not by period."""
+    invoices = _invoice_citing_a_missing_row()
+    invoice_id = next(iter(invoices.invoices))
+    latest = _horizon(operation)
+    citing = _transaction(provider_id="z", booked=date(latest - 2, 4, 10)).model_copy(update={"invoice_id": invoice_id})
+    ledger = _Ledger(_transaction(provider_id="a", booked=date(latest, 4, 10)), citing)
+    period = Period.from_year_and_code(latest, "0A")
+
+    check = _check(ledger, operation, invoices=invoices, period=period)
+
+    assert sorted((link.transaction_id, link.direction.value) for link in check.link_inconsistencies) == sorted(
+        [("a" * 64, "invoice-only"), (citing.transaction_id, "transaction-only")]
+    )
+    assert ledger.windows == [(period.start_date, period.end_date)]
+
+
 def test_an_empty_ledger_is_ready_only_when_its_links_are_clean(operation: PinnedAuthorityOperation) -> None:
     """The empty branch used the same conjunction, not a shortcut."""
-    empty = TransactionCatalogue()
-
-    clean = read_ledger_check(
-        bucket_id=_BUCKET, transactions=empty, ports=_read_ports(), profile_record=None, operation=operation
-    )
-    dirty = read_ledger_check(
-        bucket_id=_BUCKET,
-        transactions=empty,
-        ports=_read_ports(invoices=_invoice_citing_a_missing_row()),
-        profile_record=None,
-        operation=operation,
-    )
+    clean = _check(_Ledger(), operation)
+    dirty = _check(_Ledger(), operation, invoices=_invoice_citing_a_missing_row())
 
     assert clean.ready is True
     assert clean.periods == ()
@@ -235,23 +278,17 @@ def test_an_empty_ledger_is_ready_only_when_its_links_are_clean(operation: Pinne
     ]
 
 
-def test_an_explicit_period_reports_only_that_period(operation: PinnedAuthorityOperation) -> None:
-    """A named period narrows the report rather than sweeping everything."""
-    from ....core.period import Period
-
-    with _stored(
+def test_an_explicit_period_reports_and_reads_only_that_period(operation: PinnedAuthorityOperation) -> None:
+    """A named period narrows the report and the read rather than sweeping everything."""
+    ledger = _Ledger(
         _transaction(provider_id="a", booked=date(2024, 4, 10)),
         _transaction(provider_id="b", booked=date(2023, 4, 10)),
-        authority=operation,
-    ) as catalogue:
-        check = read_ledger_check(
-            bucket_id=_BUCKET,
-            transactions=catalogue,
-            period=Period.from_year_and_code(2024, "0A"),
-            ports=_read_ports(),
-            profile_record=None,
-            operation=operation,
-        )
+    )
+
+    period = Period.from_year_and_code(2024, "0A")
+    check = _check(ledger, operation, period=period)
 
     assert len(check.periods) == 1
     assert "2024" in check.periods[0]
+    assert check.checked_transaction_count == 1
+    assert ledger.windows == [(period.start_date, period.end_date)]

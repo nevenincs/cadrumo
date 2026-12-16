@@ -8,7 +8,33 @@ Which concepts exist, and which position kinds admit them, is registry data.
 
 from __future__ import annotations
 
+from enum import StrEnum
+from typing import TYPE_CHECKING
+
 from .errors import TransactionValidationError
+
+if TYPE_CHECKING:  # pragma: no cover — typing-only import
+    from .models import Transaction
+
+
+class LedgerLinkSubject(StrEnum):
+    """The kind of profile row a ledger row is linked to."""
+
+    LEASE = "arrendamiento"
+    PROPERTY = "inmueble"
+    POSITION = "posicion"
+
+
+def ledger_link_of(transaction: Transaction) -> tuple[LedgerLinkSubject, str] | None:
+    """Return the subject ``transaction`` is linked to and the reference naming it, or ``None`` when unlinked."""
+    for subject, ref in (
+        (LedgerLinkSubject.LEASE, transaction.arrendamiento_ref),
+        (LedgerLinkSubject.PROPERTY, transaction.inmueble_ref),
+        (LedgerLinkSubject.POSITION, transaction.posicion_ref),
+    ):
+        if ref is not None:
+            return subject, ref
+    return None
 
 
 def validate_ledger_links(
@@ -37,4 +63,4 @@ def validate_ledger_links(
         raise TransactionValidationError("posicion_ref requires concepto_capital_mobiliario")
 
 
-__all__ = ["validate_ledger_links"]
+__all__ = ["LedgerLinkSubject", "ledger_link_of", "validate_ledger_links"]

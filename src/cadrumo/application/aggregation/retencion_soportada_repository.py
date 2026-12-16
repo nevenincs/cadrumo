@@ -171,10 +171,6 @@ class RetencionSoportadaEvidenceCustody(Protocol):
 class RetencionSoportadaWriteAuthority(Protocol):
     """What the pinned authority says about the ejercicio a record is written for."""
 
-    def admits_ejercicio(self, ejercicio: int) -> bool:
-        """Return whether ``ejercicio`` is inside the supported filing years."""
-        ...
-
     def declares_family(self, ejercicio: int) -> bool:
         """Return whether the Modelo 100 revision for ``ejercicio`` declares any family member."""
         ...
@@ -185,10 +181,6 @@ class PinnedRetencionSoportadaWriteAuthority:
     """Answer the write authority's questions from one pinned authority generation."""
 
     operation: PinnedAuthorityOperation
-
-    def admits_ejercicio(self, ejercicio: int) -> bool:
-        """Return whether the generation's support envelope admits ``ejercicio``."""
-        return self.operation.supported_filing_years().admits_filing_year(ejercicio)
 
     def declares_family(self, ejercicio: int) -> bool:
         """Return whether the pinned annual Renta revision for ``ejercicio`` declares the family."""
@@ -208,8 +200,6 @@ def _require_admitted(
 ) -> None:
     if same_tax_identifier(record.payer_tax_id, taxpayer_tax_id):
         raise RetencionSoportadaWriteRefusedError("own_tax_id", ejercicio=record.ejercicio)
-    if not authority.admits_ejercicio(record.ejercicio):
-        raise RetencionSoportadaWriteRefusedError("ejercicio_unsupported", ejercicio=record.ejercicio)
     if not authority.declares_family(record.ejercicio):
         raise RetencionSoportadaWriteRefusedError("family_not_declared", ejercicio=record.ejercicio)
     if record.lacks_work_certificate_figures:

@@ -24,7 +24,6 @@ from cadrumo.domain.calculations.registry.amendment_regime_policy import (
 )
 from cadrumo.domain.calculations.registry.errors import RegistryFailureCondition, RegistryValidationError
 from cadrumo.domain.calculations.registry.facts.payloads import MappingFactPayload
-from cadrumo.domain.calculations.registry.facts.resolution import reading_dated_facts_below_support
 from cadrumo.domain.calculations.registry.facts.schema import GovernedFactCatalogue
 from cadrumo.domain.calculations.registry.governed_fact_scope import CandidateFactAuthority, validating_governed_facts
 from cadrumo.domain.calculations.registry.tests.authored_editions import revision_covering
@@ -72,7 +71,7 @@ _AUTHORITY_GRADE_LINE = re.compile(r'^authority_grade = "[a-z_]+"$', re.MULTILIN
 
 
 def test_only_the_evidenced_modelos_have_dated_restrictions() -> None:
-    with validating_governed_facts(_candidate()), reading_dated_facts_below_support():
+    with validating_governed_facts(_candidate()):
         policy = resolve_amendment_regime_policy(effective_date=_RESTRICTED_FROM_130)
         assert set(policy.kind_restrictions) == {"130", "131", "303", "100", "200"}
         for modelo, boundary in (("303", _BOUNDARY_303), ("100", _BOUNDARY_100), ("200", _BOUNDARY_200)):
@@ -143,7 +142,7 @@ def test_existing_application_guard_refuses_unsupported_kinds_in_the_candidate_s
 def test_candidate_restricts_post_boundary_periods_and_preserves_other_procedures(
     modelo: str, year: int, code: str, expected: frozenset[str]
 ) -> None:
-    with validating_governed_facts(_candidate()), reading_dated_facts_below_support():
+    with validating_governed_facts(_candidate()):
         assert permitted_amendment_kind_values_for_period(modelo, Period.from_year_and_code(year, code)) == expected
 
 

@@ -258,7 +258,7 @@ def _transaction_drift_findings(
         )
         _observe_drift_finding(blocking_finding_observer, finding, False, (), (), added)
         return [finding]
-    catalogue = tx_repo.load(operation=operation)
+    catalogue = tx_repo.load_by_ids(sorted({row.transaction_id for row in anchor.rows}), operation=operation)
     verdict = evaluate_ledger_filing_staleness(anchor, catalogue)
     newly_dated = (
         *_operation_dated_since_older_anchor(anchor, catalogue, authority=operation),
@@ -347,7 +347,7 @@ def undetermined_mixed_use_contributor_finding(
     contributors = set(target.source_transaction_ids)
     rows = sum(
         1
-        for transaction in transaction_repository.load(operation=operation).values()
+        for transaction in transaction_repository.load_by_ids(sorted(contributors), operation=operation).values()
         if transaction.transaction_id in contributors
         and transaction.direction is TransactionDirection.OUTGOING
         and transaction.lifecycle_state is TransactionLifecycleState.ACTIVE

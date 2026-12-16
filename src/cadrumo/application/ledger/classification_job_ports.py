@@ -26,11 +26,13 @@ Core types: :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
+    from datetime import date
+
     from cadrumo_client.contracts.model_runs import ModelRunLane, ModelRunTaskKind
 
     from ...core.config import Settings
@@ -53,6 +55,7 @@ __all__ = [
     "ClassificationJobApplyPorts",
     "ClassificationJobConsentPorts",
     "ClassificationJobEnqueuePorts",
+    "ClassificationJobMovementReader",
     "ClassificationJobMovementSource",
     "ClassificationJobReader",
     "ClassificationJobReaderFactory",
@@ -70,11 +73,27 @@ class ClassificationJobRepositoryFactory(Protocol):
         ...
 
 
-class ClassificationJobMovementSource(Protocol):
-    """Read the transaction catalogue of the profile a job is enqueued for."""
+class ClassificationJobMovementReader(Protocol):
+    """The two bounded reads a job's scope can name: a filing-date window or a set of movements."""
 
-    def __call__(self, *, bucket_id: str, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
-        """Return the profile's whole catalogue under the operation's pinned authority."""
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Return the movements filed in ``[start, end]`` inclusive."""
+        ...
+
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Return the addressed movements; an identifier the profile does not hold is omitted."""
+        ...
+
+
+class ClassificationJobMovementSource(Protocol):
+    """Bind the movement reads of the profile a job is enqueued for."""
+
+    def __call__(self, *, bucket_id: str, operation: PinnedAuthorityOperation) -> ClassificationJobMovementReader:
+        """Return the profile's movement reads under the operation's pinned authority."""
         ...
 
 
@@ -136,7 +155,7 @@ class ClassificationConsentGrants(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class ClassificationJobEnqueuePorts:
-    """The repository, movement catalogue, lane lookup and consent ledger an enqueue reads and writes."""
+    """The repository, movement reads, lane lookup and consent ledger an enqueue reads and writes."""
 
     jobs: ClassificationJobRepositoryFactory
     movements: ClassificationJobMovementSource

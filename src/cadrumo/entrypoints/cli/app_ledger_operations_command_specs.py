@@ -164,6 +164,7 @@ LEDGER_OPERATIONS_COMMAND_SPECS: tuple[CommandSpec, ...] = (
             boolean_flag_option("include_inactive", ("--include-inactive",), "cli.ledger.export.include_inactive_help"),
             OPTIONAL_PERIOD_OPTION,
             OPTIONAL_YEAR_OPTION,
+            boolean_flag_option("every_period", ("--every-period",), "cli.ledger.export.every_period_help"),
             LEDGER_ACTOR_OPTION,
         ),
         policy=POLICY_10,

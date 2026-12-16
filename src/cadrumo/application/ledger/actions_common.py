@@ -63,8 +63,8 @@ from .persistence_ports import LedgerPersistenceConflictError
 from .protocols import (
     BucketEventHistoryCoCommitWriterProtocol,
     InvoiceCatalogueCoCommitWriterProtocol,
-    RevisionGuardedTransactionCatalogueCoCommitWriterProtocol,
     TransactionCatalogueCoCommitWriterProtocol,
+    TransactionRowCoCommitWriterProtocol,
     TransactionRowWriterProtocol,
 )
 
@@ -118,15 +118,15 @@ def resolve_transaction_repository(
     return repository
 
 
-def resolve_revision_guarded_transaction_repository(
+def resolve_row_writing_transaction_repository(
     *,
     bucket_id: str,
     repository: TransactionCatalogueCoCommitWriterProtocol | None,
-) -> RevisionGuardedTransactionCatalogueCoCommitWriterProtocol:
-    """Resolve the optional full-snapshot capability for a whole-catalogue ledger write."""
+) -> TransactionRowCoCommitWriterProtocol:
+    """Resolve the keyed row capability a mutation of several named ledger rows is written through."""
     resolved = resolve_transaction_repository(bucket_id=bucket_id, repository=repository)
-    if not isinstance(resolved, RevisionGuardedTransactionCatalogueCoCommitWriterProtocol):
-        raise InternalInvariantError("whole-catalogue ledger write requires revision-guarded transaction persistence")
+    if not isinstance(resolved, TransactionRowCoCommitWriterProtocol):
+        raise InternalInvariantError("a multi-row ledger write requires keyed row persistence")
     return resolved
 
 
@@ -693,12 +693,6 @@ def _catalogue_from_validated_members(
     return TransactionCatalogue.model_construct(transactions=MappingProxyType(members))
 
 
-def upsert_transaction(catalogue: TransactionCatalogue, transaction: Transaction) -> TransactionCatalogue:
-    updated = dict(catalogue.transactions)
-    updated[transaction.transaction_id] = transaction
-    return _catalogue_from_validated_members(updated, newcomer=transaction)
-
-
 def replace_transaction(
     catalogue: TransactionCatalogue,
     *,
@@ -731,12 +725,6 @@ def replace_transaction(
     updated.pop(old_transaction_id, None)
     updated[replacement.transaction_id] = replacement
     return _catalogue_from_validated_members(updated, newcomer=replacement)
-
-
-def remove_transaction(catalogue: TransactionCatalogue, *, transaction_id: str) -> TransactionCatalogue:
-    updated = dict(catalogue.transactions)
-    updated.pop(transaction_id, None)
-    return _catalogue_from_validated_members(updated, newcomer=None)
 
 
 def require_transaction(catalogue: TransactionCatalogue, transaction_id: str) -> Transaction:
@@ -1131,11 +1119,8 @@ def save_transaction_catalogue_and_events(
     events: tuple[BucketEvent, ...],
     expected_current: Transaction | None = None,
     replacement: Transaction | None = None,
-    expected_catalogue_revision: str | None = None,
     operation: PinnedAuthorityOperation,
 ) -> None:
-    if expected_current is not None and expected_catalogue_revision is not None:
-        raise ValueError("transaction co-commit accepts only one expected snapshot guard")
     if expected_current is not None:
         if replacement is None:
             raise ValueError("baseline-guarded transaction write requires its replacement")
@@ -1144,20 +1129,6 @@ def save_transaction_catalogue_and_events(
             events=events,
             commit=lambda event_write: transaction_repository.replace_if_current_with_secure_object_writes(
                 expected_current, replacement, (event_write,), operation=operation
-            ),
-        )
-        return
-    if expected_catalogue_revision is not None:
-        if not isinstance(transaction_repository, RevisionGuardedTransactionCatalogueCoCommitWriterProtocol):
-            raise InternalInvariantError("revision-guarded transaction co-commit capability is unavailable")
-        commit_with_guarded_events(
-            event_repository=event_repository,
-            events=events,
-            commit=lambda event_write: transaction_repository.save_if_revision_with_secure_object_writes(
-                catalogue,
-                expected_revision_id=expected_catalogue_revision,
-                extra_writes=(event_write,),
-                operation=operation,
             ),
         )
         return
@@ -1246,42 +1217,21 @@ def replace_transactions_and_events(
     """Make the stored rows of ``opened`` those of ``written`` and record ``events`` as one unit.
 
     A written row under an opened id replaces it, one under another id is
-    added, and an opened row not written is removed. A repository that writes
-    rows by key touches those rows alone, each guarded on what was opened. A
-    repository without that capability is written through its whole catalogue
-    under the revision it is read at here, after the opened rows are checked
-    against it.
+    added, and an opened row not written is removed. The repository writes the
+    rows by key and touches those rows alone, each guarded on what was opened.
 
     Raises:
+        InternalInvariantError: When the repository cannot write rows by their key.
         LedgerPersistenceConflictError: When an opened row is no longer the
             stored one, or a row to add is already stored.
     """
-    if isinstance(transaction_repository, TransactionRowWriterProtocol):
-        commit_with_guarded_events(
-            event_repository=event_repository,
-            events=events,
-            commit=lambda event_write: transaction_repository.replace_rows_if_current_with_secure_object_writes(
-                opened, written, (event_write,), operation=operation
-            ),
-        )
-        return
-    if not isinstance(transaction_repository, RevisionGuardedTransactionCatalogueCoCommitWriterProtocol):
-        raise InternalInvariantError("a multi-row ledger write requires keyed or revision-guarded persistence")
-    catalogue, revision = transaction_repository.load_revisioned(operation=operation)
-    rows = dict(catalogue.transactions)
-    for row in opened:
-        if rows.pop(row.transaction_id, None) != row:
-            raise LedgerPersistenceConflictError("transaction changed since it was opened")
-    for row in written:
-        if row.transaction_id in rows:
-            raise LedgerPersistenceConflictError("a transaction to add is already stored")
-        rows[row.transaction_id] = row
-    updated = TransactionCatalogue.model_validate({"transactions": rows})
+    if not isinstance(transaction_repository, TransactionRowWriterProtocol):
+        raise InternalInvariantError("a multi-row ledger write requires keyed row persistence")
     commit_with_guarded_events(
         event_repository=event_repository,
         events=events,
-        commit=lambda event_write: transaction_repository.save_if_revision_with_secure_object_writes(
-            updated, expected_revision_id=revision, extra_writes=(event_write,), operation=operation
+        commit=lambda event_write: transaction_repository.replace_rows_if_current_with_secure_object_writes(
+            opened, written, (event_write,), operation=operation
         ),
     )
 
@@ -1297,27 +1247,19 @@ def remove_transaction_and_events(
 ) -> None:
     """Remove the opened transaction ``current`` and record ``events`` as one unit.
 
-    A repository that removes one row by its key does so guarded on that row
-    alone, so the removal neither reads nor rewrites any other transaction. A
-    repository without that capability is written through its whole catalogue.
+    The repository removes the one row by its key, guarded on that row alone,
+    so the removal neither reads nor rewrites any other transaction.
+
+    Raises:
+        InternalInvariantError: When the repository cannot remove a row by its key.
     """
-    if isinstance(transaction_repository, TransactionRowWriterProtocol):
-        commit_with_guarded_events(
-            event_repository=event_repository,
-            events=events,
-            commit=lambda event_write: transaction_repository.remove_if_current_with_secure_object_writes(
-                current, (*related_writes, event_write), operation=operation
-            ),
-        )
-        return
-    catalogue = remove_transaction(
-        transaction_repository.load(operation=operation), transaction_id=current.transaction_id
-    )
+    if not isinstance(transaction_repository, TransactionRowWriterProtocol):
+        raise InternalInvariantError("removing a ledger transaction requires keyed row persistence")
     commit_with_guarded_events(
         event_repository=event_repository,
         events=events,
-        commit=lambda event_write: transaction_repository.save_with_secure_object_writes(
-            catalogue, (*related_writes, event_write), operation=operation
+        commit=lambda event_write: transaction_repository.remove_if_current_with_secure_object_writes(
+            current, (*related_writes, event_write), operation=operation
         ),
     )
 

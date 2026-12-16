@@ -166,8 +166,11 @@ def build_llm_diagnostics_report(
     """Aggregate the existing usage and confidence metric stores into a report.
 
     Args:
-        since: Inclusive lower usage-record date bound, or ``None``.
-        until: Inclusive upper usage-record date bound, or ``None``.
+        since: Inclusive lower usage-record date bound, or ``None``. With
+            ``until`` it also bounds the movements whose confidence is counted
+            by filing date.
+        until: Inclusive upper usage-record date bound, or ``None``. Without
+            both bounds, confidence is counted over the newest ledger window.
         low_confidence_threshold: Confidence floor below which a classification
             counts as low-confidence.
         ports: Required application-owned readers for usage and transaction
@@ -179,7 +182,7 @@ def build_llm_diagnostics_report(
     """
     usage_providers = aggregate_usage(ports.usage_reader.load_records(since=since, until=until))
     confidence_providers = _aggregate_confidence(
-        ports.transaction_reader.load_transactions(),
+        ports.transaction_reader.load_transactions(since=since, until=until),
         low_confidence_threshold,
     )
     return _build_diagnostics_report(

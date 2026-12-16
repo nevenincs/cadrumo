@@ -16,6 +16,7 @@ from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObject
 from cadrumo.application.ledger.manual_update import update_manual_transaction_fields
 from cadrumo.application.ledger.models import ManualLedgerTransactionCommand, ManualLedgerTransactionPatch
 from cadrumo.domain.transactions.enums import TransactionDirection
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import derive_transaction_id
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
@@ -87,7 +88,7 @@ def test_an_added_row_is_bound_and_an_edit_keeps_or_moves_the_binding(secure_obj
     assert moved.transaction.own_account_id == "acc-02"
     assert moved.ref.transaction_id == derive_transaction_id(moved.transaction.raw, own_account_id="acc-02")
 
-    stored = transaction_repository.load(operation=pinned_operation_for_tests())
+    stored = every_transaction(transaction_repository, operation=pinned_operation_for_tests())
     assert set(stored.transactions) == {moved.ref.transaction_id}
     assert stored.transactions[moved.ref.transaction_id].own_account_id == "acc-02"
 

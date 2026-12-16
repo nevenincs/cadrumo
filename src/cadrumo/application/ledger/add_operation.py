@@ -140,7 +140,6 @@ class LedgerAddExecutor:
                         command,
                         ports=ports,
                         currency_normalizer=CurrencyNormalizationService(rate_provider=exchange_rate_provider()),
-                        require_revision_guard=True,
                     )
                 except SourceJurisdictionRequiredError as refusal:
                     return await refuse(refusal, code=refusal.jurisdiction_code)

@@ -29,6 +29,7 @@ from cadrumo.application.ledger.link_operation import (
 from cadrumo.core.redaction.rules import redact_structured_for_cli_output
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.tests.cli_envelope import require_error_document, unwrap_cli_result
 from cadrumo_runtime.host.tests.frontend.cli.cli_runner import invoke_cached_cli
 from cadrumo_runtime.host.tests.frontend.cli.native_api_cli_support import NativeApiCliSession
@@ -215,11 +216,9 @@ def test_native_export_filter_and_invoice_link_use_the_bound_worker(
 
         with password_profile_session(session.profile_id, authority_operation):
             bucket_id = str(session.profile_id)
-            transaction = (
-                TransactionCatalogueRepository(bucket_id=bucket_id)
-                .load(operation=authority_operation)
-                .get(first_transaction_id)
-            )
+            transaction = every_transaction(
+                TransactionCatalogueRepository(bucket_id=bucket_id), operation=authority_operation
+            ).get(first_transaction_id)
             invoice = (
                 InvoiceCatalogueRepository(bucket_id=bucket_id).load(operation=authority_operation).get(invoice_id)
             )

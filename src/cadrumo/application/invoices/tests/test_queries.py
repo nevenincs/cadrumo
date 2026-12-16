@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date
+from typing import override
 
 import pytest
 
@@ -19,6 +21,7 @@ from ....domain.transactions.date_partition import (
 )
 from ....domain.transactions.models import TransactionCatalogue
 from ....domain.transactions.service import link_invoice
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ...tests.ledger_partition_support import partition_by_filing_date
 from ..catalogue_reads import verify_invoice_repository_links
 from ..catalogue_reads_ports import InvoiceCatalogueReadPorts
@@ -59,7 +62,7 @@ def test_repository_consistency_query_reads_both_required_catalogue_ports(operat
         transaction_reader=_TransactionCatalogueReader(linked.transactions),
     )
 
-    assert verify_invoice_repository_links(ports=ports, operation=operation) == ()
+    assert verify_invoice_repository_links(ports=ports, transactions=linked.transactions, operation=operation) == ()
 
 
 class _InvoiceCatalogueReader:
@@ -72,14 +75,28 @@ class _InvoiceCatalogueReader:
         return self._catalogue
 
 
-class _TransactionCatalogueReader:
+class _TransactionCatalogueReader(InMemoryLedgerReads):
     """Inward test fake for the application transaction projection capability."""
 
     def __init__(self, catalogue: TransactionCatalogue) -> None:
         self._catalogue = catalogue
 
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self._catalogue
+
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        named = set(transaction_ids)
+        return TransactionCatalogue.from_transactions(
+            (
+                transaction
+                for transaction in self.load(operation=operation).values()
+                if transaction.transaction_id in named
+            ),
+            authority=operation,
+        )
 
     def partition_by_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation

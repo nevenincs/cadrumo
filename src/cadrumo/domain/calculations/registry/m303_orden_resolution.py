@@ -97,8 +97,6 @@ def _select_m303_annual_orden_projection(
         if support is None
         else support.projection_coordinate(registry_snapshot.filing_year)
     )
-    if source_year is None:
-        raise RegistryValidationError("annual Orden request is outside the registry support envelope")
     return registry_snapshot.supplementary_ordenes.get(
         Modelo("303"), M303AnnualOrdenAuthority.empty()
     ).require_projection(

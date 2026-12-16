@@ -56,6 +56,7 @@ from ..link_operation import (
     build_ledger_link_definition,
     build_ledger_link_registration,
 )
+from ..manual_read import LedgerSelectionNeedsPeriodError
 from ..persistence_ports import LedgerPersistenceConflictError
 from .bulk_classify_operation_support import PROFILE_ID
 from .export_link_operation_support import Rates, Subject
@@ -122,7 +123,7 @@ def test_export_fences_real_file_then_guarded_event_and_preserves_effects(
     subject.repository.mode = mode
     target = tmp_path / "ledger.csv"
     definition = _definition(subject, "export")
-    payload = LedgerExportRequest(profile_id=PROFILE_ID, output_path=str(target))
+    payload = LedgerExportRequest(profile_id=PROFILE_ID, output_path=str(target), every_period=True)
     request = _request(definition, payload)
     task = definition.executor_factory.create().execute(request, subject.context(definition.definition_id))
     if mode == "normal":
@@ -162,7 +163,9 @@ def test_denied_artifact_writer_creates_no_file_or_event(subject: Subject, tmp_p
     subject.fence.deny = True
     target = tmp_path / "ledger.csv"
     definition = _definition(subject, "export")
-    request = _request(definition, LedgerExportRequest(profile_id=PROFILE_ID, output_path=str(target)))
+    request = _request(
+        definition, LedgerExportRequest(profile_id=PROFILE_ID, output_path=str(target), every_period=True)
+    )
     with pytest.raises(ProfileAccessRefusedError):
         asyncio.run(definition.executor_factory.create().execute(request, subject.context(definition.definition_id)))
     assert not target.exists() and not subject.events.load().events and subject.repository.commits == 0
@@ -399,6 +402,39 @@ def test_guarded_invoice_owner_recheck_refuses_changed_snapshot_before_atomic_wr
     retained = subject.operands.values[0]
     assert isinstance(retained, LedgerLinkExecutionResult) and retained.result.reason == "cross_bucket_invoice"
     assert subject.repository.attempts == 0 and not subject.events.load().events
+
+
+def test_an_export_naming_no_period_is_refused_before_any_write(subject: Subject, tmp_path: Path) -> None:
+    target = tmp_path / "ledger.csv"
+    definition = _definition(subject, "export")
+    request = _request(definition, LedgerExportRequest(profile_id=PROFILE_ID, output_path=str(target)))
+    with pytest.raises(LedgerSelectionNeedsPeriodError):
+        asyncio.run(definition.executor_factory.create().execute(request, subject.context(definition.definition_id)))
+    assert not target.exists() and not subject.events.load().events and subject.repository.attempts == 0
+
+
+def test_an_export_names_one_period_or_every_period_not_both(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="one period or asks for every period"):
+        LedgerExportRequest(
+            profile_id=PROFILE_ID,
+            output_path=str(tmp_path / "ledger.csv"),
+            period=PublicPeriod(filing_year=filing_year_envelope().horizon, code="2T"),
+            every_period=True,
+        )
+
+
+def test_an_export_of_every_period_fails_when_the_ledger_moved_since_it_was_read(
+    subject: Subject, tmp_path: Path
+) -> None:
+    target = tmp_path / "ledger.csv"
+    definition = _definition(subject, "export")
+    subject.repository.revisions_read = ["a" * 64, "c" * 64]
+    request = _request(
+        definition, LedgerExportRequest(profile_id=PROFILE_ID, output_path=str(target), every_period=True)
+    )
+    with pytest.raises(LedgerPersistenceConflictError):
+        asyncio.run(definition.executor_factory.create().execute(request, subject.context(definition.definition_id)))
+    assert not target.exists() and not subject.events.load().events and subject.repository.attempts == 0
 
 
 @pytest.mark.parametrize("output_path", ["ledger.csv", "exports/ledger.csv", "/mnt/c/Users/x/ledger.csv"])

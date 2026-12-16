@@ -1402,6 +1402,8 @@ errors:
       fileable.
     ledger_purchase_evidence_release: 'The document can''t be removed from this movement:
       {cause}.'
+    ledger_selection_needs_period: This selection needs a period. Choose a year or
+      a period to search, sort or group the ledger.
     ledger_source_jurisdiction_required: Provide the taxpayer jurisdiction before
       adding this ledger transaction.
     ledger_summary_period_without_span: This period has no calendar date span, so
@@ -2257,12 +2259,6 @@ errors:
     ambiguous_revision_selection_year_only: 'More than one registry revision matches
       modelo %{modelo_id}: %{candidate_ids}. Supply the filing period, or an as-of
       date, to select one of them.'
-    filing_year_outside_support_envelope: 'Filing year %{filing_year} period %{period}
-      for modelo %{modelo_id} lies outside the supported filing years (floor %{floor},
-      horizon %{horizon}); revisions covering that coordinate: %{covering_revision_ids}.'
-    filing_year_outside_support_envelope_uncovered: Filing year %{filing_year} period
-      %{period} for modelo %{modelo_id} lies outside the supported filing years (floor
-      %{floor}, horizon %{horizon}).
     filing_year_projected: Modelo %{modelo_id} has no %{filing_year} edition yet.
       Period %{period} is worked out with the rules of %{authored_filing_year}, which
       can be calculated and previewed but not checked for filing or exported as a

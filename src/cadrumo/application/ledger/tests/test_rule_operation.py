@@ -7,7 +7,7 @@ from collections.abc import AsyncGenerator, Iterable
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta, timezone
 from types import SimpleNamespace
-from typing import cast
+from typing import cast, override
 from uuid import UUID
 
 import pytest
@@ -28,7 +28,7 @@ from ....application.ledger.commit_fence import (
 from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
 from ....application.ledger.protocols import (
     BucketEventHistoryCoCommitWriterProtocol,
-    RevisionGuardedTransactionCatalogueCoCommitWriterProtocol,
+    TransactionRowCoCommitWriterProtocol,
 )
 from ....application.ledger.rule_repository import LedgerClassificationRuleRepositoryProtocol
 from ....application.operations import profile_guard
@@ -52,6 +52,8 @@ from ....domain.transactions.classification_rule import LedgerClassificationRule
 from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.enums import BusinessClassification
 from ....domain.transactions.models import Transaction, TransactionCatalogue
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
+from ..manual_read import LedgerSelectionNeedsPeriodError
 from ..rule_contracts import (
     LedgerRuleAddProjection,
     LedgerRuleAddRequest,
@@ -76,6 +78,7 @@ from ..rule_operation import (
     build_ledger_rule_list_registration,
 )
 from ..rule_results import LEDGER_RULE_VALIDATION_REFUSAL_CODE
+from .in_memory_plain_counts import InMemoryPlainCounts
 from .registration_access_context_support import registration_access_context
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -121,11 +124,12 @@ def _executor_context(
     return context, operation, phases, effects, operands
 
 
-class _EmptyTransactionRepository:
+class _EmptyTransactionRepository(InMemoryPlainCounts):
     def __init__(self, *, bucket_id: str) -> None:
         self.bucket_id = bucket_id
         self.load_calls = 0
 
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         self.load_calls += 1
         return TransactionCatalogue()
@@ -157,6 +161,7 @@ def _executor_ports(
         SimpleNamespace(
             operation=operation,
             transaction_repository=transaction_repository,
+            state_tally_reader=transaction_repository,
             invoice_repository=SimpleNamespace(bucket_id=bucket_id),
             work_unit_repository=SimpleNamespace(bucket_id=bucket_id),
             calculation_repository=SimpleNamespace(bucket_id=bucket_id),
@@ -167,11 +172,12 @@ def _executor_ports(
 def _apply_request(
     *,
     definition_id: str = LEDGER_RULE_APPLY_OPERATION_DEFINITION_ID,
+    payload: LedgerRuleApplyRequest | None = None,
 ) -> OperationRequest[LedgerRuleApplyRequest]:
     return OperationRequest[LedgerRuleApplyRequest](
         definition_id=definition_id,
         subject_ref=profile_operation_subject(str(_PROFILE)),
-        payload=LedgerRuleApplyRequest(profile_id=_PROFILE, dry_run=True),
+        payload=payload if payload is not None else LedgerRuleApplyRequest(profile_id=_PROFILE, dry_run=True),
     )
 
 
@@ -502,7 +508,7 @@ class _EventHistoryProbe:
         return BucketEventHistoryCatalogue(), f"event-revision-{self.reads}"
 
 
-class _ConflictThenWriteProbe:
+class _ConflictThenWriteProbe(InMemoryLedgerReads):
     def __init__(self, fence: _FenceProbe, *, fail_after_mutation: bool) -> None:
         self._fence = fence
         self._fail_after_mutation = fail_after_mutation
@@ -513,9 +519,11 @@ class _ConflictThenWriteProbe:
     def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         return False
 
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue()
 
+    @override
     def load_for_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:
@@ -583,7 +591,7 @@ def test_canonical_co_commit_retries_outside_fence_and_preserves_uncertain_write
     backing_repository = _ConflictThenWriteProbe(fence, fail_after_mutation=fail_after_mutation)
     tracker = LedgerCommitAttemptTracker()
     tracked_repository = TrackedLedgerTransactionRepository(backing_repository, tracker)
-    assert not isinstance(tracked_repository, RevisionGuardedTransactionCatalogueCoCommitWriterProtocol)
+    assert not isinstance(tracked_repository, TransactionRowCoCommitWriterProtocol)
     context = cast(
         OperationExecutorContext,
         SimpleNamespace(cancellation=fence, events=events),
@@ -706,7 +714,8 @@ def test_rule_apply_dry_run_uses_the_real_empty_plan_and_matching_pinned_ports(
     assert effects == [OperationEffect.NONE]
     assert ports_calls == [(str(_PROFILE), operation)]
     assert repository_calls == [str(_PROFILE)]
-    assert transaction_repository.load_calls == 1
+    # The plain tally and one page of the classification index each derive from the double's rows.
+    assert transaction_repository.load_calls == 2
     assert rule_repository.list_calls == 1
     assert len(operands) == 1
     assert isinstance(operands[0], LedgerRuleApplyExecutionResult)
@@ -784,3 +793,26 @@ def test_rule_apply_refuses_mismatched_port_pin_before_planning_or_effects(
     assert repository_calls == [str(_PROFILE)]
     assert transaction_repository.load_calls == 0
     assert rule_repository.list_calls == 0
+
+
+def test_rule_apply_with_reaffirm_and_no_period_is_refused_having_written_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    context, _operation, _phases, effects, operands = _executor_context()
+    monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(_PROFILE))
+    transaction_repository = _EmptyTransactionRepository(bucket_id=str(_PROFILE))
+
+    def ports_factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> LedgerActionPorts:
+        return _executor_ports(bucket_id=bucket_id, operation=operation, transaction_repository=transaction_repository)
+
+    request = _apply_request(payload=LedgerRuleApplyRequest(profile_id=_PROFILE, reaffirm=True))
+    with pytest.raises(LedgerSelectionNeedsPeriodError):
+        asyncio.run(
+            LedgerRuleApplyExecutor(ports_factory, lambda *, bucket_id: _EmptyRuleRepository()).execute(
+                request, context
+            )
+        )
+
+    assert effects == [OperationEffect.NONE]
+    assert operands == []
+    assert transaction_repository.load_calls == 0

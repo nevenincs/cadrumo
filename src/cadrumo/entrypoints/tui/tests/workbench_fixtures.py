@@ -866,7 +866,7 @@ def _ledger_projection(scenario: WorkbenchFixtureScenario) -> LedgerWorkspacePro
         bucket_id=_BUCKET,
         areas=tuple(_ledger_area_state(area, scenario) for area in LedgerWorkspaceArea),
         entries=entries,
-        review_transaction_ids=tuple(entry.transaction_id for entry in entries),
+        entry_total=len(entries),
         invoice_reconciliations=(),
         link_inconsistencies=(),
         affected_declarations=(),

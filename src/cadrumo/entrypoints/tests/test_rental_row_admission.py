@@ -11,7 +11,7 @@ never a command string inside the sentence.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from datetime import date
 from pathlib import Path
 
@@ -64,9 +64,20 @@ class _World:
         self.leases_named_by_ledger: dict[str, int] = {}
         self.properties_named_by_ledger: dict[str, int] = {}
 
-    def ledger_references(self, *, profile_id: str, operation: PinnedAuthorityOperation) -> RentalLedgerReferences:
+    def ledger_references(
+        self,
+        *,
+        profile_id: str,
+        operation: PinnedAuthorityOperation,
+        leases: Collection[str] = (),
+        properties: Collection[str] = (),
+        positions: Collection[str] = (),
+    ) -> RentalLedgerReferences:
         assert profile_id == self.profile_id
-        return RentalLedgerReferences(leases=self.leases_named_by_ledger, properties=self.properties_named_by_ledger)
+        return RentalLedgerReferences(
+            leases={ref: rows for ref, rows in self.leases_named_by_ledger.items() if ref in leases},
+            properties={ref: rows for ref, rows in self.properties_named_by_ledger.items() if ref in properties},
+        )
 
     def facts(self) -> dict[str, object]:
         record = ProfileRecordRepository.for_current_session(
@@ -421,7 +432,14 @@ def test_a_lease_a_ledger_row_names_is_not_removed(world: _World) -> None:
 
 @pytest.mark.parametrize("reader", [None, "given"])
 def test_the_remove_operation_is_composed_with_or_without_a_ledger_read(reader: str | None) -> None:
-    def read(*, profile_id: str, operation: PinnedAuthorityOperation) -> RentalLedgerReferences:
+    def read(
+        *,
+        profile_id: str,
+        operation: PinnedAuthorityOperation,
+        leases: Collection[str] = (),
+        properties: Collection[str] = (),
+        positions: Collection[str] = (),
+    ) -> RentalLedgerReferences:
         return RentalLedgerReferences(leases={}, properties={})
 
     definitions = build_user_profile_operation_definitions(read if reader is not None else None)

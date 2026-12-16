@@ -28,7 +28,7 @@ source diagnostics rather than silently blanking the filed calculation;
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import date
 from decimal import Decimal
 from typing import ClassVar
@@ -77,7 +77,7 @@ from ...domain.renta.retencion_soportada_applicability import (
 )
 from ...domain.renta.retenciones_routing_integrity import resolve_m130_retenciones_route
 from ...domain.transactions.irpf_categories import has_activity_irpf_category, has_employment_irpf_category
-from ...domain.transactions.models import Transaction
+from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ...domain.transactions.tipo_actividad_partitions import (
     agrarian_instalment_activity_codes,
@@ -529,7 +529,10 @@ class LedgerRentaIncomeAggregationSourceResolver:
             return {}
         restated = instalment_basis_observations(
             aggregation.observations,
-            self._ports.transaction_reader.load(operation=context.operation),
+            self._ports.transaction_reader.load_by_ids(
+                sorted({observation.transaction_id for observation in aggregation.observations}),
+                operation=context.operation,
+            ),
             cut_off=context.period.end_date,
         )
         values = resolve_ledger_renta_income_aggregation_binding_values(context.revision, restated)
@@ -680,6 +683,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
         applicability: ActivityLedgerApplicability,
     ) -> tuple[CalculationSourceDiagnostic, ...]:
         """Report the window, issue, unpaid-withholding, part-payment and late-payment findings."""
+        rectification_invoices = self._ports.invoice_reader.load(operation=context.operation)
         return (
             out_of_window_summary_diagnostics(
                 aggregation.out_of_window_summary,
@@ -700,8 +704,8 @@ class LedgerRentaIncomeAggregationSourceResolver:
             + _rental_tag_missing_diagnostics(context, aggregation, resolver_id=self.resolver_id)
             + rectificativa_netting_diagnostics(aggregation.rectificativa_corrections, resolver_id=self.resolver_id)
             + rectification_diagnostics(
-                self._ports.transaction_reader.load(operation=context.operation),
-                self._ports.invoice_reader.load(operation=context.operation),
+                self._retention_receipts(context, rectification_invoices),
+                rectification_invoices,
                 bucket_id=context.bucket_id,
                 year=context.filing_year,
                 criteria=criteria,
@@ -735,7 +739,17 @@ class LedgerRentaIncomeAggregationSourceResolver:
             and agrarian_target is not None
             and binding.provider.target_casilla_id == agrarian_target
         )
-        agrarian_row_ids = self._agrarian_row_ids(context) if agrarian_bindings else frozenset[str]()
+        agrarian_row_ids = (
+            self._agrarian_row_ids(
+                context,
+                (
+                    *(issue.transaction_id for issue in unresolved_rows),
+                    *(observation.transaction_id for observation in aggregation.observations),
+                ),
+            )
+            if agrarian_bindings
+            else frozenset[str]()
+        )
         agrarian_unresolved = tuple(issue for issue in unresolved_rows if issue.transaction_id in agrarian_row_ids)
         main_unresolved = tuple(issue for issue in unresolved_rows if issue.transaction_id not in agrarian_row_ids)
         main_observations = tuple(
@@ -805,9 +819,13 @@ class LedgerRentaIncomeAggregationSourceResolver:
         """While the year's criterion is undeclared, name the issued invoices it would place differently."""
         if criteria.declared(context.filing_year) is not None:
             return ()
-        transactions = self._ports.transaction_reader.load(operation=context.operation)
 
         def receipts(invoice: Invoice) -> tuple[Transaction, ...]:
+            if not invoice.linked_transaction_ids:
+                return ()
+            transactions = self._ports.transaction_reader.load_by_ids(
+                invoice.linked_transaction_ids, operation=context.operation
+            )
             return tuple(
                 row for row_id in invoice.linked_transaction_ids if (row := transactions.get(row_id)) is not None
             )
@@ -822,14 +840,32 @@ class LedgerRentaIncomeAggregationSourceResolver:
             authority=context.operation,
         )
 
-    def _agrarian_row_ids(self, context: CalculationSourceContext) -> frozenset[str]:
-        """Return the ledger rows tagged with an activity the agrarian quarter box admits."""
+    def _agrarian_row_ids(self, context: CalculationSourceContext, among: Iterable[str]) -> frozenset[str]:
+        """Return the ones among ``among`` tagged with an activity the agrarian quarter box admits."""
         with source_context_operation(context) as operation:
             codes = agrarian_instalment_activity_codes(effective_date=context.period.end_date, authority=operation)
         return frozenset(
             row.transaction_id
-            for row in self._ports.transaction_reader.load(operation=context.operation).values()
+            for row in self._ports.transaction_reader.load_by_ids(
+                sorted(set(among)), operation=context.operation
+            ).values()
             if row.tipo_actividad in codes
+        )
+
+    def _retention_receipts(
+        self, context: CalculationSourceContext, invoices: InvoiceCatalogue
+    ) -> TransactionCatalogue:
+        """Read the receipts citing an invoice of the bucket that states a retención, the only rows it can pay late."""
+        bearing = sorted(
+            invoice.invoice_id
+            for invoice in invoices.values()
+            if invoice.bucket_id == context.bucket_id and invoice.retention_amount not in (None, 0)
+        )
+        if not bearing:
+            return TransactionCatalogue.from_transactions((), authority=context.operation)
+        citing = self._ports.transaction_reader.transaction_ids_citing_invoices(bearing, operation=context.operation)
+        return self._ports.transaction_reader.load_by_ids(
+            sorted({row for rows in citing.values() for row in rows}), operation=context.operation
         )
 
     def _advisory_diagnostics(

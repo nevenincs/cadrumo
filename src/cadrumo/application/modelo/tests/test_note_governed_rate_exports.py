@@ -21,7 +21,6 @@ import pytest
 
 from ....core.casilla_id import validated_casilla_id
 from ....core.external_constants import OutputLanguage
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from ....domain.calculations.registry.fixed_width_codec import render_fixed_width_export_field
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.schema_exports import ExportFieldDefinition
@@ -56,10 +55,7 @@ def _snapshots(modelo: str, period: str, casilla_id: str) -> tuple[tuple[int, Re
     assert support is not None
     found: list[tuple[int, RegistrySnapshot]] = []
     for year in sorted(support.years):
-        try:
-            snapshot = published_snapshot(modelo, filing_year=year, period=period)
-        except FilingYearOutsideSupportEnvelopeError:
-            continue
+        snapshot = published_snapshot(modelo, filing_year=year, period=period)
         if any(item.id == casilla_id for item in snapshot.revision.casillas):
             found.append((year, snapshot))
     return tuple(found)

@@ -120,7 +120,9 @@ def activity_asset_ledger_findings(
     )
     if not groups:
         return ()
-    found = ledger.load(operation=operation).transactions
+    found = ledger.load_by_ids(
+        sorted({row for group in groups for row in group.transaction_ids}), operation=operation
+    ).transactions
     findings: list[CalculationSourceDiagnostic] = []
     for group in groups:
         missing = tuple(row for row in sorted(group.transaction_ids) if row not in found)
@@ -275,9 +277,8 @@ def capital_good_transaction_ids(
         return frozenset[str]()
     return frozenset(
         str(transaction_id)
-        for transaction_id, row in ledger.load(operation=authority).transactions.items()
-        if transaction_id in addressed
-        and row.deduction_fact_kind is not None
+        for transaction_id, row in ledger.load_by_ids(sorted(addressed), operation=authority).transactions.items()
+        if row.deduction_fact_kind is not None
         and is_iva_deduction_kind(
             row.deduction_fact_kind,
             _INVESTMENT_ACQUISITION_KINDS,
@@ -395,7 +396,7 @@ def _durable_candidates(
     amortizable = amortizable_spending_categories(effective_date=date(tax_year, 12, 31), authority=authority)
     excluded = {category.value for category in amortizable}
     capital_goods = capital_good_transaction_ids(addressed, ledger=ledger, tax_year=tax_year, authority=authority)
-    found = ledger.load(operation=authority).transactions
+    found = ledger.load_by_ids(sorted(addressed - capital_goods), operation=authority).transactions
     candidates = tuple(
         found[row]
         for row in sorted(addressed - capital_goods)

@@ -40,6 +40,7 @@ from cadrumo.domain.transactions.enums import BusinessClassification
 from cadrumo.domain.transactions.errors import TransactionValidationError
 
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.transactions.ledger_walk import every_transaction
 from .classification_origin_support import (
     AUTOMATION,
     BUCKET_ID,
@@ -71,10 +72,13 @@ def _seal(ledger: Ledger, row: str, *, operation: PinnedAuthorityOperation) -> L
     )
     snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=(row,),
-        catalogue=ledger.transactions.load(operation=operation),
+        catalogue=every_transaction(ledger.transactions, operation=operation),
         captured_at=datetime(2025, 2, 1, tzinfo=UTC),
     )
-    assert evaluate_ledger_filing_staleness(snapshot, ledger.transactions.load(operation=operation)).is_stale is False
+    assert (
+        evaluate_ledger_filing_staleness(snapshot, every_transaction(ledger.transactions, operation=operation)).is_stale
+        is False
+    )
     return snapshot
 
 
@@ -141,7 +145,7 @@ def test_a_person_attaching_a_supplementary_document_to_a_sealed_row_moves_nothi
     assert row_fingerprint(after) == row_fingerprint(before)
     assert (
         evaluate_ledger_filing_staleness(
-            snapshot, ledger.transactions.load(operation=pinned_operation_for_tests())
+            snapshot, every_transaction(ledger.transactions, operation=pinned_operation_for_tests())
         ).is_stale
         is False
     )
@@ -171,7 +175,7 @@ def test_a_person_linking_purchase_evidence_to_a_sealed_row_takes_it_and_reports
     assert row_fingerprint(after, field_set_version=3) == row_fingerprint(before, field_set_version=3)
     assert (
         evaluate_ledger_filing_staleness(
-            snapshot, ledger.transactions.load(operation=pinned_operation_for_tests())
+            snapshot, every_transaction(ledger.transactions, operation=pinned_operation_for_tests())
         ).is_stale
         is True
     )
@@ -255,7 +259,7 @@ def test_a_confirmation_with_a_reason_is_refused_on_a_sealed_row_and_names_the_f
     assert ledger.stored(operation=pinned_operation_for_tests()) == before
     assert (
         evaluate_ledger_filing_staleness(
-            snapshot, ledger.transactions.load(operation=pinned_operation_for_tests())
+            snapshot, every_transaction(ledger.transactions, operation=pinned_operation_for_tests())
         ).is_stale
         is False
     )

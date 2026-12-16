@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import cast
+from typing import cast, override
 
 import pytest
 from test_support.authority_operation import pinned_operation_for_tests
@@ -62,6 +62,7 @@ from ....domain.submission.models import ModeloDraftStatus
 from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.enums import TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ....domain.user_profile.errors import ProfileNotFoundError
 from ....domain.user_profile.values import (
     ProfileSetupState,
@@ -184,7 +185,7 @@ class _Bienes:
         raise NotImplementedError
 
 
-class _Ledger:
+class _Ledger(InMemoryLedgerReads):
     """The bucket's transactions, held in memory, every one inside the requested window."""
 
     bucket_id = _BUCKET
@@ -195,9 +196,11 @@ class _Ledger:
     def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         return True
 
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self._catalogue
 
+    @override
     def load_for_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:

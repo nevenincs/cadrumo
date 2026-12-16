@@ -137,6 +137,9 @@ _RECORDS_THE_SESSION_LABEL: Mapping[str, _Proof] = {
             "ledger.reset",
             "ledger.update",
             "ledger.update.batch",
+            "ledger.exclude.batch",
+            "ledger.link.batch",
+            "ledger.attach.batch",
         )
     },
     "ledger.archive": _Proof(_ACTOR, _ROW_MUTATION, _LIFECYCLE_TEST),

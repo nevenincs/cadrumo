@@ -100,8 +100,10 @@ def _source_capture(
         transactions.save(
             TransactionCatalogue.from_transactions((transaction,), authority=operation), operation=operation
         )
-        loaded_transactions, revision_id = transactions.load_revisioned(operation=operation)
-        transaction = loaded_transactions.transactions[transaction.transaction_id]
+        revision_id = transactions.load_revision()
+        transaction = transactions.load_by_ids((transaction.transaction_id,), operation=operation).transactions[
+            transaction.transaction_id
+        ]
         capture = build_ledger_payment_withholding_capture(
             transaction,
             catalogue_revision_id=revision_id,

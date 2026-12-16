@@ -74,6 +74,7 @@ from cadrumo.domain.iva_compensation.reconciliation import (
     IvaCompensationReconciliationDecision,
 )
 from cadrumo.domain.modelos.work_unit import WorkUnit
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.user_profile.values import UserProfileFact
 from cadrumo.entrypoints.tests.dependency_operation_gating_support import supervisor_with_projections
 from cadrumo.entrypoints.tests.profile_persistence.file_flow_test_support import calculation_ports_for_test
@@ -202,7 +203,7 @@ def _seed_quarter(
             link_invoice_ids=(created.invoice.invoice_id,),
         ),
     )
-    assert len(transactions.load(operation=operation)) == 0
+    assert len(every_transaction(transactions, operation=operation)) == 0
 
     snapshot = published_authority_operation().snapshot("303", filing_year=_YEAR, period="1T")
     work_unit = create_work_unit(

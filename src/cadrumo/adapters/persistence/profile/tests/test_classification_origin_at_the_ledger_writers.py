@@ -36,6 +36,7 @@ from cadrumo.domain.transactions.classification_origin import ClassificationOrig
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionLifecycleState
 
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.transactions.ledger_walk import every_transaction
 from .classification_origin_support import (
     AUTOMATION,
     BUCKET_ID,
@@ -237,11 +238,11 @@ def test_a_split_child_classified_in_the_split_records_who_ran_it_and_the_parent
     parent = add_row_classified_by_a_rule(
         ledger, description="classified by a rule", operation=pinned_operation_for_tests()
     )
-    before = set(ledger.transactions.load(operation=pinned_operation_for_tests()).transactions)
+    before = set(every_transaction(ledger.transactions, operation=pinned_operation_for_tests()).transactions)
 
     _classified_split(ledger, parent, actor=AUTOMATION)
 
-    rows = ledger.transactions.load(operation=pinned_operation_for_tests()).transactions
+    rows = every_transaction(ledger.transactions, operation=pinned_operation_for_tests()).transactions
     children = [row for transaction_id, row in rows.items() if transaction_id not in before]
     assert len(children) == 2
     assert {child.classification_origin for child in children} == {ClassificationOrigin.AUTOMATION}

@@ -30,6 +30,7 @@ from ...application.aggregation.prevision_social_contribution_repository import 
 from ...application.ledger.action_ports import LedgerActionPorts
 from ...application.ledger.entry_options_operation import ledger_entry_options
 from ...application.ledger.models import ManualLedgerTransactionCommand
+from ...application.ledger.rental_link_admission import rental_ledger_rows
 from ...application.ledger.tests.manual_transaction_support import create_manual_transaction
 from ...application.operations.access_resolution import OperationAccessContext, resolve_operation_access
 from ...application.operations.models import OperationRequest
@@ -119,8 +120,8 @@ from ...domain.user_profile.labels import profile_field_label_key
 from ..ledger_action_composition import (
     compose_ledger_action_ports,
     load_entry_option_profile_facts,
-    load_ledger_rows_for_rental_references,
     load_work_units_for_record_groups,
+    open_ledger_link_reader,
 )
 from ..prevision_social_contribution_composition import build_prevision_social_contribution_ports
 
@@ -241,7 +242,7 @@ def _read(world: _World, **request: object) -> ProfileRecordGroupsResult:
             {"profile_id": UUID(world.profile_id), "group_kind": ProfileRecordGroupKind.RENTAL_PROPERTY, **request}
         ),
         authority_operation=world.operation,
-        ledger_rows=load_ledger_rows_for_rental_references,
+        ledger_rows=rental_ledger_rows(open_ledger_link_reader),
         work_units=load_work_units_for_record_groups,
         contribution_ports=build_prevision_social_contribution_ports,
     )
@@ -520,7 +521,7 @@ def test_the_profile_field_view_marks_each_field_that_names_another_sections_row
 
 def _access(context_profile: UUID, payload_profile: UUID, subject_profile: UUID) -> object:
     definition = build_record_groups_definition(
-        load_ledger_rows_for_rental_references,
+        rental_ledger_rows(open_ledger_link_reader),
         load_work_units_for_record_groups,
         build_prevision_social_contribution_ports,
     )

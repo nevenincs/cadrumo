@@ -1436,6 +1436,8 @@ errors:
       mert az még nem nyújtható be.
     ledger_purchase_evidence_release: 'Nem tudod levenni a dokumentumot erről a tételről:
       {cause}.'
+    ledger_selection_needs_period: Ehhez a kijelöléshez időszak szükséges. Válassz
+      évet vagy időszakot a főkönyv kereséséhez, rendezéséhez vagy csoportosításához.
     ledger_source_jurisdiction_required: A könyvelési tétel hozzáadása előtt add meg
       az adózó adóügyi joghatóságát.
     ledger_summary_period_without_span: Ez az időszak nem fed le naptári dátumokat,
@@ -2310,12 +2312,6 @@ errors:
     ambiguous_revision_selection_year_only: 'Egynél több nyilvántartási revízió illeszkedik
       a Modelo %{modelo_id} bevalláshoz: %{candidate_ids}. Add meg a bevallási időszakot
       vagy egy vonatkozási dátumot az egyik kiválasztásához.'
-    filing_year_outside_support_envelope: 'A Modelo %{modelo_id} %{filing_year} adóéve
-      és %{period} időszaka a támogatott bevallási éveken kívül esik (alsó határ:
-      %{floor}, horizont: %{horizon}); az adott koordinátát lefedő revíziók: %{covering_revision_ids}.'
-    filing_year_outside_support_envelope_uncovered: 'A Modelo %{modelo_id} %{filing_year}
-      adóéve és %{period} időszaka a támogatott bevallási éveken kívül esik (alsó
-      határ: %{floor}, horizont: %{horizon}).'
     filing_year_projected: A Modelo %{modelo_id} bevallásnak még nincs %{filing_year}.
       évi kiadása. A(z) %{period} időszakot a(z) %{authored_filing_year}. évi szabályokkal
       számoljuk, amelyekkel kiszámolható és megtekinthető, de benyújtásra nem ellenőrizhető,

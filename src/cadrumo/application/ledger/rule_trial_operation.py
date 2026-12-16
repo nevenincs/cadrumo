@@ -31,6 +31,7 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .actions_classification import classification_rule_in_scope
 from .read_access import resolve_ledger_request_read_access
+from .recent_movements import read_recent_movements
 from .transaction_repository import transaction_catalogue_repository
 
 LEDGER_RULE_TRIAL_OPERATION_DEFINITION_ID: Final = "ledger.rule.trial"
@@ -106,12 +107,14 @@ def try_rule_pattern(
 def rule_pattern_overruns_ledger(
     bucket_id: str, description_pattern: str, *, operation: PinnedAuthorityOperation
 ) -> bool:
-    """Return whether the bounded matcher gives up on the pattern over this profile's active descriptions.
+    """Return whether the bounded matcher gives up on the pattern over the newest active descriptions.
 
-    Those are the texts a later apply would search, so a pattern that outruns the
-    matcher here would keep every apply refused for as long as the rule stayed stored.
+    Those are the texts a later apply is most likely to search, so a pattern that
+    outruns the matcher here would keep applies refused for as long as the rule
+    stayed stored. They are the newest ledger window, so the check costs the same
+    however long the ledger has grown.
     """
-    catalogue = transaction_catalogue_repository(bucket_id=bucket_id).load(operation=operation)
+    catalogue = read_recent_movements(transaction_catalogue_repository(bucket_id=bucket_id), operation=operation)
     answer = try_rule_pattern(UUID(bucket_id), description_pattern, catalogue.transactions)
     return answer.outcome == "overrun"
 

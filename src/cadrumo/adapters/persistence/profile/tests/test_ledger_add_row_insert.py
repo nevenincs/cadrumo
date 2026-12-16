@@ -95,7 +95,7 @@ def _refuse_whole_ledger_reads(repository: TransactionCatalogueRepository, monke
     def refuse(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("a ledger add read the whole stored ledger")
 
-    for reader in ("load", "load_revisioned", "load_fully_validated", "_load_catalogue", "_load_index_ids"):
+    for reader in ("iter_filed_pages", "_load_catalogue", "_load_index_ids"):
         monkeypatch.setattr(repository, reader, refuse)
 
 
@@ -118,7 +118,7 @@ def test_an_add_writes_its_row_index_and_event_without_reading_the_stored_ledger
         _ledger_row_reads(secure_objects) as asked,
     ):
         prepared = actions_manual.prepare_manual_transaction(
-            _command(1000, key="added"), ports=ports, occurred_at=_occurred(), require_revision_guard=True
+            _command(1000, key="added"), ports=ports, occurred_at=_occurred()
         )
         assert isinstance(prepared, PreparedManualTransaction)
         result = actions_manual.commit_manual_transaction(prepared, ports=ports, operation=authority_operation)
@@ -147,7 +147,7 @@ def test_a_retry_of_a_stored_key_returns_the_stored_row_and_writes_nothing(
         bucket_event_repository=events,
     ) as ports:
         first = actions_manual.prepare_manual_transaction(
-            _command(1000, key="retried"), ports=ports, occurred_at=_occurred(), require_revision_guard=True
+            _command(1000, key="retried"), ports=ports, occurred_at=_occurred()
         )
         assert isinstance(first, PreparedManualTransaction)
         stored = actions_manual.commit_manual_transaction(first, ports=ports, operation=authority_operation)
@@ -157,7 +157,6 @@ def test_a_retry_of_a_stored_key_returns_the_stored_row_and_writes_nothing(
             _command(1000, key="retried"),
             ports=ports,
             occurred_at=_occurred() + timedelta(hours=3),
-            require_revision_guard=True,
         )
 
         assert not isinstance(retried, PreparedManualTransaction)
@@ -170,7 +169,6 @@ def test_a_retry_of_a_stored_key_returns_the_stored_row_and_writes_nothing(
                 _command(1000, key="retried", amount=Decimal("77.00")),
                 ports=ports,
                 occurred_at=_occurred(),
-                require_revision_guard=True,
             )
     assert refused.value.translated_message == "application.ledger.errors.idempotency_key_conflict"
     assert day_counted_rows(secure_objects, BUCKET_ID) == _SEEDED + 1
@@ -188,13 +186,12 @@ def test_two_adds_of_one_key_prepared_together_store_one_row(
         bucket_event_repository=events,
     ) as ports:
         winner = actions_manual.prepare_manual_transaction(
-            _command(1000, key="raced"), ports=ports, occurred_at=_occurred(), require_revision_guard=True
+            _command(1000, key="raced"), ports=ports, occurred_at=_occurred()
         )
         loser = actions_manual.prepare_manual_transaction(
             _command(1000, key="raced", amount=Decimal("55.00")),
             ports=ports,
             occurred_at=_occurred(),
-            require_revision_guard=True,
         )
         assert isinstance(winner, PreparedManualTransaction) and isinstance(loser, PreparedManualTransaction)
         assert winner.transaction.transaction_id != loser.transaction.transaction_id, (
@@ -207,7 +204,7 @@ def test_two_adds_of_one_key_prepared_together_store_one_row(
             actions_manual.commit_manual_transaction(loser, ports=ports, operation=authority_operation)
 
         retried = actions_manual.prepare_manual_transaction(
-            _command(1000, key="raced"), ports=ports, occurred_at=_occurred(), require_revision_guard=True
+            _command(1000, key="raced"), ports=ports, occurred_at=_occurred()
         )
 
     reader = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)

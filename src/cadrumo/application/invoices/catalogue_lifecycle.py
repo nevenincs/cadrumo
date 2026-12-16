@@ -55,11 +55,12 @@ from ...domain.invoices.models import Invoice, validate_invoice
 from ...domain.iva.schema import IvaCategory
 from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.modelos.work_unit import WorkUnit
+from ...domain.transactions.loaded_catalogue import catalogue_from_loaded_transactions
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..aggregation.invoice_filing_fingerprint import invoice_row_fingerprint
 from ..ledger.actions_common import build_ledger_bucket_event, transaction_modelo_source_ids
 from .catalogue_creation_ports import CatalogueInvoicePersistenceError
-from .catalogue_lifecycle_ports import CatalogueLifecyclePorts, InvoiceCorrection
+from .catalogue_lifecycle_ports import CatalogueLifecyclePorts, InvoiceCorrection, InvoiceCorrectionMovementReader
 from .catalogue_read_projection import CatalogueInvoiceSnapshot, InvoiceDocumentIndex
 from .catalogue_selection import select_catalogue_invoice_id, select_stored_invoice_id
 
@@ -497,6 +498,17 @@ def _correction_movements(
     return tuple(reciprocal[movement_id] for movement_id in existing.linked_transaction_ids)
 
 
+def _movements_named_by(invoice: Invoice) -> frozenset[str]:
+    """Return the movements the invoice names: its links and its payment."""
+    payment = () if invoice.payment_id is None else (invoice.payment_id,)
+    return frozenset((*invoice.linked_transaction_ids, *payment))
+
+
+def _joined_movements(read: TransactionCatalogue, more: TransactionCatalogue) -> TransactionCatalogue:
+    """Join two keyed reads of stored movements, a movement read by both counted once."""
+    return catalogue_from_loaded_transactions({**read.transactions, **more.transactions}.values())
+
+
 def _require_correction_movements_unsealed(
     invoice_id: str, movements: tuple[Transaction, ...], ports: CatalogueLifecyclePorts
 ) -> None:
@@ -626,16 +638,26 @@ def update_catalogue_invoice(
 
     def plan(
         catalogue: InvoiceCatalogue,
-        transactions: TransactionCatalogue,
+        read_movements: InvoiceCorrectionMovementReader,
         manifests: tuple[Attachment, ...],
     ) -> InvoiceCorrection:
         existing = _require_current_invoice(catalogue, baseline, bucket_id)
+        # Every check below looks only at movements that cite the invoice, hold
+        # it as evidence or are named by it, before or after the correction, so
+        # reading those by key decides each one as a read of every movement would.
+        transactions = read_movements((existing.invoice_id,), _movements_named_by(existing))
         documents = InvoiceDocumentIndex.from_manifests(manifests)
         if displayed_invoice is not None and displayed_invoice != CatalogueInvoiceSnapshot.from_invoice(
             existing, documents=documents, transactions=transactions.transactions, authority=authority
         ):
             raise _invoice_changed(existing.invoice_id)
         corrected = _admitted_correction(existing, patch, ports, updated_at=commit_time, authority=authority)
+        if corrected.invoice_id != existing.invoice_id or _movements_named_by(corrected) != _movements_named_by(
+            existing
+        ):
+            transactions = _joined_movements(
+                transactions, read_movements((corrected.invoice_id,), _movements_named_by(corrected))
+            )
         updated = _catalogue_after_correction(catalogue, existing, corrected)
         movements: tuple[Transaction, ...] = ()
         if corrected.invoice_id != existing.invoice_id:

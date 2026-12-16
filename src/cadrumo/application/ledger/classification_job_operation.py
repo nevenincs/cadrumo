@@ -1,7 +1,8 @@
 """Registered exact-profile enqueue, cancel, retry and dismiss of ledger classification jobs.
 
 An enqueue resolves the movements its scope names in the profile's own
-catalogue, resolves the lane the agent service would read with, and stores a
+catalogue, reading only the scope's filing-date window or its named movements,
+resolves the lane the agent service would read with, and stores a
 queued job with every movement pending. It runs no model and writes no ledger
 fact. A lane that reads off this computer needs a person-granted consent the
 job carries: the person grants one with the enqueue, for the lane they saw, or
@@ -44,6 +45,7 @@ from ...core.operations import (
     OperationEffect,
 )
 from ...core.time.clock import now
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.classification_job import (
     ClassificationItemState,
     ClassificationJob,
@@ -56,7 +58,6 @@ from ...domain.transactions.classification_job import (
 )
 from ...domain.transactions.dates import transaction_filing_date
 from ...domain.transactions.enums import TransactionLifecycleState
-from ...domain.transactions.models import TransactionCatalogue
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import (
     RECORDED_IDEMPOTENT_JOURNALED_UPDATE_CAPABILITIES,
@@ -98,6 +99,7 @@ from .classification_job_errors import (
 )
 from .classification_job_ports import (
     ClassificationJobEnqueuePorts,
+    ClassificationJobMovementReader,
     ClassificationJobRepositoryFactory,
 )
 from .classification_job_repository import (
@@ -129,8 +131,8 @@ _ENQUEUE_CAPABILITIES: Final = OperationCapabilities(
     durability=OperationDurability.RECORDED,
     cancellation=OperationCancellation.UNSUPPORTED,
     deadline=OperationDeadline.ABSENT,
-    # Each enqueue stores a new job, so a replayed submission would store a second one.
-    replay=OperationReplayPolicy.NONE,
+    # A repeated key returns the first enqueue's operation, so a retry never stores a second job.
+    replay=OperationReplayPolicy.IDEMPOTENT_SUBMIT,
     baseline=OperationBaselinePolicy.NONE,
     # The request names the profile's movements, so it is kept by secure reference.
     request_storage=OperationRequestStoragePolicy.SECURE_REFERENCE,
@@ -162,12 +164,21 @@ def _require_definition(requested: str, definition_id: str) -> None:
 # -- enqueue ---------------------------------------------------------------------------------------------------------
 
 
-def _scope_movements(payload: LedgerClassifyJobEnqueueRequest, catalogue: TransactionCatalogue) -> tuple[str, ...]:
-    """Return the movements the scope names, refusing an empty scope and a movement this profile does not hold."""
+def _scope_movements(
+    payload: LedgerClassifyJobEnqueueRequest,
+    reader: ClassificationJobMovementReader,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> tuple[str, ...]:
+    """Return the movements the scope names, refusing an empty scope and a movement this profile does not hold.
+
+    Only the scope's own rows are read: the period's filing-date window, or the named movements.
+    """
     if payload.scope is ClassificationJobScopeKind.PERIOD:
         start, end = payload.period_start, payload.period_end
         if start is None or end is None:
             raise ClassificationJobEmptyScopeError(scope=payload.scope.value)
+        catalogue = reader.load_for_date_range(start, end, operation=operation)
         movements = tuple(
             sorted(
                 transaction_id
@@ -177,6 +188,7 @@ def _scope_movements(payload: LedgerClassifyJobEnqueueRequest, catalogue: Transa
             )
         )
     else:
+        catalogue = reader.load_by_ids(payload.movement_ids, operation=operation)
         unknown = sum(movement_id not in catalogue.transactions for movement_id in payload.movement_ids)
         if unknown:
             raise ClassificationJobMovementUnknownError(unknown_count=unknown)
@@ -190,7 +202,7 @@ class ClassificationJobEnqueueExecutor:
     """Store one queued job for the movements a scope names, on the lane the agent would read with."""
 
     def __init__(self, ports: ClassificationJobEnqueuePorts) -> None:
-        """Bind the job repository, the movement catalogue and the lane lookup."""
+        """Bind the job repository, the movement reads and the lane lookup."""
         self._ports = ports
 
     async def execute(
@@ -202,10 +214,12 @@ class ClassificationJobEnqueueExecutor:
         _require_definition(request.definition_id, LEDGER_CLASSIFY_JOB_ENQUEUE_DEFINITION_ID)
         require_operation_profile(request, context, payload.profile_id)
         await context.events.phase(LEDGER_CLASSIFY_JOB_ENQUEUE_DEFINITION_ID)
-        catalogue = await asyncio.to_thread(
-            self._ports.movements, bucket_id=bucket_id, operation=context.authority_operation
+        operation = context.authority_operation
+        movement_ids = await asyncio.to_thread(
+            lambda: _scope_movements(
+                payload, self._ports.movements(bucket_id=bucket_id, operation=operation), operation=operation
+            )
         )
-        movement_ids = _scope_movements(payload, catalogue)
         lane = await self._ports.resolve_lane(ModelRole.TEXT_EXTRACTION, task_kind=ModelRunTaskKind.CLASSIFICATION)
         job_lane = classification_job_lane(lane)
         standing: ClassificationJobConsent | None = None

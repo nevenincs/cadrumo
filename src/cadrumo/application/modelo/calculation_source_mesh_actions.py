@@ -278,7 +278,7 @@ def _resolve_conditional_families(
     from ..calculations.m303_regimen_simplificado_annual_summary import (
         M303RegimenSimplificadoAnnualSummarySourceResolver,
     )
-    from ..inventory.movement_claim_checks import InventoryClaimLedgerReads
+    from ..inventory.movement_claim_checks import ledger_claim_reads
 
     annual_summary_resolutions: tuple[CalculationSourceResolution, ...] = ()
     if any(
@@ -306,8 +306,9 @@ def _resolve_conditional_families(
             resolve_declared(
                 InventorySourceResolver(
                     inventory_repository=ports.inventory_repository,
-                    claim_reads=InventoryClaimLedgerReads(
-                        transactions=partial(ports.transaction_repository.load, operation=ports.operation),
+                    claim_reads=ledger_claim_reads(
+                        ports.transaction_repository,
+                        operation=ports.operation,
                         asset_revisions=lambda: ports.activity_asset_history_repository.load().revisions,
                     ),
                 ),
@@ -754,7 +755,7 @@ def _modelo_202_instalment_resolver(
             observations=ports.observation_repository,
             work_units=ports.work_unit_repository.load,
             calculations=ports.calculation_repository,
-            transactions=partial(ports.transaction_repository.load, operation=operation),
+            transactions=partial(ports.transaction_repository.load_by_ids, operation=operation),
             activity_start_date=activity_start_date_for_bucket(bucket_id, profile_path_values_reader=path_values),
             election_for=art_40_3_election_reader_for_bucket(bucket_id, operation=operation),
         ),

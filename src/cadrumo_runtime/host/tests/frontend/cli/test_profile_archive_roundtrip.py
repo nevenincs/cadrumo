@@ -50,6 +50,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
     isolated_profile_storage_root,
 )
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.tests.cli_envelope import unwrap_schema_envelope
 from cadrumo.tests.os_keychain_hook import require_os_credential_store
 from cadrumo.tests.privacy_helpers import assert_public_profile_id_not_leaked
@@ -197,7 +198,7 @@ def test_archive_export_restore_roundtrip(tmp_path: Path) -> None:
         bundled_indexed_authority().operation() as operation,
     ):
         original_transactions = tuple(
-            TransactionCatalogueRepository(bucket_id=source_bucket_id).load(operation=operation).values()
+            every_transaction(TransactionCatalogueRepository(bucket_id=source_bucket_id), operation=operation).values()
         )
     assert len(original_transactions) == 1
 
@@ -223,7 +224,9 @@ def test_archive_export_restore_roundtrip(tmp_path: Path) -> None:
             bundled_indexed_authority().operation() as operation,
         ):
             restored_transactions = tuple(
-                TransactionCatalogueRepository(bucket_id=source_bucket_id).load(operation=operation).values()
+                every_transaction(
+                    TransactionCatalogueRepository(bucket_id=source_bucket_id), operation=operation
+                ).values()
             )
 
     assert restored_transactions == original_transactions

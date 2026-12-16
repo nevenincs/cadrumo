@@ -7200,8 +7200,6 @@ ledger:
         táblázati osztály szükséges.
       residual_value_not_below_basis: A maradványértéknek kisebbnek kell lennie az
         értékcsökkenési alapnál.
-      revision_begins_after_tax_year: A rendelkezésre álló Modelo 100 kiadás a(z)
-        %{tax_year}. adóév után kezdődik.
       revision_first_cannot_supersede: Egy eszköz első változata nem válthat le másik
         változatot.
       revision_requires_superseded: A későbbi változatnak meg kell neveznie a lecserélt
@@ -7537,9 +7535,6 @@ live:
     target_period_year_mismatch: A célidőszak éve nem egyezik.
     year_range_invalid: A kezdő évnek kisebbnek vagy egyenlőnek kell lennie a záró
       évvel.
-    year_range_outside_support_envelope: 'A %{year_from} és %{year_to} közötti tartomány
-      olyan évet is tartalmaz, amely a Cadrumo által támogatott bevallási éveken kívül
-      esik (alsó határ: %{floor}). Válassz a támogatott tartományon belüli éveket.'
   filed:
     pull:
       submitted_file_extraction_failed: 'A Modelo {modelo} {period} {ejercicio} bevallása
@@ -10185,6 +10180,11 @@ operation:
           description: Alkalmazza a szabályaidat a tételekre, vagy előre megmutatja
             a változásokat.
           name: Besorolási szabályok alkalmazása
+          request:
+            model:
+              PublicPeriod:
+                summary: Év és kód tartományi kényszerítési horgok nélkül egy nyilvános
+                  műveletsémában.
         list:
           description: Listázza a besorolási szabályaidat.
           name: Besorolási szabályok
@@ -14228,6 +14228,8 @@ tui:
         priority_invalid: A prioritás legalább 1 legyen, egész számként.
         prompt: Egy szabály minden olyan tételt besorol, amelynek leírása tartalmazza
           a mintát. Alkalmazás előtt nézd meg az előnézetet.
+        reaffirm_needs_period: 'A kézi besorolások felülírása időszakonként történik:
+          válassz adóévet és időszakot.'
         review_add: Új szabály áttekintése
         scope_reaffirm: A kézzel besorolt tételek is (felülírja a besorolásukat)
         scope_unclassified: Csak a még be nem sorolt tételek

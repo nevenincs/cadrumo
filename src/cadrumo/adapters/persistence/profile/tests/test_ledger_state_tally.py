@@ -26,8 +26,10 @@ from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.transactions.dates import transaction_filing_date
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
+from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.state_tally import tallied_count, tally_transaction_states
 from ...storage.sql.secure_objects import SecureObjectRepository
+from ..store_upgrade import ProfileStoreNeedsUpgradeError
 from ..transactions import TransactionCatalogueRepository
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import BUCKET_ID, repositories
@@ -76,7 +78,7 @@ def _seed(repository: TransactionCatalogueRepository, *, operation: PinnedAuthor
 def _assert_tally_is_the_decoded_count(
     repository: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation
 ) -> None:
-    decoded = repository.load(operation=operation)
+    decoded = every_transaction(repository, operation=operation)
     assert repository.state_tally(operation=operation) == tally_transaction_states(decoded.values())
     for month in range(1, 13):
         start = date(_year(), month, 1)
@@ -167,8 +169,10 @@ def test_a_store_without_the_tally_answers_nothing_until_its_upgrade_reads_every
     with secure_objects.engine.begin() as connection:
         connection.execute(text("DELETE FROM ledger_transaction_tally"))
 
-    assert transactions.state_tally(operation=authority_operation) is None
-    assert read_ledger_entry_counts(transactions, operation=authority_operation) is None
+    with pytest.raises(ProfileStoreNeedsUpgradeError):
+        transactions.state_tally(operation=authority_operation)
+    with pytest.raises(ProfileStoreNeedsUpgradeError):
+        read_ledger_entry_counts(transactions, operation=authority_operation)
     transactions.adopt_stored_layout(operation=authority_operation)
     transactions.adopt_stored_layout(operation=authority_operation)
     with secure_objects.engine.begin() as connection:
@@ -186,7 +190,8 @@ def test_a_tally_missing_a_row_is_not_served_as_a_count(
     with secure_objects.engine.begin() as connection:
         connection.execute(text("DELETE FROM ledger_transaction_tally WHERE transaction_id = :row"), {"row": seeded[0]})
 
-    assert transactions.state_tally(operation=authority_operation) is None
+    with pytest.raises(ProfileStoreNeedsUpgradeError):
+        transactions.state_tally(operation=authority_operation)
 
 
 def test_home_entry_counts_come_from_the_tally(
@@ -194,7 +199,7 @@ def test_home_entry_counts_come_from_the_tally(
 ) -> None:
     transactions, _ = repositories(secure_objects)
     _seed(transactions, operation=authority_operation)
-    decoded = tally_transaction_states(transactions.load(operation=authority_operation).values())
+    decoded = tally_transaction_states(every_transaction(transactions, operation=authority_operation).values())
 
     counts = read_ledger_entry_counts(transactions, operation=authority_operation)
 
@@ -226,7 +231,7 @@ def test_the_whole_ledger_tally_and_its_active_years_equal_the_decoded_rows(
 ) -> None:
     transactions, _ = repositories(secure_objects)
     _seed_three_years(transactions, operation=authority_operation)
-    decoded = transactions.load(operation=authority_operation)
+    decoded = every_transaction(transactions, operation=authority_operation)
 
     assert transactions.state_tally(operation=authority_operation) == tally_transaction_states(decoded.values())
     active_years = tuple(
@@ -256,7 +261,8 @@ def test_the_active_years_are_not_served_from_a_tally_missing_a_row(
     with secure_objects.engine.begin() as connection:
         connection.execute(text("DELETE FROM ledger_transaction_tally WHERE transaction_id = :row"), {"row": seeded[0]})
 
-    assert transactions.tallied_filing_years(TransactionLifecycleState.ACTIVE, operation=authority_operation) is None
+    with pytest.raises(ProfileStoreNeedsUpgradeError):
+        transactions.tallied_filing_years(TransactionLifecycleState.ACTIVE, operation=authority_operation)
 
 
 def test_whole_ledger_tally_reads_scan_the_table_and_a_month_reads_by_date(

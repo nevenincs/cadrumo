@@ -59,6 +59,7 @@ from ...domain.renta.actividad_asset.lifecycle import (
 )
 from ...domain.renta.actividad_asset.register_records import ActivityAssetDescriptorFacts
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
+from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.user_profile.values import UserProfileFact
 from ...tests.pdf_fixtures import multi_page_text_pdf_bytes
 from ..actividad_asset_composition import build_activity_asset_operation_ports
@@ -136,7 +137,7 @@ def _attach(operation: PinnedAuthorityOperation, transaction_id: str, evidence_i
 def _detach(operation: PinnedAuthorityOperation, transaction_id: str, evidence_id: str) -> None:
     """Release the payment's purchase invoice, as the ledger's evidence release does before another is attached."""
     ports = compose_ledger_action_ports(bucket_id=_BUCKET, operation=operation)
-    current = ports.transaction_repository.load(operation=operation).get(transaction_id)
+    current = every_transaction(ports.transaction_repository, operation=operation).get(transaction_id)
     assert current is not None
     release_manual_transaction_purchase_evidence(
         bucket_id=_BUCKET,

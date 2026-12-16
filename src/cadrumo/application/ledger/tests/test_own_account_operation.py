@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import get_args
+from typing import get_args, override
 from uuid import UUID
 
 import pydantic
@@ -52,6 +52,7 @@ from ..own_account_operation import (
 )
 from ..own_account_ports import OwnAccountRepositoryProtocol
 from ..transaction_repository import bind_transaction_catalogue_repository_factory
+from .in_memory_plain_counts import InMemoryPlainCounts
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -88,7 +89,7 @@ class _Register:
         return self.document
 
 
-class _Catalogue:
+class _Catalogue(InMemoryPlainCounts):
     def __init__(self, catalogue: TransactionCatalogue) -> None:
         self._catalogue = catalogue
 
@@ -99,23 +100,26 @@ class _Catalogue:
     def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         return True
 
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self._catalogue
 
+    @override
     def load_for_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:
-        raise AssertionError(f"own-account removal reads the whole catalogue, not {start}..{end}")
+        raise AssertionError(f"own-account removal reads the account index, not {start}..{end}")
 
     def load_by_ids(
         self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:
-        raise AssertionError(f"own-account removal reads the whole catalogue, not {list(transaction_ids)}")
+        raise AssertionError(f"own-account removal reads the account index, not {list(transaction_ids)}")
 
+    @override
     def partition_by_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> LedgerDatePartition:
-        raise AssertionError(f"own-account removal reads the whole catalogue, not {start}..{end}")
+        raise AssertionError(f"own-account removal reads the account index, not {start}..{end}")
 
     def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         raise AssertionError(f"own-account actions never write the catalogue ({len(catalogue.transactions)} rows)")

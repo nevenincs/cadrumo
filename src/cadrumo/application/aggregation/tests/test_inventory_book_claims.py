@@ -147,6 +147,34 @@ def test_a_claim_that_does_not_match_its_row_holds_the_rows_back(operation: Pinn
     assert _states(resolution) == ["inventory source purchase_ledger_claim_refused"]
 
 
+def test_a_standing_claim_on_a_row_filed_in_another_year_is_checked_against_that_row(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """The year's date partition does not hold the row, so it is read by id and not reported as missing."""
+    row = expense_row(base="100.00", year=YEAR - 1)
+
+    resolution = resolve_book(
+        claim_ledger_row(inventory_ledger("comercio"), row.transaction_id), row, authority=operation
+    )
+
+    assert resolution.row_binding_values[("inventory-0181", 1)] == Decimal("100.00")
+    assert resolution.unresolved_binding_ids == ()
+
+
+def test_a_claim_on_a_row_of_another_year_that_does_not_match_it_is_refused_on_its_amounts(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    row = expense_row(base="100.01", year=YEAR - 1)
+
+    resolution = resolve_book(
+        claim_ledger_row(inventory_ledger("comercio"), row.transaction_id), row, authority=operation
+    )
+
+    assert resolution.row_binding_values == {}
+    (diagnostic,) = resolution.diagnostics
+    assert "differs from the ledger transaction it claims" in diagnostic.message
+
+
 _RETAIL = TipoActividad.A03_RESTO_EMPRESARIALES
 _CRAFT = TipoActividad.A05_PROFESIONALES
 

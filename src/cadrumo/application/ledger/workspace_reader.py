@@ -14,20 +14,24 @@ the repositories the caller already bound to one authenticated profile.
 
 from __future__ import annotations
 
-from functools import partial
+from datetime import date
 from typing import TYPE_CHECKING
 
 from ...core.errors.hierarchy import InternalInvariantError
 from ...domain.buckets.event import BucketEventType, bucket_event_order_key
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.invoices.service import INVOICE_MATCH_TOLERANCE, invoice_settlement, invoice_settling_direction
+from ...domain.transactions.amount_keys import movement_amount_keys_within
 from ..aggregation.ledger_filing_snapshot import FiledInvoiceReader, FiledRegisterReader, stale_filed_revisions
+from ..invoices.linked_movements import read_movements_linked_to
 from .action_ports import LedgerActionPorts
 from .attachment_review import list_attachment_review_queue
+from .business_money import read_month_totals
 from .confirmation_record_repository import confirmation_record_repository
-from .manual_read import ledger_transaction_payload, summarize_manual_transactions
-from .models import LedgerReviewQuery
-from .review_projection import project_ledger_review_query
-from .workspace import LedgerWorkspaceProjectionV1, project_ledger_workspace
+from .manual_read import summarize_manual_transactions
+from .read_ports import DatedMovementPageReader
+from .state_counts import ledger_state_tally
+from .workspace import LEDGER_WORKSPACE_ENTRY_LIMIT, LedgerWorkspaceProjectionV1, project_ledger_workspace
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -37,7 +41,6 @@ if TYPE_CHECKING:
     from ...domain.modelos.calculation_revision import CalculationRevision
     from ...domain.modelos.ledger_filing_snapshot import LedgerFilingStalenessVerdict
     from ...domain.modelos.work_unit import WorkUnitCatalogue
-    from ...domain.transactions.models import TransactionCatalogue
 
 
 def read_ledger_workspace_projection(
@@ -48,16 +51,19 @@ def read_ledger_workspace_projection(
     work_units: WorkUnitCatalogue,
     register_reader: FiledRegisterReader,
     invoice_reader: FiledInvoiceReader,
-    transactions: TransactionCatalogue | None = None,
     invoices: InvoiceCatalogue | None = None,
     authority: PinnedAuthorityOperation,
 ) -> LedgerWorkspaceProjectionV1:
-    """Load one profile's ledger facts once and project the workspace snapshot.
+    """Project one profile's Ledger workspace without reading its ledger whole.
 
-    ``transactions`` and ``invoices`` let a caller that has already read this
-    bucket hand those exact catalogues in, so the snapshot it later re-reads to
-    check for a mid-capture write is the same one the projection was built
-    from. Omitted, they are read here.
+    The counts and money come from the store's plain tally and month totals,
+    the entries are one page of the newest rows, and the reconciliation facts
+    read only the movements an invoice can concern: those moving the settlement
+    amount of an invoice still without a movement, and those an invoice names or
+    that cite one. A sealed filing is compared over the rows its snapshot names.
+
+    ``invoices`` lets a caller that has already read this bucket's invoices
+    project that same snapshot; omitted, they are read here.
 
     The preflight report is left to the projector's own period-free default:
     tax readiness is a period-bound question, and the landing view is not
@@ -66,34 +72,61 @@ def read_ledger_workspace_projection(
 
     Core types:
     :class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`,
-    :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`,
-    :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
+    :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
     """
-    catalogue = transactions if transactions is not None else ports.transaction_repository.load(operation=authority)
+    repository = ports.transaction_repository
     invoice_catalogue = invoices if invoices is not None else ports.invoice_repository.load(operation=authority)
     events = ports.bucket_event_repository.load()
+    tally_reader = ports.state_tally_reader
+    tally = None if tally_reader is None else ledger_state_tally(tally_reader, None, operation=authority)
+    money = read_month_totals(ports.month_totals_reader, None, operation=authority)
+    if tally is None or money is None or not isinstance(repository, DatedMovementPageReader):
+        raise InternalInvariantError("the Ledger workspace needs the ledger's plain counts and its date index")
+    page = repository.load_date_page(
+        date.min, date.max, descending=True, after=None, limit=LEDGER_WORKSPACE_ENTRY_LIMIT, operation=authority
+    )
+    if page is None:
+        raise InternalInvariantError("the ledger's date index names a row the store holds elsewhere")
+    newest_entries, _total = page
 
     def read_filing_staleness(
-        *, revisions: Mapping[str, CalculationRevision], catalogue: TransactionCatalogue
+        *, revisions: Mapping[str, CalculationRevision]
     ) -> tuple[tuple[CalculationRevision, LedgerFilingStalenessVerdict], ...]:
+        named = sorted(
+            {
+                row.transaction_id
+                for revision in revisions.values()
+                if revision.ledger_filing_snapshot is not None
+                for row in revision.ledger_filing_snapshot.rows
+            }
+        )
         return stale_filed_revisions(
-            revisions=revisions, catalogue=catalogue, register_reader=register_reader, invoice_reader=invoice_reader
+            revisions=revisions,
+            catalogue=repository.load_by_ids(named, operation=authority),
+            register_reader=register_reader,
+            invoice_reader=invoice_reader,
         )
 
+    held_invoices = tuple(invoice_catalogue.values())
+    amount_keys = {
+        key
+        for invoice in held_invoices
+        if not invoice.linked_transaction_ids
+        for key in movement_amount_keys_within(
+            invoice_settling_direction(invoice.kind),
+            invoice.currency,
+            invoice_settlement(invoice, authority=authority),
+            INVOICE_MATCH_TOLERANCE,
+        )
+    }
     return project_ledger_workspace(
-        summary=summarize_manual_transactions(
-            bucket_id=bucket_id,
-            ports=ports,
-            catalogue=catalogue,
-        ),
+        summary=summarize_manual_transactions(bucket_id=bucket_id, ports=ports, tally=tally, money=money),
         preflight=None,
-        review=project_ledger_review_query(
-            LedgerReviewQuery(bucket_id=bucket_id),
-            catalogue=catalogue,
-            bucket_event_repository=ports.bucket_event_repository,
-            transaction_payload_builder=partial(ledger_transaction_payload, authority=authority),
+        newest_entries=newest_entries,
+        unlinked_candidates=repository.load_by_ids(
+            sorted(repository.transaction_ids_moving_amounts(amount_keys, operation=authority)), operation=authority
         ),
-        transactions=catalogue,
+        linked_movements=read_movements_linked_to(repository, held_invoices, operation=authority),
         invoices=invoice_catalogue,
         revisions=calculation_revisions,
         work_units=work_units,
