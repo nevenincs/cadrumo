@@ -12,7 +12,6 @@ from dataclasses import dataclass
 from datetime import date
 
 import pytest
-from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.modelo import Modelo
 from cadrumo.domain.calculations.registry.applicability import (
@@ -367,18 +366,20 @@ class _OverriddenPayerFacts:
     ),
 )
 def test_a_payer_fact_naming_an_unusable_profile_field_fails_validation(key: str, value: str, message: str) -> None:
+    override = _OverriddenPayerFacts(key, value)
     with (
-        validating_governed_facts(_OverriddenPayerFacts(key, value)),
+        validating_governed_facts(override),
         pytest.raises(RegistryValidationError, match=message),
     ):
-        resolve_payer_fact_catalogue(effective_date=_TODAY)
+        resolve_payer_fact_catalogue(effective_date=_TODAY, authority=override)
 
 
 def test_the_unmodified_catalogue_resolves_through_the_same_override_seam() -> None:
     label_key = f"payer_fact.{_M136_FACT}.label"
     label = "obtuvo un premio de loterías o apuestas sujeto al gravamen especial sin retención ni ingreso a cuenta"
-    with validating_governed_facts(_OverriddenPayerFacts(label_key, label + ".")):
-        catalogue = resolve_payer_fact_catalogue(effective_date=_TODAY)
+    override = _OverriddenPayerFacts(label_key, label + ".")
+    with validating_governed_facts(override):
+        catalogue = resolve_payer_fact_catalogue(effective_date=_TODAY, authority=override)
 
     assert {fact.token for fact in catalogue} >= {
         "exceeds_third_party_threshold",
@@ -493,11 +494,12 @@ def test_a_ledger_source_naming_a_binding_the_revision_cannot_count_fails_valida
     ),
 )
 def test_a_malformed_ledger_source_is_refused_at_hydration(key: str, value: str, message: str) -> None:
+    override = _OverriddenPayerFacts(f"payer_fact.{_THRESHOLD_FACT}.{key}", value)
     with (
-        validating_governed_facts(_OverriddenPayerFacts(f"payer_fact.{_THRESHOLD_FACT}.{key}", value)),
+        validating_governed_facts(override),
         pytest.raises(RegistryValidationError, match=message),
     ):
-        resolve_payer_fact_catalogue(effective_date=_TODAY)
+        resolve_payer_fact_catalogue(effective_date=_TODAY, authority=override)
 
 
 _TWO_STATE_PROFILE_KEY = "enrollment.public_administration_budget_gt_6000000"
@@ -548,10 +550,9 @@ def test_an_exclusion_reading_the_declared_no_of_a_two_state_fact_is_refused_at_
 
 def test_the_same_exclusion_over_the_authored_three_state_fact_hydrates() -> None:
     """The refusal above is the field's shape, not the exclusion's own declaration."""
-    with validating_governed_facts(compiled_bundled_authority()):
-        rule = hydrate_applicability_rule(
-            Modelo("136"), _declared_no_exclusion_rule(_M136_FACT), authority=pinned_operation_for_tests()
-        )
+    compiled = compiled_bundled_authority()
+    with validating_governed_facts(compiled):
+        rule = hydrate_applicability_rule(Modelo("136"), _declared_no_exclusion_rule(_M136_FACT), authority=compiled)
 
     assert [exclusion.id for exclusion in rule.exclusions] == ["m999-excluded"]
 

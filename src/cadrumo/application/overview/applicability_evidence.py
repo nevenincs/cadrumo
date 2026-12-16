@@ -310,7 +310,7 @@ def derive_ledger_payer_facts(
         return derived
     year_ended = filing_year < today.year
     with validating_governed_facts(operation):
-        for fact in resolve_payer_fact_catalogue(effective_date=date(filing_year, 12, 31)):
+        for fact in resolve_payer_fact_catalogue(effective_date=date(filing_year, 12, 31), authority=operation):
             records = fact.records_source
             if records is not None:
                 if related_party_records is not None:

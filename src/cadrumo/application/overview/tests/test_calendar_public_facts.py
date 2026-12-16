@@ -93,7 +93,7 @@ def test_preparing_decodes_the_payer_fact_source_revisions_and_category_catalogu
     with validating_governed_facts(operation):
         operation.governed_fact(CATEGORY_PROFILE_FACT_ID)
         for year in operation.supported_filing_years().years:
-            for fact in resolve_payer_fact_catalogue(effective_date=date(year, 12, 31)):
+            for fact in resolve_payer_fact_catalogue(effective_date=date(year, 12, 31), authority=operation):
                 source = fact.ledger_source
                 support = None if source is None else operation.modelo_directory(source.modelo).supported_filing_years
                 if source is None or (support is not None and not support.admits_filing_year(year)):

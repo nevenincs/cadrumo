@@ -678,7 +678,7 @@ def _validate_expense_invoice_state(observation: RentaDeductibleExpenseObservati
 def normalize_spending_category(
     value: SpendingCategory | str,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> SpendingCategory:
     """Normalize persisted category identifiers to closed enum members.
 

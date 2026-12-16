@@ -90,7 +90,7 @@ def _prepare_payer_fact_source_revisions(operation: PinnedAuthorityOperation) ->
     thresholds.
     """
     for year in operation.supported_filing_years().years:
-        for fact in resolve_payer_fact_catalogue(effective_date=date(year, 12, 31)):
+        for fact in resolve_payer_fact_catalogue(effective_date=date(year, 12, 31), authority=operation):
             source = fact.ledger_source or fact.records_source
             if source is None:
                 continue

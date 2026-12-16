@@ -80,6 +80,7 @@ def resolve_category_rule(
     region_overrides: Mapping[CCAA, Mapping[SpendingCategory, CategoryProfile]],
     context: RentaDeductibilityContext,
     profile_year: int,
+    authority: GovernedFactSource,
 ) -> tuple[SpendingCategory, CategoryProfile] | CategoryRuleRefusal:
     """Resolve a ledger category and the profile selected for the taxpayer's residence.
 
@@ -99,7 +100,7 @@ def resolve_category_rule(
             "business expense has no spending category; assign it so its deduction rule can run",
         )
     try:
-        category = normalize_spending_category(category_id)
+        category = normalize_spending_category(category_id, authority=authority)
     except RegistryValidationError:
         return CategoryRuleRefusal(
             shared_issue_reasons.UNKNOWN_CATEGORY,
@@ -185,6 +186,7 @@ def classify_renta_transaction(
         region_overrides=region_overrides,
         context=context,
         profile_year=resolved_profile_year,
+        authority=authority,
     )
     if isinstance(category_profile, RentaLedgerAggregationIssue):
         return category_profile
@@ -254,6 +256,7 @@ def _renta_category_profile_or_issue(
     region_overrides: Mapping[CCAA, Mapping[SpendingCategory, CategoryProfile]],
     context: RentaDeductibilityContext,
     profile_year: int,
+    authority: GovernedFactSource,
 ) -> tuple[SpendingCategory, CategoryProfile] | RentaLedgerAggregationIssue:
     """Resolve the first-slice category and the profile selected for residence."""
     resolved = resolve_category_rule(
@@ -262,6 +265,7 @@ def _renta_category_profile_or_issue(
         region_overrides=region_overrides,
         context=context,
         profile_year=profile_year,
+        authority=authority,
     )
     if isinstance(resolved, CategoryRuleRefusal):
         return _renta_transaction_issue(

@@ -426,7 +426,7 @@ def _catalogue(entries: Mapping[str, str]) -> tuple[PayerFactProjection, ...]:
 def resolve_payer_fact_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[PayerFactProjection, ...]:
     """Resolve the selected dated payer-applicability entity set.
 

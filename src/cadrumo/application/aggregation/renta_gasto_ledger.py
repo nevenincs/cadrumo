@@ -534,7 +534,7 @@ def _classified_gasto_rows(
             issues.append(outcome.model_copy(update={"category_id": transaction.category_id}))
         else:
             observations.append(outcome)
-            advisory = accepted_row_advisory(transaction, rules=rules)
+            advisory = accepted_row_advisory(transaction, rules=rules, authority=operation)
             if advisory is not None:
                 advisories.append(advisory)
     return observations, issues, advisories
@@ -585,6 +585,7 @@ def classify_gasto_transaction(
             cumulative_start=cumulative_start,
             cumulative_end=cumulative_end,
             rules=rules,
+            authority=operation,
         )
     if criteria is not None and not cumulative_start <= filing_date <= cumulative_end:
         return None
@@ -631,6 +632,7 @@ def classify_gasto_transaction(
         invoices=invoices,
         linked_base=linked_base,
         outside_iva=outside_iva,
+        authority=operation,
     )
     if isinstance(evaluated, RentaGastoLedgerAggregationIssue):
         return evaluated
@@ -675,6 +677,7 @@ def _evaluated_gasto_deduction(
     invoices: InvoiceCatalogue | None,
     linked_base: Decimal | None = None,
     outside_iva: bool = False,
+    authority: GovernedFactSource,
 ) -> Decimal | RentaGastoLedgerAggregationIssue:
     """Run the row through its category rule on the figures its refund, the invoice it pays, or the row states.
 
@@ -699,6 +702,7 @@ def _evaluated_gasto_deduction(
         rules=rules,
         refund=refund,
         linked_cuotas=None if refund is not None else linked_invoice_cuotas(transaction, invoices),
+        authority=authority,
     )
 
 
@@ -776,6 +780,7 @@ def _unplaced_gasto_issue(
     cumulative_start: date,
     cumulative_end: date,
     rules: RentaCategoryDeductionRules,
+    authority: GovernedFactSource,
 ) -> RentaGastoLedgerAggregationIssue:
     """Return the issue for a row no ejercicio can place: outside the window, category-refused, or unplaced."""
     transaction_id = transaction.transaction_id
@@ -788,7 +793,7 @@ def _unplaced_gasto_issue(
         )
     # RIRPF art. 110.1.a computes the payment on the annual rendimiento neto, and the annual
     # pipeline judges the category first: the row needs its category whichever year it lands in.
-    refusal = _category_refusal(transaction, rules=rules)
+    refusal = _category_refusal(transaction, rules=rules, authority=authority)
     if refusal is not None:
         return refusal
     return RentaGastoLedgerAggregationIssue(
@@ -820,9 +825,7 @@ def _eur_taxable_base_after_gate(transaction: Transaction) -> Decimal:
 
 
 def _category_refusal(
-    transaction: Transaction,
-    *,
-    rules: RentaCategoryDeductionRules,
+    transaction: Transaction, *, rules: RentaCategoryDeductionRules, authority: GovernedFactSource
 ) -> RentaGastoLedgerAggregationIssue | None:
     """Return the issue for a row whose category cannot answer for its expense, or ``None`` when it can."""
     resolved = resolve_category_rule(
@@ -831,6 +834,7 @@ def _category_refusal(
         region_overrides=rules.region_overrides,
         context=rules.context,
         profile_year=rules.profile_year,
+        authority=authority,
     )
     if not isinstance(resolved, CategoryRuleRefusal):
         return None
@@ -850,6 +854,7 @@ def _category_rule_deductible_amount(
     rules: RentaCategoryDeductionRules,
     refund: _RefundFigures | None = None,
     linked_cuotas: LinkedInvoiceCuotas | None = None,
+    authority: GovernedFactSource,
 ) -> Decimal | RentaGastoLedgerAggregationIssue:
     """Run one categorised row through its category rule and return the deductible amount.
 
@@ -866,6 +871,7 @@ def _category_rule_deductible_amount(
         region_overrides=rules.region_overrides,
         context=rules.context,
         profile_year=rules.profile_year,
+        authority=authority,
     )
     if isinstance(resolved, CategoryRuleRefusal):
         return RentaGastoLedgerAggregationIssue(
@@ -956,7 +962,7 @@ def _apply_statutory_cap_trims(
             StatutoryCapClaim(
                 claim_id=observation.transaction_id,
                 transaction_id=observation.transaction_id,
-                category=normalize_spending_category(observation.category_id),
+                category=normalize_spending_category(observation.category_id, authority=authority),
                 imputed_on=observation.filing_date,
                 incurred_on=expense_incurred_date(
                     transactions.transactions[observation.transaction_id], invoices, authority=authority

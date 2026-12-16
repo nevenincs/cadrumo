@@ -607,9 +607,7 @@ def resolve_category_deduction_rules(
 
 
 def accepted_row_advisory(
-    transaction: Transaction,
-    *,
-    rules: RentaCategoryDeductionRules,
+    transaction: Transaction, *, rules: RentaCategoryDeductionRules, authority: GovernedFactSource
 ) -> RentaExpenseAdvisory | None:
     """Return the advisory a row that produced an expense observation carries, or ``None``."""
     resolved = resolve_category_rule(
@@ -618,6 +616,7 @@ def accepted_row_advisory(
         region_overrides=rules.region_overrides,
         context=rules.context,
         profile_year=rules.profile_year,
+        authority=authority,
     )
     if isinstance(resolved, CategoryRuleRefusal):
         return None
@@ -944,7 +943,7 @@ def _classified_renta_rows(
             issues.append(outcome)
         else:
             observations.append(outcome)
-            advisory = accepted_row_advisory(transaction, rules=rules)
+            advisory = accepted_row_advisory(transaction, rules=rules, authority=authority)
             if advisory is not None:
                 advisories.append(advisory)
     return observations, issues, advisories

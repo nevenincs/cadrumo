@@ -57,7 +57,7 @@ def _company() -> TaxpayerProfile:
 
 
 def _fact(operation: PinnedAuthorityOperation, year: int) -> PayerFactProjection:
-    catalogue = resolve_payer_fact_catalogue(effective_date=date(year, 12, 31))
+    catalogue = resolve_payer_fact_catalogue(effective_date=date(year, 12, 31), authority=operation)
     return next(item for item in catalogue if item.token == _PAYER_FACT)
 
 

@@ -229,7 +229,7 @@ def ledger_answers_for_year(
         return answers
     resolver = InvoiceCatalogueSourceResolver(ports=invoice_source_ports)
     with validating_governed_facts(operation):
-        for fact in resolve_payer_fact_catalogue(effective_date=date(filing_year, 12, 31)):
+        for fact in resolve_payer_fact_catalogue(effective_date=date(filing_year, 12, 31), authority=operation):
             source = fact.ledger_source
             if fact.records_source is not None or source is None:
                 continue

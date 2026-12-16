@@ -619,13 +619,15 @@ def test_tax_year_mismatch_is_rejected_before_observation_creation(
 
 
 @pytest.mark.usefixtures("operation")
-def test_category_normalization_accepts_closed_values_and_rejects_unknowns() -> None:
-    assert normalize_spending_category("gastos_bancarios") == SpendingCategory.from_registry("gastos_bancarios")
+def test_category_normalization_accepts_closed_values_and_rejects_unknowns(operation: PinnedAuthorityOperation) -> None:
+    assert normalize_spending_category("gastos_bancarios", authority=operation) == SpendingCategory.from_registry(
+        "gastos_bancarios"
+    )
     assert normalize_spending_category(
-        SpendingCategory.from_registry("gastos_bancarios")
+        SpendingCategory.from_registry("gastos_bancarios"), authority=operation
     ) == SpendingCategory.from_registry("gastos_bancarios")
     with pytest.raises(RegistryValidationError, match=r"SpendingCategory|not a valid|gastos_sin_catalogo"):
-        normalize_spending_category("gastos_sin_catalogo")
+        normalize_spending_category("gastos_sin_catalogo", authority=operation)
 
 
 def test_fact_model_rejects_boolean_and_float_amounts() -> None:
