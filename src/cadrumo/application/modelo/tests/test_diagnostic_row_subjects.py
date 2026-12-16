@@ -11,7 +11,7 @@ import pytest
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
 from ...actividad_asset.tests.ledger_support import MemoryLedger, acquisition_transaction
@@ -32,6 +32,7 @@ def _invoice_catalogue(number: str) -> tuple[Invoice, InvoiceCatalogue]:
             {
                 "kind": InvoiceKind.RECEIVED,
                 "invoice_number": number,
+                "invoice_class": invoice_class_ordinaria(authority=operation),
                 "issued_at": movement.raw.booked_date.isoformat(),
                 "counterparty_name": "Proveedor SL",
                 "counterparty_tax_id": "B00015016",
