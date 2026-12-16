@@ -77,7 +77,8 @@ type Args = {
   signedOut?: boolean;
   deadlines?: boolean;
   aeatFiling?: boolean;
-  census?: boolean;
+  /** The window offers the AEAT sync, so the page shows its one button. */
+  aeatSync?: boolean;
   language?: OutputLanguage;
 };
 
@@ -86,7 +87,7 @@ function Page({
   signedOut,
   deadlines,
   aeatFiling,
-  census,
+  aeatSync,
   language = "en",
 }: Args) {
   const t = useStrings();
@@ -118,7 +119,7 @@ function Page({
         page={page}
         memory={memory}
         onOpen={noop}
-        onCensus={census ? noop : undefined}
+        onAeatSync={aeatSync ? noop : undefined}
         pane={{
           title: t("workspace.declarations.destination.overview"),
           controls: [],
@@ -210,7 +211,7 @@ export const RelatedFilings: Story = {
 export const Deadlines: Story = { args: { deadlines: true } };
 export const AeatFiling: Story = {
   name: "A return only the AEAT holds",
-  args: { aeatFiling: true },
+  args: { aeatFiling: true, aeatSync: true },
   play: async ({ canvasElement }) => {
     const row = await drawn(canvasElement, "[data-kind=data]");
     await userEvent.dblClick(
@@ -229,9 +230,9 @@ export const RowNotes: Story = {
     );
   },
 };
-export const Census: Story = {
-  name: "With the census entry",
-  args: { census: true },
+export const AeatSync: Story = {
+  name: "With the AEAT sync button",
+  args: { aeatSync: true },
 };
 export const Reading: Story = { args: { shape: "slow" } };
 export const Unavailable: Story = { args: { shape: "unavailable" } };

@@ -7,14 +7,14 @@
       "reason": "ends the audited session; teardown presses it and requires the sign-in form"
     },
     {
-      "key": "desktop.aeat_sync.bring_all",
+      "key": "desktop.aeat_sync.get",
       "kind": "remote",
-      "reason": "starts live AEAT reads"
+      "reason": "starts live AEAT reads of the chosen data"
     },
     {
-      "key": "desktop.aeat_sync.update_area",
+      "key": "desktop.aeat_sync.get_area",
       "kind": "remote",
-      "reason": "starts a live AEAT read of one area"
+      "reason": "starts a live AEAT read of one kind of data"
     },
     {
       "key": "desktop.profile.remove",
