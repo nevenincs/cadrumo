@@ -1,30 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 import { label } from "../support/strings";
-import { expectCensusAsked } from "../support/userProfilePage";
+import {
+  expectCensusAsked,
+  putReviewAside,
+  reviewCensus,
+} from "../support/userProfilePage";
 
 // The Modelo page offers the one Censo flow the command palette offers: it
 // opens the profile page and starts the pull, or reattaches to the one that
 // is running or awaiting review. It never starts a second.
-
-const confirmation = (page: Page) =>
-  page.getByRole("dialog", {
-    name: label("desktop.profile.censo.title"),
-    exact: true,
-  });
-
-// Starting a pull signs in to the AEAT, so the entry asks first.
-async function confirmPull(page: Page) {
-  await expect(confirmation(page)).toContainText(
-    label("desktop.profile.censo.confirm"),
-  );
-  await confirmation(page)
-    .getByRole("button", {
-      name: label("desktop.profile.censo.pull"),
-      exact: true,
-    })
-    .click();
-  await expect(confirmation(page)).toHaveCount(0);
-}
 
 async function openDeclarations(page: Page, scenario = "censo-ready") {
   await page.goto(`/scenarios.html?scenario=${scenario}&latency=0&bar=off`);
@@ -59,8 +43,12 @@ test("leaving the profile page keeps the review until the person answers, and th
   page,
 }) => {
   await openDeclarations(page);
-  await page.locator(".declarations-census").click();
-  await confirmPull(page);
+  const get = async () => {
+    await page.locator(".declarations-aeat-sync").click();
+    await reviewCensus(page);
+    await putReviewAside(page);
+  };
+  await get();
   await expect(review(page)).toBeVisible();
   // The review is the pull's; leaving asks, and staying keeps it as it was.
   await page.locator("[data-rail=declarations]").click();
@@ -76,7 +64,7 @@ test("leaving the profile page keeps the review until the person answers, and th
   await page
     .getByRole("button", { name: label("desktop.navigation.leave.discard") })
     .click();
-  await page.locator(".declarations-census").click();
+  await get();
   await expect(review(page)).toBeVisible();
   expect(await page.evaluate(() => window.__scenarioCenso!.starts())).toBe(1);
   expect(await page.evaluate(() => window.__scenarioCenso!.pulls())).toBe(1);
@@ -85,8 +73,7 @@ test("leaving the profile page keeps the review until the person answers, and th
     .getByRole("button", { name: label("desktop.profile.censo.reject") })
     .click();
   await page.locator("[data-rail=declarations]").click();
-  await page.locator(".declarations-census").click();
-  await confirmPull(page);
+  await get();
   await expect(review(page)).toBeVisible();
   expect(await page.evaluate(() => window.__scenarioCenso!.pulls())).toBe(2);
 });

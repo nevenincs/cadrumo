@@ -6,6 +6,7 @@ import { openCalendar, openWithheldHome } from "../support/scenarioRail";
 import { label } from "../support/strings";
 import { PROFILE_SURNAMES } from "../support/profileFixture";
 import { list, rulesIncomplete } from "../support/scenarioModelo";
+import { pullToReview } from "../support/userProfilePage";
 
 // An automated accessibility audit of each major surface, in both schemes.
 // It finds what a rule engine can find: names, roles, relationships and
@@ -85,16 +86,7 @@ const SURFACES: {
           exact: true,
         })
         .click();
-      await target
-        .getByRole("region", {
-          name: label("desktop.profile.censo.band"),
-          exact: true,
-        })
-        .getByRole("button", {
-          name: label("desktop.profile.censo.pull"),
-          exact: true,
-        })
-        .click();
+      await pullToReview(target);
       await expect(target.locator(".user-profile-page")).toContainText(
         "Calle Nueva 1",
       );

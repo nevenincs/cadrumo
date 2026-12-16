@@ -48,6 +48,61 @@ export async function expectCensusAsked(page: Page) {
   return panel;
 }
 
+/** Gets the census with the AEAT sync panel that is open for it, then asks
+ * for its review from the run's results, which takes over the run's pull. */
+export async function reviewCensus(page: Page) {
+  const panel = page.getByRole("dialog", {
+    name: label("desktop.aeat_sync.get"),
+    exact: true,
+  });
+  await expect(
+    panel.getByRole("checkbox", {
+      name: label("desktop.aeat_sync.area.census.name"),
+      exact: true,
+    }),
+  ).toBeChecked();
+  await panel.locator(".aeat-sync-confirm").click();
+  await expect(panel).toHaveCount(0);
+  await page
+    .getByTestId("aeat-sync-results")
+    .locator('[data-area="census"]')
+    .getByRole("button", {
+      name: label("desktop.aeat_sync.results.census_review"),
+      exact: true,
+    })
+    .click();
+  await expect(page.locator(".user-profile-page")).toBeVisible();
+}
+
+/** Gets the census from the profile's band and asks for its review. */
+export async function getCensus(page: Page) {
+  await band(page)
+    .getByRole("button", {
+      name: label("desktop.aeat_sync.get_area", {
+        area: label("desktop.aeat_sync.area.census.name"),
+      }),
+      exact: true,
+    })
+    .click();
+  await reviewCensus(page);
+}
+
+/** Closes the review that opened, which leaves it waiting on the page. */
+export async function putReviewAside(page: Page) {
+  const review = page.getByRole("dialog", {
+    name: label("desktop.profile.censo.review_title"),
+  });
+  await expect(review).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(review).toBeHidden();
+}
+
+/** Gets the census from the band up to a review waiting on the page. */
+export async function pullToReview(page: Page) {
+  await getCensus(page);
+  await putReviewAside(page);
+}
+
 export const row = (profile: Locator, path: string) =>
   profile.locator(`[data-nav="${path}"]`);
 
