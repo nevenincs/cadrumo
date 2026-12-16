@@ -1103,7 +1103,12 @@ export function scenarioHost(
           aeatSync: aeatSyncFixture(
             scenario.aeatSync ?? "mixed",
             say,
-            () => aeatSyncRun.begin(aeatUpdate.run ?? "done"),
+            (areas) => {
+              // The run's census item begins the same pull the profile page
+              // follows, at the host and without this window asking.
+              if (areas.includes("census")) window.__scenarioCenso?.begin();
+              aeatSyncRun.begin(aeatUpdate.run ?? "done");
+            },
             () =>
               aeatSyncRun.begin(aeatUpdate.wholeRun ?? "whole_history_partial"),
           ),

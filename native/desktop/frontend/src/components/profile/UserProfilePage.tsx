@@ -562,12 +562,24 @@ export const UserProfilePage = memo(function UserProfilePage({
     const owner = entryOf(active);
     return owner ? entryActions(owner.section, owner.entry) : [];
   };
+  // Asked from the AEAT sync results, whose run began the census pull at the
+  // host: this window holds no handle to it, and the host's start answers the
+  // pull still going rather than begin another, so it is taken over once.
+  const attaching = useRef(false);
   useEffect(() => {
-    if (!censoAsked) return;
+    if (!censoAsked) {
+      attaching.current = false;
+      return;
+    }
     if (!host.censo) return onCensoHandled();
-    if (!data || !shown || sync.recovering) return;
-    // Asked from the AEAT sync results: the census review opens when one
-    // waits; otherwise the band says where the census stands.
+    if (!data || !shown || sync.recovering || sync.busy) return;
+    if (!sync.snapshot && !sync.uncertain && !attaching.current) {
+      attaching.current = true;
+      void sync.start();
+      return;
+    }
+    // The census review opens when one waits; otherwise the band says where
+    // the census stands.
     if (sync.snapshot?.state === "review") setReviewing(true);
     onCensoHandled();
   }, [censoAsked, data, shown, host.censo, onCensoHandled, sync]);

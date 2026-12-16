@@ -109,6 +109,70 @@ export const Messages: Story = {
   },
 };
 
+/** Getting data from the AEAT with the census asked: the run's census item
+ * ends in "census review", and its button takes over that pull on the
+ * profile page and opens the review of the proposed values. */
+export const CensusReviewFromAeatSync: Story = {
+  name: "Census review from AEAT sync",
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const rail = await canvas.findByRole("navigation", {
+      name: t("desktop.rail.label"),
+    });
+    const messages = await within(rail).findByRole("button", {
+      name: new RegExp(`^${t("desktop.rail.messages")}`),
+    });
+    await waitFor(() =>
+      expect(messages).not.toHaveAttribute("aria-disabled", "true"),
+    );
+    await userEvent.click(messages);
+    const get = await canvas.findByRole("button", {
+      name: t("desktop.aeat_sync.get"),
+    });
+    await waitFor(() => expect(get).toBeEnabled());
+    await userEvent.click(get);
+    // The panel is an in-page floater; its submit is the confirming press.
+    const confirm = await waitFor(() => {
+      const found =
+        canvasElement.ownerDocument.querySelector<HTMLButtonElement>(
+          "button.aeat-sync-confirm",
+        );
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await userEvent.click(confirm);
+    const results = await canvas.findByTestId(
+      "aeat-sync-results",
+      {},
+      { timeout: 10000 },
+    );
+    const census = results.querySelector<HTMLElement>('[data-area="census"]');
+    await expect(census).not.toBeNull();
+    await userEvent.click(
+      await within(census!).findByRole("button", {
+        name: t("desktop.aeat_sync.results.census_review"),
+      }),
+    );
+    const review = await within(canvasElement.ownerDocument.body).findByRole(
+      "dialog",
+      { name: t("desktop.profile.censo.review_title") },
+      { timeout: 5000 },
+    );
+    await within(review).findByText("1234567UF7613S0001AB");
+    await expect(
+      within(review).getByRole("button", {
+        name: t("desktop.profile.censo.apply"),
+      }),
+    ).toBeEnabled();
+    await expect(
+      within(review).getByRole("button", {
+        name: t("desktop.profile.censo.reject"),
+      }),
+    ).toBeEnabled();
+  },
+};
+
 /** The window before anybody signs in. */
 export const SignedOut: Story = {
   name: "Signed out",

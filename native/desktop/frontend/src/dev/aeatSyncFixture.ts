@@ -213,13 +213,13 @@ export function demoAeatSyncScope(): AeatSyncScope {
 }
 
 /** The AEAT data page's host port over demo data. A start is recorded and
- * tells `started`, which stands for the run the host would begin, and the
- * whole history in one step tells `startedWhole`. */
+ * tells `started`, which stands for the run the host would begin, with the
+ * areas asked, and the whole history in one step tells `startedWhole`. */
 export function aeatSyncFixture(
   mode: AeatSyncMode,
   say: (line: string) => void,
-  started: () => void = () => undefined,
-  startedWhole: () => void = started,
+  started: (areas: readonly string[]) => void = () => undefined,
+  startedWhole: () => void = () => started([]),
 ): AeatSyncPort {
   const listeners = new Set<() => void>();
   return {
@@ -250,7 +250,7 @@ export function aeatSyncFixture(
         ? ` years=${request.filed.years.join(",")} forms=${request.filed.forms.join(",")}`
         : "";
       say(`aeatSync.start ${request.areas.join(",")}${chosen}`);
-      started();
+      started(request.areas);
       listeners.forEach((listener) => listener());
       return Promise.resolve();
     },
