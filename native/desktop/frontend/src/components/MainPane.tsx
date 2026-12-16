@@ -49,7 +49,8 @@ import type { OpenMenu } from "./ContextMenu";
 import { DocsFrame, type DocsFrameApi } from "./DocsFrame";
 import { FilingCalendarView, type CalendarMemory } from "./FilingCalendar";
 import { HomePage, type HomeTabView } from "./home/HomePage";
-import { PastFilings, type PastFilingsMemory } from "./home/PastFilings";
+import type { PastFilingsMemory } from "./home/PastFilings";
+import { PastFilingsTab } from "./PastFilingsTab";
 import { OperationsPage } from "./operations/OperationsPage";
 import { ReferencePage } from "./reference/ReferencePage";
 import { WithholdingPage } from "./withholding/WithholdingPage";
@@ -357,7 +358,15 @@ export function MainPane({
             filters: true,
             render: ({ filters }: { filters: HTMLElement | null }) =>
               host.modelo && (
-                <PastFilings
+                // Each return set against the AEAT sync's own results read.
+                <PastFilingsTab
+                  aeat={host.aeatSync}
+                  results={host.aeatSyncResults}
+                  onUpdate={
+                    signedIn && host.aeatSync
+                      ? () => aeatSyncAsk.ask(["filed", "expedientes"])
+                      : undefined
+                  }
                   port={host.modelo}
                   reader={reader}
                   language={locale as OutputLanguage}
