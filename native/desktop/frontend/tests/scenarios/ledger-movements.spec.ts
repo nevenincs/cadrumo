@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { LEDGER_PAGE_SIZE } from "../../src/shell/ledgerWindow";
 import { captureUnrecordedQuestions } from "../support/stagedCheckCapture";
+import { ledgerToolbarControl } from "../support/ledgerPage";
 import { label } from "../support/strings";
 import { servedPeriodName } from "../support/servedPeriods";
 import { LEDGER_FIXTURE_TODAY } from "../../src/dev/fixtures/ledger";
@@ -361,9 +362,7 @@ test("grouping by counterparty heads each group with its count, sums and actions
 test("choosing a grouping closes the Group menu", async ({ page: target }) => {
   await openLedger(target);
   await choosePeriod(target, scenarioYear, "4T");
-  await page(target)
-    .getByRole("button", { name: label("desktop.ledger.group.title") })
-    .click();
+  await (await ledgerToolbarControl(target, "group")).click();
   await target
     .getByRole("menuitemradio", {
       name: label("desktop.ledger.group.counterparty"),
@@ -477,9 +476,7 @@ test("the columns are chosen and ordered, and kept without a value", async ({
   expect(shown.indexOf(label("desktop.ledger.column.category"))).toBeLessThan(
     shown.indexOf(label("desktop.ledger.column.classification")),
   );
-  await page(target)
-    .getByRole("button", { name: label("desktop.ledger.density.comfortable") })
-    .click();
+  await (await ledgerToolbarControl(target, "density")).click();
   await target.reload();
   await expect(grid(target)).toBeVisible();
   expect(await headers()).toEqual(shown);
@@ -685,7 +682,8 @@ test("the movement menus show the classify chords the page binds, and pressing t
     .click({ modifiers: ["Control"] });
   // The control says what it is and how many it holds, and its menu offers a
   // category and the removal of one beside the classifications.
-  const actions = page(target).locator(".ledger-selection-actions");
+  await expect(count(target)).toContainText(selectedWords(2));
+  const actions = await ledgerToolbarControl(target, "selection");
   await expect(actions).toHaveText(
     label("desktop.ledger.selection.actions_count", { count: 2 }),
   );

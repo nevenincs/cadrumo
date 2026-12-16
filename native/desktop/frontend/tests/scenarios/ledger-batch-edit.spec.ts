@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { captureUnrecordedQuestions } from "../support/stagedCheckCapture";
+import { ledgerToolbarControl } from "../support/ledgerPage";
 import { label } from "../support/strings";
 
 // Batch editing over the scenario's ledger: a range and the shown rows
@@ -68,7 +69,7 @@ async function selectMovements(target: Page, names: readonly string[]) {
 
 /** Asks one category for the selected movements from the selection actions. */
 async function stageCategory(target: Page, selected: number, key: string) {
-  const actions = page(target).locator(".ledger-selection-actions");
+  const actions = await ledgerToolbarControl(target, "selection");
   await expect(actions).toHaveText(
     label("desktop.ledger.selection.actions_count", { count: selected }),
   );
