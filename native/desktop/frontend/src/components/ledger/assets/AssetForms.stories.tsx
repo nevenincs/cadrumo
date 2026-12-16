@@ -10,6 +10,7 @@ import { SCENARIO_TODAY } from "@/dev/assetsRegister";
 import type { LedgerShape } from "@/dev/ledgerFixture";
 import type { LedgerPort } from "../../../shell/ledger";
 import type { ActivityAssetDisposalSnapshot } from "../../../shell/ledgerActivityAssetContract";
+import { InlineNotices } from "../../panes/SidePaneNotices";
 import { PausedBanner, usePagePause, WritePauseContext } from "../WritePause";
 import { AssetForm, type ActProps } from "./AssetForm";
 import { BajaForm } from "./BajaForm";
@@ -77,7 +78,9 @@ function Stage({
   return (
     <WritePauseContext.Provider value={pause}>
       <div className="flex h-full min-h-0 flex-col">
-        <PausedBanner pause={pause} />
+        <InlineNotices>
+          <PausedBanner pause={pause} />
+        </InlineNotices>
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
           {draw({ port, reader: STORY_READER, locale, onClose: noop })}
         </div>

@@ -10,6 +10,7 @@ import {
 } from "@/dev/LedgerStage";
 import type { LedgerShape } from "@/dev/ledgerFixture";
 import type { StageCell } from "../../../shell/ledgerStage";
+import { InlineNotices } from "../../panes/SidePaneNotices";
 import { PausedBanner, usePagePause, WritePauseContext } from "../WritePause";
 import { translator } from "../../../shell/strings";
 import { useSealedMovements } from "../useSealedMovements";
@@ -79,7 +80,9 @@ function Staged({ shape, edits = 2, locale }: StagedArgs) {
   return (
     <WritePauseContext.Provider value={pause}>
       <div className="flex h-full min-h-0 flex-col justify-end">
-        <PausedBanner pause={pause} onShow={noop} />
+        <InlineNotices>
+          <PausedBanner pause={pause} onShow={noop} />
+        </InlineNotices>
         {editing.dock}
       </div>
     </WritePauseContext.Provider>

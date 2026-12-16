@@ -167,6 +167,7 @@ export function SidePaneToggles({
           hint={calling ? attentionHint : undefined}
           size="sm"
           aria-pressed={end.open}
+          disabled={end.spec.offered === false}
           aria-controls={end.open ? end.id : undefined}
           data-pane-toggle="details"
           className="relative"
