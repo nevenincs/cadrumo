@@ -117,7 +117,7 @@ def unrecordable_deduction_documents(
     transaction_ids = selected_scope_transaction_ids(target)
     if not transaction_ids:
         return ()
-    catalogue = transaction_repository.load(operation=operation)
+    catalogue = transaction_repository.load_by_ids(sorted(transaction_ids), operation=operation)
     documents: list[UnrecordableDeductionDocument] = []
     for transaction_id in sorted(transaction_ids):
         transaction = catalogue.get(transaction_id)
@@ -165,7 +165,7 @@ def cuota_disagreeing_documents(
     transaction_ids = selected_scope_transaction_ids(target) - set(excluded_transaction_ids)
     if not transaction_ids:
         return ()
-    catalogue = transaction_repository.load(operation=operation)
+    catalogue = transaction_repository.load_by_ids(sorted(transaction_ids), operation=operation)
     documents: list[CuotaDisagreeingDocument] = []
     for transaction_id in sorted(transaction_ids):
         transaction = catalogue.get(transaction_id)

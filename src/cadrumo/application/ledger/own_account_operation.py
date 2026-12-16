@@ -31,6 +31,8 @@ from ...core.modelo import Modelo
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
+from ...domain.transactions.facets import TransactionFacet
+from ...domain.transactions.ledger_walk import walk_transactions
 from ...domain.transactions.own_accounts import (
     OwnAccountDesignation,
     OwnAccountHolding,
@@ -54,6 +56,7 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .own_account_ports import OwnAccountRepositoryFactory, OwnAccountRepositoryProtocol
 from .read_access import resolve_ledger_request_access
+from .read_ports import FacetMovementPageReader
 from .transaction_repository import transaction_catalogue_repository
 
 LEDGER_OWN_ACCOUNT_OPERATION_DEFINITION_ID = "ledger.own_account"
@@ -225,8 +228,27 @@ def _updated_details(current: OwnBankAccount, payload: LedgerOwnAccountRequest) 
 
 
 def _require_unreferenced(bucket_id: str, own_account_id: str, *, operation: PinnedAuthorityOperation) -> None:
-    catalogue = transaction_catalogue_repository(bucket_id=bucket_id).load(operation=operation)
-    if any(transaction.own_account_id == own_account_id for transaction in catalogue.transactions.values()):
+    repository = transaction_catalogue_repository(bucket_id=bucket_id)
+    page = (
+        repository.load_facet_page(
+            date.min,
+            date.max,
+            facets=((TransactionFacet.ACCOUNT, own_account_id),),
+            descending=False,
+            after=None,
+            limit=1,
+            operation=operation,
+        )
+        if isinstance(repository, FacetMovementPageReader)
+        else None
+    )
+    # A page the facet rows misplaced says nothing; the rows themselves are then asked.
+    referenced = (
+        any(row.own_account_id == own_account_id for row in walk_transactions(repository, operation=operation))
+        if page is None
+        else page[1] > 0
+    )
+    if referenced:
         raise OwnAccountRegisterValidationError(
             f"own account {own_account_id!r} is referenced by ledger transactions; close it instead",
         )

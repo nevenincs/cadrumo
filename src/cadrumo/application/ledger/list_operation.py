@@ -23,6 +23,7 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.categories.public_payee import DatedPublicPayees
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
+from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..aggregation.iva_ledger_classification import is_received_outside_iva_scope, iva_category_by_spending_category
 from ..aggregation.received_invoice_withholding import (
@@ -213,7 +214,7 @@ def listed_movement_withholding(
             (*listed.values(), *others.values()), authority=ports.operation
         )
     else:
-        movements = repository.load(operation=ports.operation)
+        movements = every_transaction(repository, operation=ports.operation)
     found = received_invoice_movement_withholding(
         invoices,
         movements,

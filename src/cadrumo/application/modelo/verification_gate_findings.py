@@ -84,6 +84,7 @@ from ..calculations.cross_period_models import (
     operator_value_attestations,
 )
 from ..calculations.iva_compensation_history_ports import IvaCompensationHistoryRepositoryProtocol
+from ..invoices.linked_movements import read_movements_linked_to
 from ..operations.next_step import OperationOpenWorkStepV1
 from ..user_profile.projections import record_to_path_values
 from .imputation_filings import imputation_filings_from_repositories
@@ -179,7 +180,7 @@ def cuota_less_without_base_findings(
     """
     if not target.source_transaction_ids:
         return []
-    catalogue = transaction_repository.load(operation=operation)
+    catalogue = transaction_repository.load_by_ids(target.source_transaction_ids, operation=operation)
     registry_source_refs = optional_observation_refs(target.observations, "source_refs")
 
     findings: list[ModeloVerificationFinding] = []
@@ -247,7 +248,7 @@ def missing_evidence_findings(
     """
     if not target.source_transaction_ids:
         return []
-    catalogue = transaction_repository.load(operation=operation)
+    catalogue = transaction_repository.load_by_ids(target.source_transaction_ids, operation=operation)
     transactions = [
         transaction
         for transaction_id in target.source_transaction_ids
@@ -405,7 +406,7 @@ def invoice_source_document_findings(
     catalogue = invoice_repository.load()
     declared = tuple(invoice for row in fingerprint.rows if (invoice := catalogue.get(row.invoice_id)) is not None)
     documented = documented_invoice_ids(attachment_store)
-    window = transaction_repository.load(operation=operation)
+    window = read_movements_linked_to(transaction_repository, declared, operation=operation)
     received = _when(deducts, lambda: invoices_missing_source_document(declared, documented=documented, window=window))
     issued = _when(
         accrues, lambda: issued_invoices_missing_source_document(declared, documented=documented, window=window)
@@ -430,11 +431,12 @@ def rectification_evidence_is_recordable(
     while the catalogue holds one the refusal on a rectification row is the
     general, recoverable one rather than the terminal "file another way".
     """
+    invoices = tuple(invoice_repository.load().invoices.values())
     return bool(
         rectification_evidence_grounding_invoices(
-            tuple(invoice_repository.load().invoices.values()),
+            invoices,
             documented=documented_invoice_ids(attachment_store),
-            window=transaction_repository.load(operation=authority),
+            window=read_movements_linked_to(transaction_repository, invoices, operation=authority),
             authority=authority,
         )
     )

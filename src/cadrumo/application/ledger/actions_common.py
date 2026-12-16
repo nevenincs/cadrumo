@@ -21,6 +21,7 @@ from ...core.decimal.formatting import format_decimal
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.external_constants import CLASSIFIED_BY_AUTO, CLASSIFIED_BY_MANUAL
 from ...core.time.clock import now
+from ...domain.transactions.ledger_walk import every_transaction
 
 if TYPE_CHECKING:
     from ...core.secure_object_write import SecureObjectWrite
@@ -1309,7 +1310,7 @@ def remove_transaction_and_events(
         )
         return
     catalogue = remove_transaction(
-        transaction_repository.load(operation=operation), transaction_id=current.transaction_id
+        every_transaction(transaction_repository, operation=operation), transaction_id=current.transaction_id
     )
     commit_with_guarded_events(
         event_repository=event_repository,

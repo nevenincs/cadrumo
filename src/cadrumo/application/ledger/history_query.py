@@ -122,12 +122,10 @@ def ledger_history_object_ids(
     the caller opts in.
 
     Both relationships are recorded on the row itself, so ``catalogue`` need
-    only hold ``transaction_id``'s row: the row read on its own, or the whole
-    catalogue its id was resolved against. When it is omitted the whole
-    catalogue is loaded.
+    only hold ``transaction_id``'s row. When it is omitted that row is read.
     """
     if catalogue is None:
-        catalogue = transaction_repository.load(operation=operation)
+        catalogue = transaction_repository.load_by_ids((transaction_id,), operation=operation)
     transaction = catalogue.get(transaction_id)
     object_ids: list[str] = [transaction_id]
     if transaction is not None:

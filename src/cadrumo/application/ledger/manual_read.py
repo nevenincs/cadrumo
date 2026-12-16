@@ -17,6 +17,7 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from ...domain.transactions.ledger_walk import every_transaction
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -77,7 +78,7 @@ def get_manual_transaction(
     """
     if catalogue is None:
         repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-        catalogue = repository.load(operation=operation)
+        catalogue = repository.load_by_ids((transaction_id,), operation=operation)
     transaction = require_transaction(catalogue, transaction_id)
     return build_manual_ledger_result(bucket_id, transaction, ())
 
@@ -101,7 +102,7 @@ def list_manual_transactions(
     """
     if catalogue is None:
         repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-        catalogue = repository.load(operation=operation)
+        catalogue = every_transaction(repository, operation=operation)
     transactions = sorted(
         catalogue.values(),
         key=lambda transaction: (
@@ -149,7 +150,7 @@ def query_ledger_review_rows(
     """
     if catalogue is None:
         repository = resolve_transaction_repository(bucket_id=query.bucket_id, repository=ports.transaction_repository)
-        catalogue = repository.load(operation=operation)
+        catalogue = every_transaction(repository, operation=operation)
     return project_ledger_review_query(
         query=query,
         catalogue=catalogue,
@@ -324,8 +325,8 @@ def _manual_transaction_snapshot(
 ) -> TransactionCatalogue:
     """Load one stable transaction snapshot, reusing a caller-owned catalogue."""
     if catalogue is None:
-        catalogue = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository).load(
-            operation=operation
+        catalogue = every_transaction(
+            resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository), operation=operation
         )
     return catalogue
 

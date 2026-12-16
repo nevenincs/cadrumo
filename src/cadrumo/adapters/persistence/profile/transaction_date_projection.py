@@ -5,17 +5,14 @@ Core types: :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
-from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.transactions.date_partition import OutOfWindowTransactionIndexEntry
 from ....domain.transactions.dates import transaction_eligible_date_span, transaction_filing_date
-from ....domain.transactions.errors import TransactionValidationError
-from ....domain.transactions.models import Transaction, TransactionCatalogue
+from ....domain.transactions.models import Transaction
 
 if TYPE_CHECKING:  # pragma: no cover — import-cycle guard
     pass
@@ -26,24 +23,6 @@ if TYPE_CHECKING:  # pragma: no cover — import-cycle guard
 # diagnostic channel; materialising tens of thousands of Pydantic rows would
 # make excluded transactions dominate a period-scoped read.
 OUT_OF_WINDOW_ROW_PROJECTION_LIMIT = 1024
-
-
-def catalogue_from_loaded_transactions(transactions: Iterable[Transaction]) -> TransactionCatalogue:
-    """Assemble a catalogue from rows that already crossed the secure boundary.
-
-    ``_load_transactions_by_ids`` has parsed each row through its encrypted
-    envelope and checked that its embedded id matches the addressed object key.
-    Running ``TransactionCatalogue.from_transactions`` here would repeat every
-    transaction model validator for the same immutable objects. Keep the
-    catalogue mapping frozen, while relying on those preceding row-level
-    validation and identity checks for the member invariants.
-    """
-    members: dict[str, Transaction] = {}
-    for transaction in transactions:
-        if transaction.transaction_id in members:
-            raise TransactionValidationError(f"duplicate transaction_id: {transaction.transaction_id}")
-        members[transaction.transaction_id] = transaction
-    return TransactionCatalogue.model_construct(transactions=MappingProxyType(members))
 
 
 @dataclass(frozen=True, slots=True)

@@ -21,6 +21,8 @@ from collections.abc import Callable, Mapping
 from functools import partial
 from typing import TYPE_CHECKING, override
 
+from ..domain.transactions.ledger_walk import every_transaction
+
 if TYPE_CHECKING:
     from ..adapters.persistence.storage.sql.secure_object_records import SecureObjectNamespaceIntegrity
     from ..adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
@@ -543,7 +545,8 @@ def build_inventory_service_ports(*, bucket_id: str, operation: PinnedAuthorityO
         requested_objects = secure_object_repository_for_bucket(requested_bucket_id)
         return InventoryClaimLedgerReads(
             transactions=partial(
-                TransactionCatalogueRepository(bucket_id=requested_bucket_id, objects=requested_objects).load,
+                every_transaction,
+                TransactionCatalogueRepository(bucket_id=requested_bucket_id, objects=requested_objects),
                 operation=operation,
             ),
             asset_revisions=lambda: (

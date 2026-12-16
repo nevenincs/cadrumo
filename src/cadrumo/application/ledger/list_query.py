@@ -31,6 +31,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.buckets.event import BucketEventObjectType, BucketEventType
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.facets import TransactionFacet
+from ...domain.transactions.ledger_walk import every_transaction
 from ..operations.page_contract import PAGE_LIMIT_DEFAULT, PageCursorRefusedError, PageSortKey
 from ..review.filter import LedgerReviewFilterKey, LedgerReviewFilterSpec
 from .actions_common import resolve_transaction_repository
@@ -385,13 +386,14 @@ def _listing_catalogue(
     The in-window half is a superset chosen by each row's eligible date span,
     which can reach past its filing date; the review filter's period predicate
     still narrows it to the filing date, so the page is the one a full scan
-    would select. Without a date-spanned period the whole catalogue is read,
-    leaving any refusal to the filter that owns it.
+    would select. Without a date-spanned period the filter can keep any row by
+    its private values, so the ledger is walked, leaving any refusal to the
+    filter that owns it.
     """
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
     period = query.spec.period
     if period is None or not period.has_date_span():
-        return repository.load(operation=operation)
+        return every_transaction(repository, operation=operation)
     return repository.partition_by_date_range(period.start_date, period.end_date, operation=operation).in_window
 
 

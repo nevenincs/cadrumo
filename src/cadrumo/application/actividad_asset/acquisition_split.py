@@ -21,7 +21,7 @@ from ...domain.renta.actividad_asset.lifecycle import AcquisitionLineageReferenc
 from ...domain.transactions.models import Transaction
 from ..ledger.action_ports import LedgerActionPorts
 from ..ledger.actions_split_merge import split_transaction_with_classified_children
-from ..ledger.id_resolution import resolve_transaction_id
+from ..ledger.id_resolution import open_stored_transaction
 from ..ledger.models import ManualLedgerTransactionPatch, SplitChildCommand, SplitTransactionResult
 from .history import ActivityAssetHistory
 from .operations import ActivityAssetOperations
@@ -74,8 +74,10 @@ def prepare_acquisition_split(
     The element ``kept`` names must name this purchase as its acquisition, and the parts'
     bases and IVA must add up to the purchase's.
     """
-    catalogue = ledger_actions.transaction_repository.load(operation=ledger_actions.operation)
-    parent = catalogue.transactions[resolve_transaction_id(transaction_id, catalogue.transactions)]
+    resolved, catalogue = open_stored_transaction(
+        transaction_id, ledger_actions.transaction_repository, operation=ledger_actions.operation
+    )
+    parent = catalogue.transactions[resolved]
     current = None
     if kept is not None:
         current = operations.inspect(kept.asset_id)[-1]

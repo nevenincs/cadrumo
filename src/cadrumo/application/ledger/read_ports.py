@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.invoices.catalogue import InvoiceCatalogue
     from ...domain.transactions.facets import TransactionFacet
-    from ...domain.transactions.models import Transaction, TransactionCatalogue
+    from ...domain.transactions.models import Transaction
     from .protocols import BucketEventHistoryCoCommitWriterProtocol, TransactionCatalogueCoCommitWriterProtocol
 
 
@@ -88,27 +88,6 @@ class LedgerReadPorts:
     transaction_repository: TransactionCatalogueCoCommitWriterProtocol
     bucket_event_repository: BucketEventHistoryCoCommitWriterProtocol
     invoice_repository: LinkedInvoiceReader
-
-
-class FullyValidatedTransactionCatalogueReader(Protocol):
-    """Read one profile's whole transaction catalogue with every admission check re-run.
-
-    An ordinary catalogue read trusts the secure store's binding for each row's
-    id; this read re-derives it too, so a stored row that no longer satisfies
-    admission is refused rather than read.
-    """
-
-    @property
-    def bucket_id(self) -> str:
-        """Return the profile bucket the reader is bound to."""
-        ...
-
-    def load_fully_validated(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
-        """Return the catalogue after validating every row in full.
-
-        Core types: :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
-        """
-        ...
 
 
 class LedgerReadPortsFactory(Protocol):

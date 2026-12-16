@@ -19,6 +19,7 @@ from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.classification_rule import RULE_PATTERN_ENTRY_MAX_LENGTH, description_pattern_error
 from ...domain.transactions.enums import TransactionLifecycleState
+from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.models import Transaction
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES
@@ -111,7 +112,8 @@ def rule_pattern_overruns_ledger(
     Those are the texts a later apply would search, so a pattern that outruns the
     matcher here would keep every apply refused for as long as the rule stayed stored.
     """
-    catalogue = transaction_catalogue_repository(bucket_id=bucket_id).load(operation=operation)
+    # A pattern is tried against the private text of every movement, which no plain index holds.
+    catalogue = every_transaction(transaction_catalogue_repository(bucket_id=bucket_id), operation=operation)
     answer = try_rule_pattern(UUID(bucket_id), description_pattern, catalogue.transactions)
     return answer.outcome == "overrun"
 

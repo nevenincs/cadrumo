@@ -17,6 +17,7 @@ from ..application.actividad_asset.acquisition_evidence import stored_evidence_f
 from ..application.actividad_asset.activity_asset_contracts import ActivityAssetOperationPorts
 from ..application.modelo.activity_asset_claim_consumers import calculation_revisions_consuming_claim
 from ..domain.calculations.registry.authority import PinnedAuthorityOperation
+from ..domain.transactions.ledger_walk import every_transaction
 from ..domain.transactions.models import TransactionCatalogue
 from .adapter_composition_ports import build_modelo_history_ports, build_pinned_profile_read_ports
 from .ledger_action_composition import compose_ledger_action_ports
@@ -31,7 +32,7 @@ class _AcquisitionLedger:
         self._transactions = TransactionCatalogueRepository(bucket_id=bucket_id)
 
     def load(self) -> TransactionCatalogue:
-        return self._transactions.load(operation=self._operation)
+        return every_transaction(self._transactions, operation=self._operation)
 
     def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
         return self._transactions.load_by_ids(transaction_ids, operation=self._operation)

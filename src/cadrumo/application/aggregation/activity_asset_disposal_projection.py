@@ -37,6 +37,7 @@ from ...domain.renta.actividad_asset.disposal import (
 from ...domain.renta.actividad_asset.errors import ActividadAssetError, ActividadAssetValidationError
 from ...domain.renta.actividad_asset.lifecycle import ActivityAssetRevision
 from ...domain.transactions.dates import transaction_filing_date
+from ...domain.transactions.models import Transaction
 from ...domain.transactions.tipo_actividad_partitions import tipo_actividad_code_set
 from ..actividad_asset.disposal_calculation import (
     calculate_element_disposal,
@@ -289,11 +290,18 @@ class ActivityAssetBajaReader:
             ),
         )
 
+    def _acquisition_rows(self, revision: ActivityAssetRevision) -> Mapping[str, Transaction]:
+        """Read the one ledger row the element's acquisition observes, when it observes one."""
+        transaction_id = revision.acquisition.observed_transaction_id
+        if transaction_id is None:
+            return dict[str, Transaction]()
+        return self._transactions.load_by_ids((transaction_id,), operation=self._operation).transactions
+
     def _acquisition_date(self, revision: ActivityAssetRevision) -> date | None:
         """Return the day the element was acquired: stated on it, or the day of its acquisition row."""
         if revision.declared_acquisition_date is not None:
             return revision.declared_acquisition_date
-        row = revision.acquisition_row_in(self._transactions.load(operation=self._operation).transactions)
+        row = revision.acquisition_row_in(self._acquisition_rows(revision))
         return None if row is None else transaction_filing_date(row)
 
     def _figures(
@@ -445,7 +453,7 @@ class ActivityAssetBajaReader:
         )
         if token != str(irpf_estimation_regime_objetiva_token(authority=self._operation)):
             return ActivityAssetDisposalRoute.EXCESS_DIRECT_ESTIMATION
-        activity = revision.activity_in(self._transactions.load(operation=self._operation).transactions)
+        activity = revision.activity_in(self._acquisition_rows(revision))
         agrarian = frozenset(
             TipoActividad(code)
             for code in tipo_actividad_code_set(

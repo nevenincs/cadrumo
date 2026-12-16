@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.invoices.service import LinkInconsistency, verify_link_consistency
+from ...domain.transactions.ledger_walk import every_transaction
 from .catalogue_reads_ports import InvoiceCatalogueReadPorts
 
 if TYPE_CHECKING:
@@ -35,5 +36,5 @@ def verify_invoice_repository_links(
     """
     return verify_link_consistency(
         invoices if invoices is not None else ports.invoice_reader.load(),
-        transactions if transactions is not None else ports.transaction_reader.load(operation=operation),
+        transactions if transactions is not None else every_transaction(ports.transaction_reader, operation=operation),
     )

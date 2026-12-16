@@ -24,6 +24,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Final
 
 from ...core.storage_taxonomy import StorageCustodyProfile
+from ...domain.transactions.ledger_walk import every_transaction
 
 __all__ = [
     "serialize_profile_bundle",
@@ -88,7 +89,9 @@ def serialize_profile_bundle(
     work_unit_catalogue = work_unit_catalogue_repository(bucket_id=bucket_id).load()
     work_units = tuple(work_unit_catalogue.values())
 
-    transaction_catalogue = transaction_catalogue_repository(bucket_id=bucket_id).load(operation=authority_operation)
+    transaction_catalogue = every_transaction(
+        transaction_catalogue_repository(bucket_id=bucket_id), operation=authority_operation
+    )
     ledger_transactions = tuple(transaction_catalogue.values())
 
     revision_catalogue = calculation_revision_catalogue_repository(

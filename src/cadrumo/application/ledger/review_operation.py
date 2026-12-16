@@ -11,6 +11,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
 from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+from ...domain.transactions.ledger_walk import every_transaction
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES
 from ..operations.models import OperationRequest
@@ -134,7 +135,8 @@ class LedgerReviewExecutor:
             ports = self._ports(bucket_id=bucket_id, operation=operation)
             if ports.transaction_repository.bucket_id != bucket_id or ports.operation is not operation:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            catalogue = ports.transaction_repository.load(operation=operation)
+            # A review filter can keep any row by its private values, so the ledger is walked.
+            catalogue = every_transaction(ports.transaction_repository, operation=operation)
             selected = (
                 resolve_lineage_transaction_id(payload.transaction_prefix, catalogue)
                 if payload.transaction_prefix is not None

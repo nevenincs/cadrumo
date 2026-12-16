@@ -52,8 +52,8 @@ from .invoice_iva_source import with_movement_side_links
 from .models import CasillaAggregation, LedgerAggregationResultBase
 from .renta_imputation import (
     ImputationCriteria,
-    rows_left_out_summary,
-    rows_touching_window,
+    read_invoice_and_window_rows,
+    read_rows_touching_window,
 )
 from .renta_income_classification import classify_income_transaction
 from .renta_income_diagnostics import (
@@ -158,16 +158,15 @@ def aggregate_renta_income_ledger_from_repositories(
     invoices = _load_income_invoices(ports=ports)
     if criteria is not None:
         window = cumulative_year_to_date_window(period)
-        whole_catalogue = ports.transaction_reader.load(operation=authority)
-        touching = rows_touching_window(
-            whole_catalogue,
+        touching, left_out = read_rows_touching_window(
+            ports.transaction_reader,
             invoices,
             kind=InvoiceKind.ISSUED,
             invoice_id_of=lambda row: row.invoice_id,
             start=window.start,
             end=window.end,
             criteria=criteria,
-            authority=authority,
+            operation=authority,
         )
         return aggregate_renta_income_ledger(
             touching,
@@ -181,7 +180,7 @@ def aggregate_renta_income_ledger_from_repositories(
             criteria=criteria,
             excluded_activity_codes=excluded_activity_codes,
             authority=authority,
-        ).model_copy(update={"out_of_window_summary": rows_left_out_summary(whole_catalogue, touching)})
+        ).model_copy(update={"out_of_window_summary": left_out})
     # Only the cumulative in-window subset is decrypted and classified. The
     # out-of-window remainder comes from the plaintext date index and is
     # reported uniformly as ``OUTSIDE_PERIOD``.
@@ -415,20 +414,18 @@ def aggregate_renta_m100_income_ledger_from_repositories(
     invoices = _load_income_invoices(ports=ports)
     # Only the in-window ejercicio subset is decrypted and classified. The
     # out-of-window remainder comes from the plaintext date index and is
-    # reported uniformly as ``OUTSIDE_PERIOD``. Non-annual periods fall back to
-    # the unfiltered load so the aggregation's own period validation still
-    # raises the same error.
+    # reported uniformly as ``OUTSIDE_PERIOD``. A non-annual period has no rows
+    # read: the aggregation's own period validation refuses it before any row.
     if criteria is not None:
-        whole_catalogue = ports.transaction_reader.load(operation=authority)
-        touching = rows_touching_window(
-            whole_catalogue,
+        touching, left_out = read_rows_touching_window(
+            ports.transaction_reader,
             invoices,
             kind=InvoiceKind.ISSUED,
             invoice_id_of=lambda row: row.invoice_id,
             start=date(period.filing_year, 1, 1),
             end=period.end_date,
             criteria=criteria,
-            authority=authority,
+            operation=authority,
         )
         return aggregate_renta_m100_income_ledger(
             touching,
@@ -442,10 +439,10 @@ def aggregate_renta_m100_income_ledger_from_repositories(
             criteria=criteria,
             rental=rental,
             authority=authority,
-        ).model_copy(update={"out_of_window_summary": rows_left_out_summary(whole_catalogue, touching)})
+        ).model_copy(update={"out_of_window_summary": left_out})
     if period.kind is not PeriodKind.ANNUAL:
         return aggregate_renta_m100_income_ledger(
-            ports.transaction_reader.load(operation=authority),
+            TransactionCatalogue.from_transactions((), authority=authority),
             invoices,
             bucket_id=bucket_id,
             period=period,
@@ -771,8 +768,16 @@ def aggregate_renta_m131_agrario_income_ledger_from_repositories(
     """
     require_catalogue_reads_bound_to(ports, bucket_id=bucket_id)
     invoices = _load_income_invoices(ports=ports)
+    # A quarter that is none has no rows read: the aggregation refuses it before any row.
+    transactions = (
+        read_invoice_and_window_rows(
+            ports.transaction_reader, invoices, start=period.start_date, end=period.end_date, operation=operation
+        )
+        if period.kind is PeriodKind.QUARTERLY
+        else TransactionCatalogue.from_transactions((), authority=operation)
+    )
     return aggregate_renta_m131_agrario_income_ledger(
-        ports.transaction_reader.load(operation=operation),
+        transactions,
         invoices,
         bucket_id=bucket_id,
         period=period,

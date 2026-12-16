@@ -30,6 +30,7 @@ from ...domain.invoices.enums import PaymentStatus
 from ...domain.invoices.models import Invoice
 from ...domain.submission.models import ModeloDraftStatus
 from ...domain.transactions.enums import BusinessClassification, is_classified
+from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..filing.draft_review import ModeloApprovalStaleReason
 from ..filing.draft_review_ports import DraftReviewPorts, DraftReviewProfileRepositoryProtocol
@@ -143,7 +144,7 @@ def load_transactions(*, ports: DraftReviewPorts, operation: PinnedAuthorityOper
         if not repository.exists(operation=operation):
             _LOGGER.debug("transactions catalogue secure object absent")
             return None
-        return repository.load(operation=operation)
+        return every_transaction(repository, operation=operation)
     except (CadrumoError, ValidationError, OSError, ValueError) as exc:
         raise ReviewSourceLoadError(
             message="failed to load transactions catalogue from secure backend",

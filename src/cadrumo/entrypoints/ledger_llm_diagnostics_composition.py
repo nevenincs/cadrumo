@@ -20,6 +20,7 @@ from ..application.ledger.llm_diagnostics_ports import (
 from ..application.user_profile.access_errors import ProfileAccessRefusedError
 from ..core.bucket_pointer import require_active_bucket_id
 from ..domain.calculations.registry.authority import PinnedAuthorityOperation
+from ..domain.transactions.ledger_walk import walk_transactions
 from ..domain.transactions.models import Transaction
 
 if TYPE_CHECKING:
@@ -64,7 +65,7 @@ def compose_ledger_llm_diagnostics_ports(*, bucket_id: str, operation: PinnedAut
 
         def load_transactions(self) -> tuple[Transaction, ...]:
             try:
-                return tuple(transaction_repository.load(operation=operation).values())
+                return tuple(walk_transactions(transaction_repository, operation=operation))
             except Exception as exc:
                 raise LlmDiagnosticsReadError("Unable to load ledger confidence diagnostics.") from exc
 

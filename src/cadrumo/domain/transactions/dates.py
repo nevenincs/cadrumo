@@ -21,7 +21,9 @@ See Also:
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import date
+from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from ..calculations.registry.governed_fact_scope import GovernedFactSource
@@ -30,7 +32,20 @@ from ..iva.schema import is_iva_cash_accounting_none
 if TYPE_CHECKING:  # pragma: no cover — typing-only import
     from .models import Transaction
 
-__all__ = ["transaction_eligible_date_span", "transaction_filing_date", "transaction_operation_date"]
+__all__ = [
+    "TransactionDateKind",
+    "transaction_dated_facts",
+    "transaction_eligible_date_span",
+    "transaction_filing_date",
+    "transaction_operation_date",
+]
+
+
+class TransactionDateKind(StrEnum):
+    """A date of a transaction, other than its filing date, that a period read selects rows by."""
+
+    BOOKED = "booked"
+    ACCRUAL = "accrual"
 
 
 def transaction_filing_date(transaction: Transaction) -> date:
@@ -41,6 +56,22 @@ def transaction_filing_date(transaction: Transaction) -> date:
     records per transaction.
     """
     return transaction.raw.value_date or transaction.raw.booked_date
+
+
+def transaction_dated_facts(transaction: Transaction) -> Mapping[TransactionDateKind, date]:
+    """Return the dates a period read finds ``transaction`` by besides its filing date.
+
+    The day the movement was booked is stated only when it is not the filing
+    date, which then answers for it: a reader of rows booked in a window takes
+    the rows filed in it together with the rows this names in it. The accrual
+    date is the one the operator stated on the row (LIRPF art. 14, RIRPF art. 7).
+    """
+    facts: dict[TransactionDateKind, date] = {}
+    if transaction.raw.booked_date != transaction_filing_date(transaction):
+        facts[TransactionDateKind.BOOKED] = transaction.raw.booked_date
+    if transaction.accrual_date is not None:
+        facts[TransactionDateKind.ACCRUAL] = transaction.accrual_date
+    return facts
 
 
 def transaction_operation_date(transaction: Transaction) -> date:

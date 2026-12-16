@@ -169,7 +169,7 @@ def aggregate_irnr_income_ledger_from_repositories(
         )
     if not period.has_date_span():
         return aggregate_irnr_income_ledger(
-            repository.load(operation=operation),
+            TransactionCatalogue.from_transactions((), authority=operation),
             bucket_id=bucket_id,
             period=period,
             revision=revision,

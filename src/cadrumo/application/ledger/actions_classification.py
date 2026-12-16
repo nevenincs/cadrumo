@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Literal, NamedTuple
 from pydantic import ValidationError
 
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.transactions.ledger_walk import every_transaction
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -642,7 +643,8 @@ def plan_classification_rules(
         rule_repository if rule_repository is not None else ledger_classification_rule_repository(bucket_id=bucket_id)
     )
     rules: tuple[LedgerClassificationRule, ...] = rule_repo.list_rules()
-    catalogue = tx_repo.load(operation=operation)
+    # Every unclassified row is tried against the rules, by its private text.
+    catalogue = every_transaction(tx_repo, operation=operation)
     in_scope, skipped_already_classified = _classification_rule_scope(catalogue, reaffirm=reaffirm)
     no_match, matches = _planned_rule_matches(in_scope, rules)
 

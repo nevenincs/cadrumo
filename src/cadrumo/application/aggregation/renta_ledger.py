@@ -90,7 +90,7 @@ from .renta_business_eligibility import (
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
 
-from .renta_imputation import ImputationCriteria, expense_incurred_date
+from .renta_imputation import ImputationCriteria, expense_incurred_date, read_invoice_and_window_rows
 from .renta_income_diagnostics import received_rectificativa_reading
 from .renta_ledger_classification import CategoryRuleRefusal, classify_renta_transaction, resolve_category_rule
 from .renta_ledger_evidence import (
@@ -677,8 +677,14 @@ def aggregate_renta_ledger_expenses_from_repositories(
     # ``_iva_ledger`` / ``_renta_income_ledger`` / ``_renta_gasto_ledger`` /
     # ``_impatriado_income_ledger`` for the identical reason.
     require_catalogue_reads_bound_to(ports, bucket_id=bucket_id)
-    transactions = ports.transaction_reader.load(operation=operation)
     invoices = ports.invoice_reader.load()
+    transactions = (
+        read_invoice_and_window_rows(
+            ports.transaction_reader, invoices, start=period.start_date, end=period.end_date, operation=operation
+        )
+        if period.has_date_span()
+        else TransactionCatalogue.from_transactions((), authority=operation)
+    )
     residence_ccaa = resolve_residence_ccaa(
         bucket_id=bucket_id,
         profile_record=profile_record,

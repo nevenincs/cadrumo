@@ -395,7 +395,7 @@ def _evaluate_revision(
         missing_required=missing_required_casilla_ids,
     )
 
-    catalogue = repos.transaction.load(operation=inputs.operation)
+    catalogue = repos.transaction.load_by_ids(target.source_transaction_ids, operation=inputs.operation)
     report = build_verification_report(
         calculation_revision_id=target.calculation_revision_id,
         registry_snapshot_ref=target.registry_snapshot_ref,

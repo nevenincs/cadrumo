@@ -73,6 +73,7 @@ from ..domain.modelos.verification_report import (
 )
 from ..domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue
 from ..domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
+from ..domain.transactions.ledger_walk import every_transaction
 from ..domain.transactions.models import TransactionCatalogue
 from ..domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ..domain.user_profile.values import UserProfileRecord
@@ -235,7 +236,7 @@ class _LedgerCataloguesOnDemand:
         if self._transactions is None:
             self._transactions = _timed(
                 "ledger_transactions",
-                partial(self._ports.transaction_repository.load, operation=self._ports.operation),
+                partial(every_transaction, self._ports.transaction_repository, operation=self._ports.operation),
                 count=lambda catalogue: len(catalogue.transactions),
             )
         return self._transactions
@@ -1400,7 +1401,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         return (
             _timed(
                 f"{phase_prefix}ledger_transactions",
-                partial(ports.transaction_repository.load, operation=self.operation),
+                partial(every_transaction, ports.transaction_repository, operation=self.operation),
                 count=lambda catalogue: len(catalogue.transactions),
             ),
             _timed(

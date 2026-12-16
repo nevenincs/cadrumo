@@ -61,6 +61,7 @@ from ...domain.transactions.enums import (
 )
 from ...domain.transactions.errors import TransactionValidationError
 from ...domain.transactions.irpf_categories import has_employment_irpf_category
+from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ...domain.usage_ratios.errors import CensoRatioMismatchError
@@ -450,7 +451,7 @@ def load_period_preflight_catalogue(
     and the preflight reports it as unsupported.
     """
     if not period.has_date_span():
-        return repository.load(operation=operation)
+        return every_transaction(repository, operation=operation)
     return repository.partition_by_date_range(period.start_date, period.end_date, operation=operation).in_window
 
 

@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 from ...core.errors.hierarchy import InternalInvariantError
 from ...domain.buckets.event import BucketEventType, bucket_event_order_key
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.transactions.ledger_walk import every_transaction
 from ..aggregation.ledger_filing_snapshot import FiledInvoiceReader, FiledRegisterReader, stale_filed_revisions
 from .action_ports import LedgerActionPorts
 from .attachment_review import list_attachment_review_queue
@@ -69,7 +70,11 @@ def read_ledger_workspace_projection(
     :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`,
     :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
     """
-    catalogue = transactions if transactions is not None else ports.transaction_repository.load(operation=authority)
+    catalogue = (
+        transactions
+        if transactions is not None
+        else every_transaction(ports.transaction_repository, operation=authority)
+    )
     invoice_catalogue = invoices if invoices is not None else ports.invoice_repository.load()
     events = ports.bucket_event_repository.load()
 

@@ -12,12 +12,13 @@ is proven only when neither a row nor an accruing invoice exists;
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, Protocol
 
 from ...core.aggregation import BindingSourceKind, BindingValueOutcome
 from ...core.casilla_id import CasillaId
@@ -34,8 +35,9 @@ from ...domain.invoices.models import Invoice
 from ...domain.iva.schema import InvoiceKind
 from ...domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
 from ...domain.transactions.date_partition import OutOfWindowTransactionSummary
-from ...domain.transactions.dates import transaction_operation_date
+from ...domain.transactions.dates import TransactionDateKind, transaction_operation_date
 from ...domain.transactions.enums import TransactionDirection, TransactionLifecycleState
+from ...domain.transactions.loaded_catalogue import catalogue_from_loaded_transactions
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.user_profile.values import UserProfileFact, UserProfileRecord
 from ..modelo.printed_boxes import first_printed_box_from
@@ -626,8 +628,112 @@ def impute_ledger_row(
     return impute_row(row.raw.value_date or row.raw.booked_date, accrual, criteria, authority=authority)
 
 
-def rows_touching_window(
-    transactions: TransactionCatalogue,
+class WindowRowsReader(Protocol):
+    """The ledger reads that find the rows a window's computation concerns, without reading the others."""
+
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Return the rows banked in ``[start, end]``."""
+        ...
+
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Return the named rows."""
+        ...
+
+    def dated_transaction_ids(
+        self,
+        kind: TransactionDateKind,
+        start: date | None = None,
+        end: date | None = None,
+        *,
+        operation: PinnedAuthorityOperation,
+    ) -> Mapping[str, date]:
+        """Return the ``kind`` date of each row stating one."""
+        ...
+
+    def transaction_ids_citing_invoices(
+        self, invoice_ids: Sequence[str], *, operation: PinnedAuthorityOperation
+    ) -> Mapping[str, tuple[str, ...]]:
+        """Return the rows citing each invoice."""
+        ...
+
+    def transaction_ids_holding_evidence(
+        self, references: Sequence[str], *, operation: PinnedAuthorityOperation
+    ) -> Mapping[str, tuple[str, ...]]:
+        """Return the rows holding each reference as evidence."""
+        ...
+
+    def filed_day_counts(
+        self, start: date | None = None, end: date | None = None, *, operation: PinnedAuthorityOperation
+    ) -> Mapping[date, int]:
+        """Return how many rows are banked on each day."""
+        ...
+
+
+class InvoiceAndWindowRowsReader(Protocol):
+    """The ledger reads that find a window's rows and the rows linked to an invoice."""
+
+    def load_dated_in_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Return the rows any of whose dates lies in ``[start, end]``."""
+        ...
+
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Return the named rows."""
+        ...
+
+    def transaction_ids_citing_invoices(
+        self, invoice_ids: Sequence[str], *, operation: PinnedAuthorityOperation
+    ) -> Mapping[str, tuple[str, ...]]:
+        """Return the rows citing each invoice."""
+        ...
+
+    def transaction_ids_holding_evidence(
+        self, references: Sequence[str], *, operation: PinnedAuthorityOperation
+    ) -> Mapping[str, tuple[str, ...]]:
+        """Return the rows holding each reference as evidence."""
+        ...
+
+
+def read_invoice_and_window_rows(
+    reader: InvoiceAndWindowRowsReader,
+    invoices: InvoiceCatalogue,
+    *,
+    start: date,
+    end: date,
+    operation: PinnedAuthorityOperation,
+) -> TransactionCatalogue:
+    """Read the rows dated in ``[start, end]`` and the rows linked, from either record, to a catalogue invoice.
+
+    An invoice can place a row banked in another year in the window, and a row
+    of the window can settle an invoice together with rows banked outside it.
+    No other row of the ledger can concern the window, so no other row is read.
+
+    ``invoices`` is the :class:`InvoiceCatalogue`, the profile's invoice catalogue.
+    """
+    read = dict(reader.load_dated_in_range(start, end, operation=operation).transactions)
+    named = sorted(invoice.invoice_id for invoice in invoices.values())
+    linked = {row for invoice in invoices.values() for row in invoice.linked_transaction_ids}
+    if named:
+        for found in (
+            reader.transaction_ids_citing_invoices(named, operation=operation),
+            reader.transaction_ids_holding_evidence(named, operation=operation),
+        ):
+            linked.update(row for rows in found.values() for row in rows)
+    unread = sorted(linked - read.keys())
+    if unread:
+        read.update(reader.load_by_ids(unread, operation=operation).transactions)
+    return catalogue_from_loaded_transactions(read[transaction_id] for transaction_id in sorted(read))
+
+
+def read_rows_touching_window(
+    reader: WindowRowsReader,
     invoices: InvoiceCatalogue,
     *,
     kind: InvoiceKind,
@@ -635,73 +741,78 @@ def rows_touching_window(
     start: date,
     end: date,
     criteria: ImputationCriteria,
-    authority: GovernedFactSource,
-) -> TransactionCatalogue:
-    """Keep the rows banked in the window or linked to an invoice accruing in it or carried into it.
+    operation: PinnedAuthorityOperation,
+) -> tuple[TransactionCatalogue, OutOfWindowTransactionSummary | None]:
+    """Read the rows banked in the window or linked to an invoice accruing in it or carried into it.
 
     A date stated on the row counts as its invoice's does. Only these can land in
     the window, so other years' rows raise no refusal here. Every row of a kept row's
     invoice stays, including one banked in another year, because what the rows settle
     together decides what each of them computes.
 
-    ``transactions`` is the :class:`TransactionCatalogue`, the profile's transaction catalogue.
+    Only those rows are read. The rows banked in the window come from the date index,
+    the rows stating an accrual from their dated facts, and the rows of an invoice from
+    the lookup of the invoice they cite or hold as evidence. The summary counts the
+    rows left out from the per-day counts, so the return still says some were.
 
     ``invoices`` is the :class:`InvoiceCatalogue`, the profile's invoice catalogue.
     """
 
-    def carried_in(accrual: date | None, *, authority: GovernedFactSource) -> bool:
-        entry = (
-            None
-            if accrual is None
-            else accrual_entry_date(accrual, criteria, through_year=end.year, authority=authority)
-        )
+    def places(day: date | None) -> bool:
+        if day is None:
+            return False
+        if start <= day <= end:
+            return True
+        entry = accrual_entry_date(day, criteria, through_year=end.year, authority=operation)
         return entry is not None and start <= entry <= end
 
-    def touches(row: Transaction, *, authority: GovernedFactSource) -> bool:
+    def touches(row: Transaction) -> bool:
         cash = row.raw.value_date or row.raw.booked_date
-        if start <= cash <= end:
-            return True
-        if row.accrual_date is not None and start <= row.accrual_date <= end:
+        if start <= cash <= end or places(row.accrual_date):
             return True
         invoice_id = invoice_id_of(row)
-        accrual = linked_accrual_date(
-            None if invoice_id is None else invoices.get(invoice_id), kind=kind, authority=authority
-        )
-        return (
-            (accrual is not None and start <= accrual <= end)
-            or carried_in(accrual, authority=authority)
-            or carried_in(row.accrual_date, authority=authority)
+        return places(
+            linked_accrual_date(
+                None if invoice_id is None else invoices.get(invoice_id), kind=kind, authority=operation
+            )
         )
 
-    touching_invoices = {invoice_id_of(row) for row in transactions.values() if touches(row, authority=authority)} - {
-        None
-    }
-    return TransactionCatalogue.from_transactions(
-        tuple(
-            row
-            for row in transactions.values()
-            if touches(row, authority=authority) or invoice_id_of(row) in touching_invoices
-        ),
-        authority=authority,
+    def rows_of(invoice_ids: Iterable[str]) -> set[str]:
+        named = sorted(set(invoice_ids))
+        if not named:
+            return set()
+        citing = reader.transaction_ids_citing_invoices(named, operation=operation)
+        holding = reader.transaction_ids_holding_evidence(named, operation=operation)
+        return {row for found in (citing, holding) for rows in found.values() for row in rows}
+
+    read: dict[str, Transaction] = dict(reader.load_for_date_range(start, end, operation=operation).transactions)
+
+    def read_also(transaction_ids: Iterable[str]) -> None:
+        unread = sorted(set(transaction_ids) - read.keys())
+        if unread:
+            read.update(reader.load_by_ids(unread, operation=operation).transactions)
+
+    stated = reader.dated_transaction_ids(TransactionDateKind.ACCRUAL, operation=operation)
+    placed_invoices = [
+        invoice.invoice_id
+        for invoice in invoices.values()
+        if places(linked_accrual_date(invoice, kind=kind, authority=operation))
+    ]
+    read_also({row for row, day in stated.items() if places(day)} | rows_of(placed_invoices))
+    touching_invoices = {invoice_id_of(row) for row in read.values() if touches(row)} - {None}
+    read_also(rows_of(invoice_id for invoice_id in touching_invoices if invoice_id is not None))
+    kept = catalogue_from_loaded_transactions(
+        read[transaction_id]
+        for transaction_id in sorted(read)
+        if touches(read[transaction_id]) or invoice_id_of(read[transaction_id]) in touching_invoices
     )
-
-
-def rows_left_out_summary(
-    transactions: TransactionCatalogue, kept: TransactionCatalogue
-) -> OutOfWindowTransactionSummary | None:
-    """Count the rows ``rows_touching_window`` left out, so the return still says some were.
-
-    ``transactions`` and ``kept`` are the :class:`TransactionCatalogue`, the profile's transaction catalogue.
-    """
-    left_out = tuple(
-        row.raw.value_date or row.raw.booked_date
-        for row in transactions.values()
-        if kept.get(row.transaction_id) is None
-    )
-    if not left_out:
-        return None
-    return OutOfWindowTransactionSummary(
-        count=len(left_out), min_filing_date=min(left_out), max_filing_date=max(left_out)
+    left_out = Counter(reader.filed_day_counts(operation=operation))
+    left_out.subtract(row.raw.value_date or row.raw.booked_date for row in kept.values())
+    days = sorted(day for day, count in left_out.items() if count > 0)
+    if not days:
+        return kept, None
+    return kept, OutOfWindowTransactionSummary(
+        count=sum(left_out[day] for day in days), min_filing_date=days[0], max_filing_date=days[-1]
     )
 
 
@@ -896,8 +1007,8 @@ __all__ = [
     "invoice_accrual_date",
     "ledger_sum_outcome",
     "linked_accrual_date",
+    "read_invoice_and_window_rows",
+    "read_rows_touching_window",
     "revision_reads_imputation_criterion",
     "row_accrual_date",
-    "rows_left_out_summary",
-    "rows_touching_window",
 ]

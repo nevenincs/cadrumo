@@ -20,7 +20,6 @@ from ...domain.filing.declared_party_name_filing import PartyNameRefusals
 from ...domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
 from ..calculations.m115_no_relevant_payments import is_m115_no_relevant_payment_period
 from ..invoices.source_resolver_ports import CounterpartyFilingNameReader, InvoiceSourcePersistenceError
-from ..ledger.protocols import InvoiceCitingMovementsReaderProtocol
 from .errors import RetencionesWindowEmptyError
 from .ledger_payment_withholding import (
     UncapturedPrizePayment,
@@ -296,7 +295,9 @@ class RetencionesAggregationSourceResolver:
         if self._invoice_catalogue is None or not settles_prize_withholding(modelo, authority=authority):
             return ()
         return uncaptured_prize_payments(
-            (movements or _MovementsReadOnce(self._invoice_catalogue.transaction_reader)).load(operation=authority),
+            (movements or _MovementsReadOnce(self._invoice_catalogue.transaction_reader)).dated_in(
+                period, operation=authority
+            ),
             modelo=modelo,
             period=period,
             captured_transaction_ids=captured_ledger_transaction_ids(stored),
@@ -483,26 +484,24 @@ class RetencionesAggregationSourceResolver:
 
 
 class _MovementsReadOnce:
-    """The ledger movements, read on first use and then shared by one window's invoice and prize readings."""
+    """One window's ledger movements, each reading made once and shared by its invoice and prize readings."""
 
-    __slots__ = ("_catalogue", "_reader")
+    __slots__ = ("_dated", "_reader")
 
     def __init__(self, reader: TransactionCatalogueReader) -> None:
         self._reader = reader
-        self._catalogue: TransactionCatalogue | None = None
+        self._dated: dict[Period, TransactionCatalogue] = {}
 
-    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
-        if self._catalogue is None:
-            self._catalogue = self._reader.load(operation=operation)
-        return self._catalogue
+    def dated_in(self, period: Period, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
+        """The movements any of whose dates lies in ``period``, which holds every prize paid in it."""
+        if period not in self._dated:
+            self._dated[period] = self._reader.load_dated_in_range(
+                period.start_date, period.end_date, operation=operation
+            )
+        return self._dated[period]
 
     def paying(self, invoices: tuple[Invoice, ...], *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
-        """The movements ``invoices`` name or that name them, read by key where the reader finds citing movements.
-
-        A reader without that lookup, or a ledger already read whole, gives the whole ledger, which holds them.
-        """
-        if self._catalogue is not None or not isinstance(self._reader, InvoiceCitingMovementsReaderProtocol):
-            return self.load(operation=operation)
+        """The movements ``invoices`` name or that name them, read by key."""
         paying = {transaction_id for invoice in invoices for transaction_id in invoice.linked_transaction_ids}
         citing = self._reader.transaction_ids_citing_invoices(
             tuple(invoice.invoice_id for invoice in invoices), operation=operation

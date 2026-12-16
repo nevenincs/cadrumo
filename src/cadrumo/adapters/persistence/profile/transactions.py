@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import weakref
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from datetime import date, datetime
 from typing import TYPE_CHECKING, Any
 
@@ -28,7 +28,7 @@ from ....domain.transactions.date_partition import (
     LedgerDatePartition,
     OutOfWindowTransactionSummary,
 )
-from ....domain.transactions.dates import transaction_filing_date
+from ....domain.transactions.dates import TransactionDateKind, transaction_filing_date
 from ....domain.transactions.enums import TransactionLifecycleState
 from ....domain.transactions.errors import (
     LedgerStorageError,
@@ -37,6 +37,7 @@ from ....domain.transactions.errors import (
 )
 from ....domain.transactions.facets import TransactionFacet, transaction_facets
 from ....domain.transactions.import_fingerprints import StoredImportKeys
+from ....domain.transactions.loaded_catalogue import catalogue_from_loaded_transactions
 from ....domain.transactions.models import (
     Transaction,
     TransactionCatalogue,
@@ -68,7 +69,6 @@ from .store_upgrade import ProfileStoreNeedsUpgradeError
 from .transaction_authority_validation import validate_iva_authority_migration
 from .transaction_date_projection import (
     OUT_OF_WINDOW_ROW_PROJECTION_LIMIT,
-    catalogue_from_loaded_transactions,
     project_out_of_window_index_entries,
 )
 from .transaction_revision_guards import require_transaction_edit_link_identity
@@ -78,9 +78,12 @@ from .transaction_row_contracts import (
 )
 from .transaction_row_index import (
     bucket_holds_transactions,
+    build_dated_fact_index,
     build_facet_index,
     build_lineage_index,
     build_tally_index,
+    dated_fact_index_built,
+    dated_facts,
     day_counted_transaction_count,
     delete_index_rows,
     facet_date_page,
@@ -98,6 +101,7 @@ from .transaction_row_index import (
     indexed_transaction_ids,
     insert_index_rows,
     lineage_index_built,
+    mark_dated_facts_built_while_unindexed,
     mark_facets_built_while_unindexed,
     mark_lineage_built_while_unindexed,
     mark_tally_built_while_unindexed,
@@ -118,7 +122,10 @@ from .transaction_row_writes import (
     import_keys_built_lookup,
     invoice_citation_lookup,
     invoice_citations_built_lookup,
+    movement_amount_lookup,
+    movement_amounts_built_lookup,
     movement_day_lookup,
+    split_group_lookup,
     stored_rows_holding_figures,
     transaction_row_deletion,
     transaction_row_routes,
@@ -279,7 +286,7 @@ class TransactionCatalogueRepository:
         """Return a catalogue whose entire decode is bracketed by one revision.
 
         The write counter only advances, so equal revisions before and after
-        ``load`` prove that no transaction row changed while the decoded
+        the read prove that no transaction row changed while the decoded
         catalogue was assembled. A changing catalogue is retried briefly, then
         refused.
         """
@@ -288,49 +295,10 @@ class TransactionCatalogueRepository:
         for _attempt in range(3):
             self.require_row_layout(operation=operation)
             before = self.load_revision()
-            catalogue = self.load(operation=operation)
+            catalogue = self._load_catalogue(authenticated=True, operation=operation)
             if before == self.load_revision():
                 return catalogue, before
         raise LedgerPersistenceConflictError("transaction catalogue changed while loading its snapshot")
-
-    @translating_transaction_storage_failures
-    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
-        """Return the persisted catalogue, assembled from this bucket's rows.
-
-        Each row is decoded as an authenticated stored row: the store decrypted
-        it under its AEAD binding in this call, so the derived-id re-hash is
-        skipped while every structural, field and registry check runs.
-        :meth:`load_fully_validated` re-runs every admission check instead.
-
-        The bucket's index rows name exactly the transaction ids this bucket
-        owns; only the rows those ids address are read, so a shared secure
-        store never leaks another bucket's transactions.
-
-        Returns:
-            The deserialised :class:`TransactionCatalogue`, or a fresh empty
-            instance when this bucket has no transactions.
-
-        Raises:
-            :class:`~adapters.persistence.storage.errors.ClassificationError`:
-                If a row's inner envelope class is not
-                ``TRANSACTION_CATALOGUE_NAMESPACE.sensitivity``.
-            :class:`~adapters.persistence.storage.errors.EnvelopeVersionError`:
-                If a row's inner envelope schema version is higher than the
-                consumer supports.
-            StoredTransactionDriftError: If a row payload fails pydantic schema
-                validation on deserialization.
-        """
-        return self._load_catalogue(authenticated=True, operation=operation)
-
-    @translating_transaction_storage_failures
-    def load_fully_validated(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
-        """Return the persisted catalogue with every admission check re-run on every row.
-
-        The explicit re-validation read: unlike :meth:`load`, it also re-derives
-        each row's id from its raw record, so a stored row that no longer
-        satisfies admission is refused here as schema drift.
-        """
-        return self._load_catalogue(authenticated=False, operation=operation)
 
     def _load_catalogue(
         self,
@@ -338,7 +306,14 @@ class TransactionCatalogueRepository:
         authenticated: bool,
         operation: PinnedAuthorityOperation,
     ) -> TransactionCatalogue:
-        """Assemble this bucket's catalogue, decoding rows as authenticated or in full."""
+        """Assemble this bucket's catalogue, decoding rows as authenticated or in full.
+
+        An authenticated row was decrypted under its AEAD binding in this call,
+        so its derived-id re-hash is skipped while every structural, field and
+        registry check runs. Only the whole-catalogue snapshot a guarded
+        whole-catalogue write is derived from and the stored-layout upgrade
+        read every row this way; every other read names its rows.
+        """
         from ..storage.crypto.encrypted_columns import secure_object_key_digest
 
         index_ids = self._load_index_ids(operation=operation)
@@ -865,6 +840,196 @@ class TransactionCatalogueRepository:
         found = self._objects.routed_values_many(_NAMESPACE, tuple(lookups))
         held = [reference for lookup, reference in lookups.items() if found[lookup]]
         return frozenset[str](held)
+
+    def transaction_ids_holding_evidence(
+        self, references: Sequence[str], *, operation: PinnedAuthorityOperation
+    ) -> Mapping[str, tuple[str, ...]]:
+        """Return, for each of ``references``, the stored ids of the movements holding it as evidence or attachment.
+
+        Answered by keyed lookup as :meth:`evidence_references_held` is.
+        """
+        self._require_lookups_built(evidence_references_built_lookup(self._bucket_id), operation=operation)
+        lookups = {evidence_reference_lookup(self._bucket_id, reference): reference for reference in references}
+        found = self._objects.routed_values_many(_NAMESPACE, tuple(lookups))
+        return {reference: found[lookup] for lookup, reference in lookups.items()}
+
+    def transaction_ids_moving_amounts(
+        self, amount_keys: Collection[str], *, operation: PinnedAuthorityOperation
+    ) -> frozenset[str]:
+        """Return the stored ids of the movements that carry one of ``amount_keys``.
+
+        The keys are those of :mod:`~cadrumo.domain.transactions.amount_keys`.
+        Answered by keyed lookup, one read for whether the bucket's rows carry
+        the lookup and one for every key asked about per key slice, whatever
+        the number of stored rows. A bucket whose rows were written before
+        rows carried it is refused until its store is upgraded.
+        """
+        self._require_lookups_built(movement_amounts_built_lookup(self._bucket_id), operation=operation)
+        lookups = tuple(dict.fromkeys(movement_amount_lookup(self._bucket_id, key) for key in amount_keys))
+        found = self._objects.routed_values_many(_NAMESPACE, lookups)
+        return frozenset[str](transaction_id for lookup in lookups for transaction_id in found[lookup])
+
+    def transaction_ids_in_split_groups(
+        self, split_group_ids: Sequence[str], *, operation: PinnedAuthorityOperation
+    ) -> Mapping[str, tuple[str, ...]]:
+        """Return, for each of ``split_group_ids``, the stored ids of the rows a split or merge put in that group.
+
+        Answered by keyed lookup as :meth:`transaction_ids_moving_amounts` is,
+        under the same record that every stored row carries it.
+        """
+        self._require_lookups_built(movement_amounts_built_lookup(self._bucket_id), operation=operation)
+        lookups = {split_group_lookup(self._bucket_id, group): group for group in split_group_ids}
+        found = self._objects.routed_values_many(_NAMESPACE, tuple(lookups))
+        return {group: found[lookup] for lookup, group in lookups.items()}
+
+    def dated_transaction_ids(
+        self,
+        kind: TransactionDateKind,
+        start: date | None = None,
+        end: date | None = None,
+        *,
+        operation: PinnedAuthorityOperation,
+    ) -> Mapping[str, date]:
+        """Return the ``kind`` date of each stored row stating one, within ``[start, end]`` when given.
+
+        Read from the plain dated-fact rows; nothing is decrypted. A bucket
+        whose rows were written before rows recorded these dates is refused
+        until its store is upgraded.
+        """
+        self.require_row_layout(operation=operation)
+        with self._objects.guarded_session_scope() as session:
+            if not dated_fact_index_built(session, self._bucket_id) and bucket_holds_transactions(
+                session, self._bucket_id
+            ):
+                raise ProfileStoreNeedsUpgradeError(store="ledger")
+            return dated_facts(session, self._bucket_id, kind, start, end)
+
+    @translating_transaction_storage_failures
+    def load_dated_in_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Return the rows any of whose dates lies in ``[start, end]`` inclusive, decrypting no other row.
+
+        The candidates are the rows whose eligible span overlaps the window,
+        which always holds the filing date, and the rows whose dated facts name
+        a booked or accrual date in it. A reader with its own date rule applies
+        it to these rows: none that rule could place in the window is missing.
+        """
+        self.require_row_layout(operation=operation)
+        with self._objects.guarded_session_scope() as session:
+            if not dated_fact_index_built(session, self._bucket_id) and bucket_holds_transactions(
+                session, self._bucket_id
+            ):
+                raise ProfileStoreNeedsUpgradeError(store="ledger")
+            candidate_ids = set(
+                session.execute(
+                    select(ledger_transaction_index_table.c.transaction_id).where(
+                        ledger_transaction_index_table.c.bucket_id == self._bucket_id,
+                        ledger_transaction_index_table.c.eligible_from <= end,
+                        ledger_transaction_index_table.c.eligible_to >= start,
+                    ),
+                ).scalars(),
+            )
+            for kind in TransactionDateKind:
+                candidate_ids.update(dated_facts(session, self._bucket_id, kind, start, end))
+        return catalogue_from_loaded_transactions(
+            self._load_transactions_by_ids(candidate_ids, read_context="dated-range read", operation=operation)
+        )
+
+    def filed_day_counts(
+        self, start: date | None = None, end: date | None = None, *, operation: PinnedAuthorityOperation
+    ) -> Mapping[date, int]:
+        """Return how many stored rows are filed on each day of ``[start, end]``, decrypting none."""
+        self.require_row_layout(operation=operation)
+        with self._objects.guarded_session_scope() as session:
+            return filed_day_counts(session, self._bucket_id, start, end)
+
+    def filing_dates_of(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> Mapping[str, date]:
+        """Return the filing date of each of ``transaction_ids`` the bucket holds, decrypting none."""
+        self.require_row_layout(operation=operation)
+        with self._objects.guarded_session_scope() as session:
+            return filing_dates_of(session, self._bucket_id, tuple(transaction_ids))
+
+    def transaction_count(self, *, operation: PinnedAuthorityOperation) -> int:
+        """Return how many transactions this bucket holds, from its per-day counts."""
+        self.require_row_layout(operation=operation)
+        with self._objects.guarded_session_scope() as session:
+            return day_counted_transaction_count(session, self._bucket_id)
+
+    def iter_filed_pages(
+        self,
+        *,
+        page_size: int,
+        start: date = date.min,
+        end: date = date.max,
+        descending: bool = False,
+        fully_validated: bool = False,
+        operation: PinnedAuthorityOperation,
+    ) -> Iterator[tuple[Transaction, ...]]:
+        """Yield the rows filed in ``[start, end]`` in filing-date then id order, ``page_size`` at a time.
+
+        The work of an operation that concerns every row: each page is one
+        range read of the index and the decryption of its rows, so a consumer
+        that keeps nothing between pages never holds the ledger. A row removed
+        while the pages are read is left out and one added behind the position
+        already read is not seen; a caller that needs one unchanged ledger
+        brackets the walk with :meth:`load_revision`. ``fully_validated``
+        re-runs every admission check on every row, as the explicit
+        re-validation read does.
+        """
+        self.require_row_layout(operation=operation)
+        after: tuple[date, str] | None = None
+        while True:
+            with self._objects.guarded_session_scope() as session:
+                selected, _total = filing_date_page(
+                    session, self._bucket_id, start, end, descending=descending, after=after, limit=page_size
+                )
+            if not selected:
+                return
+            identities = [identity for identity, _ in selected]
+            # A walk decodes each row as the whole-catalogue read does, so a stored
+            # row that read refuses is refused here by the same check.
+            rows = self._load_walk_page(identities, authenticated=not fully_validated, operation=operation)
+            found = {row.transaction_id: row for row in rows}
+            page = tuple(found[identity] for identity in identities if identity in found)
+            if page:
+                yield page
+            if len(selected) < page_size:
+                return
+            last_identity, last_filed = selected[-1]
+            after = (last_filed, last_identity)
+
+    def _load_walk_page(
+        self, transaction_ids: Sequence[str], *, authenticated: bool, operation: PinnedAuthorityOperation
+    ) -> list[Transaction]:
+        """Decode the named rows as authenticated stored rows or in full, bypassing rows decoded before."""
+        from ..storage.crypto.encrypted_columns import secure_object_key_digest
+
+        keys = {
+            transaction_id: transaction_object_key(self._bucket_id, transaction_id)
+            for transaction_id in transaction_ids
+        }
+        by_digest = {secure_object_key_digest(key): transaction_id for transaction_id, key in keys.items()}
+        rows: list[Transaction] = []
+        for record in self._objects.load_many_current(
+            TRANSACTION_CATALOGUE_NAMESPACE.namespace,
+            keys.values(),
+            expected_class=TRANSACTION_CATALOGUE_NAMESPACE.sensitivity,
+            current_version=TRANSACTION_CATALOGUE_NAMESPACE.schema_version,
+            refuse_legacy=self._refuse_targeted_implicit_migration,
+        ):
+            transaction_id = by_digest.get(bytes(record.object_key))
+            if transaction_id is None:
+                continue
+            transaction = self._validated_catalogue_row(
+                record.payload, transaction_id, authenticated=authenticated, authority=operation
+            )
+            self._assert_transaction_row_identity(transaction, expected_transaction_id=transaction_id)
+            self._cache_serialized_hash(transaction, sha256_hex(record.payload))
+            rows.append(transaction)
+        return rows
 
     def stored_import_keys(
         self,
@@ -1938,10 +2103,11 @@ class TransactionCatalogueRepository:
             mark_lineage_built_while_unindexed(session, self._bucket_id)
             mark_facets_built_while_unindexed(session, self._bucket_id)
             mark_tally_built_while_unindexed(session, self._bucket_id)
+            mark_dated_facts_built_while_unindexed(session, self._bucket_id)
             self._seen_unindexed = False
 
     def _mark_row_lookups_built(self, session: Connection) -> None:
-        """Record that every stored row of this bucket carries its invoice, evidence, import and day lookups."""
+        """Record that every stored row of this bucket carries its invoice, evidence, import, day and amount lookups."""
         from ....core.secure_object_write import SecureObjectRoute
         from ..storage.crypto.encrypted_columns import secure_object_key_digest
         from ..storage.sql.secure_object_writes import replace_object_routes
@@ -1950,6 +2116,7 @@ class TransactionCatalogueRepository:
             invoice_citations_built_lookup(self._bucket_id),
             evidence_references_built_lookup(self._bucket_id),
             import_keys_built_lookup(self._bucket_id),
+            movement_amounts_built_lookup(self._bucket_id),
         ):
             replace_object_routes(
                 session,
@@ -1959,7 +2126,7 @@ class TransactionCatalogueRepository:
             )
 
     def adopt_stored_layout(self, *, operation: PinnedAuthorityOperation) -> None:
-        """Bring this bucket's stored rows to the current layout: their index, lineage, facets and keyed lookups.
+        """Bring this bucket's stored rows to the current layout: index, lineage, facets, dated facts and keyed lookups.
 
         Each part is one transaction that commits only when it reproduces the
         stored rows, and each records that it is done, so a store already
@@ -1971,6 +2138,7 @@ class TransactionCatalogueRepository:
             lineage_built = lineage_index_built(session, self._bucket_id)
             facets_built = facet_index_built(session, self._bucket_id)
             tally_built = tally_index_built(session, self._bucket_id)
+            dated_built = dated_fact_index_built(session, self._bucket_id)
         months_held = self._month_totals.is_held()
         # A row's lookups are stored together, so rows lacking either kind have both written again.
         lookups_built = all(
@@ -1980,10 +2148,11 @@ class TransactionCatalogueRepository:
                     invoice_citations_built_lookup(self._bucket_id),
                     evidence_references_built_lookup(self._bucket_id),
                     import_keys_built_lookup(self._bucket_id),
+                    movement_amounts_built_lookup(self._bucket_id),
                 ),
             ).values()
         )
-        if lineage_built and lookups_built and facets_built and tally_built and months_held:
+        if lineage_built and lookups_built and facets_built and tally_built and dated_built and months_held:
             return
         rows_revision = self._objects.namespace_revision(_NAMESPACE)
         transactions = tuple(self._load_catalogue(authenticated=False, operation=operation).values())
@@ -1998,6 +2167,11 @@ class TransactionCatalogueRepository:
             self._objects.rebuild_routing(
                 _NAMESPACE,
                 lambda session: build_tally_index(session, self._bucket_id, transactions, authority=operation),
+            )
+        if not dated_built:
+            self._objects.rebuild_routing(
+                _NAMESPACE,
+                lambda session: build_dated_fact_index(session, self._bucket_id, transactions),
             )
         if not lineage_built:
             self._objects.rebuild_routing(

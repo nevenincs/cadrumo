@@ -28,6 +28,7 @@ from ...domain.modelos.work_unit import WorkUnitCatalogue
 from ...domain.renta.actividad_asset.claims import AmortizationClaim
 from ...domain.renta.actividad_asset.lifecycle import ActivityAssetRevision
 from ...domain.transactions.date_partition import LedgerDatePartition
+from ...domain.transactions.delegated_reads import DelegatedTransactionReads, KeyedTransactionReads
 from ...domain.transactions.models import TransactionCatalogue
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ..actividad_asset.history import ActivityAssetHistory, ActivityAssetHistoryClaimResult
@@ -97,12 +98,11 @@ class _PassHistory:
         return self._inner.record_claim(claim, expected_history=expected_history, recorded_at=recorded_at)
 
 
-class _PassTransactionReads:
+class _PassTransactionReads(DelegatedTransactionReads):
     """Transactions as one pass first read them, per question asked, so each later revision reuses the answer."""
 
     def __init__(self, inner: TransactionCatalogueReader) -> None:
         self._inner = inner
-        self._catalogue: TransactionCatalogue | None = None
         self._partitions: dict[tuple[date, date], LedgerDatePartition] = {}
         self._by_ids: dict[tuple[str, ...], TransactionCatalogue] = {}
 
@@ -110,10 +110,15 @@ class _PassTransactionReads:
     def bucket_id(self) -> str | None:
         return self._inner.bucket_id if isinstance(self._inner, BucketBoundCatalogueReader) else None
 
-    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
-        if self._catalogue is None:
-            self._catalogue = self._inner.load(operation=operation)
-        return self._catalogue
+    @property
+    @override
+    def _keyed_reads(self) -> KeyedTransactionReads:
+        return self._inner
+
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        return self._inner.load_for_date_range(start, end, operation=operation)
 
     def load_by_ids(
         self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
@@ -148,6 +153,7 @@ class _PassTransactionRepository(_PassTransactionReads):
     def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         return self._repository.exists(operation=operation)
 
+    @override
     def load_for_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:

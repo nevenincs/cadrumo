@@ -41,6 +41,7 @@ from collections.abc import Iterable
 from ...core.hashing import HEX_ALPHABET
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.errors import TransactionIdPrefixError
+from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from .actions_common import transaction_modelo_source_ids
@@ -111,7 +112,9 @@ def resolve_stored_transaction_id(
         return _resolve_normalised_transaction_id(
             prefix, normalized, repository.transaction_ids_with_prefix(normalized, operation=operation)
         )
-    return _resolve_normalised_transaction_id(prefix, normalized, repository.load(operation=operation).transactions)
+    return _resolve_normalised_transaction_id(
+        prefix, normalized, every_transaction(repository, operation=operation).transactions
+    )
 
 
 def open_stored_transaction(
@@ -293,7 +296,7 @@ def resolve_lineage_transaction(
     if isinstance(repository, TransactionRowWriterProtocol):
         resolved = _resolve_stored_lineage_transaction_id(prefix, normalized, repository, operation=operation)
         return resolved, repository.load_by_ids((resolved,), operation=operation)
-    catalogue = repository.load(operation=operation)
+    catalogue = every_transaction(repository, operation=operation)
     return resolve_lineage_transaction_id(prefix, catalogue), catalogue
 
 

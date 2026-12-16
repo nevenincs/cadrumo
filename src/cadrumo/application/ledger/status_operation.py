@@ -16,6 +16,7 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.transactions.dates import transaction_filing_date
+from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.models import TransactionCatalogue
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ..aggregation.ledger_filing_snapshot import CURRENT_FINGERPRINT_FIELD_SET_VERSION
@@ -238,7 +239,7 @@ class LedgerStatusExecutor:
                 transactions = (
                     TransactionCatalogue()
                     if tally is not None and money is not None
-                    else ports.transaction_repository.load(operation=operation)
+                    else every_transaction(ports.transaction_repository, operation=operation)
                 )
             else:
                 partition: list[TransactionCatalogue] = []

@@ -31,6 +31,7 @@ from ...domain.iva.m303_settlement import is_m303_annual_settlement_period
 from ...domain.modelos.calculation_revision_operator_layer import RowCarryAttestation
 from ...domain.modelos.work_unit import WorkUnit
 from ...domain.prorrata_register.register import ProrrataRegisterError
+from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ..aggregation.iva_ledger import IvaLedgerSettlementApportionment, settled_sector_definitive_percentages
 from ..calculations.m303_settlement_observation import m303_annual_settlement_observation
@@ -307,7 +308,9 @@ def _resolve_conditional_families(
                 InventorySourceResolver(
                     inventory_repository=ports.inventory_repository,
                     claim_reads=InventoryClaimLedgerReads(
-                        transactions=partial(ports.transaction_repository.load, operation=ports.operation),
+                        transactions=partial(
+                            every_transaction, ports.transaction_repository, operation=ports.operation
+                        ),
                         asset_revisions=lambda: ports.activity_asset_history_repository.load().revisions,
                     ),
                 ),
@@ -754,7 +757,7 @@ def _modelo_202_instalment_resolver(
             observations=ports.observation_repository,
             work_units=ports.work_unit_repository.load,
             calculations=ports.calculation_repository,
-            transactions=partial(ports.transaction_repository.load, operation=operation),
+            transactions=partial(every_transaction, ports.transaction_repository, operation=operation),
             activity_start_date=activity_start_date_for_bucket(bucket_id, profile_path_values_reader=path_values),
             election_for=art_40_3_election_reader_for_bucket(bucket_id, operation=operation),
         ),

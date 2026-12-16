@@ -12,10 +12,10 @@ from pydantic import BaseModel, Field, NonNegativeInt, model_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
-from ...core.errors.hierarchy import InternalInvariantError
 from ...core.identity.transaction_ids import LedgerIssueAnchor
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...domain.invoices.service import LinkInconsistency
+from ...domain.transactions.ledger_walk import every_transaction
 from ..invoices.catalogue_reads_ports import InvoiceCatalogueReadPorts
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABILITIES
@@ -152,14 +152,10 @@ class LedgerCheckExecutor:
                 or ports.operation is not operation
             ):
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            reader = ports.fully_validated_transaction_reader
-            if reader is None:
-                raise InternalInvariantError("ledger check requires the fully validating transaction catalogue read")
-            if reader.bucket_id != bucket_id:
-                raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             check = read_ledger_check(
                 bucket_id=bucket_id,
-                transactions=reader.load_fully_validated(operation=operation),
+                # The check re-runs every validator on every stored row; that is the question it answers.
+                transactions=every_transaction(ports.transaction_repository, operation=operation, fully_validated=True),
                 ports=InvoiceCatalogueReadPorts(
                     invoice_reader=ports.invoice_repository,
                     transaction_reader=ports.transaction_repository,

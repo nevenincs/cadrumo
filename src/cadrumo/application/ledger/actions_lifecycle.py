@@ -28,6 +28,7 @@ from ...domain.transactions.classification_effects import takes_changes
 from ...domain.transactions.classification_origin import with_classification_origin, written_classification_origin
 from ...domain.transactions.enums import BusinessClassification, SplitRole, TransactionLifecycleState
 from ...domain.transactions.errors import TransactionValidationError
+from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.lineage_models import SplitLineage, TransactionLifecycleLineageEntry
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..operations.execution_actor import actor_label_is_automation
@@ -190,8 +191,11 @@ def restore_manual_transaction(
             },
         )
     if current.split_lineage is not None:
-        # A merge cohort is found by its split group, which only the rows themselves carry.
-        _require_no_double_count_with_merge(repository.load(operation=operation), current, bucket_id=bucket_id)
+        group = current.split_lineage.split_group_id
+        cohort = repository.transaction_ids_in_split_groups((group,), operation=operation)[group]
+        _require_no_double_count_with_merge(
+            repository.load_by_ids(cohort, operation=operation), current, bucket_id=bucket_id
+        )
     return _transition_manual_transaction_lifecycle(
         bucket_id=bucket_id,
         transaction_id=transaction_id,
@@ -702,7 +706,8 @@ def reset_ledger_catalogue(
     trimmed_source_command = require_source_command(source_command, operation="ledger reset")
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository)
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=bucket_event_repository)
-    catalogue = repository.load(operation=operation)
+    # A reset removes every row and releases the invoices, evidence and attachments each one holds.
+    catalogue = every_transaction(repository, operation=operation)
     removed_ids = tuple(sorted(catalogue.transactions))
     guard_ids = catalogue_modelo_source_ids(catalogue)
     blockers = blocking_modelo_references(

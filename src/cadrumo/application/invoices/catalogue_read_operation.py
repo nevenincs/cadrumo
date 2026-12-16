@@ -35,6 +35,7 @@ from ...domain.calculations.registry.governed_fact_scope import validating_gover
 from ...domain.invoices.catalogue import StoredInvoiceCatalogue
 from ...domain.invoices.models import Invoice
 from ...domain.iva.schema import InvoiceKind
+from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.models import Transaction
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ..ledger.protocols import InvoiceCitingMovementsReaderProtocol
@@ -364,7 +365,7 @@ def _linked_movements(
     citing movements by key is read whole instead.
     """
     if not isinstance(movements, InvoiceCitingMovementsReaderProtocol):
-        transactions = movements.load(operation=operation).transactions
+        transactions = every_transaction(movements, operation=operation).transactions
         return {invoice.invoice_id: transactions for invoice in invoices}
     # One keyed read answers for every invoice listed; a read per invoice made a page cost its length in queries.
     citing = movements.transaction_ids_citing_invoices(

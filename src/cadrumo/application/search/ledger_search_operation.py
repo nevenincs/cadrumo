@@ -35,6 +35,7 @@ from ...core.parsing.codes import IsoCurrencyCodeText
 from ...core.period import Period, PeriodError, PeriodKind
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.invoices.models import Invoice
+from ...domain.transactions.ledger_walk import walk_transactions
 from ...domain.transactions.models import Transaction
 from ..ledger.actions_common import display_decimal
 from ..ledger.evidence import PurchaseInvoiceEvidence, PurchaseInvoiceEvidenceService
@@ -389,7 +390,8 @@ class LedgerSearchExecutor:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             return project_ledger_search(
                 payload,
-                transactions=ports.transaction_repository.load(operation=operation).transactions.values(),
+                # A search reads the private text of every movement, which no plain index holds.
+                transactions=walk_transactions(ports.transaction_repository, operation=operation),
                 invoices=(
                     invoice
                     for invoice in ports.invoice_repository.load().values()

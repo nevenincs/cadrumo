@@ -23,6 +23,7 @@ from ...core.text_fold import fold_diacritics
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.invoices.catalogue import StoredInvoiceCatalogue
 from ...domain.transactions.enums import TransactionLifecycleState
+from ...domain.transactions.ledger_walk import walk_transactions
 from ...domain.transactions.models import Transaction
 from ..actividad_asset.history import ActivityAssetHistory
 from ..actividad_asset.ports import ActivityAssetHistoryRepository
@@ -314,7 +315,8 @@ class LedgerKnownValuesExecutor:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         return tuple(
             row
-            for row in ports.transaction_repository.load(operation=operation).values()
+            # The values are private text of every movement, which no plain index holds.
+            for row in walk_transactions(ports.transaction_repository, operation=operation)
             # A split parent's text lives on in its children.
             if row.lifecycle_state is not TransactionLifecycleState.SPLIT
         )

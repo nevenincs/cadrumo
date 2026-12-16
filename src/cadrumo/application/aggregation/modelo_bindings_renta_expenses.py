@@ -120,6 +120,7 @@ from .renta_imputation import (
     declared_imputation_criteria,
     imputation_blocking_diagnostics,
     ledger_sum_outcome,
+    read_invoice_and_window_rows,
     received_invoice_reference,
 )
 from .renta_income_diagnostics import received_rectificativa_netting_diagnostics, received_rectificativa_reading
@@ -351,6 +352,7 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
         unrouted: Sequence[RentaGastosEstimacionDirectaObservationProtocol],
         not_activity_row_reasons: frozenset[str],
     ) -> tuple[CalculationSourceDiagnostic, ...]:
+        diagnosed_invoices = self._ports.invoice_reader.load()
         return (
             source_issue_diagnostics(
                 split.issues,
@@ -382,8 +384,14 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
                 unplaced_rows=tuple(issue.transaction_id for issue in _unplaced_rows(split.issues)),
                 rows_present=bool(split.ledger_observations),
                 period=aggregation.period,
-                invoices=self._ports.invoice_reader.load(),
-                transactions=self._ports.transaction_reader.load(operation=context.operation),
+                invoices=diagnosed_invoices,
+                transactions=read_invoice_and_window_rows(
+                    self._ports.transaction_reader,
+                    diagnosed_invoices,
+                    start=date(aggregation.period.filing_year, 1, 1),
+                    end=aggregation.period.end_date,
+                    operation=context.operation,
+                ),
                 filings=self._imputation_filings(context) if self._imputation_filings is not None else None,
             )
             + _unplaced_row_diagnostics(
@@ -1054,7 +1062,13 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
                 rows_present=bool(split.ledger_observations),
                 period=period,
                 invoices=invoices,
-                transactions=self._transaction_repository.load(operation=context.operation),
+                transactions=read_invoice_and_window_rows(
+                    self._transaction_repository,
+                    invoices,
+                    start=date(period.filing_year, 1, 1),
+                    end=period.end_date,
+                    operation=context.operation,
+                ),
                 filings=self._imputation_filings(context) if self._imputation_filings is not None else None,
             )
             + _unplaced_row_diagnostics(

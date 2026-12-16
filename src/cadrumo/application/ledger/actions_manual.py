@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
 from ...core.hashing import content_hash_hex
+from ...domain.transactions.ledger_walk import every_transaction
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -287,7 +288,7 @@ def _catalogue_for_manual_add(
         return guarded_repository.load_revisioned(operation=operation)
     if isinstance(repository, RevisionGuardedTransactionCatalogueCoCommitWriterProtocol):
         return repository.load_revisioned(operation=operation)
-    return repository.load(operation=operation), None
+    return every_transaction(repository, operation=operation), None
 
 
 def _insert_prepared_transaction(prepared: PreparedManualTransaction, *, operation: PinnedAuthorityOperation) -> None:

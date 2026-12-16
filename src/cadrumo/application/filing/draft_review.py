@@ -49,6 +49,7 @@ from ...domain.filing.validator import ModeloValidator, derive_validation_status
 from ...domain.identifiers import canonical_decimal_string
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.submission.models import ModeloDraftStatus
+from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..calculations.observations_repository import CalculationObservationRepositoryProtocol
 from .draft_refusal_doors import draft_approval_decision_verdict, draft_registry_alignment_verdict
@@ -223,7 +224,8 @@ def compute_current_approval_basis(
     Returns:
         A freshly computed :class:`ModeloApprovalBasis`.
     """
-    catalogue = ports.transaction_repository.load(operation=operation)
+    # The approval basis is a digest of every stored row.
+    catalogue = every_transaction(ports.transaction_repository, operation=operation)
     invoices = ports.invoice_repository.load()
     prior_observations_fingerprint = (
         prior_filing_observations_fingerprint

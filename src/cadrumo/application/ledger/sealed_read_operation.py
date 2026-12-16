@@ -113,8 +113,8 @@ def sealed_rows(
 def read_sealed_rows(
     transaction_ids: tuple[str, ...], *, bucket_id: str, ports: LedgerActionPorts, operation: PinnedAuthorityOperation
 ) -> tuple[LedgerSealedRow, ...]:
-    """Load the catalogue and the finalized declarations once and answer every asked movement."""
-    catalogue = ports.transaction_repository.load(operation=operation)
+    """Read the asked movements and the finalized declarations once and answer every asked movement."""
+    catalogue = ports.transaction_repository.load_by_ids(transaction_ids, operation=operation)
     asked = set(transaction_ids)
     current = {
         txid: transaction_modelo_source_ids(transaction)

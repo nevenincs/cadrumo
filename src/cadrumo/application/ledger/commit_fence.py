@@ -8,6 +8,7 @@ import queue
 import threading
 from collections.abc import Callable, Iterable, Sequence
 from datetime import date
+from typing import override
 
 from ...core.async_cleanup import await_cancellation_complete
 from ...core.errors.hierarchy import InternalInvariantError
@@ -15,6 +16,7 @@ from ...core.operations import OperationEffect
 from ...core.secure_object_write import SecureObjectWrite
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.date_partition import LedgerDatePartition
+from ...domain.transactions.delegated_reads import DelegatedTransactionReads, KeyedTransactionReads
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..operations.owner import OperationExecutorContext
 from .persistence_ports import LedgerPersistenceConflictError, LedgerWriteRefusedBeforeWriteError
@@ -182,7 +184,7 @@ class LedgerCommitAttemptTracker:
         return attempt.wrote
 
 
-class TrackedLedgerTransactionRepository:
+class TrackedLedgerTransactionRepository(DelegatedTransactionReads):
     """Track each canonical transaction/event co-commit and delegate all reads."""
 
     def __init__(
@@ -199,13 +201,14 @@ class TrackedLedgerTransactionRepository:
         """Return the profile identity of the bound catalogue."""
         return self._repository.bucket_id
 
+    @property
+    @override
+    def _keyed_reads(self) -> KeyedTransactionReads:
+        return self._repository
+
     def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         """Check catalogue existence without entering a write fence."""
         return self._repository.exists(operation=operation)
-
-    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
-        """Read the catalogue without entering a write fence."""
-        return self._repository.load(operation=operation)
 
     def load_for_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation

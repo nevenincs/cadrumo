@@ -15,6 +15,7 @@ from ..application.ledger.import_ports import LedgerImportPorts
 from ..application.ledger.read_ports import LedgerReadPorts
 from ..domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..domain.modelos.work_unit import WorkUnit
+from ..domain.transactions.ledger_walk import walk_transactions
 from ..domain.transactions.models import Transaction
 from ..domain.usage_ratios.model import UsageRatioProfile
 
@@ -127,7 +128,6 @@ def compose_ledger_action_ports(
         work_unit_repository=WorkUnitCatalogueRepository(bucket_id=bucket_id),
         calculation_repository=calculation_persistence.calculation_repository(),
         purchase_invoice_evidence_records=_ActionEvidenceRecords(bucket_id),
-        fully_validated_transaction_reader=transaction_repository,
         state_tally_reader=transaction_repository,
         month_totals_reader=transaction_repository,
         readiness_store=LedgerReadinessStore(
@@ -149,7 +149,7 @@ def load_ledger_rows_for_rental_references(
     """Read every ledger row of ``bucket_id``, in any lifecycle state, for the profile's removal guard."""
     from ..adapters.persistence.profile.transactions import TransactionCatalogueRepository
 
-    return TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=operation).transactions.values()
+    return walk_transactions(TransactionCatalogueRepository(bucket_id=bucket_id), operation=operation)
 
 
 def load_work_units_for_record_groups(bucket_id: str) -> Iterable[WorkUnit]:

@@ -124,9 +124,8 @@ from .renta_imputation import (
     ImputationUnresolved,
     expense_incurred_date,
     impute_ledger_row,
+    read_rows_touching_window,
     received_invoice_reference,
-    rows_left_out_summary,
-    rows_touching_window,
 )
 from .renta_income_diagnostics import received_rectificativa_reading
 from .renta_ledger import (
@@ -310,18 +309,16 @@ def aggregate_renta_gasto_ledger_from_repositories(
     else:
         # A row's date may be its invoice's, so a row banked outside the window can belong in it.
         partition = None
-        whole_catalogue = repository.load(operation=operation)
-        catalogue = rows_touching_window(
-            whole_catalogue,
+        catalogue, left_out = read_rows_touching_window(
+            repository,
             invoices,
             kind=InvoiceKind.RECEIVED,
             invoice_id_of=received_invoice_reference,
             start=window.start,
             end=window.end,
             criteria=criteria,
-            authority=operation,
+            operation=operation,
         )
-        left_out = rows_left_out_summary(whole_catalogue, catalogue)
     iva_deduction_ratio = resolve_iva_deduction_ratio(
         bucket_id=bucket_id,
         ejercicio=period.filing_year,

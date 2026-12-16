@@ -138,12 +138,11 @@ def aggregate_impatriado_income_ledger_from_repositories(
         )
     # Only the in-window ejercicio subset is decrypted and classified. The
     # out-of-window remainder comes from the plaintext date index and is
-    # reported uniformly as ``OUTSIDE_PERIOD``. Non-annual periods fall back to
-    # the unfiltered load so the aggregation's own period validation still
-    # raises the same error.
+    # reported uniformly as ``OUTSIDE_PERIOD``. A non-annual period has no rows
+    # read: the aggregation's own period validation refuses it before any row.
     if period.kind is not PeriodKind.ANNUAL:
         return aggregate_impatriado_income_ledger(
-            repository.load(operation=operation),
+            TransactionCatalogue.from_transactions((), authority=operation),
             bucket_id=bucket_id,
             period=period,
             modelo=modelo,

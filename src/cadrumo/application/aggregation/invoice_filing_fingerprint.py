@@ -540,7 +540,9 @@ def _paying_movements_by_invoice(
     for invoice in invoices:
         for transaction_id in invoice.linked_transaction_ids:
             named_by_invoice.setdefault(transaction_id, set()).add(invoice.invoice_id)
-    for movement in ports.transaction_reader.load(operation=operation).values():
+    citing = ports.transaction_reader.transaction_ids_citing_invoices(sorted(paying), operation=operation)
+    concerned = {*named_by_invoice, *(movement for movements in citing.values() for movement in movements)}
+    for movement in ports.transaction_reader.load_by_ids(sorted(concerned), operation=operation).values():
         paid = set(named_by_invoice.get(movement.transaction_id, ()))
         if movement.invoice_id in paying:
             paid.add(movement.invoice_id)
