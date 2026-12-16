@@ -15,9 +15,13 @@ import pytest
 import rtoml
 from pydantic import ValidationError
 
+from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.resources.bundled_data import bundled_path
-from cadrumo.domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
-from cadrumo.domain.calculations.registry.temporal import select_revision
+from cadrumo.domain.calculations.registry.schema_references import (
+    TemporalProjectionDirection,
+    reachable_authority_grade,
+)
+from cadrumo.domain.calculations.registry.temporal import revision_temporal_resolution, select_revision
 from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions
 
 from ...compiler.authority import compiled_bundled_authority
@@ -117,10 +121,11 @@ def test_repaired_m232_static_target_needs_no_drift_row_or_runtime_filing_admiss
     assert (trees[0].period, trees[0].historical_static) == ("0A", True)
     assert trees[0].filing_year < _declared_floor()
     authority = compiled_bundled_authority()
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError):
-        select_revision(
-            authority.modelo("232"),
-            filing_year=trees[0].filing_year,
-            period="0A",
-            support=authority.catalogues.supported_filing_years,
-        )
+    support = authority.catalogues.supported_filing_years
+    selected = select_revision(authority.modelo("232"), filing_year=trees[0].filing_year, period="0A", support=support)
+    resolution = revision_temporal_resolution(selected, filing_year=trees[0].filing_year, period="0A", support=support)
+    assert resolution.projection_direction is TemporalProjectionDirection.BACKWARD
+    assert (
+        reachable_authority_grade(RegistryAuthorityGrade.FILING, resolution.projection_direction)
+        is RegistryAuthorityGrade.CALCULATION
+    )

@@ -1,9 +1,9 @@
 """The revision-carry gate resolves the law revision of a projected year through the work unit's own selection.
 
 A filing year no edition authors is carried forward from the nearest authored one, so
-a calculation stamped with that edition is current. A stamp the law's selection does
-not give, a year below the support floor read as authored history, and a modelo the
-registry does not know keep their refusals.
+a calculation stamped with that edition is current, above the declared years and below
+their floor alike. A stamp the law's selection does not give and a modelo the registry
+does not know are refused.
 """
 
 from __future__ import annotations
@@ -14,8 +14,10 @@ from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.calculations.registry.tests.authored_editions import (
     authored_revisions,
+    filing_year_envelope,
     newest_authored_edition,
     projected_exercise,
+    revision_selected_for,
 )
 from ..revision_carry_gate import revision_carry_outcome
 
@@ -47,16 +49,14 @@ def test_a_projected_year_stamped_with_another_edition_diverges() -> None:
     assert outcome.selected_revision_id == source
 
 
-def test_an_authored_year_below_the_support_floor_still_reads_as_authored_history() -> None:
-    oldest = authored_revisions("100")[0]
+def test_a_year_below_the_support_floor_stamped_with_the_floor_edition_is_current() -> None:
+    floor = filing_year_envelope().floor
+    source = str(revision_selected_for("100", floor, "0A").id)
     with bundled_indexed_authority().operation() as operation:
-        assert not operation.supported_filing_years().admits_filing_year(oldest.valid_from.year)
-        outcome = revision_carry_outcome(
-            _stamp(revision_id=str(oldest.id), year=oldest.valid_from.year), operation=operation
-        )
+        outcome = revision_carry_outcome(_stamp(revision_id=source, year=floor - 1), operation=operation)
 
     assert not outcome.refused
-    assert outcome.selected_revision_id == str(oldest.id)
+    assert outcome.selected_revision_id == source
 
 
 def test_a_modelo_the_registry_does_not_know_is_unresolvable() -> None:

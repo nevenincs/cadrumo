@@ -156,14 +156,32 @@ def test_a_fact_without_the_declaration_keeps_its_gap() -> None:
         _resolve(fact, _MIDPOINT)
 
 
-def test_a_fact_without_the_declaration_keeps_its_floor() -> None:
+def test_a_fact_without_the_declaration_answers_below_the_floor_from_the_edition_opening_there() -> None:
     fact = _fact(*_EDITIONS)
 
-    with pytest.raises(RegistryValidationError, match="outside the supported filing years"):
+    resolved = _resolve(fact, date(_FLOOR - 1, 6, 15))
+
+    assert resolved.payload.value == Decimal("0.10")
+
+
+def test_a_fact_whose_only_variant_starts_at_the_floor_answers_the_year_before_from_it() -> None:
+    fact = _fact(_variant("test.rate:floor", "0.10", valid_from=date(_FLOOR, 1, 1)))
+
+    resolved = _resolve(fact, date(_FLOOR - 1, 6, 15))
+
+    assert resolved.payload.value == Decimal("0.10")
+    assert resolved.projection_direction is TemporalProjectionDirection.BACKWARD
+    assert resolved.projected_from_date == date(_FLOOR, 1, 1)
+
+
+def test_a_fact_without_the_declaration_has_nothing_below_an_edition_opening_after_the_floor() -> None:
+    fact = _fact(_EDITIONS[1])
+
+    with pytest.raises(GovernedFactNotApplicableError):
         _resolve(fact, date(_FLOOR - 1, 6, 15))
 
 
-def test_a_filing_year_coordinate_stays_gated_for_a_standing_rate() -> None:
+def test_a_variant_whose_period_selector_opens_at_the_floor_answers_an_earlier_filing_year_as_a_projection() -> None:
     fact = _fact(
         {
             **_variant("test.rate:periodic", "0.10", valid_from=date(_FLOOR, 1, 1)),
@@ -172,8 +190,12 @@ def test_a_filing_year_coordinate_stays_gated_for_a_standing_rate() -> None:
         standing_rate={},
     )
 
-    with pytest.raises(RegistryValidationError, match="outside the supported filing years"):
-        _resolve(fact, date(_FLOOR - 1, 12, 31), filing_year=_FLOOR - 1)
+    resolved = _resolve(fact, date(_FLOOR - 1, 12, 31), filing_year=_FLOOR - 1)
+
+    assert resolved.payload.value == Decimal("0.10")
+    assert resolved.effective_date == date(_FLOOR - 1, 12, 31)
+    assert resolved.projection_direction is TemporalProjectionDirection.BACKWARD
+    assert resolved.projected_from_date == date(_FLOOR, 1, 1)
 
 
 def test_the_selector_narrows_the_claim_to_the_tracks_carrying_it() -> None:

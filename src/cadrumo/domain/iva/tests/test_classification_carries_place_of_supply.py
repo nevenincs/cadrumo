@@ -29,7 +29,6 @@ from datetime import date, timedelta
 import pytest
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
-from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.tests.published_authority import published_supported_filing_years
 
 from ..classification import CustomerTaxStatus, IvaInvoiceClassificationCriteria, TransactionKind
@@ -198,15 +197,13 @@ def test_the_provision_is_resolved_from_the_rule_and_not_from_the_category() -> 
 
 
 def test_the_grounding_is_resolved_against_the_transaction_date() -> None:
-    """The same rule answers inside its declared span and refuses outside it.
+    """The same rule answers inside its declared span and from the nearest edition outside it.
 
     Every row in the bundled table declares one span, so there is no year at
     which a rule's provision or nature CHANGES to assert against. What is
     assertable, and what this holds, is that the date is consulted rather than
-    ignored: the first and last grounded days resolve, and the days either side
-    of them refuse. A row whose span later stops short of a filing year will
-    stop answering for it here rather than answering from a rule that no longer
-    applies.
+    ignored: the first and last grounded days resolve, and so do the days
+    either side of them, from the edition at that end of the span.
     """
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         for day in (_FIRST_GROUNDED_DAY, _LAST_GROUNDED_DAY):
@@ -218,12 +215,11 @@ def test_the_grounding_is_resolved_against_the_transaction_date() -> None:
             assert grounding.window is not None
             assert grounding.window.covers_year(day.year)
 
-        # Below the supported floor the support gate refuses; above the horizon
-        # the registry carries the newest authored grounding forward.
-        with pytest.raises(RegistryValidationError, match="outside the supported filing years"):
-            classify_with_registry_rules(
-                _services_b2b_eu_outbound(on=_BEFORE_GROUNDING), operation=_authority_operation_for_test
-            )
+        below = classify_with_registry_rules(
+            _services_b2b_eu_outbound(on=_BEFORE_GROUNDING), operation=_authority_operation_for_test
+        ).place_of_supply
+        assert below is not None
+        assert below.establishing_reference == "ley-37-1992:art-69"
         carried = classify_with_registry_rules(
             _services_b2b_eu_outbound(on=_AFTER_GROUNDING), operation=_authority_operation_for_test
         ).place_of_supply

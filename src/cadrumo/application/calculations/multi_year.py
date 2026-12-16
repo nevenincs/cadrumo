@@ -199,7 +199,7 @@ class PreviousFilingSourceResolver:
                 source_kinds=self.owned_sources,
                 error=exc,
             )
-        attestable = declared_attestable_carry_requirements(snapshot, support=self._operation.supported_filing_years())
+        attestable = declared_attestable_carry_requirements(snapshot)
         return CalculationSourceResolution(
             resolver_id=self.resolver_id,
             owned_sources=self.owned_sources,

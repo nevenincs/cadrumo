@@ -14,8 +14,12 @@ from __future__ import annotations
 
 import pytest
 
-from cadrumo.domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
-from cadrumo.domain.calculations.registry.temporal import select_revision
+from cadrumo.core.authority_grade import RegistryAuthorityGrade
+from cadrumo.domain.calculations.registry.schema_references import (
+    TemporalProjectionDirection,
+    reachable_authority_grade,
+)
+from cadrumo.domain.calculations.registry.temporal import revision_temporal_resolution, select_revision
 from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions
 
 from ..compiler.authority import compiled_bundled_authority
@@ -70,13 +74,13 @@ def test_the_widened_envelope_reaches_below_the_filing_floor_and_keeps_its_ceili
     assert widened.hard_ceiling == committed.hard_ceiling
 
 
-def test_the_authored_history_authority_resolves_a_pre_floor_ejercicio_the_filing_envelope_refuses() -> None:
+def test_the_authored_history_authority_resolves_a_pre_floor_ejercicio_the_filing_envelope_projects() -> None:
     """The two scopes disagree about the oldest authored ejercicio, and that disagreement is the point.
 
     Modelo 100 authors an ejercicio below the filing floor. The filing envelope
-    refuses it and now says why; the authored-history authority resolves it. A
-    case whose subject is that source picks the second, and the refusal from the
-    first tells it so.
+    keys it to the floor and answers it as a backward projection; the
+    authored-history authority resolves the edition itself. A case whose subject
+    is that source picks the second.
     """
     filing = compiled_bundled_authority()
     committed = filing.catalogues.require_supported_filing_years()
@@ -84,8 +88,14 @@ def test_the_authored_history_authority_resolves_a_pre_floor_ejercicio_the_filin
     ejercicio = oldest.valid_from.year
     assert committed.floor > ejercicio
 
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError):
-        select_revision(filing.modelo("100"), filing_year=ejercicio, period="0A", support=committed)
+    projected = select_revision(filing.modelo("100"), filing_year=ejercicio, period="0A", support=committed)
+    assert projected.id != oldest.id
+    resolution = revision_temporal_resolution(projected, filing_year=ejercicio, period="0A", support=committed)
+    assert resolution.projection_direction is TemporalProjectionDirection.BACKWARD
+    assert (
+        reachable_authority_grade(RegistryAuthorityGrade.FILING, resolution.projection_direction)
+        is RegistryAuthorityGrade.CALCULATION
+    )
 
     history = authored_history_authority()
     revision = select_revision(
@@ -98,21 +108,15 @@ def test_the_authored_history_authority_resolves_a_pre_floor_ejercicio_the_filin
     assert revision.id == oldest.id
 
 
-def test_no_pending_orden_declaration_is_swallowed_by_the_envelope_gate() -> None:
-    """A pending-Orden year must sit inside the envelope, or its message is lost.
+def test_no_pending_orden_declaration_sits_outside_the_declared_bounds() -> None:
+    """A pending-Orden year must sit inside the declared bounds, or its message is lost.
 
-    `EjercicioOrdenNotYetPublishedError` exists to say something the plain
-    absence refusal cannot: this year is not an authoring gap anybody can
-    close, because AEAT has not issued the Orden yet. That refusal is built
-    only after the envelope gate has let the request through, so a pending
-    declaration for a year below the floor would be answered by the envelope
-    instead and its specific advice would never reach an operator.
-
-    Which is the RIGHT ordering -- below the floor, waiting for the Orden does
-    not help, so telling someone to wait would be wrong. What is not right is
-    authoring such a declaration and never learning it is inert. This asserts
-    the corpus stays out of that state, derived from the live declarations and
-    the live envelope so neither can drift into it unnoticed.
+    `EjercicioOrdenNotYetPublishedError` exists to say that AEAT has not issued
+    the year's Orden yet. A year outside the bounds is keyed to the nearest
+    bound before the corpus is searched, so a pending declaration for it would
+    be inert. This asserts the corpus stays out of that state, derived from the
+    live declarations and the live envelope so neither can drift into it
+    unnoticed.
     """
     authority = compiled_bundled_authority()
     support = authority.catalogues.require_supported_filing_years()
@@ -120,11 +124,11 @@ def test_no_pending_orden_declaration_is_swallowed_by_the_envelope_gate() -> Non
         (str(modelo.id), pending.filing_year)
         for modelo in authority.modelos
         for pending in modelo.pending_ejercicio_ordenes
-        if not support.admits_filing_year(pending.filing_year)
+        if support.clamp_coordinate(pending.filing_year) != pending.filing_year
     )
 
     assert not inert, (
         f"pending-Orden declarations sit outside the support envelope "
-        f"[floor={support.floor}, hard_ceiling={support.hard_ceiling}], so the envelope "
-        f"refusal preempts their message: {inert!r}"
+        f"[floor={support.floor}, hard_ceiling={support.hard_ceiling}], so they are keyed to a "
+        f"bound and their message is never reached: {inert!r}"
     )

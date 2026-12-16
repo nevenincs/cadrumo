@@ -96,9 +96,8 @@ def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
 
 ACQUISITION = acquisition_transaction()
 NAME = ActivityAssetDescriptorFacts(name="Office laptop", serial_number="SN-1")
-# The register's tests also claim the following year, and the registry admits a claim only up to the
-# support horizon (``claim_year_beyond_registry``), so the first year is the last one that still has a
-# following year inside the envelope.
+# The register's tests also read and claim the following year, so the first year is the last one whose
+# following year is still authored rather than projected.
 FIRST_YEAR = filing_year_envelope().horizon - 1
 _AT = datetime(FIRST_YEAR, 3, 1, 9, 0, tzinfo=UTC)
 
@@ -626,7 +625,7 @@ def test_the_years_of_an_element_are_its_service_window_inside_the_registry_supp
     assert register_years([row]) == row.years
 
 
-def test_a_decades_old_element_is_offered_only_the_years_the_registry_supports() -> None:
+def test_a_decades_old_element_is_offered_its_years_outside_the_support_as_projected() -> None:
     operations = ActivityAssetOperations(
         repository=MemoryRepository(),
         ledger=MemoryLedger(ACQUISITION),
@@ -644,7 +643,7 @@ def test_a_decades_old_element_is_offered_only_the_years_the_registry_supports()
     horizon = filing_year_envelope().horizon
     assert min(plan_row.tax_year for plan_row in operations.plan("laptop-1")) == decades_old < floor
     assert row.years == tuple(range(floor, horizon + 1))
-    assert row.projected_years == tuple(range(horizon + 1, FIRST_YEAR + 50 + 1))
+    assert row.projected_years == (*range(decades_old, floor), *range(horizon + 1, FIRST_YEAR + 50 + 1))
     assert register_years([row]) == row.years
 
 

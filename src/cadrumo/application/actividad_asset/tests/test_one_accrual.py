@@ -30,7 +30,7 @@ from cadrumo.domain.renta.actividad_asset.election import (
     AmortizationMethod,
     DirectEstimationRegime,
 )
-from cadrumo.domain.renta.actividad_asset.errors import ActividadAssetPeriodElapsedError, ActividadAssetUnsupportedError
+from cadrumo.domain.renta.actividad_asset.errors import ActividadAssetPeriodElapsedError
 from cadrumo.domain.renta.actividad_asset.lifecycle import (
     AcquisitionLineageReference,
     AcquisitionShape,
@@ -317,8 +317,9 @@ def test_the_plan_projection_is_display_only_and_forecast_and_claim_never_read_i
     assert rows[_FILING_YEAR + 10].absence is PlanFigureAbsence.BASIS_EXHAUSTED
     late = _year(operations, _FILING_YEAR + 10)
     assert late.amount == Decimal("1000.00")
-    with pytest.raises(ActividadAssetUnsupportedError, match="claim_year_beyond_registry"):
-        operations.record_claim(late, creating_operation="test.late")
+    recorded = operations.record_claim(late, creating_operation="test.late")
+    assert recorded.claim.tax_year == _FILING_YEAR + 10
+    assert recorded.claim.amount == Decimal("1000.00")
     (listed,) = operations.list_elements()
     assert listed.pending is not None
-    assert listed.pending.decimal == "10000.00"
+    assert Decimal(listed.pending.decimal) == Decimal("9000.00")

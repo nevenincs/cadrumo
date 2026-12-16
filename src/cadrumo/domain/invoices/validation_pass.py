@@ -45,7 +45,6 @@ from typing import cast
 from weakref import WeakKeyDictionary
 
 from ...core.errors.hierarchy import InternalInvariantError
-from ..calculations.registry.facts.resolution import reading_dated_facts_below_support
 from ..calculations.registry.governed_fact_boundary import (
     GovernedValidationMemo,
     require_explicit_authority,
@@ -75,13 +74,12 @@ def invoice_validation_pass(
     *,
     memo: GovernedValidationMemo | None = None,
 ) -> Generator[GovernedValidationMemo]:
-    """Open an explicit-authority validation memo and below-support read scope."""
+    """Open an explicit-authority validation memo."""
     selected = require_explicit_authority(authority, subject="invoice_validation_pass")
     if memo is not None and memo.authority is not selected:
         raise InternalInvariantError("invoice_validation_pass memo authority does not match supplied authority")
     active_memo = memo if memo is not None else GovernedValidationMemo(selected)
-    with reading_dated_facts_below_support():
-        yield active_memo
+    yield active_memo
 
 
 def _invoke_projection[R](

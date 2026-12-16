@@ -32,7 +32,6 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError
 
 from .....core.storage_taxonomy import StorageCategory
 from .....core.storage_taxonomy_locations import storage_path
@@ -40,6 +39,7 @@ from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.invoices.catalogue import InvoiceCatalogue
 from .....domain.invoices.enums import IvaRate, PaymentStatus
+from .....domain.invoices.errors import InvoiceValidationError
 from .....domain.invoices.models import Invoice, InvoiceLine, load_invoice
 from .....domain.iva.schema import InvoiceKind
 from ...storage.secure_object_namespaces import INVOICE_CATALOGUE_NAMESPACE
@@ -217,7 +217,9 @@ def test_deleting_a_populated_optional_field_from_disk_surfaces_as_refusal(
 
         mutate_encrypted_secure_object_json(profile.repository._engine, row_statement=stmt, mutate=mutate)
 
-        with pytest.raises(ValidationError, match="fx_rate, fx_rate_date and fx_rate_source must be set together"):
+        with pytest.raises(
+            InvoiceValidationError, match="fx_rate, fx_rate_date and fx_rate_source must be set together"
+        ):
             repo.load(operation=operation)
 
 
@@ -255,7 +257,7 @@ def test_a_genuinely_unparseable_optional_field_still_refuses(
 
         mutate_encrypted_secure_object_json(profile.repository._engine, row_statement=stmt, mutate=mutate)
 
-        with pytest.raises(ValidationError, match="fx_rate could not be parsed as a decimal"):
+        with pytest.raises(InvoiceValidationError, match="fx_rate could not be parsed as a decimal"):
             repo.load(operation=operation)
 
 

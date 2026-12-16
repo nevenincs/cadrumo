@@ -83,9 +83,9 @@ def test_lorca_applicability_across_declared_support_and_projection_boundaries()
     years = tuple(range(support.floor, upper + 1))
     if support.hard_ceiling is None:
         years += (support.horizon + 1,)
-    assert not support.admits_filing_year(support.floor - 1)
+    assert support.clamp_coordinate(support.floor - 1) == support.floor
     if support.hard_ceiling is not None:
-        assert not support.admits_filing_year(support.hard_ceiling + 1)
+        assert support.clamp_coordinate(support.hard_ceiling + 1) == support.hard_ceiling
     for year in years:
         for month, day in ((1, 1), (12, 31)):
             coordinate = date(year, month, day)

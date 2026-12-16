@@ -36,8 +36,12 @@ from _pytest.mark import ParameterSet
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.core.tax_domain import TaxDomain
-from cadrumo.domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError, NoRevisionForPeriodError
-from cadrumo.domain.calculations.registry.temporal import select_revision
+from cadrumo.domain.calculations.registry.errors import NoRevisionForPeriodError
+from cadrumo.domain.calculations.registry.schema_references import (
+    TemporalProjectionDirection,
+    reachable_authority_grade,
+)
+from cadrumo.domain.calculations.registry.temporal import revision_temporal_resolution, select_revision
 from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions
 from cadrumo.domain.calculations.registry.tests.snapshot_support import build_snapshot
 
@@ -208,9 +212,17 @@ def test_modelo_763_selects_each_evidenced_design_era_with_its_deadline(
     assert (window.opens_on, window.closes_on) == (opens_on, closes_on)
 
     support = catalogues.require_supported_filing_years()
-    if not support.admits_filing_year(filing_year):
-        with pytest.raises(FilingYearOutsideSupportEnvelopeError):
-            select_revision(modelo, filing_year=filing_year, period=period, support=support)
+    if support.clamp_coordinate(filing_year) != filing_year:
+        selected = select_revision(modelo, filing_year=filing_year, period=period, support=support)
+        resolution = revision_temporal_resolution(selected, filing_year=filing_year, period=period, support=support)
+        expected_direction = (
+            TemporalProjectionDirection.BACKWARD if filing_year < support.floor else TemporalProjectionDirection.FORWARD
+        )
+        assert resolution.projection_direction is expected_direction
+        assert reachable_authority_grade(RegistryAuthorityGrade.FILING, resolution.projection_direction) in (
+            RegistryAuthorityGrade.APPLICABILITY,
+            RegistryAuthorityGrade.CALCULATION,
+        )
         return
     snapshot = build_snapshot(
         modelo,

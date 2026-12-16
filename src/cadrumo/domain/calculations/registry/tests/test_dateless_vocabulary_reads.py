@@ -64,7 +64,7 @@ def test_the_dateless_eu_eea_country_set_is_the_envelope_union_whatever_the_run_
     authority: GovernedFactSource,
 ) -> None:
     with frozen_clock(_outside_the_envelope()):
-        assert not filing_year_envelope().admits_coordinate(today_madrid().year)
+        assert today_madrid().year < filing_year_envelope().floor
         dateless = ue_eea_country_codes(authority=authority)
 
     assert dateless == _union_of_dated_reads(lambda on: ue_eea_country_codes(effective_date=on, authority=authority))

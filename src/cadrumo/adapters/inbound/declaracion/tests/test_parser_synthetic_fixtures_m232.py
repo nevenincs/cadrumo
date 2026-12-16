@@ -7,7 +7,11 @@ from pathlib import Path
 import pytest
 
 from .....domain.calculations.registry.authority import bundled_indexed_authority
-from ..errors import DeclaracionParseError
+from .....domain.calculations.registry.schema_references import TemporalProjectionDirection
+from .....domain.calculations.registry.tests.published_authority import (
+    assert_projected_outside_support,
+    published_snapshot,
+)
 from ..parser import parse_declaracion
 from .parser_boundary_support import (
     expected_period,
@@ -84,17 +88,24 @@ def test_parser_extracts_modelo_232_synthetic_fixture_targets(
     M232_UNSUPPORTED_FIXTURE_PARAMS,
     ids=[revision_id for _path, _year, revision_id, _ejercicio in M232_UNSUPPORTED_FIXTURE_PARAMS],
 )
-def test_parser_refuses_modelo_232_synthetic_fixture_below_the_supported_floor(
+def test_parser_reads_modelo_232_synthetic_fixture_below_the_supported_floor(
     fixture_path: Path,
     year: int,
     revision_id: str,
     expected_ejercicio: str,
 ) -> None:
-    """A fixture for a year outside the support envelope is refused, never resolved."""
-    with pytest.raises(DeclaracionParseError), bundled_indexed_authority().operation() as operation:
-        parse_declaracion(
+    """A fixture for a year below the declared years is read against the nearest edition, as a projection."""
+    snapshot = published_snapshot("232", filing_year=year, period="0A")
+    assert_projected_outside_support(snapshot, TemporalProjectionDirection.BACKWARD)
+
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(
             fixture_path, modelo_override="232", año_override=year, period_override="0A", operation=operation
         )
+
+    assert filing.registry_snapshot_ref is not None
+    assert filing.registry_snapshot_ref.modelo_year == year
+    assert filing.registry_snapshot_ref.revision_id == str(snapshot.revision.id)
 
 
 def _assert_modelo_232_round_trip(

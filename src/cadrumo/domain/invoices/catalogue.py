@@ -11,6 +11,7 @@ from pydantic import (
     BaseModel,
     Field,
     SkipValidation,
+    ValidationError,
     ValidationInfo,
     field_serializer,
     field_validator,
@@ -36,7 +37,30 @@ from .models import (
     validate_invoice,
     validated_invoice,
 )
+from .rule_findings import refusal_causes
 from .validation_pass import invoice_validation_pass
+
+
+def refusal_naming_invoice(
+    invoice_id: str | None,
+    error: InvoiceValidationError | ValidationError,
+) -> InvoiceValidationError:
+    """Return the refusal of one invoice's validation with that invoice named in its context.
+
+    A validator's refusal crosses pydantic as the cause of a ``ValidationError``;
+    it is recovered so its own class, words and context survive. The caller
+    raises the result ``from`` the original.
+    """
+    causes, _fields = refusal_causes(error)
+    cause = next((item for item in causes if isinstance(item, InvoiceValidationError)), None)
+    named: dict[str, object] = {} if invoice_id is None else {"invoice_id": invoice_id}
+    if cause is None:
+        return InvoiceValidationError("an invoice record failed validation", context=named)
+    return type(cause)(
+        str(cause) or None,
+        context={**named, **(cause.context or {})},
+        translated_message=cause.translated_message,
+    )
 
 
 def _catalogue_invoice(
@@ -163,19 +187,14 @@ class InvoiceCatalogue(BaseModel):
         with invoice_validation_pass(selected, memo=memo) as active_memo:
             validated: dict[str, Invoice] = {}
             for key, invoice in self.invoices.items():
-                if write_admission:
-                    validated[key] = validate_invoice(
-                        invoice,
-                        authority=selected,
-                        memo=active_memo,
-                        write_admission=True,
+                try:
+                    validated[key] = (
+                        validate_invoice(invoice, authority=selected, memo=active_memo, write_admission=True)
+                        if write_admission
+                        else validated_invoice(invoice, authority=selected, memo=active_memo)
                     )
-                else:
-                    validated[key] = validated_invoice(
-                        invoice,
-                        authority=selected,
-                        memo=active_memo,
-                    )
+                except (InvoiceValidationError, ValidationError) as exc:
+                    raise refusal_naming_invoice(key, exc) from exc
         if all(validated[key] is invoice for key, invoice in self.invoices.items()):
             return self
         return self.model_copy(update={"invoices": MappingProxyType(validated)})
@@ -349,14 +368,19 @@ def _validate_stored_invoice(
     memo: GovernedValidationMemo | None = None,
 ) -> Invoice:
     """Validate one authenticated stored record against ``authority`` and check its key."""
-    invoice = load_invoice(
-        record,
-        authority=authority,
-        memo=memo,
-        authenticated_stored_read=True,
-    )
-    if invoice.invoice_id != invoice_id:
-        raise InvoiceValidationError(f"catalogue key {invoice_id!r} does not match invoice_id {invoice.invoice_id!r}")
+    try:
+        invoice = load_invoice(
+            record,
+            authority=authority,
+            memo=memo,
+            authenticated_stored_read=True,
+        )
+        if invoice.invoice_id != invoice_id:
+            raise InvoiceValidationError(
+                f"catalogue key {invoice_id!r} does not match invoice_id {invoice.invoice_id!r}"
+            )
+    except (InvoiceValidationError, ValidationError) as exc:
+        raise refusal_naming_invoice(invoice_id, exc) from exc
     return invoice
 
 

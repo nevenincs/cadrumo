@@ -672,7 +672,7 @@ def test_indexed_temporal_selection_composes_separately_stored_layouts() -> None
             (modelo_id, revision_id)
             for modelo_id, revision_id in sorted(operation.revision_ids())
             if operation.revision_with_export_layouts(modelo_id, revision_id).export_layouts
-            and support.admits_filing_year(operation.revision(modelo_id, revision_id).valid_from.year)
+            and operation.revision(modelo_id, revision_id).valid_from.year in support.years
             and operation.revision(modelo_id, revision_id).period_selector.declared_periods
         )
         modelo_id, revision_id = bearing

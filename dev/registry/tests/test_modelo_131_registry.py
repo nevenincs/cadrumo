@@ -113,7 +113,7 @@ _NEXT_CALENDAR_REF = f"aeat-calendario-contribuyente-{_CALENDAR_EXERCISE + 1}"
 def test_modelo_131_calendar_exercise_deadline_census_dates_sources_and_ownership(
     modelo_131_registry: tuple[ModeloDefinition, RegistryCatalogues],
 ) -> None:
-    assert committed_supported_filing_years().admits_coordinate(_CALENDAR_EXERCISE)
+    assert committed_supported_filing_years().clamp_coordinate(_CALENDAR_EXERCISE) == _CALENDAR_EXERCISE
     modelo, catalogues = modelo_131_registry
     revision = modelo.revisions[str(revision_covering("131", _CALENDAR_EXERCISE).id)]
     windows = {(window.filing_year, window.period.registry_token): window for window in revision.deadline_windows}

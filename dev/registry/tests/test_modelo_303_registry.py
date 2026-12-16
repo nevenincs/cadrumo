@@ -7,12 +7,16 @@ from datetime import date, timedelta
 
 import pytest
 
+from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
-from cadrumo.domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo.domain.calculations.registry.schema_catalogues import RegistryCatalogues
-from cadrumo.domain.calculations.registry.temporal import select_revision
+from cadrumo.domain.calculations.registry.schema_references import (
+    TemporalProjectionDirection,
+    reachable_authority_grade,
+)
+from cadrumo.domain.calculations.registry.temporal import revision_temporal_resolution, select_revision
 from cadrumo.domain.calculations.registry.tests.authored_editions import (
     authored_revisions,
     filing_year_envelope,
@@ -212,16 +216,17 @@ def test_modelo_303_snapshot_builds_for_each_quarter() -> None:
         )
         assert snapshot.revision.id == str(rev_early_metadata.id if period == "1T" else rev_current_metadata.id)
 
-    # The retirement of the span below the floor is asserted, not merely worked around: the floor
-    # refuses rather than silently resolving an earlier filing under the floor edition's norms.
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError):
-        build_snapshot(
-            modelo,
-            catalogues,
-            source_root=bundled_path(),
-            filing_year=filing_year_envelope().floor - 1,
-            period="1T",
-        )
+    # Below the floor the request is keyed to the floor's edition and reported as a projection,
+    # so an earlier filing never reaches filing grade under the floor edition's norms.
+    below = filing_year_envelope().floor - 1
+    support = catalogues.require_supported_filing_years()
+    selected = select_revision(modelo, filing_year=below, period="1T", support=support)
+    resolution = revision_temporal_resolution(selected, filing_year=below, period="1T", support=support)
+    assert resolution.projection_direction is TemporalProjectionDirection.BACKWARD
+    assert (
+        reachable_authority_grade(RegistryAuthorityGrade.FILING, resolution.projection_direction)
+        is RegistryAuthorityGrade.CALCULATION
+    )
 
 
 def _assert_further_sources_are_cited_forms(revision: ModeloRevision, catalogues: RegistryCatalogues) -> None:

@@ -6,9 +6,14 @@ from datetime import date
 
 import pytest
 
+from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.resources.bundled_data import bundled_path
-from cadrumo.domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from cadrumo.domain.calculations.registry.schema_input_kind import InputKind
+from cadrumo.domain.calculations.registry.schema_references import (
+    TemporalProjectionDirection,
+    reachable_authority_grade,
+)
+from cadrumo.domain.calculations.registry.temporal import revision_temporal_resolution, select_revision
 from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions, revision_last_exercise
 from cadrumo.domain.calculations.registry.tests.snapshot_support import build_snapshot
 
@@ -80,23 +85,18 @@ _FIRST_DESIGN_EJERCICIO = oldest_authored_edition("347")
 
 
 @pytest.mark.parametrize("filing_year", range(_FIRST_DESIGN_EJERCICIO - 3, _FIRST_DESIGN_EJERCICIO))
-def test_the_ejercicios_before_the_first_design_resolve_to_no_revision(filing_year: int) -> None:
-    """The ejercicios before the first design are deliberately unserved, and must REFUSE rather than resolve.
+def test_the_ejercicios_before_the_first_design_are_claimed_by_no_revision(filing_year: int) -> None:
+    """No revision claims the ejercicios before the first design; a request for one is a backward projection.
 
     The revision covering them cited ``aeat-dr-347-2011`` -- a design AEAT
     published for ejercicio 2011 onward -- so those years were being written at
     2011 offsets. Narrowing it to 2011-2024 removed that, and the years are now
     uncovered until their own designs are authored.
 
-    Asserted rather than dropped from the parametrisation above, because a year
-    that silently resolves to a NEIGHBOURING revision is the exact failure the
-    narrowing exists to prevent: it would build cleanly and file wrong bytes.
-
     Both halves are asserted separately. The narrowing itself is read off the
-    revisions' own period selectors, because the resolver never reaches them:
-    these years sit below the registry support floor, so the envelope turns the
-    request away first and a refusal alone would no longer prove the selectors
-    were narrowed at all.
+    revisions' own period selectors. These years sit below the registry support
+    floor, so selection keys them to the floor's edition and reports a backward
+    projection, which reaches calculation grade at most and so cannot file.
     """
     modelo, catalogues = _load_modelo_347()
 
@@ -107,17 +107,13 @@ def test_the_ejercicios_before_the_first_design_resolve_to_no_revision(filing_ye
     )
     assert not claiming, f"{filing_year} is still claimed by {claiming!r}"
 
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError) as caught:
-        build_snapshot(
-            modelo,
-            catalogues,
-            source_root=bundled_path(),
-            filing_year=filing_year,
-            period="0A",
-        )
-
-    assert "347" in str(caught.value) or str(filing_year) in str(caught.value), (
-        f"the refusal must name the modelo or the year it could not serve: {caught.value}"
+    support = catalogues.require_supported_filing_years()
+    selected = select_revision(modelo, filing_year=filing_year, period="0A", support=support)
+    resolution = revision_temporal_resolution(selected, filing_year=filing_year, period="0A", support=support)
+    assert resolution.projection_direction is TemporalProjectionDirection.BACKWARD
+    assert (
+        reachable_authority_grade(RegistryAuthorityGrade.FILING, resolution.projection_direction)
+        is RegistryAuthorityGrade.CALCULATION
     )
 
 

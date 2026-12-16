@@ -210,11 +210,11 @@ def test_a_stored_view_cannot_be_built_outside_the_entry_point() -> None:
 
 
 def _refusal_of(invoice_id: str, record: dict[str, object], *, authority: GovernedFactSource) -> str:
-    with pytest.raises((ValidationError, InvoiceValidationError)) as caught:
+    with pytest.raises(InvoiceValidationError) as caught:
         decode_authenticated_invoice_catalogue({invoice_id: record}, authority=authority).require(
             invoice_id, authority=authority
         )
-    return str(caught.value)
+    return str(caught.value.__cause__)
 
 
 def test_a_rate_not_in_force_on_the_devengo_date_is_still_refused(operation: GovernedFactSource) -> None:
@@ -308,11 +308,11 @@ def test_a_read_validates_only_the_invoices_it_returns(operation: GovernedFactSo
     assert [invoice.invoice_id for invoice in catalogue.values(kind=InvoiceKind.ISSUED, authority=operation)] == [
         issued_id
     ]
-    with pytest.raises(ValidationError, match="invoice must carry at least one line"):
+    with pytest.raises(InvoiceValidationError, match="invoice must carry at least one line"):
         catalogue.require(received_id, authority=operation)
-    with pytest.raises(ValidationError, match="invoice must carry at least one line"):
+    with pytest.raises(InvoiceValidationError, match="invoice must carry at least one line"):
         catalogue.values(authority=operation)
-    with pytest.raises(ValidationError, match="invoice must carry at least one line"):
+    with pytest.raises(InvoiceValidationError, match="invoice must carry at least one line"):
         catalogue.values(kind=InvoiceKind.RECEIVED, authority=operation)
     assert catalogue.get("f" * 64, authority=operation) is None
 
@@ -323,7 +323,7 @@ def test_a_malformed_kind_refuses_a_filtered_list_instead_of_dropping_out(operat
     record["kind"] = "ISSUED"
     catalogue = decode_authenticated_invoice_catalogue({invoice_id: record}, authority=operation)
 
-    with pytest.raises(ValidationError, match="kind must be an InvoiceKind"):
+    with pytest.raises(InvoiceValidationError, match="kind must be an InvoiceKind"):
         catalogue.values(kind=InvoiceKind.RECEIVED, authority=operation)
 
 

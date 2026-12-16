@@ -122,7 +122,6 @@ def test_future_periods_use_late_mapping_after_the_2026_override(
     support = authority_operation.supported_filing_years()
     effective_date = period_end_date(filing_year, period, authority=authority_operation)
     assert filing_year > support.horizon
-    assert support.admits_filing_year(filing_year)
 
     revision = authority_operation.revision_for_context(
         "303", filing_year=filing_year, period=period, on=effective_date

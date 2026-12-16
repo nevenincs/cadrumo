@@ -312,12 +312,6 @@ class CrossPeriodDependencyRequirement(BaseModel):
     legal_refs: tuple[LegalRefId, ...] = Field(min_length=1)
     source_refs: tuple[SourceRefId, ...] = Field(min_length=1)
     requires_member_fan_in: bool = False
-    source_outside_envelope: bool = Field(default=False, exclude=True)
-    """Whether the pinned support envelope refuses ``filing_year``, so no return for it can be held.
-
-    Derived from the authority generation the requirement was built under, never
-    declared by the registry, so it is not part of the requirement's serialized form.
-    """
 
     @model_validator(mode="after")
     @pydantic_validation_boundary

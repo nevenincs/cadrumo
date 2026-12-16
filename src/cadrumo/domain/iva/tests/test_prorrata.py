@@ -460,13 +460,24 @@ def test_validate_prorrata_reference_rejects_usage_ratio_and_malformed_values(
     for reference_id in (
         "telefonia_movil",
         "usage_ratio:telefonia_movil",
-        "prorrata:1999:provisional:general",
         "prorrata:2026:usage_ratio_personal:general",
         "prorrata:2026:provisional:usage_ratio_personal",
         "prorrata:2026:provisional:general:sector with spaces",
     ):
         with pytest.raises(ProrrataInputError):
             validate_prorrata_reference(reference_id, authority=_registry_authority_scope)
+
+
+def test_validate_prorrata_reference_accepts_a_year_below_the_declared_years(
+    _registry_authority_scope: PinnedAuthorityOperation,
+) -> None:
+    below = _registry_authority_scope.supported_filing_years().floor - 1
+    reference_id = f"prorrata:{below}:provisional:general"
+
+    reference = validate_prorrata_reference(reference_id, authority=_registry_authority_scope)
+
+    assert reference.reference_id == reference_id
+    assert reference.year == below
 
 
 def test_prorrata_reference_schema_rejects_noncanonical_payload() -> None:

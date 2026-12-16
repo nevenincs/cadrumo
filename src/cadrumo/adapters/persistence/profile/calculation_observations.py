@@ -16,7 +16,6 @@ from typing import ClassVar, override
 
 from pydantic import BaseModel
 
-from cadrumo.application.calculations.iva_compensation_history import require_decision_boundary_sources_current
 from cadrumo.application.calculations.m303_carry_ingress import normalize_m303_carry_observation_envelope
 from cadrumo.application.calculations.observations_repository import (
     IvaWalletDecisionEnvelopePayload,
@@ -520,7 +519,6 @@ class IvaWalletDecisionRepository(SecureBoundRepository[IvaWalletDecisionEnvelop
 
     def _require_current(self, decision: IvaCompensationReconciliationDecision) -> None:
         require_decision_registry_coordinates_current(decision, operation=self._operation)
-        require_decision_boundary_sources_current(decision, operation=self._operation)
 
     @override
     def extract_identifier(self, payload: IvaWalletDecisionEnvelopePayload) -> str:

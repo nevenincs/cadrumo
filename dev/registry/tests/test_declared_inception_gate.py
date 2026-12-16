@@ -15,7 +15,6 @@ from collections.abc import Callable
 import pytest
 
 from cadrumo.domain.calculations.registry.errors import (
-    FilingYearOutsideSupportEnvelopeError,
     NoRevisionForPeriodError,
 )
 from cadrumo.domain.calculations.registry.modelo_inception import DeclaredInception, UnauthoredBefore
@@ -173,7 +172,6 @@ def test_a_year_before_a_declared_inception_is_refused_by_every_selector() -> No
                 for select in _every_selector(modelo, support, filing_year=filing_year, period=period):
                     with pytest.raises(NoRevisionForPeriodError) as excinfo:
                         select()
-                    assert not isinstance(excinfo.value, FilingYearOutsideSupportEnvelopeError)
                     assert excinfo.value.modelo_id == str(modelo.id)
                     assert excinfo.value.filing_year == filing_year
 

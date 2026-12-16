@@ -19,6 +19,7 @@ from typing import override
 
 import pytest
 
+from cadrumo.domain.calculations.registry import governed_fact_editions as governed_fact_editions_module
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.facts.resolution import GovernedFactQuery, ResolvedGovernedFact
 from cadrumo.domain.calculations.registry.form_codes import resolve_form_codes
@@ -117,8 +118,11 @@ def recording(operation: PinnedAuthorityOperation) -> Iterator[PinnedAuthorityOp
 
 @pytest.mark.parametrize("case", _CASES, ids=lambda case: case[0])
 def test_a_kept_catalogue_resolves_only_the_fact_it_is_kept_by(
-    recording: PinnedAuthorityOperation, case: tuple[str, str, _Resolve, bool]
+    recording: PinnedAuthorityOperation,
+    case: tuple[str, str, _Resolve, bool],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(governed_fact_editions_module, "_ANSWERS", {})
     _name, fact_id, resolve, _undated = case
     envelope = recording.supported_filing_years()
     for year in (envelope.floor - 1, envelope.floor, envelope.horizon):

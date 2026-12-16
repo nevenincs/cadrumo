@@ -1,9 +1,8 @@
 """The carry gate re-confirms prior filings below the supported filing floor.
 
-The support envelope decides which years the product files; it does not decide
-which design the law applied to an earlier year. A carried prior-year value is
-therefore re-confirmed against the law-selected revision even when that year
-sits below the floor, and a stamp naming any other revision is still refused.
+A year below the floor is answered from the edition of the floor year. A carried
+prior-year value is re-confirmed against that projected selection, and a stamp
+naming any other revision is still refused.
 """
 
 from __future__ import annotations
@@ -25,10 +24,11 @@ def _below_floor_year() -> int:
 
 
 def _law_selected_m100_revision(operation: PinnedAuthorityOperation, year: int) -> str:
+    projected = operation.supported_filing_years().projection_coordinate(year)
     covering = [
         revision
         for revision in operation.modelo_directory("100").revisions
-        if revision.period_selector.includes_year(year)
+        if revision.period_selector.includes_year(projected)
     ]
     assert len(covering) == 1, f"expected one authored modelo 100 revision covering {year}"
     return str(covering[0].id)

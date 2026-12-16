@@ -85,11 +85,12 @@ def _store_legacy_snapshot(
 
 
 def _store_snapshot_below_support_floor(operation: PinnedAuthorityOperation, bucket_id: str) -> Borrador100Snapshot:
-    """Store an active snapshot whose year the registry authors but its support envelope refuses."""
-    filing_year = operation.supported_filing_years().floor - 1
+    """Store an active snapshot for the year below the floor, stamped with the edition that year projects from."""
+    support = operation.supported_filing_years()
+    filing_year = support.floor - 1
     period = Period.from_year_and_code(filing_year, "0A")
     revision_id = select_authored_revision_metadata(
-        operation.modelo_directory("100"), filing_year=filing_year, period="0A"
+        operation.modelo_directory("100"), filing_year=support.projection_coordinate(filing_year), period="0A"
     ).id
     ref = RegistrySnapshotRef(modelo="100", revision_id=revision_id, modelo_year=filing_year, period="0A")
     values = {_CERTIFICATE: Decimal("15.25")}
@@ -186,7 +187,7 @@ def test_a_snapshot_whose_revision_no_longer_reconfirms_is_refused_with_that_rea
     ]
 
 
-def test_a_snapshot_outside_the_support_envelope_is_refused_while_the_others_still_read(
+def test_a_snapshot_below_the_support_floor_reads_against_the_projected_edition(
     tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path) as runtime:
@@ -196,12 +197,10 @@ def test_a_snapshot_outside_the_support_envelope_is_refused_while_the_others_sti
         reading = service.read_snapshots(operation=operation)
         latest = service.read_latest_for_year(filing_year=outside.filing_year, operation=operation)
 
-    assert reading.readable == (valid,)
-    assert [(item.snapshot.snapshot_id, item.reason) for item in reading.refused] == [
-        (outside.snapshot_id, Borrador100SnapshotRefusalReason.COORDINATE_OUTSIDE_SUPPORT)
-    ]
-    assert latest.readable == ()
-    assert [item.reason for item in latest.refused] == [Borrador100SnapshotRefusalReason.COORDINATE_OUTSIDE_SUPPORT]
+    assert {snapshot.snapshot_id for snapshot in reading.readable} == {outside.snapshot_id, valid.snapshot_id}
+    assert reading.refused == ()
+    assert latest.readable == (outside,)
+    assert latest.refused == ()
 
 
 def test_a_capture_with_an_inadmissible_key_writes_nothing(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:

@@ -14,7 +14,7 @@ from cadrumo.application.storage.calc_sheets.records import (
     TabName,
 )
 from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
-from cadrumo.domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
+from cadrumo.domain.calculations.registry.errors import NoRevisionForPeriodError, RegistryValidationError
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.temporal import RevisionSelectionMetadata
 from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions, filing_year_envelope
@@ -51,8 +51,10 @@ def test_historical_232_assembly_preserves_real_registry_inputs_without_a_snapsh
     historical = _historical_revisions("232")[-1]
     year = _last_full_exercise(historical)
     revision_id = str(historical.id)
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError):
+    with pytest.raises(NoRevisionForPeriodError):
         authority.snapshot("232", filing_year=year, period="0A", revision_id=revision_id)
+    with pytest.raises(RegistryValidationError, match="reaches 'calculation' authority at most"):
+        authority.snapshot("232", filing_year=year, period="0A")
     source = load_workbook_template_source(
         "232",
         revision_id=revision_id,
@@ -86,8 +88,10 @@ def test_historical_308_preview_keeps_filing_refusal_and_real_formula(
     authority = governed_fact_scope
     historical = _historical_revisions("308")[-1]
     year = _last_full_exercise(historical)
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError):
+    with pytest.raises(NoRevisionForPeriodError):
         authority.snapshot("308", filing_year=year, period="0A", revision_id=str(historical.id))
+    with pytest.raises(RegistryValidationError, match="reaches 'calculation' authority at most"):
+        authority.snapshot("308", filing_year=year, period="0A")
     source, plan = build_historical_refund_plan(year=year, authority=governed_fact_scope)
     values = {v.casilla_id: v.value for v in refund_inputs(year, historical=True).values}
     assert values["papel-nif"] == "12345678Z"

@@ -12,7 +12,6 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError
 
 from .....core.storage_taxonomy import StorageCategory
 from .....core.storage_taxonomy_locations import storage_path
@@ -21,6 +20,7 @@ from .....domain.calculations.registry.governed_fact_scope import GovernedFactSo
 from .....domain.invoices.business_premises import BusinessPremisesLease, SituacionInmueble
 from .....domain.invoices.catalogue import InvoiceCatalogue
 from .....domain.invoices.enums import IvaRate, PaymentStatus
+from .....domain.invoices.errors import InvoiceValidationError
 from .....domain.invoices.models import Invoice, InvoiceLine, load_invoice
 from .....domain.iva.schema import InvoiceKind
 from .....domain.transactions.raw_transaction import RawProvenance, SourceFormat
@@ -224,7 +224,7 @@ def test_encrypted_malformed_non_null_lease_family_refuses_catalogue_read(
             mutate=set_invalid_situation,
         )
 
-        with pytest.raises(ValidationError):
+        with pytest.raises(InvoiceValidationError):
             repo.load(operation=operation)
 
 
@@ -360,5 +360,5 @@ def test_invoice_catalogue_tampered_identity_field_surfaces_at_load(
 
         mutate_encrypted_secure_object_json(profile.repository._engine, row_statement=stmt, mutate=mutate)
 
-        with pytest.raises(ValidationError):
+        with pytest.raises(InvoiceValidationError):
             repo.load(operation=operation)

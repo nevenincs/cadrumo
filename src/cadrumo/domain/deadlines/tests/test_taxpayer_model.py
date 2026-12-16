@@ -637,16 +637,17 @@ class TestMultiplePagadoresReducedLimitSchedule:
         for year, expected in cases:
             assert resolve_multiple_pagadores_reduced_limit(year, facts=_deadline_facts(year)) == expected, year
 
-    @pytest.mark.parametrize("edge", ("below_floor", "past_horizon"))
-    def test_reduced_limit_fails_closed_outside_the_published_mapping(self, edge: str) -> None:
+    def test_reduced_limit_below_the_floor_resolves(self) -> None:
         support = published_supported_filing_years()
         assert support is not None
-        if edge == "below_floor":
-            filing_year, refusal = support.floor - 1, "outside the supported filing years"
-        else:
-            filing_year = support.horizon + 1
-            refusal = f"has no entry for {filing_year}"
-        with pytest.raises(RegistryValidationError, match=refusal):
+        filing_year = support.floor - 1
+        assert resolve_multiple_pagadores_reduced_limit(filing_year, facts=_deadline_facts(filing_year)) > 0
+
+    def test_reduced_limit_fails_closed_past_the_published_mapping(self) -> None:
+        support = published_supported_filing_years()
+        assert support is not None
+        filing_year = support.horizon + 1
+        with pytest.raises(RegistryValidationError, match=f"has no entry for {filing_year}"):
             resolve_multiple_pagadores_reduced_limit(filing_year, facts=_deadline_facts(filing_year))
 
     def test_reduced_limit_resolution_retains_mapping_provenance(self) -> None:

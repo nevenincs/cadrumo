@@ -709,7 +709,9 @@ def test_a_modelo_without_a_declared_clause_has_no_cutoff(operation: PinnedAutho
     assert resolved.clause is None
 
 
-def test_a_coordinate_below_the_support_floor_has_no_cutoff_rule(operation: PinnedAuthorityOperation) -> None:
+def test_a_coordinate_below_the_support_floor_derives_its_cutoff_as_a_backward_projection(
+    operation: PinnedAuthorityOperation,
+) -> None:
     floor = operation.supported_filing_years().floor
     period = Period.from_year_and_code(floor - 1, "1T")
     window = DeadlineWindowDefinition.model_validate(
@@ -726,5 +728,6 @@ def test_a_coordinate_below_the_support_floor_has_no_cutoff_rule(operation: Pinn
     )
 
     answer = derive_payment_cutoff("303", window, operation=operation)
-    assert isinstance(answer, UnavailablePaymentCutoff)
-    assert answer.reason is PaymentCutoffUnavailableReason.NO_CLAUSE
+    assert isinstance(answer, DerivedPaymentCutoff)
+    assert answer.clause.projection_direction is TemporalProjectionDirection.BACKWARD
+    assert answer.procedure.projection_direction is TemporalProjectionDirection.BACKWARD

@@ -20,7 +20,6 @@ import pytest
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.domain.calculations.registry.errors import (
     AmbiguousRevisionSelectionError,
-    FilingYearOutsideSupportEnvelopeError,
     NoRevisionForPeriodError,
     RegistrySnapshotError,
 )
@@ -28,7 +27,10 @@ from cadrumo.domain.calculations.registry.relations import relation_source_requi
 from cadrumo.domain.calculations.registry.revision_contracts import NoPredecessor
 from cadrumo.domain.calculations.registry.schema import ModeloDefinition
 from cadrumo.domain.calculations.registry.schema_deadlines import DeadlineWindowDefinition
-from cadrumo.domain.calculations.registry.schema_references import TemporalProjectionDirection
+from cadrumo.domain.calculations.registry.schema_references import (
+    TemporalProjectionDirection,
+    reachable_authority_grade,
+)
 from cadrumo.domain.calculations.registry.snapshot_globals import SupportedFilingYearsCatalogue
 from cadrumo.domain.calculations.registry.temporal import (
     ModeloRevisionDirectory,
@@ -133,13 +135,25 @@ def test_equal_distance_projection_uses_the_earlier_authored_anchor() -> None:
     assert selected.id == earlier
 
 
-def test_projection_obeys_global_boundaries_and_reports_actual_no_source() -> None:
-    """The two gates and the authoring gap are separately typed refusals.
+def _assert_keyed_to_bound(
+    modelo: ModeloDefinition,
+    support: SupportedFilingYearsCatalogue,
+    filing_year: int,
+    direction: TemporalProjectionDirection,
+) -> None:
+    selected = select_revision(modelo, filing_year=filing_year, period="0A", support=support)
+    bound = support.clamp_coordinate(filing_year)
+    assert selected.id == select_revision(modelo, filing_year=bound, period="0A", support=support).id
+    resolution = revision_temporal_resolution(selected, filing_year=filing_year, period="0A", support=support)
+    assert resolution.projection_direction is direction
+    assert (
+        reachable_authority_grade(RegistryAuthorityGrade.FILING, resolution.projection_direction)
+        is RegistryAuthorityGrade.CALCULATION
+    )
 
-    Below the floor and above a hard ceiling the ENVELOPE refused; inside the
-    envelope with an undeclared period the CORPUS has nothing. They are not the
-    same fact and no longer share an error type.
-    """
+
+def test_projection_crosses_global_boundaries_and_reports_actual_no_source() -> None:
+    """A year outside a bound is answered from the bound; an undeclared period is an authoring gap."""
     modelo = _committed_modelo_100()
     support = _support()
 
@@ -148,77 +162,45 @@ def test_projection_obeys_global_boundaries_and_reports_actual_no_source() -> No
         == revision_covering("100", support.floor).id
     )
     assert select_revision(modelo, filing_year=support.horizon, period="0A", support=support).id == _m100_ids()[-1]
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError):
-        select_revision(modelo, filing_year=support.floor - 1, period="0A", support=support)
+    _assert_keyed_to_bound(modelo, support, support.floor - 1, TemporalProjectionDirection.BACKWARD)
     assert select_revision(modelo, filing_year=support.horizon + 1, period="0A", support=support).id == _m100_ids()[-1]
     closed = support.model_copy(update={"hard_ceiling": support.horizon})
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError):
-        select_revision(modelo, filing_year=closed.horizon + 1, period="0A", support=closed)
+    _assert_keyed_to_bound(modelo, closed, closed.horizon + 1, TemporalProjectionDirection.FORWARD)
     with pytest.raises(NoRevisionForPeriodError):
         select_revision(modelo, filing_year=support.floor, period="3T", support=support)
 
 
-def test_an_envelope_refusal_names_the_envelope_and_the_revisions_that_do_cover_it() -> None:
-    """The committed floor sits above modelo 100's oldest authored ejercicio.
-
-    That coordinate IS authored, so the old shared refusal said "no revision for
-    year=2020" while listing 2020 among the revisions the modelo declares -- its
-    own evidence contradicting its own claim, and the single most expensive
-    triage trap in this resolver. The refusal now states the cause it actually
-    had, so a reader is sent to the envelope rather than to the corpus.
-    """
+def test_a_year_below_the_floor_is_keyed_to_the_floor_even_where_an_edition_authors_it() -> None:
     modelo = _committed_modelo_100()
     support = _support()
     oldest = _m100_ids()[0]
     oldest_year = _oldest_year()
     assert modelo.revisions[oldest].period_selector.includes_year(oldest_year)
 
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError) as excinfo:
-        select_revision(modelo, filing_year=oldest_year, period="0A", support=support)
+    selected = select_revision(modelo, filing_year=oldest_year, period="0A", support=support)
 
-    err = excinfo.value
-    assert isinstance(err, RegistrySnapshotError)
-    # Not a NoRevisionForPeriodError: a handler meaning "nothing was authored"
-    # must not absorb an envelope refusal, which is why it is a sibling type.
-    assert not isinstance(err, NoRevisionForPeriodError)
-    assert err.modelo_id == "100"
-    assert err.filing_year == oldest_year
-    assert err.period == "0A"
-    assert err.floor == support.floor
-    assert err.horizon == support.horizon
-    assert err.hard_ceiling is None
-    assert oldest in err.covering_revision_ids
-    assert "outside the registry support envelope" in str(err)
+    assert selected.id == revision_covering("100", support.floor).id
+    assert selected.id != oldest
+    resolution = revision_temporal_resolution(selected, filing_year=oldest_year, period="0A", support=support)
+    assert resolution.projection_direction is TemporalProjectionDirection.BACKWARD
+    assert resolution.authored_filing_year == support.floor
 
 
-def test_every_envelope_gated_selector_refuses_with_the_envelope_error() -> None:
-    """One gate, so all four envelope-taking selectors report one cause."""
+def test_every_selector_that_takes_the_envelope_keys_a_year_below_it_to_the_floor() -> None:
     modelo = _committed_modelo_100()
     support = _support()
     directory = ModeloRevisionDirectory.from_modelo(modelo, support=support)
     below = _oldest_year()
+    expected = revision_covering("100", support.floor).id
 
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError):
-        select_revision(modelo, filing_year=below, period="0A", support=support)
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError):
-        select_revision_for_year(modelo, filing_year=below, support=support)
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError):
-        select_revision_metadata(directory, filing_year=below, period="0A")
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError) as excinfo:
-        select_revision_metadata_for_year(directory, filing_year=below)
-
-    # The year-only selectors name the coordinate they were actually given.
-    assert excinfo.value.period == "year"
+    assert select_revision(modelo, filing_year=below, period="0A", support=support).id == expected
+    assert select_revision_for_year(modelo, filing_year=below, support=support).id == expected
+    assert select_revision_metadata(directory, filing_year=below, period="0A").id == expected
+    assert select_revision_metadata_for_year(directory, filing_year=below).id == expected
 
 
-def test_resolving_outside_the_filing_envelope_stays_available_to_its_owners() -> None:
-    """The gate refuses a FILING request, never a reading of authored history.
-
-    Both escapes from the envelope keep working: the selector that deliberately
-    takes no envelope, and a caller resolving against an authority whose
-    envelope reaches the authored history. Without them the new refusal would
-    have turned a diagnosis into a dead end.
-    """
+def test_reading_an_authored_edition_below_the_floor_stays_available_to_its_owners() -> None:
+    """The selector that takes no envelope, and an envelope that reaches the history, select the edition itself."""
     modelo = _committed_modelo_100()
     directory = ModeloRevisionDirectory.from_modelo(modelo, support=_support())
     oldest, oldest_year = _m100_ids()[0], _oldest_year()

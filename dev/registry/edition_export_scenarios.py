@@ -346,8 +346,8 @@ def supported_scenario_periods(
 ) -> dict[str, Period]:
     """Return the period each edition renders at: its declared one, or the earliest supported one it serves.
 
-    Nothing selects below the support floor, so a scenario declared there is
-    refused before a byte renders and proves nothing about the edition. An
+    A year below the support floor is answered as a projection, at calculation
+    grade at most, so a scenario declared there proves nothing about the edition. An
     edition whose span straddles the floor still files the supported years it
     covers, so it renders at the first of them, keeping its declared period
     code where that year serves it. The year and period are confirmed by the
@@ -359,7 +359,7 @@ def supported_scenario_periods(
     rendered: dict[str, Period] = {}
     modelo: ModeloDefinition | None = None
     for revision_id, period in periods.items():
-        if support.admits_filing_year(period.filing_year):
+        if support.clamp_coordinate(period.filing_year) == period.filing_year:
             rendered[revision_id] = period
             continue
         if modelo is None:

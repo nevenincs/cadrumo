@@ -1,4 +1,4 @@
-"""One year filter on forecasts and walks, the claim ceiling, and replay of every write.
+"""One year filter on forecasts and walks, claims in projected years, and replay of every write.
 
 Figures use the 26% test table: 2,000.00 charges 520.00 a full year and 1,000.00 charges 260.00.
 """
@@ -158,21 +158,20 @@ def test_a_later_claim_still_refuses_a_method_that_follows_the_pending_value() -
         full_year(operations, _FIRST)
 
 
-def test_the_last_admitted_year_takes_a_claim_and_the_next_is_refused_with_its_reason() -> None:
+def test_the_last_admitted_year_and_the_projected_year_after_it_both_take_a_claim() -> None:
     operations, repository = _bounded(_FIRST + 1)
     operations.create(register_revision(), NAME)
     assert operations.record_claim(
         full_year(operations, _FIRST + 1), creating_operation=f"test.{_FIRST + 1}"
     ).claim.amount == Decimal("520.00")
-    before = repository.history
-    beyond = full_year(operations, _FIRST + 2)
+    (listed,) = operations.list_elements()
+    assert _FIRST + 2 in listed.projected_years
 
-    with pytest.raises(ActividadAssetUnsupportedError, match="claim_year_beyond_registry") as refused:
-        operations.record_claim(beyond, creating_operation=f"test.{_FIRST + 2}")
+    recorded = operations.record_claim(full_year(operations, _FIRST + 2), creating_operation=f"test.{_FIRST + 2}")
 
-    assert refused.value.context == {"tax_year": _FIRST + 2, "last_admitted_year": _FIRST + 1}
-    assert beyond.amount == Decimal("520.00")
-    assert repository.history == before
+    assert recorded.claim.tax_year == _FIRST + 2
+    assert recorded.claim.amount == Decimal("520.00")
+    assert recorded.claim in repository.history.claims
 
 
 def test_the_list_offers_admitted_years_and_marks_later_ones_as_projection() -> None:

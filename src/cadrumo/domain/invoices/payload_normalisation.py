@@ -224,7 +224,7 @@ def _coerce_enum_field_structural(payload: dict[str, object], rule: _EnumFieldRu
             return
         payload[rule.field] = enum_cls(text)
     except (TypeError, ValueError) as exc:
-        raise InvoiceValidationError(rule.message) from exc
+        raise InvoiceValidationError(rule.message, context={"field": rule.field}) from exc
 
 
 def _resolve_enum_field_value(
@@ -251,7 +251,7 @@ def _resolve_enum_field_value(
             )
         )
     except (RegistryValidationError, TypeError, ValueError) as exc:
-        raise InvoiceValidationError(rule.message) from exc
+        raise InvoiceValidationError(rule.message, context={"field": rule.field}) from exc
 
 
 def _coerce_enum_field(
@@ -415,7 +415,10 @@ def _coerce_legal_mentions(
                 )
             )
         except (RegistryValidationError, TypeError, ValueError) as exc:
-            raise InvoiceValidationError("legal_mentions entries must be an InvoiceLegalMention") from exc
+            raise InvoiceValidationError(
+                "legal_mentions entries must be an InvoiceLegalMention",
+                context={"field": "legal_mentions"},
+            ) from exc
     payload["legal_mentions"] = tuple(coerced)
 
 
@@ -461,7 +464,10 @@ def _coerce_travel_agency_mediation(
             memo=memo,
         )
     except (RegistryValidationError, TypeError, ValueError) as exc:
-        raise InvoiceValidationError("travel_agency_mediation must be declared by the facts registry") from exc
+        raise InvoiceValidationError(
+            "travel_agency_mediation must be declared by the facts registry",
+            context={"field": "travel_agency_mediation"},
+        ) from exc
 
 
 def normalise_invoice_enum_fields_structural(payload: dict[str, object]) -> dict[str, object]:

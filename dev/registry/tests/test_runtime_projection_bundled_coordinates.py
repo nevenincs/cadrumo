@@ -2,10 +2,9 @@
 
 The sweep requests each authored revision at the rung it declares, so it reads
 the development compiler's validated authority rather than the published
-generation. It stays inside the registry's own supported-year envelope: the
-floor is a hard gate that refuses a request below it however completely the
-corpus authors that year, so a coordinate the product will not answer is not a
-coordinate this sweep can project.
+generation. It stays inside the registry's own supported-year envelope: a year
+outside it is keyed to the nearest bound, so an edition authored there is not
+the one a request for that year selects and this sweep cannot ask for it.
 """
 
 from __future__ import annotations
@@ -69,10 +68,9 @@ def test_runtime_projection_rejects_ambiguous_casilla_refs_for_every_bundled_sch
             # the applicability floor, so a bundled revision must declare one.
             assert declared_grade is not None, f"bundled revision {modelo.id}/{revision.id} declares no authority grade"
             for filing_year in _revision_validation_years(revision):
-                if not support.admits_filing_year(filing_year):
-                    # Outside the product's hard gates, so every request below
-                    # is refused by the envelope rather than answered; the
-                    # revision is still authored and remains a storage baseline.
+                if support.clamp_coordinate(filing_year) != filing_year:
+                    # Outside the declared bounds, so selection keys the request
+                    # to the nearest bound and does not reach this edition.
                     continue
                 for period in revision.period_selector.periods_for_year(filing_year):
                     context = f"{modelo.id}/{revision.id}/{filing_year}/{period}"
@@ -136,7 +134,7 @@ def test_runtime_projection_rejects_ambiguous_casilla_refs_for_every_bundled_sch
                         )
                     projected.append(context)
             assert revision_contexts or not any(
-                support.admits_filing_year(year) for year in _revision_validation_years(revision)
+                support.clamp_coordinate(year) == year for year in _revision_validation_years(revision)
             ), f"bundled revision produced no runtime projection contexts: {modelo.id}/{revision.id}"
 
     assert expected, "the envelope admitted no bundled coordinate at all, so this sweep proves nothing"

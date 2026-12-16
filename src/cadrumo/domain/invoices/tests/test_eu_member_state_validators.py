@@ -12,7 +12,6 @@ from datetime import date
 import pytest
 
 from ...calculations.registry.authority import PinnedAuthorityOperation
-from ...calculations.registry.errors import RegistryValidationError
 from ...calculations.registry.eu_member_state_catalogue import resolve_eu_member_state_catalogue
 from ...calculations.registry.governed_fact_scope import validating_governed_facts
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
@@ -70,10 +69,11 @@ def test_membership_resolves_at_the_envelope_floor_and_horizon(operation: Pinned
 
 
 def test_membership_takes_the_supplied_date_and_never_the_run_date(operation: PinnedAuthorityOperation) -> None:
-    """A date below the support floor is refused by the dated read, proving the date is the one resolved."""
+    """A date below the support floor is answered from the nearest edition."""
     envelope = operation.supported_filing_years().date_envelope()
-    with pytest.raises(RegistryValidationError, match="outside the supported filing years"):
-        is_eu_member_state_code("DE", effective_date=date(envelope.floor.year - 1, 6, 1), authority=operation)
+    below_floor = date(envelope.floor.year - 1, 6, 1)
+    assert is_eu_member_state_code("DE", effective_date=below_floor, authority=operation) is True
+    assert is_eu_member_state_code("US", effective_date=below_floor, authority=operation) is False
 
 
 def test_validate_country_code_remains_permissive_for_general_invoice_use() -> None:

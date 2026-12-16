@@ -273,8 +273,8 @@ def test_elections_outside_the_da18_regime_keep_the_generic_refusal(year: int) -
         assert get_registered_error_code(refused.value).code == "REFUSED_ACTIVIDAD_ASSET_UNSUPPORTED"
 
 
-def test_an_edition_that_begins_after_the_tax_year_is_refused() -> None:
-    """Canonical selection may serve a later year from an earlier edition, never the reverse."""
+def test_an_edition_that_begins_after_the_tax_year_answers_that_year() -> None:
+    """A projected year is answered by a later edition, as it is by an earlier one."""
     later = max(_supported_years(), key=lambda year: _edition(year).valid_from)
     edition = _edition(later)
     earlier_year = edition.valid_from.year - 1
@@ -282,14 +282,12 @@ def test_an_edition_that_begins_after_the_tax_year_is_refused() -> None:
         activity_asset_schedule_linear("maquinaria"), basis="10000", in_service=date(earlier_year, 1, 1)
     )
 
-    with pytest.raises(ActividadAssetUnsupportedError) as refused:
-        resolve_activity_asset_schedule_authority(
-            edition,
-            tax_year=earlier_year,
-            asset_revision=asset,
-            authority_generation="candidate-source",
-            workforce=(),
-            legal_reference=_legal_reference,
-        )
-    assert refused.value.translated_message == "ledger.actividad_asset.errors.revision_begins_after_tax_year"
-    assert refused.value.context == {"revision_id": edition.id, "tax_year": earlier_year}
+    resolved = resolve_activity_asset_schedule_authority(
+        edition,
+        tax_year=earlier_year,
+        asset_revision=asset,
+        authority_generation="candidate-source",
+        workforce=(),
+        legal_reference=_legal_reference,
+    )
+    assert resolved.tax_year == earlier_year

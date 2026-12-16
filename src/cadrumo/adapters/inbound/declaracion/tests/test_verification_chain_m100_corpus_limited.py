@@ -36,7 +36,7 @@ _ESTIMACION_DIRECTA = "renta-profile-estimacion-directa"
 
 def _admitted_corpus_years() -> tuple[int, ...]:
     support = published_supported_filing_years()
-    return tuple(year for year in m100_corpus_years() if support is None or support.admits_filing_year(year))
+    return tuple(year for year in m100_corpus_years() if support is None or year >= support.floor)
 
 
 @pytest.mark.parametrize("year", _admitted_corpus_years())

@@ -391,9 +391,7 @@ def _resolved_variants(
         for variant in fact.variants:
             window = fact.validity_window(variant, envelope)
             effective_date = max(window.valid_from, envelope.floor)
-            if (window.valid_to is not None and window.valid_to < effective_date) or not envelope.admits_coordinate(
-                effective_date
-            ):
+            if window.valid_to is not None and window.valid_to < effective_date:
                 continue
             coordinate = _first_served_period(variant, effective_date.year, envelope.horizon.year)
             if variant.period_selector is not None and coordinate is None:
