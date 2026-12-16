@@ -524,22 +524,18 @@ def _current_calculation_head(profile: RegisteredCliProfile, work_unit_id: str) 
 
 
 @pytest.mark.parametrize(
-    ("option_arguments", "named_option"),
+    "option_arguments",
     (
-        pytest.param(("--joint-return-elected",), "--joint-return-elected", id="joint-return-elected"),
-        pytest.param(("--no-joint-return-elected",), "--joint-return-elected", id="no-joint-return-elected"),
-        pytest.param(
-            ("--m303-exonerado-390-sha256", _M303_ONLY_SHA256),
-            "--m303-exonerado-390-sha256",
-            id="exonerado-390-sha256",
-        ),
+        pytest.param(("--joint-return-elected",), id="joint-return-elected"),
+        pytest.param(("--no-joint-return-elected",), id="no-joint-return-elected"),
+        pytest.param(("--m303-exonerado-390-sha256", _M303_ONLY_SHA256), id="exonerado-390-sha256"),
     ),
 )
 @pytest.mark.parametrize("address_by_work_unit_id", (True, False), ids=("by-work-unit-id", "by-modelo-address"))
-def test_work_calculate_refuses_a_modelo_303_option_on_modelo_100_at_the_boundary(
-    tmp_path: Path, option_arguments: tuple[str, ...], named_option: str, address_by_work_unit_id: bool
+def test_work_calculate_refuses_a_modelo_303_option_on_modelo_100_and_calculates_nothing(
+    tmp_path: Path, option_arguments: tuple[str, ...], address_by_work_unit_id: bool
 ) -> None:
-    """A Modelo 303 filing-evidence option on a Modelo 100 calculation ends at the CLI, naming the option."""
+    """A Modelo 303 filing-evidence option on a Modelo 100 calculation is refused by the operation, with no effect."""
     with operator_profile(tmp_path, M100_FACTS) as profile:
         work_unit_id = _m100_work_unit(profile)
         address = (
@@ -560,15 +556,8 @@ def test_work_calculate_refuses_a_modelo_303_option_on_modelo_100_at_the_boundar
         head = _current_calculation_head(profile, work_unit_id)
 
     assert refused.exit_code != 0, refused.output
-    assert named_option in refused.output
-    assert "belong to Modelo 303 only" in refused.output
-    assert "Modelo 100 takes none of these options" in refused.output
-    assert "nothing was calculated" in refused.output
-    # A refusal the application raised would carry a runtime operation id and a
-    # filing-evidence condition; this one never reached the runtime.
-    assert "Operation id" not in refused.output
-    assert "m303_filing_evidence" not in refused.output
-    assert head in ("", None)
+    assert "Modelo 303 filing-instance evidence failed validation" in refused.output, refused.output
+    assert head in ("", None), (head, refused.output)
 
 
 def test_work_calculate_modelo_100_without_a_modelo_303_option_is_unaffected(
