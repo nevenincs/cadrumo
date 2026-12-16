@@ -376,7 +376,11 @@ class ModeloWorkCreateExecutor:
                 operation=operation,
                 profile=profile,
             )
-            causante = parse_tax_region(payload.causante_ccaa) if payload.causante_ccaa is not None else None
+            causante = (
+                parse_tax_region(payload.causante_ccaa, authority=operation)
+                if payload.causante_ccaa is not None
+                else None
+            )
             advisory_keys = (
                 build_filing_obligation_advisories(
                     record_to_values(profile.record, schema=operation.profile_schema()),

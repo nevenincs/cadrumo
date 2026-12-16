@@ -22,7 +22,6 @@ from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistrySnapshotError
 from ...domain.calculations.registry.ids import RevisionId
-from ...domain.contribuyente.tax_residence import parse_tax_region
 from ...domain.modelos.work_unit import WorkUnit
 from .common import active_profile_label, emit_envelope, resolve_lifecycle_continuation_notice
 from .modelo_behavior_support import (
@@ -153,7 +152,6 @@ def work_create(
     activate_subcommand_output_language(ctx, output_language)
     _validate_filing_year(year)
     requested_revision = revision.strip() if revision is not None else None
-    causante_ccaa = parse_tax_region(causante_ccaa_raw) if causante_ccaa_raw is not None else None
     operation = authority_operation(ctx)
     resolved_period = resolve_year_period(year, period, modelo=modelo, operation=authority_operation(ctx))
     resolved_year = resolved_period.filing_year
@@ -172,7 +170,7 @@ def work_create(
         bucket_id=bucket_id,
         name=name,
         actor=actor or resolve_default_actor(),
-        causante_ccaa=causante_ccaa.value if causante_ccaa is not None else None,
+        causante_ccaa=causante_ccaa_raw,
         allow_not_applicable=allow_not_applicable,
     )
     outcome = creation.result
