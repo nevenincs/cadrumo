@@ -21,7 +21,7 @@ _MODELO_RENDERING_FACT = StringMappingFact(
 def modelo_rendering_declarations(
     effective_date: date | None = None,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Mapping[str, str]:
     """Resolve the Modelo rendering mapping from registry authority.
 
@@ -35,7 +35,7 @@ def modelo_rendering_value(
     key: str,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> str:
     """Resolve one required Modelo rendering declaration without a fallback."""
     declarations = modelo_rendering_declarations(effective_date, authority=authority)

@@ -63,13 +63,6 @@ if TYPE_CHECKING:
     from ...domain.modelos.calculation_revision_sources import RecordedCalculationNote
 
 
-def _modelo_rendering_value(key: str) -> str:
-    """Resolve one registry-owned rendering declaration lazily at the CLI seam."""
-    from ...domain.calculations.registry.modelo_rendering import modelo_rendering_value
-
-    return modelo_rendering_value(key)
-
-
 def m210_plazo_notice(resolution: M210PlazoResolution) -> Notice:
     """Render the resolved Modelo 210 filing window as an operator notice.
 
@@ -544,12 +537,14 @@ def work_plazo_lines_from_posture(posture: ModeloWorkDeadlinePosture | None) -> 
     return out
 
 
-def work_unit_deadline_output_from_posture(
-    posture: ModeloWorkDeadlinePosture | None,
-    *,
-    fallback_legal_ref: str | None = None,
+def work_deadline_output_from_posture(
+    posture: ModeloWorkDeadlinePosture | None, *, fallback_legal_ref: str | None
 ) -> tuple[WorkDeadlinePosturePayload | None, list[Notice]]:
     """Project deadline posture onto a payload and unassessed-preview notice.
+
+    Renders pinned deadline facts without rereading the registry or the clock:
+    an overdue posture without a rate preview cites the legal reference the
+    operation pinned beside it.
 
     Returns the typed
     :class:`~cadrumo.entrypoints.cli.modelo_results.WorkDeadlinePosturePayload`
@@ -562,6 +557,8 @@ def work_unit_deadline_output_from_posture(
     """
     if posture is None:
         return None, []
+    if posture.days_overdue is not None and posture.conditional_recargo_preview is None and fallback_legal_ref is None:
+        raise ValueError("an overdue posture without preview requires its pinned legal reference")
 
     preview_payload = None
     preview = posture.conditional_recargo_preview
@@ -606,9 +603,9 @@ def work_unit_deadline_output_from_posture(
         context["conditional_recargo_preview_pct"] = str(preview.surcharge_pct)
         context["conditional_recargo_preview_interest_applies"] = str(preview.interest_applies)
         context["conditional_recargo_preview_reference_on"] = preview.rate_reference_on.isoformat()
-    else:
+    elif fallback_legal_ref is not None:
         # The deadline posture remains known even when preview resolution fails.
-        context["legal_refs"] = fallback_legal_ref or _modelo_rendering_value("extemporaneous_recargo.legal_ref")
+        context["legal_refs"] = fallback_legal_ref
     return deadline_payload, [
         Notice(
             severity=NoticeSeverity.WARNING,
@@ -617,20 +614,6 @@ def work_unit_deadline_output_from_posture(
             context=context,
         ),
     ]
-
-
-def work_deadline_output_from_posture(
-    posture: ModeloWorkDeadlinePosture | None, *, fallback_legal_ref: str | None
-) -> tuple[WorkDeadlinePosturePayload | None, list[Notice]]:
-    """Render pinned deadline facts without rereading the registry or the clock."""
-    if (
-        posture is not None
-        and posture.days_overdue is not None
-        and posture.conditional_recargo_preview is None
-        and fallback_legal_ref is None
-    ):
-        raise ValueError("an overdue posture without preview requires its pinned legal reference")
-    return work_unit_deadline_output_from_posture(posture, fallback_legal_ref=fallback_legal_ref)
 
 
 def casilla_inline_trace(obs: CasillaObservation) -> str | None:
