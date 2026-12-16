@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
 from types import FrameType
-from typing import Any, cast
+from typing import Any, cast, override
 
 import pytest
 
@@ -17,6 +17,7 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.modelos.calculation_revision import CalculationRevisionCatalogue
 from ...domain.modelos.filing_record import ModeloRecordCatalogue
 from ...domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue, derive_work_unit_id
+from ...domain.transactions.models import TransactionCatalogue
 from ...domain.user_profile.values import (
     ProfileSetupState,
     UserProfileFact,
@@ -27,6 +28,7 @@ from .. import workbench_generation_calendar
 from ..aeat_sync.workspace import AeatSyncWorkspaceProjectionV1
 from ..auth.tests.certificate_secret_fakes import InMemoryCertificateSecretBackendFactory
 from ..ledger.action_ports import LedgerActionPorts
+from ..ledger.tests.in_memory_plain_counts import InMemoryPlainCounts
 from ..ledger.workspace import (
     LedgerWorkspaceProjectionV1,
 )
@@ -270,22 +272,56 @@ def synthetic_transaction() -> object:
     )
 
 
-class ChangingLedgerStore:
-    """A store whose second read differs from its first.
+class StableLedger(InMemoryPlainCounts):
+    """A ledger that holds the same rows however often it is asked, and states no revision."""
 
-    The ledger repositories expose no revision handle the way the work-unit,
-    calculation and filing catalogues do, so the guard compares the catalogues
-    themselves. Returning a different one on the re-read is the mid-capture
-    write it exists to catch, and the only way to show it is not comparing a
-    value with itself.
+    def __init__(self, value: TransactionCatalogue) -> None:
+        self._value = value
+        self.bucket_id = PROFILE_ID
+
+    @override
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
+        return self._value
+
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        wanted = set(transaction_ids)
+        return TransactionCatalogue.from_transactions(
+            tuple(row for row in self._value.values() if row.transaction_id in wanted), authority=operation
+        )
+
+
+class ChangingLedger(StableLedger):
+    """A ledger whose revision moves after it is first stated.
+
+    A stored ledger is never read whole, so a write landing during a capture
+    shows only as a changed revision; stating a different one on the re-read is
+    the mid-capture write the guard exists to catch.
     """
 
-    def __init__(self, first: object, second: object) -> None:
-        self._reads = [first, second]
+    def __init__(self, value: TransactionCatalogue) -> None:
+        super().__init__(value)
+        self._stated = 0
+
+    def load_revision(self) -> str:
+        self._stated += 1
+        return "before-the-write" if self._stated == 1 else "after-the-write"
+
+
+class RevisionedStableStore:
+    """A store that answers the same catalogue and states the same revision however often it is asked."""
+
+    def __init__(self, value: object) -> None:
+        self._value = value
         self.bucket_id = PROFILE_ID
 
     def load(self, **_scope: object) -> object:
-        return self._reads.pop(0) if len(self._reads) > 1 else self._reads[0]
+        return self._value
+
+    @staticmethod
+    def load_revision() -> str:
+        return "unwritten"
 
 
 class StableStore:
@@ -322,6 +358,8 @@ def ledger_ports(
         transaction_repository=cast(Any, transactions),
         bucket_event_repository=cast(Any, StableStore(BucketEventHistoryCatalogue())),
         invoice_repository=cast(Any, invoices),
+        state_tally_reader=cast(Any, transactions),
+        month_totals_reader=cast(Any, transactions),
         attachment_store=cast(Any, _EmptyAttachmentStore()),
         usage_ratio_profile=UsageRatioProfile(),
         usage_ratio_profile_loader=cast(Any, None),

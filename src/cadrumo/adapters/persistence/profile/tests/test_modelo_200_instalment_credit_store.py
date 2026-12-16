@@ -141,7 +141,7 @@ def _resolver(
             observations=repository,
             work_units=WorkUnitCatalogue,
             calculations=CalculationRevisionCatalogueRepository(),
-            transactions=TransactionCatalogue,
+            transactions=lambda _ids: TransactionCatalogue(),
             activity_start_date=None,
             election_for=election_for,
         ),

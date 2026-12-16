@@ -130,7 +130,7 @@ def _ledger() -> LedgerWorkspaceProjectionV1:
                 business_classification="business",
             ),
         ),
-        review_transaction_ids=("a" * 64,),
+        entry_total=1,
         invoice_reconciliations=(),
         link_inconsistencies=(),
         affected_declarations=(

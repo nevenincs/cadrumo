@@ -144,6 +144,12 @@ def ledger_ports_for_test(
         yield LedgerActionPorts(
             operation=operation,
             transaction_repository=resolved_transaction_repository,
+            state_tally_reader=resolved_transaction_repository
+            if isinstance(resolved_transaction_repository, TransactionCatalogueRepository)
+            else None,
+            month_totals_reader=resolved_transaction_repository
+            if isinstance(resolved_transaction_repository, TransactionCatalogueRepository)
+            else None,
             bucket_event_repository=resolved_bucket_event_repository,
             invoice_repository=resolved_invoice_repository,
             attachment_store=resolved_attachment_store,

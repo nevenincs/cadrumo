@@ -575,7 +575,7 @@ def _ledger_with_stale_filings(profile_id: UUID) -> LedgerWorkspaceProjectionV1:
             for area in LedgerWorkspaceArea
         ),
         entries=(),
-        review_transaction_ids=(),
+        entry_total=0,
         invoice_reconciliations=(),
         link_inconsistencies=(),
         affected_declarations=(

@@ -25,9 +25,12 @@ _YEAR = filing_year_envelope().horizon
 
 
 def _ports(operation: PinnedAuthorityOperation, catalogue: TransactionCatalogue) -> LedgerActionPorts:
+    repository = InMemoryTransactionRepository(bucket_id=BUCKET_ID, catalogue=catalogue)
     return LedgerActionPorts(
         operation=operation,
-        transaction_repository=InMemoryTransactionRepository(bucket_id=BUCKET_ID, catalogue=catalogue),
+        transaction_repository=repository,
+        state_tally_reader=repository,
+        month_totals_reader=repository,
         bucket_event_repository=cast(Any, None),
         invoice_repository=EmptyInvoiceRepository(bucket_id=BUCKET_ID),
         attachment_store=cast(Any, None),
@@ -42,9 +45,7 @@ def _ports(operation: PinnedAuthorityOperation, catalogue: TransactionCatalogue)
 def _count(operation: PinnedAuthorityOperation, *transactions: Transaction) -> int:
     catalogue = TransactionCatalogue.from_transactions(transactions, authority=operation)
     ports = _ports(operation, catalogue)
-    return ledger_movements_to_fix(
-        bucket_id=BUCKET_ID, ports=ports, catalogue=catalogue, invoices=ports.invoice_repository.load()
-    )
+    return ledger_movements_to_fix(bucket_id=BUCKET_ID, ports=ports, invoices=ports.invoice_repository.load())
 
 
 def test_movements_to_fix_are_counted_in_every_year_the_ledger_holds(

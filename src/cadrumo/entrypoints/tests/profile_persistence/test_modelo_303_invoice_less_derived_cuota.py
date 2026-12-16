@@ -157,7 +157,6 @@ def test_an_invoice_less_cuota_derived_from_its_category_is_named_on_the_row_and
             ledger_movements_to_fix(
                 bucket_id=_BUCKET_ID,
                 ports=ports,
-                catalogue=every_transaction(tx_repo, operation=operation),
                 invoices=ports.invoice_repository.load(),
             )
             == 1

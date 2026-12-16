@@ -478,7 +478,6 @@ def _live_to_fix(world: _HomeWorld) -> int:
         return ledger_movements_to_fix(
             bucket_id=bucket_id,
             ports=replace(ports, readiness_store=None),
-            catalogue=every_transaction(ports.transaction_repository, operation=world.operation),
             invoices=ports.invoice_repository.load(),
         )
 

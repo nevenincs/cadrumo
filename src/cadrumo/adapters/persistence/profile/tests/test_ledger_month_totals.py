@@ -43,6 +43,7 @@ from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from ...storage.secure_object_namespaces import LEDGER_MONTH_TOTALS_NAMESPACE
 from ...storage.sql.secure_objects import SecureObjectRepository
+from ..store_upgrade import ProfileStoreNeedsUpgradeError
 from ..transactions import TransactionCatalogueRepository
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import BUCKET_ID, repositories
@@ -213,7 +214,8 @@ def test_a_store_without_month_objects_answers_nothing_until_its_upgrade(
             {"namespace": LEDGER_MONTH_TOTALS_NAMESPACE.namespace},
         )
     reopened, _ = repositories(secure_objects)
-    assert reopened.month_totals(operation=authority_operation) is None
+    with pytest.raises(ProfileStoreNeedsUpgradeError):
+        reopened.month_totals(operation=authority_operation)
     # A write to a store whose objects do not hold every row starts none.
     reopened.insert_with_secure_object_writes(
         (
@@ -224,7 +226,8 @@ def test_a_store_without_month_objects_answers_nothing_until_its_upgrade(
         (),
         operation=authority_operation,
     )
-    assert reopened.month_totals(operation=authority_operation) is None
+    with pytest.raises(ProfileStoreNeedsUpgradeError):
+        reopened.month_totals(operation=authority_operation)
     reopened.adopt_stored_layout(operation=authority_operation)
     _assert_objects_are_the_recomputation(reopened, operation=authority_operation)
     reopened.adopt_stored_layout(operation=authority_operation)
@@ -249,8 +252,10 @@ def test_a_month_the_objects_do_not_hold_whole_answers_nothing(
             ),
             {"bucket": BUCKET_ID, "day": start},
         )
-    assert transactions.month_totals(start, end, operation=authority_operation) is None
-    assert transactions.month_totals(operation=authority_operation) is None
+    with pytest.raises(ProfileStoreNeedsUpgradeError):
+        transactions.month_totals(start, end, operation=authority_operation)
+    with pytest.raises(ProfileStoreNeedsUpgradeError):
+        transactions.month_totals(operation=authority_operation)
 
 
 def test_a_summary_and_staleness_from_the_stored_totals_equal_those_of_the_decoded_rows(

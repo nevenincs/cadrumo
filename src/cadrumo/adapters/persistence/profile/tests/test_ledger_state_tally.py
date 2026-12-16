@@ -29,6 +29,7 @@ from .....domain.transactions.enums import BusinessClassification, TransactionDi
 from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.state_tally import tallied_count, tally_transaction_states
 from ...storage.sql.secure_objects import SecureObjectRepository
+from ..store_upgrade import ProfileStoreNeedsUpgradeError
 from ..transactions import TransactionCatalogueRepository
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import BUCKET_ID, repositories
@@ -168,8 +169,10 @@ def test_a_store_without_the_tally_answers_nothing_until_its_upgrade_reads_every
     with secure_objects.engine.begin() as connection:
         connection.execute(text("DELETE FROM ledger_transaction_tally"))
 
-    assert transactions.state_tally(operation=authority_operation) is None
-    assert read_ledger_entry_counts(transactions, operation=authority_operation) is None
+    with pytest.raises(ProfileStoreNeedsUpgradeError):
+        transactions.state_tally(operation=authority_operation)
+    with pytest.raises(ProfileStoreNeedsUpgradeError):
+        read_ledger_entry_counts(transactions, operation=authority_operation)
     transactions.adopt_stored_layout(operation=authority_operation)
     transactions.adopt_stored_layout(operation=authority_operation)
     with secure_objects.engine.begin() as connection:
@@ -187,7 +190,8 @@ def test_a_tally_missing_a_row_is_not_served_as_a_count(
     with secure_objects.engine.begin() as connection:
         connection.execute(text("DELETE FROM ledger_transaction_tally WHERE transaction_id = :row"), {"row": seeded[0]})
 
-    assert transactions.state_tally(operation=authority_operation) is None
+    with pytest.raises(ProfileStoreNeedsUpgradeError):
+        transactions.state_tally(operation=authority_operation)
 
 
 def test_home_entry_counts_come_from_the_tally(
@@ -257,7 +261,8 @@ def test_the_active_years_are_not_served_from_a_tally_missing_a_row(
     with secure_objects.engine.begin() as connection:
         connection.execute(text("DELETE FROM ledger_transaction_tally WHERE transaction_id = :row"), {"row": seeded[0]})
 
-    assert transactions.tallied_filing_years(TransactionLifecycleState.ACTIVE, operation=authority_operation) is None
+    with pytest.raises(ProfileStoreNeedsUpgradeError):
+        transactions.tallied_filing_years(TransactionLifecycleState.ACTIVE, operation=authority_operation)
 
 
 def test_whole_ledger_tally_reads_scan_the_table_and_a_month_reads_by_date(

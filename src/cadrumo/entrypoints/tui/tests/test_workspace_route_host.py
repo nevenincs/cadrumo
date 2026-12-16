@@ -94,7 +94,7 @@ def _projection() -> LedgerWorkspaceProjectionV1:
             for area in LedgerWorkspaceArea
         ),
         entries=(_ENTRY,),
-        review_transaction_ids=(_ENTRY.transaction_id,),
+        entry_total=1,
         invoice_reconciliations=(),
         link_inconsistencies=(),
         affected_declarations=(),

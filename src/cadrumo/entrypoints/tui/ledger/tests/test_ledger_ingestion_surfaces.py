@@ -530,7 +530,7 @@ async def test_exclude_names_the_entry_withdraws_on_escape_and_writes_once_on_co
         ),
     )
     screen = LedgerReviewScreen(controller)
-    first = projection.review_transaction_ids[0]
+    first = next(entry.transaction_id for entry in projection.entries)
     with override_settings(cadrumo_output_language="en"):
         async with ScreenHostApp[None](screen).run_test(size=(100, 40)) as pilot:
             await settle(pilot)
@@ -583,7 +583,7 @@ def _exclusion_controller(door: _IdentityExclusionDoor) -> LedgerWorkspaceContro
 @pytest.mark.asyncio
 async def test_an_identity_only_exclusion_result_settles_for_the_entry_it_names() -> None:
     controller = _exclusion_controller(_IdentityExclusionDoor())
-    target = controller.projection.review_transaction_ids[0]
+    target = next(entry.transaction_id for entry in controller.projection.entries)
     result = await controller.submit_exclusion(target, listed=(target,))
     assert result == LedgerExclusionResultV1(transaction_id=target)
 
@@ -591,7 +591,7 @@ async def test_an_identity_only_exclusion_result_settles_for_the_entry_it_names(
 @pytest.mark.asyncio
 async def test_an_exclusion_result_for_another_entry_is_refused() -> None:
     projection = ledger_projection()
-    first, other = projection.review_transaction_ids[0], projection.entries[-1].transaction_id
+    first, other = next(entry.transaction_id for entry in projection.entries), projection.entries[-1].transaction_id
     assert first != other
     controller = _exclusion_controller(_IdentityExclusionDoor(settled=other))
     with pytest.raises(ValueError, match="identity disagrees"):
@@ -602,7 +602,7 @@ async def test_an_exclusion_result_for_another_entry_is_refused() -> None:
 async def test_an_exclusion_of_an_entry_the_review_queue_does_not_list_is_refused_before_the_door() -> None:
     door = ExclusionDoor()
     projection = ledger_projection()
-    first, other = projection.review_transaction_ids
+    first, other = tuple(entry.transaction_id for entry in projection.entries)
     controller = LedgerWorkspaceController(
         ledger_context(),
         projection,

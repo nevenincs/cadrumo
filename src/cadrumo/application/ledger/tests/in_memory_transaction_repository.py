@@ -13,10 +13,14 @@ from ...tests.ledger_partition_support import CatalogueTransactionRepository
 from ...tests.parsed_ledger_row_support import stored_import_keys_holding
 from ..persistence_ports import LedgerPersistenceConflictError
 from ..protocols import TransactionCatalogueCoCommitWriterProtocol, TransactionInsertWriterProtocol
+from .in_memory_plain_counts import InMemoryPlainCounts
 
 
 class InMemoryTransactionRepository(
-    CatalogueTransactionRepository, TransactionCatalogueCoCommitWriterProtocol, TransactionInsertWriterProtocol
+    InMemoryPlainCounts,
+    CatalogueTransactionRepository,
+    TransactionCatalogueCoCommitWriterProtocol,
+    TransactionInsertWriterProtocol,
 ):
     """Hold one catalogue and honour guarded replacement against its current rows.
 

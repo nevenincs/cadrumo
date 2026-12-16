@@ -25,7 +25,7 @@ from ....domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue, derive_wor
 from ....domain.transactions.enums import TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
-from ..models import LedgerReviewQueryResult, LedgerReviewRow, LedgerStatusReport
+from ..models import LedgerStatusReport
 from ..workspace import (
     LEDGER_WORKSPACE_CONTRACT_VERSION,
     LedgerWorkspaceArea,
@@ -121,27 +121,13 @@ def _summary(*, bucket_id: str = _BUCKET_ID) -> LedgerStatusReport:
     )
 
 
-def _review(transaction: Transaction, *, bucket_id: str = _BUCKET_ID) -> LedgerReviewQueryResult:
-    return LedgerReviewQueryResult(
-        bucket_id=bucket_id,
-        rows=(
-            LedgerReviewRow(
-                id=transaction.transaction_id,
-                date="2026-08-01",
-                amount="121.00",
-                description="SENSITIVE-REVIEW-CANARY",
-                status="pending",
-            ),
-        ),
-    )
-
-
 def _project(transaction: Transaction, *, authority: GovernedFactSource):
     return project_ledger_workspace(
         summary=_summary(),
         preflight=None,
-        review=_review(transaction),
-        transactions=TransactionCatalogue.from_transactions((transaction,), authority=authority),
+        newest_entries=(transaction,),
+        unlinked_candidates=TransactionCatalogue.from_transactions((transaction,), authority=authority),
+        linked_movements=TransactionCatalogue.from_transactions((transaction,), authority=authority),
         invoices=build_invoice_catalogue((_invoice(),)),
         revisions={},
         work_units=WorkUnitCatalogue(),
@@ -279,8 +265,9 @@ def test_each_injected_reader_runs_once_and_no_hidden_reader_is_needed(operation
     projection = project_ledger_workspace(
         summary=_summary(),
         preflight=None,
-        review=_review(transaction),
-        transactions=TransactionCatalogue.from_transactions((transaction,), authority=operation),
+        newest_entries=(transaction,),
+        unlinked_candidates=TransactionCatalogue.from_transactions((transaction,), authority=operation),
+        linked_movements=TransactionCatalogue.from_transactions((transaction,), authority=operation),
         invoices=InvoiceCatalogue(),
         revisions={},
         work_units=WorkUnitCatalogue(),
@@ -315,25 +302,6 @@ def test_availability_is_not_inferred_from_empty_or_unmeasured_status() -> None:
         )
 
 
-def test_bucket_sources_cannot_be_mixed(operation: PinnedAuthorityOperation) -> None:
-    transaction = _transaction()
-    other_bucket = "41414141-4141-4141-8141-414141414141"
-    with pytest.raises(LedgerWorkspaceProjectionError, match="different buckets"):
-        project_ledger_workspace(
-            summary=_summary(),
-            preflight=None,
-            review=_review(transaction, bucket_id=other_bucket),
-            transactions=TransactionCatalogue.from_transactions((transaction,), authority=operation),
-            invoices=InvoiceCatalogue(),
-            revisions={},
-            work_units=WorkUnitCatalogue(),
-            evidence_pending_review=0,
-            last_import_count=0,
-            filing_staleness_reader=lambda **_kwargs: (),
-            authority=_pinned_operation(),
-        )
-
-
 def test_foreign_invoice_is_refused_before_any_reconciliation_reader(operation: PinnedAuthorityOperation) -> None:
     transaction = _transaction()
     foreign = _invoice().model_copy(update={"bucket_id": "41414141-4141-4141-8141-414141414141"})
@@ -347,8 +315,9 @@ def test_foreign_invoice_is_refused_before_any_reconciliation_reader(operation: 
         project_ledger_workspace(
             summary=_summary(),
             preflight=None,
-            review=_review(transaction),
-            transactions=TransactionCatalogue.from_transactions((transaction,), authority=operation),
+            newest_entries=(transaction,),
+            unlinked_candidates=TransactionCatalogue.from_transactions((transaction,), authority=operation),
+            linked_movements=TransactionCatalogue.from_transactions((transaction,), authority=operation),
             invoices=build_invoice_catalogue((foreign,)),
             revisions={},
             work_units=WorkUnitCatalogue(),
@@ -362,36 +331,6 @@ def test_foreign_invoice_is_refused_before_any_reconciliation_reader(operation: 
     assert calls == []
 
 
-@pytest.mark.parametrize(
-    ("summary_delta", "review_status", "message"),
-    [
-        ({"total_count": 2}, "pending", "summary counts"),
-        ({}, "reviewed", "review status"),
-    ],
-)
-def test_contradictory_summary_or_review_facts_are_refused(
-    summary_delta: dict[str, int], review_status: str, message: str, operation: PinnedAuthorityOperation
-) -> None:
-    transaction = _transaction()
-    resolved_review = _review(transaction).model_copy(
-        update={"rows": (_review(transaction).rows[0].model_copy(update={"status": review_status}),)}
-    )
-    with pytest.raises(LedgerWorkspaceProjectionError, match=message):
-        project_ledger_workspace(
-            summary=_summary().model_copy(update=summary_delta),
-            preflight=None,
-            review=resolved_review,
-            transactions=TransactionCatalogue.from_transactions((transaction,), authority=operation),
-            invoices=InvoiceCatalogue(),
-            revisions={},
-            work_units=WorkUnitCatalogue(),
-            evidence_pending_review=0,
-            last_import_count=0,
-            filing_staleness_reader=lambda **_kwargs: (),
-            authority=_pinned_operation(),
-        )
-
-
 def test_affected_revision_without_declaration_identity_is_never_silently_dropped() -> None:
     revision = CalculationRevision.model_construct(
         work_unit_id="a" * 64,
@@ -403,7 +342,6 @@ def test_affected_revision_without_declaration_identity_is_never_silently_droppe
         project_affected_declaration_reconciliations(
             bucket_id=_BUCKET_ID,
             revisions={"b" * 64: revision},
-            transactions=TransactionCatalogue(),
             work_units=WorkUnitCatalogue(),
             staleness_reader=lambda **_kwargs: ((revision, verdict),),
         )
@@ -452,7 +390,6 @@ def test_affected_declarations_keep_natural_addresses_counts_and_deterministic_o
     rows = project_affected_declaration_reconciliations(
         bucket_id=_BUCKET_ID,
         revisions={revision.calculation_revision_id: revision for revision in revisions},
-        transactions=TransactionCatalogue(),
         work_units=build_work_unit_catalogue(tuple(units)),
         staleness_reader=lambda **_kwargs: tuple(reversed(tuple(zip(revisions, verdicts, strict=True)))),
     )
@@ -481,8 +418,8 @@ def test_a_fully_reviewed_ledger_leaves_nothing_to_review() -> None:
 
     def review_area(*, pending: int) -> tuple[LedgerWorkspaceStatus, int]:
         areas = project_workspace_areas(
-            entries=(),
-            review_ids=("a" * 64, "b" * 64),
+            entry_total=2,
+            active=2,
             pending=pending,
             readiness_issues=0,
             affected=(),

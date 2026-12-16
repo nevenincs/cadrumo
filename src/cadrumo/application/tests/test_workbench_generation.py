@@ -46,6 +46,7 @@ from .workbench_generation_support import (
     NOW,
     PROFILE_ID,
     Repository,
+    StableLedger,
     StableStore,
     admission,
     censal_test_operation_definition,
@@ -246,7 +247,7 @@ def test_secure_profile_aeat_sync_reader_contains_a_validation_error(
         operation_contracts=contracts,
         ledger_action_ports=ledger_ports(
             authority_operation,
-            transactions=StableStore(TransactionCatalogue()),
+            transactions=StableLedger(TransactionCatalogue()),
             invoices=StableStore(InvoiceCatalogue()),
         ),
         modelo_projection_reader=lambda _unit: pytest.fail("the empty catalogue must not invoke the Modelo reader"),

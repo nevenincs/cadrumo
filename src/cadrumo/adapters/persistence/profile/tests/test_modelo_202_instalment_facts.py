@@ -98,7 +98,7 @@ def _read(
         observations=repository,
         work_units=WorkUnitCatalogue,
         calculations=CalculationRevisionCatalogueRepository(),
-        transactions=TransactionCatalogue,
+        transactions=lambda _ids: TransactionCatalogue(),
         activity_start_date=activity_start_date,
         election_for=lambda _instalment: False,
     )
