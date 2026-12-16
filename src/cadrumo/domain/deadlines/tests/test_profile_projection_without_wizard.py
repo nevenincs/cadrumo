@@ -35,7 +35,7 @@ import sys
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.deadlines.profiles import taxpayer_profile_from_mapping
 
-with bundled_indexed_authority().operation():
+with bundled_indexed_authority().operation() as operation:
     profile = taxpayer_profile_from_mapping(
         {
             "identity.tax_id": "12345678Z",
@@ -46,6 +46,7 @@ with bundled_indexed_authority().operation():
             "irpf.art109_activity_income_withholding_ge_70pct": "true",
         },
         tax_id_default="00000000T",
+        authority=operation,
     )
 print("TAX_ID:" + profile.tax_id)
 print("ENTITY:" + str(profile.entity_type))

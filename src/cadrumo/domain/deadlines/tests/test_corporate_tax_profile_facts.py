@@ -16,6 +16,7 @@ from decimal import Decimal
 
 import pytest
 
+from ...calculations.registry.authority import PinnedAuthorityOperation
 from ..models import IVARegime, TaxpayerProfile
 from ..profiles import taxpayer_profile_from_mapping
 
@@ -37,22 +38,22 @@ def _minimal_profile_mapping() -> dict[str, str]:
     }
 
 
-def test_taxpayer_profile_carries_incn_as_a_typed_decimal_when_declared() -> None:
+def test_taxpayer_profile_carries_incn_as_a_typed_decimal_when_declared(operation: PinnedAuthorityOperation) -> None:
     """A declared INCN is projected as a typed ``Decimal``."""
 
     values = _minimal_profile_mapping() | {
         "taxpayer_type.incn_prior_12_months": "7500000.00",
     }
-    profile = taxpayer_profile_from_mapping(values, tax_id_default="B00015032")
+    profile = taxpayer_profile_from_mapping(values, tax_id_default="B00015032", authority=operation)
     assert profile.incn_prior_12_months == Decimal("7500000.00")
     assert isinstance(profile.incn_prior_12_months, Decimal)
 
 
-def test_taxpayer_profile_carries_incn_as_none_when_undeclared() -> None:
+def test_taxpayer_profile_carries_incn_as_none_when_undeclared(operation: PinnedAuthorityOperation) -> None:
     """An undeclared INCN projects as ``None`` so the engine returns
     INCOMPLETE rather than guessing a Modelo 202 modality."""
 
-    profile = taxpayer_profile_from_mapping(_minimal_profile_mapping(), tax_id_default="B00015032")
+    profile = taxpayer_profile_from_mapping(_minimal_profile_mapping(), tax_id_default="B00015032", authority=operation)
     assert profile.incn_prior_12_months is None
 
 

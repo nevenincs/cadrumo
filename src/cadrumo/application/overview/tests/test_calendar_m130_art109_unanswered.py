@@ -90,7 +90,7 @@ def _calendar(
 ) -> OverviewCalendar:
     values = {**_facts(year), **(answers or {})}
     return build_overview_calendar(
-        taxpayer_profile_from_mapping(values, tax_id_default="12345678Z"),
+        taxpayer_profile_from_mapping(values, tax_id_default="12345678Z", authority=operation),
         OverviewCalendarRange(from_date=date(year, 1, 1), to_date=date(year + 1, 1, 31)),
         operation=operation,
         today=date(year, 12, 1),

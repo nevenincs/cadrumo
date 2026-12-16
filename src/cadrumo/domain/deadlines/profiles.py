@@ -29,8 +29,8 @@ from ...core.parsing.dates import parse_date
 from ...core.parsing.utils import parse_bool
 from ...core.period import Period
 from ..calculations.registry.errors import RegistryValidationError
-from ..calculations.registry.governed_fact_boundary import validate_governed_model
-from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
+from ..calculations.registry.governed_fact_boundary import require_explicit_authority, validate_governed_model
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calculations.registry.irpf_income_categories import (
     irpf_income_category_actividad_economica_token,
     require_irpf_income_category,
@@ -81,7 +81,7 @@ def taxpayer_profile_from_mapping(
     tax_id_default: str,
     iva_regime_default: IVARegime | None = None,
     withhold_unanswered_iva_block: bool = False,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> TaxpayerProfile:
     """Build an :class:`TaxpayerProfile` from a profile-values mapping.
 
@@ -104,7 +104,7 @@ def taxpayer_profile_from_mapping(
     composition is left out, so the consumer can report what depends on them
     as undetermined instead of failing whole.
     """
-    selected = require_governed_fact_authority(authority, subject="taxpayer profile from mapping")
+    selected = require_explicit_authority(authority, subject="taxpayer profile from mapping")
     iva_regime_default = (
         default_iva_regime(authority=selected)
         if iva_regime_default is None

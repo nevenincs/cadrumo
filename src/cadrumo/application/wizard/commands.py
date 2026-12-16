@@ -515,7 +515,7 @@ def persist_full_flow_answers(
     require_filing_baseline(flow, project_answers(flow, values), authority=operation)
     from ...domain.deadlines.profiles import taxpayer_profile_from_mapping
 
-    taxpayer_profile_from_mapping(values, tax_id_default=values.get("identity.tax_id", ""))
+    taxpayer_profile_from_mapping(values, tax_id_default=values.get("identity.tax_id", ""), authority=operation)
     apply_profile_fact_changes(
         profile_id=profile_id,
         changes=(

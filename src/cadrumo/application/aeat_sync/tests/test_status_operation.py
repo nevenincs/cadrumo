@@ -70,9 +70,9 @@ _NOW = datetime(_YEAR, 10, 29, 12, 0, tzinfo=UTC)
 _NIF = "B00015016"
 
 
-def _taxpayer(**facts: str) -> TaxpayerProfile:
+def _taxpayer(*, operation: PinnedAuthorityOperation, **facts: str) -> TaxpayerProfile:
     """The profile as the deadline engine reads it; with no IVA facts it files no Modelo 303."""
-    return taxpayer_profile_from_mapping({"identity.tax_id": _NIF, **facts}, tax_id_default=_NIF)
+    return taxpayer_profile_from_mapping({"identity.tax_id": _NIF, **facts}, tax_id_default=_NIF, authority=operation)
 
 
 def _notification(*, leida: bool | None, certificado_id: str = "2699101808461") -> RemoteNotification:
@@ -171,6 +171,7 @@ def _no_wallet_capture() -> datetime | None:
 
 def _ports(
     *,
+    operation: PinnedAuthorityOperation,
     profile_tax_id: Callable[[], str | None] = lambda: _NIF,
     calendar_aeat_reader: Callable[[], CalendarEvidenceReadOutcome[AeatCalendarEvidenceSources]] = (
         unbound_calendar_aeat_evidence
@@ -185,7 +186,7 @@ def _ports(
     latest_expedientes: Callable[[], PersistedExpedientesSnapshot | None] = lambda: None,
     held_notification_documents: Callable[[], frozenset[str]] = frozenset,
     auth_provider: Callable[[], AuthProviderKind | None] = lambda: AuthProviderKind.CLAVE_MOVIL,
-    taxpayer_profile: Callable[[date], TaxpayerProfile] = lambda _today: _taxpayer(),
+    taxpayer_profile: Callable[[date], TaxpayerProfile] | None = None,
 ) -> AeatSyncStatusPorts:
     """Real stored values behind each port; a store a scenario does not seed answers empty."""
     return AeatSyncStatusPorts(
@@ -202,7 +203,9 @@ def _ports(
         latest_expedientes=latest_expedientes,
         held_notification_documents=held_notification_documents,
         auth_provider=auth_provider,
-        taxpayer_profile=taxpayer_profile,
+        taxpayer_profile=(
+            (lambda _today: _taxpayer(operation=operation)) if taxpayer_profile is None else taxpayer_profile
+        ),
     )
 
 
@@ -215,7 +218,7 @@ def _area(result, area: AeatSyncStatusArea):
 
 
 def test_an_empty_profile_has_every_area_never_brought(authority_operation: PinnedAuthorityOperation) -> None:
-    result = _load(_ports(), authority_operation)
+    result = _load(_ports(operation=authority_operation), authority_operation)
 
     assert result.bucket_id == _BUCKET
     assert {item.state for item in result.status.areas} == {AeatSyncAreaState.NEVER_BROUGHT}
@@ -233,7 +236,12 @@ def test_unread_notifications_count_only_rows_the_aeat_marked_unread(
     )
 
     row = _area(
-        _load(_ports(latest_notifications=lambda: _snapshot(rows, captured_at=captured_at)), authority_operation),
+        _load(
+            _ports(
+                operation=authority_operation, latest_notifications=lambda: _snapshot(rows, captured_at=captured_at)
+            ),
+            authority_operation,
+        ),
         AeatSyncStatusArea.NOTIFICATIONS,
     )
 
@@ -248,7 +256,8 @@ def test_an_eight_day_old_notification_capture_is_possibly_stale(
     snapshot = _snapshot((), captured_at=_NOW - timedelta(days=8))
 
     row = _area(
-        _load(_ports(latest_notifications=lambda: snapshot), authority_operation), AeatSyncStatusArea.NOTIFICATIONS
+        _load(_ports(operation=authority_operation, latest_notifications=lambda: snapshot), authority_operation),
+        AeatSyncStatusArea.NOTIFICATIONS,
     )
 
     assert row.state is AeatSyncAreaState.POSSIBLY_STALE
@@ -263,6 +272,7 @@ def test_the_newest_borrador_import_and_identity_check_set_their_areas(
 
     result = _load(
         _ports(
+            operation=authority_operation,
             borrador_snapshots=lambda: _borrador(authority_operation, older, newer),
             verify_observations=lambda nif: checks,
         ),
@@ -282,7 +292,7 @@ def test_identity_checks_are_read_for_the_profile_own_tax_number_only(
         asked.append(nif)
         return ()
 
-    result = _load(_ports(verify_observations=observations), authority_operation)
+    result = _load(_ports(operation=authority_operation, verify_observations=observations), authority_operation)
 
     assert asked == [_NIF]
     assert _NIF not in result.model_dump_json()
@@ -299,6 +309,7 @@ def test_a_profile_without_a_tax_number_cannot_scope_filed_or_identity_evidence(
 
     result = _load(
         _ports(
+            operation=authority_operation,
             profile_tax_id=lambda: None,
             verify_observations=never_asked_for_identity,
             calendar_aeat_reader=never_asked_for_register,
@@ -320,7 +331,10 @@ def test_one_unreadable_store_makes_only_its_own_area_unavailable(
 
     brought_at = _NOW - timedelta(days=3)
 
-    result = _load(_ports(latest_notifications=broken, iva_wallet_captured_at=lambda: brought_at), authority_operation)
+    result = _load(
+        _ports(operation=authority_operation, latest_notifications=broken, iva_wallet_captured_at=lambda: brought_at),
+        authority_operation,
+    )
 
     notifications = _area(result, AeatSyncStatusArea.NOTIFICATIONS)
     assert (notifications.state, notifications.refusal) == (
@@ -341,7 +355,8 @@ def test_an_identity_check_that_got_no_answer_does_not_date_the_area(
     )
 
     row = _area(
-        _load(_ports(verify_observations=lambda _nif: checks), authority_operation), AeatSyncStatusArea.IDENTITY_CHECKS
+        _load(_ports(operation=authority_operation, verify_observations=lambda _nif: checks), authority_operation),
+        AeatSyncStatusArea.IDENTITY_CHECKS,
     )
 
     assert (row.state, row.last_brought_at) == (AeatSyncAreaState.CURRENT, answered)
@@ -353,7 +368,8 @@ def test_identity_checks_that_only_got_no_answer_leave_the_area_never_brought(
     checks = (_verification(checked_at=_NOW - timedelta(days=1), verdict=IdentityCheckVerdict.UNKNOWN),)
 
     row = _area(
-        _load(_ports(verify_observations=lambda _nif: checks), authority_operation), AeatSyncStatusArea.IDENTITY_CHECKS
+        _load(_ports(operation=authority_operation, verify_observations=lambda _nif: checks), authority_operation),
+        AeatSyncStatusArea.IDENTITY_CHECKS,
     )
 
     assert (row.state, row.last_brought_at) == (AeatSyncAreaState.NEVER_BROUGHT, None)
@@ -367,7 +383,10 @@ def test_a_persistence_degradation_from_one_store_makes_only_its_area_unavailabl
 
     brought_at = _NOW - timedelta(days=3)
 
-    result = _load(_ports(latest_notifications=refused, iva_wallet_captured_at=lambda: brought_at), authority_operation)
+    result = _load(
+        _ports(operation=authority_operation, latest_notifications=refused, iva_wallet_captured_at=lambda: brought_at),
+        authority_operation,
+    )
 
     notifications = _area(result, AeatSyncStatusArea.NOTIFICATIONS)
     assert (notifications.state, notifications.refusal) == (
@@ -394,7 +413,7 @@ def test_a_refusal_or_other_registered_error_from_a_store_propagates_instead_of_
         raise error
 
     with pytest.raises(type(error)) as raised:
-        _load(_ports(latest_notifications=failing), authority_operation)
+        _load(_ports(operation=authority_operation, latest_notifications=failing), authority_operation)
 
     assert raised.value is error
 
@@ -403,7 +422,8 @@ def test_a_failed_filed_sweep_is_carried_as_the_last_attempt(authority_operation
     attempt = AeatSyncAreaAttempt(attempted_at=_NOW - timedelta(hours=1), succeeded=False)
 
     row = _area(
-        _load(_ports(filed_attempt=lambda: attempt), authority_operation), AeatSyncStatusArea.FILED_DECLARATIONS
+        _load(_ports(operation=authority_operation, filed_attempt=lambda: attempt), authority_operation),
+        AeatSyncStatusArea.FILED_DECLARATIONS,
     )
 
     assert (row.state, row.last_attempt_at, row.last_attempt_succeeded) == (
@@ -421,7 +441,7 @@ def test_year_choices_span_the_registry_declared_support_floor_to_horizon(
     )["supported_filing_years"]
     assert "hard_ceiling" not in declared
 
-    status = _load(_ports(), authority_operation).status
+    status = _load(_ports(operation=authority_operation), authority_operation).status
 
     assert status.filed_declaration_years == status.iva_wallet_years
     assert status.filed_declaration_years[0] == SupportedFilingYearsCatalogue.model_validate(declared).floor
@@ -434,7 +454,7 @@ def test_year_choices_span_the_registry_declared_support_floor_to_horizon(
 def test_borrador_import_years_are_the_supported_years_the_import_resolver_reads(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    status = _load(_ports(), authority_operation).status
+    status = _load(_ports(operation=authority_operation), authority_operation).status
     supported = sorted(authority_operation.supported_filing_years().years)
 
     def resolves(year: int) -> bool:
@@ -470,7 +490,7 @@ def test_the_borrador_page_is_the_official_renta_draft_address_the_constants_dec
 def test_a_person_may_choose_every_area_a_run_reads_from_aeat_and_not_the_borrador_import(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    scope = _load(_ports(), authority_operation).status.selection_scope
+    scope = _load(_ports(operation=authority_operation), authority_operation).status.selection_scope
 
     assert AeatSyncStatusArea.BORRADOR_100 not in scope.areas
     assert scope.areas == tuple(area for area in AeatSyncStatusArea if area is not AeatSyncStatusArea.BORRADOR_100)
@@ -479,7 +499,7 @@ def test_a_person_may_choose_every_area_a_run_reads_from_aeat_and_not_the_borrad
 def test_the_selectable_modelos_are_exactly_those_the_filed_capture_queries_in_a_served_year(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    status = _load(_ports(), authority_operation).status
+    status = _load(_ports(operation=authority_operation), authority_operation).status
     years = status.filed_declaration_years
     # The capture's own planner over every registry modelo and served year is
     # the oracle: a modelo is offered exactly where it would be queried.
@@ -500,7 +520,7 @@ def test_a_capture_that_belongs_to_another_profile_is_refused_not_reported(
     foreign = _snapshot((), captured_at=_NOW, bucket_id=_OTHER_BUCKET)
 
     with pytest.raises(ProfileAccessRefusedError) as refused:
-        _load(_ports(latest_notifications=lambda: foreign), authority_operation)
+        _load(_ports(operation=authority_operation, latest_notifications=lambda: foreign), authority_operation)
 
     assert refused.value.reason is AccessDenialCode.PROFILE_MISMATCH
 
@@ -538,7 +558,11 @@ def test_a_filed_row_offers_its_sources_only_where_the_pinned_revision_reads_ear
     standalone = modelo_record(modelo="111", period=Period.from_year_and_code(filed_year, "1T"))
 
     result = load_aeat_sync_status(
-        _ports(filings=lambda: (carried, standalone), calendar_aeat_reader=_register_read_without_rows),
+        _ports(
+            operation=authority_operation,
+            filings=lambda: (carried, standalone),
+            calendar_aeat_reader=_register_read_without_rows,
+        ),
         bucket_id=BUCKET_ID,
         observed_at=_NOW,
         operation=authority_operation,
@@ -580,7 +604,11 @@ def test_every_served_year_offers_sources_exactly_where_the_source_capture_has_e
     for _read in range(2):
         rows = _area(
             load_aeat_sync_status(
-                _ports(filings=lambda: filings, calendar_aeat_reader=_register_read_without_rows),
+                _ports(
+                    operation=authority_operation,
+                    filings=lambda: filings,
+                    calendar_aeat_reader=_register_read_without_rows,
+                ),
                 bucket_id=BUCKET_ID,
                 observed_at=_NOW,
                 operation=authority_operation,
@@ -624,7 +652,9 @@ def test_a_status_read_leaves_the_shared_authority_budget_to_the_reads_that_reta
     before = reader.stats()
 
     load_aeat_sync_status(
-        _ports(filings=lambda: filings, calendar_aeat_reader=_register_read_without_rows),
+        _ports(
+            operation=authority_operation, filings=lambda: filings, calendar_aeat_reader=_register_read_without_rows
+        ),
         bucket_id=BUCKET_ID,
         observed_at=_NOW,
         operation=authority_operation,
@@ -651,9 +681,9 @@ _QUARTERLY_IVA_FACTS: dict[str, str] = {
 def _wallet_target(
     authority_operation: PinnedAuthorityOperation, observed_at: datetime, **facts: str
 ) -> tuple[int, str] | None:
-    profile = _taxpayer(**facts)
+    profile = _taxpayer(operation=authority_operation, **facts)
     result = load_aeat_sync_status(
-        _ports(taxpayer_profile=lambda _today: profile),
+        _ports(operation=authority_operation, taxpayer_profile=lambda _today: profile),
         bucket_id=_BUCKET,
         observed_at=observed_at,
         operation=authority_operation,
@@ -702,7 +732,7 @@ def test_an_unreadable_profile_serves_no_wallet_target_and_names_the_wallet_unav
     def broken(_today: date) -> TaxpayerProfile:
         raise OSError("synthetic storage failure")
 
-    result = _load(_ports(taxpayer_profile=broken), authority_operation)
+    result = _load(_ports(operation=authority_operation, taxpayer_profile=broken), authority_operation)
 
     assert result.status.iva_wallet_target is None
     assert _area(result, AeatSyncStatusArea.IVA_WALLET).state is AeatSyncAreaState.UNAVAILABLE
@@ -722,7 +752,9 @@ def test_the_nif_iva_check_is_served_unavailable_for_the_sign_in_method_and_tgvi
     provider: AuthProviderKind | None,
     reason: AeatSyncIdentityCheckUnavailability,
 ) -> None:
-    checks = _load(_ports(auth_provider=lambda: provider), authority_operation).status.identity_checks
+    checks = _load(
+        _ports(operation=authority_operation, auth_provider=lambda: provider), authority_operation
+    ).status.identity_checks
 
     assert [(item.check, item.unavailable) for item in checks] == [
         (AeatSyncIdentityCheck.NIF_IVA, reason),
@@ -737,7 +769,12 @@ def _documents_to_bring(
 ) -> list[str]:
     snapshot = _snapshot(rows, captured_at=_NOW - timedelta(days=1))
     result = _load(
-        _ports(latest_notifications=lambda: snapshot, held_notification_documents=lambda: held), authority_operation
+        _ports(
+            operation=authority_operation,
+            latest_notifications=lambda: snapshot,
+            held_notification_documents=lambda: held,
+        ),
+        authority_operation,
     )
     return [item.certificado_id for item in result.status.notification_documents]
 
@@ -765,7 +802,10 @@ def test_documents_are_never_served_when_the_held_documents_cannot_be_read(
 
     snapshot = _snapshot((_notification(leida=True),), captured_at=_NOW - timedelta(days=1))
     result = _load(
-        _ports(latest_notifications=lambda: snapshot, held_notification_documents=broken), authority_operation
+        _ports(
+            operation=authority_operation, latest_notifications=lambda: snapshot, held_notification_documents=broken
+        ),
+        authority_operation,
     )
 
     assert result.status.notification_documents == ()
@@ -801,7 +841,10 @@ def test_the_latest_expedientes_capture_dates_its_area_and_counts_its_declaratio
     captured_at = _NOW - timedelta(days=2)
 
     row = _area(
-        _load(_ports(latest_expedientes=lambda: _expedientes(captured_at, count=3)), authority_operation),
+        _load(
+            _ports(operation=authority_operation, latest_expedientes=lambda: _expedientes(captured_at, count=3)),
+            authority_operation,
+        ),
         AeatSyncStatusArea.EXPEDIENTES,
     )
 
@@ -817,4 +860,4 @@ def test_an_expedientes_capture_of_another_profile_is_refused(authority_operatio
     foreign = _expedientes(_NOW, count=1, bucket_id=_OTHER_BUCKET)
 
     with pytest.raises(ProfileAccessRefusedError):
-        _load(_ports(latest_expedientes=lambda: foreign), authority_operation)
+        _load(_ports(operation=authority_operation, latest_expedientes=lambda: foreign), authority_operation)

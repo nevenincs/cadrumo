@@ -42,7 +42,7 @@ def _facts(regime: str, *, composition: str | None = None) -> dict[str, str]:
 def test_a_general_regime_filer_resolves_the_general_only_composition(
     regime: str, operation: PinnedAuthorityOperation
 ) -> None:
-    profile = taxpayer_profile_from_mapping(_facts(regime), tax_id_default="12345678Z")
+    profile = taxpayer_profile_from_mapping(_facts(regime), tax_id_default="12345678Z", authority=operation)
 
     assert profile.iva is not None
     assert profile.iva.regime_composition is not None
@@ -62,7 +62,9 @@ def test_completeness_does_not_ask_a_general_regime_filer_for_a_composition(
 
 
 def test_a_composition_stated_beside_the_general_regime_is_kept(operation: PinnedAuthorityOperation) -> None:
-    profile = taxpayer_profile_from_mapping(_facts("GENERAL", composition="mixed"), tax_id_default="12345678Z")
+    profile = taxpayer_profile_from_mapping(
+        _facts("GENERAL", composition="mixed"), tax_id_default="12345678Z", authority=operation
+    )
 
     assert profile.iva is not None
     assert str(profile.iva.regime_composition) == "mixed"
@@ -71,9 +73,11 @@ def test_a_composition_stated_beside_the_general_regime_is_kept(operation: Pinne
     )
 
 
-def test_an_unknown_composition_beside_the_general_regime_is_refused() -> None:
+def test_an_unknown_composition_beside_the_general_regime_is_refused(operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(ProfileError, match=r"unsupported iva.m303_regime_composition"):
-        taxpayer_profile_from_mapping(_facts("GENERAL", composition="nonsense"), tax_id_default="12345678Z")
+        taxpayer_profile_from_mapping(
+            _facts("GENERAL", composition="nonsense"), tax_id_default="12345678Z", authority=operation
+        )
 
 
 @pytest.mark.parametrize("regime", ["SIMPLIFICADO", "REAGP", "EXENTO"])
@@ -89,4 +93,4 @@ def test_a_block_claimed_without_a_regime_still_requires_the_composition(operati
 
     assert _COMPOSITION in modelo_iva_profile_required_paths(facts, authority=operation)
     with pytest.raises(ProfileError, match="m303_regime_composition"):
-        taxpayer_profile_from_mapping(facts, tax_id_default="12345678Z")
+        taxpayer_profile_from_mapping(facts, tax_id_default="12345678Z", authority=operation)

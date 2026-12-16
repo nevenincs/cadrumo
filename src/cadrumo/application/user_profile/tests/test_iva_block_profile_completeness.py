@@ -185,7 +185,7 @@ def test_completeness_demands_exactly_what_the_resolver_refuses_without(operatio
     demanded: list[str] = []
     for _ in range(len(satisfy) + 1):
         try:
-            profile = taxpayer_profile_from_mapping(dict(values), tax_id_default="12345678Z")
+            profile = taxpayer_profile_from_mapping(dict(values), tax_id_default="12345678Z", authority=operation)
         except ProfileError as exc:
             named = [path for path in satisfy if path in str(exc)]
             assert len(named) == 1, f"refusal names no single known path: {exc}"
@@ -227,6 +227,6 @@ def test_a_monthly_filer_is_refused_without_the_hydrocarbon_entitlement(
 
     assert HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH in modelo_iva_profile_required_paths(values, authority=operation)
     with pytest.raises(ProfileError, match=HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH):
-        taxpayer_profile_from_mapping(dict(values), tax_id_default="12345678Z")
+        taxpayer_profile_from_mapping(dict(values), tax_id_default="12345678Z", authority=operation)
     stated = {**values, HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH: "false"}
-    assert taxpayer_profile_from_mapping(stated, tax_id_default="12345678Z").iva is not None
+    assert taxpayer_profile_from_mapping(stated, tax_id_default="12345678Z", authority=operation).iva is not None

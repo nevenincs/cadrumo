@@ -16,7 +16,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ..engine import DeadlineEngine
@@ -41,8 +41,8 @@ _FACTS = {
 _SUPPORTED_YEARS = tuple(range(filing_year_envelope().floor, filing_year_envelope().horizon + 1))
 
 
-def _profile(**extra: str) -> TaxpayerProfile:
-    return taxpayer_profile_from_mapping({**_FACTS, **extra}, tax_id_default="12345678Z")
+def _profile(operation: PinnedAuthorityOperation, **extra: str) -> TaxpayerProfile:
+    return taxpayer_profile_from_mapping({**_FACTS, **extra}, tax_id_default="12345678Z", authority=operation)
 
 
 def _next_weekday(day: date) -> date:
@@ -64,7 +64,7 @@ def _official_quarterly_closes(year: int) -> dict[str, date]:
 def test_a_stated_small_company_files_303_quarterly_by_the_official_closes(year: int) -> None:
     with bundled_indexed_authority().operation() as operation:
         schedule = DeadlineEngine(authority=operation).compute(
-            _profile(**{_LARGE_COMPANY: "false"}), year, today=date(year, 6, 1)
+            _profile(operation, **{_LARGE_COMPANY: "false"}), year, today=date(year, 6, 1)
         )
 
     closes = {o.period.registry_token: o.closes_on for o in schedule.obligations if str(o.modelo) == "303"}
@@ -77,7 +77,7 @@ def test_a_stated_small_company_files_303_quarterly_by_the_official_closes(year:
 def test_a_stated_large_company_files_303_monthly(year: int) -> None:
     with bundled_indexed_authority().operation() as operation:
         schedule = DeadlineEngine(authority=operation).compute(
-            _profile(**{_LARGE_COMPANY: "true"}), year, today=date(year, 6, 1)
+            _profile(operation, **{_LARGE_COMPANY: "true"}), year, today=date(year, 6, 1)
         )
 
     periods = {o.period.registry_token for o in schedule.obligations if str(o.modelo) == "303"}
@@ -89,7 +89,7 @@ def test_a_stated_large_company_files_303_monthly(year: int) -> None:
 @pytest.mark.parametrize("year", _SUPPORTED_YEARS)
 def test_an_unanswered_large_company_leaves_every_303_window_undetermined_by_it(year: int) -> None:
     with bundled_indexed_authority().operation() as operation:
-        schedule = DeadlineEngine(authority=operation).compute(_profile(), year, today=date(year, 6, 1))
+        schedule = DeadlineEngine(authority=operation).compute(_profile(operation), year, today=date(year, 6, 1))
 
     undetermined = [item for item in schedule.undetermined if str(item.modelo) == "303"]
 

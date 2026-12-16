@@ -43,14 +43,16 @@ def _authority_scope(operation: PinnedAuthorityOperation) -> Iterator[PinnedAuth
         yield operation
 
 
-def _refusal(values: dict[str, str]) -> ProfileFactUnreadableError:
+def _refusal(values: dict[str, str], *, operation: PinnedAuthorityOperation) -> ProfileFactUnreadableError:
     with pytest.raises(ProfileFactUnreadableError) as raised:
-        taxpayer_profile_from_mapping(values, tax_id_default=_VALID_NIF)
+        taxpayer_profile_from_mapping(values, tax_id_default=_VALID_NIF, authority=operation)
     return raised.value
 
 
-def test_a_wrong_nif_check_letter_names_the_tax_id_field_without_quoting_it() -> None:
-    error = _refusal({**_NATURAL_PERSON, "identity.tax_id": _WRONG_CHECK_LETTER_NIF})
+def test_a_wrong_nif_check_letter_names_the_tax_id_field_without_quoting_it(
+    _authority_scope: PinnedAuthorityOperation,
+) -> None:
+    error = _refusal({**_NATURAL_PERSON, "identity.tax_id": _WRONG_CHECK_LETTER_NIF}, operation=_authority_scope)
 
     assert [(item.path, item.kind) for item in error.refusals] == [("identity.tax_id", ProfileFactReadingKind.TAX_ID)]
     assert error.context is not None
@@ -61,8 +63,12 @@ def test_a_wrong_nif_check_letter_names_the_tax_id_field_without_quoting_it() ->
     assert error.__suppress_context__
 
 
-def test_a_label_where_a_category_token_belongs_names_the_categories_field() -> None:
-    error = _refusal({**_NATURAL_PERSON, "taxpayer_type.irpf_income_categories": "Actividad económica"})
+def test_a_label_where_a_category_token_belongs_names_the_categories_field(
+    _authority_scope: PinnedAuthorityOperation,
+) -> None:
+    error = _refusal(
+        {**_NATURAL_PERSON, "taxpayer_type.irpf_income_categories": "Actividad económica"}, operation=_authority_scope
+    )
 
     assert [(item.path, item.kind) for item in error.refusals] == [
         ("taxpayer_type.irpf_income_categories", ProfileFactReadingKind.VALUE)
@@ -70,7 +76,7 @@ def test_a_label_where_a_category_token_belongs_names_the_categories_field() -> 
     assert "Actividad" not in repr(error.context)
 
 
-def test_valid_facts_still_read() -> None:
+def test_valid_facts_still_read(_authority_scope: PinnedAuthorityOperation) -> None:
     profile = taxpayer_profile_from_mapping(
         {
             **_NATURAL_PERSON,
@@ -78,6 +84,7 @@ def test_valid_facts_still_read() -> None:
             "taxpayer_type.irpf_income_categories": "actividad_economica",
         },
         tax_id_default=_VALID_NIF,
+        authority=_authority_scope,
     )
 
     assert profile.tax_id == _VALID_NIF

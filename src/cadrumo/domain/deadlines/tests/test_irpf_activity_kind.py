@@ -83,6 +83,7 @@ def test_a_declared_activity_kind_survives_the_projection(operation: PinnedAutho
         profile = taxpayer_profile_from_mapping(
             {"irpf.activity_kind": declared.value},
             tax_id_default="12345678Z",
+            authority=operation,
         )
 
         assert profile.irpf_activity_kind == declared

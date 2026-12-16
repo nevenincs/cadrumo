@@ -370,8 +370,8 @@ def projection_for_taxpayer(
         withhold_unanswered_iva_block: For a read model only: leave a claimed
             Modelo IVA block with unanswered required facts out of the
             projection and name those facts, instead of refusing.
-        authority: Optional explicit governed-fact authority used when
-            computing default IVA regime and forwarding to readiness helpers.
+        authority: Governed-fact authority used to compute the default IVA
+            regime and to project the taxpayer facts.
 
     The single coercion path goes through :func:`taxpayer_profile_from_mapping`
     so canonical-token semantics stay in lockstep with the wizard descriptor.
@@ -398,6 +398,7 @@ def projection_for_taxpayer(
             tax_id_default=tax_id_default,
             iva_regime_default=resolved_iva_default,
             withhold_unanswered_iva_block=withhold_unanswered_iva_block,
+            authority=authority,
         )
     except ProfileFactUnreadableError as error:
         raise unreadable_profile_fact_refusal(error) from None
