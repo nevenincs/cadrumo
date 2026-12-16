@@ -90,7 +90,7 @@ def counts_toward_volumen_de_ingresos(
     concepto: ConceptoIngreso | None,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether a receipt of this concept belongs in the volumen de ingresos.
 
@@ -134,7 +134,7 @@ def counts_toward_art_109_activity_income(
     concepto: ConceptoIngreso | None,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether a receipt belongs in the Art. 109 retention-coverage base.
 

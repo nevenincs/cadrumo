@@ -15,7 +15,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from cadrumo.core.errors.hierarchy import InternalInvariantError
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
@@ -256,16 +255,8 @@ def test_a_missing_seasonal_band_is_refused(governed_fact_scope: ValidatedRegist
         require_declared_orden_shape(mutated, authority=compiled_bundled_authority())
 
 
-def test_the_auxiliary_indicator_lookup_refuses_when_neither_authority_nor_scope_is_supplied() -> None:
-    with (
-        outside_governed_fact_validation(),
-        pytest.raises(InternalInvariantError, match="requires an explicit generation-pinned governed-fact scope"),
-    ):
-        resolve_annual_orden_auxiliary_activity_indicators(effective_date=date(filing_year_envelope().horizon, 1, 1))
-
-
 def test_the_same_lookup_resolves_from_an_explicit_authority_without_a_scope() -> None:
-    """CONTROL: the refusal above is the missing scope, not the lookup."""
+    """The lookup resolves from the authority its caller passes, with no scope open."""
     with bundled_indexed_authority().lease_operation() as operation, outside_governed_fact_validation():
         indicators = resolve_annual_orden_auxiliary_activity_indicators(
             effective_date=date(filing_year_envelope().horizon, 1, 1), authority=operation

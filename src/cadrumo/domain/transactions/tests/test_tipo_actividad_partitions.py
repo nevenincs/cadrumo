@@ -128,11 +128,14 @@ def test_every_selected_code_is_a_real_modelo_036_code() -> None:
         assert codes <= accepted, sorted(codes - accepted)
 
 
-def test_art_95_selector_resolution_retains_typed_fact_provenance() -> None:
+def test_art_95_selector_resolution_retains_typed_fact_provenance(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The activity partition facade resolves an entity-set fact at its filing coordinate."""
     selector = resolve_tipo_actividad_selector(
         "rirpf-art-95:selector-m036-actividades-profesionales",
         effective_date=date(2025, 12, 31),
+        authority=authority_operation,
     )
 
     assert selector.payload.entities == frozenset({"A04", "A05"})
@@ -163,26 +166,27 @@ def test_art_95_selector_resolution_retains_typed_fact_provenance() -> None:
     ),
 )
 def test_non_art_95_activity_selectors_resolve_through_the_same_fact_authority(
-    fact_id: str,
-    expected_ref: str,
+    fact_id: str, expected_ref: str, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    selector = resolve_tipo_actividad_selector(fact_id, effective_date=date(2026, 4, 1))
+    selector = resolve_tipo_actividad_selector(fact_id, effective_date=date(2026, 4, 1), authority=authority_operation)
 
     assert expected_ref in selector.legal_refs
     assert selector.authority_digest
-    assert tipo_actividad_code_set(fact_id, effective_date=date(2026, 4, 1)) == frozenset(
-        TipoActividad(token) for token in selector.payload.entities
-    )
+    assert tipo_actividad_code_set(
+        fact_id, effective_date=date(2026, 4, 1), authority=authority_operation
+    ) == frozenset(TipoActividad(token) for token in selector.payload.entities)
 
 
-def test_selector_resolution_refuses_an_unenrolled_fact() -> None:
+def test_selector_resolution_refuses_an_unenrolled_fact(authority_operation: PinnedAuthorityOperation) -> None:
     """A missing selector is a loud refusal, never a silently empty partition.
 
     This is the positive control for the empty-set assertion above: an empty set
     has to mean "declared with no codes", so absence must NOT also produce one.
     """
     with pytest.raises(TransactionValidationError, match="is not declared by the registry catalogue"):
-        tipo_actividad_code_set("rirpf-art-95:selector-missing", effective_date=date(2025, 12, 31))
+        tipo_actividad_code_set(
+            "rirpf-art-95:selector-missing", effective_date=date(2025, 12, 31), authority=authority_operation
+        )
 
 
 def test_selector_resolution_refuses_a_non_entity_set_fact(authority_operation: PinnedAuthorityOperation) -> None:

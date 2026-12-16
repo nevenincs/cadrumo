@@ -34,7 +34,7 @@ from ....core.modelo import Modelo
 from ....core.period import Period
 from ....core.tipos_actividad import TipoActividad
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.calculations.registry.schema import ModeloRevision
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -132,6 +132,7 @@ def _advisories(
                 for code in tipo_actividad_code_set(
                     "modelo-131:selector-m036-volumen-ingresos-agrario",
                     effective_date=_Q1.end_date,
+                    authority=operation,
                 )
             ),
             activity_category_matcher=m130_activity_category_matcher,
@@ -141,7 +142,7 @@ def _advisories(
     return aggregation, undeclared_activity_income_advisory_observations(aggregation, _m131_revision())
 
 
-def _non_agrarian_code() -> TipoActividad:
+def _non_agrarian_code(*, authority: GovernedFactSource) -> TipoActividad:
     """A declared activity the art. 110.1.c) selector excludes, resolved live.
 
     Derived from the registry selector rather than named, so a revision that
@@ -149,8 +150,7 @@ def _non_agrarian_code() -> TipoActividad:
     code that has quietly changed sides.
     """
     agrarian = tipo_actividad_code_set(
-        "modelo-131:selector-m036-volumen-ingresos-agrario",
-        effective_date=_Q1.end_date,
+        "modelo-131:selector-m036-volumen-ingresos-agrario", effective_date=_Q1.end_date, authority=authority
     )
     return next(code for code in TipoActividad if code not in agrarian)
 
@@ -227,19 +227,19 @@ def test_a_filer_with_only_outgoing_rows_never_fires() -> None:
     assert advisories == ()
 
 
-def test_a_declared_non_agrarian_activity_silences_it() -> None:
+def test_a_declared_non_agrarian_activity_silences_it(operation: PinnedAuthorityOperation) -> None:
     """A filer who answered the question is not asked it again.
 
     The row is still excluded — correctly, it is not an art. 110.1.c) activity —
     but its exclusion is a declared answer rather than a silence, so the empty
     box is the right one and nothing needs saying.
     """
-    _aggregation, advisories = _advisories(_income_row("row-1", tipo_actividad=_non_agrarian_code()))
+    _aggregation, advisories = _advisories(_income_row("row-1", tipo_actividad=_non_agrarian_code(authority=operation)))
 
     assert advisories == ()
 
 
-def test_one_declared_row_among_undeclared_ones_silences_it() -> None:
+def test_one_declared_row_among_undeclared_ones_silences_it(operation: PinnedAuthorityOperation) -> None:
     """The predicate is ANY declared activity, deliberately.
 
     A ledger that declares an activity anywhere is a ledger where the capture
@@ -248,7 +248,7 @@ def test_one_declared_row_among_undeclared_ones_silences_it() -> None:
     """
     _aggregation, advisories = _advisories(
         _income_row("row-1"),
-        _income_row("row-2", tipo_actividad=_non_agrarian_code()),
+        _income_row("row-2", tipo_actividad=_non_agrarian_code(authority=operation)),
     )
 
     assert advisories == ()
