@@ -447,11 +447,11 @@ export function HealthSection({
                 )}
               </li>
             </ul>
-          ) : (
+          ) : checked === null ? (
             <p className="text-sm text-muted-foreground">
               {t("desktop.ledger.health.not_run")}
             </p>
-          )}
+          ) : null}
           <CallLine call={checked} />
         </Panel>
       </div>

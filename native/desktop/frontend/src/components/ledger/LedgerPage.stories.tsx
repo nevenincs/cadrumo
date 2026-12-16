@@ -89,6 +89,15 @@ export const AllPeriods: Story = {
   name: "Every period",
   args: { period: null },
 };
+/** "All periods" sorted by amount: an order no index keeps, so the ledger
+ * answers it a period at a time and the page asks for one. */
+export const AllPeriodsNeedsPeriod: Story = {
+  name: "Every period, sorted by amount",
+  args: {
+    period: null,
+    movements: { sort: { key: "amount", direction: "desc" } },
+  },
+};
 export const Comfortable: Story = {
   args: { view: { density: "comfortable" } },
 };

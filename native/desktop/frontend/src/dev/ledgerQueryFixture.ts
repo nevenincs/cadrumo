@@ -2,6 +2,7 @@
 // group and page, the values the filter offers, and the readiness issues of
 // a period. Everything it answers is synthetic.
 
+import { NEEDS_PERIOD } from "../shell/ledgerScope";
 import { recordedSpan } from "./periodRecording";
 import { SCENARIO_LEDGER_PAYMENTS } from "./assetsRegister";
 import { isClassification, isDirection } from "../shell/ledgerContract";
@@ -319,6 +320,20 @@ export function list(ledger: FixtureLedger, request: JsonObject): JsonObject {
     (cursor !== null && typeof cursor !== "string")
   )
     return invalid();
+  // As the product's: a selection no index answers reads within a period.
+  const clauses = Array.isArray(request.filters) ? request.filters : [];
+  const named = (key: string) =>
+    clauses.some(
+      (clause) => typeof clause === "string" && clause.startsWith(`${key}=`),
+    );
+  if (
+    !named("period") &&
+    (named("text") ||
+      (sortBy !== null && sortBy !== "date") ||
+      request.by_group === true ||
+      request.exclude_llm_rejected === true)
+  )
+    throw new Stopped(NEEDS_PERIOD);
   let rows = ledger.movements.filter(
     (movement) =>
       keep(movement) &&
