@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { aeatSyncFixture, type AeatSyncMode } from "@/dev/aeatSyncFixture";
 import {
@@ -17,6 +17,8 @@ import {
 import { inHomeTab } from "@/dev/catalogue/HomeFrame";
 import { ProvisioningStage } from "@/dev/ProvisioningStage";
 import type { SetupShape } from "@/dev/setupFixture";
+import type { AeatSyncPort } from "../../shell/aeatSync";
+import type { AeatSyncPreselect } from "../../shell/useAeatSyncAsk";
 import { useProvisioning } from "../../shell/provisioning";
 import { translator } from "../../shell/strings";
 import { AeatSyncTab } from "./AeatSyncTab";
@@ -37,7 +39,51 @@ type Args = {
   run: AeatSyncRunMode;
   results: AeatSyncResultsMode;
   shape: SetupShape;
+  /** What the panel offers: as served, or a long history of years and
+   * modelos. */
+  choices: "served" | "many";
+  /** Data another page asked for, which opens the panel with it chosen. */
+  asked?: AeatSyncPreselect;
 };
+
+// Modelo forms enough to fill the panel's bounded columns.
+const MANY_FORMS = [
+  "100",
+  "111",
+  "115",
+  "123",
+  "130",
+  "131",
+  "180",
+  "190",
+  "193",
+  "200",
+  "202",
+  "303",
+  "347",
+  "349",
+  "390",
+];
+
+/** The served choices stretched to a long history: fifteen years back from
+ * the newest served year, and many modelos. */
+function manyChoices(port: AeatSyncPort): AeatSyncPort {
+  return {
+    ...port,
+    scope: (profile) =>
+      port.scope(profile).then((scope) => {
+        const newest = Math.max(...scope.filed.years.map((y) => y.year));
+        const years = Array.from({ length: 15 }, (_, back) => newest - back);
+        return {
+          ...scope,
+          filed: {
+            years: years.map((year) => ({ key: String(year), year })),
+            forms: MANY_FORMS.map((form) => ({ key: form, form })),
+          },
+        };
+      }),
+  };
+}
 
 const noop = () => undefined;
 
@@ -58,25 +104,29 @@ function Screen({
   run,
   results,
   shape,
+  choices,
+  asked: askedFirst,
   language,
 }: Args & { language: string }) {
+  const [asked, setAsked] = useState(askedFirst ?? null);
   const ready = useMemo(() => ({ current: false }), []);
   const ports = useMemo(() => {
     const running = aeatSyncRunFixture("idle", noop);
+    const served = aeatSyncFixture(
+      status,
+      noop,
+      () => running.begin(run),
+      () => running.begin("whole_history_partial"),
+    );
     return {
-      status: aeatSyncFixture(
-        status,
-        noop,
-        () => running.begin(run),
-        () => running.begin("whole_history_partial"),
-      ),
+      status: choices === "many" ? manyChoices(served) : served,
       running,
       results: aeatSyncResultsFixture(results, noop),
       prepare: aeatSyncPrepareFixture(before, {
         browserReady: () => ready.current,
       }),
     };
-  }, [status, before, run, results, ready]);
+  }, [status, before, run, results, ready, choices]);
   const starts = useMemo(() => [{ item: "browser", approve: true }], []);
   return (
     <ProvisioningStage
@@ -97,6 +147,8 @@ function Screen({
         onOpenAeat={noop}
         onOpenExternal={noop}
         onReviewCensus={noop}
+        asked={asked}
+        onAskedHandled={() => setAsked(null)}
       />
     </ProvisioningStage>
   );
@@ -112,10 +164,11 @@ const meta: Meta<Args> = {
     run: "done",
     results: "mixed",
     shape: "ready",
+    choices: "served",
   },
   render: (args, { globals }) => (
     <Screen
-      key={`${args.status}${args.before}${args.run}${args.results}${args.shape}`}
+      key={`${args.status}${args.before}${args.run}${args.results}${args.shape}${args.choices}`}
       {...args}
       language={String(globals.locale ?? "en")}
     />
@@ -224,3 +277,26 @@ export const NothingNew: Story = {
   args: { run: "nothing_found", results: "quiet" },
   play: update,
 };
+/** The panel over a long history: years and modelos stay in aligned columns
+ * that scroll inside their own height, and the panel keeps its size. */
+export const ManyYears: Story = { args: { choices: "many" }, play: choose };
+/** Nothing chosen: the panel says so in its footer and cannot start. */
+export const NoneSelected: Story = {
+  play: async (context) => {
+    await choose(context);
+    const words = translator(String(context.globals.locale ?? "en"));
+    const body = await panel(context.canvasElement);
+    const clear = await body.findAllByRole("button", {
+      name: words("desktop.aeat_sync.choose.clear"),
+    });
+    const areas = clear[0];
+    if (areas) await userEvent.click(areas);
+    await body.findByText(words("desktop.aeat_sync.choose.none"));
+  },
+};
+/** Asked from the profile: the panel opens with only the census chosen. */
+export const CensusPreselected: Story = {
+  args: { asked: { areas: ["census"] } },
+};
+/** The sign-in waits for approval on the phone, inside the panel. */
+export const SigningIn: Story = { args: { before: "phone" }, play: update };
