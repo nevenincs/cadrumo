@@ -6,14 +6,13 @@ from io import BytesIO
 
 import pytest
 from openpyxl import load_workbook
-from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.outbound.workbook.calc_sheets_xlsx import materialize_export_plan
 from cadrumo.application.storage.calc_sheets.engine import build_export_plan
 from cadrumo.application.storage.calc_sheets.form_workbook import add_form_workbook
 from cadrumo.application.storage.calc_sheets.records import OperatorInput, OperatorInputs, TabName
 from cadrumo.core.casilla_id import CasillaId
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_grade_exercises, revision_covering
 
 from ..workbook_demo import build_demonstration_plan, demonstration_snapshot
@@ -119,9 +118,9 @@ def _assert_total_and_result_formulas_reference_every_component(plan, owners, so
 
 @pytest.mark.parametrize("year", _EXERCISES)
 def test_full_deduction_total_and_regime_result_keep_all_printed_inputs_live(
-    year: int, operation: PinnedAuthorityOperation
+    year: int, operation: PinnedAuthorityOperation, governed_fact_scope: ValidatedRegistryAuthority
 ) -> None:
-    snapshot = demonstration_snapshot(_demo_case(year))
+    snapshot = demonstration_snapshot(_demo_case(year), authority=governed_fact_scope)
     owners = {
         p.box_number: p.casilla_id
         for p in snapshot.revision.form_layouts[0].placements
@@ -151,9 +150,9 @@ def test_full_deduction_total_and_regime_result_keep_all_printed_inputs_live(
 
 @pytest.mark.parametrize("year", _EXERCISES)
 def test_surcharge_form_uses_rate_inputs_and_total_ignores_aggregate_aliases(
-    year: int, operation: PinnedAuthorityOperation
+    year: int, operation: PinnedAuthorityOperation, governed_fact_scope: ValidatedRegistryAuthority
 ) -> None:
-    snapshot = demonstration_snapshot(_demo_case(year))
+    snapshot = demonstration_snapshot(_demo_case(year), authority=governed_fact_scope)
     prefix = "iva.anual.repercutido.recargo."
     # The surcharge rates the edition prints are the ones it declares a quota casilla for.
     rates = tuple(
@@ -201,10 +200,12 @@ def test_surcharge_form_uses_rate_inputs_and_total_ignores_aggregate_aliases(
 
 
 @pytest.mark.parametrize("year", _DEMO_EXERCISES)
-def test_historical_demo_seeds_only_the_declared_deduction_scenario(year: int) -> None:
-    case = next(c for c in demo_cases() if c.modelo == "390" and c.filing_year == year)
-    snapshot, plan = build_demonstration_plan(case)
-    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
+def test_historical_demo_seeds_only_the_declared_deduction_scenario(
+    year: int, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
+    case = next(c for c in demo_cases(authority=governed_fact_scope) if c.modelo == "390" and c.filing_year == year)
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=governed_fact_scope)
     assert bindings == {} and len(inputs.values) == 27
     assert all("sector-diferenciado-" in value.casilla_id for value in inputs.values)
     for group in range(1, 4):
@@ -218,9 +219,9 @@ def test_historical_demo_seeds_only_the_declared_deduction_scenario(year: int) -
 
 @pytest.mark.parametrize("year", _EXERCISES)
 def test_deduction_totals_compile_as_three_independent_live_formulas(
-    year: int, operation: PinnedAuthorityOperation
+    year: int, operation: PinnedAuthorityOperation, governed_fact_scope: ValidatedRegistryAuthority
 ) -> None:
-    snapshot = demonstration_snapshot(_demo_case(year))
+    snapshot = demonstration_snapshot(_demo_case(year), authority=governed_fact_scope)
     by_number = {c.number: c for c in snapshot.revision.casillas}
     groups = {
         "155": ("140", "142", "144", "146", "148", "150", "152", "153", "154"),

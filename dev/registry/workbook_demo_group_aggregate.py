@@ -28,20 +28,19 @@ from cadrumo.core.period import Period
 from cadrumo.core.prior_domiciliation_election import PriorDomiciliationElection
 from cadrumo.core.refund_election import RefundElection
 from cadrumo.core.result_disposition import ResultDisposition
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo.domain.calculations.registry.temporal import select_revision
 from cadrumo.domain.period import calculation_filing_date
 
-from .compiler.authority import compiled_bundled_authority
 from .workbook_template_source import load_workbook_template_source
 
 
 def build_group_aggregate_plan(
-    *, year: int, period: str
+    *, year: int, period: str, authority: ValidatedRegistryAuthority
 ) -> tuple[WorkbookTemplateSource, SheetExportPlan[SheetTemplatePreviewMetadata]]:
     """Populate declared inputs; obtain every cell and calculation from the compiler."""
-    authority = compiled_bundled_authority()
     revision = select_revision(authority.modelo("353"), filing_year=year, period=period)
     source = load_workbook_template_source(
         "353",

@@ -14,16 +14,19 @@ from cadrumo.application.storage.calc_sheets.records import (
 )
 from cadrumo.application.storage.calc_sheets.template_source import WorkbookTemplateSource
 from cadrumo.core.config import override_settings
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
+from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.schema_form_layouts import FormGridBlock
 
-from .compiler.authority import compiled_bundled_authority
 from .workbook_demo_cases import supported_horizon_year
 from .workbook_template_source import load_workbook_template_source
 
 
 def build_oss_detail_plan(
-    *, scheme: Literal["exterior", "union", "importacion"], authority: GovernedFactSource, year: int | None = None
+    *,
+    scheme: Literal["exterior", "union", "importacion"],
+    authority: ValidatedRegistryAuthority,
+    year: int | None = None,
 ) -> tuple[WorkbookTemplateSource, SheetExportPlan[SheetTemplatePreviewMetadata]]:
     """Populate authored grid owners; never invent a country settlement formula.
 
@@ -44,7 +47,7 @@ def build_oss_detail_plan(
     unused_rows = {grid.id: tuple(row.key for row in grid.rows[populated_rows:]) for grid in grids}
     with (
         override_settings(cadrumo_output_language="es"),
-        validating_governed_facts(authority := compiled_bundled_authority()),
+        validating_governed_facts(authority),
     ):
         plan = build_template_preview_plan(
             source,

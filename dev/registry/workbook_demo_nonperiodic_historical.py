@@ -14,9 +14,9 @@ from cadrumo.application.storage.calc_sheets.records import (
 from cadrumo.application.storage.calc_sheets.template_source import WorkbookTemplateSource
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.config import override_settings
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 
-from .compiler.authority import compiled_bundled_authority
 from .workbook_demo import demonstration_producer
 from .workbook_demo_cases import DemoCase, newest_historical_year, template_edition
 from .workbook_demo_nonperiodic import nonperiodic_vat_inputs
@@ -24,11 +24,11 @@ from .workbook_template_source import load_workbook_template_source
 
 
 def build_historical_nonperiodic_plan(
-    *, year: int | None = None
+    *, authority: ValidatedRegistryAuthority, year: int | None = None
 ) -> tuple[WorkbookTemplateSource, SheetExportPlan[SheetTemplatePreviewMetadata]]:
     """Build fictional historical facts without extending the filing support envelope."""
-    year = newest_historical_year("309") if year is None else year
-    edition = template_edition("309", year)
+    year = newest_historical_year("309", authority=authority) if year is None else year
+    edition = template_edition("309", year, authority=authority)
     revision_id, period = edition.revision_id, edition.period
     source = load_workbook_template_source(
         "309", revision_id=revision_id, source_ref=edition.source_ref, preview_year=year, preview_period=period
@@ -80,7 +80,7 @@ def build_historical_nonperiodic_plan(
     )
     with (
         override_settings(cadrumo_output_language="es"),
-        validating_governed_facts(authority := compiled_bundled_authority()),
+        validating_governed_facts(authority),
     ):
         plan = build_template_preview_plan(
             source,

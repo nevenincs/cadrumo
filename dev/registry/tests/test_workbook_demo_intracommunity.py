@@ -6,10 +6,9 @@ from decimal import Decimal
 import pytest
 
 from cadrumo.application.storage.calc_sheets.records import TabName
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.tests.authored_editions import open_ended_revision
 
-from ..compiler.authority import compiled_bundled_authority
 from ..workbook_demo import build_demonstration_plan
 from ..workbook_demo_cases import create_demo_case
 from ..workbook_demo_intracommunity import intracommunity_records, intracommunity_summary
@@ -17,11 +16,12 @@ from ..workbook_demo_intracommunity import intracommunity_records, intracommunit
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application, pytest.mark.usefixtures("governed_fact_scope")]
 
 
-def test_compiled_intracommunity_summary_and_correction_share_invoice_projection() -> None:
-    with bundled_indexed_authority().operation() as operation:
-        case = create_demo_case("349", str(open_ended_revision("349").id), None, None, authority=operation)
-    snapshot, plan = build_demonstration_plan(case)
-    authority = compiled_bundled_authority()
+def test_compiled_intracommunity_summary_and_correction_share_invoice_projection(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    case = create_demo_case("349", str(open_ended_revision("349").id), None, None, authority=governed_fact_scope)
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
+    authority = governed_fact_scope
     summary = intracommunity_summary(snapshot, authority=authority)
     expected = {
         "numero-operadores": Decimal("2"),

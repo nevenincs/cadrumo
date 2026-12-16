@@ -22,7 +22,7 @@ from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.config import override_settings
 from cadrumo.core.i18n.render import lookup_translation, tr
 from cadrumo.core.period import Period
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.formula_expression import evaluate_expression
 from cadrumo.domain.calculations.registry.formula_runtime_ops import UnresolvedFormulaDependencyError
@@ -64,11 +64,13 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
 _M390_YEARS = filing_grade_exercises("390")
 
 
-def test_390_demo_preserves_live_annual_totals_and_unknown_detail() -> None:
-    case = next(case for case in demo_cases() if case.modelo == "390")
-    snapshot, plan = build_demonstration_plan(case)
+def test_390_demo_preserves_live_annual_totals_and_unknown_detail(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    case = next(case for case in demo_cases(authority=governed_fact_scope) if case.modelo == "390")
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
     assert case.authority_grade is RegistryAuthorityGrade.APPLICABILITY
-    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=governed_fact_scope)
     values = numeric_inputs(inputs)
     expected = {
         "iva.anual.total-bases-iva": "48000",
@@ -90,10 +92,11 @@ def test_390_demo_preserves_live_annual_totals_and_unknown_detail() -> None:
 
 @pytest.mark.parametrize("year", _M390_YEARS)
 def test_390_identity_page_uses_year_and_keeps_unprovided_identity_unknown(
-    year: int, operation: PinnedAuthorityOperation
+    year: int, operation: PinnedAuthorityOperation, governed_fact_scope: ValidatedRegistryAuthority
 ) -> None:
     snapshot, plan = build_demonstration_plan(
-        DemoCase("390", str(revision_covering("390", year).id), None, None, filing_year=year, period="0A")
+        DemoCase("390", str(revision_covering("390", year).id), None, None, filing_year=year, period="0A"),
+        authority=governed_fact_scope,
     )
     page = next(page for page in snapshot.revision.form_layouts[0].pages if page.id == "pag-1")
     fields = {
@@ -117,10 +120,11 @@ def test_390_identity_page_uses_year_and_keeps_unprovided_identity_unknown(
 @pytest.mark.parametrize("year", _M390_YEARS)
 @pytest.mark.parametrize("section_id", ("3-activities", "4-representante-personas-juridicas"))
 def test_390_first_page_grids_preserve_independent_live_cells(
-    year: int, section_id: str, operation: PinnedAuthorityOperation
+    year: int, section_id: str, operation: PinnedAuthorityOperation, governed_fact_scope: ValidatedRegistryAuthority
 ) -> None:
     snapshot = workbook_demo.demonstration_snapshot(
-        DemoCase("390", str(revision_covering("390", year).id), None, None, filing_year=year, period="0A")
+        DemoCase("390", str(revision_covering("390", year).id), None, None, filing_year=year, period="0A"),
+        authority=governed_fact_scope,
     )
     page = next(page for page in snapshot.revision.form_layouts[0].pages if page.id == "pag-1")
     grid = next(section for section in page.sections if section.id == section_id).blocks[0]
@@ -189,10 +193,11 @@ def test_390_first_page_grids_preserve_independent_live_cells(
 
 @pytest.mark.parametrize("year", _M390_YEARS)
 def test_390_prorrata_keeps_each_description_with_its_five_live_fields(
-    year: int, operation: PinnedAuthorityOperation
+    year: int, operation: PinnedAuthorityOperation, governed_fact_scope: ValidatedRegistryAuthority
 ) -> None:
     snapshot = workbook_demo.demonstration_snapshot(
-        DemoCase("390", str(revision_covering("390", year).id), None, None, filing_year=year, period="0A")
+        DemoCase("390", str(revision_covering("390", year).id), None, None, filing_year=year, period="0A"),
+        authority=governed_fact_scope,
     )
     page = next(page for page in snapshot.revision.form_layouts[0].pages if page.id == "pag-7")
     section = next(s for s in page.sections if s.id == "12-prorratas")
@@ -249,10 +254,12 @@ def test_390_prorrata_keeps_each_description_with_its_five_live_fields(
         previous_row = targets[1].row
 
 
-def test_303_early_2024_demo_omits_year_end_facts_and_pages() -> None:
+def test_303_early_2024_demo_omits_year_end_facts_and_pages(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     early, _late = split_exercise_revisions("303", early_period="2T", late_period="3T")
-    case = next(case for case in demo_cases() if case.modelo == "303" and case.revision == early.id)
-    snapshot, plan = build_demonstration_plan(case)
+    case = next(
+        case for case in demo_cases(authority=governed_fact_scope) if case.modelo == "303" and case.revision == early.id
+    )
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
     assert snapshot.period == "2T"
     saved, _ = m303_demonstration_facts(snapshot)
     assert saved.filing_instance_evidence is not None
@@ -260,7 +267,7 @@ def test_303_early_2024_demo_omits_year_end_facts_and_pages() -> None:
     assert saved.filing_instance_evidence.m303.exonerado_390 is None
     assert saved.filing_instance_evidence.m303.annual_volume_nonzero is None
     assert saved.created_at.date() == date(early.valid_from.year, 6, 30)
-    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=governed_fact_scope)
     values = numeric_inputs(inputs)
     assert "80" not in values
     assert expected_result(snapshot, values, bindings, "71") == Decimal("1680")
@@ -272,12 +279,16 @@ def test_303_early_2024_demo_omits_year_end_facts_and_pages() -> None:
 
 
 @pytest.mark.parametrize("year", filing_year_envelope().years)
-def test_303_demo_renders_saved_facts_and_live_registry_totals(year: int) -> None:
+def test_303_demo_renders_saved_facts_and_live_registry_totals(
+    year: int, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
     case = next(
-        case for case in demo_cases() if case.modelo == "303" and case.filing_year == year and case.period == "4T"
+        case
+        for case in demo_cases(authority=governed_fact_scope)
+        if case.modelo == "303" and case.filing_year == year and case.period == "4T"
     )
-    snapshot, plan = build_demonstration_plan(case)
-    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=governed_fact_scope)
     values = numeric_inputs(inputs)
     assert expected_result(snapshot, values, bindings, "71") == Decimal("1680")
     assert expected_result(snapshot, values, bindings, "88") == Decimal("48000")
@@ -295,12 +306,20 @@ def test_303_demo_renders_saved_facts_and_live_registry_totals(year: int) -> Non
 
 
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
-    """Parametrize demo-case tests lazily at collection time rather than import time."""
+    """Parametrize demo-case tests lazily at collection time rather than import time.
+
+    The cases resolve against the compiled authored authority the demonstrations themselves read.
+    """
     name = metafunc.definition.name
+    authority = compiled_bundled_authority()
     if name == "test_303_annual_volume_matches_every_printed_addition_and_deduction":
         metafunc.parametrize(
             ("revision", "year", "period"),
-            [(case.revision, case.filing_year, case.period) for case in demo_cases() if case.modelo == "303"],
+            [
+                (case.revision, case.filing_year, case.period)
+                for case in demo_cases(authority=authority)
+                if case.modelo == "303"
+            ],
         )
         return
     if name in {
@@ -314,36 +333,50 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
         "test_202_regime_details_do_not_invent_unavailable_profile_values",
     }:
         modelo = name.split("_", 2)[1]
-        metafunc.parametrize("case", [case for case in demo_cases() if case.modelo == modelo], ids=lambda c: c.revision)
+        metafunc.parametrize(
+            "case",
+            [case for case in demo_cases(authority=authority) if case.modelo == modelo],
+            ids=lambda c: c.revision,
+        )
     elif name == "test_historical_222_keeps_its_year_rates_and_group_adjustments":
         metafunc.parametrize(
             "case",
-            [c for c in demo_cases() if c.modelo == "222" and c.filing_year < newest_authored_edition("222")],
+            [
+                c
+                for c in demo_cases(authority=authority)
+                if c.modelo == "222" and c.filing_year < newest_authored_edition("222")
+            ],
             ids=lambda c: c.revision,
         )
     elif name == "test_202_historical_rate_rows_do_not_import_later_rates":
         metafunc.parametrize(
             "case",
-            [c for c in demo_cases() if c.modelo == "202" and c.revision != str(open_ended_revision("202").id)],
+            [
+                c
+                for c in demo_cases(authority=authority)
+                if c.modelo == "202" and c.revision != str(open_ended_revision("202").id)
+            ],
             ids=lambda c: c.revision,
         )
     elif name == "test_current_registry_generates_form_geometry_and_xlsx":
-        metafunc.parametrize("case", demo_cases(), ids=lambda case: case.modelo)
+        metafunc.parametrize("case", demo_cases(authority=authority), ids=lambda case: case.modelo)
     elif name == "test_fictional_form_projects_only_declared_identity_facts":
         metafunc.parametrize(
             "case",
             [
                 case
-                for case in demo_cases()
+                for case in demo_cases(authority=authority)
                 if case.modelo in {"111", "115", "117", "123", "126", "128", "130", "131", "216"}
             ],
             ids=lambda case: f"{case.modelo}-{case.revision}",
         )
 
 
-def test_303_annual_volume_matches_every_printed_addition_and_deduction(revision: str, year: int, period: str) -> None:
+def test_303_annual_volume_matches_every_printed_addition_and_deduction(
+    revision: str, year: int, period: str, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
     snapshot = workbook_demo.demonstration_snapshot(
-        DemoCase("303", revision, "71", Decimal("1680"), filing_year=year, period=period)
+        DemoCase("303", revision, "71", Decimal("1680"), filing_year=year, period=period), authority=governed_fact_scope
     )
     # Independently transcribed from BOE-A-2021-10509 p75946,
     # 2022-19290 p158999, 2024-16129 p99219 and 2026-1761 p12132.
@@ -375,10 +408,12 @@ def test_303_annual_volume_matches_every_printed_addition_and_deduction(revision
             )
 
 
-def test_322_form_uses_printed_calculations_and_independent_activity_description() -> None:
-    case = next(case for case in demo_cases() if case.modelo == "322")
-    snapshot, plan = build_demonstration_plan(case)
-    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
+def test_322_form_uses_printed_calculations_and_independent_activity_description(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    case = next(case for case in demo_cases(authority=governed_fact_scope) if case.modelo == "322")
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=governed_fact_scope)
     values = numeric_inputs(inputs)
     for box, expected in (
         ("38", "2100"),
@@ -402,12 +437,13 @@ def test_322_form_uses_printed_calculations_and_independent_activity_description
     assert all(rule.address.tab is TabName.ENTRADAS for rule in zero_rules.values())
 
 
-@pytest.mark.usefixtures("governed_fact_scope")
-def test_194_summary_and_form_share_five_transactions(case: DemoCase, operation: PinnedAuthorityOperation) -> None:
-    snapshot, plan = build_demonstration_plan(case)
-    with validating_governed_facts(compiled_bundled_authority()):
+def test_194_summary_and_form_share_five_transactions(
+    case: DemoCase, operation: PinnedAuthorityOperation, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
+    with validating_governed_facts(governed_fact_scope):
         saved = financial_asset_records(snapshot)
-        inputs, bindings = demonstration_inputs(snapshot, case, authority=operation)
+        inputs, bindings = demonstration_inputs(snapshot, case, authority=governed_fact_scope)
     values = numeric_inputs(inputs)
     assert values == {"01": Decimal("2"), "04": Decimal("3")}
     for box, expected in (("02", "125"), ("03", "23.75"), ("05", "50")):
@@ -449,11 +485,10 @@ def test_194_summary_and_form_share_five_transactions(case: DemoCase, operation:
     assert "Presentador ficticio" not in form_values
 
 
-@pytest.mark.usefixtures("governed_fact_scope")
 def test_193_expense_rows_do_not_leak_into_recipient_sections(
-    case: DemoCase, operation: PinnedAuthorityOperation
+    case: DemoCase, operation: PinnedAuthorityOperation, governed_fact_scope: ValidatedRegistryAuthority
 ) -> None:
-    snapshot, plan = build_demonstration_plan(case)
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
     saved = annual_capital_records(snapshot)
     for page in snapshot.revision.form_layouts[0].pages:
         for section in page.sections:
@@ -473,7 +508,7 @@ def test_193_expense_rows_do_not_leak_into_recipient_sections(
                             assert value is None
                         if column == "gasto.importe":
                             assert value == Decimal("25")
-    inputs, bindings = demonstration_inputs(snapshot, case, authority=operation)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=governed_fact_scope)
     values = numeric_inputs(inputs)
     assert expected_result(snapshot, values, bindings, "decl.base-total") == Decimal("3000")
     _, withholding = scenario_leaves(snapshot, "decl.retenciones-total")
@@ -488,11 +523,10 @@ def test_193_expense_rows_do_not_leak_into_recipient_sections(
     assert "08" in form_values
 
 
-@pytest.mark.usefixtures("governed_fact_scope")
 def test_190_sections_keep_recipient_identity_and_unknown_circumstances(
-    case: DemoCase, operation: PinnedAuthorityOperation
+    case: DemoCase, operation: PinnedAuthorityOperation, governed_fact_scope: ValidatedRegistryAuthority
 ) -> None:
-    snapshot, plan = build_demonstration_plan(case)
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
     revision = annual_employment_records(snapshot)
     sections = snapshot.revision.form_layouts[0].pages[1].sections
     values_by_recipient: dict[int, dict[str, object]] = {}
@@ -521,7 +555,7 @@ def test_190_sections_keep_recipient_identity_and_unknown_circumstances(
         ("Persona ficticia B", "08", Decimal("18000")),
     ]
     assert all(v["perc.nif-representante-legal"] is None for v in values_by_recipient.values())
-    inputs, bindings = demonstration_inputs(snapshot, case, authority=operation)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=governed_fact_scope)
     assert expected_result(snapshot, numeric_inputs(inputs), bindings, "decl.percepciones-total") == Decimal("42000")
     form_values = [c.value for c in plan.value_cells if c.address.tab is TabName.FORM]
     assert "Persona ficticia A" in form_values and "Persona ficticia B" in form_values
@@ -535,8 +569,10 @@ def test_190_sections_keep_recipient_identity_and_unknown_circumstances(
     assert plan.metadata.registry_sha not in "\n".join(str(v) for v in form_values)
 
 
-def test_189_valuation_is_not_invented_from_nominal_value(case: DemoCase) -> None:
-    snapshot, plan = build_demonstration_plan(case)
+def test_189_valuation_is_not_invented_from_nominal_value(
+    case: DemoCase, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
     assert not snapshot.revision.formulas
     inputs = {c.casilla_id: c for c in plan.value_cells if c.address.tab is TabName.ENTRADAS}
     mirrors = {c.casilla_id: c for c in plan.formula_cells if c.address.tab is TabName.FORM}
@@ -554,9 +590,11 @@ def test_189_valuation_is_not_invented_from_nominal_value(case: DemoCase) -> Non
     assert not any(c.address.tab is TabName.CALCULOS for c in plan.formula_cells)
 
 
-def test_188_recipient_projection_preserves_codes_and_independent_declared_values() -> None:
-    case = next(case for case in demo_cases() if case.modelo == "188")
-    snapshot, plan = build_demonstration_plan(case)
+def test_188_recipient_projection_preserves_codes_and_independent_declared_values(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    case = next(case for case in demo_cases(authority=governed_fact_scope) if case.modelo == "188")
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
     assert not snapshot.revision.formulas
     inputs = {c.casilla_id: c for c in plan.value_cells if c.address.tab is TabName.ENTRADAS}
     mirrors = {c.casilla_id: c for c in plan.formula_cells if c.address.tab is TabName.FORM}
@@ -575,9 +613,11 @@ def test_188_recipient_projection_preserves_codes_and_independent_declared_value
     assert not any(c.address.tab is TabName.CALCULOS for c in plan.formula_cells)
 
 
-def test_188_code_constraints_reach_xlsx_even_when_input_is_unknown() -> None:
-    case = next(case for case in demo_cases() if case.modelo == "188")
-    _, plan = build_demonstration_plan(case)
+def test_188_code_constraints_reach_xlsx_even_when_input_is_unknown(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    case = next(case for case in demo_cases(authority=governed_fact_scope) if case.modelo == "188")
+    _, plan = build_demonstration_plan(case, authority=governed_fact_scope)
     workbook = load_workbook(BytesIO(materialize_export_plan(plan)), data_only=False)
     for identifier, allowed in (
         ("perceptor.modalidad", ("1", "2")),
@@ -595,9 +635,11 @@ def test_188_code_constraints_reach_xlsx_even_when_input_is_unknown() -> None:
         assert "valores admitidos" in constraint.grounding_message()
 
 
-def test_188_empty_annuity_identifier_keeps_its_24_character_limit_in_xlsx() -> None:
-    case = next(case for case in demo_cases() if case.modelo == "188")
-    _, plan = build_demonstration_plan(case)
+def test_188_empty_annuity_identifier_keeps_its_24_character_limit_in_xlsx(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    case = next(case for case in demo_cases(authority=governed_fact_scope) if case.modelo == "188")
+    _, plan = build_demonstration_plan(case, authority=governed_fact_scope)
     constraint = next(c for c in plan.cell_constraints if c.casilla_id == "perceptor.renta-vitalicia-identificacion")
     assert constraint.max_length == 24
     assert "24 caracteres" in constraint.grounding_message()
@@ -609,9 +651,11 @@ def test_188_empty_annuity_identifier_keeps_its_24_character_limit_in_xlsx() -> 
     assert f"LEN({constraint.address.a1})<=24" in validation.formula1
 
 
-def test_185_three_months_keep_independent_sources_and_affiliation_zeros() -> None:
-    case = next(case for case in demo_cases() if case.modelo == "185")
-    snapshot, plan = build_demonstration_plan(case)
+def test_185_three_months_keep_independent_sources_and_affiliation_zeros(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    case = next(case for case in demo_cases(authority=governed_fact_scope) if case.modelo == "185")
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
     assert snapshot.filing_year == filing_year_envelope().horizon and not snapshot.revision.formulas
     inputs = {c.casilla_id: c for c in plan.value_cells if c.address.tab is TabName.ENTRADAS}
     mirrors = {c.casilla_id: c for c in plan.formula_cells if c.address.tab is TabName.FORM}
@@ -625,9 +669,11 @@ def test_185_three_months_keep_independent_sources_and_affiliation_zeros() -> No
     assert not any(c.address.tab is TabName.CALCULOS for c in plan.formula_cells)
 
 
-def test_181_compact_date_has_a_human_projection_without_changing_source() -> None:
-    case = next(case for case in demo_cases() if case.modelo == "181")
-    snapshot, plan = build_demonstration_plan(case)
+def test_181_compact_date_has_a_human_projection_without_changing_source(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    case = next(case for case in demo_cases(authority=governed_fact_scope) if case.modelo == "181")
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
     assert not snapshot.revision.formulas
     source = next(
         c for c in plan.value_cells if c.address.tab is TabName.ENTRADAS and c.casilla_id == "fecha-operacion"
@@ -645,13 +691,12 @@ def test_181_compact_date_has_a_human_projection_without_changing_source() -> No
     assert "DATE(" not in identifier.formula
 
 
-@pytest.mark.usefixtures("governed_fact_scope")
 def test_184_member_amounts_are_saved_declarations_not_invented_formulas(
-    case: DemoCase, operation: PinnedAuthorityOperation
+    case: DemoCase, operation: PinnedAuthorityOperation, governed_fact_scope: ValidatedRegistryAuthority
 ) -> None:
-    snapshot, plan = build_demonstration_plan(case)
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
     assert not snapshot.revision.formulas
-    with validating_governed_facts(compiled_bundled_authority()):
+    with validating_governed_facts(governed_fact_scope):
         revision = member_attribution_records(snapshot)
     block = snapshot.revision.form_layouts[0].pages[2].sections[0].blocks[0]
     assert isinstance(block, FormRepeatingGroupBlock)
@@ -692,16 +737,18 @@ def test_184_member_amounts_are_saved_declarations_not_invented_formulas(
     assert not any(str(c.casilla_id) in excluded for c in (*plan.value_cells, *plan.formula_cells))
 
 
-@pytest.mark.usefixtures("governed_fact_scope")
 @pytest.mark.parametrize(
     "raw, expected", [("0", Decimal("0")), ("-125.50", Decimal("-125.50")), ("NaN", None), ("invalid", None)]
 )
 def test_184_saved_amount_uses_numeric_casilla_despite_text_wire_slot(
-    raw: str, expected: Decimal | None, operation: PinnedAuthorityOperation
+    raw: str,
+    expected: Decimal | None,
+    operation: PinnedAuthorityOperation,
+    governed_fact_scope: ValidatedRegistryAuthority,
 ) -> None:
-    case = next(case for case in demo_cases() if case.modelo == "184")
-    snapshot, _ = build_demonstration_plan(case)
-    with validating_governed_facts(compiled_bundled_authority()):
+    case = next(case for case in demo_cases(authority=governed_fact_scope) if case.modelo == "184")
+    snapshot, _ = build_demonstration_plan(case, authority=governed_fact_scope)
+    with validating_governed_facts(governed_fact_scope):
         revision = member_attribution_records(snapshot)
     bindings = {binding: dict(values) for binding, values in revision.row_binding_values.items()}
     bindings["modelo-184-member-row-base-assigned"]["1"] = raw
@@ -717,11 +764,10 @@ def test_184_saved_amount_uses_numeric_casilla_despite_text_wire_slot(
     assert rows[1].values[columns.index("tipo3.importe")] == Decimal("2400")
 
 
-@pytest.mark.usefixtures("governed_fact_scope")
 def test_180_saved_recipients_remain_separate_and_missing_fields_unknown(
-    case: DemoCase, operation: PinnedAuthorityOperation
+    case: DemoCase, operation: PinnedAuthorityOperation, governed_fact_scope: ValidatedRegistryAuthority
 ) -> None:
-    snapshot, plan = build_demonstration_plan(case)
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
     revision = annual_rent_records(snapshot)
     block = snapshot.revision.form_layouts[0].pages[1].sections[0].blocks[0]
     assert isinstance(block, FormRepeatingGroupBlock)
@@ -765,11 +811,13 @@ def test_180_saved_recipients_remain_separate_and_missing_fields_unknown(
 
 
 @pytest.mark.parametrize("modelo", ["117", "126", "128", "222"])
-def test_demonstration_does_not_promote_calculation_authority_to_filing(modelo: str) -> None:
-    case = next(case for case in demo_cases() if case.modelo == modelo)
+def test_demonstration_does_not_promote_calculation_authority_to_filing(
+    modelo: str, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
+    case = next(case for case in demo_cases(authority=governed_fact_scope) if case.modelo == modelo)
     assert case.authority_grade is RegistryAuthorityGrade.CALCULATION
     with pytest.raises(RegistryValidationError, match="cannot satisfy the requested 'filing'"):
-        compiled_bundled_authority().snapshot(
+        governed_fact_scope.snapshot(
             modelo, filing_year=case.filing_year, period=case.period, revision_id=case.revision
         )
 
@@ -854,12 +902,12 @@ def _assert_232_text_discloses_declared_data_only(plan) -> None:
     assert "dr23201" not in text
 
 
-def test_232_populated_related_parties_remain_separate_rows() -> None:
-    case = next(case for case in demo_cases() if case.modelo == "232")
-    snapshot, plan = build_demonstration_plan(case)
+def test_232_populated_related_parties_remain_separate_rows(governed_fact_scope: ValidatedRegistryAuthority) -> None:
+    case = next(case for case in demo_cases(authority=governed_fact_scope) if case.modelo == "232")
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
     assert case.result_casilla is None
     assert not snapshot.revision.formulas
-    inputs, _ = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
+    inputs, _ = demonstration_inputs(snapshot, case, authority=governed_fact_scope)
     values = {item.casilla_id: item.value for item in inputs.values}
     _assert_232_related_party_values(values)
     _assert_232_rows_are_separate(plan)
@@ -924,14 +972,14 @@ def _assert_122_input_rows_hide_context_fields(plan, text: str) -> None:
     assert numbers[by_id["familia-numerosa.deduccion"]] == "588"
 
 
-def test_122_uses_annual_frame_and_discloses_manual_result() -> None:
-    case = next(case for case in demo_cases() if case.modelo == "122")
-    snapshot, plan = build_demonstration_plan(case)
+def test_122_uses_annual_frame_and_discloses_manual_result(governed_fact_scope: ValidatedRegistryAuthority) -> None:
+    case = next(case for case in demo_cases(authority=governed_fact_scope) if case.modelo == "122")
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
     assert case.period == snapshot.period == "0A"
     assert case.authority_grade is RegistryAuthorityGrade.APPLICABILITY
     result = next(c for c in snapshot.revision.casillas if c.id == "resultado.a-ingresar")
     assert result.formula is None
-    inputs, _ = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
+    inputs, _ = demonstration_inputs(snapshot, case, authority=governed_fact_scope)
     values = numeric_inputs(inputs)
     assert values["resultado.a-ingresar"] == Decimal("300")
     assert values["familia-numerosa.abono-anticipado"] - values["familia-numerosa.deduccion"] == Decimal("300")
@@ -947,9 +995,11 @@ def test_122_uses_annual_frame_and_discloses_manual_result() -> None:
     _assert_122_input_rows_hide_context_fields(plan, text)
 
 
-def test_136_context_is_generated_from_inputs_and_payment_remains_unknown(case: DemoCase) -> None:
-    snapshot, plan = build_demonstration_plan(case)
-    inputs, _ = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
+def test_136_context_is_generated_from_inputs_and_payment_remains_unknown(
+    case: DemoCase, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
+    inputs, _ = demonstration_inputs(snapshot, case, authority=governed_fact_scope)
     supplied = {item.casilla_id: item.value for item in inputs.values}
     expected = {
         "declarante-nif": "12345678Z",
@@ -1007,10 +1057,11 @@ def _assert_145_spanish_caption_and_guide(snapshot, *, authority: PinnedAuthorit
 
 def test_145_family_cells_reference_distinct_inputs_and_do_not_invent_receipt(
     operation: PinnedAuthorityOperation,
+    governed_fact_scope: ValidatedRegistryAuthority,
 ) -> None:
-    case = next(case for case in demo_cases() if case.modelo == "145")
-    snapshot, plan = build_demonstration_plan(case)
-    inputs, _ = demonstration_inputs(snapshot, case, authority=operation)
+    case = next(case for case in demo_cases(authority=governed_fact_scope) if case.modelo == "145")
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
+    inputs, _ = demonstration_inputs(snapshot, case, authority=governed_fact_scope)
     _assert_145_is_a_communication_not_a_calculation(snapshot, plan, case)
     _assert_145_spanish_caption_and_guide(snapshot, authority=operation)
     workbook = load_workbook(BytesIO(materialize_export_plan(plan)), data_only=False)
@@ -1030,10 +1081,10 @@ def test_145_family_cells_reference_distinct_inputs_and_do_not_invent_receipt(
     assert plan.guide and "no reproduce íntegramente el formulario vigente" in plan.guide.paragraphs[0]
 
 
-def test_202_four_rate_rows_feed_the_result_independently() -> None:
-    case = next(case for case in demo_cases() if case.modelo == "202")
-    snapshot, plan = build_demonstration_plan(case)
-    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
+def test_202_four_rate_rows_feed_the_result_independently(governed_fact_scope: ValidatedRegistryAuthority) -> None:
+    case = next(case for case in demo_cases(authority=governed_fact_scope) if case.modelo == "202")
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=governed_fact_scope)
     values = numeric_inputs(inputs)
     for target, expected in (("22", "1000"), ("25", "3000"), ("63", "6000"), ("66", "10000")):
         assert expected_result(snapshot, values, bindings, target) == Decimal(expected)
@@ -1045,10 +1096,12 @@ def test_202_four_rate_rows_feed_the_result_independently() -> None:
     assert plan.guide and "cuatro porcentajes son ficticios" in plan.guide.paragraphs[0]
 
 
-def test_222_preserves_pre_group_adjustments_in_live_result_formulas() -> None:
-    case = next(case for case in demo_cases() if case.modelo == "222")
-    snapshot, plan = build_demonstration_plan(case)
-    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
+def test_222_preserves_pre_group_adjustments_in_live_result_formulas(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    case = next(case for case in demo_cases(authority=governed_fact_scope) if case.modelo == "222")
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=governed_fact_scope)
     values = numeric_inputs(inputs)
     assert "19" not in values
     assert values["04"] == Decimal("0")
@@ -1065,9 +1118,11 @@ def test_222_preserves_pre_group_adjustments_in_live_result_formulas() -> None:
     assert not any("clave del resultado" in str(c.value) for c in plan.value_cells)
 
 
-def test_historical_222_keeps_its_year_rates_and_group_adjustments(case: DemoCase) -> None:
-    snapshot, plan = build_demonstration_plan(case)
-    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
+def test_historical_222_keeps_its_year_rates_and_group_adjustments(
+    case: DemoCase, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=governed_fact_scope)
     values = numeric_inputs(inputs)
     calculated = {str(c.id) for c in snapshot.revision.casillas if c.formula is not None}
     assert not calculated & set(values)
@@ -1083,8 +1138,10 @@ def test_historical_222_keeps_its_year_rates_and_group_adjustments(case: DemoCas
     assert plan.guide and "dos porcentajes son ficticios" in plan.guide.paragraphs[0]
 
 
-def test_202_regime_details_do_not_invent_unavailable_profile_values(case: DemoCase) -> None:
-    snapshot, plan = build_demonstration_plan(case)
+def test_202_regime_details_do_not_invent_unavailable_profile_values(
+    case: DemoCase, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
     section = next(s for s in snapshot.revision.form_layouts[0].pages[0].sections if s.id == "datos-adicionales")
     form_cells = [c for c in plan.value_cells if c.address.tab is TabName.FORM]
     for block in section.blocks:
@@ -1098,9 +1155,11 @@ def test_202_regime_details_do_not_invent_unavailable_profile_values(case: DemoC
             assert lookup_translation(block.heading_key, locale=locale) is not None
 
 
-def test_202_historical_rate_rows_do_not_import_later_rates(case: DemoCase) -> None:
-    snapshot, plan = build_demonstration_plan(case)
-    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
+def test_202_historical_rate_rows_do_not_import_later_rates(
+    case: DemoCase, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=governed_fact_scope)
     values = numeric_inputs(inputs)
     assert expected_result(snapshot, values, bindings, "34") == Decimal("3200")
     assert expected_result(snapshot, {**values, "23": Decimal("22000")}, bindings, "34") == Decimal("3500")
@@ -1108,20 +1167,24 @@ def test_202_historical_rate_rows_do_not_import_later_rates(case: DemoCase) -> N
     assert plan.guide and "dos porcentajes son ficticios" in plan.guide.paragraphs[0]
 
 
-def test_demo_and_oracle_refuse_calculated_input_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
-    case = next(c for c in demo_cases() if c.modelo == "222")
-    snapshot, _ = build_demonstration_plan(case)
-    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
+def test_demo_and_oracle_refuse_calculated_input_overrides(
+    monkeypatch: pytest.MonkeyPatch, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
+    case = next(c for c in demo_cases(authority=governed_fact_scope) if c.modelo == "222")
+    snapshot, _ = build_demonstration_plan(case, authority=governed_fact_scope)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=governed_fact_scope)
     with pytest.raises(ValueError, match="oracle inputs cannot override"):
         expected_result(snapshot, {**numeric_inputs(inputs), "19": Decimal("100000")}, bindings, "34")
     leaves, binding_ids = scenario_leaves(snapshot, "34")
     monkeypatch.setattr(workbook_demo_formula_inputs, "scenario_leaves", lambda *_: (leaves | {"34"}, binding_ids))
     with pytest.raises(ValueError, match="demonstration inputs cannot override"):
-        demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
+        demonstration_inputs(snapshot, case, authority=governed_fact_scope)
 
 
-def test_current_registry_generates_form_geometry_and_xlsx(case: DemoCase) -> None:
-    snapshot, plan = build_demonstration_plan(case)
+def test_current_registry_generates_form_geometry_and_xlsx(
+    case: DemoCase, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
+    snapshot, plan = build_demonstration_plan(case, authority=governed_fact_scope)
     assert plan.tabs[0] == TabName.FORM
     assert plan.merged_ranges
     form_text = [str(cell.value) for cell in plan.value_cells if cell.address.tab == TabName.FORM]
@@ -1159,8 +1222,8 @@ def test_current_registry_generates_form_geometry_and_xlsx(case: DemoCase) -> No
         assert "4500" in form_text
         assert len(plan.row_sets) == 2
     elif case.result_casilla is not None:
-        with validating_governed_facts(compiled_bundled_authority()):
-            inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
+        with validating_governed_facts(governed_fact_scope):
+            inputs, bindings = demonstration_inputs(snapshot, case, authority=governed_fact_scope)
             text_bindings = demonstration_text_bindings(snapshot, case)
         values = numeric_inputs(inputs)
         assert not {str(c.id) for c in snapshot.revision.casillas if c.formula is not None} & set(values)
@@ -1170,10 +1233,12 @@ def test_current_registry_generates_form_geometry_and_xlsx(case: DemoCase) -> No
         )
 
 
-def test_fictional_303_does_not_turn_unrelated_unknown_inputs_into_zero() -> None:
-    cases = demo_cases()
-    snapshot, plan = build_demonstration_plan(cases[1])
-    inputs, _ = demonstration_inputs(snapshot, cases[1], authority=pinned_operation_for_tests())
+def test_fictional_303_does_not_turn_unrelated_unknown_inputs_into_zero(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    cases = demo_cases(authority=governed_fact_scope)
+    snapshot, plan = build_demonstration_plan(cases[1], authority=governed_fact_scope)
+    inputs, _ = demonstration_inputs(snapshot, cases[1], authority=governed_fact_scope)
     supplied = inputs.by_casilla_id()
     unseeded = [
         cell
@@ -1184,8 +1249,10 @@ def test_fictional_303_does_not_turn_unrelated_unknown_inputs_into_zero() -> Non
     assert all(cell.value is None for cell in unseeded)
 
 
-def test_fictional_form_projects_only_declared_identity_facts(case: DemoCase) -> None:
-    _, plan = build_demonstration_plan(case)
+def test_fictional_form_projects_only_declared_identity_facts(
+    case: DemoCase, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
+    _, plan = build_demonstration_plan(case, authority=governed_fact_scope)
     form_values = [cell.value for cell in plan.value_cells if cell.address.tab is TabName.FORM]
     assert "12345678Z" in form_values
     if case.modelo in {"123", "216"} and case.revision == str(open_ended_revision(case.modelo).id):
@@ -1199,10 +1266,12 @@ def test_fictional_form_projects_only_declared_identity_facts(case: DemoCase) ->
     assert case.period in form_values
 
 
-def test_216_nonwithheld_income_changes_its_totals_without_changing_amount_payable() -> None:
-    case = next(case for case in demo_cases() if case.modelo == "216")
-    snapshot, _ = build_demonstration_plan(case)
-    inputs, bindings = demonstration_inputs(snapshot, case, authority=pinned_operation_for_tests())
+def test_216_nonwithheld_income_changes_its_totals_without_changing_amount_payable(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    case = next(case for case in demo_cases(authority=governed_fact_scope) if case.modelo == "216")
+    snapshot, _ = build_demonstration_plan(case, authority=governed_fact_scope)
+    inputs, bindings = demonstration_inputs(snapshot, case, authority=governed_fact_scope)
     values = numeric_inputs(inputs)
     assert expected_result(snapshot, values, bindings, "16") == Decimal("3")
     assert expected_result(snapshot, values, bindings, "19") == Decimal("2000")
@@ -1213,10 +1282,10 @@ def test_216_nonwithheld_income_changes_its_totals_without_changing_amount_payab
     assert expected_result(snapshot, values, bindings, "21") == Decimal("1800")
 
 
-def test_fictional_130_recalculates_after_an_income_change() -> None:
-    first_case = demo_cases()[0]
-    snapshot, _ = build_demonstration_plan(first_case)
-    inputs, bindings = demonstration_inputs(snapshot, first_case, authority=pinned_operation_for_tests())
+def test_fictional_130_recalculates_after_an_income_change(governed_fact_scope: ValidatedRegistryAuthority) -> None:
+    first_case = demo_cases(authority=governed_fact_scope)[0]
+    snapshot, _ = build_demonstration_plan(first_case, authority=governed_fact_scope)
+    inputs, bindings = demonstration_inputs(snapshot, first_case, authority=governed_fact_scope)
     text_bindings = demonstration_text_bindings(snapshot, first_case)
     values = numeric_inputs(inputs)
     values["01"] += Decimal("100")

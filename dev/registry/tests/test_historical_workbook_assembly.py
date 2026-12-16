@@ -13,6 +13,7 @@ from cadrumo.application.storage.calc_sheets.records import (
     SheetTemplatePreviewMetadata,
     TabName,
 )
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.temporal import RevisionSelectionMetadata
@@ -74,13 +75,15 @@ def test_historical_232_assembly_preserves_real_registry_inputs_without_a_snapsh
     assert any(cell.address.tab is TabName.ENTRADAS and cell.value is None for cell in plan.value_cells)
 
 
-def test_historical_308_preview_keeps_filing_refusal_and_real_formula() -> None:
-    authority = compiled_bundled_authority()
+def test_historical_308_preview_keeps_filing_refusal_and_real_formula(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    authority = governed_fact_scope
     historical = _historical_revisions("308")[-1]
     year = _last_full_exercise(historical)
     with pytest.raises(FilingYearOutsideSupportEnvelopeError):
         authority.snapshot("308", filing_year=year, period="0A", revision_id=str(historical.id))
-    source, plan = build_historical_refund_plan(year=year)
+    source, plan = build_historical_refund_plan(year=year, authority=governed_fact_scope)
     values = {v.casilla_id: v.value for v in refund_inputs(year, historical=True).values}
     assert values["papel-nif"] == "12345678Z"
     assert values["papel-apellidos"] == "Ejemplo"
@@ -103,8 +106,10 @@ def test_historical_308_preview_keeps_filing_refusal_and_real_formula() -> None:
     # aeat-dr-308-2009 admits only the quarters; the July 2011 design adds 0A.
     [(_last_full_exercise(revision), str(revision.id)) for revision in _historical_revisions("308")[:2]],
 )
-def test_old_308_preview_uses_complete_name_and_old_bank_account(year: int, revision_id: str) -> None:
-    source, plan = build_historical_refund_plan(year=year)
+def test_old_308_preview_uses_complete_name_and_old_bank_account(
+    year: int, revision_id: str, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
+    source, plan = build_historical_refund_plan(year=year, authority=governed_fact_scope)
     assert source.revision.id == revision_id
     assert plan.metadata.preview_year == year
     # The preview is the annual return where the edition serves one, and

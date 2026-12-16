@@ -42,6 +42,7 @@ from cadrumo.core.payment_election import PaymentElection
 from cadrumo.core.prior_domiciliation_election import PriorDomiciliationElection
 from cadrumo.core.refund_election import RefundElection
 from cadrumo.core.result_disposition import ResultDisposition
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from cadrumo.domain.calculations.registry.schema import RegistrySnapshot
 from cadrumo.domain.modelos.calculation_revision import CalculationRevision
@@ -64,9 +65,9 @@ from .workbook_demo_records import (
 from .workbook_demo_third_parties import third_party_records
 
 
-def demonstration_snapshot(case: DemoCase) -> RegistrySnapshot:
+def demonstration_snapshot(case: DemoCase, *, authority: ValidatedRegistryAuthority) -> RegistrySnapshot:
     """Validate mutable development source in memory, without installing it."""
-    return compiled_bundled_authority().snapshot(
+    return authority.snapshot(
         case.modelo,
         filing_year=case.filing_year,
         period=case.period,
@@ -174,12 +175,11 @@ def _build_form_plan(
     inputs: OperatorInputs,
     bindings: dict[str, Decimal],
     text_bindings: dict[str, str],
+    *,
+    authority: ValidatedRegistryAuthority,
 ) -> SheetExportPlan:
     """Build the form with fictional inputs inside the governed registry scope."""
-    with (
-        override_settings(cadrumo_output_language="es"),
-        validating_governed_facts(authority := compiled_bundled_authority()),
-    ):
+    with override_settings(cadrumo_output_language="es"), validating_governed_facts(authority):
         plan = build_export_plan(snapshot, operator_inputs=inputs, authority=authority)
         anchor = (
             calculation_filing_date(snapshot.filing_period, authority=authority)
@@ -239,10 +239,12 @@ def _mark_form_titles(plan: SheetExportPlan) -> tuple[SheetValueCell, ...]:
     )
 
 
-def _annotate_demonstration(plan: SheetExportPlan, case: DemoCase) -> SheetExportPlan:
+def _annotate_demonstration(
+    plan: SheetExportPlan, case: DemoCase, *, authority: ValidatedRegistryAuthority
+) -> SheetExportPlan:
     """Mark fictional titles and install the scenario disclosure."""
     cells = _mark_form_titles(plan)
-    notice = demonstration_notice(case)
+    notice = demonstration_notice(case, authority=authority)
     cells = tuple(
         cell.model_copy(update={"value": notice})
         if cell.address.tab is TabName.GUIDE and cell.address.row == 3
@@ -265,15 +267,19 @@ def _annotate_demonstration(plan: SheetExportPlan, case: DemoCase) -> SheetExpor
     return SheetExportPlan.model_validate({**dict(plan), "value_cells": cells, "guide": guide, "row_heights": heights})
 
 
-def build_demonstration_plan(case: DemoCase) -> tuple[RegistrySnapshot, SheetExportPlan]:
-    """Use the same typed form compiler for each modelo and preserve its formulas."""
-    snapshot = demonstration_snapshot(case)
-    authority = compiled_bundled_authority()
+def build_demonstration_plan(
+    case: DemoCase, *, authority: ValidatedRegistryAuthority
+) -> tuple[RegistrySnapshot, SheetExportPlan]:
+    """Use the same typed form compiler for each modelo and preserve its formulas.
+
+    ``authority`` is the one compiled generation the whole demonstration reads.
+    """
+    snapshot = demonstration_snapshot(case, authority=authority)
     with validating_governed_facts(authority):
         inputs, bindings = demonstration_inputs(snapshot, case, authority=authority)
         text_bindings = demonstration_text_bindings(snapshot, case)
-    plan = _build_form_plan(snapshot, case, inputs, bindings, text_bindings)
-    return snapshot, _annotate_demonstration(plan, case)
+    plan = _build_form_plan(snapshot, case, inputs, bindings, text_bindings, authority=authority)
+    return snapshot, _annotate_demonstration(plan, case, authority=authority)
 
 
 def main() -> None:
@@ -288,8 +294,9 @@ def main() -> None:
     args = parser.parse_args()
     destination = args.output_directory.resolve()
     destination.mkdir(parents=True, exist_ok=True)
-    for case in demo_cases():
-        _, plan = build_demonstration_plan(case)
+    authority = compiled_bundled_authority()
+    for case in demo_cases(authority=authority):
+        _, plan = build_demonstration_plan(case, authority=authority)
         stem = f"modelo-{case.modelo}-{case.filing_year}-{case.period}-ejemplo"
         json_path = destination / f"{stem}.json"
         xlsx_path = destination / f"{stem}.xlsx"

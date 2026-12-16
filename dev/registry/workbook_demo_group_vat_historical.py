@@ -14,9 +14,9 @@ from cadrumo.application.storage.calc_sheets.records import (
 from cadrumo.application.storage.calc_sheets.template_source import WorkbookTemplateSource
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.config import override_settings
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 
-from .compiler.authority import compiled_bundled_authority
 from .workbook_demo import demonstration_producer
 from .workbook_demo_cases import DemoCase, template_edition
 from .workbook_demo_group_vat import group_vat_inputs
@@ -24,10 +24,10 @@ from .workbook_template_source import load_workbook_template_source
 
 
 def build_historical_group_vat_plan(
-    *, year: int
+    *, year: int, authority: ValidatedRegistryAuthority
 ) -> tuple[WorkbookTemplateSource, SheetExportPlan[SheetTemplatePreviewMetadata]]:
     """Use fictional December facts; the shared compiler owns positions and formulas."""
-    edition = template_edition("322", year, preferred_period="12")
+    edition = template_edition("322", year, authority=authority, preferred_period="12")
     revision_id = edition.revision_id
     source = load_workbook_template_source(
         "322", revision_id=revision_id, source_ref=edition.source_ref, preview_year=year, preview_period="12"
@@ -54,7 +54,7 @@ def build_historical_group_vat_plan(
     )
     with (
         override_settings(cadrumo_output_language="es"),
-        validating_governed_facts(authority := compiled_bundled_authority()),
+        validating_governed_facts(authority),
     ):
         plan = build_template_preview_plan(
             source,

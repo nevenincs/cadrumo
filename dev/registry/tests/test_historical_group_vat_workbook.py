@@ -5,6 +5,7 @@ from decimal import Decimal
 import pytest
 
 from cadrumo.application.storage.calc_sheets.records import TabName
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions
 
 from ..workbook_demo_group_vat_historical import build_historical_group_vat_plan
@@ -19,8 +20,10 @@ _EXAMPLE_YEARS = tuple(
 
 
 @pytest.mark.parametrize("year", _EXAMPLE_YEARS)
-def test_historical_322_example_compiles_every_printed_total_without_future_boxes(year: int) -> None:
-    source, plan = build_historical_group_vat_plan(year=year)
+def test_historical_322_example_compiles_every_printed_total_without_future_boxes(
+    year: int, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
+    source, plan = build_historical_group_vat_plan(year=year, authority=governed_fact_scope)
     assert plan.metadata.template_digest == source.template_digest
     assert plan.tabs[0] is TabName.FORM
     mirrors = {cell.casilla_id: cell for cell in plan.formula_cells if cell.address.tab is TabName.FORM}

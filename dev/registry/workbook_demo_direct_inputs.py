@@ -8,11 +8,11 @@ from cadrumo.application.storage.calc_sheets.records import (
     OperatorInput,
     OperatorInputs,
 )
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
+from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.schema import RegistrySnapshot
 from cadrumo.domain.calculations.registry.withholding_bindings import resolve_withholding_binding_values
 
-from .compiler.authority import compiled_bundled_authority
 from .workbook_demo_cases import DemoCase
 from .workbook_demo_formula_graph import scenario_leaves
 from .workbook_demo_group_vat import group_vat_inputs
@@ -43,8 +43,8 @@ def _inputs_309(snapshot: RegistrySnapshot, case: DemoCase) -> InputResult:
     ), {}
 
 
-def _inputs_349(snapshot: RegistrySnapshot, case: DemoCase) -> InputResult:
-    totals = intracommunity_summary(snapshot, authority=compiled_bundled_authority())
+def _inputs_349(snapshot: RegistrySnapshot, case: DemoCase, *, authority: ValidatedRegistryAuthority) -> InputResult:
+    totals = intracommunity_summary(snapshot, authority=authority)
     return OperatorInputs(
         values=tuple(
             OperatorInput(casilla_id=str(c.id), value=totals[c.binding])
@@ -54,8 +54,8 @@ def _inputs_349(snapshot: RegistrySnapshot, case: DemoCase) -> InputResult:
     ), {}
 
 
-def _inputs_347(snapshot: RegistrySnapshot, case: DemoCase) -> InputResult:
-    with validating_governed_facts(authority := compiled_bundled_authority()):
+def _inputs_347(snapshot: RegistrySnapshot, case: DemoCase, *, authority: ValidatedRegistryAuthority) -> InputResult:
+    with validating_governed_facts(authority):
         totals = third_party_summary(snapshot, authority=authority)
     return OperatorInputs(
         values=(
@@ -84,7 +84,7 @@ def _inputs_156(snapshot: RegistrySnapshot, case: DemoCase) -> InputResult:
     return OperatorInputs(values=tuple(OperatorInput(casilla_id=k, value=v) for k, v in monthly_values.items())), {}
 
 
-def _inputs_194(snapshot: RegistrySnapshot, case: DemoCase, *, authority: GovernedFactSource) -> InputResult:
+def _inputs_194(snapshot: RegistrySnapshot, case: DemoCase, *, authority: ValidatedRegistryAuthority) -> InputResult:
     resolved = resolve_withholding_binding_values(
         snapshot.revision, financial_asset_observations(case.filing_year), authority=authority
     )
@@ -281,8 +281,6 @@ _DIRECT_INPUTS = {
     "322": _inputs_322,
     "308": _inputs_308,
     "309": _inputs_309,
-    "349": _inputs_349,
-    "347": _inputs_347,
     "156": _inputs_156,
     "193": _inputs_193,
     "190": _inputs_190,
@@ -300,10 +298,14 @@ _DIRECT_INPUTS = {
 #: Resolvers whose fictional figures are derived through governed registry facts.
 _GOVERNED_DIRECT_INPUTS = {
     "194": _inputs_194,
+    "347": _inputs_347,
+    "349": _inputs_349,
 }
 
 
-def direct_inputs(snapshot: RegistrySnapshot, case: DemoCase, *, authority: GovernedFactSource) -> InputResult | None:
+def direct_inputs(
+    snapshot: RegistrySnapshot, case: DemoCase, *, authority: ValidatedRegistryAuthority
+) -> InputResult | None:
     """Resolve direct fictional inputs for a scenario when provided."""
     governed = _GOVERNED_DIRECT_INPUTS.get(case.modelo)
     if governed is not None:
