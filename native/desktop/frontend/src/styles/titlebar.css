@@ -112,12 +112,6 @@
     border-radius: 0;
     color: var(--foreground);
   }
-  .window-status-chip[data-tone="warning"] {
-    color: var(--warning);
-  }
-  .window-status-chip[data-tone="danger"] {
-    color: var(--destructive);
-  }
   .window-controls .window-close:hover {
     background: var(--destructive);
     color: var(--primary-foreground);

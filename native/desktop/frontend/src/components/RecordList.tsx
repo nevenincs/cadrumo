@@ -1,5 +1,6 @@
 import { RecordRow } from "./records/RecordRow";
 import { RecordToolbar } from "./records/RecordToolbar";
+import { RecordSourceStatus } from "./records/RecordSourceStatus";
 import {
   useCallback,
   memo,
@@ -11,9 +12,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from "react";
-import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { EmptyState } from "@/components/ui/empty";
 import { Icon } from "@/components/ui/icon";
@@ -657,6 +656,15 @@ export const RecordList = memo(function RecordList({
         onCopy={onCopy}
         onExport={onExport}
         onReveal={onReveal}
+        status={
+          <RecordSourceStatus
+            sourceStates={sourceStates}
+            loading={sourceStates === null && records !== null}
+            interrupted={interrupted}
+            sourceLabel={sourceLabel}
+            onRetry={onRetry}
+          />
+        }
       />
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 px-3 py-1 text-xs text-muted-foreground panel-short:hidden">
         <span>
@@ -709,97 +717,6 @@ export const RecordList = memo(function RecordList({
           </span>
         )}
       </div>
-      {sourceStates === "unavailable" && (
-        <Alert
-          className="source-banner state-unavailable mx-2.5 mt-2 w-auto"
-          icon={<Icon name="unplug" />}
-        >
-          <AlertTitle className="font-normal">
-            {t("desktop.host.unavailable")}
-          </AlertTitle>
-          {onRetry && (
-            <Button size="xs" variant="outline" onClick={onRetry}>
-              {t("desktop.logs.reconnect")}
-            </Button>
-          )}
-        </Alert>
-      )}
-      {interrupted && (
-        <Alert
-          className="mx-2.5 mt-2 w-auto"
-          tone="warning"
-          icon={<Icon name="alert" />}
-        >
-          <AlertTitle className="font-normal">
-            {t("desktop.logs.interrupted")}
-          </AlertTitle>
-        </Alert>
-      )}
-      {sourceStates === null && records !== null && (
-        <p role="status" className="mx-2.5 mt-2 text-sm text-muted-foreground">
-          {t("desktop.logs.loading")}
-        </p>
-      )}
-      {states.map(([source, state]) =>
-        state.kind === "missing" ? (
-          <Alert
-            key={source}
-            data-source={source}
-            tone="warning"
-            className="source-banner state-missing mx-2.5 mt-2 w-auto"
-            icon={<Icon name="alert" />}
-          >
-            <AlertTitle className="font-normal">
-              {labelled(
-                t,
-                sourceLabel(source),
-                t("desktop.logs.state_missing_detail"),
-              )}
-            </AlertTitle>
-          </Alert>
-        ) : state.kind === "unreadable" ? (
-          <Alert
-            key={source}
-            data-source={source}
-            tone="danger"
-            className="source-banner state-unreadable mx-2.5 mt-2 w-auto"
-            icon={<Icon name="alert" />}
-          >
-            <AlertTitle className="font-normal">
-              {labelled(
-                t,
-                sourceLabel(source),
-                state.detail
-                  ? labelled(
-                      t,
-                      t("desktop.logs.state_unreadable"),
-                      state.detail,
-                    )
-                  : t("desktop.logs.state_unreadable"),
-              )}
-            </AlertTitle>
-          </Alert>
-        ) : null,
-      )}
-      {states.map(([source, state]) =>
-        state.rejected > 0 ? (
-          <Alert
-            key={source}
-            data-source={source}
-            tone="warning"
-            className="source-banner state-rejected mx-2.5 mt-2 w-auto"
-            icon={<Icon name="alert" />}
-          >
-            <AlertTitle className="font-normal">
-              {labelled(
-                t,
-                sourceLabel(source),
-                t("desktop.logs.rejected", { count: state.rejected }),
-              )}
-            </AlertTitle>
-          </Alert>
-        ) : null,
-      )}
       <div
         className="logview-list min-h-0 flex-1 overflow-auto pt-1 pb-2 font-mono text-sm leading-relaxed select-text focus-visible:-outline-offset-2"
         ref={list}

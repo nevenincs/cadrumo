@@ -69,7 +69,7 @@ export function WindowStatus({
             <Button
               variant="ghost"
               size="icon-sm"
-              className="window-status-chip"
+              className="window-status-chip data-[tone=danger]:text-destructive data-[tone=warning]:text-warning"
               data-tone={tone}
               aria-label={name}
               title={name}
