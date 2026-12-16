@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ..parsers import FacturaeInvoiceClass, parse_einvoice_document
 
@@ -35,7 +36,7 @@ def test_the_vocabulary_extract_identifies_its_official_source() -> None:
 
 
 def test_the_facturae_header_class_is_read_as_the_typed_member() -> None:
-    parsed = parse_einvoice_document(_ORDINARY.read_bytes())
+    parsed = parse_einvoice_document(_ORDINARY.read_bytes(), authority=pinned_operation_for_tests())
 
     assert parsed.facturae_invoice_class is FacturaeInvoiceClass.ORIGINAL_CORRECTIVE
 
@@ -45,7 +46,9 @@ def test_an_absent_or_unrecognised_class_does_not_refuse_the_document(replacemen
     xml = _ORDINARY.read_text(encoding="utf-8")
     assert xml.count("<InvoiceClass>OR</InvoiceClass>") == 1
 
-    parsed = parse_einvoice_document(xml.replace("<InvoiceClass>OR</InvoiceClass>", replacement).encode())
+    parsed = parse_einvoice_document(
+        xml.replace("<InvoiceClass>OR</InvoiceClass>", replacement).encode(), authority=pinned_operation_for_tests()
+    )
 
     assert parsed.invoice_number == "0031"
     assert parsed.facturae_invoice_class is None
@@ -56,6 +59,8 @@ def test_a_nested_invoice_class_is_not_mistaken_for_the_headers_own_class() -> N
     assert xml.count("<InvoiceClass>OR</InvoiceClass>") == 1
     replacement = "<Corrective><InvoiceClass>OR</InvoiceClass></Corrective>"
 
-    parsed = parse_einvoice_document(xml.replace("<InvoiceClass>OR</InvoiceClass>", replacement).encode())
+    parsed = parse_einvoice_document(
+        xml.replace("<InvoiceClass>OR</InvoiceClass>", replacement).encode(), authority=pinned_operation_for_tests()
+    )
 
     assert parsed.facturae_invoice_class is None

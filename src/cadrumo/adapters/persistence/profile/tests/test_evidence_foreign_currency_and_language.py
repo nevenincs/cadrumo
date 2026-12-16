@@ -28,6 +28,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.inbound.einvoice.parsers import parse_einvoice_document
 from cadrumo.adapters.persistence.profile.catalogue_creation import build_catalogue_creation_ports
@@ -275,7 +276,7 @@ def test_the_fixture_prints_no_spanish_for_the_reader_to_lean_on() -> None:
     """
     document = _FIXTURE.read_bytes().decode("utf-8")
     body = document[document.index("<Invoice") :]
-    parsed = parse_einvoice_document(_FIXTURE.read_bytes())
+    parsed = parse_einvoice_document(_FIXTURE.read_bytes(), authority=pinned_operation_for_tests())
 
     for phrase in _FREE_TEXT_ON_THE_DOCUMENT:
         assert phrase in body, f"the fixture no longer prints {phrase!r}; the recovery test is testing something else"

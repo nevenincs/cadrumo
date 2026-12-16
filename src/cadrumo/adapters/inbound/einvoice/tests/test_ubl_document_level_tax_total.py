@@ -11,6 +11,7 @@ from decimal import Decimal
 
 import pytest
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..parsers import parse_einvoice_document
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_inbound_adapter, pytest.mark.usefixtures("operation")]
@@ -57,15 +58,19 @@ def _document(*, line_level: bool) -> bytes:
     ).encode()
 
 
-def test_line_level_tax_totals_neither_replace_the_cuota_nor_extend_the_breakdown() -> None:
-    parsed = parse_einvoice_document(_document(line_level=True))
+def test_line_level_tax_totals_neither_replace_the_cuota_nor_extend_the_breakdown(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    parsed = parse_einvoice_document(_document(line_level=True), authority=operation)
 
     assert parsed.iva_amount == Decimal("210.00")
     assert parsed.iva_breakdown == [(Decimal("21.00"), Decimal("1000.00"), Decimal("210.00"))]
 
 
-def test_the_document_level_statement_reads_the_same_without_line_level_totals() -> None:
-    parsed = parse_einvoice_document(_document(line_level=False))
+def test_the_document_level_statement_reads_the_same_without_line_level_totals(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    parsed = parse_einvoice_document(_document(line_level=False), authority=operation)
 
     assert parsed.iva_amount == Decimal("210.00")
     assert parsed.iva_breakdown == [(Decimal("21.00"), Decimal("1000.00"), Decimal("210.00"))]

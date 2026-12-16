@@ -35,6 +35,7 @@ from xml.etree.ElementTree import Element
 
 from ....core.document_shape import DocumentShape
 from ....domain.calculations.registry.facturae_tax_type_codes import facturae_irpf_tax_type_code
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .element_readers import (
     cii_country_code,
     cii_postal_code,
@@ -698,10 +699,10 @@ def _facturae_withheld_tax_nodes(invoice: Element) -> list[Element]:
     return rows(invoice) or [tax for line in find_all(invoice, "InvoiceLine") for tax in rows(line)]
 
 
-def _apply_facturae_withholding(invoice: Element, parsed: ParsedEInvoice) -> None:
+def _apply_facturae_withholding(invoice: Element, parsed: ParsedEInvoice, *, authority: GovernedFactSource) -> None:
     """Read the withheld taxes, of which only the ``TaxTypeCode`` the registry names is IRPF."""
     taxes = _facturae_withheld_tax_nodes(invoice)
-    irpf_code = facturae_irpf_tax_type_code(issued_on=parsed.issued_on) if taxes else None
+    irpf_code = facturae_irpf_tax_type_code(issued_on=parsed.issued_on, authority=authority) if taxes else None
     for tax in taxes:
         rate, base, amount, _surcharges = _facturae_tax_band(tax)
         stated_type = direct_child_text(tax, "TaxTypeCode")
@@ -944,7 +945,7 @@ def _facturae_lines(invoice: Element) -> list[ParsedEInvoiceLine]:
     return lines
 
 
-def _parse_facturae(root: Element) -> ParsedEInvoice:
+def _parse_facturae(root: Element, *, authority: GovernedFactSource) -> ParsedEInvoice:
     """Parse a Facturae 3.2.x invoice (the Spanish national format)."""
     parsed = ParsedEInvoice(shape=DocumentShape.XML_FACTURAE)
     _apply_facturae_parties(root, parsed)
@@ -955,7 +956,7 @@ def _parse_facturae(root: Element) -> ParsedEInvoice:
     _apply_facturae_identification(invoice, parsed)
     total_output_tax = _apply_facturae_totals(invoice, parsed)
     _apply_facturae_tax_bands(invoice, parsed, total_output_tax=total_output_tax)
-    _apply_facturae_withholding(invoice, parsed)
+    _apply_facturae_withholding(invoice, parsed, authority=authority)
     parsed.lines.extend(_facturae_lines(invoice))
     return parsed
 
@@ -963,11 +964,17 @@ def _parse_facturae(root: Element) -> ParsedEInvoice:
 _PARSERS = {
     DocumentShape.XML_CII: _parse_cii,
     DocumentShape.XML_UBL: _parse_ubl,
-    DocumentShape.XML_FACTURAE: _parse_facturae,
 }
+_STRUCTURED_SHAPES = frozenset((*_PARSERS, DocumentShape.XML_FACTURAE))
 
 
-def parse_einvoice_document(data: bytes) -> ParsedEInvoice:
+def _parse_structured_root(shape: DocumentShape, root: Element, *, authority: GovernedFactSource) -> ParsedEInvoice:
+    if shape is DocumentShape.XML_FACTURAE:
+        return _parse_facturae(root, authority=authority)
+    return _PARSERS[shape](root)
+
+
+def parse_einvoice_document(data: bytes, *, authority: GovernedFactSource) -> ParsedEInvoice:
     """Read a structured e-invoice exactly, in whichever syntax it arrives.
 
     Handles a standalone XML document and a ZUGFeRD / Factur-X PDF carrying its
@@ -975,6 +982,8 @@ def parse_einvoice_document(data: bytes) -> ParsedEInvoice:
 
     Args:
         data: The document's full in-memory bytes.
+        authority: The governed-fact authority the caller's operation holds,
+            which names the withholding tax-type codes a Facturae record states.
 
     Returns:
         A :class:`ParsedEInvoice` with whatever the document states.
@@ -994,14 +1003,14 @@ def parse_einvoice_document(data: bytes) -> ParsedEInvoice:
             except EInvoiceXmlParseError:
                 continue
             inner_shape = probe_document_shape(candidate)
-            if inner_shape in _PARSERS:
-                embedded = _PARSERS[inner_shape](inner)
+            if inner_shape in _STRUCTURED_SHAPES:
+                embedded = _parse_structured_root(inner_shape, inner, authority=authority)
                 embedded.record_text = record_text(inner)
                 return embedded
         raise EInvoiceXmlParseError("PDF carries an embedded file but no readable e-invoice record")
-    if shape not in _PARSERS:
+    if shape not in _STRUCTURED_SHAPES:
         raise EInvoiceXmlParseError(f"document shape {shape.value!r} carries no structured invoice record")
     root = parse_hardened_xml(payload)
-    parsed = _PARSERS[shape](root)
+    parsed = _parse_structured_root(shape, root, authority=authority)
     parsed.record_text = record_text(root)
     return parsed

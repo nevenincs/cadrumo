@@ -765,7 +765,7 @@ def _extract_invoice_fields_from_structured_record(
         structured_provenance,
     )
 
-    parsed = ports.parse_structured_invoice(evidence.data)
+    parsed = ports.parse_structured_invoice(evidence.data, authority=operation)
     # Resolved once and used twice: the draft carries these values and their
     # provenance envelopes describe them, so grounding the parser's verbatim
     # string instead would attach an envelope to a value the draft does not hold.

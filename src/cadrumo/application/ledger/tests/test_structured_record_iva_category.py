@@ -18,6 +18,7 @@ import pytest
 from ....core.config import Settings
 from ....core.document_shape import DocumentShape
 from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.iva.regime_legend import resolve_regime_legends
 from ....domain.iva.schema import IvaCategory
 from ..document_transcription import DocumentTranscription
@@ -128,7 +129,8 @@ def _draft_for(record: StructuredInvoiceRecord) -> InvoiceDraft:
     ) -> EvidenceInput:
         return evidence
 
-    def parse_structured_invoice(data: bytes) -> StructuredInvoiceRecord:
+    def parse_structured_invoice(data: bytes, *, authority: GovernedFactSource) -> StructuredInvoiceRecord:
+        del authority
         assert data == _DATA
         return record
 

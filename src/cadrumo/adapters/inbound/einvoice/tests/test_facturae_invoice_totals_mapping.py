@@ -39,7 +39,10 @@ from pathlib import Path
 from typing import Final
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..parsers import parse_einvoice_document
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_inbound_adapter]
@@ -62,34 +65,38 @@ _STATED_INVOICE_TOTAL: Final = Decimal("1060.00")
 _STATED_EXECUTABLE: Final = Decimal("1105.00")
 
 
-def _parsed(name: str):
-    return parse_einvoice_document((_CORPUS / name).read_bytes())
+def _parsed(name: str, *, authority: GovernedFactSource):
+    return parse_einvoice_document((_CORPUS / name).read_bytes(), authority=authority)
 
 
 @pytest.mark.usefixtures("operation")
 class TestTheTotalIsDerivedRatherThanRead:
     """No Facturae element equals the identity's total, so it is assembled."""
 
-    def test_the_derived_total_is_gross_of_retencion(self) -> None:
+    def test_the_derived_total_is_gross_of_retencion(self, operation: PinnedAuthorityOperation) -> None:
         """The identity's total, which is NOT the element that looks like it.
 
         Asserted against the stated ``InvoiceTotal`` as well, because equality
         with the derived figure would mean the derivation had quietly become a
         read again -- the exact regression this file exists to catch.
         """
-        parsed = _parsed(_WITHHELD)
+        parsed = _parsed(_WITHHELD, authority=operation)
 
         assert parsed.grand_total == _BASE + _CUOTA + _SUPLIDO
         assert parsed.grand_total != _STATED_INVOICE_TOTAL
 
-    def test_the_two_terms_the_reader_previously_dropped_are_recovered(self) -> None:
+    def test_the_two_terms_the_reader_previously_dropped_are_recovered(
+        self, operation: PinnedAuthorityOperation
+    ) -> None:
         """Retención and suplido, each from the element the format dedicates to it."""
-        parsed = _parsed(_WITHHELD)
+        parsed = _parsed(_WITHHELD, authority=operation)
 
         assert parsed.retencion_amount == _RETENCION
         assert parsed.suplidos_amount == _SUPLIDO
 
-    def test_the_derivation_reconciles_with_an_element_it_never_reads(self) -> None:
+    def test_the_derivation_reconciles_with_an_element_it_never_reads(
+        self, operation: PinnedAuthorityOperation
+    ) -> None:
         """The anti-tautology check: two routes, one figure.
 
         ``TotalExecutableAmount`` is documented as the outstanding amount plus
@@ -100,20 +107,20 @@ class TestTheTotalIsDerivedRatherThanRead:
         restated. A derivation that dropped or double-counted any term reds
         here even if every assertion above were rewritten to match it.
         """
-        parsed = _parsed(_WITHHELD)
+        parsed = _parsed(_WITHHELD, authority=operation)
         assert parsed.grand_total is not None
         assert parsed.retencion_amount is not None
 
         assert parsed.grand_total - parsed.retencion_amount == _STATED_EXECUTABLE
 
-    def test_a_document_stating_neither_term_is_unchanged(self) -> None:
+    def test_a_document_stating_neither_term_is_unchanged(self, operation: PinnedAuthorityOperation) -> None:
         """The control, and it is what the older corpus specimens exercise.
 
         With no retención and no suplido the derived total coincides with the
         stated ``InvoiceTotal``, which is why reading that element looked
         correct for as long as the corpus carried only such documents.
         """
-        parsed = _parsed(_PLAIN)
+        parsed = _parsed(_PLAIN, authority=operation)
 
         assert parsed.grand_total == Decimal("242.00")
         assert parsed.suplidos_amount is None
@@ -135,6 +142,7 @@ class TestTheSuplidoIsReadFromEitherStatement:
         """``Total de suplidos`` -- the format's own sum, preferred."""
         parsed = parse_einvoice_document(
             self._with("        <TotalReimbursableExpenses>30.00</TotalReimbursableExpenses>\n"),
+            authority=pinned_operation_for_tests(),
         )
 
         assert parsed.suplidos_amount == Decimal("30.00")
@@ -149,6 +157,7 @@ class TestTheSuplidoIsReadFromEitherStatement:
                 "<ReimbursableExpense><ReimbursableExpenseAmount>18.00</ReimbursableExpenseAmount></ReimbursableExpense>"
                 "</ReimbursableExpenses>\n",
             ),
+            authority=pinned_operation_for_tests(),
         )
 
         assert parsed.suplidos_amount == Decimal("30.00"), "both itemised expenses, summed"

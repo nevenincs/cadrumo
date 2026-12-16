@@ -40,7 +40,7 @@ def test_every_generated_invoice_reads_back_as_its_row(operation: PinnedAuthorit
             row = rows[ref]
             assert row.counterparty is not None
             assert row.taxable_base is not None and row.iva_rate is not None and row.iva_amount is not None
-            parsed = parse_einvoice_document(generated.text.encode("utf-8"))
+            parsed = parse_einvoice_document(generated.text.encode("utf-8"), authority=operation)
             where = f"{persona.id} {generated.document_id}"
             assert parsed.supplier_tax_id == _stated_tax_id(persona, row.counterparty), where
             assert parsed.customer_tax_id == _stated_tax_id(persona, persona.taxpayer), where
@@ -63,7 +63,9 @@ def test_the_rent_invoice_states_the_retencion_the_row_withholds(operation: Pinn
     envelope = year_envelope(operation)
     persona = read_persona("autonomo-fontanero", envelope=envelope)
     document = next(document for document in persona.documents if document.attach_to == ("FON-ALQ-01",))
-    parsed = parse_einvoice_document(render_facturae(persona, document, envelope).text.encode("utf-8"))
+    parsed = parse_einvoice_document(
+        render_facturae(persona, document, envelope).text.encode("utf-8"), authority=operation
+    )
 
     # 600.00 base, 21 % IVA 126.00, 19 % IRPF 114.00: the tenant pays 612.00.
     assert (parsed.taxable_base, parsed.iva_amount) == (Decimal("600.00"), Decimal("126.00"))
@@ -75,7 +77,7 @@ def test_a_recargo_invoice_states_the_surcharge_beside_the_cuota(operation: Pinn
     persona = read_persona("minorista-recargo", envelope=envelope)
     document = next(document for document in persona.documents if document.attach_to == ("MIN-COM-1",))
     rendered = render_facturae(persona, document, envelope).text
-    parsed = parse_einvoice_document(rendered.encode("utf-8"))
+    parsed = parse_einvoice_document(rendered.encode("utf-8"), authority=operation)
 
     # 6800.00 base, 21 % IVA 1428.00, 5.2 % recargo 353.60: the retailer pays 8581.60.
     assert (parsed.taxable_base, parsed.iva_amount, parsed.recargo_amount) == (
@@ -92,7 +94,7 @@ def test_a_reverse_charge_invoice_repercutes_no_cuota(operation: PinnedAuthority
     persona = read_persona("intracomunitario-desarrollador", envelope=envelope)
     document = next(document for document in persona.documents if document.attach_to == ("DEV-NUBE-02",))
     rendered = render_facturae(persona, document, envelope).text
-    parsed = parse_einvoice_document(rendered.encode("utf-8"))
+    parsed = parse_einvoice_document(rendered.encode("utf-8"), authority=operation)
 
     # 80.00 base from an Irish supplier: the invoice states no cuota; the 16.80 is self-assessed.
     assert parsed.supplier_tax_id == "IE0000001A"

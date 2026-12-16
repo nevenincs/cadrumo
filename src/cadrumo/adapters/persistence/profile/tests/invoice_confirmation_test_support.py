@@ -56,6 +56,7 @@ from .....application.ledger.preconditions import LedgerPreconditionCondition, l
 from .....core.config import Settings
 from .....core.operator_action_enums import ActionEvidenceProvenance
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.iva.regime_legend import RegimeLegend
 from .....domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
 from .....tests.pdf_fixtures import text_pdf_bytes
@@ -183,9 +184,9 @@ def invoice_draft_extraction_ports(
             raise PurchaseInvoiceEvidenceInputError(translated_message="errors.refused.refused_ledger_evidence_input")
         return resolve_attachment_evidence_input(attachment_id, store=store, ports=evidence_input_ports)
 
-    def parse_structured_invoice(data: bytes):
+    def parse_structured_invoice(data: bytes, *, authority: GovernedFactSource):
         try:
-            return translate_parsed_einvoice(parse_einvoice_document(data))
+            return translate_parsed_einvoice(parse_einvoice_document(data, authority=authority))
         except EInvoiceXmlParseError as exc:
             raise StructuredInvoiceReadError() from exc
 

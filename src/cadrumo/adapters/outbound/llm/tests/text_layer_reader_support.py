@@ -19,6 +19,8 @@ from cadrumo.core.config import Settings
 from cadrumo.core.document_shape import DocumentShape
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
+
 
 def text_layer_reader_ports(
     evidence: EvidenceInput,
@@ -28,7 +30,8 @@ def text_layer_reader_ports(
 ) -> InvoiceDraftExtractionPorts:
     """Bind the application reader contract to the real outbound text adapter."""
 
-    def parse_structured_invoice(data: bytes) -> StructuredInvoiceRecord:
+    def parse_structured_invoice(data: bytes, *, authority: GovernedFactSource) -> StructuredInvoiceRecord:
+        del authority
         del data
         raise StructuredInvoiceReadError()
 

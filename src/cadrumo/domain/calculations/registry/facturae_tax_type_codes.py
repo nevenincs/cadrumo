@@ -22,7 +22,7 @@ _FACT: Final = StringMappingFact(
 )
 
 
-def facturae_irpf_tax_type_code(*, issued_on: date | None, authority: GovernedFactSource | None = None) -> str:
+def facturae_irpf_tax_type_code(*, issued_on: date | None, authority: GovernedFactSource) -> str:
     """Return the code an invoice issued on ``issued_on`` names IRPF with; no date reads today's.
 
     An invoice can be older than the years the product files for, and reading it files nothing.

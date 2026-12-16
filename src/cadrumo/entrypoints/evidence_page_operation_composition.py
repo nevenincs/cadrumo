@@ -16,6 +16,7 @@ from ..application.user_profile.access_errors import ProfileAccessRefusedError
 from ..core.bucket_pointer import require_active_bucket_id
 from ..core.identity.bucket import canonical_bucket_id
 from ..domain.attachments.protocols import AttachmentStoreProtocol
+from ..domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .adapter_composition_ports import build_attachment_store
 from .adapter_composition_work_ports import build_ledger_evidence_ports
 
@@ -54,7 +55,7 @@ class _DeferredPageRenderer:
         )
 
 
-def _read_structured_invoice(data: bytes) -> StructuredInvoiceRecord:
+def _read_structured_invoice(data: bytes, *, authority: GovernedFactSource) -> StructuredInvoiceRecord:
     """Read a structured e-invoice's record with the e-invoice reader, loaded on the first one shown.
 
     Building the operation registry must not load the reader: only the worker
@@ -62,7 +63,7 @@ def _read_structured_invoice(data: bytes) -> StructuredInvoiceRecord:
     """
     from .ledger_evidence_extraction_composition import read_structured_invoice_record
 
-    return read_structured_invoice_record(data)
+    return read_structured_invoice_record(data, authority=authority)
 
 
 def _attachment_store(bucket_id: str, /) -> AttachmentStoreProtocol:

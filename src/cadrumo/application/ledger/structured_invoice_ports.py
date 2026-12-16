@@ -17,6 +17,7 @@ from types import MappingProxyType
 from typing import Final, Protocol
 
 from ...core.document_shape import DocumentShape
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 
 class StructuredInvoiceClassificationKind(StrEnum):
@@ -117,7 +118,7 @@ class StructuredInvoiceRecord:
 class StructuredInvoiceReader(Protocol):
     """Required capability for reading one structured invoice from bytes."""
 
-    def __call__(self, data: bytes) -> StructuredInvoiceRecord:
+    def __call__(self, data: bytes, *, authority: GovernedFactSource) -> StructuredInvoiceRecord:
         """Return application-owned facts or raise the application read error."""
         ...
 

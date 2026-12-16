@@ -18,6 +18,8 @@ from cadrumo.adapters.inbound.einvoice.parsers import ParsedEInvoice, parse_einv
 from cadrumo.application.ledger.withheld_tax_findings import withheld_tax_findings
 from cadrumo.core.draft_discrepancy import DraftDiscrepancyKind
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
 
@@ -164,8 +166,10 @@ def _kinds(parsed: ParsedEInvoice) -> list[DraftDiscrepancyKind]:
     ],
     ids=["header", "line_only", "header_and_line", "two_rows_one_rate", "row_without_amount"],
 )
-def test_facturae_reads_an_irpf_withholding(document: bytes, rate: str, amount: str) -> None:
-    parsed = parse_einvoice_document(document)
+def test_facturae_reads_an_irpf_withholding(
+    document: bytes, rate: str, amount: str, operation: PinnedAuthorityOperation
+) -> None:
+    parsed = parse_einvoice_document(document, authority=operation)
 
     assert parsed.retencion_rate == Decimal(rate)
     assert parsed.retencion_amount == Decimal(amount)
@@ -177,24 +181,27 @@ def test_facturae_reads_an_irpf_withholding(document: bytes, rate: str, amount: 
 
 
 @pytest.mark.parametrize("issued_on", ["2015-06-30", "2025-06-30", "not a date"])
-def test_the_irpf_code_is_read_whatever_date_the_invoice_states(issued_on: str) -> None:
+def test_the_irpf_code_is_read_whatever_date_the_invoice_states(
+    issued_on: str, operation: PinnedAuthorityOperation
+) -> None:
     document = _facturae(header=_withheld("04", "15.00", "1000.00", "150.00")).replace(
         b"<TaxesOutputs>",
         f"<InvoiceIssueData><IssueDate>{issued_on}</IssueDate></InvoiceIssueData><TaxesOutputs>".encode(),
         1,
     )
-    parsed = parse_einvoice_document(document)
+    parsed = parse_einvoice_document(document, authority=operation)
     assert parsed.invoice_date == issued_on
     assert parsed.retencion_amount == Decimal("150.00")
 
 
-def test_two_rates_keep_the_amount_and_no_single_rate() -> None:
+def test_two_rates_keep_the_amount_and_no_single_rate(operation: PinnedAuthorityOperation) -> None:
     # 500.00 x 15 % = 75.00 and 500.00 x 7 % = 35.00, so 110.00 withheld at no one rate.
     parsed = parse_einvoice_document(
         _facturae(
             header=_withheld("04", "15.00", "500.00", "75.00") + _withheld("04", "7.00", "500.00", "35.00"),
             total="110.00",
         ),
+        authority=operation,
     )
 
     assert parsed.retencion_rate is None
@@ -202,41 +209,49 @@ def test_two_rates_keep_the_amount_and_no_single_rate() -> None:
     assert _kinds(parsed) == []
 
 
-def test_a_withholding_on_part_of_the_base_keeps_no_rate_the_invoice_would_refuse() -> None:
+def test_a_withholding_on_part_of_the_base_keeps_no_rate_the_invoice_would_refuse(
+    operation: PinnedAuthorityOperation,
+) -> None:
     # 200.00 x 15 % = 30.00, which is not 15 % of the invoice's 1000.00.
-    parsed = parse_einvoice_document(_facturae(header=_withheld("04", "15.00", "200.00", "30.00"), total="30.00"))
+    parsed = parse_einvoice_document(
+        _facturae(header=_withheld("04", "15.00", "200.00", "30.00"), total="30.00"), authority=operation
+    )
 
     assert parsed.retencion_rate is None
     assert parsed.retencion_amount == Decimal("30.00")
     assert _kinds(parsed) == []
 
 
-def test_another_withheld_tax_is_not_a_retencion_and_stays_visible() -> None:
-    parsed = parse_einvoice_document(_facturae(header=_withheld("05", "15.00", "1000.00", "150.00")))
+def test_another_withheld_tax_is_not_a_retencion_and_stays_visible(operation: PinnedAuthorityOperation) -> None:
+    parsed = parse_einvoice_document(
+        _facturae(header=_withheld("05", "15.00", "1000.00", "150.00")), authority=operation
+    )
 
     assert parsed.retencion_amount is None
     assert parsed.retencion_rate is None
     assert _kinds(parsed) == [DraftDiscrepancyKind.ARITHMETIC_CLOSURE]
 
 
-def test_a_total_naming_no_tax_is_unread_and_stays_visible() -> None:
-    parsed = parse_einvoice_document(_facturae())
+def test_a_total_naming_no_tax_is_unread_and_stays_visible(operation: PinnedAuthorityOperation) -> None:
+    parsed = parse_einvoice_document(_facturae(), authority=operation)
 
     assert parsed.retencion_amount is None
     assert _kinds(parsed) == [DraftDiscrepancyKind.ARITHMETIC_CLOSURE]
 
 
-def test_a_total_disagreeing_with_its_rows_is_a_finding() -> None:
+def test_a_total_disagreeing_with_its_rows_is_a_finding(operation: PinnedAuthorityOperation) -> None:
     # The row says 150.00; a total of 140.00 is ten euros away from it.
-    parsed = parse_einvoice_document(_facturae(header=_withheld("04", "15.00", "1000.00", "150.00"), total="140.00"))
+    parsed = parse_einvoice_document(
+        _facturae(header=_withheld("04", "15.00", "1000.00", "150.00"), total="140.00"), authority=operation
+    )
 
     assert parsed.retencion_amount == Decimal("150.00")
     assert _kinds(parsed) == [DraftDiscrepancyKind.ARITHMETIC_CLOSURE]
 
 
-def test_a_stated_zero_is_zero_and_an_absent_figure_stays_absent() -> None:
-    stated = parse_einvoice_document(_facturae(total="0.00"))
-    absent = parse_einvoice_document(_facturae(total=None))
+def test_a_stated_zero_is_zero_and_an_absent_figure_stays_absent(operation: PinnedAuthorityOperation) -> None:
+    stated = parse_einvoice_document(_facturae(total="0.00"), authority=operation)
+    absent = parse_einvoice_document(_facturae(total=None), authority=operation)
 
     assert stated.retencion_amount == Decimal("0.00")
     assert absent.retencion_amount is None
@@ -244,12 +259,13 @@ def test_a_stated_zero_is_zero_and_an_absent_figure_stays_absent() -> None:
     assert _kinds(absent) == []
 
 
-def test_ubl_reads_a_withholding_whose_scheme_names_irpf() -> None:
+def test_ubl_reads_a_withholding_whose_scheme_names_irpf(operation: PinnedAuthorityOperation) -> None:
     parsed = parse_einvoice_document(
         _ubl(
             _UBL_IVA_TOTAL,
             _ubl_withholding("150.00", _ubl_subtotal("IRPF", percent="15.00", base="1000.00", amount="150.00")),
         ),
+        authority=operation,
     )
 
     assert parsed.retencion_rate == Decimal("15.00")
@@ -260,12 +276,15 @@ def test_ubl_reads_a_withholding_whose_scheme_names_irpf() -> None:
 
 
 @pytest.mark.parametrize("scheme", [None, "WHT"], ids=["no_scheme", "another_scheme"])
-def test_ubl_leaves_a_withholding_it_cannot_name_unread(scheme: str | None) -> None:
+def test_ubl_leaves_a_withholding_it_cannot_name_unread(
+    scheme: str | None, operation: PinnedAuthorityOperation
+) -> None:
     parsed = parse_einvoice_document(
         _ubl(
             _UBL_IVA_TOTAL,
             _ubl_withholding("150.00", _ubl_subtotal(scheme, percent="15.00", base="1000.00", amount="150.00")),
         ),
+        authority=operation,
     )
 
     assert parsed.retencion_amount is None
@@ -273,14 +292,14 @@ def test_ubl_leaves_a_withholding_it_cannot_name_unread(scheme: str | None) -> N
     assert _kinds(parsed) == [DraftDiscrepancyKind.ARITHMETIC_CLOSURE]
 
 
-def test_ubl_never_takes_irpf_in_a_tax_total_for_iva() -> None:
+def test_ubl_never_takes_irpf_in_a_tax_total_for_iva(operation: PinnedAuthorityOperation) -> None:
     misplaced = (
         '<cac:TaxTotal><cbc:TaxAmount currencyID="EUR">150.00</cbc:TaxAmount>'
         + _ubl_subtotal("IRPF", percent="15.00", base="1000.00", amount="150.00")
         + "</cac:TaxTotal>"
     )
 
-    parsed = parse_einvoice_document(_ubl(_UBL_IVA_TOTAL, misplaced))
+    parsed = parse_einvoice_document(_ubl(_UBL_IVA_TOTAL, misplaced), authority=operation)
 
     assert parsed.iva_amount == Decimal("210.00")
     assert parsed.iva_breakdown == [(Decimal("21.00"), Decimal("1000.00"), Decimal("210.00"))]
@@ -288,16 +307,18 @@ def test_ubl_never_takes_irpf_in_a_tax_total_for_iva() -> None:
     assert _kinds(parsed) == [DraftDiscrepancyKind.ARITHMETIC_CLOSURE]
 
 
-def test_cii_has_no_withholding_element_so_nothing_is_read() -> None:
-    parsed = parse_einvoice_document(_cii(_cii_tax("VAT", "21.00", "210.00")))
+def test_cii_has_no_withholding_element_so_nothing_is_read(operation: PinnedAuthorityOperation) -> None:
+    parsed = parse_einvoice_document(_cii(_cii_tax("VAT", "21.00", "210.00")), authority=operation)
 
     assert parsed.retencion_amount is None
     assert parsed.retencion_rate is None
     assert _kinds(parsed) == []
 
 
-def test_cii_never_takes_a_tier_naming_irpf_for_iva() -> None:
-    parsed = parse_einvoice_document(_cii(_cii_tax("VAT", "21.00", "210.00"), _cii_tax("IRPF", "15.00", "150.00")))
+def test_cii_never_takes_a_tier_naming_irpf_for_iva(operation: PinnedAuthorityOperation) -> None:
+    parsed = parse_einvoice_document(
+        _cii(_cii_tax("VAT", "21.00", "210.00"), _cii_tax("IRPF", "15.00", "150.00")), authority=operation
+    )
 
     assert parsed.iva_breakdown == [(Decimal("21.00"), Decimal("1000.00"), Decimal("210.00"))]
     assert parsed.retencion_amount is None
