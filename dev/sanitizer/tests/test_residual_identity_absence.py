@@ -82,6 +82,7 @@ import pytest
 from pydantic import SecretStr
 
 from cadrumo.core.directory_scan import DirectoryEntryKind, scan_directory
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.tests.inventory import SRC_CADRUMO
 from cadrumo.tests.pdf_fixtures import text_pdf_bytes
 
@@ -302,10 +303,11 @@ def test_every_committed_sidecar_can_be_read() -> None:
 def test_no_checksum_valid_identity_survives_in_a_real_corpus_fixture(
     pdf_path: Path,
     sidecar_path: Path,
+    published_authority_scope: PinnedAuthorityOperation,
 ) -> None:
     """No unaccounted-for, checksum-valid identity remains in a sanitised specimen."""
     sidecar = json.loads(sidecar_path.read_text(encoding="utf-8"))
-    findings = scan_for_residual_identities(pdf_path.read_bytes(), sidecar)
+    findings = scan_for_residual_identities(pdf_path.read_bytes(), sidecar, authority=published_authority_scope)
     assert not findings, (
         f"RESIDUAL-IDENTITY [{pdf_path.parent.name}/{pdf_path.stem}]: "
         f"{len(findings)} checksum-valid identity value(s) survived sanitisation and are not "
@@ -315,7 +317,9 @@ def test_no_checksum_valid_identity_survives_in_a_real_corpus_fixture(
     )
 
 
-def test_scanner_flags_a_planted_identity_the_sidecar_does_not_account_for() -> None:
+def test_scanner_flags_a_planted_identity_the_sidecar_does_not_account_for(
+    published_authority_scope: PinnedAuthorityOperation,
+) -> None:
     """Anti-tautology proof: the scanner fires on a value nobody declared.
 
     The gate above is an absence assertion, and an absence assertion is worth
@@ -324,14 +328,16 @@ def test_scanner_flags_a_planted_identity_the_sidecar_does_not_account_for() -> 
     replacements must produce exactly two blocking findings.
     """
     planted = _pdf_bytes_containing(f"NIF {_PLANTED_NIF} IBAN {_PLANTED_IBAN}")
-    findings = scan_for_residual_identities(planted, {"replacements_applied": []})
+    findings = scan_for_residual_identities(planted, {"replacements_applied": []}, authority=published_authority_scope)
     kinds = {finding.kind for finding in findings}
     assert kinds == {ResidualKind.NIF_NIE, ResidualKind.IBAN}, (
         f"planted NIF and IBAN must both be flagged; got kinds {sorted(k.value for k in kinds)}"
     )
 
 
-def test_scanner_does_not_flag_a_value_the_sidecar_accounts_for() -> None:
+def test_scanner_does_not_flag_a_value_the_sidecar_accounts_for(
+    published_authority_scope: PinnedAuthorityOperation,
+) -> None:
     """The other half of the proof: a declared synthetic is not a residual.
 
     This is the condition that makes cleartext-free detection possible. Without
@@ -347,10 +353,12 @@ def test_scanner_does_not_flag_a_value_the_sidecar_accounts_for() -> None:
             {"synthetic": _PLANTED_IBAN},
         ]
     }
-    assert scan_for_residual_identities(planted, sidecar) == ()
+    assert scan_for_residual_identities(planted, sidecar, authority=published_authority_scope) == ()
 
 
-def test_scanner_ignores_identity_shaped_values_that_fail_their_checksum() -> None:
+def test_scanner_ignores_identity_shaped_values_that_fail_their_checksum(
+    published_authority_scope: PinnedAuthorityOperation,
+) -> None:
     """The checksum layer must not be decorative.
 
     An eight-digit run followed by a letter is common in a content stream. If
@@ -363,7 +371,9 @@ def test_scanner_ignores_identity_shaped_values_that_fail_their_checksum() -> No
     wrong_nif = "00000000X"
     wrong_iban = "ES0000000000000000000000"
     planted = _pdf_bytes_containing(f"NIF {wrong_nif} IBAN {wrong_iban}")
-    assert scan_for_residual_identities(planted, {"replacements_applied": []}) == ()
+    assert (
+        scan_for_residual_identities(planted, {"replacements_applied": []}, authority=published_authority_scope) == ()
+    )
 
 
 def test_advisory_kinds_are_excluded_from_the_blocking_tier() -> None:
@@ -437,6 +447,7 @@ def test_the_shape_only_specimens_cover_exactly_the_blocking_tier() -> None:
 def test_every_blocking_class_is_admitted_by_arithmetic_and_not_by_shape(
     shape_only: str,
     kind: ResidualKind,
+    published_authority_scope: PinnedAuthorityOperation,
 ) -> None:
     """A blocking class must reject its own shape when the check character is wrong.
 
@@ -447,7 +458,7 @@ def test_every_blocking_class_is_admitted_by_arithmetic_and_not_by_shape(
     """
     planted = _pdf_bytes_containing(f"identity {shape_only}")
 
-    findings = scan_for_residual_identities(planted, {"replacements_applied": []})
+    findings = scan_for_residual_identities(planted, {"replacements_applied": []}, authority=published_authority_scope)
 
     assert kind not in {finding.kind for finding in findings}, (
         f"{kind.value} reported a specimen of its own shape whose control character is wrong, "
@@ -455,7 +466,9 @@ def test_every_blocking_class_is_admitted_by_arithmetic_and_not_by_shape(
     )
 
 
-def test_a_legal_entity_identity_and_its_prefixed_spelling_are_both_found() -> None:
+def test_a_legal_entity_identity_and_its_prefixed_spelling_are_both_found(
+    published_authority_scope: PinnedAuthorityOperation,
+) -> None:
     """The refusal proofs above are worthless unless the classes also fire.
 
     A scanner carrying only the natural-person shape reported a document naming
@@ -466,7 +479,7 @@ def test_a_legal_entity_identity_and_its_prefixed_spelling_are_both_found() -> N
     """
     planted = _pdf_bytes_containing(f"empresa {_PLANTED_CIF} intracomunitario {_PLANTED_NIF_IVA}")
 
-    findings = scan_for_residual_identities(planted, {"replacements_applied": []})
+    findings = scan_for_residual_identities(planted, {"replacements_applied": []}, authority=published_authority_scope)
 
     assert {ResidualKind.CIF, ResidualKind.NIF_IVA} <= {finding.kind for finding in findings}, (
         "a legal-entity identity and an ES-prefixed identity must both be blocking findings; "
@@ -474,7 +487,7 @@ def test_a_legal_entity_identity_and_its_prefixed_spelling_are_both_found() -> N
     )
 
 
-def test_the_gate_and_the_sanitiser_agree_end_to_end() -> None:
+def test_the_gate_and_the_sanitiser_agree_end_to_end(published_authority_scope: PinnedAuthorityOperation) -> None:
     """A document the sanitiser really processed passes its own manifest.
 
     The live positive control. Three claims in sequence, and each one is load
@@ -497,7 +510,7 @@ def test_the_gate_and_the_sanitiser_agree_end_to_end() -> None:
     """
     source = _pre_sanitisation_specimen()
 
-    before = scan_for_residual_identities(source, {"replacements_applied": []})
+    before = scan_for_residual_identities(source, {"replacements_applied": []}, authority=published_authority_scope)
     assert {finding.kind for finding in before} == {ResidualKind.NIF_NIE, ResidualKind.IBAN}, (
         "the pre-sanitisation specimen must be visibly dirty to the gate, or the clean "
         f"result below proves nothing; got kinds {sorted(k.value for k in {f.kind for f in before})}"
@@ -506,7 +519,7 @@ def test_the_gate_and_the_sanitiser_agree_end_to_end() -> None:
     result = sanitize_pdf(source, _pre_sanitisation_token_map())
     sidecar = {"replacements_applied": [row.model_dump() for row in result.replacements_applied]}
 
-    after = scan_for_residual_identities(result.output_bytes, sidecar)
+    after = scan_for_residual_identities(result.output_bytes, sidecar, authority=published_authority_scope)
     assert not after, (
         "the residual gate flags genuine sanitiser output when checked against the manifest "
         "the sanitiser itself emitted. Either a real value survived, or a synthetic the "
@@ -516,7 +529,9 @@ def test_the_gate_and_the_sanitiser_agree_end_to_end() -> None:
     )
 
 
-def test_the_end_to_end_control_depends_on_a_complete_manifest() -> None:
+def test_the_end_to_end_control_depends_on_a_complete_manifest(
+    published_authority_scope: PinnedAuthorityOperation,
+) -> None:
     """Anti-vacuity proof for the control above: drop a row, and it must fire.
 
     The clean result above could hold for the wrong reason -- if the scan simply
@@ -531,7 +546,9 @@ def test_the_end_to_end_control_depends_on_a_complete_manifest() -> None:
     without_nif = [row for row in rows if row["synthetic"] != _SYNTHETIC_NIF]
     assert len(without_nif) < len(rows), "the sanitiser must have recorded the NIF replacement"
 
-    findings = scan_for_residual_identities(result.output_bytes, {"replacements_applied": without_nif})
+    findings = scan_for_residual_identities(
+        result.output_bytes, {"replacements_applied": without_nif}, authority=published_authority_scope
+    )
 
     assert ResidualKind.NIF_NIE in {finding.kind for finding in findings}, (
         "dropping the NIF row from the manifest left the scan clean, so the end-to-end control "
@@ -539,7 +556,9 @@ def test_the_end_to_end_control_depends_on_a_complete_manifest() -> None:
     )
 
 
-def test_a_no_op_rewrite_cannot_account_for_the_value_it_left_standing() -> None:
+def test_a_no_op_rewrite_cannot_account_for_the_value_it_left_standing(
+    published_authority_scope: PinnedAuthorityOperation,
+) -> None:
     """The manifest is the scan's suppression set, and it is self-asserted.
 
     Every other proof here varies what the manifest OMITS. This one varies what
@@ -588,12 +607,16 @@ def test_a_no_op_rewrite_cannot_account_for_the_value_it_left_standing() -> None
         "exercising the self-accounting path it claims to"
     )
 
-    unaccounted = scan_for_residual_identities(result.output_bytes, {"replacements_applied": []})
+    unaccounted = scan_for_residual_identities(
+        result.output_bytes, {"replacements_applied": []}, authority=published_authority_scope
+    )
     assert ResidualKind.NIF_NIE in {finding.kind for finding in unaccounted}, (
         "the cleartext NIF did not survive the no-op rewrite, so the clean-vs-dirty contrast below would prove nothing"
     )
 
-    findings = scan_for_residual_identities(result.output_bytes, {"replacements_applied": rows})
+    findings = scan_for_residual_identities(
+        result.output_bytes, {"replacements_applied": rows}, authority=published_authority_scope
+    )
 
     assert ResidualKind.NIF_NIE in {finding.kind for finding in findings}, (
         "a row claiming a value was replaced by itself was admitted into the accounted "

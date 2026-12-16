@@ -174,7 +174,9 @@ def _no_op_rewrite_sidecar() -> tuple[bytes, dict[str, Any]]:
     return result.output_bytes, {"replacements_applied": [row.model_dump() for row in result.replacements_applied]}
 
 
-def test_a_self_replacing_row_cannot_vouch_for_the_value_it_left_standing() -> None:
+def test_a_self_replacing_row_cannot_vouch_for_the_value_it_left_standing(
+    published_authority_scope: PinnedAuthorityOperation,
+) -> None:
     """Detector teeth: the cleartext must not be admitted by its own row.
 
     The empty-manifest control is what separates a real leak from a mere
@@ -190,7 +192,7 @@ def test_a_self_replacing_row_cannot_vouch_for_the_value_it_left_standing() -> N
         "the sanitiser recorded no row for the no-op rewrite, so these teeth bite on nothing"
     )
 
-    survived = scan_for_residual_identities(output, {"replacements_applied": []})
+    survived = scan_for_residual_identities(output, {"replacements_applied": []}, authority=published_authority_scope)
     assert ResidualKind.NIF_NIE in {finding.kind for finding in survived}, (
         "the cleartext NIF did not survive the no-op rewrite, so the pool membership below proves nothing"
     )

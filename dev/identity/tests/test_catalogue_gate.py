@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from dev.paths import REPO_ROOT
 
 from ..catalogue_gate import (
@@ -97,40 +99,48 @@ def _plant(root: Path, relative: str, text: str) -> None:
     target.write_text(text, encoding="utf-8")
 
 
-def _violations(root: Path, relative: str, value: str) -> list[ConventionViolation]:
+def _violations(root: Path, relative: str, value: str, *, authority: GovernedFactSource) -> list[ConventionViolation]:
     _plant(root, relative, f"tax_id = '{value}'\n")
-    scan = scan_convention(root, catalogue=parse_catalogue(_CATALOGUE))
+    scan = scan_convention(root, catalogue=parse_catalogue(_CATALOGUE), authority=authority)
     return [finding.violation for finding in scan.findings if finding.path == relative]
 
 
-def test_a_value_bound_to_no_role_and_outside_the_pool_is_off_convention(tmp_path: Path) -> None:
-    assert _violations(tmp_path, "src/pkg/tests/test_a.py", _UNBOUND) == [ConventionViolation.OFF_CONVENTION]
+def test_a_value_bound_to_no_role_and_outside_the_pool_is_off_convention(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    assert _violations(tmp_path, "src/pkg/tests/test_a.py", _UNBOUND, authority=operation) == [
+        ConventionViolation.OFF_CONVENTION
+    ]
 
 
-def test_a_persona_role_value_used_in_a_test_is_role_reuse_and_names_the_role(tmp_path: Path) -> None:
+def test_a_persona_role_value_used_in_a_test_is_role_reuse_and_names_the_role(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     _plant(tmp_path, "src/pkg/tests/test_b.py", f"tax_id = '{_ROLE_FIRST}'\n")
-    scan = scan_convention(tmp_path, catalogue=parse_catalogue(_CATALOGUE))
+    scan = scan_convention(tmp_path, catalogue=parse_catalogue(_CATALOGUE), authority=operation)
     assert [(finding.violation, finding.role) for finding in scan.findings] == [
         (ConventionViolation.ROLE_REUSE, "uno.titular")
     ]
 
 
-def test_a_finding_renders_without_the_value(tmp_path: Path) -> None:
+def test_a_finding_renders_without_the_value(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     _plant(tmp_path, "src/pkg/tests/test_b.py", f"tax_id = '{_ROLE_FIRST}'\n")
-    scan = scan_convention(tmp_path, catalogue=parse_catalogue(_CATALOGUE))
+    scan = scan_convention(tmp_path, catalogue=parse_catalogue(_CATALOGUE), authority=operation)
     assert scan.findings
     assert all(_ROLE_FIRST not in finding.rendered() for finding in scan.findings)
 
 
-def test_an_es_prefixed_spelling_is_the_same_value(tmp_path: Path) -> None:
-    assert _violations(tmp_path, "src/pkg/tests/test_c.py", f"ES{_ROLE_SECOND}") == [ConventionViolation.ROLE_REUSE]
+def test_an_es_prefixed_spelling_is_the_same_value(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
+    assert _violations(tmp_path, "src/pkg/tests/test_c.py", f"ES{_ROLE_SECOND}", authority=operation) == [
+        ConventionViolation.ROLE_REUSE
+    ]
 
 
 @pytest.mark.parametrize(
     "value", [_POOL_EXPLICIT, _POOL_NIF_RANGE, _POOL_CIF_RANGE, _POOL_NIE_RANGE, _POOL_PREFIXED_NIF_RANGE]
 )
-def test_a_generic_pool_member_is_accepted(tmp_path: Path, value: str) -> None:
-    assert _violations(tmp_path, "src/pkg/tests/test_d.py", value) == []
+def test_a_generic_pool_member_is_accepted(tmp_path: Path, value: str, operation: PinnedAuthorityOperation) -> None:
+    assert _violations(tmp_path, "src/pkg/tests/test_d.py", value, authority=operation) == []
 
 
 def test_a_role_value_is_accepted_inside_its_own_persona_only() -> None:
@@ -142,20 +152,26 @@ def test_a_role_value_is_accepted_inside_its_own_persona_only() -> None:
     )
 
 
-def test_a_role_value_is_accepted_in_a_generated_projection(tmp_path: Path) -> None:
-    assert _violations(tmp_path, "docs/_sequences/how-to/demo.seq", _ROLE_FIRST) == []
+def test_a_role_value_is_accepted_in_a_generated_projection(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    assert _violations(tmp_path, "docs/_sequences/how-to/demo.seq", _ROLE_FIRST, authority=operation) == []
 
 
-def test_an_unbound_value_is_still_refused_in_a_generated_projection(tmp_path: Path) -> None:
-    assert _violations(tmp_path, "docs/_sequences/how-to/demo.seq", _UNBOUND) == [ConventionViolation.OFF_CONVENTION]
+def test_an_unbound_value_is_still_refused_in_a_generated_projection(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    assert _violations(tmp_path, "docs/_sequences/how-to/demo.seq", _UNBOUND, authority=operation) == [
+        ConventionViolation.OFF_CONVENTION
+    ]
 
 
 def test_a_listed_refusal_value_is_accepted() -> None:
     assert classify(parse_catalogue(_CATALOGUE), "src/pkg/tests/test_e.py", _LISTED_REFUSAL) is None
 
 
-def test_source_outside_tests_and_fixtures_is_not_governed(tmp_path: Path) -> None:
-    assert _violations(tmp_path, "src/pkg/module.py", _UNBOUND) == []
+def test_source_outside_tests_and_fixtures_is_not_governed(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
+    assert _violations(tmp_path, "src/pkg/module.py", _UNBOUND, authority=operation) == []
 
 
 @pytest.mark.parametrize(
@@ -202,20 +218,28 @@ def test_the_live_catalogue_lies_where_the_gate_reads_it() -> None:
     assert (REPO_ROOT / CATALOGUE_PATH).is_file()
 
 
-def test_a_dni_with_a_valid_check_letter_outside_the_pool_is_refused(tmp_path: Path) -> None:
+def test_a_dni_with_a_valid_check_letter_outside_the_pool_is_refused(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     outside = _nif(30_000_000)
     assert outside[-1] == _CONTROL_LETTERS[30_000_000 % 23]
-    assert _violations(tmp_path, "src/pkg/tests/test_f.py", outside) == [ConventionViolation.OFF_CONVENTION]
-
-
-def test_a_nie_with_a_valid_check_letter_outside_the_pool_is_refused(tmp_path: Path) -> None:
-    assert _violations(tmp_path, "src/pkg/tests/test_g.py", _nie("X", 5_000_000)) == [
+    assert _violations(tmp_path, "src/pkg/tests/test_f.py", outside, authority=operation) == [
         ConventionViolation.OFF_CONVENTION
     ]
 
 
-def test_a_cif_with_a_valid_control_outside_the_pool_is_refused(tmp_path: Path) -> None:
-    assert _violations(tmp_path, "src/pkg/tests/test_h.py", _cif("B", 5_000_000)) == [
+def test_a_nie_with_a_valid_check_letter_outside_the_pool_is_refused(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    assert _violations(tmp_path, "src/pkg/tests/test_g.py", _nie("X", 5_000_000), authority=operation) == [
+        ConventionViolation.OFF_CONVENTION
+    ]
+
+
+def test_a_cif_with_a_valid_control_outside_the_pool_is_refused(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    assert _violations(tmp_path, "src/pkg/tests/test_h.py", _cif("B", 5_000_000), authority=operation) == [
         ConventionViolation.OFF_CONVENTION
     ]
 
@@ -228,14 +252,14 @@ def test_a_cif_with_a_valid_control_outside_the_pool_is_refused(tmp_path: Path) 
     ],
 )
 def test_each_pool_edge_admits_its_last_member_and_refuses_the_next_value(
-    tmp_path: Path, make: Callable[[int], str], first_inside: int, last_inside: int
+    tmp_path: Path, make: Callable[[int], str], first_inside: int, last_inside: int, operation: PinnedAuthorityOperation
 ) -> None:
-    assert _violations(tmp_path, "src/pkg/tests/test_i.py", make(first_inside)) == []
-    assert _violations(tmp_path, "src/pkg/tests/test_i.py", make(last_inside)) == []
-    assert _violations(tmp_path, "src/pkg/tests/test_i.py", make(first_inside - 1)) == [
+    assert _violations(tmp_path, "src/pkg/tests/test_i.py", make(first_inside), authority=operation) == []
+    assert _violations(tmp_path, "src/pkg/tests/test_i.py", make(last_inside), authority=operation) == []
+    assert _violations(tmp_path, "src/pkg/tests/test_i.py", make(first_inside - 1), authority=operation) == [
         ConventionViolation.OFF_CONVENTION
     ]
-    assert _violations(tmp_path, "src/pkg/tests/test_i.py", make(last_inside + 1)) == [
+    assert _violations(tmp_path, "src/pkg/tests/test_i.py", make(last_inside + 1), authority=operation) == [
         ConventionViolation.OFF_CONVENTION
     ]
 
@@ -248,13 +272,17 @@ def test_the_live_catalogue_pool_is_a_bounded_block_for_every_shape() -> None:
         assert pool_range.last < 10_000
 
 
-def test_the_nif_pool_edges_admit_the_last_member_and_refuse_the_next_value(tmp_path: Path) -> None:
-    assert _violations(tmp_path, "src/pkg/tests/test_j.py", _nif(1003)) == []
-    assert _violations(tmp_path, "src/pkg/tests/test_j.py", _nif(_LAST_INSIDE)) == []
-    assert _violations(tmp_path, "src/pkg/tests/test_j.py", _nif(_LAST_INSIDE + 1)) == [
+def test_the_nif_pool_edges_admit_the_last_member_and_refuse_the_next_value(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    assert _violations(tmp_path, "src/pkg/tests/test_j.py", _nif(1003), authority=operation) == []
+    assert _violations(tmp_path, "src/pkg/tests/test_j.py", _nif(_LAST_INSIDE), authority=operation) == []
+    assert _violations(tmp_path, "src/pkg/tests/test_j.py", _nif(_LAST_INSIDE + 1), authority=operation) == [
         ConventionViolation.OFF_CONVENTION
     ]
-    assert _violations(tmp_path, "src/pkg/tests/test_j.py", _nif(1000)) == [ConventionViolation.OFF_CONVENTION]
+    assert _violations(tmp_path, "src/pkg/tests/test_j.py", _nif(1000), authority=operation) == [
+        ConventionViolation.OFF_CONVENTION
+    ]
 
 
 @pytest.mark.parametrize(

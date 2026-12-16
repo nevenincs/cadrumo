@@ -24,6 +24,8 @@ import zlib
 import pikepdf
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from ..residual_identity import scan_for_residual_identities
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
@@ -59,22 +61,24 @@ def test_the_planted_identity_is_invisible_on_the_raw_surface() -> None:
     )
 
 
-def test_a_pdf_shaped_artefact_that_will_not_decompress_is_refused() -> None:
+def test_a_pdf_shaped_artefact_that_will_not_decompress_is_refused(operation: PinnedAuthorityOperation) -> None:
     """The blocking half: a PDF header plus an unreadable body must raise."""
     artefact = _PDF_MARKER + _flate_hidden_identity()
 
     with pytest.raises(pikepdf.PdfError):
-        scan_for_residual_identities(artefact, _EMPTY_SIDECAR)
+        scan_for_residual_identities(artefact, _EMPTY_SIDECAR, authority=operation)
 
 
-def test_an_artefact_without_a_pdf_header_absorbs_the_failure() -> None:
+def test_an_artefact_without_a_pdf_header_absorbs_the_failure(operation: PinnedAuthorityOperation) -> None:
     """The permitted half: an artefact with no stream surface scans to empty."""
-    findings = scan_for_residual_identities(_flate_hidden_identity(), _EMPTY_SIDECAR)
+    findings = scan_for_residual_identities(_flate_hidden_identity(), _EMPTY_SIDECAR, authority=operation)
 
     assert findings == (), "a headerless artefact has no stream surface, so it must scan clean rather than raise"
 
 
-def test_the_header_is_the_only_difference_between_refusal_and_a_clean_verdict() -> None:
+def test_the_header_is_the_only_difference_between_refusal_and_a_clean_verdict(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The two halves meet on one payload, which is what makes the refusal matter.
 
     The same bytes scan clean without the marker and refuse with it. Absorbing
@@ -83,7 +87,7 @@ def test_the_header_is_the_only_difference_between_refusal_and_a_clean_verdict()
     """
     payload = _flate_hidden_identity()
 
-    assert scan_for_residual_identities(payload, _EMPTY_SIDECAR) == ()
+    assert scan_for_residual_identities(payload, _EMPTY_SIDECAR, authority=operation) == ()
 
     with pytest.raises(pikepdf.PdfError):
-        scan_for_residual_identities(_PDF_MARKER + payload, _EMPTY_SIDECAR)
+        scan_for_residual_identities(_PDF_MARKER + payload, _EMPTY_SIDECAR, authority=operation)

@@ -44,8 +44,7 @@ from __future__ import annotations
 
 import io
 import re
-from collections.abc import Generator, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
@@ -55,8 +54,7 @@ import pikepdf
 from cadrumo.core.hashing import sha256_hex
 from cadrumo.core.iban import IBAN_SHAPE_RE, iban_mod_97
 from cadrumo.core.identity.documents import IdentityDocument, IdentityError
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
-from cadrumo.domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.tax_id_runtime import validate_runtime_identity
 
 
@@ -180,7 +178,7 @@ _EMAIL_CANDIDATE = re.compile(r"(?<![0-9A-Za-z._%+-])([A-Za-z0-9._%+-]+@[A-Za-z0
 _PHONE_CANDIDATE = re.compile(r"(?<![0-9])((?:\+34|0034)?[\s.-]?[6789](?:[\s.-]?\d){8})(?![0-9])")
 
 
-def _identity_document(candidate: str) -> IdentityDocument | None:
+def _identity_document(candidate: str, authority: GovernedFactSource) -> IdentityDocument | None:
     """The document class ``candidate`` validates as, or ``None`` if it does not.
 
     The one call into the checksum authority. Every class below decides through
@@ -190,28 +188,28 @@ def _identity_document(candidate: str) -> IdentityDocument | None:
     class's shape would otherwise report the wrong kind with full confidence.
     """
     try:
-        return validate_runtime_identity(candidate)
+        return validate_runtime_identity(candidate, authority=authority)
     except IdentityError:
         return None
 
 
-def _is_valid_nif_nie(candidate: str) -> bool:
+def _is_valid_nif_nie(candidate: str, authority: GovernedFactSource) -> bool:
     """True when ``candidate`` is a natural-person document passing its checksum."""
-    return _identity_document(candidate) in {IdentityDocument.NIF, IdentityDocument.NIE}
+    return _identity_document(candidate, authority) in {IdentityDocument.NIF, IdentityDocument.NIE}
 
 
-def _is_valid_cif(candidate: str) -> bool:
+def _is_valid_cif(candidate: str, authority: GovernedFactSource) -> bool:
     """True when ``candidate`` is a legal-entity identity passing its check character."""
-    return _identity_document(candidate) is IdentityDocument.CIF
+    return _identity_document(candidate, authority) is IdentityDocument.CIF
 
 
-def _is_valid_nif_iva(candidate: str) -> bool:
+def _is_valid_nif_iva(candidate: str, authority: GovernedFactSource) -> bool:
     """True when ``candidate`` is an ``ES``-prefixed identity passing its checksum.
 
     The prefix is stripped and the body handed to the same authority; the prefix
     itself carries no check of its own.
     """
-    return _identity_document(candidate[_NIF_IVA_PREFIX_WIDTH:]) is not None
+    return _identity_document(candidate[_NIF_IVA_PREFIX_WIDTH:], authority) is not None
 
 
 def _is_valid_iban(candidate: str) -> bool:
@@ -225,19 +223,21 @@ def _is_valid_iban(candidate: str) -> bool:
         return False
 
 
-_VALIDATORS = {
+_VALIDATORS: dict[ResidualKind, tuple[re.Pattern[str], Callable[[str, GovernedFactSource], bool]]] = {
     ResidualKind.NIF_NIE: (_NIF_NIE_CANDIDATE, _is_valid_nif_nie),
     ResidualKind.CIF: (_CIF_CANDIDATE, _is_valid_cif),
     ResidualKind.NIF_IVA: (_NIF_IVA_CANDIDATE, _is_valid_nif_iva),
-    ResidualKind.IBAN: (_IBAN_CANDIDATE, _is_valid_iban),
+    ResidualKind.IBAN: (_IBAN_CANDIDATE, lambda candidate, _authority: _is_valid_iban(candidate)),
     # No checksum exists for these two, so shape IS the whole test and they are
     # advisory-tier by construction.
-    ResidualKind.EMAIL: (_EMAIL_CANDIDATE, lambda _candidate: True),
-    ResidualKind.PHONE: (_PHONE_CANDIDATE, lambda _candidate: True),
+    ResidualKind.EMAIL: (_EMAIL_CANDIDATE, lambda _candidate, _authority: True),
+    ResidualKind.PHONE: (_PHONE_CANDIDATE, lambda _candidate, _authority: True),
 }
 
 
-def checksum_valid_spans(text: str, kinds: frozenset[ResidualKind]) -> Iterator[tuple[ResidualKind, int, str]]:
+def checksum_valid_spans(
+    text: str, kinds: frozenset[ResidualKind], *, authority: GovernedFactSource
+) -> Iterator[tuple[ResidualKind, int, str]]:
     """Yield ``(kind, offset, candidate)`` for every match its class accepts.
 
     This is the one match-and-verify loop in the project. Both the PDF surface
@@ -254,36 +254,22 @@ def checksum_valid_spans(text: str, kinds: frozenset[ResidualKind]) -> Iterator[
         text: The text to scan.
         kinds: The pattern classes to apply. Ordering of the yield is by class
             name then by offset, so callers get deterministic output.
+        authority: The authority whose tax-ID format the checksums read; the
+            scan's entry leases it once for the whole run.
     """
-    # The checksum tables are published authority facts; the verification runs
-    # under the caller's lease, or a short one released before anything yields.
-    with identity_authority_scope():
-        spans = tuple(_verified_spans(text, kinds))
-    yield from spans
+    yield from _verified_spans(text, kinds, authority)
 
 
-@contextmanager
-def identity_authority_scope() -> Generator[None]:
-    """Keep the caller's governed-fact scope, else lease the published authority.
-
-    A caller scanning many texts enters this once around the whole sweep, so the
-    per-text verification reuses one lease instead of opening one per text.
-    """
-    if governed_facts_in_scope() is not None:
-        yield
-        return
-    with bundled_indexed_authority().operation():
-        yield
-
-
-def _verified_spans(text: str, kinds: frozenset[ResidualKind]) -> Iterator[tuple[ResidualKind, int, str]]:
+def _verified_spans(
+    text: str, kinds: frozenset[ResidualKind], authority: GovernedFactSource
+) -> Iterator[tuple[ResidualKind, int, str]]:
     for kind in sorted(kinds, key=lambda candidate: candidate.value):
         pattern, is_valid = _VALIDATORS[kind]
         for match in pattern.finditer(text):
             # Group 1 is non-optional in every validator pattern, so the
             # match is always a `str`; `group` is typed `str | Any`.
             candidate = str(match.group(1))
-            if is_valid(candidate):
+            if is_valid(candidate, authority):
                 yield kind, match.start(1), candidate
 
 
@@ -371,6 +357,7 @@ def scan_for_residual_identities(
     sidecar: dict[str, Any],
     *,
     kinds: frozenset[ResidualKind] | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[ResidualFinding, ...]:
     """Find identity-shaped, checksum-valid values the sidecar does not account for.
 
@@ -380,6 +367,7 @@ def scan_for_residual_identities(
         kinds: Restrict the scan to these pattern classes. Defaults to
             :data:`CHECKSUM_VERIFIED_KINDS`, the blocking tier, because the
             shape-only classes carry no checksum and are advisory.
+        authority: The authority the caller leased, read by the checksums.
 
     Returns:
         Every finding, value-free, sorted for deterministic assertion output.
@@ -402,7 +390,7 @@ def scan_for_residual_identities(
     findings: list[ResidualFinding] = []
     for surface_name, payload in surfaces:
         text = payload.decode("latin-1", errors="replace")
-        for kind, offset, candidate in checksum_valid_spans(text, selected):
+        for kind, offset, candidate in checksum_valid_spans(text, selected, authority=authority):
             if _canonical(candidate) in accounted:
                 continue
             findings.append(ResidualFinding(kind=kind, surface=surface_name, offset=offset))
