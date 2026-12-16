@@ -28,6 +28,7 @@ from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.contribuyente.descendant import DescendantInfo
 from ...domain.contribuyente.descendant_facts import descendant_facts_from_list, descendant_list_from_facts
+from ...domain.contribuyente.errors import ProfileValidationError
 from ...domain.contribuyente.household_person_name import admitted_household_person_name, household_person_name_limit
 from ...domain.user_profile.errors import UserProfileValidationError
 from ...domain.user_profile.values import UserProfileFact, UserProfileRecord
@@ -119,7 +120,7 @@ def _decoded_descendants(
 ) -> tuple[DescendantInfo, ...] | None:
     try:
         return descendant_list_from_facts(supplied, authority=operation)
-    except (ProfileAnswerTypeError, RegistryValidationError, ValueError):
+    except (ProfileAnswerTypeError, ProfileValidationError, RegistryValidationError, ValueError):
         return None
 
 
