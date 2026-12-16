@@ -46,7 +46,6 @@ function Page({
         port={port.current}
         profile="synthetic"
         language={language}
-        onOpenAeat={noop}
         onOpenExternal={noop}
         onReviewCensus={noop}
       />

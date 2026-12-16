@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Alert, AlertTitle } from "@/components/ui/alert";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Progress } from "@/components/ui/progress";
@@ -333,16 +333,16 @@ type Run = ReturnType<typeof useAeatSyncRun>;
  * never shown as done or as failed, and is read again only after the person
  * is told it may already have been brought. The host owns the queue and the
  * outcomes; this draws what it serves. The whole history in one step has no
- * stop, and says so while it runs. `paused` replaces the sign-in prompt
- * of a run whose AEAT session ended, for a caller that signs in itself before
- * it resumes the run.
+ * stop, and says so while it runs. A run whose AEAT session ended says so
+ * in the status pane; its button is `onSignIn`, for a caller that signs in
+ * before it resumes the run, or else resumes the run itself.
  */
 export function AeatSyncRunView({
   run,
-  paused,
+  onSignIn,
 }: {
   run: Run;
-  paused?: ReactNode;
+  onSignIn?: () => void;
 }) {
   const t = useStrings();
   const [confirming, setConfirming] = useState<number | null>(null);
@@ -402,22 +402,31 @@ export function AeatSyncRunView({
             uncertain={uncertain}
             onStop={() => void run.stop()}
           />
-          {snapshot.state === "paused" &&
-            !uncertain &&
-            (paused ?? (
-              <Alert tone="warning" icon={<Icon name="alert" />}>
-                <AlertTitle>{t(`${KEY}paused`)}</AlertTitle>
-                <span className="mt-1">
+          {snapshot.state === "paused" && !uncertain && (
+            <SidePaneNotices>
+              <Alert
+                className="aeat-sync-paused"
+                tone="neutral"
+                icon={<Icon name="pause" />}
+              >
+                {t(`${KEY}paused`)}
+                <span>
                   <Button
-                    size="sm"
+                    size="xs"
+                    variant="outline"
                     disabled={busy}
-                    onClick={() => void run.resume()}
+                    onClick={onSignIn ?? (() => void run.resume())}
                   >
-                    {t(`${KEY}resume`)}
+                    {t(
+                      onSignIn
+                        ? "desktop.aeat_sync.before.ended_sign_in"
+                        : `${KEY}resume`,
+                    )}
                   </Button>
                 </span>
               </Alert>
-            ))}
+            </SidePaneNotices>
+          )}
           <ul aria-label={t(`${KEY}title`)} className="flex flex-col gap-3">
             {snapshot.areas.map((area) => (
               <AreaRow

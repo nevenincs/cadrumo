@@ -136,32 +136,40 @@ function Outcome({
     );
   if (result.outcome === "nothing_found")
     return (
-      <Alert tone="neutral" icon={<Icon name="info" />}>
-        <p>{t("desktop.aeat_sync.results.borrador.nothing_found", { name })}</p>
-      </Alert>
+      <SidePaneNotices>
+        <Alert tone="neutral" icon={<Icon name="info" />}>
+          <p>
+            {t("desktop.aeat_sync.results.borrador.nothing_found", { name })}
+          </p>
+        </Alert>
+      </SidePaneNotices>
     );
   return (
     <div className="flex flex-col gap-2">
-      <Alert
-        tone={result.outcome === "captured" ? "success" : "neutral"}
-        icon={<Icon name={result.outcome === "captured" ? "check" : "info"} />}
-      >
-        <div className="flex flex-col gap-1">
-          <p>
-            {t(`desktop.aeat_sync.results.borrador.${result.outcome}`, {
-              name,
-            })}
-          </p>
-          {result.unowned > 0 && (
+      <SidePaneNotices>
+        <Alert
+          tone={result.outcome === "captured" ? "success" : "neutral"}
+          icon={
+            <Icon name={result.outcome === "captured" ? "check" : "info"} />
+          }
+        >
+          <div className="flex flex-col gap-1">
             <p>
-              {t(
-                `desktop.aeat_sync.results.borrador.unowned.${result.unowned === 1 ? "one" : "other"}`,
-                { count: result.unowned },
-              )}
+              {t(`desktop.aeat_sync.results.borrador.${result.outcome}`, {
+                name,
+              })}
             </p>
-          )}
-        </div>
-      </Alert>
+            {result.unowned > 0 && (
+              <p>
+                {t(
+                  `desktop.aeat_sync.results.borrador.unowned.${result.unowned === 1 ? "one" : "other"}`,
+                  { count: result.unowned },
+                )}
+              </p>
+            )}
+          </div>
+        </Alert>
+      </SidePaneNotices>
       <Snapshot snapshot={result.snapshot} locale={locale} t={t} />
     </div>
   );
@@ -284,17 +292,19 @@ export function BorradorGuide({
               </p>
             )}
             {opened && (
-              <p
-                role="status"
-                className="flex items-start gap-2 text-sm text-muted-foreground"
-              >
-                <Icon
-                  name="check"
-                  size="xs"
-                  className="mt-0.5 shrink-0 text-success"
-                />
-                {t("desktop.aeat_sync.borrador_guide.open.opened")}
-              </p>
+              <SidePaneNotices>
+                <p
+                  role="status"
+                  className="flex items-start gap-2 text-sm text-muted-foreground"
+                >
+                  <Icon
+                    name="check"
+                    size="xs"
+                    className="mt-0.5 shrink-0 text-success"
+                  />
+                  {t("desktop.aeat_sync.borrador_guide.open.opened")}
+                </p>
+              </SidePaneNotices>
             )}
           </div>
         </li>

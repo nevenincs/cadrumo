@@ -169,12 +169,14 @@
   --calendar-month-min: 16rem;
   --calendar-list-min: 20rem;
   --calendar-list-size: 26rem;
-  /* The AEAT sync panel keeps one height whatever it holds, and lists its
-     choices in columns no narrower than these: kinds of data, years, modelos. */
-  --aeat-sync-panel-h: 36rem;
-  --aeat-sync-area-min: 11rem;
-  --aeat-sync-year-min: 4.5rem;
-  --aeat-sync-form-min: 7rem;
+  /* The AEAT download panel keeps one height whatever it holds; a year
+     select fits a four-digit year, the modelos button its longest words, and
+     the modelos menu scrolls past this height. */
+  --aeat-sync-panel-h: 28rem;
+  --aeat-sync-areas-h: calc(3 * var(--spacing-control-xs) + 0.75rem);
+  --aeat-sync-year-w: 6rem;
+  --aeat-sync-forms-w: 10rem;
+  --aeat-sync-forms-h: 16rem;
   /* The least a withholding certificate's figure takes beside the others,
      and the least its figures take together: three side by side. */
   --withholding-figure-min: 9rem;

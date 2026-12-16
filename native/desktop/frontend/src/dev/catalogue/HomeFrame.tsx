@@ -201,7 +201,6 @@ export function HomeFrame({
                 language={language}
                 shown
                 onOpenAccess={noop}
-                onOpenAeat={noop}
                 onOpenExternal={noop}
                 onReviewCensus={noop}
               />

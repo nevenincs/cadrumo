@@ -1173,14 +1173,12 @@ desktop:
         about: Az AEAT által küldött üzenetek.
         name: Értesítések
     areas: AEAT-adatok
-    attempt:
-      failed: 'Nem sikerült frissíteni: {date}.'
-      nothing_found: 'Nincs újdonság: {date}.'
-      unknown: A(z) {date} frissítést nem sikerült megerősíteni.
+    attempt_unfinished: '{area}: az utolsó letöltés nem fejeződött be ({date}). Töltsd
+      le újra a megismétléshez.'
     before:
       access_again: Ellenőrzés újra
-      access_body: Add hozzá a tanúsítványodat vagy a Cl@ve-et a profilodhoz, aztán
-        frissíts újra.
+      access_body: Add hozzá a tanúsítványodat vagy a Cl@ve-t a profilodhoz, majd
+        töltsd le újra.
       access_open: AEAT-hozzáférés beállítása
       access_title: Az AEAT-hozzáférés nincs beállítva
       browser_install: Telepítés és folytatás
@@ -1188,7 +1186,7 @@ desktop:
       browser_size: 'Letöltés: {size}'
       browser_size_unknown: A letöltés mérete ismeretlen
       browser_title: A böngésző nincs telepítve
-      browser_why: Az AEAT-ból való frissítéshez kell.
+      browser_why: Az AEAT-ból való letöltéshez szükséges.
       cancel: Mégse
       cancel_failed: Nem sikerült megszakítani a bejelentkezést ({code}). Próbáld
         újra, vagy zárd be ezt az ablakot.
@@ -1232,27 +1230,31 @@ desktop:
           one: '{count} érték megőrizve a bevallásodhoz'
           other: '{count} érték megőrizve a bevallásodhoz'
       steps: A Renta-tervezet importálásának lépései
-      title: Szerezd be a Renta-tervezetedet
+      title: Töltsd le a Renta-tervezetedet
     choose:
       all: Mind kijelölése
-      areas: Mit szeretnél lekérni
+      areas: Adatok
       clear: Kijelölés törlése
       form: Modelo {form}
-      forms: A benyújtott nyilatkozatok modelljei
+      forms: Modelos
+      forms_all: Minden modelo
+      forms_some: '{count} / {total} modelo'
       none: Mindegyikből válassz legalább egyet.
       unavailable: A választási lehetőségeket nem sikerült betölteni, ezért a rendszer
         az összes kért adatot beolvassa.
-      years: A benyújtott nyilatkozatok évei
-    confirm: A Cadrumo bejelentkezik az AEAT-hoz, és átmásolja ezeket az adatokat
-      a Cadrumóba. Az AEAT-nál semmit nem nyújt be és nem módosít.
+      year_from: Ettől
+      year_to: eddig
+      years: Évek
+    confirm: Az AEAT-nál semmit sem nyújtasz be, és semmi sem változik.
     count:
       borrador_refused: '{count} nem használható'
       expediente_declarations: '{count} a nyilvántartásban'
       filed_aeat_only: '{count} csak az AEAT-nál van'
       filed_differing: '{count} eltér'
       unread_notifications: '{count} olvasatlan'
-    get: Adatok lekérése az AEAT-tól
-    get_area: '{area} lekérése az AEAT-tól'
+    get: Letöltés
+    get_area: 'Letöltés: {area}'
+    get_from: Letöltés az AEAT-ból
     loading: Betöltés…
     part:
       document: Dokumentum
@@ -1270,16 +1272,16 @@ desktop:
       done_all: Kész
       done_problems: Kész, hibákkal
       last_known: Utolsó ismert folyamatállapot
-      no_stop_hint: Ez a frissítés indítás után nem állítható le
+      no_stop_hint: Ez a letöltés indítás után nem állítható le
       not_started: Nem indult el
       outcome:
         brought: Kész
-        failed: Nem sikerült frissíteni
+        failed: Nincs letöltve
         not_available: Nem érhető el
         nothing_found: Nincs újdonság
-        partial: Részben frissítve
+        partial: Részben letöltve
         unknown: Nem sikerült megerősíteni
-      paused: Lejárt az AEAT-bejelentkezésed. Jelentkezz be újra a folytatáshoz.
+      paused: A letöltés szünetel. Jelentkezz be a folytatáshoz.
       paused_status: Szüneteltetve
       reason:
         no_access: Az AEAT nem fogadta el a belépésed
@@ -1300,12 +1302,12 @@ desktop:
       try_again: Próbáld újra
       try_again_for: 'Próbáld újra: {name}'
       unavailable: Nem sikerült betölteni az előrehaladást
-      uncertain: Lehet, hogy egy frissítés még folyamatban van. Új frissítés indítása
-        előtt töltsd újra a folyamat állapotát.
+      uncertain: Lehet, hogy még fut egy letöltés. Töltsd be újra az előrehaladást,
+        mielőtt újat indítasz.
       waiting: Várakozik
       warn_cancel: Mégse
       warn_confirm: Ellenőrzés mégis
-      warn_unknown: Lehet, hogy már frissült. Ellenőrzöd mégis?
+      warn_unknown: Lehet, hogy már le van töltve. Mégis ellenőrzöd?
     results:
       borrador:
         already_active: A(z) {name} már importálva volt. Nem változott semmi.
@@ -1334,19 +1336,19 @@ desktop:
         other:
           one: '{count} bejegyzés változott'
           other: '{count} bejegyzés változott'
-      failed: Nem sikerült frissíteni.
+      failed: Nincs letöltve.
       filed:
         action:
-          brought: Lekérve az AEAT-tól.
-          busy: Várd meg, amíg a frissítés befejeződik.
-          failed: Nem sikerült lekérni.
+          brought: Letöltve az AEAT-ból.
+          busy: Várd meg, amíg a letöltés befejeződik.
+          failed: Nincs letöltve.
           label: '{action}: {name}'
           nothing_found: Az AEAT-nál nem található semmi.
           recapture: Újraolvasás az AEAT-tól
-          receipt: Igazolás lekérése
+          receipt: Igazolás letöltése
           running: Olvasás az AEAT-tól…
-          sources: Korábbi bevallások lekérése
-          unknown: Nem tudni, sikerült-e lekérni. Előbb ellenőrizd.
+          sources: Korábbi bevallások letöltése
+          unknown: Nem tudni, hogy le lett-e töltve. Előbb ellenőrizd.
         aeat:
           none: Nem található
           shown: 'Megtalálva: {date}'
@@ -1388,16 +1390,16 @@ desktop:
       notifications:
         document:
           base_sancion: A bírság alapja
-          busy: Folyamatban van egy frissítés az AEAT-től. Várd meg, amíg befejeződik.
-          capture: Dokumentum lekérése az AEAT-től
-          capture_failed: A dokumentumot nem sikerült lekérni.
+          busy: Folyamatban van egy letöltés az AEAT-ból. Várd meg, amíg befejeződik.
+          capture: A dokumentum letöltése
+          capture_failed: A dokumentum nem lett letöltve.
           capture_unknown: Nem tudni, megérkezett-e a dokumentum. Lent látod, mi van
             most a Cadrumóban.
           capturing: A dokumentum lekérése…
           clave_liquidacion: Adómegállapítási kulcs
           close: Dokumentum elrejtése
           diferencia: Különbözet
-          fetched_on: 'Lekérve: {date}'
+          fetched_on: 'Letöltve: {date}'
           importe_a_ingresar: Fizetendő összeg
           kind: Típus
           kind_liquidacion: Adómegállapítás (liquidación)
@@ -1416,7 +1418,7 @@ desktop:
             figures_inconsistent: A nyomtatott összegek nem egyeznek egymással.
             figures_malformed: Egy nyomtatott szám nem összeg vagy százalék alakú.
             figures_missing: A dokumentumból hiányzik egy szükséges összeg.
-            not_recorded: Az ok nem lett megőrizve, amikor a dokumentum letöltődött.
+            not_recorded: Az ok nem lett elmentve a dokumentum letöltésekor.
             reduction_rules_unavailable: A bírság erre a dátumra vonatkozó csökkentéseit
               nem sikerült lekérdezni.
           sancion_resultante: Kiszabott bírság
@@ -1427,12 +1429,10 @@ desktop:
         group:
           read: Olvasott ({count})
           unread: Olvasatlan ({count})
-        open: AEAT megnyitása
         read_on: 'Elolvasva: {date}'
-        warning: Az értesítés megnyitása az AEAT-nál átvételnek számíthat.
       part:
         year: '{year} évi nyilatkozatok'
-      partly: Néhányat nem sikerült frissíteni.
+      partly: Néhány rész nem lett letöltve.
       problems: '{name}: néhány nem sikerült'
       reason:
         no_access: Az AEAT nem fogadta el a belépésed.
@@ -1456,26 +1456,22 @@ desktop:
       title: Eredmények
       unavailable: Nem sikerült betölteni.
       unknown: Nem tudni, hogy ez befejeződött-e.
-      updated: 'Frissítve: {date}'
+      updated: 'Letöltve: {date}'
     retry: Próbáld újra
-    signed_out: Jelentkezz be, hogy frissítsd az AEAT-adataidat.
+    signed_out: Jelentkezz be, hogy letölthesd az adataidat az AEAT-ból.
     start_failed: Nem sikerült elindítani. Próbáld újra.
     start_unknown: Nem tudni, hogy elindult-e. Előbb nézd meg ezt az oldalt.
     state:
       capture_refused: A mentett Borrador nem használható. Importáld újra.
-      current: 'Frissítve: {date}'
+      current: 'Letöltve: {date}'
       current_undated: Naprakész
-      never_brought: Még nincs frissítve
-      possibly_stale: 'Frissítve: {date}, lehet, hogy elavult'
-      possibly_stale_undated: Lehet, hogy elavult
-      unavailable: Nem sikerült ellenőrizni
+      never_brought: Még nincs letöltve
+      unavailable: Most nem érhető el
     title: AEAT-adatok
     unavailable: Az AEAT-adatok most nem jeleníthetők meg.
     whole:
-      action: Teljes előzmények egy lépésben
-      confirm: Az összes év benyújtott nyilatkozatai, áfa-egyenlege és értesítései
-        egy lépésben. Indítás után nem állítható le; ha egy része meghiúsul, a már
-        beolvasott adatok megmaradnak.
+      action: Minden letöltése
+      confirm: Minden év, egy lépésben. Nem állítható le.
   background_tasks:
     active: '{count} folyamatban'
     active_one: '{count} folyamatban'
@@ -1947,7 +1943,7 @@ desktop:
     refresh: Frissítés
     signed_out: Jelentkezz be a Kezdőlap megtekintéséhez.
     tabs:
-      aeat_sync: AEAT-szinkronizálás
+      aeat_sync: AEAT-adatok
       calendar: Naptár
       label: A kezdőlap nézetei
       past_filings: Korábbi bevallások
@@ -5409,7 +5405,7 @@ desktop:
   messages:
     failed: Az értesítéseket nem sikerült betölteni. Próbáld újra később.
     never: Még nincs szinkronizálva az AEAT-tal
-    none_unread: A legutóbbi szinkronizáláskor nem volt olvasatlan
+    none_unread: Az utolsó letöltéskor nem volt olvasatlan
     unread: '{count} olvasatlan'
   modelo:
     band:
@@ -5943,17 +5939,16 @@ desktop:
       adopt: Mentéskor az AEAT értékének használata.
       apply: Ellenőrzött módosítások mentése
       band: AEAT Censo
-      blocked: 'A szinkronizáláshoz szükséges:'
-      cancel: Szinkronizálás leállítása
-      checking: A szinkronizálás feltételeinek ellenőrzése…
+      blocked: 'Letöltés előtt szükséges:'
+      cancel: Letöltés leállítása
+      checking: 'Ellenőrzés: mire van szüksége a letöltésnek…'
       choice_accept: Elfogadás
       choice_reject: Elutasítás
-      conflict: Az ellenőrzés megváltozott. Frissítsd a szinkronizálást, és ellenőrizd
-        újra.
+      conflict: Az átnézés megváltozott. Töltsd le újra, és nézd át újra.
       device: Hagyd jóvá a bejelentkezést a Cl@ve alkalmazásban.
-      done: A szinkronizálás befejeződött. Ellenőrizd a profil még hiányzó adatait.
-      failed: A szinkronizálás sikertelen volt, a profilod nem változott. Ellenőrizd
-        az AEAT-hozzáférést, és próbáld újra.
+      done: A letöltés kész. Nézd át a profilod hiányzó adatait.
+      failed: A letöltés leállt, a profilod nem változott. Ellenőrizd az AEAT-hozzáférést,
+        és próbáld újra.
       incoming: AEAT
       preserve: A mentett válasz megőrzése.
       profile_mismatch: Ezek a Censo-adatok nem egyeznek a bejelentkezett profillal.
@@ -5961,8 +5956,8 @@ desktop:
       reading: Censo-adatok lekérése…
       ready: Az AEAT-bejelentkezés be van állítva. Mentés előtt áttekintheted a lekért
         adatokat.
-      refused: A szinkronizálást nem sikerült elindítani. Ellenőrizd a profilodat
-        és az AEAT-hozzáférés beállításait, majd próbáld újra.
+      refused: A letöltés nem indult el. Ellenőrizd a profilodat és az AEAT-hozzáférést,
+        majd próbáld újra.
       reject: Módosítások elvetése
       review_count: 'Ellenőrzendő AEAT-értékek: {count}'
       review_current: A profilod
@@ -5976,15 +5971,14 @@ desktop:
       session: A munkameneted véget ért. A folytatáshoz jelentkezz be újra.
       setup: AEAT-bejelentkezés beállítása
       source: Az AEAT adózói nyilvántartásából mentve
-      stopped: A szinkronizálás leállt. A profil nem módosult.
-      subject_busy: Ehhez a profilhoz még egy másik szinkronizálás folyamatban van.
-        Várd meg, amíg befejeződik; ha továbbra is elakad, jelezd a megjelenő kódot.
-      unavailable: A szinkronizálás nem ellenőrizhető. Próbálj frissíteni.
-      unknown: Nem tudtuk megerősíteni, hogy a szinkronizálás befejeződött. Frissíts
-        az ellenőrzéshez. Másik szinkronizálás addig nem indítható, amíg ez le nem
-        zárul.
-      unknown_start: Nem sikerült megerősíteni, hogy elindult-e a szinkronizálás.
-        Ne indíts másikat; fordulj az ügyfélszolgálathoz.
+      stopped: A letöltés leállt. A profilban nem lett mentve változás.
+      subject_busy: Ehhez a profilhoz már fut egy másik letöltés. Várd meg, amíg befejeződik;
+        ha továbbra is blokkolva van, jelezd a megjelenített kódot.
+      unavailable: Nem sikerült ellenőrizni a letöltést. Próbáld újratölteni.
+      unknown: Nem tudni, hogy a letöltés befejeződött-e. Töltsd újra az ellenőrzéshez.
+        Másik nem indítható, amíg ez nem dől el.
+      unknown_start: Nem tudni, hogy a letöltés elindult-e. Ne indíts másikat; fordulj
+        az ügyfélszolgálathoz.
     close_dialog: Bezárás
     compact: Tömör nézet
     complete: Profil beállításának befejezése

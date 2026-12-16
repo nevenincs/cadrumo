@@ -144,7 +144,6 @@ function Screen({
         language={language}
         shown
         onOpenAccess={noop}
-        onOpenAeat={noop}
         onOpenExternal={noop}
         onReviewCensus={noop}
         asked={asked}
@@ -207,14 +206,14 @@ const update: NonNullable<Story["play"]> = async (context) => {
   await userEvent.click(confirm);
 };
 
-/** The whole history in one step, chosen in the panel beside its warning
- * that it cannot be stopped. */
+/** Everything in one step, switched on in the panel beside its line that
+ * it cannot be stopped. */
 const wholeHistory: NonNullable<Story["play"]> = async (context) => {
   await choose(context);
   const words = translator(String(context.globals.locale ?? "en"));
   const body = await panel(context.canvasElement);
   await userEvent.click(
-    await body.findByRole("checkbox", {
+    await body.findByRole("switch", {
       name: new RegExp(words("desktop.aeat_sync.whole.action")),
     }),
   );
@@ -307,8 +306,8 @@ export const NothingNew: Story = {
   args: { run: "nothing_found", results: "quiet" },
   play: update,
 };
-/** The panel over a long history: years and modelos stay in aligned columns
- * that scroll inside their own height, and the panel keeps its size. */
+/** The panel over a long history: the years are one From–to range and the
+ * modelos one menu, so the panel keeps its size and rows. */
 export const ManyYears: Story = { args: { choices: "many" }, play: choose };
 /** Nothing chosen: the panel says so in its footer and cannot start. */
 export const NoneSelected: Story = {

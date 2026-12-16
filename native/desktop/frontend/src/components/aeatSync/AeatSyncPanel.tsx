@@ -1,9 +1,25 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/components/ui/cn";
 import { Icon } from "@/components/ui/icon";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
 import type { AeatSyncPort, AeatSyncStart } from "../../shell/aeatSync";
 import type { AeatSyncPreparePort } from "../../shell/aeatSyncPrepare";
 import { censoRequirementKeys, type CensoPort } from "../../shell/profileCenso";
@@ -39,97 +55,78 @@ type CensusCheck =
 const PANEL =
   "w-dialog-md h-[min(var(--aeat-sync-panel-h),calc(100dvh-2*var(--overlay-top)))]";
 
-/**
- * One group of choices under its heading, with Select all and Select none
- * beside it. A `bounded` group lists its items in aligned columns and scrolls
- * inside its own height, so a long list of years never grows the panel.
- */
-function ChoiceGroup<T extends string>({
-  heading,
-  items,
-  chosen,
-  columns,
-  bounded = false,
+/** One question of the panel: its label on the left, its controls on the
+ * right, in a row of one fixed height whatever it holds. */
+function Row({
+  label,
+  labelId,
   disabled = false,
-  onChange,
+  children,
 }: {
-  heading: string;
-  /** A `held` item cannot be chosen: it stays unchosen and Select all
-   * passes it over. */
-  items: { key: T; label: string; held?: boolean }[];
-  chosen: ReadonlySet<T>;
-  /** The least width of a column, as a Tailwind arbitrary value. */
-  columns: string;
-  bounded?: boolean;
+  label: string;
+  labelId: string;
   disabled?: boolean;
-  onChange(next: Set<T>): void;
+  children: ReactNode;
 }) {
-  const t = useStrings();
-  const id = useId();
-  const open = items.filter((item) => !item.held);
-  const all = open.every((item) => chosen.has(item.key));
-  const none = items.every((item) => !chosen.has(item.key));
   return (
-    <fieldset
-      aria-labelledby={id}
-      disabled={disabled}
-      className="aeat-sync-group grid min-w-0 gap-1.5 disabled:opacity-60"
+    <div
+      role="group"
+      aria-labelledby={labelId}
+      aria-disabled={disabled || undefined}
+      className="aeat-sync-row contents"
     >
-      <div className="flex h-control-xs items-center justify-between gap-2">
-        <span
-          id={id}
-          className="min-w-0 flex-1 truncate text-sm font-medium text-foreground"
-        >
-          {heading}
-        </span>
-        <span className="flex shrink-0 items-center gap-1">
-          <Button
-            size="xs"
-            variant="ghost"
-            className="aeat-sync-all"
-            disabled={all}
-            onClick={() => onChange(new Set(open.map((item) => item.key)))}
-          >
-            {t("desktop.aeat_sync.choose.all")}
-          </Button>
-          <Button
-            size="xs"
-            variant="ghost"
-            className="aeat-sync-none"
-            disabled={none}
-            onClick={() => onChange(new Set())}
-          >
-            {t("desktop.aeat_sync.choose.clear")}
-          </Button>
-        </span>
-      </div>
-      <ul
+      <span
+        id={labelId}
         className={cn(
-          "grid gap-x-4",
-          columns,
-          bounded &&
-            "max-h-[calc(4*var(--spacing-control-xs))] overflow-y-auto rounded-md border px-2",
+          "flex min-h-control-sm items-center text-sm font-medium text-foreground",
+          disabled && "opacity-60",
         )}
       >
-        {items.map((item) => (
-          <li key={item.key} className="min-w-0">
-            <label className="flex h-control-xs items-center gap-2 text-sm text-foreground">
-              <Checkbox
-                checked={chosen.has(item.key)}
-                disabled={item.held}
-                onChange={(event) => {
-                  const next = new Set(chosen);
-                  if (event.target.checked) next.add(item.key);
-                  else next.delete(item.key);
-                  onChange(next);
-                }}
-              />
-              <span className="truncate">{item.label}</span>
-            </label>
-          </li>
-        ))}
-      </ul>
-    </fieldset>
+        {label}
+      </span>
+      <div className="flex min-h-control-sm min-w-0 items-center gap-2">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Choose all of a list, or none, at the end of its row. */
+function AllNone({
+  all,
+  none,
+  disabled,
+  onAll,
+  onNone,
+}: {
+  all: boolean;
+  none: boolean;
+  disabled: boolean;
+  onAll(): void;
+  onNone(): void;
+}) {
+  const t = useStrings();
+  return (
+    <span className="ms-auto flex shrink-0 items-center gap-1 self-start">
+      <Button
+        size="xs"
+        variant="ghost"
+        className="aeat-sync-all"
+        disabled={disabled || all}
+        onClick={onAll}
+      >
+        {t("desktop.aeat_sync.choose.all")}
+      </Button>
+      <Button
+        size="xs"
+        variant="ghost"
+        className="aeat-sync-none"
+        disabled={disabled || none}
+        onClick={onNone}
+      >
+        {t("desktop.aeat_sync.choose.clear")}
+      </Button>
+    </span>
   );
 }
 
@@ -153,6 +150,7 @@ export function AeatSyncPanel({
   offered,
   preselect,
   locale,
+  resume = false,
   onOpenAccess,
   onChoose,
   onClose,
@@ -167,6 +165,9 @@ export function AeatSyncPanel({
   offered: readonly AeatSyncBringArea[];
   preselect?: AeatSyncPreselect;
   locale: string;
+  /** Opens on signing in again, for an update paused because its AEAT
+   * session ended; `onChoose` then goes on with it. */
+  resume?: boolean;
   /** Opens the existing AEAT access editor in the profile. */
   onOpenAccess(): void;
   onChoose(choice: AeatSyncChoice): void;
@@ -178,7 +179,7 @@ export function AeatSyncPanel({
   const [years, setYears] = useState<Set<string>>(new Set());
   const [forms, setForms] = useState<Set<string>>(new Set());
   const [whole, setWhole] = useState(false);
-  const [checking, setChecking] = useState(false);
+  const [checking, setChecking] = useState(resume);
   const wanted = useRef<AeatSyncChoice>({
     kind: "queue",
     request: { areas: [] },
@@ -320,7 +321,40 @@ export function AeatSyncPanel({
     else onChoose(wanted.current);
   };
   const ready = useCallback(() => onChoose(wanted.current), [onChoose]);
-  const back = useCallback(() => setChecking(false), []);
+  const back = useCallback(
+    () => (resume ? onClose() : setChecking(false)),
+    [resume, onClose],
+  );
+
+  // Years are one range, oldest first; the chosen years are the served ones
+  // inside it.
+  const sortedYears = [...(scope?.filed.years ?? [])].sort(
+    (a, b) => a.year - b.year,
+  );
+  const chosenYears = sortedYears.filter((year) => years.has(year.key));
+  const first = chosenYears.at(0);
+  const last = chosenYears.at(-1);
+  const range = first && last ? { from: first.year, to: last.year } : null;
+  const pickRange = (from: number | undefined, to: number | undefined) => {
+    const low = Math.min(from ?? to ?? 0, to ?? from ?? 0);
+    const high = Math.max(from ?? to ?? 0, to ?? from ?? 0);
+    setYears(
+      new Set(
+        sortedYears
+          .filter((year) => year.year >= low && year.year <= high)
+          .map((year) => year.key),
+      ),
+    );
+  };
+  const filedOff = whole || !filedChosen || !choosable;
+  const allForms = scope !== null && forms.size === scope.filed.forms.length;
+  const formsLabel = allForms
+    ? t("desktop.aeat_sync.choose.forms_all")
+    : t("desktop.aeat_sync.choose.forms_some", {
+        count: forms.size,
+        total: scope?.filed.forms.length ?? 0,
+      });
+  const ids = useId();
 
   let message: FloaterMessage | null = null;
   // A census its check refused says why, in the check's own words, in the
@@ -351,7 +385,7 @@ export function AeatSyncPanel({
 
   return (
     <ProfileFloater
-      title={t("desktop.aeat_sync.get")}
+      title={t("desktop.aeat_sync.get_from")}
       description={t("desktop.aeat_sync.confirm")}
       width={cn("aeat-sync-panel", PANEL)}
       busy={false}
@@ -369,7 +403,7 @@ export function AeatSyncPanel({
             pending={checking}
             disabled={read.kind === "loading" || nothing || waiting}
           >
-            {!checking && <Icon name="sync" size="xs" />}
+            {!checking && <Icon name="download" size="xs" />}
             {t("desktop.aeat_sync.get")}
           </Button>
         </>
@@ -380,71 +414,184 @@ export function AeatSyncPanel({
           <AeatSyncFlow
             port={prepare}
             locale={locale}
+            reason={resume ? "session_ended" : "start"}
             onReady={ready}
             onClose={back}
             onOpenAccess={onOpenAccess}
           />
         </div>
       ) : (
-        <div className="aeat-sync-choice grid content-start gap-4">
-          {read.kind === "loading" && (
-            <div
-              role="status"
-              className="flex items-center gap-2 text-muted-foreground"
-            >
-              <Spinner />
-              {t("desktop.aeat_sync.loading")}
+        <div className="aeat-sync-choice grid grid-cols-[auto_minmax(0,1fr)] content-start items-start gap-x-4 gap-y-3">
+          <Row
+            label={t("desktop.aeat_sync.choose.areas")}
+            labelId={`${ids}-areas`}
+            disabled={whole}
+          >
+            {/* Three lines are kept for the six kinds, so loading and
+                wrapping move nothing below. */}
+            <div className="flex min-h-(--aeat-sync-areas-h) min-w-0 flex-1 items-start gap-2">
+              {scope ? (
+                <ul className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+                  {scope.areas.map((area) => (
+                    <li key={area}>
+                      <Button
+                        size="xs"
+                        variant="pill"
+                        className="aeat-sync-area"
+                        data-area={area}
+                        aria-pressed={chosenAreas.has(area)}
+                        disabled={whole || !open(area)}
+                        onClick={() => {
+                          const next = new Set(areas);
+                          if (next.has(area)) next.delete(area);
+                          else next.add(area);
+                          setAreas(next);
+                        }}
+                      >
+                        {t(`desktop.aeat_sync.area.${area}.name`)}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <span
+                  role="status"
+                  className="flex h-control-xs flex-1 items-center gap-2 text-sm text-muted-foreground"
+                >
+                  {read.kind === "loading" && (
+                    <>
+                      <Spinner />
+                      {t("desktop.aeat_sync.loading")}
+                    </>
+                  )}
+                </span>
+              )}
+              <AllNone
+                all={
+                  scope !== null &&
+                  scope.areas.filter(open).every((area) => areas.has(area))
+                }
+                none={chosenAreas.size === 0}
+                disabled={whole || scope === null}
+                onAll={() =>
+                  scope && setAreas(new Set(scope.areas.filter(open)))
+                }
+                onNone={() => setAreas(new Set())}
+              />
             </div>
-          )}
-          {scope && (
-            <ChoiceGroup
-              heading={t("desktop.aeat_sync.choose.areas")}
-              items={scope.areas.map((area) => ({
-                key: area,
-                label: t(`desktop.aeat_sync.area.${area}.name`),
-                held: !open(area),
-              }))}
-              chosen={chosenAreas}
-              columns="grid-cols-[repeat(auto-fill,minmax(var(--aeat-sync-area-min),1fr))]"
-              disabled={whole}
-              onChange={setAreas}
-            />
-          )}
-          {scope && choosable && (
-            <>
-              <ChoiceGroup
-                heading={t("desktop.aeat_sync.choose.years")}
-                items={scope.filed.years.map((year) => ({
-                  key: year.key,
-                  label: String(year.year),
-                }))}
-                chosen={years}
-                columns="grid-cols-[repeat(auto-fill,minmax(var(--aeat-sync-year-min),1fr))]"
-                bounded
-                disabled={whole || !filedChosen}
-                onChange={setYears}
-              />
-              <ChoiceGroup
-                heading={t("desktop.aeat_sync.choose.forms")}
-                items={scope.filed.forms.map((form) => ({
-                  key: form.key,
-                  label: t("desktop.aeat_sync.choose.form", {
-                    form: form.form,
-                  }),
-                }))}
-                chosen={forms}
-                columns="grid-cols-[repeat(auto-fill,minmax(var(--aeat-sync-form-min),1fr))]"
-                bounded
-                disabled={whole || !filedChosen}
-                onChange={setForms}
-              />
-            </>
-          )}
-          <label className="aeat-sync-whole flex items-start gap-2 rounded-md border p-3 text-sm text-foreground">
-            <Checkbox
+          </Row>
+          <Row
+            label={t("desktop.aeat_sync.choose.years")}
+            labelId={`${ids}-years`}
+            disabled={filedOff}
+          >
+            <span className="text-sm text-muted-foreground">
+              {t("desktop.aeat_sync.choose.year_from")}
+            </span>
+            <NativeSelect
+              controlSize="sm"
+              className="aeat-sync-year-from w-[var(--aeat-sync-year-w)]"
+              aria-label={`${t("desktop.aeat_sync.choose.years")}: ${t("desktop.aeat_sync.choose.year_from")}`}
+              disabled={filedOff}
+              value={range?.from ?? ""}
+              onChange={(event) =>
+                pickRange(Number(event.target.value), range?.to)
+              }
+            >
+              {sortedYears.length === 0 && <option value="">—</option>}
+              {sortedYears.map((year) => (
+                <option key={year.key} value={year.year}>
+                  {year.year}
+                </option>
+              ))}
+            </NativeSelect>
+            <span className="text-sm text-muted-foreground">
+              {t("desktop.aeat_sync.choose.year_to")}
+            </span>
+            <NativeSelect
+              controlSize="sm"
+              className="aeat-sync-year-to w-[var(--aeat-sync-year-w)]"
+              aria-label={`${t("desktop.aeat_sync.choose.years")}: ${t("desktop.aeat_sync.choose.year_to")}`}
+              disabled={filedOff}
+              value={range?.to ?? ""}
+              onChange={(event) =>
+                pickRange(range?.from, Number(event.target.value))
+              }
+            >
+              {sortedYears.length === 0 && <option value="">—</option>}
+              {sortedYears.map((year) => (
+                <option key={year.key} value={year.year}>
+                  {year.year}
+                </option>
+              ))}
+            </NativeSelect>
+          </Row>
+          <Row
+            label={t("desktop.aeat_sync.choose.forms")}
+            labelId={`${ids}-forms`}
+            disabled={filedOff}
+          >
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild disabled={filedOff}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="aeat-sync-forms min-w-[var(--aeat-sync-forms-w)] justify-between"
+                >
+                  {formsLabel}
+                  <Icon name="chevronDown" size="xs" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                className="aeat-sync-forms-menu"
+              >
+                <DropdownMenuItem
+                  disabled={allForms}
+                  onSelect={(event) => {
+                    event.preventDefault();
+                    if (scope)
+                      setForms(
+                        new Set(scope.filed.forms.map((form) => form.key)),
+                      );
+                  }}
+                >
+                  {t("desktop.aeat_sync.choose.all")}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={forms.size === 0}
+                  onSelect={(event) => {
+                    event.preventDefault();
+                    setForms(new Set());
+                  }}
+                >
+                  {t("desktop.aeat_sync.choose.clear")}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <div className="max-h-[var(--aeat-sync-forms-h)] overflow-y-auto">
+                  {(scope?.filed.forms ?? []).map((form) => (
+                    <DropdownMenuCheckboxItem
+                      key={form.key}
+                      checked={forms.has(form.key)}
+                      onCheckedChange={(checked) => {
+                        const next = new Set(forms);
+                        if (checked) next.add(form.key);
+                        else next.delete(form.key);
+                        setForms(next);
+                      }}
+                    >
+                      {t("desktop.aeat_sync.choose.form", { form: form.form })}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </Row>
+          <label className="aeat-sync-whole col-span-2 flex items-start gap-3 rounded-md border p-3 text-sm text-foreground">
+            <Switch
               className="mt-0.5"
               checked={whole}
-              onChange={(event) => setWhole(event.target.checked)}
+              onCheckedChange={setWhole}
             />
             <span className="grid gap-0.5">
               <span className="font-medium">

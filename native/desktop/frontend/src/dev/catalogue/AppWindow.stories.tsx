@@ -328,13 +328,13 @@ export const CensusRefusedInAeatSync: Story = {
   play: async ({ canvasElement }) => {
     const confirm = await openAeatSyncPanel(canvasElement);
     const panel = within(canvasElement.ownerDocument.body).getByRole("dialog", {
-      name: t("desktop.aeat_sync.get"),
+      name: t("desktop.aeat_sync.get_from"),
     });
-    const census = await within(panel).findByRole("checkbox", {
+    const census = await within(panel).findByRole("button", {
       name: t("desktop.aeat_sync.area.census.name"),
     });
     await waitFor(() => expect(census).toBeDisabled());
-    await expect(census).not.toBeChecked();
+    await expect(census).toHaveAttribute("aria-pressed", "false");
     await within(panel).findByText(
       new RegExp(t("auth.sync.requirement.nie_support_required")),
     );

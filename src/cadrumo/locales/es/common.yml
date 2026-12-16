@@ -1195,13 +1195,11 @@ desktop:
         about: Mensajes que te envió la AEAT.
         name: Notificaciones
     areas: Datos de la AEAT
-    attempt:
-      failed: No se pudo actualizar el {date}.
-      nothing_found: Nada nuevo el {date}.
-      unknown: No se pudo confirmar la actualización del {date}.
+    attempt_unfinished: La última descarga de {area} no terminó ({date}). Vuelve a
+      descargar para reintentarlo.
     before:
       access_again: Comprobar de nuevo
-      access_body: Añade tu certificado o Cl@ve a tu perfil y vuelve a actualizar.
+      access_body: Añade tu certificado o Cl@ve a tu perfil y vuelve a descargar.
       access_open: Configurar acceso a la AEAT
       access_title: Acceso a la AEAT sin configurar
       browser_install: Instalar y continuar
@@ -1209,7 +1207,7 @@ desktop:
       browser_size: 'Descarga: {size}'
       browser_size_unknown: Tamaño de descarga desconocido
       browser_title: Navegador no instalado
-      browser_why: Hace falta para actualizar desde la AEAT.
+      browser_why: Hace falta para descargar de la AEAT.
       cancel: Cancelar
       cancel_failed: No se pudo cancelar el inicio de sesión ({code}). Inténtalo de
         nuevo o cierra esta ventana.
@@ -1254,27 +1252,31 @@ desktop:
           one: '{count} valor guardado para tu declaración'
           other: '{count} valores guardados para tu declaración'
       steps: Pasos para importar tu borrador de la Renta
-      title: Consigue tu borrador de la Renta
+      title: Descarga tu borrador de la Renta
     choose:
       all: Marcar todo
-      areas: Qué datos obtener
+      areas: Datos
       clear: Desmarcar todo
       form: Modelo {form}
-      forms: Modelos de las declaraciones presentadas
+      forms: Modelos
+      forms_all: Todos los modelos
+      forms_some: '{count} de {total} modelos'
       none: Elige al menos uno de cada.
       unavailable: No se pudieron cargar las opciones, así que se leen todos los datos
         pedidos.
-      years: Años de las declaraciones presentadas
-    confirm: Cadrumo inicia sesión en la AEAT y copia estos datos en Cadrumo. No se
-      presenta ni se cambia nada en la AEAT.
+      year_from: Desde
+      year_to: hasta
+      years: Años
+    confirm: No se presenta ni cambia nada en la AEAT.
     count:
       borrador_refused: '{count} no se pueden usar'
       expediente_declarations: '{count} en el registro'
       filed_aeat_only: '{count} solo en la AEAT'
       filed_differing: '{count} difieren'
       unread_notifications: '{count} sin leer'
-    get: Obtener datos de la AEAT
-    get_area: Obtener {area} de la AEAT
+    get: Descargar
+    get_area: Descargar {area}
+    get_from: Descargar de la AEAT
     loading: Cargando…
     part:
       document: Documento
@@ -1292,17 +1294,16 @@ desktop:
       done_all: Hecho
       done_problems: Hecho, con problemas
       last_known: Último progreso conocido
-      no_stop_hint: Esta actualización no se puede detener una vez iniciada
+      no_stop_hint: Esta descarga no se puede detener una vez iniciada
       not_started: Sin empezar
       outcome:
         brought: Hecho
-        failed: No se pudo actualizar
+        failed: Sin descargar
         not_available: No disponible
         nothing_found: Nada nuevo
-        partial: Actualizado en parte
+        partial: Descargado en parte
         unknown: No se pudo confirmar
-      paused: Se agotó el tiempo de tu acceso a la AEAT. Inicia sesión de nuevo para
-        continuar.
+      paused: Descarga en pausa. Inicia sesión para continuar.
       paused_status: En pausa
       reason:
         no_access: La AEAT no aceptó tu acceso
@@ -1323,12 +1324,12 @@ desktop:
       try_again: Inténtalo de nuevo
       try_again_for: 'Inténtalo de nuevo: {name}'
       unavailable: No se pudo cargar el progreso
-      uncertain: Puede que una actualización siga en curso. Vuelve a cargar el progreso
-        antes de iniciar otra actualización.
+      uncertain: Puede que una descarga siga en curso. Vuelve a cargar el progreso
+        antes de iniciar otra.
       waiting: En espera
       warn_cancel: Cancelar
       warn_confirm: Comprobar igualmente
-      warn_unknown: Puede que ya esté actualizado. ¿Comprobar igualmente?
+      warn_unknown: Puede que ya esté descargado. ¿Comprobar igualmente?
     results:
       borrador:
         already_active: '{name} ya estaba importado. No ha cambiado nada.'
@@ -1357,19 +1358,19 @@ desktop:
         other:
           one: '{count} entrada cambió'
           other: '{count} entradas cambiaron'
-      failed: No se pudo actualizar.
+      failed: Sin descargar.
       filed:
         action:
-          brought: Traído de la AEAT.
-          busy: Espera a que termine la actualización.
-          failed: No se ha podido traer.
+          brought: Descargado de la AEAT.
+          busy: Espera a que termine la descarga.
+          failed: Sin descargar.
           label: '{action}: {name}'
           nothing_found: No se ha encontrado nada en la AEAT.
           recapture: Volver a leer de la AEAT
-          receipt: Traer justificante
+          receipt: Descargar justificante
           running: Leyendo de la AEAT…
-          sources: Traer declaraciones anteriores
-          unknown: No se sabe si se ha traído. Compruébalo antes.
+          sources: Descargar declaraciones anteriores
+          unknown: No se sabe si se ha descargado. Compruébalo antes.
         aeat:
           none: No encontrada
           shown: Encontrada {date}
@@ -1411,16 +1412,16 @@ desktop:
       notifications:
         document:
           base_sancion: Base de la sanción
-          busy: Hay una actualización desde la AEAT en curso. Espera a que termine.
-          capture: Traer el documento de la AEAT
-          capture_failed: No se ha podido traer el documento.
+          busy: Hay una descarga de la AEAT en curso. Espera a que termine.
+          capture: Descargar el documento
+          capture_failed: El documento no se ha descargado.
           capture_unknown: No se sabe si el documento llegó. Abajo se muestra lo que
             Cadrumo tiene ahora.
           capturing: Trayendo el documento…
           clave_liquidacion: Clave de liquidación
           close: Ocultar el documento
           diferencia: Diferencia
-          fetched_on: Traído el {date}
+          fetched_on: Descargado el {date}
           importe_a_ingresar: Importe a ingresar
           kind: Tipo
           kind_liquidacion: Liquidación
@@ -1439,7 +1440,7 @@ desktop:
             figures_inconsistent: Las cifras impresas no cuadran entre sí.
             figures_malformed: Una cifra impresa no tiene forma de importe ni de porcentaje.
             figures_missing: Falta en el documento una de las cifras necesarias.
-            not_recorded: El motivo no se guardó cuando se trajo el documento.
+            not_recorded: El motivo no se guardó al descargar el documento.
             reduction_rules_unavailable: No se han podido consultar las reducciones
               de la sanción para esta fecha.
           sancion_resultante: Sanción resultante
@@ -1450,12 +1451,10 @@ desktop:
         group:
           read: Leídas ({count})
           unread: Sin leer ({count})
-        open: Abrir la AEAT
         read_on: Leída el {date}
-        warning: Abrir una notificación en la AEAT puede contar como recibirla.
       part:
         year: Declaraciones de {year}
-      partly: Algunos no se pudieron actualizar.
+      partly: Algunas partes no se descargaron.
       problems: '{name}: algunas fallaron'
       reason:
         no_access: La AEAT no aceptó tu acceso.
@@ -1479,26 +1478,22 @@ desktop:
       title: Resultados
       unavailable: No se pudo cargar.
       unknown: No se sabe si esto terminó.
-      updated: Actualizado el {date}
+      updated: Descargado el {date}
     retry: Inténtalo de nuevo
-    signed_out: Inicia sesión para actualizar tus datos de la AEAT.
+    signed_out: Inicia sesión para descargar tus datos de la AEAT.
     start_failed: No se pudo iniciar. Inténtalo de nuevo.
     start_unknown: No se sabe si se inició. Mira antes esta página.
     state:
       capture_refused: El Borrador guardado no se puede usar. Impórtalo de nuevo.
-      current: Actualizado el {date}
+      current: Descargado el {date}
       current_undated: Al día
-      never_brought: Sin actualizar
-      possibly_stale: Actualizado el {date}, puede estar desfasado
-      possibly_stale_undated: Puede estar desfasado
-      unavailable: No se pudo comprobar
+      never_brought: Aún no descargado
+      unavailable: No disponible ahora
     title: Datos de la AEAT
     unavailable: Ahora no se pueden mostrar los datos de la AEAT.
     whole:
-      action: Todo el historial de una vez
-      confirm: Declaraciones presentadas, saldo de IVA y notificaciones de todos los
-        años, de una vez. No se puede detener una vez iniciado; si una parte falla,
-        se conserva lo leído.
+      action: Descargar todo
+      confirm: Todos los años, de una vez. No se puede detener.
   background_tasks:
     active: '{count} en curso'
     active_one: '{count} en curso'
@@ -1974,7 +1969,7 @@ desktop:
     refresh: Actualizar
     signed_out: Inicia sesión para ver el Inicio.
     tabs:
-      aeat_sync: Sincronización con la AEAT
+      aeat_sync: Datos AEAT
       calendar: Calendario
       label: Vistas del inicio
       past_filings: Presentaciones anteriores
@@ -5436,7 +5431,7 @@ desktop:
   messages:
     failed: No se han podido cargar las notificaciones. Inténtalo más tarde.
     never: Aún sin sincronizar con la AEAT
-    none_unread: Ninguno sin leer en la última sincronización
+    none_unread: Ninguno sin leer en la última descarga
     unread: '{count} sin leer'
   modelo:
     band:
@@ -5968,16 +5963,16 @@ desktop:
       adopt: Usar el dato de la AEAT al guardar.
       apply: Guardar cambios revisados
       band: Censo de la AEAT
-      blocked: 'Necesario antes de sincronizar:'
-      cancel: Detener sincronización
-      checking: Comprobando qué necesita la sincronización…
+      blocked: 'Necesario antes de descargar:'
+      cancel: Detener descarga
+      checking: Comprobando qué necesita la descarga…
       choice_accept: Aceptar
       choice_reject: Rechazar
-      conflict: La revisión ha cambiado. Actualiza la sincronización y vuelve a revisarla.
+      conflict: La revisión ha cambiado. Vuelve a descargar y revísala de nuevo.
       device: Aprueba la solicitud de acceso en tu aplicación Cl@ve.
-      done: Sincronización completada. Revisa los datos que aún faltan en tu perfil.
-      failed: La sincronización ha fallado sin cambiar tu perfil. Comprueba el acceso
-        a la AEAT e inténtalo de nuevo.
+      done: Descarga completada. Revisa los datos que aún faltan en tu perfil.
+      failed: La descarga se detuvo sin cambiar tu perfil. Comprueba el acceso a la
+        AEAT e inténtalo de nuevo.
       incoming: AEAT
       preserve: Conservar tu respuesta guardada.
       profile_mismatch: Estos datos del Censo no coinciden con el perfil con el que
@@ -5985,8 +5980,8 @@ desktop:
       reading: Consultando datos censales…
       ready: El acceso a la AEAT está configurado. Podrás revisar los datos obtenidos
         antes de guardarlos.
-      refused: No se pudo iniciar la sincronización. Comprueba tu perfil y los ajustes
-        de acceso a la AEAT y vuelve a intentarlo.
+      refused: La descarga no se inició. Comprueba tu perfil y el acceso a la AEAT
+        y vuelve a intentarlo.
       reject: Descartar cambios
       review_count: 'Valores de la AEAT por revisar: {count}'
       review_current: Tu perfil
@@ -6000,14 +5995,14 @@ desktop:
       session: Tu sesión ha terminado. Inicia sesión de nuevo para continuar.
       setup: Configurar acceso a la AEAT
       source: Guardado desde el censo de la AEAT
-      stopped: Sincronización detenida. No se han guardado cambios en el perfil.
-      subject_busy: Hay otra sincronización activa para este perfil. Espera a que
-        termine y, si sigue bloqueada, comunica el código mostrado.
-      unavailable: No se ha podido comprobar la sincronización. Prueba a actualizar.
-      unknown: No hemos podido confirmar que la sincronización haya terminado. Actualiza
-        para comprobarlo. No se puede iniciar otra hasta que esta se resuelva.
-      unknown_start: No se ha podido confirmar si se inició la sincronización. No
-        inicies otra; contacta con soporte.
+      stopped: Descarga detenida. No se han guardado cambios en el perfil.
+      subject_busy: Hay otra descarga en curso para este perfil. Espera a que termine;
+        si sigue bloqueada, comunica el código mostrado.
+      unavailable: No se ha podido comprobar la descarga. Prueba a recargar.
+      unknown: No se sabe si la descarga terminó. Recarga para comprobarlo. No se
+        puede iniciar otra hasta que se resuelva.
+      unknown_start: No se sabe si la descarga se inició. No inicies otra; contacta
+        con soporte.
     close_dialog: Cerrar
     compact: Vista compacta
     complete: Finalizar la configuración del perfil

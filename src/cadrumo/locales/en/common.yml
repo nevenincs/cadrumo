@@ -1143,13 +1143,11 @@ desktop:
         about: Messages AEAT sent you.
         name: Notifications
     areas: Data from AEAT
-    attempt:
-      failed: Couldn't update on {date}.
-      nothing_found: Nothing new on {date}.
-      unknown: Couldn't confirm the update on {date}.
+    attempt_unfinished: The last download of {area} didn't finish ({date}). Download
+      again to retry.
     before:
       access_again: Check again
-      access_body: Add your certificate or Cl@ve to your profile, then update again.
+      access_body: Add your certificate or Cl@ve to your profile, then download again.
       access_open: Set up AEAT access
       access_title: AEAT access not set up
       browser_install: Install and continue
@@ -1157,7 +1155,7 @@ desktop:
       browser_size: 'Download: {size}'
       browser_size_unknown: Download size unknown
       browser_title: Browser not installed
-      browser_why: Needed to update from AEAT.
+      browser_why: Needed to download from AEAT.
       cancel: Cancel
       cancel_failed: Couldn't cancel the sign-in ({code}). Try again, or close this
         window.
@@ -1202,26 +1200,30 @@ desktop:
           one: '{count} value kept for your declaration'
           other: '{count} values kept for your declaration'
       steps: Steps to import your Renta draft
-      title: Get your Renta draft
+      title: Download your Renta draft
     choose:
       all: Select all
-      areas: What to get
+      areas: Data
       clear: Select none
       form: Modelo {form}
-      forms: Modelos of filed declarations
+      forms: Modelos
+      forms_all: All modelos
+      forms_some: '{count} of {total} modelos'
       none: Choose at least one of each.
       unavailable: Couldn't load the choices, so all the data asked for is read.
-      years: Years of filed declarations
-    confirm: Cadrumo signs in to the AEAT and copies this data into Cadrumo. Nothing
-      is filed or changed at the AEAT.
+      year_from: From
+      year_to: to
+      years: Years
+    confirm: Nothing is filed or changed at AEAT.
     count:
       borrador_refused: '{count} can''t be used'
       expediente_declarations: '{count} in the register'
       filed_aeat_only: '{count} only at AEAT'
       filed_differing: '{count} differ'
       unread_notifications: '{count} unread'
-    get: Get data from AEAT
-    get_area: Get {area} from AEAT
+    get: Download
+    get_area: Download {area}
+    get_from: Download from AEAT
     loading: Loading…
     part:
       document: Document
@@ -1239,16 +1241,16 @@ desktop:
       done_all: Done
       done_problems: Done, with problems
       last_known: Last known progress
-      no_stop_hint: This update can't be stopped once started
+      no_stop_hint: This download can't be stopped once started
       not_started: Not started
       outcome:
         brought: Done
-        failed: Couldn't update
+        failed: Not downloaded
         not_available: Not available
         nothing_found: Nothing new
-        partial: Partly updated
+        partial: Partly downloaded
         unknown: Couldn't confirm
-      paused: Your AEAT sign-in timed out. Sign in again to continue.
+      paused: Download paused. Sign in to continue.
       paused_status: Paused
       reason:
         no_access: AEAT didn't accept your sign-in
@@ -1269,12 +1271,12 @@ desktop:
       try_again: Try again
       try_again_for: 'Try again: {name}'
       unavailable: Couldn't load progress
-      uncertain: An update may still be running. Reload progress before starting another
-        update.
+      uncertain: A download may still be running. Reload progress before starting
+        another.
       waiting: Waiting
       warn_cancel: Cancel
       warn_confirm: Check anyway
-      warn_unknown: May already be updated. Check anyway?
+      warn_unknown: May already be downloaded. Check anyway?
     results:
       borrador:
         already_active: '{name} was already imported. Nothing changed.'
@@ -1302,19 +1304,19 @@ desktop:
         other:
           one: '{count} entry changed'
           other: '{count} entries changed'
-      failed: Couldn't update.
+      failed: Not downloaded.
       filed:
         action:
-          brought: Brought from AEAT.
-          busy: Wait for the update to finish.
-          failed: Couldn't bring it.
+          brought: Downloaded from AEAT.
+          busy: Wait for the download to finish.
+          failed: Not downloaded.
           label: '{action}: {name}'
           nothing_found: Nothing found at AEAT.
           recapture: Read again from AEAT
-          receipt: Bring receipt
+          receipt: Download receipt
           running: Reading from AEAT…
-          sources: Bring earlier declarations
-          unknown: Can't tell if it was brought. Check first.
+          sources: Download earlier declarations
+          unknown: Can't tell if it was downloaded. Check first.
         aeat:
           none: Not found
           shown: Found {date}
@@ -1356,16 +1358,16 @@ desktop:
       notifications:
         document:
           base_sancion: Penalty base
-          busy: An update from AEAT is in progress. Wait for it to finish.
-          capture: Get the document from AEAT
-          capture_failed: The document could not be brought.
+          busy: A download from AEAT is in progress. Wait for it to finish.
+          capture: Download the document
+          capture_failed: The document wasn't downloaded.
           capture_unknown: It is not known whether the document arrived. What Cadrumo
             holds now is shown below.
           capturing: Getting the document…
           clave_liquidacion: Assessment key
           close: Hide the document
           diferencia: Difference
-          fetched_on: Brought on {date}
+          fetched_on: Downloaded {date}
           importe_a_ingresar: Amount to pay
           kind: Type
           kind_liquidacion: Assessment (liquidación)
@@ -1384,7 +1386,7 @@ desktop:
             figures_malformed: A printed figure is not shaped like an amount or a
               percentage.
             figures_missing: One of the figures needed is not printed in the document.
-            not_recorded: The reason was not kept when the document was brought in.
+            not_recorded: The reason wasn't kept when the document was downloaded.
             reduction_rules_unavailable: The sanction reductions for this date could
               not be looked up.
           sancion_resultante: Resulting penalty
@@ -1395,12 +1397,10 @@ desktop:
         group:
           read: Read ({count})
           unread: Unread ({count})
-        open: Open AEAT
         read_on: Read {date}
-        warning: Opening a notification at AEAT can count as receiving it.
       part:
         year: Declarations for {year}
-      partly: Some couldn't be updated.
+      partly: Some parts weren't downloaded.
       problems: '{name}: some failed'
       reason:
         no_access: AEAT didn't accept your sign-in.
@@ -1423,26 +1423,22 @@ desktop:
       title: Results
       unavailable: Couldn't load.
       unknown: Can't tell if this finished.
-      updated: Updated {date}
+      updated: Downloaded {date}
     retry: Try again
-    signed_out: Sign in to update your data from AEAT.
+    signed_out: Sign in to download your data from AEAT.
     start_failed: Couldn't start. Try again.
     start_unknown: Can't tell if it started. Check this page first.
     state:
       capture_refused: The saved Borrador can't be used. Import it again.
-      current: Updated {date}
+      current: Downloaded {date}
       current_undated: Up to date
-      never_brought: Not updated yet
-      possibly_stale: Updated {date}, may be out of date
-      possibly_stale_undated: May be out of date
-      unavailable: Couldn't check
+      never_brought: Not downloaded yet
+      unavailable: Not available right now
     title: AEAT data
     unavailable: Can't show AEAT data right now.
     whole:
-      action: Whole history in one step
-      confirm: Filed declarations, VAT balance and notifications of every year, in
-        one step. It can't be stopped once started; if part of it fails, what was
-        read is kept.
+      action: Download everything
+      confirm: All years, in one step. Can't be stopped.
   background_tasks:
     active: '{count} in progress'
     active_one: '{count} in progress'
@@ -1902,7 +1898,7 @@ desktop:
     refresh: Refresh
     signed_out: Sign in to see Home.
     tabs:
-      aeat_sync: AEAT sync
+      aeat_sync: AEAT data
       calendar: Calendar
       label: Home views
       past_filings: Past filings
@@ -5331,7 +5327,7 @@ desktop:
   messages:
     failed: Notifications couldn't be loaded. Try again later.
     never: Not synced with AEAT yet
-    none_unread: None unread at the last sync
+    none_unread: None unread at the last download
     unread: '{count} unread'
   modelo:
     band:
@@ -5851,16 +5847,16 @@ desktop:
       adopt: Use the AEAT value when you save.
       apply: Save reviewed changes
       band: AEAT Censo
-      blocked: 'Needed before you can sync:'
-      cancel: Stop synchronization
-      checking: Checking what synchronization needs…
+      blocked: 'Needed before you can download:'
+      cancel: Stop download
+      checking: Checking what the download needs…
       choice_accept: Accept
       choice_reject: Reject
-      conflict: The review has changed. Refresh the sync and review it again.
+      conflict: The review has changed. Download again and review it again.
       device: Approve the sign-in request in your Cl@ve app.
-      done: Synchronization complete. Review any remaining gaps in your profile.
-      failed: The sync failed without changing your profile. Check AEAT access and
-        try again.
+      done: Download complete. Review any remaining gaps in your profile.
+      failed: The download stopped without changing your profile. Check AEAT access
+        and try again.
       incoming: AEAT
       preserve: Keep your saved answer.
       profile_mismatch: This Censo data doesn't match the signed-in profile. Refresh
@@ -5868,8 +5864,8 @@ desktop:
       reading: Retrieving Censo data…
       ready: AEAT sign-in is set up. You can review the retrieved information before
         saving.
-      refused: The sync couldn't start. Check your profile and AEAT access settings,
-        then try again.
+      refused: The download didn't start. Check your profile and AEAT access, then
+        try again.
       reject: Discard changes
       review_count: 'AEAT values to review: {count}'
       review_current: Your profile
@@ -5882,14 +5878,14 @@ desktop:
       session: Your session has ended. Sign in again to continue.
       setup: Set up AEAT sign-in
       source: Saved from AEAT Censo
-      stopped: Synchronization stopped. No profile changes were saved.
-      subject_busy: Another sync for this profile is still active. Wait for it to
-        finish; if it remains blocked, report the code shown.
-      unavailable: Could not check synchronization. Try refreshing.
-      unknown: We couldn't confirm the sync finished. Refresh to check. Another sync
-        can't start until this one is settled.
-      unknown_start: We could not confirm whether the sync started. Do not start another
-        sync; contact support.
+      stopped: Download stopped. No profile changes were saved.
+      subject_busy: Another download for this profile is still running. Wait for it
+        to finish; if it stays blocked, report the code shown.
+      unavailable: Couldn't check the download. Try reloading.
+      unknown: Can't tell if the download finished. Reload to check. Another can't
+        start until this one is settled.
+      unknown_start: Can't tell if the download started. Don't start another; contact
+        support.
     close_dialog: Close
     compact: Compact view
     complete: Finish profile setup

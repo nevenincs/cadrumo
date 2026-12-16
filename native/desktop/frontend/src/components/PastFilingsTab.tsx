@@ -3,7 +3,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Spinner } from "@/components/ui/spinner";
-import { formatInstantDay } from "../shared/dateFormats";
 import { useAeatSync, type AeatSyncPort } from "../shell/aeatSync";
 import {
   useAeatSyncResults,
@@ -49,8 +48,7 @@ export function PastFilingsTab({
   const area = status.data?.areas.find((held) => held.area === "filed");
   const filed = read.data?.filed ?? null;
 
-  let notice: { tone: "neutral" | "warning" | "danger"; words: string } | null =
-    null;
+  let notice: { tone: "neutral" | "danger"; words: string } | null = null;
   let retry = false;
   if (!results || !aeat || reader === null) notice = null;
   else if ((status.error && !status.data) || (read.failed && !read.data)) {
@@ -66,17 +64,8 @@ export function PastFilingsTab({
     };
   else if (area?.state === "unavailable")
     notice = {
-      tone: "warning",
+      tone: "neutral",
       words: t("desktop.aeat_sync.state.unavailable"),
-    };
-  else if (area?.state === "possibly_stale")
-    notice = {
-      tone: "warning",
-      words: area.captured_at
-        ? t("desktop.aeat_sync.state.possibly_stale", {
-            date: formatInstantDay(language, area.captured_at),
-          })
-        : t("desktop.aeat_sync.state.possibly_stale_undated"),
     };
   const reading =
     results && aeat && reader !== null && notice === null && !read.data;

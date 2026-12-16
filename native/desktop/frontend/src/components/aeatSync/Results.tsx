@@ -98,7 +98,6 @@ export const Results = memo(function Results({
   port,
   profile,
   language,
-  onOpenAeat,
   onOpenExternal,
   onReviewCensus,
   retryBlocked = false,
@@ -107,8 +106,6 @@ export const Results = memo(function Results({
   profile: string;
   language: string;
   retryBlocked?: boolean;
-  /** Opens the in-app AEAT browser at its start page. */
-  onOpenAeat(): void;
   /** Opens an address the host served in the person's own browser. */
   onOpenExternal(url: string): void;
   /** Goes to the profile's comparison of its details with AEAT's. */
@@ -467,7 +464,6 @@ export const Results = memo(function Results({
                   <NotificationResults
                     rows={data.notifications}
                     language={language}
-                    onOpenAeat={onOpenAeat}
                     documents={{ port, profile, blocked: retryBlocked }}
                   />
                 )}

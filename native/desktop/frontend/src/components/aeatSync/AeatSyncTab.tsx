@@ -1,9 +1,9 @@
 import { memo, useCallback, useEffect, useState, type ReactNode } from "react";
-import { Alert } from "@/components/ui/alert";
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
-import { Icon, type IconName } from "@/components/ui/icon";
+import { Icon } from "@/components/ui/icon";
 import { Spinner } from "@/components/ui/spinner";
 import { useScrolls } from "@/components/ui/useScrolls";
 import { SidePaneNotices } from "../panes/SidePaneNotices";
@@ -14,7 +14,6 @@ import {
   type AeatSyncArea,
   type AeatSyncCountKind,
   type AeatSyncPort,
-  type AeatSyncState,
 } from "../../shell/aeatSync";
 import type { AeatSyncPreparePort } from "../../shell/aeatSyncPrepare";
 import type { CensoPort } from "../../shell/profileCenso";
@@ -29,7 +28,6 @@ import {
 } from "../../shell/aeatSyncRun";
 import { formatInstantDay } from "../../shared/dateFormats";
 import { useStrings, type Translate } from "../../shell/strings";
-import { AeatSyncFlow } from "./AeatSyncFlow";
 import { AeatSyncRunView } from "./AeatSyncProgress";
 import { BorradorGuide } from "./BorradorGuide";
 import { NotificationResults } from "./NotificationResults";
@@ -38,15 +36,6 @@ import { AeatSyncButton } from "./AeatSyncButton";
 import { AeatSyncPanel, type AeatSyncChoice } from "./AeatSyncPanel";
 import type { AeatSyncBringArea } from "../../shell/aeatSyncContract";
 import type { AeatSyncPreselect } from "../../shell/useAeatSyncAsk";
-
-// An icon and a token colour for each standing, so the state reads at a glance.
-const STATE_LOOK: Record<AeatSyncState, { icon: IconName; tone: string }> = {
-  never_brought: { icon: "pending", tone: "text-muted-foreground" },
-  current: { icon: "check", tone: "text-success" },
-  possibly_stale: { icon: "alert", tone: "text-warning" },
-  unavailable: { icon: "unknown", tone: "text-destructive" },
-  capture_refused: { icon: "alert", tone: "text-destructive" },
-};
 
 // Only the counts that ask for something, and the register's size, which is
 // that area's whole summary: the rest are in the results.
@@ -58,27 +47,22 @@ const COUNT_KEYS: Partial<Record<AeatSyncCountKind, string>> = {
   borrador_refused: "desktop.aeat_sync.count.borrador_refused",
 };
 
-/** The area's standing in words: only what the host served, with its date. */
-function standing(t: Translate, locale: string, area: AeatSyncArea): string {
-  const day = area.captured_at
-    ? formatInstantDay(locale, area.captured_at)
-    : null;
-  switch (area.state) {
-    case "current":
-      return day
-        ? t("desktop.aeat_sync.state.current", { date: day })
-        : t("desktop.aeat_sync.state.current_undated");
-    case "possibly_stale":
-      return day
-        ? t("desktop.aeat_sync.state.possibly_stale", { date: day })
-        : t("desktop.aeat_sync.state.possibly_stale_undated");
-    case "never_brought":
-      return t("desktop.aeat_sync.state.never_brought");
-    case "unavailable":
-      return t("desktop.aeat_sync.state.unavailable");
-    case "capture_refused":
-      return t("desktop.aeat_sync.state.capture_refused");
-  }
+/** The card's one quiet line: the day the area was last downloaded, or that
+ * it never was. Anything to act on is a notice in the status pane. */
+function dated(
+  t: Translate,
+  locale: string,
+  area: AeatSyncArea | undefined,
+): string {
+  if (area?.state === "never_brought")
+    return t("desktop.aeat_sync.state.never_brought");
+  if (area?.captured_at)
+    return t("desktop.aeat_sync.state.current", {
+      date: formatInstantDay(locale, area.captured_at),
+    });
+  if (area?.state === "current")
+    return t("desktop.aeat_sync.state.current_undated");
+  return t("desktop.aeat_sync.state.unavailable");
 }
 
 /** The tab's body, which scrolls under its action row. It is a Tab stop while
@@ -103,14 +87,24 @@ function SyncBody({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** How the last try ended, only where it failed or could not be confirmed. */
-function lastTry(t: Translate, locale: string, area: AeatSyncArea) {
+/** The status pane's quiet word for an area, only where there is something
+ * to do: its last download did not finish, or its saved Borrador has to be
+ * imported again. */
+function attention(
+  t: Translate,
+  locale: string,
+  area: AeatSyncArea,
+  name: string,
+): string | null {
+  if (area.state === "capture_refused")
+    return t("desktop.aeat_sync.state.capture_refused");
   const attempt = area.last_attempt;
-  if (!attempt) return null;
-  if (attempt.outcome !== "failed" && attempt.outcome !== "unknown")
+  if (attempt?.outcome !== "failed" && attempt?.outcome !== "unknown")
     return null;
-  const date = formatInstantDay(locale, attempt.at);
-  return t(`desktop.aeat_sync.attempt.${attempt.outcome}`, { date });
+  return t("desktop.aeat_sync.attempt_unfinished", {
+    area: name,
+    date: formatInstantDay(locale, attempt.at),
+  });
 }
 
 /**
@@ -124,13 +118,11 @@ function CapturedNotifications({
   profile,
   language,
   blocked,
-  onOpenAeat,
 }: {
   port: AeatSyncResultsPort;
   profile: string;
   language: string;
   blocked: boolean;
-  onOpenAeat(): void;
 }) {
   const t = useStrings();
   const results = useAeatSyncResults(port, profile, language);
@@ -166,7 +158,6 @@ function CapturedNotifications({
     <NotificationResults
       rows={results.data.notifications}
       language={language}
-      onOpenAeat={onOpenAeat}
       documents={{ port, profile, blocked }}
     />
   );
@@ -207,7 +198,6 @@ export const AeatSyncTab = memo(function AeatSyncTab({
   prepare,
   censo,
   onOpenAccess,
-  onOpenAeat,
   onOpenExternal,
   onReviewCensus,
   asked = null,
@@ -225,8 +215,6 @@ export const AeatSyncTab = memo(function AeatSyncTab({
   censo?: CensoPort;
   /** Opens the existing AEAT access editor in the profile. */
   onOpenAccess(): void;
-  /** Opens the in-app AEAT browser. */
-  onOpenAeat(): void;
   /** Opens an address the host served in the person's own browser. */
   onOpenExternal(url: string): void;
   /** Goes to the one review of the census against the profile. */
@@ -244,6 +232,8 @@ export const AeatSyncTab = memo(function AeatSyncTab({
   const [stage, setStage] = useState<Stage>({ kind: "overview" });
   // A paused update the person chose to leave for now.
   const [parked, setParked] = useState(false);
+  // Signing in again to go on with a paused update, in the panel.
+  const [signingIn, setSigningIn] = useState(false);
   // The panel that asks what to get, open with what was chosen for it.
   const [panel, setPanel] = useState<{ preselect?: AeatSyncPreselect } | null>(
     null,
@@ -350,6 +340,7 @@ export const AeatSyncTab = memo(function AeatSyncTab({
   else if (overview)
     action = (
       <AeatSyncButton
+        short
         pending={starting}
         disabled={going || runUncertain || bringable.length === 0}
         onAsk={() => setPanel({})}
@@ -365,19 +356,7 @@ export const AeatSyncTab = memo(function AeatSyncTab({
         {(!ended ||
           snapshot?.state === "stopped" ||
           (snapshot !== null && aeatSyncRunProblems(snapshot) > 0)) && (
-          <AeatSyncRunView
-            run={run}
-            paused={
-              <AeatSyncFlow
-                port={prepare}
-                locale={language}
-                reason="session_ended"
-                onReady={signedBackIn}
-                onClose={park}
-                onOpenAccess={onOpenAccess}
-              />
-            }
-          />
+          <AeatSyncRunView run={run} onSignIn={() => setSigningIn(true)} />
         )}
         {hasResults && results && profile !== undefined && (
           <Results
@@ -385,7 +364,6 @@ export const AeatSyncTab = memo(function AeatSyncTab({
             retryBlocked={runUncertain || run.busy}
             profile={profile}
             language={language}
-            onOpenAeat={onOpenAeat}
             onOpenExternal={onOpenExternal}
             onReviewCensus={onReviewCensus}
           />
@@ -441,9 +419,8 @@ export const AeatSyncTab = memo(function AeatSyncTab({
             {rows.map(({ id, area }) => {
               const state = area?.state ?? "unavailable";
               const name = t(`desktop.aeat_sync.area.${id}.name`);
-              const attempt = area ? lastTry(t, language, area) : null;
+              const notice = area ? attention(t, language, area, name) : null;
               const importing = area?.update === "import";
-              const look = STATE_LOOK[state];
               // The notifications listed once captured; their groups carry
               // the unread count, so the badge is not said twice.
               const listed =
@@ -477,26 +454,27 @@ export const AeatSyncTab = memo(function AeatSyncTab({
                       <AeatSyncButton
                         className="shrink-0"
                         name={name}
+                        iconOnly
                         preselect={{ areas: [id] }}
                         disabled={starting || going || runUncertain || !area}
                         onAsk={(preselect) => setPanel({ preselect })}
                       />
                     )}
                   </div>
-                  <p className="flex items-center gap-2 text-sm text-foreground">
-                    <Icon
-                      name={look.icon}
-                      size="sm"
-                      className={`shrink-0 ${look.tone}`}
-                    />
-                    <span className="min-w-0">
-                      {area
-                        ? standing(t, language, area)
-                        : t("desktop.aeat_sync.state.unavailable")}
+                  {/* One line, always drawn, so the card never grows; what
+                      needs doing is a notice in the status pane. */}
+                  <p className="flex h-control-xs items-center text-sm text-muted-foreground">
+                    <span className="min-w-0 truncate">
+                      {dated(t, language, area)}
                     </span>
                   </p>
-                  {attempt && (
-                    <p className="text-sm text-muted-foreground">{attempt}</p>
+                  {notice && (
+                    <SidePaneNotices>
+                      <Alert tone="neutral" icon={<Icon name="info" />}>
+                        <AlertTitle>{name}</AlertTitle>
+                        {notice}
+                      </Alert>
+                    </SidePaneNotices>
                   )}
                   {counts.length > 0 && (
                     <ul className="flex flex-wrap gap-1.5">
@@ -517,7 +495,6 @@ export const AeatSyncTab = memo(function AeatSyncTab({
                       profile={profile}
                       language={language}
                       blocked={going || runUncertain}
-                      onOpenAeat={onOpenAeat}
                     />
                   )}
                   {importing &&
@@ -558,6 +535,25 @@ export const AeatSyncTab = memo(function AeatSyncTab({
       <SyncBody label={title}>
         <div className="flex w-full flex-col gap-4 px-4 pb-4">{content}</div>
       </SyncBody>
+      {updating && signingIn && profile !== undefined && (
+        <AeatSyncPanel
+          port={port}
+          prepare={prepare}
+          profile={profile}
+          offered={bringable}
+          locale={language}
+          resume
+          onOpenAccess={onOpenAccess}
+          onChoose={() => {
+            setSigningIn(false);
+            signedBackIn();
+          }}
+          onClose={() => {
+            setSigningIn(false);
+            park();
+          }}
+        />
+      )}
       {overview && panel && profile !== undefined && (
         <AeatSyncPanel
           port={port}

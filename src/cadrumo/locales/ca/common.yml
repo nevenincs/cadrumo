@@ -1189,13 +1189,11 @@ desktop:
         about: Missatges que t'ha enviat l'AEAT.
         name: Notificacions
     areas: Dades de l'AEAT
-    attempt:
-      failed: No s'ha pogut actualitzar el {date}.
-      nothing_found: Res de nou el {date}.
-      unknown: No s'ha pogut confirmar l'actualització del {date}.
+    attempt_unfinished: L’última baixada de {area} no ha acabat ({date}). Torna a
+      baixar per reintentar-ho.
     before:
       access_again: Torna a comprovar
-      access_body: Afegeix el teu certificat o Cl@ve al teu perfil i torna a actualitzar.
+      access_body: Afegeix el teu certificat o Cl@ve al teu perfil i torna a baixar.
       access_open: Configura l'accés a l'AEAT
       access_title: Accés a l'AEAT sense configurar
       browser_install: Instal·la i continua
@@ -1203,7 +1201,7 @@ desktop:
       browser_size: 'Descàrrega: {size}'
       browser_size_unknown: Mida de la descàrrega desconeguda
       browser_title: Navegador no instal·lat
-      browser_why: Cal per actualitzar des de l'AEAT.
+      browser_why: Cal per baixar de l’AEAT.
       cancel: Cancel·la
       cancel_failed: No s'ha pogut cancel·lar l'inici de sessió ({code}). Torna-ho
         a provar o tanca aquesta finestra.
@@ -1248,27 +1246,31 @@ desktop:
           one: '{count} valor desat per a la teva declaració'
           other: '{count} valors desats per a la teva declaració'
       steps: Passos per importar el teu esborrany de la Renda
-      title: Aconsegueix el teu esborrany de la Renda
+      title: Baixa el teu esborrany de la Renda
     choose:
       all: Marca-ho tot
-      areas: Quines dades vols obtenir
+      areas: Dades
       clear: Desmarca-ho tot
       form: Modelo {form}
-      forms: Models de les declaracions presentades
+      forms: Models
+      forms_all: Tots els models
+      forms_some: '{count} de {total} models'
       none: Tria'n almenys un de cada.
       unavailable: No s'han pogut carregar les opcions, així que es llegeixen totes
         les dades demanades.
-      years: Anys de les declaracions presentades
-    confirm: Cadrumo inicia la sessió a l'AEAT i copia aquestes dades a Cadrumo. No
-      es presenta ni es canvia res a l'AEAT.
+      year_from: Des de
+      year_to: fins a
+      years: Anys
+    confirm: No es presenta ni canvia res a l’AEAT.
     count:
       borrador_refused: '{count} no es poden usar'
       expediente_declarations: '{count} al registre'
       filed_aeat_only: '{count} només a l''AEAT'
       filed_differing: '{count} difereixen'
       unread_notifications: '{count} sense llegir'
-    get: Obtén dades de l'AEAT
-    get_area: Obtén {area} de l'AEAT
+    get: Baixa
+    get_area: Baixa {area}
+    get_from: Baixa de l’AEAT
     loading: Carregant…
     part:
       document: Document
@@ -1286,16 +1288,16 @@ desktop:
       done_all: Fet
       done_problems: Fet, amb problemes
       last_known: Últim progrés conegut
-      no_stop_hint: Aquesta actualització no es pot aturar un cop iniciada
+      no_stop_hint: Aquesta baixada no es pot aturar un cop iniciada
       not_started: Sense començar
       outcome:
         brought: Fet
-        failed: No s'ha pogut actualitzar
+        failed: Sense baixar
         not_available: No disponible
         nothing_found: Res de nou
-        partial: Actualitzat en part
+        partial: Baixat en part
         unknown: No s'ha pogut confirmar
-      paused: Ha caducat el teu accés a l'AEAT. Inicia la sessió de nou per continuar.
+      paused: Baixada en pausa. Inicia la sessió per continuar.
       paused_status: En pausa
       reason:
         no_access: L'AEAT no ha acceptat el teu accés
@@ -1316,12 +1318,12 @@ desktop:
       try_again: Torna-ho a provar
       try_again_for: 'Torna-ho a provar: {name}'
       unavailable: No s'ha pogut carregar el progrés
-      uncertain: Pot ser que una actualització continuï en curs. Torna a carregar
-        el progrés abans d'iniciar-ne una altra.
+      uncertain: Pot ser que una baixada encara estigui en curs. Torna a carregar
+        el progrés abans d’iniciar-ne una altra.
       waiting: En espera
       warn_cancel: Cancel·la
       warn_confirm: Comprova igualment
-      warn_unknown: Potser ja està actualitzat. Vols comprovar-ho igualment?
+      warn_unknown: Pot ser que ja estigui baixat. Vols comprovar-ho igualment?
     results:
       borrador:
         already_active: '{name} ja estava importat. No ha canviat res.'
@@ -1350,19 +1352,19 @@ desktop:
         other:
           one: '{count} entrada ha canviat'
           other: '{count} entrades han canviat'
-      failed: No s'ha pogut actualitzar.
+      failed: Sense baixar.
       filed:
         action:
-          brought: Portat de l'AEAT.
-          busy: Espera que acabi l'actualització.
-          failed: No s'ha pogut portar.
+          brought: Baixat de l’AEAT.
+          busy: Espera que acabi la baixada.
+          failed: Sense baixar.
           label: '{action}: {name}'
           nothing_found: No s'ha trobat res a l'AEAT.
           recapture: Torna a llegir de l'AEAT
-          receipt: Porta el justificant
+          receipt: Baixa el justificant
           running: S'està llegint de l'AEAT…
-          sources: Porta les declaracions anteriors
-          unknown: No se sap si s'ha portat. Comprova-ho abans.
+          sources: Baixa les declaracions anteriors
+          unknown: No se sap si s’ha baixat. Comprova-ho abans.
         aeat:
           none: No trobada
           shown: Trobada {date}
@@ -1404,16 +1406,16 @@ desktop:
       notifications:
         document:
           base_sancion: Base de la sanció
-          busy: Hi ha una actualització des de l'AEAT en curs. Espera que acabi.
-          capture: Portar el document de l'AEAT
-          capture_failed: No s'ha pogut portar el document.
+          busy: Hi ha una baixada de l’AEAT en curs. Espera que acabi.
+          capture: Baixa el document
+          capture_failed: El document no s’ha baixat.
           capture_unknown: No se sap si el document ha arribat. A sota es mostra el
             que Cadrumo té ara.
           capturing: S'està portant el document…
           clave_liquidacion: Clau de liquidació
           close: Amagar el document
           diferencia: Diferència
-          fetched_on: Portat el {date}
+          fetched_on: Baixat el {date}
           importe_a_ingresar: Import a ingressar
           kind: Tipus
           kind_liquidacion: Liquidació
@@ -1431,7 +1433,7 @@ desktop:
             figures_inconsistent: Les xifres impreses no quadren entre elles.
             figures_malformed: Una xifra impresa no té forma d'import ni de percentatge.
             figures_missing: Al document hi falta una de les xifres necessàries.
-            not_recorded: El motiu no es va desar quan es va portar el document.
+            not_recorded: El motiu no es va desar en baixar el document.
             reduction_rules_unavailable: No s'han pogut consultar les reduccions de
               la sanció per a aquesta data.
           sancion_resultante: Sanció resultant
@@ -1442,12 +1444,10 @@ desktop:
         group:
           read: Llegides ({count})
           unread: Sense llegir ({count})
-        open: Obre l'AEAT
         read_on: Llegida el {date}
-        warning: Obrir una notificació a l'AEAT pot comptar com a rebuda.
       part:
         year: Declaracions de {year}
-      partly: Alguns no s'han pogut actualitzar.
+      partly: Algunes parts no s’han baixat.
       problems: '{name}: algunes han fallat'
       reason:
         no_access: L'AEAT no ha acceptat el teu accés.
@@ -1471,26 +1471,22 @@ desktop:
       title: Resultats
       unavailable: No s'ha pogut carregar.
       unknown: No se sap si això ha acabat.
-      updated: Actualitzat el {date}
+      updated: Baixat el {date}
     retry: Torna-ho a provar
-    signed_out: Inicia la sessió per actualitzar les teves dades de l'AEAT.
+    signed_out: Inicia la sessió per baixar les teves dades de l’AEAT.
     start_failed: No s'ha pogut iniciar. Torna-ho a provar.
     start_unknown: No se sap si s'ha iniciat. Mira abans aquesta pàgina.
     state:
       capture_refused: El Borrador desat no es pot usar. Torna a importar-lo.
-      current: Actualitzat el {date}
+      current: Baixat el {date}
       current_undated: Al dia
-      never_brought: Sense actualitzar
-      possibly_stale: Actualitzat el {date}, pot estar desfasat
-      possibly_stale_undated: Pot estar desfasat
-      unavailable: No s'ha pogut comprovar
+      never_brought: Encara no baixat
+      unavailable: No disponible ara
     title: Dades de l'AEAT
     unavailable: Ara no es poden mostrar les dades de l'AEAT.
     whole:
-      action: Tot l'historial d'un cop
-      confirm: Declaracions presentades, saldo d'IVA i notificacions de tots els anys,
-        d'un cop. No es pot aturar un cop iniciat; si una part falla, es conserva
-        el que s'ha llegit.
+      action: Baixa-ho tot
+      confirm: Tots els anys, d’una vegada. No es pot aturar.
   background_tasks:
     active: '{count} en curs'
     active_one: '{count} en curs'
@@ -1968,7 +1964,7 @@ desktop:
     refresh: Actualitza
     signed_out: Inicia la sessió per veure l'Inici.
     tabs:
-      aeat_sync: Sincronització amb l'AEAT
+      aeat_sync: Dades AEAT
       calendar: Calendari
       label: Vistes de l'inici
       past_filings: Presentacions anteriors
@@ -5431,7 +5427,7 @@ desktop:
   messages:
     failed: No s'han pogut carregar les notificacions. Torna-ho a provar més tard.
     never: Encara sense sincronitzar amb l'AEAT
-    none_unread: Cap sense llegir a l'última sincronització
+    none_unread: Cap sense llegir a l’última baixada
     unread: '{count} sense llegir'
   modelo:
     band:
@@ -5962,15 +5958,15 @@ desktop:
       adopt: Utilitza la dada de l’AEAT en desar.
       apply: Desa els canvis revisats
       band: Cens de l’AEAT
-      blocked: 'Cal abans de sincronitzar:'
-      cancel: Atura la sincronització
-      checking: S’està comprovant què necessita la sincronització…
+      blocked: 'Cal abans de baixar:'
+      cancel: Atura la baixada
+      checking: Comprovant què necessita la baixada…
       choice_accept: Accepta
       choice_reject: Rebutja
-      conflict: La revisió ha canviat. Actualitza la sincronització i torna-la a revisar.
+      conflict: La revisió ha canviat. Torna a baixar i revisa-la de nou.
       device: Aprova la sol·licitud d’accés a l’aplicació Cl@ve.
-      done: Sincronització completada. Revisa les dades que encara falten al perfil.
-      failed: La sincronització ha fallat sense canviar el teu perfil. Comprova l’accés
+      done: Baixada completada. Revisa les dades que encara falten al teu perfil.
+      failed: La baixada s’ha aturat sense canviar el teu perfil. Comprova l’accés
         a l’AEAT i torna-ho a provar.
       incoming: AEAT
       preserve: Conserva la resposta desada.
@@ -5979,8 +5975,8 @@ desktop:
       reading: Consultant les dades censals…
       ready: L’accés a l’AEAT està configurat. Podràs revisar les dades obtingudes
         abans de desar-les.
-      refused: No s'ha pogut iniciar la sincronització. Comprova el teu perfil i els
-        ajustos d'accés a l'AEAT i torna-ho a provar.
+      refused: La baixada no s’ha iniciat. Comprova el teu perfil i l’accés a l’AEAT
+        i torna-ho a provar.
       reject: Descarta els canvis
       review_count: 'Valors de l’AEAT per revisar: {count}'
       review_current: El teu perfil
@@ -5994,14 +5990,14 @@ desktop:
       session: La teva sessió ha acabat. Torna a iniciar sessió per continuar.
       setup: Configura l’accés a l’AEAT
       source: Desat des del cens de l’AEAT
-      stopped: Sincronització aturada. No s’han desat canvis al perfil.
-      subject_busy: Hi ha una altra sincronització activa per a aquest perfil. Espera
-        que acabi i, si continua bloquejada, comunica el codi mostrat.
-      unavailable: No s’ha pogut comprovar la sincronització. Prova d’actualitzar.
-      unknown: No hem pogut confirmar que la sincronització hagi acabat. Actualitza
-        per comprovar-ho. No se'n pot iniciar cap altra fins que aquesta es resolgui.
-      unknown_start: No s’ha pogut confirmar si s’ha iniciat la sincronització. No
-        n’iniciïs cap altra; contacta amb suport.
+      stopped: Baixada aturada. No s’ha desat cap canvi al perfil.
+      subject_busy: Hi ha una altra baixada en curs per a aquest perfil. Espera que
+        acabi; si continua bloquejada, comunica el codi mostrat.
+      unavailable: No s’ha pogut comprovar la baixada. Prova de recarregar.
+      unknown: No se sap si la baixada ha acabat. Recarrega per comprovar-ho. No se’n
+        pot iniciar una altra fins que es resolgui.
+      unknown_start: No se sap si la baixada s’ha iniciat. No n’iniciïs una altra;
+        contacta amb el suport.
     close_dialog: Tanca
     compact: Vista compacta
     complete: Finalitza la configuració del perfil

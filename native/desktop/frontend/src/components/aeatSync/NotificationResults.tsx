@@ -1,5 +1,4 @@
 import { useId, useMemo, useState } from "react";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { formatDay } from "../../shared/dateFormats";
@@ -7,7 +6,6 @@ import type {
   AeatSyncResultsPort,
   NotificationRow,
 } from "../../shell/aeatSyncResults";
-import { SidePaneNotices } from "../panes/SidePaneNotices";
 import { useStrings } from "../../shell/strings";
 import { NotificationDocument } from "./NotificationDocument";
 
@@ -113,19 +111,16 @@ function Row({
 
 /**
  * The notifications AEAT lists, unread first. An unread one is only listed:
- * its document can be opened once it has been read at AEAT, and opening it
- * there can count as receiving it, so the person goes to AEAT to decide. A
- * read one opens its document here.
+ * its document can be opened here once it has been read at AEAT. A read one
+ * opens its document here.
  */
 export function NotificationResults({
   rows,
   language,
-  onOpenAeat,
   documents = null,
 }: {
   rows: readonly NotificationRow[];
   language: string;
-  onOpenAeat(): void;
   documents?: Documents | null;
 }) {
   const t = useStrings();
@@ -139,19 +134,6 @@ export function NotificationResults({
     );
   return (
     <div className="flex flex-col gap-3">
-      {unread.length > 0 && (
-        <SidePaneNotices>
-          <Alert tone="warning" icon={<Icon name="alert" />}>
-            {t("desktop.aeat_sync.results.notifications.warning")}
-            <span>
-              <Button size="xs" variant="outline" onClick={onOpenAeat}>
-                <Icon name="external" size="xs" />
-                {t("desktop.aeat_sync.results.notifications.open")}
-              </Button>
-            </span>
-          </Alert>
-        </SidePaneNotices>
-      )}
       {[
         { id: "unread", list: unread },
         { id: "read", list: read },
