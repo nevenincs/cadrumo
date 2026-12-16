@@ -108,7 +108,8 @@ const markKey = (mark: HTMLElement) =>
  * months in their column, the list beside them in its own. A region that
  * scrolls can hold focus, so the keyboard scrolls it. A control that held
  * focus and has gone, because the read it asked for answered or the sign-in
- * ended, leaves focus on the page rather than on nothing.
+ * ended, leaves focus on the shown face's region, or on the page where no
+ * face is shown, rather than on nothing.
  */
 export function FilingCalendarView({
   state,
@@ -692,7 +693,7 @@ export function FilingCalendarView({
   }, [root]);
   useEffect(() => {
     if (within.current && document.activeElement === document.body)
-      root.current?.focus();
+      (column.current ?? root.current)?.focus();
   });
 
   const months = useMemo(() => {
@@ -953,7 +954,7 @@ export function FilingCalendarView({
       >
         <div
           ref={takeColumn}
-          tabIndex={columnScrolls ? 0 : undefined}
+          tabIndex={columnScrolls ? 0 : -1}
           aria-label={
             columnScrolls
               ? t(
@@ -968,8 +969,7 @@ export function FilingCalendarView({
           }
           className={cn(
             "calendar-scroll relative max-h-full min-h-0 min-w-0 flex-1 self-stretch overflow-y-auto",
-            columnScrolls &&
-              "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+            "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
             // With months to show, the scrollbar's room is kept whether or
             // not there is one: a month drawn whole must not change the
             // column's width by making it scroll.
