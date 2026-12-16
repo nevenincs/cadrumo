@@ -87,14 +87,16 @@ def _governed_fact_scope() -> Iterator[PinnedAuthorityOperation]:
 
 
 @pytest.fixture(scope="module")
-def state_profile() -> CategoryProfile:
-    return _profile(require_proportionality_kind("full_deductible", effective_date=_PROFILE_DATE))
+def state_profile(_governed_fact_scope: PinnedAuthorityOperation) -> CategoryProfile:
+    return _profile(
+        require_proportionality_kind("full_deductible", effective_date=_PROFILE_DATE, authority=_governed_fact_scope)
+    )
 
 
 @pytest.fixture(scope="module")
-def override_profile() -> CategoryProfile:
+def override_profile(_governed_fact_scope: PinnedAuthorityOperation) -> CategoryProfile:
     return _profile(
-        require_proportionality_kind("fixed_percentage", effective_date=_PROFILE_DATE),
+        require_proportionality_kind("fixed_percentage", effective_date=_PROFILE_DATE, authority=_governed_fact_scope),
         fixed_pct="0.50",
     )
 

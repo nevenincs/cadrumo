@@ -83,7 +83,7 @@ _ENTRIES_FACT = StringMappingFact(fact_id=_FACT_ID, date_axis=DateAxis.FILING_PE
 def resolve_situacion_familiar_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> SituacionFamiliarCatalogue:
     """Resolve the dated Art. 82 vocabulary through the facts authority."""
     entries = _ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority)
@@ -119,7 +119,7 @@ def require_situacion_familiar(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> SituacionFamiliar:
     """Return a family-situation token only when the fact declares it."""
     return resolve_situacion_familiar_catalogue(
@@ -131,7 +131,7 @@ def require_situacion_familiar(
 def situacion_familiar_choices(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[SituacionFamiliar, ...]:
     """Return family-situation choices in authority order."""
     return resolve_situacion_familiar_catalogue(

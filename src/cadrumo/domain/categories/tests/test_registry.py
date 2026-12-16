@@ -17,6 +17,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.errors import RegistryValidationError
@@ -68,15 +69,16 @@ def test_proportionality_kinds_carry_kind_specific_fields(
     fixed_percentage_rules = [
         profile.proportionality
         for profile in profiles_2025.values()
-        if profile.proportionality.kind == require_proportionality_kind("fixed_percentage")
+        if profile.proportionality.kind
+        == require_proportionality_kind("fixed_percentage", authority=pinned_operation_for_tests())
     ]
     usage_ratio_rules = [
         profile.proportionality
         for profile in profiles_2025.values()
         if profile.proportionality.kind
         in {
-            require_proportionality_kind("usage_ratio_home_area"),
-            require_proportionality_kind("usage_ratio_personal"),
+            require_proportionality_kind("usage_ratio_home_area", authority=pinned_operation_for_tests()),
+            require_proportionality_kind("usage_ratio_personal", authority=pinned_operation_for_tests()),
         }
     ]
 

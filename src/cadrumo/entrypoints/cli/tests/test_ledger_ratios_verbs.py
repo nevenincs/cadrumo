@@ -123,7 +123,7 @@ def test_ratio_keys_are_grounded_before_the_frontend_projects_bounded_worker_tok
         require_spending_category("unknown-category", authority=authority_operation)
 
     with pytest.raises(RegistryValidationError, match="is not declared"):
-        require_proportionality_kind("bogus")
+        require_proportionality_kind("bogus", authority=authority_operation)
 
     for category in ("", "x" * 129):
         with pytest.raises(ValidationError):
@@ -156,7 +156,7 @@ def test_ratio_keys_are_grounded_before_the_frontend_projects_bounded_worker_tok
         category=SpendingCategory.from_registry("suministros_home_office_luz"),
         label="Home-office electricity",
         notes="Deductible in proportion to the home's business-use floor area.",
-        proportionality_kind=require_proportionality_kind("usage_ratio_home_area").value,
+        proportionality_kind=require_proportionality_kind("usage_ratio_home_area", authority=authority_operation).value,
         override_present=False,
     )
     assert eligible.model_dump(mode="json")["proportionality_kind"] == "usage_ratio_home_area"

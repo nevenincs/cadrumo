@@ -414,7 +414,7 @@ def _retenciones_type2_binding_row_values(
 def registry_schemes_for_modelo(
     aggregation: _RetencionesAggregationProtocol,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> frozenset[RetencionScheme]:
     """Resolve the selected modelo's allowed scheme tokens from fact authority."""
     from .facts.resolution import MappingFactQuery

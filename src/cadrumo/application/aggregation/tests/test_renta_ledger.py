@@ -531,7 +531,7 @@ def test_zero_business_amount_is_reported_as_invalid_fact_issue() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _region_override_profile(category: SpendingCategory) -> CategoryProfile:
+def _region_override_profile(category: SpendingCategory, *, authority: GovernedFactSource) -> CategoryProfile:
     """A SYNTHETIC per-comunidad override profile for wiring tests only.
 
     Fixed 50% deductibility, distinct from the GASTOS_BANCARIOS state profile
@@ -542,7 +542,7 @@ def _region_override_profile(category: SpendingCategory) -> CategoryProfile:
         category=category,
         display_label=tr("Override territorial de prueba"),
         proportionality=ProportionalityRule(
-            kind=require_proportionality_kind("fixed_percentage"),
+            kind=require_proportionality_kind("fixed_percentage", authority=authority),
             fixed_pct=Decimal("0.50"),
             citations=(
                 CategoryCitation(
@@ -609,7 +609,7 @@ def test_region_override_selected_when_residence_matches(authority_operation: Pi
     overrides = {
         ccaa_member("CANARIAS", authority=authority_operation): {
             SpendingCategory.from_registry("gastos_bancarios"): _region_override_profile(
-                SpendingCategory.from_registry("gastos_bancarios")
+                SpendingCategory.from_registry("gastos_bancarios"), authority=authority_operation
             )
         }
     }
@@ -627,7 +627,9 @@ def test_region_override_selected_when_residence_matches(authority_operation: Pi
         )
 
     assert result.issues == ()
-    assert result.observations[0].proportionality_kind == require_proportionality_kind("fixed_percentage")
+    assert result.observations[0].proportionality_kind == require_proportionality_kind(
+        "fixed_percentage", authority=authority_operation
+    )
     assert result.observations[0].deductible_amount == Decimal("50.0000")
 
 
@@ -639,7 +641,7 @@ def test_region_override_undeclared_residence_fails_closed(authority_operation: 
     overrides = {
         ccaa_member("CANARIAS", authority=authority_operation): {
             SpendingCategory.from_registry("gastos_bancarios"): _region_override_profile(
-                SpendingCategory.from_registry("gastos_bancarios")
+                SpendingCategory.from_registry("gastos_bancarios"), authority=authority_operation
             )
         }
     }

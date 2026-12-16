@@ -18,7 +18,7 @@ _RETENCION_CLAVE_FACT_ID: Final[str] = "m111-m115-m123-withholding-scheme-catalo
 def retencion_clave_declarations(
     effective_date: date,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> dict[str, str]:
     """Resolve the complete clave vocabulary and projections from the catalogue."""
     from .facts.resolution import MappingFactQuery, ResolvedMappingFact

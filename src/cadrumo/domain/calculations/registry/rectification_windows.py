@@ -61,7 +61,7 @@ class RectificationPeriodWindows:
 def resolve_rectification_period_windows(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> RectificationPeriodWindows:
     """Resolve the three dated windows for ``effective_date``.
 

@@ -214,7 +214,7 @@ def _country_entities(resolved: ResolvedGovernedFact) -> frozenset[str]:
 def ue_eea_country_codes(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> frozenset[str]:
     """Return the EU/EEA country-code entity set from fact 0123.
 
@@ -264,7 +264,7 @@ class EnvelopeMembership(StrEnum):
 def ue_eea_membership_across_envelope(
     country_code: str | None,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> EnvelopeMembership | None:
     """Return what every edition inside the support envelope says of one country, or ``None`` for no country.
 

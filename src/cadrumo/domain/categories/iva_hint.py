@@ -68,7 +68,7 @@ _ENTRIES_FACT = StringMappingFact(
 def resolve_iva_deductibility_hint_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaDeductibilityHintCatalogue:
     """Resolve the dated IVA hint vocabulary through the facts authority."""
     selected_authority = require_governed_fact_authority(authority, subject="IVA deductibility hint catalogue")
@@ -88,7 +88,7 @@ def require_iva_deductibility_hint(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaDeductibilityHint:
     """Return one registry-declared IVA hint token or refuse it."""
     return resolve_iva_deductibility_hint_catalogue(

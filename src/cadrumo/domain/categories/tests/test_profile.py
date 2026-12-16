@@ -19,6 +19,8 @@ from cadrumo.domain.categories.spending_category import SpendingCategory
 from ....core.citation_grounding import CitationGrounding
 from ....core.i18n.translatable import Translatable as tr
 from ....tests.aeat_literal_fixtures import CITATION_MANUAL_PDF_URL_FIXTURE
+from ...calculations.registry.authority import PinnedAuthorityOperation
+from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ..profile import CategoryProfile
 from ..proportionality import (
@@ -104,32 +106,32 @@ def test_category_citation_accepts_a_missing_quote_only_with_a_stated_reason() -
         )
 
 
-def test_category_profile_rejects_blank_display_label_at_schema_boundary() -> None:
+def test_category_profile_rejects_blank_display_label_at_schema_boundary(operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(ValidationError, match="display_label"):
         CategoryProfile(
             category=SpendingCategory.from_registry("material_oficina"),
             display_label=tr("   "),
-            proportionality=_rule(),
+            proportionality=_rule(authority=operation),
             iva_hint=None,
         )
 
 
-def _rule() -> ProportionalityRule:
+def _rule(*, authority: GovernedFactSource) -> ProportionalityRule:
     return ProportionalityRule(
-        kind=require_proportionality_kind("full_deductible"),
+        kind=require_proportionality_kind("full_deductible", authority=authority),
         citations=(_citation(),),
         notes=tr("Regla de prueba."),
     )
 
 
-def test_category_profile_accepts_profile_without_casilla_projection() -> None:
+def test_category_profile_accepts_profile_without_casilla_projection(operation: PinnedAuthorityOperation) -> None:
     """Profiles carry category semantics, not filing-layout projection."""
 
     profile = CategoryProfile(
         category=SpendingCategory.from_registry("material_oficina"),
         display_label=tr("categories.test_profile.display_label_851219"),
         proportionality=ProportionalityRule(
-            kind=require_proportionality_kind("fixed_percentage"),
+            kind=require_proportionality_kind("fixed_percentage", authority=operation),
             fixed_pct=Decimal("1.00"),
             citations=(_citation(),),
             notes=tr("Perfil sin proyección a casillas."),
@@ -139,7 +141,7 @@ def test_category_profile_accepts_profile_without_casilla_projection() -> None:
     assert profile.category == SpendingCategory.from_registry("material_oficina")
 
 
-def test_category_profile_rejects_stale_casilla_projection_payload() -> None:
+def test_category_profile_rejects_stale_casilla_projection_payload(operation: PinnedAuthorityOperation) -> None:
     """Deleted projection fields must fail validation instead of being dropped."""
 
     with pytest.raises(ValidationError, match=r"Extra inputs are not permitted|projection"):
@@ -148,7 +150,7 @@ def test_category_profile_rejects_stale_casilla_projection_payload() -> None:
                 "category": SpendingCategory.from_registry("material_oficina"),
                 "display_label": {"es": "Material"},
                 "proportionality": {
-                    "kind": require_proportionality_kind("full_deductible"),
+                    "kind": require_proportionality_kind("full_deductible", authority=operation),
                     "citations": [_citation().model_dump(mode="json")],
                     "notes": "Perfil sin proyección a casillas.",
                 },

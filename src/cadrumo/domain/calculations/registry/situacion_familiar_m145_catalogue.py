@@ -83,7 +83,7 @@ _ENTRIES_FACT = StringMappingFact(fact_id=_FACT_ID, date_axis=DateAxis.FILING_PE
 def resolve_situacion_familiar_m145_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> SituacionFamiliarM145Catalogue:
     """Resolve the dated Modelo 145 vocabulary through the facts authority."""
     entries = _ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority)
@@ -123,7 +123,7 @@ def require_situacion_familiar_m145(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> SituacionFamiliarM145:
     """Return a Modelo 145 token only when fact 0142 declares it."""
     return resolve_situacion_familiar_m145_catalogue(
