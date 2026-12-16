@@ -35,6 +35,7 @@ from ...domain.calculations.registry.ledger_renta_gastos_estimacion_directa_bind
 from ...domain.calculations.registry.ledger_renta_gastos_pago_fraccionado_bindings import (
     renta_gastos_pago_fraccionado_target_casilla,
 )
+from ...domain.calculations.registry.prorrata_vocabulary import resolve_input_classification_definition
 from ...domain.renta.actividad_asset.election import WORKFORCE_CONDITIONED_METHODS
 from ...domain.renta.actividad_asset.errors import (
     ActividadAssetAcceleratedDa18DepreciationError,
@@ -257,6 +258,7 @@ def _activity_asset_operations(
             disposal_bounds=pinned_disposal_bounds(operation),
             legal_reference=operation.legal_reference,
             form_for_role=lambda role: form_for_role(role, authority=operation),
+            input_classification=lambda value: resolve_input_classification_definition(value, authority=operation),
         ),
     )
 

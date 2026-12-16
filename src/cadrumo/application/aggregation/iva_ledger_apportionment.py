@@ -353,7 +353,7 @@ def _regime_partitions(
                 sector_id=sector_id,
                 regime=regime,
                 input_classification=classification,
-                deduction_percentage=deductible_percentage_for(classification, percentage),
+                deduction_percentage=deductible_percentage_for(classification, percentage, authority=operation),
                 regularisable=resolve_input_classification_definition(
                     classification, effective_date=revision.valid_from, authority=operation
                 ).uses_general_percentage,

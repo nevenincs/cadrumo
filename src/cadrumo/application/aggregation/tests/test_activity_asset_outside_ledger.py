@@ -14,6 +14,8 @@ from pydantic import ValidationError
 
 from cadrumo.core.hashing import content_hash_hex
 from cadrumo.core.tipos_actividad import TipoActividad
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.prorrata_vocabulary import resolve_input_classification_definition
 from cadrumo.domain.renta.actividad_asset.disposal import ActivityAssetDisposal, ActivityAssetDisposalReason
 from cadrumo.domain.renta.actividad_asset.errors import ActividadAssetValidationError
 from cadrumo.domain.renta.actividad_asset.lifecycle import (
@@ -187,9 +189,14 @@ def test_it_crosses_the_operation_boundary_unchanged() -> None:
     assert restored.revision_id == element.revision_id
 
 
-def test_it_leaves_every_ledger_payment_a_candidate() -> None:
+def test_it_leaves_every_ledger_payment_a_candidate(operation: PinnedAuthorityOperation) -> None:
     row = acquisition_transaction()
 
-    candidates = acquisition_candidates(MemoryLedger(row).load(), ActivityAssetHistory(revisions=(_element(),)), {})
+    candidates = acquisition_candidates(
+        MemoryLedger(row).load(),
+        ActivityAssetHistory(revisions=(_element(),)),
+        {},
+        input_classification=lambda value: resolve_input_classification_definition(value, authority=operation),
+    )
 
     assert [item.transaction_id for item in candidates] == [row.transaction_id]

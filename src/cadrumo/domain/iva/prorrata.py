@@ -91,6 +91,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.money.rounding import round_to_cents
 from ...core.percentage import Percentage
 from ...core.registry_token import StrictRegistryToken
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from .errors import ProrrataInputError
 from .prorrata_especial_parameters import ProrrataEspecialMandatoryParameters
 
@@ -529,8 +530,7 @@ def compute_prorrata_general(
 
 
 def deductible_percentage_for(
-    classification: InputClassification,
-    general_percentage: Decimal,
+    classification: InputClassification, general_percentage: Decimal, *, authority: GovernedFactSource
 ) -> Decimal:
     """Map an input classification to its deductible percentage under LIVA art. 106.Uno.
 
@@ -543,7 +543,7 @@ def deductible_percentage_for(
     from ..calculations.registry.prorrata_vocabulary import resolve_input_classification_definition
 
     try:
-        definition = resolve_input_classification_definition(classification)
+        definition = resolve_input_classification_definition(classification, authority=authority)
     except RegistryValidationError as exc:
         raise ProrrataInputError(str(exc)) from exc
     if definition.uses_general_percentage:

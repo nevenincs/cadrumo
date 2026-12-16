@@ -329,7 +329,7 @@ def resolve_input_classification_definition(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> InputClassificationDefinition:
     """Return one input classification's registry-owned deduction semantics."""
     return resolve_input_classification_catalogue(

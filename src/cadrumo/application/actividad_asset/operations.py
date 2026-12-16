@@ -25,6 +25,7 @@ from ...domain.calculations.registry.actividad_asset_form_options import activit
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryError, RegistryValidationError
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.prorrata_vocabulary import InputClassificationDefinition
 from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.calculations.registry.schema_references import LegalReference, TemporalProjectionDirection
 from ...domain.calculations.registry.temporal import (
@@ -33,6 +34,7 @@ from ...domain.calculations.registry.temporal import (
     select_revision_metadata,
 )
 from ...domain.contribuyente.tax_residence import ResidenceTerritory
+from ...domain.iva.prorrata import InputClassification
 from ...domain.renta.actividad_asset.claims import (
     AmortizationClaim,
     ClaimProjection,
@@ -217,6 +219,7 @@ class ActivityAssetRegisterAuthority:
     m130_periods: Callable[[int], tuple[str, ...]]
     m100_amortization_casillas: Callable[[int], Mapping[AssetKind, CasillaId]]
     form_for_role: Callable[[str], str]
+    input_classification: Callable[[InputClassification], InputClassificationDefinition]
 
 
 def _forecast_revision(history: ActivityAssetHistory, forecast: ScheduledAmortizationCharge) -> ActivityAssetRevision:
@@ -891,7 +894,9 @@ class ActivityAssetOperations:
             for row in catalogue.transactions.values()
             if row.purchase_invoice_evidence_id is not None
         )
-        return acquisition_candidates(catalogue, self._service.reopen(), fingerprints)
+        return acquisition_candidates(
+            catalogue, self._service.reopen(), fingerprints, input_classification=self._authority.input_classification
+        )
 
 
 __all__ = [

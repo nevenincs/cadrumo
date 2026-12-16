@@ -34,11 +34,16 @@ from cadrumo.domain.calculations.registry.ledger_renta_gastos_estimacion_directa
 from cadrumo.domain.calculations.registry.ledger_renta_gastos_pago_fraccionado_bindings import (
     renta_gastos_pago_fraccionado_target_casilla,
 )
+from cadrumo.domain.calculations.registry.prorrata_vocabulary import (
+    InputClassificationDefinition,
+    resolve_input_classification_definition,
+)
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo.domain.calculations.registry.schema_references import LegalReference
 from cadrumo.domain.calculations.registry.snapshot_globals import SupportedFilingYearsCatalogue
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.contribuyente.tax_residence import ResidenceTerritory
+from cadrumo.domain.iva.prorrata import InputClassification
 from cadrumo.domain.renta.actividad_asset.claims import AmortizationClaim
 from cadrumo.domain.renta.actividad_asset.election import DirectEstimationRegime
 from cadrumo.domain.renta.actividad_asset.errors import ActividadAssetClaimConflictError
@@ -154,6 +159,11 @@ def _published_disposal_bounds(revision: ActivityAssetRevision, tax_year: int) -
         return pinned_disposal_bounds(operation)(revision, tax_year)
 
 
+def _published_input_classification(value: InputClassification) -> InputClassificationDefinition:
+    with bundled_indexed_authority().operation() as operation:
+        return resolve_input_classification_definition(value, authority=operation)
+
+
 def memory_register_authority(
     *,
     today: date | None = None,
@@ -192,6 +202,7 @@ def memory_register_authority(
         class_labels=published_class_labels,
         legal_reference=_published_legal_reference,
         form_for_role=_published_form_for_role,
+        input_classification=_published_input_classification,
     )
 
 
