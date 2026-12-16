@@ -134,7 +134,7 @@ def require_iva_cash_accounting_treatment(
     value: object,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaCashAccountingTreatment:
     """Validate one value against the dated cash-accounting vocabulary."""
     return resolve_iva_cash_accounting_catalogue(

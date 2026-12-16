@@ -34,6 +34,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.confirmed_field_resolution import domestic_rate_tier_from_the_document
@@ -224,7 +225,7 @@ def test_a_rate_unregistered_on_the_issue_date_resolves_to_nothing() -> None:
     with bundled_indexed_authority().operation() as operation:
         assert domestic_rate_tier_from_the_document(
             general, invoice_date=floor, operation=operation
-        ) == require_iva_rate_kind("general", effective_date=_ON_DATE)
+        ) == require_iva_rate_kind("general", effective_date=_ON_DATE, authority=pinned_operation_for_tests())
     with (
         pytest.raises(RegistryValidationError, match="outside the supported filing years"),
         bundled_indexed_authority().operation() as operation,

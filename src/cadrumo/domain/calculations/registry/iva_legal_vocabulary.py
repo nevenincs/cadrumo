@@ -88,7 +88,7 @@ class IvaArt69DosServiceCatalogue:
 def resolve_iva_exemption_article_catalogue(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaExemptionArticleCatalogue:
     """Resolve the dated IVA exemption-article vocabulary from governed facts."""
     entries = resolve_scoped_schema_entries(effective_date=effective_date, authority=authority)
@@ -149,7 +149,7 @@ def require_iva_exemption_article(
     value: object,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaExemptionArticle:
     """Validate one value against the dated IVA exemption-article vocabulary."""
     return resolve_iva_exemption_article_catalogue(

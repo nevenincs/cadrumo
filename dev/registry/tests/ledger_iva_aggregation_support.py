@@ -211,7 +211,7 @@ _DOMESTIC_RATE_TIERS: Final[frozenset[str]] = frozenset({"general", "reduced", "
 
 def ledger_iva_aggregation_rate_kind(value: str, *, effective_date: date = date(_FIXTURE_YEAR, 6, 15)) -> IvaRateKind:
     """Resolve a fixture token through the same dated governed catalogue as production."""
-    return require_iva_rate_kind(value, effective_date=effective_date)
+    return require_iva_rate_kind(value, effective_date=effective_date, authority=compiled_bundled_authority())
 
 
 def ledger_iva_aggregation_category(value: str, *, effective_date: date = date(_FIXTURE_YEAR, 6, 15)) -> IvaCategory:
@@ -226,12 +226,14 @@ def ledger_iva_aggregation_flow(value: str, *, effective_date: date = date(_FIXT
 
 def exemption(value: str, *, effective_date: date = date(_FIXTURE_YEAR, 6, 15)) -> IvaExemptionArticle:
     """Resolve a fixture exemption through the dated governed catalogue."""
-    return require_iva_exemption_article(value, effective_date=effective_date)
+    return require_iva_exemption_article(value, effective_date=effective_date, authority=compiled_bundled_authority())
 
 
 def cash_treatment(value: str, *, effective_date: date = date(_FIXTURE_YEAR, 6, 15)) -> IvaCashAccountingTreatment:
     """Resolve a fixture cash treatment through the dated governed catalogue."""
-    return require_iva_cash_accounting_treatment(value, effective_date=effective_date)
+    return require_iva_cash_accounting_treatment(
+        value, effective_date=effective_date, authority=compiled_bundled_authority()
+    )
 
 
 def deduction_kind(value: str, *, effective_date: date = date(_FIXTURE_YEAR, 6, 15)) -> IvaDeductionFactKind:

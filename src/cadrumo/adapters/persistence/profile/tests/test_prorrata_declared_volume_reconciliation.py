@@ -56,7 +56,9 @@ def _sale(
             taxable_base=Decimal("50"),
             iva_rate=Decimal(0),
             iva_amount=Decimal(0),
-            exemption_article=require_iva_exemption_article(article, effective_date=date(year, 10, 10))
+            exemption_article=require_iva_exemption_article(
+                article, effective_date=date(year, 10, 10), authority=authority
+            )
             if (article is not None and article)
             else None,
         )
