@@ -104,10 +104,11 @@ const markKey = (mark: HTMLElement) =>
  * product keeps apart: the local filing work, what has been seen of the tax
  * agency, and what could not be determined at all.
  *
- * The page is one region that scrolls and can hold focus, so the keyboard
- * scrolls it from wherever focus is inside. A control that held focus and
- * has gone, because the read it asked for answered or the sign-in ended,
- * leaves focus on the page rather than on nothing.
+ * Each face scrolls in its own region and neither is inside the other: the
+ * months in their column, the list beside them in its own. A region that
+ * scrolls can hold focus, so the keyboard scrolls it. A control that held
+ * focus and has gone, because the read it asked for answered or the sign-in
+ * ended, leaves focus on the page rather than on nothing.
  */
 export function FilingCalendarView({
   state,
@@ -229,12 +230,15 @@ export function FilingCalendarView({
   const head = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const aside = useRef<HTMLDivElement>(null);
+  const column = useRef<HTMLDivElement>(null);
   // Each scroller is a Tab stop while it scrolls, so the Page and End keys
   // reach it without the pointer.
   const [pageEl, setPageEl] = useState<HTMLElement | null>(null);
   const [asideEl, setAsideEl] = useState<HTMLDivElement | null>(null);
+  const [columnEl, setColumnEl] = useState<HTMLDivElement | null>(null);
   const pageScrolls = useScrolls(pageEl);
   const asideScrolls = useScrolls(asideEl);
+  const columnScrolls = useScrolls(columnEl);
   const takePage = useCallback(
     (el: HTMLElement | null) => {
       root.current = el;
@@ -245,6 +249,10 @@ export function FilingCalendarView({
   const takeAside = useCallback((el: HTMLDivElement | null) => {
     aside.current = el;
     setAsideEl(el);
+  }, []);
+  const takeColumn = useCallback((el: HTMLDivElement | null) => {
+    column.current = el;
+    setColumnEl(el);
   }, []);
   // How much of the page's top the head keeps: all of it, or its controls.
   const kept = useCallback(
@@ -275,7 +283,7 @@ export function FilingCalendarView({
       const el = root.current;
       if (!el) return null;
       const inAside = face === "list" && wideNow.current;
-      const scroller = inAside ? aside.current : el;
+      const scroller = inAside ? aside.current : column.current;
       if (!scroller || !el.querySelector(`.calendar-${face}`)) return null;
       // The list keeps a month's name above its rows as well.
       const name =
@@ -550,7 +558,8 @@ export function FilingCalendarView({
         if (!restore("months")) stands();
         if (window && chosenSeen.current) {
           window.scrollIntoView({ block: "nearest" });
-          ours.current.set(el, el.scrollTop);
+          const scroller = column.current;
+          if (scroller) ours.current.set(scroller, scroller.scrollTop);
         }
       } else if (!(window && bring("months", window, 48)) && !restore("months"))
         stands();
@@ -938,11 +947,36 @@ export function FilingCalendarView({
     body = (
       <div
         className={cn(
-          "calendar-layout",
-          wide && !nothing && "flex items-start",
+          "calendar-layout flex min-h-0 flex-1",
+          wide && !nothing && "items-start",
         )}
       >
-        <div className="min-w-0 flex-1">
+        <div
+          ref={takeColumn}
+          tabIndex={columnScrolls ? 0 : undefined}
+          aria-label={
+            columnScrolls
+              ? t(
+                  !wide && view === "list"
+                    ? "desktop.calendar.view_list"
+                    : "desktop.calendar.view_months",
+                )
+              : undefined
+          }
+          onScroll={(event) =>
+            scrolled(event.currentTarget, wide ? ["months"] : [view])
+          }
+          className={cn(
+            "calendar-scroll relative max-h-full min-h-0 min-w-0 flex-1 self-stretch overflow-y-auto",
+            columnScrolls &&
+              "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+            // With months to show, the scrollbar's room is kept whether or
+            // not there is one: a month drawn whole must not change the
+            // column's width by making it scroll.
+            state.calendar.entries.length + state.calendar.events.length > 0 &&
+              "[scrollbar-gutter:stable]",
+          )}
+        >
           {/* The head stays while the page scrolls under it: the calendar
               opens on the current month, which is seldom the first. Where
               the page is narrow or short only the controls stay, and the
@@ -1164,7 +1198,7 @@ export function FilingCalendarView({
               }
               onScroll={(event) => scrolled(event.currentTarget, ["list"])}
               className={cn(
-                "calendar-aside min-h-0 flex-1 overflow-y-auto [--calendar-head:calc(var(--spacing)*0)]",
+                "calendar-aside relative min-h-0 flex-1 overflow-y-auto [--calendar-head:calc(var(--spacing)*0)]",
                 asideScrolls &&
                   "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
               )}
@@ -1184,19 +1218,11 @@ export function FilingCalendarView({
       aria-label={t("desktop.calendar.title")}
       aria-busy={refreshing || undefined}
       data-head={room.tall ? "whole" : "controls"}
-      // Where the reader is, in the face or faces this page itself scrolls.
-      onScroll={(event) =>
-        scrolled(event.currentTarget, wide ? ["months"] : [view])
-      }
       className={cn(
-        "group/calendar calendar-page @container flex min-h-0 flex-1 flex-col overflow-y-auto bg-background focus-visible:-outline-offset-2",
-        // With months to show, the scrollbar's room is kept whether or
-        // not there is one: a month drawn whole must not change the page's
-        // width by making it scroll. A page that only says something, that
-        // it is loading, withheld or empty, keeps its words in the middle.
-        calendar !== null &&
-          calendar.entries.length + calendar.events.length > 0 &&
-          "[scrollbar-gutter:stable]",
+        "group/calendar calendar-page @container flex min-h-0 flex-1 flex-col bg-background focus-visible:-outline-offset-2",
+        // A calendar scrolls inside its faces. A page that only says
+        // something, that it is loading, withheld or failed, scrolls itself.
+        calendar !== null ? "overflow-hidden" : "overflow-y-auto",
       )}
     >
       {body}
