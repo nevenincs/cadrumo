@@ -1438,7 +1438,6 @@ desktop:
       unavailable: Couldn't check
     title: AEAT data
     unavailable: Can't show AEAT data right now.
-    update: Update
     whole:
       action: Whole history in one step
       confirm: Filed declarations, VAT balance and notifications of every year, in

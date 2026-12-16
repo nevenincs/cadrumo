@@ -1494,7 +1494,6 @@ desktop:
       unavailable: No se pudo comprobar
     title: Datos de la AEAT
     unavailable: Ahora no se pueden mostrar los datos de la AEAT.
-    update: Actualizar
     whole:
       action: Todo el historial de una vez
       confirm: Declaraciones presentadas, saldo de IVA y notificaciones de todos los

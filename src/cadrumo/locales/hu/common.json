@@ -788,7 +788,6 @@
 "desktop.aeat_sync.state.unavailable": "Nem sikerült ellenőrizni",
 "desktop.aeat_sync.title": "AEAT-adatok",
 "desktop.aeat_sync.unavailable": "Az AEAT-adatok most nem jeleníthetők meg.",
-"desktop.aeat_sync.update": "Frissítés",
 "desktop.aeat_sync.whole.action": "Teljes előzmények egy lépésben",
 "desktop.aeat_sync.whole.confirm": "Az összes év benyújtott nyilatkozatai, áfa-egyenlege és értesítései egy lépésben. Indítás után nem állítható le; ha egy része meghiúsul, a már beolvasott adatok megmaradnak.",
 "desktop.background_tasks.active": "{count} folyamatban",
@@ -10965,5 +10964,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "c659496bac0d56f3103182fb35a1cedb31d7576640061a1dc9794b4fe9418c79"
+"source_sha256": "c8514f2da17b09aacaebf5bd45245225cac92d5b65af1ad96decb909825db4e9"
 }

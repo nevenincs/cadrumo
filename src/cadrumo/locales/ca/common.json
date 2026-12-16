@@ -788,7 +788,6 @@
 "desktop.aeat_sync.state.unavailable": "No s'ha pogut comprovar",
 "desktop.aeat_sync.title": "Dades de l'AEAT",
 "desktop.aeat_sync.unavailable": "Ara no es poden mostrar les dades de l'AEAT.",
-"desktop.aeat_sync.update": "Actualitza",
 "desktop.aeat_sync.whole.action": "Tot l'historial d'un cop",
 "desktop.aeat_sync.whole.confirm": "Declaracions presentades, saldo d'IVA i notificacions de tots els anys, d'un cop. No es pot aturar un cop iniciat; si una part falla, es conserva el que s'ha llegit.",
 "desktop.background_tasks.active": "{count} en curs",
@@ -10965,5 +10964,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "bf0ce9fc2cd777569cd36551b2744746145dcd65ed4b45916164b6a447031a2d"
+"source_sha256": "9becd4f5640fbaca744a89e8f8a7e17f110c481b3a6b7a4c495ff8a5593f1e74"
 }

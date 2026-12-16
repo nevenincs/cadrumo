@@ -1471,7 +1471,6 @@ desktop:
       unavailable: Nem sikerült ellenőrizni
     title: AEAT-adatok
     unavailable: Az AEAT-adatok most nem jeleníthetők meg.
-    update: Frissítés
     whole:
       action: Teljes előzmények egy lépésben
       confirm: Az összes év benyújtott nyilatkozatai, áfa-egyenlege és értesítései

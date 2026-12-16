@@ -788,7 +788,6 @@
 "desktop.aeat_sync.state.unavailable": "No se pudo comprobar",
 "desktop.aeat_sync.title": "Datos de la AEAT",
 "desktop.aeat_sync.unavailable": "Ahora no se pueden mostrar los datos de la AEAT.",
-"desktop.aeat_sync.update": "Actualizar",
 "desktop.aeat_sync.whole.action": "Todo el historial de una vez",
 "desktop.aeat_sync.whole.confirm": "Declaraciones presentadas, saldo de IVA y notificaciones de todos los años, de una vez. No se puede detener una vez iniciado; si una parte falla, se conserva lo leído.",
 "desktop.background_tasks.active": "{count} en curso",
@@ -10965,5 +10964,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "e4a56c0fe65a8163bc5e2cbc48a091e7fd485537c2d8ae1fffb0628388f7e5ad"
+"source_sha256": "29f267aa5efbbdaebc9af22ffc6f7875c24b7e38e61847c505d1e03383181a73"
 }

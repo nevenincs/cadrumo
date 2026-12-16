@@ -10,6 +10,7 @@ import {
   type AeatSyncResultsPort,
 } from "../shell/aeatSyncResults";
 import { useStrings } from "../shell/strings";
+import { AeatSyncButton } from "./aeatSync/AeatSyncButton";
 import { PastFilings } from "./home/PastFilings";
 import { SidePaneNotices } from "./panes/SidePaneNotices";
 
@@ -113,9 +114,7 @@ export function PastFilingsTab({
             ) : (
               onUpdate && (
                 <span>
-                  <Button size="xs" variant="outline" onClick={onUpdate}>
-                    {t("desktop.aeat_sync.update")}
-                  </Button>
+                  <AeatSyncButton onAsk={onUpdate} />
                 </span>
               )
             )}

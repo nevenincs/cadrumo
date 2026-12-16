@@ -626,7 +626,6 @@ DESKTOP_INTERFACE_KEYS: Final[frozenset[str]] = _PROFILE_AND_ENGINE_KEYS | froze
         "desktop.aeat_sync.state.unavailable",
         "desktop.aeat_sync.title",
         "desktop.aeat_sync.unavailable",
-        "desktop.aeat_sync.update",
         "desktop.aeat_sync.whole.action",
         "desktop.aeat_sync.whole.confirm",
         "desktop.agent.add_files",

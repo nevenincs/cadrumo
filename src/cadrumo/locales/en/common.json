@@ -788,7 +788,6 @@
 "desktop.aeat_sync.state.unavailable": "Couldn't check",
 "desktop.aeat_sync.title": "AEAT data",
 "desktop.aeat_sync.unavailable": "Can't show AEAT data right now.",
-"desktop.aeat_sync.update": "Update",
 "desktop.aeat_sync.whole.action": "Whole history in one step",
 "desktop.aeat_sync.whole.confirm": "Filed declarations, VAT balance and notifications of every year, in one step. It can't be stopped once started; if part of it fails, what was read is kept.",
 "desktop.background_tasks.active": "{count} in progress",
@@ -10965,5 +10964,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "ea7bdcfe1c7cecc92c0cc9b9882cd0c00ba7c07679c2488876af1ead4f828a97"
+"source_sha256": "49c69d2647b68ff744f29bfa9ccb8735fdcd2805181b4372cb99661208aacff4"
 }
