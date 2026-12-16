@@ -482,7 +482,7 @@ def undeclared_taxpayer_model_facts(
     entity_type: str | None,
     irpf_income_categories: Collection[object],
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[TaxpayerModelFact, ...]:
     """Return the taxpayer-model facts the profile has not stated, all of them, in profile order."""
     stated = {
@@ -495,7 +495,7 @@ def undeclared_taxpayer_model_facts(
 def taxpayer_model_is_declared(
     profile: TaxpayerProfile,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether the profile carries a usable taxpayer model.
 

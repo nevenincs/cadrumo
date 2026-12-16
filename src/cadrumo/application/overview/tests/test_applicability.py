@@ -218,12 +218,12 @@ def test_core_personas_route_to_expected_modelo_verdicts() -> None:
 # ---------------------------------------------------------------------
 
 
-def test_undeclared_profile_is_not_declared() -> None:
+def test_undeclared_profile_is_not_declared(authority_operation: PinnedAuthorityOperation) -> None:
     """The taxpayer-model declared check is False for an undeclared profile."""
 
-    assert taxpayer_model_is_declared(_undeclared()) is False
-    assert taxpayer_model_is_declared(calendar_autonomo()) is True
-    assert taxpayer_model_is_declared(_sociedad_limitada()) is True
+    assert taxpayer_model_is_declared(_undeclared(), authority=authority_operation) is False
+    assert taxpayer_model_is_declared(calendar_autonomo(), authority=authority_operation) is True
+    assert taxpayer_model_is_declared(_sociedad_limitada(), authority=authority_operation) is True
 
 
 def test_undeclared_profile_yields_incomplete_for_every_modelo() -> None:
@@ -249,7 +249,7 @@ def test_undeclared_profile_yields_incomplete_for_every_modelo() -> None:
         ), modelo
 
 
-def test_natural_person_without_income_categories_is_incomplete() -> None:
+def test_natural_person_without_income_categories_is_incomplete(authority_operation: PinnedAuthorityOperation) -> None:
     """A natural person who declared no income category is undeclared:
     the engine cannot tell a landlord from an autónomo, so it refuses
     to guess rather than defaulting to autónomo."""
@@ -259,7 +259,7 @@ def test_natural_person_without_income_categories_is_incomplete() -> None:
         entity_type=EntityType.from_registry("natural_person"),
         iva_regime=IVARegime("GENERAL"),
     )
-    assert taxpayer_model_is_declared(profile) is False
+    assert taxpayer_model_is_declared(profile, authority=authority_operation) is False
     with bundled_indexed_authority().operation() as operation:
         result = derive_modelo_applicability(profile, "130", reference_date=latest_period_end(), operation=operation)
     assert result.verdict is ApplicabilityVerdict.INCOMPLETE
@@ -312,7 +312,7 @@ def test_unruled_modelo_on_declared_profile_uses_unruled_reason(authority_operat
     declared."""
 
     profile = _landlord()
-    assert taxpayer_model_is_declared(profile) is True
+    assert taxpayer_model_is_declared(profile, authority=authority_operation) is True
 
     result = derive_modelo_applicability(
         profile,

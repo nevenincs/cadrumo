@@ -65,7 +65,7 @@ def test_an_activity_axis_without_categories_declares_economic_activity_income(
     assert profile.irpf_income_categories == frozenset(
         {irpf_income_category_actividad_economica_token(authority=_authority_scope)}
     )
-    assert taxpayer_model_is_declared(profile)
+    assert taxpayer_model_is_declared(profile, authority=_authority_scope)
 
 
 def test_explicit_categories_are_kept_as_declared() -> None:
@@ -81,11 +81,11 @@ def test_explicit_categories_are_kept_as_declared() -> None:
     assert {str(category) for category in profile.irpf_income_categories} == {"trabajo"}
 
 
-def test_without_an_activity_axis_the_categories_stay_undeclared() -> None:
+def test_without_an_activity_axis_the_categories_stay_undeclared(_authority_scope: PinnedAuthorityOperation) -> None:
     profile = taxpayer_profile_from_mapping(_NATURAL_PERSON, tax_id_default="12345678Z")
 
     assert profile.irpf_income_categories == frozenset()
-    assert not taxpayer_model_is_declared(profile)
+    assert not taxpayer_model_is_declared(profile, authority=_authority_scope)
 
 
 def test_a_legal_entity_gets_no_irpf_category() -> None:
