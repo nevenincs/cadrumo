@@ -187,7 +187,7 @@ function columns(t: Translate): GridColumn<Row>[] {
     {
       id: "declaration",
       header: t("workspace.declarations.list.column.declaration"),
-      width: 18,
+      width: 14,
       grow: 1,
       sortable: true,
       cell: (row) => (
@@ -212,7 +212,7 @@ function columns(t: Translate): GridColumn<Row>[] {
     {
       id: "deadline",
       header: t("workspace.declarations.list.column.deadline"),
-      width: 18,
+      width: 16,
       sortable: true,
       cell: (row) => (
         // The read model's deadline sentence already names the date; a row
@@ -238,7 +238,7 @@ function columns(t: Translate): GridColumn<Row>[] {
     {
       id: "state",
       header: t("workspace.declarations.list.column.state"),
-      width: 16,
+      width: 12,
       grow: 1,
       sortable: true,
       cell: (row) => <StateCell row={row} t={t} />,
@@ -247,6 +247,7 @@ function columns(t: Translate): GridColumn<Row>[] {
       id: "result",
       header: t("workspace.declarations.list.column.result"),
       width: 10,
+      sticky: "end",
       align: "end",
       sortable: true,
       cell: (row) =>
