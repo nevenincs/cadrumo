@@ -22,19 +22,22 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profi
 from cadrumo.application.operations.error_detail import build_operation_error_detail
 from cadrumo.application.user_profile.capsule_record import ProfileRecordConflictError
 from cadrumo.application.user_profile.descendant_rows import (
-    DESCENDANT_COUNT_PATH,
-    DESCENDANT_OBJECT_PATH,
     DescendantFamilyMutation,
     ProfileDescendantFact,
     ProfileDescendantRow,
     replace_profile_descendants,
 )
+from cadrumo.application.user_profile.fact_reading import ProfileFieldValueRefusalKind, ProfileFieldValueRefusedError
 from cadrumo.application.user_profile.fact_write import apply_manager_profile_field_mutation
 from cadrumo.application.user_profile.family_rows import (
     ProfileFamilyGroupState,
     ProfileViewFamilyGroupItem,
     ProfileViewFamilyRowItem,
     family_row_items,
+)
+from cadrumo.application.user_profile.governed_profile_rows import (
+    DESCENDANT_COUNT_PATH,
+    DESCENDANT_OBJECT_PATH,
 )
 from cadrumo.application.user_profile.household_row_limit import declared_household_row_limit
 from cadrumo.application.user_profile.login_session import authenticate_profile_for_invocation
@@ -423,21 +426,20 @@ def test_economic_dependence_stated_for_a_descendant_who_lives_with_the_taxpayer
     assert f"{DESCENDANT_OBJECT_PATH}.0.dependencia_economica" not in world.facts()
 
 
-def test_a_stored_dependence_survives_adding_another_person_after_the_answer_it_hangs_on_changed(
-    world: _World,
-) -> None:
-    world.replace(_row(birth_date=_BORN, convivencia="false", dependencia_economica="true"))
-    # The cohabitation answer becomes yes by a one-leaf write; the dependence fact is left standing.
-    apply_manager_profile_field_mutation(
-        profile_id=world.profile_id,
-        path=f"{DESCENDANT_OBJECT_PATH}.0.convivencia",
-        value="true",
-        profile_decode_context=world.operation.profile_decode_context(),
-        authority=pinned_operation_for_tests(),
-    )
-    after_change = world.facts()
-    assert after_change[f"{DESCENDANT_OBJECT_PATH}.0.convivencia"] == "true"
-    assert after_change[f"{DESCENDANT_OBJECT_PATH}.0.dependencia_economica"] == "true"
+def test_a_stored_dependence_survives_adding_another_person(world: _World) -> None:
+    world.replace(_row(birth_date=_BORN, convivencia="true", dependencia_economica="true"))
+
+    # A row leaf is not a one-field edit: the generic door refuses it and names the descendants section.
+    with pytest.raises(ProfileFieldValueRefusedError) as refused:
+        apply_manager_profile_field_mutation(
+            profile_id=world.profile_id,
+            path=f"{DESCENDANT_OBJECT_PATH}.0.convivencia",
+            value="false",
+            profile_decode_context=world.operation.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
+        )
+    assert refused.value.kind is ProfileFieldValueRefusalKind.GOVERNED_ROW
+    assert world.facts()[f"{DESCENDANT_OBJECT_PATH}.0.convivencia"] == "true"
 
     latest = world.record()
     replace_profile_descendants(

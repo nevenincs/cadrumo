@@ -397,10 +397,17 @@ def judge_manager_profile_field_mutation(
     profile_decode_context: ProfileDecodeContext,
     authority: GovernedFactSource,
 ) -> JudgedProfileFactChanges:
-    """Judge the manager's one-field trim-or-clear change against the current record, writing nothing."""
+    """Judge the manager's one-field trim-or-clear change against the current record, writing nothing.
+
+    Raises:
+        ProfileFieldValueRefusedError: ``path`` lies in a row object (or is a
+            row count) that only its section's own registered operation writes;
+            nothing is read or written.
+    """
     from ...domain.user_profile.schema import normalize_nie_support_number
     from .profile_record_repository import ProfileRecordRepository
 
+    _refuse_governed_row_path(path)
     current = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
@@ -428,6 +435,32 @@ def judge_manager_profile_field_mutation(
         changes=(UserProfileFact(path=path, value=value or None),),
         schema=schema,
         authority=authority,
+    )
+
+
+def _refuse_governed_row_path(path: str) -> None:
+    """Refuse a one-field write into a row its section's own operation alone admits.
+
+    The row operations judge a whole row against rules a single field cannot
+    see, so the generic door names the field and that section instead of
+    storing what the section would refuse.
+    """
+    from .governed_profile_rows import governed_row_object_path
+
+    object_path = governed_row_object_path(path)
+    if object_path is None:
+        return
+    from ...core.i18n.render import tr
+    from ...domain.user_profile.labels import profile_field_label_key
+    from .fact_reading import ProfileFieldValueRefusalKind, ProfileFieldValueRefusedError
+
+    section_key, _, rest = path.partition(".")
+    door_section, _, door_field = object_path.partition(".")
+    raise ProfileFieldValueRefusedError(
+        path=path,
+        field_label=tr(profile_field_label_key(section_key, rest.partition(".")[0])),
+        kind=ProfileFieldValueRefusalKind.GOVERNED_ROW,
+        door=tr(profile_field_label_key(door_section, door_field)),
     )
 
 

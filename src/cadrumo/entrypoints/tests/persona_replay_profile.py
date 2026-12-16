@@ -52,9 +52,11 @@ from ...application.retencion_soportada_certificado.requests import RetencionSop
 from ...application.retencion_soportada_certificado.results import RetencionSoportadaMutationProjection
 from ...application.user_profile.ascendant_rows import ProfileAscendantFact, ProfileAscendantRow
 from ...application.user_profile.descendant_rows import ProfileDescendantFact, ProfileDescendantRow
-from ...application.user_profile.profile_operation_contracts import (
+from ...application.user_profile.governed_profile_rows import (
     PROFILE_ASCENDANTS_OPERATION_DEFINITION_ID,
     PROFILE_DESCENDANTS_OPERATION_DEFINITION_ID,
+)
+from ...application.user_profile.profile_operation_contracts import (
     PROFILE_FIELD_MUTATION_OPERATION_DEFINITION_ID,
     PROFILE_PATCH_OPERATION_DEFINITION_ID,
     PROFILE_REPEATABLE_ROW_MUTATION_OPERATION_DEFINITION_ID,

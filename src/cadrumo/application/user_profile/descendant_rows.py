@@ -33,13 +33,11 @@ from ...domain.user_profile.errors import UserProfileValidationError
 from ...domain.user_profile.values import UserProfileFact, UserProfileRecord
 from .capsule_record import ProfileRecordConflictError
 from .fact_write import ProfileFactWriteDoor, apply_profile_fact_changes
+from .governed_profile_rows import DESCENDANT_COUNT_PATH, DESCENDANT_OBJECT_PATH
 from .household_person_tax_id import canonical_person_tax_id
 from .household_row_limit import declared_household_row_limit
 from .profile_record_repository import ProfileRecordRepository
 from .projections import record_to_effective_facts
-
-DESCENDANT_OBJECT_PATH: Final = "renta_family.descendiente"
-DESCENDANT_COUNT_PATH: Final = "renta_family.descendientes_count"
 
 _BIRTH_DATE_LEAF: Final = "birth_date"
 _NIF_LEAF: Final = "nif"

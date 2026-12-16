@@ -55,6 +55,7 @@ from ...domain.user_profile.errors import UserProfileValidationError
 from ...domain.user_profile.values import UserProfileFact, UserProfileRecord
 from .edit_baseline import require_profile_edit_baseline
 from .fact_write import ProfileFactWriteDoor, apply_profile_fact_changes
+from .governed_profile_rows import ASCENDANT_COUNT_PATH, ASCENDANT_OBJECT_PATH
 from .household_person_tax_id import canonical_person_tax_id
 from .household_row_limit import declared_household_row_limit
 from .profile_record_repository import ProfileRecordRepository
@@ -63,8 +64,6 @@ from .projections import record_to_effective_facts
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
-ASCENDANT_OBJECT_PATH: Final = "renta_family.ascendiente"
-ASCENDANT_COUNT_PATH: Final = "renta_family.ascendientes_count"
 
 _NIF_LEAF: Final = "nif"
 _NAME_LEAF: Final = "apellidos_nombre"
@@ -399,8 +398,6 @@ def replace_profile_ascendants(
 
 
 __all__ = [
-    "ASCENDANT_COUNT_PATH",
-    "ASCENDANT_OBJECT_PATH",
     "ASCENDANT_ROW_LEAVES",
     "AscendantFamilyMutation",
     "ProfileAscendantFact",
