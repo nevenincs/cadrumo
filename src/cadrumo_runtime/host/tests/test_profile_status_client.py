@@ -123,6 +123,7 @@ def test_native_status_reports_incomplete_and_ready_profiles_with_exact_page_pin
                     ready_id,
                     expected_revision=populated.record_revision,
                     expected_content_digest=populated.content_digest,
+                    authority=authority_operation,
                 )
         finally:
             close_active_bucket_session()

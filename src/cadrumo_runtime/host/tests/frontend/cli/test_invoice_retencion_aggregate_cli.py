@@ -202,6 +202,7 @@ def _m111_capture_profile_preparer(
                 populated.profile_id,
                 expected_revision=populated.record_revision,
                 expected_content_digest=populated.content_digest,
+                authority=authority_operation,
             )
         assert ready.setup_state is ProfileSetupState.COMPLETE
 

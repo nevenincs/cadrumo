@@ -237,7 +237,7 @@ def _casilla_legal_refs(revision: ModeloRevision, casilla_id: CasillaId) -> tupl
     return tuple(dict.fromkeys((*casilla.legal_refs, *binding_legal)))
 
 
-def _family_profile(facts: Mapping[str, str]) -> RentaFamilyProfile:
+def _family_profile(facts: Mapping[str, str], *, authority: GovernedFactSource) -> RentaFamilyProfile:
     """Rebuild the family record through the same reconstruction the figure path uses.
 
     The descendant rows alone cannot answer the Art. 58 household limb: the
@@ -245,7 +245,7 @@ def _family_profile(facts: Mapping[str, str]) -> RentaFamilyProfile:
     descendants without it drops every assimilated descendant from a disclosure
     while the computed mínimo still grants them.
     """
-    return renta_family_profile_from_facts(facts)
+    return renta_family_profile_from_facts(facts, authority=authority)
 
 
 def _profile_fact_strings(
@@ -311,7 +311,7 @@ def collect_minimo_descendientes_prorrata_inferred_diagnostics(
         return ()
     inferred = [
         index
-        for index, descendant in enumerate(_family_profile(facts).descendientes)
+        for index, descendant in enumerate(_family_profile(facts, authority=operation).descendientes)
         if descendant.prorrata_minimo is None and not descendant.custodia_compartida
     ]
     if not inferred:
@@ -453,7 +453,7 @@ def collect_minimo_descendientes_rentas_undeclared_diagnostics(
     facts = _profile_fact_strings(bucket_id, operation=operation, profile=profile)
     if facts is None:
         return ()
-    family = _family_profile(facts)
+    family = _family_profile(facts, authority=operation)
     context = _family_fact_context(scope.registry.filing_year, operation=operation)
     available = family.dependencia_assimilation_available
     undeclared = [
@@ -526,7 +526,7 @@ def collect_minimo_descendientes_entry_date_missing_diagnostics(
     facts = _profile_fact_strings(bucket_id, operation=operation, profile=profile)
     if facts is None:
         return ()
-    family = _family_profile(facts)
+    family = _family_profile(facts, authority=operation)
     context = _family_fact_context(scope.registry.filing_year, operation=operation)
     available = family.dependencia_assimilation_available
     missing = [
@@ -661,7 +661,9 @@ def _guarderia_descendants(
     return _GuarderiaContext(
         casilla_id=casilla_id,
         filing_year=registry_scope.filing_year,
-        descendants=tuple(descendant_list_from_facts(profile_values_under(facts, "renta_family.descendiente."))),
+        descendants=tuple(
+            descendant_list_from_facts(profile_values_under(facts, "renta_family.descendiente."), authority=operation)
+        ),
         family_context=_family_fact_context(registry_scope.filing_year, operation=operation),
         registry_scope=registry_scope,
     )
@@ -796,7 +798,7 @@ def collect_minimo_descendientes_dependencia_diagnostics(
     facts = _profile_fact_strings(bucket_id, operation=operation, profile=profile)
     if facts is None:
         return ()
-    family = _family_profile(facts)
+    family = _family_profile(facts, authority=operation)
     diagnostics: list[CalculationSourceDiagnostic] = []
     granted = family.dependencia_assimilated_indices(
         scope.registry.filing_year,

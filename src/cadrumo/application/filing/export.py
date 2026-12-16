@@ -890,6 +890,7 @@ def render_filing_layout(
         modelo=Modelo(draft.modelo),
         period=draft.period,
         product_software_identity=product_software_identity,
+        authority=authority,
     )
     return prefix + b"".join(occurrence.payload for occurrence in occurrences)
 
@@ -982,6 +983,7 @@ def render_filing_envelope(
         declarant_tax_id=request.draft.subject_tax_id,
         envelope=envelope,
         casilla_values={item.casilla_id: item.value for item in request.draft.values},
+        authority=authority,
     )
     closer = envelope_closer_bytes(
         modelo=request.modelo, period=request.draft.period, envelope=envelope, authority=authority

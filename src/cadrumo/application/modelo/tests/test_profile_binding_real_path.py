@@ -274,6 +274,7 @@ def test_every_scalar_profile_binding_resolves_to_typed_value(
         schema=schema,
         context=family_fact_context(snapshot, operation=authority_operation),
         bucket_id=_BUCKET_ID,
+        authority=authority_operation,
     )
     # The Art. 64/75 anualidades separate-escala flag is derived the same way.
     inject_ordinary_work_maritime_facts(fact_index)

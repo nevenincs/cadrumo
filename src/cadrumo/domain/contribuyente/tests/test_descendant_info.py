@@ -374,7 +374,7 @@ class TestArt58MinimoDescendientesEstatalOracleCases:
 
 
 class TestDescendantFactsRoundtrip:
-    def test_two_descendientes_roundtrip_via_facts(self) -> None:
+    def test_two_descendientes_roundtrip_via_facts(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         """Save 2 DescendantInfo → flat facts → reload → assert equality."""
         d1 = DescendantInfo(
             birth_date=date(FILING_YEAR - 4, 3, 15),
@@ -388,12 +388,12 @@ class TestDescendantFactsRoundtrip:
             convive_con_contribuyente=True,
         )
         original = (d1, d2)
-        facts = descendant_facts_from_list(original)
+        facts = descendant_facts_from_list(original, authority=governed_fact_scope)
         fact_dict = dict(facts)
-        reloaded = descendant_list_from_facts(fact_dict)
-        assert reloaded == original
+        reloaded = descendant_list_from_facts(fact_dict, authority=governed_fact_scope)
+        assert reloaded == tuple(load_descendant_info(d.model_dump(), authority=governed_fact_scope) for d in original)
 
-    def test_anti_tautology_missing_birth_date_drops_entry(self) -> None:
+    def test_anti_tautology_missing_birth_date_drops_entry(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         """Anti-tautology: removing birth_date from facts → entry is silently dropped on reload.
 
         The contract is: an entry without birth_date cannot be reconstructed;
@@ -401,14 +401,14 @@ class TestDescendantFactsRoundtrip:
         corrupted data and reconstruct a wrong DescendantInfo.
         """
         d = DescendantInfo(birth_date=date(FILING_YEAR - 4, 6, 1))
-        facts = dict(descendant_facts_from_list((d,)))
+        facts = dict(descendant_facts_from_list((d,), authority=governed_fact_scope))
         facts.pop("renta_family.descendiente.0.birth_date")
-        reloaded = descendant_list_from_facts(facts)
+        reloaded = descendant_list_from_facts(facts, authority=governed_fact_scope)
         assert len(reloaded) == 0
 
-    def test_count_fact_is_stored(self) -> None:
+    def test_count_fact_is_stored(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         d = DescendantInfo(birth_date=date(FILING_YEAR - 6, 1, 1))
-        facts = dict(descendant_facts_from_list((d,)))
+        facts = dict(descendant_facts_from_list((d,), authority=governed_fact_scope))
         assert facts["renta_family.descendientes_count"] == "1"
 
 
@@ -449,16 +449,20 @@ class TestParseDescendienteFlag:
         assert raised.value.context == {"key": "NIF"}
         assert nif not in str(raised.value)
 
-    def test_missing_nacimiento_raises_value_error(self) -> None:
+    def test_missing_nacimiento_raises_value_error(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         with pytest.raises(ProfileAnswerTypeError, match="NACIMIENTO"):
-            parse_descendiente_flag(f"INSCRIPCION={date(FILING_YEAR, 5, 12).isoformat()}")
+            parse_descendiente_flag(
+                f"INSCRIPCION={date(FILING_YEAR, 5, 12).isoformat()}", authority=governed_fact_scope
+            )
 
-    def test_invalid_discapacidad_raises_value_error(self) -> None:
+    def test_invalid_discapacidad_raises_value_error(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         with pytest.raises(ProfileAnswerTypeError, match="DISCAPACIDAD"):
-            parse_descendiente_flag(f"NACIMIENTO={date(FILING_YEAR - 4, 1, 1).isoformat()},DISCAPACIDAD=50")
+            parse_descendiente_flag(
+                f"NACIMIENTO={date(FILING_YEAR - 4, 1, 1).isoformat()},DISCAPACIDAD=50", authority=governed_fact_scope
+            )
 
-    def test_case_insensitive_keys(self) -> None:
-        d = parse_descendiente_flag(_BIRTH_FLAG.lower())
+    def test_case_insensitive_keys(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
+        d = parse_descendiente_flag(_BIRTH_FLAG.lower(), authority=governed_fact_scope)
         assert d.birth_date == date(FILING_YEAR - 4, 3, 15)
 
     @pytest.mark.parametrize(
@@ -474,17 +478,17 @@ class TestParseDescendienteFlag:
         ),
     )
     def test_convivencia_reads_the_spanish_a_taxpayer_actually_writes(
-        self,
-        spelling: str,
-        expected: bool,
+        self, spelling: str, expected: bool, governed_fact_scope: PinnedAuthorityOperation
     ) -> None:
         """Every spelling the canonical vocabulary accepts reads the same way here."""
-        d = parse_descendiente_flag(f"{_BIRTH_FLAG},CONVIVENCIA={spelling}")
+        d = parse_descendiente_flag(f"{_BIRTH_FLAG},CONVIVENCIA={spelling}", authority=governed_fact_scope)
 
         assert d.convive_con_contribuyente is expected
 
     @pytest.mark.parametrize("key", ("CONVIVENCIA", "CUSTODIA"))
-    def test_an_unreadable_yes_no_refuses_rather_than_claiming(self, key: str) -> None:
+    def test_an_unreadable_yes_no_refuses_rather_than_claiming(
+        self, key: str, governed_fact_scope: PinnedAuthorityOperation
+    ) -> None:
         """A word the vocabulary cannot read must not resolve to a deduction.
 
         Both fields used to answer silently, and both answered in the
@@ -494,7 +498,7 @@ class TestParseDescendienteFlag:
         rather than the Art. 61 half). Opposite booleans, same direction.
         """
         with pytest.raises(ProfileAnswerTypeError, match=key):
-            parse_descendiente_flag(f"{_BIRTH_FLAG},{key}=quizas")
+            parse_descendiente_flag(f"{_BIRTH_FLAG},{key}=quizas", authority=governed_fact_scope)
 
     @pytest.mark.parametrize(
         "flag",
@@ -508,7 +512,9 @@ class TestParseDescendienteFlag:
             f"{_BIRTH_FLAG},GASTOS_GUARDERIA=--5",
         ),
     )
-    def test_an_unreadable_date_or_number_is_an_answer_error(self, flag: str) -> None:
+    def test_an_unreadable_date_or_number_is_an_answer_error(
+        self, flag: str, governed_fact_scope: PinnedAuthorityOperation
+    ) -> None:
         """A mistyped value is the operator's to fix, never an internal failure.
 
         Reproduction: ``config profile descendiente add --descendiente
@@ -517,25 +523,29 @@ class TestParseDescendienteFlag:
         the CLI boundary cannot tell from a defect.
         """
         with pytest.raises(ProfileAnswerTypeError):
-            parse_descendiente_flag(flag)
+            parse_descendiente_flag(flag, authority=governed_fact_scope)
 
-    def test_the_yes_no_refusal_lists_the_spellings_it_accepts(self) -> None:
+    def test_the_yes_no_refusal_lists_the_spellings_it_accepts(
+        self, governed_fact_scope: PinnedAuthorityOperation
+    ) -> None:
         """The refusal has to teach the vocabulary, not just reject the word."""
         with pytest.raises(ProfileAnswerTypeError) as caught:
-            parse_descendiente_flag(f"{_BIRTH_FLAG},CONVIVENCIA=quizas")
+            parse_descendiente_flag(f"{_BIRTH_FLAG},CONVIVENCIA=quizas", authority=governed_fact_scope)
 
         message = str(caught.value)
         assert "sí" in message and "no" in message, "must name the Spanish spellings"
         assert "quizas" in message, "must echo what the operator wrote"
 
-    def test_an_absent_yes_no_still_takes_its_documented_default(self) -> None:
+    def test_an_absent_yes_no_still_takes_its_documented_default(
+        self, governed_fact_scope: PinnedAuthorityOperation
+    ) -> None:
         """Refusing an unreadable VALUE must not start refusing an absent one.
 
         The two defaults are the flag's published contract and point opposite
         ways, so a guard that collapsed absence into the refusal would break
         every short-form invocation.
         """
-        d = parse_descendiente_flag(f"{_BIRTH_FLAG}")
+        d = parse_descendiente_flag(f"{_BIRTH_FLAG}", authority=governed_fact_scope)
 
         assert d.convive_con_contribuyente is True
         assert d.custodia_compartida is False

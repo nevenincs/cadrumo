@@ -17,6 +17,7 @@ from types import SimpleNamespace
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.aggregation import BindingSourceKind
 from ....core.errors.error_codes import resolve_error_message
@@ -318,7 +319,9 @@ def test_an_unsupported_tax_territory_is_named(operation: PinnedAuthorityOperati
 
 def test_a_stored_birth_date_that_is_not_a_date_names_the_descendant() -> None:
     with pytest.raises(ProfileBindingResolutionError) as raised:
-        renta_family_profile_from_facts({"renta_family.descendiente.0.birth_date": "not-a-date"})
+        renta_family_profile_from_facts(
+            {"renta_family.descendiente.0.birth_date": "not-a-date"}, authority=pinned_operation_for_tests()
+        )
     _assert_words(raised.value, "application.modelo.errors.profile_descendant_birth_date_invalid", "1")
 
 

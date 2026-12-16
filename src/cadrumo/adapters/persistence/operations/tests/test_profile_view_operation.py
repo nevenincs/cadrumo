@@ -454,6 +454,7 @@ def test_readiness_issues_adds_canonical_baseline_without_changing_schema_issues
                 profile_id,
                 expected_revision=incomplete.record_revision,
                 expected_content_digest=incomplete.content_digest,
+                authority=authority,
             )
             assert record.setup_state is ProfileSetupState.COMPLETE
             schema = read_profile_view_page(

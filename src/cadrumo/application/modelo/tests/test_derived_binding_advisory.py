@@ -115,7 +115,12 @@ def test_descendants_without_childcare_spend_do_not_fire_the_advisory(
         DescendantInfo(birth_date=date(_YEAR - 1, 2, 10)),
         DescendantInfo(birth_date=date(_YEAR - 9, 7, 4)),
     )
-    record = _record(*(UserProfileFact(path=p, value=v) for p, v in descendant_facts_from_list(descendientes)))
+    record = _record(
+        *(
+            UserProfileFact(path=p, value=v)
+            for p, v in descendant_facts_from_list(descendientes, authority=authority_operation)
+        )
+    )
 
     assert _derived_advisories(record, operation=authority_operation) == ()
 
@@ -153,7 +158,12 @@ def test_no_advisory_on_any_covered_filing_year(
 ) -> None:
     """Every year the registry declares derived bindings for resolves them all."""
     descendientes = (DescendantInfo(birth_date=date(_YEAR - 9, 7, 4)),)
-    record = _record(*(UserProfileFact(path=p, value=v) for p, v in descendant_facts_from_list(descendientes)))
+    record = _record(
+        *(
+            UserProfileFact(path=p, value=v)
+            for p, v in descendant_facts_from_list(descendientes, authority=authority_operation)
+        )
+    )
 
     assert _derived_advisories(record, year=year, operation=authority_operation) == ()
 
@@ -217,7 +227,12 @@ def test_every_derived_binding_actually_resolves_for_an_ordinary_profile(
     advisory being unreachable.
     """
     descendientes = (DescendantInfo(birth_date=date(_YEAR - 1, 2, 10)),)
-    record = _record(*(UserProfileFact(path=p, value=v) for p, v in descendant_facts_from_list(descendientes)))
+    record = _record(
+        *(
+            UserProfileFact(path=p, value=v)
+            for p, v in descendant_facts_from_list(descendientes, authority=authority_operation)
+        )
+    )
     resolution = resolve_profile_sourced_bindings(
         _snapshot(_YEAR),
         bucket_id=_BUCKET,

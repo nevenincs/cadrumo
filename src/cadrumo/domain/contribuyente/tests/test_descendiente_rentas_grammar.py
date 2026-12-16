@@ -30,6 +30,8 @@ from decimal import Decimal
 import pytest
 
 from ....core.errors.hierarchy import ProfileAnswerTypeError
+from ...calculations.registry.authority import PinnedAuthorityOperation
+from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ..descendant_facts import parse_descendiente_flag
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -37,8 +39,8 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 _BIRTH = "NACIMIENTO=2015-03-01"
 
 
-def _rentas(token: str) -> Decimal | None:
-    return parse_descendiente_flag(f"{_BIRTH},RENTAS={token}").rentas_anuales_euros
+def _rentas(token: str, *, authority: GovernedFactSource) -> Decimal | None:
+    return parse_descendiente_flag(f"{_BIRTH},RENTAS={token}", authority=authority).rentas_anuales_euros
 
 
 @pytest.mark.parametrize(
@@ -54,20 +56,24 @@ def _rentas(token: str) -> Decimal | None:
         "Infinity",
     ],
 )
-def test_ambiguous_or_non_canonical_amounts_are_refused(token: str) -> None:
+def test_ambiguous_or_non_canonical_amounts_are_refused(
+    token: str, governed_fact_scope: PinnedAuthorityOperation
+) -> None:
     """Every shape outside the accepted grammar refuses rather than being read."""
     with pytest.raises(ProfileAnswerTypeError):
-        _rentas(token)
+        _rentas(token, authority=governed_fact_scope)
 
 
 @pytest.mark.parametrize(("token", "expected"), [("12500", "12500"), ("12500.75", "12500.75"), ("0", "0")])
-def test_canonical_amounts_are_accepted(token: str, expected: str) -> None:
+def test_canonical_amounts_are_accepted(
+    token: str, expected: str, governed_fact_scope: PinnedAuthorityOperation
+) -> None:
     """The accepted grammar still parses, so the refusal is not a blanket one.
 
     Without this the refusals above would be equally satisfied by a parser that
     rejects everything, which would be a different defect rather than a fix.
     """
-    assert _rentas(token) == Decimal(expected)
+    assert _rentas(token, authority=governed_fact_scope) == Decimal(expected)
 
 
 def test_the_two_readings_of_the_probe_figure_diverge_in_outcome() -> None:
@@ -87,12 +93,12 @@ def test_the_two_readings_of_the_probe_figure_diverge_in_outcome() -> None:
     assert not misread > ceiling
 
 
-def test_a_negative_amount_is_refused_rather_than_clamped() -> None:
+def test_a_negative_amount_is_refused_rather_than_clamped(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """A negative figure refuses; clamping to zero would be the claiming direction."""
     with pytest.raises(ProfileAnswerTypeError):
-        _rentas("-1")
+        _rentas("-1", authority=governed_fact_scope)
 
 
-def test_an_absent_rentas_key_stays_undeclared() -> None:
+def test_an_absent_rentas_key_stays_undeclared(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """Absent is not zero: the predicate reads it as no figure declared."""
-    assert parse_descendiente_flag(_BIRTH).rentas_anuales_euros is None
+    assert parse_descendiente_flag(_BIRTH, authority=governed_fact_scope).rentas_anuales_euros is None

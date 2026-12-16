@@ -517,11 +517,7 @@ def _load_profile_facts(
         bucket_id=bucket_id,
     )
     autonomicas = inject_autonomic_deduccion_facts(
-        fact_index,
-        snapshot,
-        schema=resolved_schema,
-        context=family_context,
-        bucket_id=bucket_id,
+        fact_index, snapshot, schema=resolved_schema, context=family_context, bucket_id=bucket_id, authority=operation
     )
     inject_derived_incremento_guarderia_facts(
         fact_index,

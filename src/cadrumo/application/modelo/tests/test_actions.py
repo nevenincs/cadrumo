@@ -341,9 +341,9 @@ def _minimal_calculation_revision(work_unit: WorkUnit) -> CalculationRevision:
     )
 
 
-def test_iva_ledger_preflight_exemption_is_registry_projected() -> None:
+def test_iva_ledger_preflight_exemption_is_registry_projected(operation: PinnedAuthorityOperation) -> None:
     """The ledger-preflight exemption comes from the IVA vocabulary authority."""
-    assert isinstance(iva_regime_simplificado_token(), IVARegime)
+    assert isinstance(iva_regime_simplificado_token(authority=operation), IVARegime)
 
 
 @pytest.mark.parametrize(
@@ -353,10 +353,12 @@ def test_iva_ledger_preflight_exemption_is_registry_projected() -> None:
         pytest.param("GENERAL", False, id="general-requires-ledger"),
     ),
 )
-def test_iva_ledger_exempt_regime_membership_matches_contract(regime_token: str, expected_member: bool) -> None:
+def test_iva_ledger_exempt_regime_membership_matches_contract(
+    regime_token: str, expected_member: bool, operation: PinnedAuthorityOperation
+) -> None:
     """Only the registry-declared simplified regime bypasses ledger preflight."""
-    regime = require_iva_regime(regime_token)
-    assert (regime == iva_regime_simplificado_token()) is expected_member
+    regime = require_iva_regime(regime_token, authority=operation)
+    assert (regime == iva_regime_simplificado_token(authority=operation)) is expected_member
 
 
 @pytest.mark.parametrize(

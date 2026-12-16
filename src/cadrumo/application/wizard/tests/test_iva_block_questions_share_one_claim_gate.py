@@ -86,7 +86,7 @@ def test_the_composition_is_asked_under_exactly_the_regimes_whose_completeness_o
     assert "SIMPLIFICADO" in asked
     with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
         for choice in _regime_choices(registry_setup_flow):
-            owed = _COMPOSITION in modelo_iva_profile_required_paths({"iva.regime": choice})
+            owed = _COMPOSITION in modelo_iva_profile_required_paths({"iva.regime": choice}, authority=operation)
             assert (choice in asked) is owed, choice
 
 
@@ -113,7 +113,7 @@ def test_the_hydrocarbon_entitlement_is_asked_of_exactly_the_filer_completeness_
             assert order.index(qid) < order.index("iva-hydrocarbon-deposit-advance-payment-deduction-entitled")
             for answer in (True, False):
                 owed = HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH in modelo_iva_profile_required_paths(
-                    {**claimed, path: answer}
+                    {**claimed, path: answer}, authority=operation
                 )
                 assert ((qid, str(answer).lower()) in asked_by) is owed, (qid, answer)
 
@@ -138,7 +138,9 @@ def _expected_gate(flow: WizardFlow, path: str | None) -> WizardVisibility:
     choices = _regime_choices(flow)
     if path == _COMPOSITION:
         with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
-            choices = tuple(choice for choice in choices if iva_regime_owes_m303_regime_composition(choice))
+            choices = tuple(
+                choice for choice in choices if iva_regime_owes_m303_regime_composition(choice, authority=operation)
+            )
     return WizardVisibility(
         any_of=tuple(WizardCondition(question_id="iva-regime", equals=choice) for choice in choices)
     )

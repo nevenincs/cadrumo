@@ -131,11 +131,11 @@ def _active_profile(tmp_path: Path) -> Iterator[None]:
     are stored exactly as ``config profile descendiente add`` would store them.
     """
     with (
-        bundled_indexed_authority().operation(),
+        bundled_indexed_authority().operation() as operation,
         isolated_profile_storage_root(tmp_path=tmp_path),
         open_test_profile_session(_BUCKET),
     ):
-        overrides = dict(descendant_facts_from_list(eligible_descendants()))
+        overrides = dict(descendant_facts_from_list(eligible_descendants(), authority=operation))
         # The surrounding renta facts the M100 annual revision needs to evaluate at
         # all. None of them touches the Art. 58 aggregate; they exist so the
         # calculation reaches casilla 0513 rather than refusing earlier.

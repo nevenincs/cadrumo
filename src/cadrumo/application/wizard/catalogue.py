@@ -424,7 +424,11 @@ def _build_m303_regime_composition_visibility(
     from ...domain.deadlines.profiles import iva_regime_owes_m303_regime_composition
 
     with validating_governed_facts(operation):
-        owing = tuple(token for token in _iva_regime_tokens if iva_regime_owes_m303_regime_composition(token.value))
+        owing = tuple(
+            token
+            for token in _iva_regime_tokens
+            if iva_regime_owes_m303_regime_composition(token.value, authority=operation)
+        )
     return WizardVisibility(
         any_of=tuple(WizardCondition(question_id="iva-regime", equals=token.value) for token in owing),
     )

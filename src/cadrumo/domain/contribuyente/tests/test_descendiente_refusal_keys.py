@@ -15,9 +15,10 @@ from datetime import date
 
 import pytest
 
-from ....core.errors.hierarchy import InternalInvariantError, ProfileAnswerTypeError
+from ....core.errors.hierarchy import ProfileAnswerTypeError
+from ...calculations.registry.authority import PinnedAuthorityOperation
+from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
-from ...calculations.registry.tests.fact_scope import outside_governed_fact_validation
 from ..descendant_facts import descendant_list_from_facts, parse_descendiente_flag
 from ..guarderia_mensual import parse_guarderia_mensual
 from ..meses_trabajo import parse_meses_trabajo
@@ -29,9 +30,9 @@ _BIRTH_DATE = date(filing_year_envelope().horizon - 6, 4, 1).isoformat()
 _BIRTH = f"NACIMIENTO={_BIRTH_DATE}"
 
 
-def _refusal_key(raw: str) -> object:
+def _refusal_key(raw: str, *, authority: GovernedFactSource) -> object:
     with pytest.raises(ProfileAnswerTypeError) as raised:
-        parse_descendiente_flag(raw)
+        parse_descendiente_flag(raw, authority=authority)
     return (raised.value.context or {}).get("key")
 
 
@@ -55,13 +56,15 @@ def _refusal_key(raw: str) -> object:
         (f"{_BIRTH},GASTOS_GUARDERIA_MENSUAL=5:-1", "GASTOS_GUARDERIA_MENSUAL"),
     ],
 )
-def test_each_flag_refusal_carries_the_key_it_is_about(raw: str, key: str) -> None:
-    assert _refusal_key(raw) == key
+def test_each_flag_refusal_carries_the_key_it_is_about(
+    raw: str, key: str, governed_fact_scope: PinnedAuthorityOperation
+) -> None:
+    assert _refusal_key(raw, authority=governed_fact_scope) == key
 
 
-def test_an_unknown_key_refusal_names_no_key() -> None:
+def test_an_unknown_key_refusal_names_no_key(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """The unknown token is operator text, so it never enters the envelope context."""
-    assert _refusal_key(f"{_BIRTH},NOT_A_KEY=1") is None
+    assert _refusal_key(f"{_BIRTH},NOT_A_KEY=1", authority=governed_fact_scope) is None
 
 
 @pytest.mark.parametrize(
@@ -77,9 +80,11 @@ def test_an_unknown_key_refusal_names_no_key() -> None:
         ),
     ],
 )
-def test_a_stored_row_refusal_carries_its_fact_path(facts: dict[str, str], key: str) -> None:
+def test_a_stored_row_refusal_carries_its_fact_path(
+    facts: dict[str, str], key: str, governed_fact_scope: PinnedAuthorityOperation
+) -> None:
     with pytest.raises(ProfileAnswerTypeError) as raised:
-        descendant_list_from_facts(facts)
+        descendant_list_from_facts(facts, authority=governed_fact_scope)
     assert (raised.value.context or {}).get("key") == key
 
 
@@ -98,18 +103,3 @@ def test_every_meses_trabajo_refusal_carries_its_field(raw: str) -> None:
     with pytest.raises(ProfileAnswerTypeError) as raised:
         parse_meses_trabajo(raw, field="FIELD")
     assert (raised.value.context or {}).get("key") == "FIELD"
-
-
-@pytest.mark.parametrize(
-    "raw",
-    [f"{_BIRTH},DISCAPACIDAD=0", f"{_BIRTH},RELACION=tutela"],
-)
-def test_a_missing_authority_scope_is_an_invariant_failure_not_an_answer_refusal(raw: str) -> None:
-    with (
-        outside_governed_fact_validation(),
-        pytest.raises(
-            InternalInvariantError, match="requires an explicit generation-pinned governed-fact scope"
-        ) as raised,
-    ):
-        parse_descendiente_flag(raw)
-    assert not isinstance(raised.value, ProfileAnswerTypeError)

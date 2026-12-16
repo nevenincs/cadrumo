@@ -34,8 +34,9 @@ from cadrumo.application.user_profile.tests.persona_profile_facts import persona
 from cadrumo.core.casilla_id import CasillaId
 from cadrumo.core.period import Period
 from cadrumo.domain.buckets.event import BucketEventType
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.export_xml_dictionary import xml_dictionary_entries
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.contribuyente.descendant_facts import descendant_facts_from_list
 from cadrumo.domain.contribuyente.inventory.records import InventoryLedgerDocument
 from cadrumo.domain.modelos.calculation_revision import CalculationRevision, CalculationRevisionState
@@ -191,12 +192,12 @@ def _calculate(objects: SecureObjectRepository, *, activity_key: str | None) -> 
     ).revision
 
 
-def _family_facts(*, minor_children: bool) -> tuple[UserProfileFact, ...]:
+def _family_facts(*, minor_children: bool, authority: GovernedFactSource) -> tuple[UserProfileFact, ...]:
     return (
         UserProfileFact(path="renta_family.minor_children_in_unit", value=minor_children),
         *(
             UserProfileFact(path=path, value=value)
-            for path, value in descendant_facts_from_list(eligible_descendants())
+            for path, value in descendant_facts_from_list(eligible_descendants(), authority=authority)
         ),
     )
 
@@ -366,9 +367,9 @@ def test_a_complete_return_reaches_the_export_archive_consumer(
 
 @pytest.mark.parametrize("minor_children", [False, True])
 def test_a_claimed_descendant_minimum_with_no_identifying_row_blocks_verification_and_refuses_export(
-    secure_objects: SecureObjectRepository, tmp_path: Path, minor_children: bool
+    secure_objects: SecureObjectRepository, tmp_path: Path, minor_children: bool, operation: PinnedAuthorityOperation
 ) -> None:
-    _seed_filer(criterion=DEVENGO, family=_family_facts(minor_children=minor_children))
+    _seed_filer(criterion=DEVENGO, family=_family_facts(minor_children=minor_children, authority=operation))
     revision = _calculate(secure_objects, activity_key=_ACTIVITY_KEY)
     assert Decimal(revision.casilla_values[_box("MDES")]) > 0
     output = tmp_path / "modelo-100.xml"

@@ -46,6 +46,7 @@ def test_a_completed_profile_missing_a_later_requirement_loads_lists_and_names_i
                 profile_id,
                 expected_revision=current.record_revision,
                 expected_content_digest=current.content_digest,
+                authority=pinned_operation_for_tests(),
             )
             # The record as it was stored before the method was required.
             stored = repository.apply_fact_changes(

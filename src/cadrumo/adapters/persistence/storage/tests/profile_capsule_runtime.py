@@ -365,6 +365,7 @@ def replace_test_profile_record(
                         expected_revision=applied.record_revision,
                         expected_content_digest=applied.content_digest,
                         now=replacement.updated_at,
+                        authority=authority,
                     )
         return repository.load(identity)
 

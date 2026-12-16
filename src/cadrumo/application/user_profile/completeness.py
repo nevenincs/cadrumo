@@ -130,7 +130,7 @@ def _conditional_profile_required_paths(
     """Derive the conditional requirements inside a pinned registry scope."""
     entity_type = _token(values.get(TaxpayerModelFact.ENTITY_TYPE.value)).lower() or None
     required: list[str] = [fact.value for fact in taxpayer_model_required_facts(entity_type, authority=authority)]
-    required.extend(modelo_iva_profile_required_paths(values))
+    required.extend(modelo_iva_profile_required_paths(values, authority=authority))
     required.extend(filing_cadence_profile_required_paths(values))
 
     if (
@@ -351,7 +351,7 @@ def modelo_iva_block_missing_paths(values: Mapping[str, object], *, authority: G
     projection.
     """
     with pinned_registry_scope(authority):
-        return modelo_iva_unanswered_paths(values)
+        return modelo_iva_unanswered_paths(values, authority=authority)
 
 
 def _socio_row_indices(values: Mapping[str, object]) -> tuple[str, ...]:

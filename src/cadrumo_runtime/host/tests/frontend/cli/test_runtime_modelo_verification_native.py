@@ -148,6 +148,7 @@ def test_native_cli_api_key_obeys_exact_enrolled_modelo_scope(
                 profile_id,
                 expected_revision=populated.record_revision,
                 expected_content_digest=populated.content_digest,
+                authority=authority_operation,
             )
         assert ready.setup_state is ProfileSetupState.COMPLETE
         return create_m130_work_unit(period="4T")

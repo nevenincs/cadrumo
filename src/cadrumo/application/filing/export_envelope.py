@@ -206,7 +206,7 @@ def _declared_envelope_period_token(
     period: Period,
     *,
     envelope: FilingEnvelopeDefinition | None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> str:
     """Interpret a scheme-qualified quarter only under an envelope that declares printing it bare."""
     scheme_quarter = period.scheme_quarter
@@ -344,10 +344,11 @@ def render_declared_prefix(
     declarant_tax_id: str | None = None,
     envelope: FilingEnvelopeDefinition | None = None,
     casilla_values: Mapping[CasillaId, object] | None = None,
+    authority: GovernedFactSource,
 ) -> bytes:
     """Render the declared prefix fields to their exact byte extent, or raise."""
     if any(field.role is FilingEnvelopePrefixRole.DECLARANT_TAX_ID for field in prefix_fields):
-        token = _declared_envelope_period_token(period, envelope=envelope)
+        token = _declared_envelope_period_token(period, envelope=envelope, authority=authority)
         if envelope is None or envelope.period_tokens is None or token not in envelope.period_tokens:
             raise FilingExportDesignIntegrityError(
                 "declarant envelope period is outside the range its design lists",
@@ -364,6 +365,7 @@ def render_declared_prefix(
             envelope=envelope,
             casilla_id=field.casilla_id,
             casilla_values=casilla_values,
+            authority=authority,
         )
         for field in prefix_fields
     )
@@ -382,6 +384,7 @@ def _envelope_prefix_structural_value(
     modelo: Modelo,
     period: Period,
     envelope: FilingEnvelopeDefinition | None,
+    authority: GovernedFactSource,
 ) -> str | None:
     match role:
         case FilingEnvelopePrefixRole.MODELO:
@@ -389,9 +392,9 @@ def _envelope_prefix_structural_value(
         case FilingEnvelopePrefixRole.FILING_YEAR:
             return f"{period.filing_year:04d}"
         case FilingEnvelopePrefixRole.PERIOD:
-            return _declared_envelope_period_token(period, envelope=envelope)
+            return _declared_envelope_period_token(period, envelope=envelope, authority=authority)
         case FilingEnvelopePrefixRole.COMPOSED_OPENING_TAG:
-            period_token = _declared_envelope_period_token(period, envelope=envelope)
+            period_token = _declared_envelope_period_token(period, envelope=envelope, authority=authority)
             return (
                 f"{_ENVELOPE_GRAMMAR_LITERALS[FilingEnvelopePrefixRole.OPENING_TAG]}"
                 f"{modelo.value}"
@@ -469,12 +472,15 @@ def _envelope_prefix_role_value(
     envelope: FilingEnvelopeDefinition | None,
     casilla_id: CasillaId | None,
     casilla_values: Mapping[CasillaId, object] | None,
+    authority: GovernedFactSource,
 ) -> str:
     if (literal := _ENVELOPE_GRAMMAR_LITERALS.get(role)) is not None:
         return literal
     if role in _ENVELOPE_FILLER_ROLES:
         return " " * length
-    structural = _envelope_prefix_structural_value(role, modelo=modelo, period=period, envelope=envelope)
+    structural = _envelope_prefix_structural_value(
+        role, modelo=modelo, period=period, envelope=envelope, authority=authority
+    )
     if structural is not None:
         return structural
     identity = _envelope_prefix_identity_value(
@@ -505,6 +511,7 @@ def render_envelope_prefix_field(
     envelope: FilingEnvelopeDefinition | None = None,
     casilla_id: CasillaId | None = None,
     casilla_values: Mapping[CasillaId, object] | None = None,
+    authority: GovernedFactSource,
 ) -> bytes:
     """Render one declared prefix field's ASCII value to its declared byte length, or raise."""
     value = _envelope_prefix_role_value(
@@ -517,6 +524,7 @@ def render_envelope_prefix_field(
         envelope=envelope,
         casilla_id=casilla_id,
         casilla_values=casilla_values,
+        authority=authority,
     )
     try:
         payload = value.encode("ascii")

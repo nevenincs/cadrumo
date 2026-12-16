@@ -909,8 +909,7 @@ def _maternidad_advisories(
         ),
         maternidad_ambiguous_relacion_advisory(
             ambiguous_relacion_hijo_ids(
-                frozenset(hijo_id for hijo_id, _ in maternidad.pairs),
-                profile=profile,
+                frozenset(hijo_id for hijo_id, _ in maternidad.pairs), profile=profile, authority=operation
             ),
             maternidad_casilla_id,
         ),

@@ -14,7 +14,12 @@ from cadrumo.application.overview.coverage import CoverageAdviceReason
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.applicability import derive_modelo_applicability
 from cadrumo.domain.calculations.registry.applicability_models import ApplicabilityVerdict
-from cadrumo.domain.calculations.registry.authority import IndexedRegistryAuthority, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import (
+    IndexedRegistryAuthority,
+    ValidatedRegistryAuthority,
+    bundled_indexed_authority,
+)
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.iva_regime_vocabulary import require_iva_regime
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope, open_ended_revision
 from cadrumo.domain.contribuyente.entity_type import require_entity_type
@@ -35,11 +40,11 @@ _REQUEST_YEAR = _EXERCISE + 1
 _REVISION_ID = str(open_ended_revision("360").id)
 
 
-def _profile(entity: str, regime: str) -> TaxpayerProfile:
+def _profile(entity: str, regime: str, *, authority: GovernedFactSource) -> TaxpayerProfile:
     return TaxpayerProfile(
         tax_id="B00015016",
         entity_type=require_entity_type(entity, authority=compiled_bundled_authority()),
-        iva_regime=require_iva_regime(regime),
+        iva_regime=require_iva_regime(regime, authority=authority),
     )
 
 
@@ -49,7 +54,7 @@ def test_request_specific_eligibility_is_undetermined(entity: str, regime: str) 
     authority = compiled_bundled_authority()
     with bundled_indexed_authority().operation() as operation:
         result = derive_modelo_applicability(
-            _profile(entity, regime),
+            _profile(entity, regime, authority=operation),
             "360",
             reference_date=date(_REQUEST_YEAR, 4, 1),
             authority=authority,
@@ -61,9 +66,13 @@ def test_request_specific_eligibility_is_undetermined(entity: str, regime: str) 
     assert "períodos más cortos" in result.reason
 
 
-def test_missing_entity_is_incomplete_and_303_still_applies_to_general_company() -> None:
+def test_missing_entity_is_incomplete_and_303_still_applies_to_general_company(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     authority = compiled_bundled_authority()
-    missing = TaxpayerProfile(tax_id="B00015016", iva_regime=require_iva_regime("GENERAL"))
+    missing = TaxpayerProfile(
+        tax_id="B00015016", iva_regime=require_iva_regime("GENERAL", authority=governed_fact_scope)
+    )
     with bundled_indexed_authority().operation() as operation:
         assert derive_modelo_applicability(
             missing, "360", reference_date=date(_REQUEST_YEAR, 4, 1), authority=authority, operation=operation
@@ -71,7 +80,7 @@ def test_missing_entity_is_incomplete_and_303_still_applies_to_general_company()
     with bundled_indexed_authority().operation() as operation:
         assert (
             derive_modelo_applicability(
-                _profile("legal_entity", "GENERAL"),
+                _profile("legal_entity", "GENERAL", authority=operation),
                 "303",
                 reference_date=date(_REQUEST_YEAR, 4, 1),
                 authority=authority,
@@ -97,9 +106,9 @@ def test_full_year_request_window_and_schedule() -> None:
 
 
 def test_calendar_advises_and_local_work_does_not_refuse_unknown_request(
-    committed_published_authority: RunPublishedAuthority,
+    committed_published_authority: RunPublishedAuthority, governed_fact_scope: ValidatedRegistryAuthority
 ) -> None:
-    profile = _profile("legal_entity", "GENERAL")
+    profile = _profile("legal_entity", "GENERAL", authority=governed_fact_scope)
     indexed = IndexedRegistryAuthority(committed_published_authority.descriptor_path)
     with indexed.operation() as operation:
         calendar = build_overview_calendar(

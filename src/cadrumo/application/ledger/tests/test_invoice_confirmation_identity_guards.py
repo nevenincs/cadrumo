@@ -228,7 +228,7 @@ def test_confirmation_boundary_refuses_a_reader_or_operator_self_counterparty(
     supplied_tax_id: str | None,
 ) -> None:
     with validating_governed_facts(operation):
-        profile = TaxpayerProfile(tax_id=_COUNTERPARTY, iva_regime=require_iva_regime("GENERAL"))
+        profile = TaxpayerProfile(tax_id=_COUNTERPARTY, iva_regime=require_iva_regime("GENERAL", authority=operation))
 
     @contextmanager
     def authority_operation() -> Generator[object]:

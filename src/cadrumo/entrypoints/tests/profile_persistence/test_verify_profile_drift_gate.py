@@ -45,6 +45,7 @@ from ....application.modelo.profile_drift_gate import (
 from ....application.modelo.verification_actions import verify_modelo_revision_with_preconditions
 from ....application.modelo.verification_preconditions import VerificationFindingPreconditionProjection
 from ....application.operations.error_detail import build_operation_error_detail
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from ....domain.contribuyente.descendant import DescendantInfo
 from ....domain.contribuyente.descendant_facts import descendant_facts_from_list
@@ -101,27 +102,30 @@ def _year() -> int:
     return support.floor
 
 
-def _descendant_facts(year: int) -> tuple[UserProfileFact, ...]:
+def _descendant_facts(year: int, *, authority: GovernedFactSource) -> tuple[UserProfileFact, ...]:
     """Two Art. 58-eligible children, each with the surnames and name the design requires of a row."""
     descendants = (
         DescendantInfo(birth_date=date(year - 14, 3, 4)),
         DescendantInfo(birth_date=date(year - 10, 9, 18)),
     )
     return (
-        *(UserProfileFact(path=path, value=value) for path, value in descendant_facts_from_list(descendants)),
+        *(
+            UserProfileFact(path=path, value=value)
+            for path, value in descendant_facts_from_list(descendants, authority=authority)
+        ),
         UserProfileFact(path="renta_family.descendiente.0.apellidos_nombre", value="Ortega Navarro Pablo"),
         UserProfileFact(path="renta_family.descendiente.1.apellidos_nombre", value="Ortega Navarro Lucia"),
     )
 
 
 @contextmanager
-def _annual_work(tmp_path: Path) -> Generator[SeededOperatorWork]:
+def _annual_work(tmp_path: Path, *, authority: GovernedFactSource) -> Generator[SeededOperatorWork]:
     """Seed the support floor's Modelo 100 and calculate it with the pending carries stated as none."""
     year = _year()
     facts = (
         UserProfileFact(path="tax_residence.ccaa", value="madrid"),
         *RENTA_UNMARRIED_TAXPAYER_FACTS,
-        *_descendant_facts(year),
+        *_descendant_facts(year, authority=authority),
     )
     with (
         profile_adapter_composition(),
@@ -198,7 +202,7 @@ def _bound_selectors(work: SeededOperatorWork) -> frozenset[str]:
 def test_a_descendant_edit_blocks_the_draft_and_calculating_again_clears_it(
     tmp_path: Path, *, operation: PinnedAuthorityOperation
 ) -> None:
-    with _annual_work(tmp_path) as work:
+    with _annual_work(tmp_path, authority=operation) as work:
         calculated = work.require_head()
         assert _ELDER in _read_paths(calculated)
         assert not _with_key(_verify(work, calculated), PROFILE_DRIFT_KEY)
@@ -227,7 +231,7 @@ def test_a_descendant_edit_blocks_the_draft_and_calculating_again_clears_it(
 def test_an_edit_to_a_fact_the_calculation_did_not_read_does_not_fire(
     tmp_path: Path, *, operation: PinnedAuthorityOperation
 ) -> None:
-    with _annual_work(tmp_path) as work:
+    with _annual_work(tmp_path, authority=operation) as work:
         calculated = work.require_head()
         assert _UNREAD not in _read_paths(calculated)
         assert not any(_UNREAD.startswith(prefix) for prefix in _read_prefixes(calculated))
@@ -241,7 +245,7 @@ def test_an_edit_to_a_fact_the_calculation_did_not_read_does_not_fire(
 def test_an_edit_that_reaches_the_casillas_only_through_a_derived_selector_fires(
     tmp_path: Path, *, operation: PinnedAuthorityOperation
 ) -> None:
-    with _annual_work(tmp_path) as work:
+    with _annual_work(tmp_path, authority=operation) as work:
         calculated = work.require_head()
         # No binding names the descendant's date: only the Art. 58 derivation reads it.
         assert _YOUNGER not in _bound_selectors(work)
@@ -255,8 +259,10 @@ def test_an_edit_that_reaches_the_casillas_only_through_a_derived_selector_fires
     assert drift.finding.kind is ModeloVerificationFindingKind.STALE_CALCULATION
 
 
-def test_a_revision_without_recorded_reads_is_disclosed_not_refused(tmp_path: Path) -> None:
-    with _annual_work(tmp_path) as work:
+def test_a_revision_without_recorded_reads_is_disclosed_not_refused(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
+    with _annual_work(tmp_path, authority=authority_operation) as work:
         recorded = work.require_head()
         identity = derive_calculation_revision_id_from_revision(recorded)
         old = recorded.model_copy(update={"profile_read_fingerprint": None})
@@ -285,8 +291,10 @@ def test_a_revision_without_recorded_reads_is_disclosed_not_refused(tmp_path: Pa
     assert not _with_key(findings, PROFILE_DRIFT_KEY)
 
 
-def test_recorded_reads_round_trip_through_the_encrypted_store(tmp_path: Path) -> None:
-    with _annual_work(tmp_path) as work:
+def test_recorded_reads_round_trip_through_the_encrypted_store(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
+    with _annual_work(tmp_path, authority=authority_operation) as work:
         head = work.require_head()
         stored = work.ports.calculation_repository.load(operation=work.operation).get(head.calculation_revision_id)
 
@@ -294,8 +302,10 @@ def test_recorded_reads_round_trip_through_the_encrypted_store(tmp_path: Path) -
     assert stored.profile_read_fingerprint == head.profile_read_fingerprint
 
 
-def test_export_refuses_a_verified_revision_whose_read_facts_were_edited(tmp_path: Path) -> None:
-    with _annual_work(tmp_path) as work:
+def test_export_refuses_a_verified_revision_whose_read_facts_were_edited(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
+    with _annual_work(tmp_path, authority=authority_operation) as work:
         # The gate's subject is the state a grant seals; the stored profile is the real one.
         verified = work.require_head().model_copy(update={"state": CalculationRevisionState.VERIFICADO_COMPLETO})
         unrecorded = verified.model_copy(update={"profile_read_fingerprint": None})
@@ -334,7 +344,7 @@ def test_export_refuses_a_verified_revision_whose_read_facts_were_edited(tmp_pat
 
 
 def test_an_edit_to_a_fact_only_the_ledger_reads_fires(tmp_path: Path, *, operation: PinnedAuthorityOperation) -> None:
-    with _annual_work(tmp_path) as work:
+    with _annual_work(tmp_path, authority=operation) as work:
         calculated = work.require_head()
         # The profile resolver neither binds nor reads it; the calculation's ledger source does.
         assert _LEDGER_ONLY not in _bound_selectors(work)

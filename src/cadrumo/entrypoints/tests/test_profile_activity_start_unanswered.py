@@ -42,6 +42,7 @@ def test_a_profile_without_its_alta_loads_lists_says_why_and_names_the_date(tmp_
                 profile_id,
                 expected_revision=current.record_revision,
                 expected_content_digest=current.content_digest,
+                authority=pinned_operation_for_tests(),
             )
             # Stored before the date was owed.
             stored = repository.apply_fact_changes(

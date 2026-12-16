@@ -28,6 +28,8 @@ from __future__ import annotations
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.iva_regime_vocabulary import require_iva_regime
 from cadrumo.domain.calculations.registry.queries import RegistryQueryService
 from cadrumo.domain.calculations.registry.schedules import applicable_filing_schedules
@@ -45,7 +47,7 @@ _MONTHLY_SCHEDULE = "modelo-216-mensual"
 _QUARTERLY_SCHEDULE = "modelo-216-trimestral"
 
 
-def _retenedor(*, answer: bool | None) -> TaxpayerProfile:
+def _retenedor(*, answer: bool | None, authority: GovernedFactSource) -> TaxpayerProfile:
     """A legal entity that has answered the large-company condition, or has not."""
     authority = compiled_bundled_authority()
     return TaxpayerProfile.model_validate(
@@ -53,7 +55,7 @@ def _retenedor(*, answer: bool | None) -> TaxpayerProfile:
             "tax_id": "B00015016",
             "entity_type": require_entity_type("legal_entity", authority=authority),
             "legal_entity_form": require_legal_entity_form("sl", authority=authority),
-            "iva_regime": require_iva_regime("GENERAL"),
+            "iva_regime": require_iva_regime("GENERAL", authority=authority),
             "enrollment": ModeloEnrollment(large_company=answer),
         },
     )
@@ -69,38 +71,57 @@ def _editions() -> tuple[tuple[str, ModeloRevision], ...]:
     return editions
 
 
-def _selected(*, answer: bool | None, period: str) -> dict[str, tuple[str, ...]]:
+def _selected(*, answer: bool | None, period: str, authority: GovernedFactSource) -> dict[str, tuple[str, ...]]:
     """Return, per edition, the ids of the schedules the resolver selects for one period."""
     return {
         revision_id: tuple(
-            schedule.id for schedule in applicable_filing_schedules(revision, _retenedor(answer=answer), period=period)
+            schedule.id
+            for schedule in applicable_filing_schedules(
+                revision, _retenedor(answer=answer, authority=authority), period=period
+            )
         )
         for revision_id, revision in _editions()
     }
 
 
 @pytest.mark.parametrize("period", _MONTHS)
-def test_a_stated_large_company_is_given_the_monthly_schedule(period: str) -> None:
+def test_a_stated_large_company_is_given_the_monthly_schedule(
+    period: str, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
     """The defect this closes: the stricter filer was given no schedule at all."""
-    assert all(ids == (_MONTHLY_SCHEDULE,) for ids in _selected(answer=True, period=period).values()), period
+    assert all(
+        ids == (_MONTHLY_SCHEDULE,)
+        for ids in _selected(answer=True, period=period, authority=governed_fact_scope).values()
+    ), period
 
 
 @pytest.mark.parametrize("period", _QUARTERS)
-def test_a_stated_ordinary_retenedor_is_given_the_quarterly_schedule(period: str) -> None:
-    assert all(ids == (_QUARTERLY_SCHEDULE,) for ids in _selected(answer=False, period=period).values()), period
+def test_a_stated_ordinary_retenedor_is_given_the_quarterly_schedule(
+    period: str, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
+    assert all(
+        ids == (_QUARTERLY_SCHEDULE,)
+        for ids in _selected(answer=False, period=period, authority=governed_fact_scope).values()
+    ), period
 
 
 @pytest.mark.parametrize("period", (*_MONTHS, *_QUARTERS))
-def test_an_unanswered_condition_is_given_neither_cadence(period: str) -> None:
+def test_an_unanswered_condition_is_given_neither_cadence(
+    period: str, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
     """Neither cadence may be guessed: adding the monthly schedule revives no default."""
-    assert all(ids == () for ids in _selected(answer=None, period=period).values()), period
+    assert all(ids == () for ids in _selected(answer=None, period=period, authority=governed_fact_scope).values()), (
+        period
+    )
 
 
 @pytest.mark.parametrize("period", _MONTHS)
-def test_the_monthly_period_never_selects_the_quarterly_schedule(period: str) -> None:
+def test_the_monthly_period_never_selects_the_quarterly_schedule(
+    period: str, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
     """A filer is on one cadence or the other, never on a mixture of the two."""
     for answer in (True, False):
-        for revision_id, ids in _selected(answer=answer, period=period).items():
+        for revision_id, ids in _selected(answer=answer, period=period, authority=governed_fact_scope).items():
             assert _QUARTERLY_SCHEDULE not in ids, (revision_id, answer, period)
 
 

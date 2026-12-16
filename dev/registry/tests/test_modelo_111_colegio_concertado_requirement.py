@@ -75,15 +75,13 @@ def _schema() -> ProfileSchemaDefinition:
 
 
 def _profile(
-    *,
-    has_employees: bool | None,
-    epigraphs: tuple[str | None, ...],
+    *, has_employees: bool | None, epigraphs: tuple[str | None, ...], authority: GovernedFactSource
 ) -> TaxpayerProfile:
     """A natural person with economic-activity income, as the defect's consultant is."""
     return TaxpayerProfile(
         tax_id="00000000T",
         entity_type=require_entity_type("natural_person", authority=compiled_bundled_authority()),
-        iva_regime=require_iva_regime("GENERAL"),
+        iva_regime=require_iva_regime("GENERAL", authority=authority),
         has_employees=has_employees,
         activity_iae_epigraphs=epigraphs,
     )
@@ -169,7 +167,8 @@ def test_the_committed_schema_conditions_the_requirement_rather_than_demanding_i
 def test_a_consultant_with_no_employees_owes_nothing(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     """The defect: this profile was refused Modelo 111 for an irrelevant prerequisite."""
     state = _requirement(
-        _profile(has_employees=False, epigraphs=(_CONSULTANT_EPIGRAPH,)), authority=governed_fact_scope
+        _profile(has_employees=False, epigraphs=(_CONSULTANT_EPIGRAPH,), authority=governed_fact_scope),
+        authority=governed_fact_scope,
     )
 
     assert state is ModeloScopedRequirementState.DERIVED_ABSENT
@@ -178,13 +177,19 @@ def test_a_consultant_with_no_employees_owes_nothing(governed_fact_scope: Valida
 def test_a_teaching_centre_that_pays_employees_owes_the_attestation(
     governed_fact_scope: ValidatedRegistryAuthority,
 ) -> None:
-    state = _requirement(_profile(has_employees=True, epigraphs=(_TEACHING_EPIGRAPH,)), authority=governed_fact_scope)
+    state = _requirement(
+        _profile(has_employees=True, epigraphs=(_TEACHING_EPIGRAPH,), authority=governed_fact_scope),
+        authority=governed_fact_scope,
+    )
 
     assert state is ModeloScopedRequirementState.REQUIRED
 
 
 def test_an_employer_outside_the_ensenanza_groups_owes_nothing(governed_fact_scope: ValidatedRegistryAuthority) -> None:
-    state = _requirement(_profile(has_employees=True, epigraphs=(_CONSULTANT_EPIGRAPH,)), authority=governed_fact_scope)
+    state = _requirement(
+        _profile(has_employees=True, epigraphs=(_CONSULTANT_EPIGRAPH,), authority=governed_fact_scope),
+        authority=governed_fact_scope,
+    )
 
     assert state is ModeloScopedRequirementState.DERIVED_ABSENT
 
@@ -193,7 +198,9 @@ def test_one_teaching_activity_among_several_is_enough_to_owe_it(
     governed_fact_scope: ValidatedRegistryAuthority,
 ) -> None:
     state = _requirement(
-        _profile(has_employees=True, epigraphs=(_CONSULTANT_EPIGRAPH, _TEACHING_EPIGRAPH)),
+        _profile(
+            has_employees=True, epigraphs=(_CONSULTANT_EPIGRAPH, _TEACHING_EPIGRAPH), authority=governed_fact_scope
+        ),
         authority=governed_fact_scope,
     )
 
@@ -207,7 +214,7 @@ def test_an_unstated_employee_answer_owes_that_answer_instead(governed_fact_scop
 
     requirement = modelo_scoped_requirement(
         field,
-        profile=_profile(has_employees=None, epigraphs=(_TEACHING_EPIGRAPH,)),
+        profile=_profile(has_employees=None, epigraphs=(_TEACHING_EPIGRAPH,), authority=governed_fact_scope),
         schema=schema,
         effective_date=_EFFECTIVE,
         authority=governed_fact_scope,
@@ -225,7 +232,7 @@ def test_an_unclassified_activity_owes_its_epigraph_instead(governed_fact_scope:
 
     requirement = modelo_scoped_requirement(
         field,
-        profile=_profile(has_employees=True, epigraphs=(None,)),
+        profile=_profile(has_employees=True, epigraphs=(None,), authority=governed_fact_scope),
         schema=schema,
         effective_date=_EFFECTIVE,
         authority=governed_fact_scope,

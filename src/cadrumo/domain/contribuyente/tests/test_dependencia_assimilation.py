@@ -29,8 +29,9 @@ from pydantic import ValidationError
 from cadrumo.domain.calculations.registry.tests.published_authority import PublishedGovernedFactSource
 
 from ....core.errors.hierarchy import ProfileAnswerTypeError
+from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
-from ..descendant import DescendantInfo
+from ..descendant import DescendantInfo, load_descendant_info
 from ..descendant_facts import (
     descendant_facts_from_list,
     descendant_list_from_facts,
@@ -130,7 +131,7 @@ def test_a_non_cohabiting_descendant_without_an_affirmative_takes_nothing(
     assert _eligible(profile) == 0, reason
 
 
-def test_unset_and_an_explicit_no_are_distinguishable_end_to_end() -> None:
+def test_unset_and_an_explicit_no_are_distinguishable_end_to_end(operation: PinnedAuthorityOperation) -> None:
     """The tri-state survives the fact boundary rather than collapsing on the way.
 
     They mean different things - one is answerable, the other has been answered
@@ -140,9 +141,11 @@ def test_unset_and_an_explicit_no_are_distinguishable_end_to_end() -> None:
     unset = _child(convive_con_contribuyente=False)
     declined = _child(convive_con_contribuyente=False, dependencia_economica=False)
 
-    reloaded = descendant_list_from_facts(dict(descendant_facts_from_list((unset, declined))))
+    reloaded = descendant_list_from_facts(
+        dict(descendant_facts_from_list((unset, declined), authority=operation)), authority=operation
+    )
 
-    assert reloaded == (unset, declined)
+    assert reloaded == tuple(load_descendant_info(d.model_dump(), authority=operation) for d in (unset, declined))
     assert reloaded[0].dependencia_economica is None
     assert reloaded[1].dependencia_economica is False
 
@@ -242,17 +245,26 @@ def test_cohabitation_is_never_overloaded_to_carry_the_dependency_case() -> None
 
 
 @pytest.mark.parametrize(("token", "expected"), [("true", True), ("false", False)])
-def test_the_flag_parser_carries_the_dependency_answer(token: str, expected: bool) -> None:
-    parsed = parse_descendiente_flag(f"NACIMIENTO=2012-01-01,CONVIVENCIA=false,DEPENDENCIA={token}")
+def test_the_flag_parser_carries_the_dependency_answer(
+    token: str, expected: bool, operation: PinnedAuthorityOperation
+) -> None:
+    parsed = parse_descendiente_flag(
+        f"NACIMIENTO=2012-01-01,CONVIVENCIA=false,DEPENDENCIA={token}", authority=operation
+    )
 
     assert parsed.dependencia_economica is expected
 
 
-def test_omitting_the_flag_key_leaves_the_answer_unset() -> None:
-    assert parse_descendiente_flag(f"NACIMIENTO={date(_YEAR - 12, 1, 1).isoformat()}").dependencia_economica is None
+def test_omitting_the_flag_key_leaves_the_answer_unset(operation: PinnedAuthorityOperation) -> None:
+    assert (
+        parse_descendiente_flag(
+            f"NACIMIENTO={date(_YEAR - 12, 1, 1).isoformat()}", authority=operation
+        ).dependencia_economica
+        is None
+    )
 
 
-def test_an_unreadable_dependency_answer_refuses_rather_than_defaulting() -> None:
+def test_an_unreadable_dependency_answer_refuses_rather_than_defaulting(operation: PinnedAuthorityOperation) -> None:
     """A word the vocabulary cannot read is not an answer.
 
     Refusing matters more here than on a two-state field: resolving a typo onto
@@ -260,10 +272,12 @@ def test_an_unreadable_dependency_answer_refuses_rather_than_defaulting() -> Non
     ``True`` would grant one nobody asserted.
     """
     with pytest.raises((ProfileAnswerTypeError, ValidationError)):
-        parse_descendiente_flag(f"NACIMIENTO={date(_YEAR - 12, 1, 1).isoformat()},DEPENDENCIA=perhaps")
+        parse_descendiente_flag(
+            f"NACIMIENTO={date(_YEAR - 12, 1, 1).isoformat()},DEPENDENCIA=perhaps", authority=operation
+        )
 
 
-def test_the_profile_anualidades_figure_survives_a_strict_roundtrip() -> None:
+def test_the_profile_anualidades_figure_survives_a_strict_roundtrip(operation: PinnedAuthorityOperation) -> None:
     """Every defaultable field non-default, then strict equality across the boundary."""
     original = RentaFamilyProfile(
         descendientes=(
@@ -284,14 +298,22 @@ def test_the_profile_anualidades_figure_survives_a_strict_roundtrip() -> None:
     )
 
     reloaded = RentaFamilyProfile(
-        descendientes=descendant_list_from_facts(dict(descendant_facts_from_list(original.descendientes))),
+        descendientes=descendant_list_from_facts(
+            dict(descendant_facts_from_list(original.descendientes, authority=operation)), authority=operation
+        ),
         anualidades_alimentos_euros=original.anualidades_alimentos_euros,
     )
 
-    assert reloaded == original
+    assert reloaded == original.model_copy(
+        update={
+            "descendientes": tuple(
+                load_descendant_info(d.model_dump(), authority=operation) for d in original.descendientes
+            )
+        }
+    )
 
 
-def test_deleting_the_stored_dependency_fact_changes_the_reloaded_record() -> None:
+def test_deleting_the_stored_dependency_fact_changes_the_reloaded_record(operation: PinnedAuthorityOperation) -> None:
     """Anti-tautology proof, and the degradation is toward under-grant.
 
     Without this, the roundtrip above could pass over a boundary that never
@@ -300,24 +322,24 @@ def test_deleting_the_stored_dependency_fact_changes_the_reloaded_record() -> No
     than to an affirmative that would grant one.
     """
     supporter = _child(convive_con_contribuyente=False, dependencia_economica=True)
-    facts = dict(descendant_facts_from_list((supporter,)))
+    facts = dict(descendant_facts_from_list((supporter,), authority=operation))
     assert facts.pop("renta_family.descendiente.0.dependencia_economica") == "true"
 
-    (reloaded,) = descendant_list_from_facts(facts)
+    (reloaded,) = descendant_list_from_facts(facts, authority=operation)
 
     assert reloaded != supporter
     assert reloaded.dependencia_economica is None
     assert _eligible(_profile(reloaded)) == 0
 
 
-def test_a_corrupted_stored_dependency_fact_refuses_rather_than_coercing() -> None:
+def test_a_corrupted_stored_dependency_fact_refuses_rather_than_coercing(operation: PinnedAuthorityOperation) -> None:
     """A present but unreadable stored value is refused on the read path too."""
     supporter = _child(convive_con_contribuyente=False, dependencia_economica=True)
-    facts = dict(descendant_facts_from_list((supporter,)))
+    facts = dict(descendant_facts_from_list((supporter,), authority=operation))
     facts["renta_family.descendiente.0.dependencia_economica"] = "maybe"
 
     with pytest.raises((ProfileAnswerTypeError, ValidationError)):
-        descendant_list_from_facts(facts)
+        descendant_list_from_facts(facts, authority=operation)
 
 
 def test_a_negative_anualidades_figure_is_refused() -> None:

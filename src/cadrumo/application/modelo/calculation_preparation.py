@@ -386,11 +386,13 @@ def _resolved_binding_ids_for_required_binding_gate(
     return tuple(sorted(resolved.difference(unresolved_relation_targets).difference(unresolved_bindings)))
 
 
-def _iva_regime_from_path_values(profile_values: Mapping[str, str]) -> IVARegime | None:
+def _iva_regime_from_path_values(
+    profile_values: Mapping[str, str], *, authority: GovernedFactSource
+) -> IVARegime | None:
     value = profile_values.get("iva.regime")
     if value is None or not value.strip():
         return None
-    return require_iva_regime(value.strip())
+    return require_iva_regime(value.strip(), authority=authority)
 
 
 _LEDGER_PREFLIGHT_BINDING_SOURCES = frozenset(
@@ -655,8 +657,8 @@ def ledger_preflight_hold(
     )
     if not ledger_preflight_sources:
         return None
-    iva_regime = _iva_regime_from_path_values(profile_values)
-    if iva_regime is not None and iva_regime == iva_regime_simplificado_token():
+    iva_regime = _iva_regime_from_path_values(profile_values, authority=operation)
+    if iva_regime is not None and iva_regime == iva_regime_simplificado_token(authority=operation):
         return None
     from ..ledger.preflight import preflight_ledger_tax_readiness
 

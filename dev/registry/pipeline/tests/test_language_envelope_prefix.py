@@ -77,6 +77,7 @@ def test_exact_language_prefix_from_approved_casilla(
             period=Period.from_year_and_code(year, "0A"),
             product_software_identity=identity,
             casilla_values={"decl.idioma": language},
+            authority=authority_operation,
         )
         assert len(rendered) == 328
         assert rendered[:17] == f"<T{modelo}0{year}0A0000>".encode("ascii")
@@ -94,6 +95,7 @@ def test_exact_language_prefix_from_approved_casilla(
                 period=Period.from_year_and_code(year, "0A"),
                 product_software_identity=identity,
                 casilla_values={} if value is None else {"decl.idioma": value},
+                authority=authority_operation,
             )
         assert refused.value.casilla_id == "decl.idioma"
 

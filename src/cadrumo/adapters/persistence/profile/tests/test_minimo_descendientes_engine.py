@@ -119,7 +119,10 @@ def test_profile_binding_resolution_routes_aggregate_into_decimal_channel(
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET, label=_PROFILE_LABEL):
         descendientes = (DescendantInfo(birth_date=date(_FILING_YEAR - 12, 4, 1)),)
-        facts = [UserProfileFact(path=path, value=value) for path, value in descendant_facts_from_list(descendientes)]
+        facts = [
+            UserProfileFact(path=path, value=value)
+            for path, value in descendant_facts_from_list(descendientes, authority=authority_operation)
+        ]
         seed_test_profile_record(
             create_user_profile_record(
                 setup_state=ProfileSetupState.INCOMPLETE,
@@ -152,7 +155,10 @@ def test_profile_descendant_facts_feed_the_worked_example_minimo_and_downstream_
             DescendantInfo(birth_date=date(year - 9, 1, 1)),
             DescendantInfo(birth_date=date(year - 1, 1, 15)),
         )
-        facts = [UserProfileFact(path=path, value=value) for path, value in descendant_facts_from_list(descendientes)]
+        facts = [
+            UserProfileFact(path=path, value=value)
+            for path, value in descendant_facts_from_list(descendientes, authority=authority_operation)
+        ]
         seed_test_profile_record(
             create_user_profile_record(
                 setup_state=ProfileSetupState.INCOMPLETE,
@@ -231,7 +237,10 @@ def test_profile_binding_resolution_routes_madrid_autonomico_into_decimal_channe
             DescendantInfo(birth_date=date(_FILING_YEAR - 16, 1, 1)),
             DescendantInfo(birth_date=date(_FILING_YEAR - 12, 1, 1)),
         )
-        facts = [UserProfileFact(path=path, value=value) for path, value in descendant_facts_from_list(descendientes)]
+        facts = [
+            UserProfileFact(path=path, value=value)
+            for path, value in descendant_facts_from_list(descendientes, authority=authority_operation)
+        ]
         seed_test_profile_record(
             create_user_profile_record(
                 setup_state=ProfileSetupState.INCOMPLETE,

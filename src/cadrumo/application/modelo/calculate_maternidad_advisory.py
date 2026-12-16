@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from ...core.casilla_id import CasillaId
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.contribuyente.descendant_facts import descendant_list_from_facts
 from ...domain.contribuyente.descendant_maternity import relacion_is_ambiguous_for_maternidad
 from ..aggregation.source_mesh import CalculationSourceDiagnostic
@@ -96,9 +97,7 @@ def maternidad_cotizaciones_figure_advisory(
 
 
 def ambiguous_relacion_hijo_ids(
-    contributing_hijo_ids: frozenset[str],
-    *,
-    profile: ModeloWorkProfile,
+    contributing_hijo_ids: frozenset[str], *, profile: ModeloWorkProfile, authority: GovernedFactSource
 ) -> frozenset[str]:
     """*contributing_hijo_ids* whose stored ``relacion`` is the unstated default.
 
@@ -126,7 +125,7 @@ def ambiguous_relacion_hijo_ids(
         for fact in profile_facts_under(profile.record.facts, "renta_family.descendiente.")
         if fact.value is not None
     }
-    descendientes = descendant_list_from_facts(facts)
+    descendientes = descendant_list_from_facts(facts, authority=authority)
     return frozenset(
         hijo_id
         for hijo_id in contributing_hijo_ids

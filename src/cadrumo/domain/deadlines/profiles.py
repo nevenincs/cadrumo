@@ -409,7 +409,7 @@ def _resolve_profile_relationship_fields(
     authority: GovernedFactSource,
 ) -> _ProfileRelationshipFields:
     """Resolve IVA detail, grouped rosters, and enrollment facts."""
-    unanswered = modelo_iva_unanswered_paths(canonical) if withhold_unanswered_iva_block else ()
+    unanswered = modelo_iva_unanswered_paths(canonical, authority=authority) if withhold_unanswered_iva_block else ()
     return {
         "iva": _resolve_modelo_iva_profile(canonical, typed, unanswered=unanswered, authority=authority),
         "iva_block_unanswered_paths": unanswered,
@@ -593,7 +593,9 @@ def profile_claims_modelo_iva_block(values: Mapping[str, object]) -> bool:
     return any(_declared(values.get(path)) for path in sorted(MODELO_IVA_BLOCK_CLAIMING_PATHS))
 
 
-def modelo_iva_profile_required_paths(values: Mapping[str, object]) -> tuple[str, ...]:
+def modelo_iva_profile_required_paths(
+    values: Mapping[str, object], *, authority: GovernedFactSource
+) -> tuple[str, ...]:
     """Return the profile paths a claimed Modelo IVA block obliges ``values`` to carry.
 
     Empty when no IVA fact is declared at all, so a taxpayer with no IVA
@@ -605,7 +607,8 @@ def modelo_iva_profile_required_paths(values: Mapping[str, object]) -> tuple[str
     waived = {
         *(
             ("iva.m303_regime_composition",)
-            if _is_pure_recargo_equivalencia(values) or _implied_m303_regime_composition(values) is not None
+            if _is_pure_recargo_equivalencia(values, authority=authority)
+            or _implied_m303_regime_composition(values, authority=authority) is not None
             else ()
         ),
         *(() if owes_hydrocarbon_deposit_entitlement(values) else (HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH,)),
@@ -630,13 +633,17 @@ def owes_hydrocarbon_deposit_entitlement(values: Mapping[str, object]) -> bool:
     return any(_stated_yes(values.get(path)) for path in ("iva.redeme_enrolled", FILING_CADENCE_LARGE_COMPANY_PATH))
 
 
-def modelo_iva_unanswered_paths(values: Mapping[str, object]) -> tuple[str, ...]:
+def modelo_iva_unanswered_paths(values: Mapping[str, object], *, authority: GovernedFactSource) -> tuple[str, ...]:
     """Return the paths a claimed Modelo IVA block obliges ``values`` to carry but leaves unanswered.
 
     In :data:`MODELO_IVA_BLOCK_REQUIRED_PATHS` order; empty when the block is
     unclaimed or complete.
     """
-    return tuple(path for path in modelo_iva_profile_required_paths(values) if not _declared(values.get(path)))
+    return tuple(
+        path
+        for path in modelo_iva_profile_required_paths(values, authority=authority)
+        if not _declared(values.get(path))
+    )
 
 
 #: The large-company condition (LIVA art. 121 volume, RIVA art. 71.3) decides
@@ -673,7 +680,7 @@ def _stated_yes(value: object) -> bool:
     return value is True or (isinstance(value, str) and value.strip().lower() == "true")
 
 
-def iva_regime_owes_m303_regime_composition(regime: str) -> bool:
+def iva_regime_owes_m303_regime_composition(regime: str, *, authority: GovernedFactSource) -> bool:
     """Report whether a filer declaring ``regime`` and no composition still owes the Modelo 303 composition.
 
     False when the regime settles it (a general-regime filer) or leaves nothing for it to
@@ -681,7 +688,10 @@ def iva_regime_owes_m303_regime_composition(regime: str) -> bool:
     this so they ask exactly what :func:`modelo_iva_profile_required_paths` demands.
     """
     values = {"iva.regime": regime}
-    return not (_is_pure_recargo_equivalencia(values) or _implied_m303_regime_composition(values) is not None)
+    return not (
+        _is_pure_recargo_equivalencia(values, authority=authority)
+        or _implied_m303_regime_composition(values, authority=authority) is not None
+    )
 
 
 def _declared(value: object) -> bool:
@@ -694,7 +704,7 @@ def _required_iva_bool(value: object, *, path: str) -> bool:
     return value
 
 
-def _is_pure_recargo_equivalencia(values: Mapping[str, object]) -> bool:
+def _is_pure_recargo_equivalencia(values: Mapping[str, object], *, authority: GovernedFactSource) -> bool:
     """Report whether the declared IVA regime is the recargo de equivalencia and no composition is stated.
 
     A retailer whose only regime is the recargo de equivalencia is charged the recargo by its
@@ -706,12 +716,14 @@ def _is_pure_recargo_equivalencia(values: Mapping[str, object]) -> bool:
     if token is None:
         return False
     try:
-        return token == iva_regime_recargo_equivalencia_token()
+        return token == iva_regime_recargo_equivalencia_token(authority=authority)
     except RegistryValidationError:
         return False
 
 
-def _implied_m303_regime_composition(values: Mapping[str, object]) -> M303RegimeComposition | None:
+def _implied_m303_regime_composition(
+    values: Mapping[str, object], *, authority: GovernedFactSource
+) -> M303RegimeComposition | None:
     """Return the composition a declared regime settles when no composition is stated.
 
     Every supported Modelo 303 design answers the "tributa exclusivamente en
@@ -726,7 +738,7 @@ def _implied_m303_regime_composition(values: Mapping[str, object]) -> M303Regime
         return None
     try:
         catalogue = resolve_iva_regime_catalogue()
-        if token not in catalogue.self_assessment_tokens or token == iva_regime_simplificado_token():
+        if token not in catalogue.self_assessment_tokens or token == iva_regime_simplificado_token(authority=authority):
             return None
         return m303_general_only_regime_composition()
     except RegistryValidationError:
@@ -748,10 +760,10 @@ def _resolve_m303_regime_composition(
 ) -> M303RegimeComposition | None:
     """Resolve the Modelo 303 composition: declared, settled by the regime, or none for a recargo retailer."""
     if not typed.iva_m303_regime_composition:
-        implied = _implied_m303_regime_composition(canonical)
+        implied = _implied_m303_regime_composition(canonical, authority=authority)
         if implied is not None:
             return implied
-        if _is_pure_recargo_equivalencia(canonical):
+        if _is_pure_recargo_equivalencia(canonical, authority=authority):
             return None
         raise ProfileError(
             f"iva.m303_regime_composition must be explicitly declared for Modelo IVA; "

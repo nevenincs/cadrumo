@@ -284,6 +284,7 @@ def _provisioned_sandbox_profile(*, published: bool = False) -> Generator[None]:
                 SANDBOX_PROFILE_ID,
                 expected_revision=record.record_revision,
                 expected_content_digest=record.content_digest,
+                authority=authority,
             )
         # A production registration records the empty filing catalogue. The
         # synthetic docs taxpayer also has an explicit empty legal-case

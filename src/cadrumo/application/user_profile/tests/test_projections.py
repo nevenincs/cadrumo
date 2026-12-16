@@ -143,7 +143,7 @@ def test_projection_for_taxpayer_preserves_explicit_iva_regime_for_natural_perso
     profile = projection_for_taxpayer(record, schema=_SCHEMA, authority=operation)
 
     assert profile.tax_id == "12345678Z"
-    assert profile.iva_regime == iva_regime_exento_token()
+    assert profile.iva_regime == iva_regime_exento_token(authority=operation)
 
 
 def test_projection_for_taxpayer_accepts_a_flat_mapping_directly(operation: PinnedAuthorityOperation) -> None:

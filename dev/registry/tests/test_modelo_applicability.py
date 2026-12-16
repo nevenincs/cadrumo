@@ -78,7 +78,7 @@ with validating_governed_facts(_BUNDLED_AUTHORITY):
     _ACTIVIDAD_ECONOMICA = require_irpf_income_category("actividad_economica")
     _CAPITAL_INMOBILIARIO = require_irpf_income_category("capital_inmobiliario")
     _TRABAJO = require_irpf_income_category("trabajo")
-    _IVA_GENERAL = require_iva_regime("GENERAL")
+    _IVA_GENERAL = require_iva_regime("GENERAL", authority=_BUNDLED_AUTHORITY)
     _DIRECTA_NORMAL = irpf_estimation_regime_directa_normal_token(authority=_BUNDLED_AUTHORITY)
     _DIRECTA_SIMPLIFICADA = irpf_estimation_regime_directa_simplificada_token(authority=_BUNDLED_AUTHORITY)
     _OBJETIVA = irpf_estimation_regime_objetiva_token(authority=_BUNDLED_AUTHORITY)
@@ -86,7 +86,10 @@ with validating_governed_facts(_BUNDLED_AUTHORITY):
     _IMPATRIADO = irpf_special_regime_impatriado_token(authority=_BUNDLED_AUTHORITY)
     _RESIDENT_IRPF = require_fiscal_residency("resident_irpf")
     _NON_RESIDENT_IRNR = require_fiscal_residency("non_resident_irnr")
-    _NON_PERIODIC_IVA_REGIMES = (require_iva_regime("EXENTO"), require_iva_regime("RECARGO_EQUIVALENCIA"))
+    _NON_PERIODIC_IVA_REGIMES = (
+        require_iva_regime("EXENTO", authority=_BUNDLED_AUTHORITY),
+        require_iva_regime("RECARGO_EQUIVALENCIA", authority=_BUNDLED_AUTHORITY),
+    )
 _FACT_GATED_MODELO_CASES: tuple[tuple[str, _FactUpdateParams], ...] = (
     ("115", {"pays_rent_with_retencion": True}),
     ("180", {"pays_rent_with_retencion": True}),

@@ -137,7 +137,7 @@ typed enum, a strict model, or an explicit check. This one was the exception.
 def _discapacidad_grade(
     value: int | None,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> int | None:
     if value is None or value not in accepted_descendant_disability_grades(authority=authority):
         return None
@@ -147,7 +147,7 @@ def _discapacidad_grade(
 def descendant_facts_from_list(
     descendientes: Sequence[DescendantInfo],
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> list[tuple[str, str]]:
     """Return a list of (path, canonical-value-string) tuples for all DescendantInfo entries.
 
@@ -176,7 +176,7 @@ def _append_present_facts(
 def _identity_fact_values(
     descendant: DescendantInfo,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[tuple[str, str | None], ...]:
     """Serialise relationship evidence, omitting the ordinary default relation."""
     return (
@@ -329,7 +329,7 @@ def _stored_relacion(
     *,
     index: int,
     key: str,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> DescendantRelacion | None:
     """Read one descendant's stored relación, refusing a token outside the registry catalogue.
 
@@ -367,7 +367,7 @@ def _stored_relacion(
 def descendant_list_from_facts(
     facts: dict[str, str],
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[DescendantInfo, ...]:
     """Reconstruct a tuple of DescendantInfo from a flat profile-fact dict.
 
@@ -400,7 +400,7 @@ def _descendant_from_stored_row(
     index: int,
     row: dict[str, str],
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> DescendantInfo:
     """Hydrate one complete descendant record from its canonical fact row."""
     birth_raw = row["birth_date"]
@@ -426,9 +426,7 @@ def _descendant_from_stored_row(
         "nif": row.get("nif"),
         "apellidos_nombre": row.get("apellidos_nombre"),
     }
-    if authority is not None:
-        return create_descendant_info(authority=authority, **fields)
-    return DescendantInfo.model_validate(fields)
+    return create_descendant_info(authority=authority, **fields)
 
 
 def _stored_optional_date(raw: str | None) -> date | None:
@@ -460,7 +458,7 @@ def _stored_civil_fields(
     row: dict[str, str],
     *,
     index: int,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> _CivilFields:
     inscripcion_raw = row.get("inscripcion_registro_civil")
     acogimiento_raw = row.get("acogimiento_resolucion")
@@ -786,7 +784,7 @@ def _flag_birth_date(parts: dict[str, str], *, raw: str) -> date:
 def parse_descendiente_flag(
     raw: str,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> DescendantInfo:
     """Parse a ``--descendiente NACIMIENTO=YYYY-MM-DD,...`` flag value.
 
@@ -891,9 +889,7 @@ def parse_descendiente_flag(
         "nif": _flag_nif(parts.get("NIF"), authority=authority),
         "apellidos_nombre": parts.get("APELLIDOS_NOMBRE") or None,
     }
-    if authority is not None:
-        return create_descendant_info(authority=authority, **fields)
-    return DescendantInfo.model_validate(fields)
+    return create_descendant_info(authority=authority, **fields)
 
 
 def _flag_nif(raw: str | None, *, authority: GovernedFactSource | None) -> str | None:
@@ -917,7 +913,7 @@ def _flag_nif(raw: str | None, *, authority: GovernedFactSource | None) -> str |
 def _flag_civil_fields(
     parts: dict[str, str],
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> _CivilFields:
     inscripcion_raw = parts.get("INSCRIPCION")
     acogimiento_raw = parts.get("ACOGIMIENTO")

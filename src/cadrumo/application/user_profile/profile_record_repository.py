@@ -419,7 +419,7 @@ class ProfileRecordRepository:
         expected_revision: int,
         expected_content_digest: str,
         now: datetime | None = None,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> UserProfileRecord:
         """CAS-complete setup; the lifecycle owns the physical replacement.
 

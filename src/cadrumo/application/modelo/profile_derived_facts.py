@@ -18,6 +18,7 @@ from ...core.tipos_actividad import TipoActividad
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.form_codes import resolve_form_codes
 from ...domain.calculations.registry.formula_runtime_ops import resolve_parameter
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.irpf_regimes import (
     irpf_estimation_regime_directa_normal_token,
     irpf_estimation_regime_directa_simplificada_token,
@@ -480,7 +481,7 @@ def derived_selector_for_snapshot(
 
 
 def renta_family_profile_from_facts(
-    fact_index: Mapping[str, UserProfileFactValue],
+    fact_index: Mapping[str, UserProfileFactValue], *, authority: GovernedFactSource
 ) -> RentaFamilyProfile:
     """Rebuild the canonical family record from the stored profile facts.
 
@@ -536,7 +537,7 @@ def renta_family_profile_from_facts(
         fact_key: str(value) for fact_key, value in fact_items_under(fact_index, "renta_family.descendiente.").items()
     }
     return RentaFamilyProfile(
-        descendientes=descendant_list_from_facts(descendant_facts),
+        descendientes=descendant_list_from_facts(descendant_facts, authority=authority),
         anualidades_alimentos_euros=_declared_anualidades_alimentos(fact_index),
     )
 
@@ -817,7 +818,7 @@ def inject_derived_minimo_descendientes_facts(
         fact_index.pop(autonomico_key, None)
         return frozenset({estatal_key, autonomico_key})
 
-    profile = renta_family_profile_from_facts(fact_index)
+    profile = renta_family_profile_from_facts(fact_index, authority=operation)
     second_filer_indicated = second_entitled_filer_indicated(fact_index)
 
     birth_order_amounts, menor_tres_supplement, fallecimiento_amount = estatal_tranches
@@ -953,7 +954,7 @@ def inject_derived_anualidades_eligibility_facts(
         # same predicate as the aggregates; leaving it unresolved keeps the two
         # surfaces from disagreeing about who holds the mínimo.
         return
-    descendientes = renta_family_profile_from_facts(fact_index).descendientes
+    descendientes = renta_family_profile_from_facts(fact_index, authority=operation).descendientes
     shared_custody = any(
         descendant.custodia_compartida
         and descendant.is_eligible_ordinary(
@@ -1050,7 +1051,7 @@ def inject_derived_incremento_guarderia_facts(
     if thresholds is None:
         return
 
-    profile = renta_family_profile_from_facts(fact_index)
+    profile = renta_family_profile_from_facts(fact_index, authority=operation)
     for key, limited in consumers:
         increment = profile.incremento_guarderia_0613(
             snapshot.filing_year,
@@ -1070,6 +1071,7 @@ def incremento_guarderia_rows_lacking_cotizaciones(
     snapshot: RegistrySnapshot,
     *,
     context: FamilyFactResolutionContext,
+    authority: GovernedFactSource,
 ) -> tuple[int, ...]:
     """The descendant rows whose guardería increment awaits a cotizaciones figure the profile never stated.
 
@@ -1082,7 +1084,7 @@ def incremento_guarderia_rows_lacking_cotizaciones(
     thresholds = resolved_minimo_descendientes_thresholds(snapshot)
     if cap_anual is None or thresholds is None:
         return ()
-    return renta_family_profile_from_facts(fact_index).guarderia_rows_lacking_cotizaciones(
+    return renta_family_profile_from_facts(fact_index, authority=authority).guarderia_rows_lacking_cotizaciones(
         snapshot.filing_year, thresholds=thresholds, cap_anual=cap_anual, context=context
     )
 

@@ -14,6 +14,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ...adapters.persistence.storage.tests.profile_capsule_runtime import bound_test_profile_record
 from ...application.user_profile.profile_operation_contracts import PROFILE_COMPLETE_SETUP_OPERATION_DEFINITION_ID
@@ -106,6 +107,7 @@ def test_a_filled_profile_is_offered_the_completion_it_then_takes_and_stops_offe
                 profile_id,
                 expected_revision=current.record_revision,
                 expected_content_digest=current.content_digest,
+                authority=pinned_operation_for_tests(),
             )
         assert _offers(overview_items(profile_id, operation)) == []
         assert _status(profile_id, operation).notices == ()

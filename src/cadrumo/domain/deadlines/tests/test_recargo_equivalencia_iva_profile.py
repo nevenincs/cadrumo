@@ -7,6 +7,7 @@ regimes has nothing to describe. Every other regime must still state one.
 
 import pytest
 
+from ...calculations.registry.authority import PinnedAuthorityOperation
 from ..errors import ProfileError
 from ..profiles import modelo_iva_profile_required_paths, taxpayer_profile_from_mapping
 
@@ -71,16 +72,20 @@ def test_an_unknown_composition_is_refused_even_under_the_recargo_regime() -> No
         )
 
 
-def test_completeness_does_not_ask_a_recargo_retailer_for_a_composition() -> None:
-    recargo = modelo_iva_profile_required_paths(_facts("RECARGO_EQUIVALENCIA"))
-    simplified = modelo_iva_profile_required_paths(_facts("SIMPLIFICADO"))
+def test_completeness_does_not_ask_a_recargo_retailer_for_a_composition(operation: PinnedAuthorityOperation) -> None:
+    recargo = modelo_iva_profile_required_paths(_facts("RECARGO_EQUIVALENCIA"), authority=operation)
+    simplified = modelo_iva_profile_required_paths(_facts("SIMPLIFICADO"), authority=operation)
 
     assert _COMPOSITION not in recargo
     assert _COMPOSITION in simplified
     assert set(simplified) - set(recargo) == {_COMPOSITION}
 
 
-def test_completeness_asks_a_recargo_retailer_that_states_one_to_keep_it_valid() -> None:
-    required = modelo_iva_profile_required_paths(_facts("RECARGO_EQUIVALENCIA", composition="general"))
+def test_completeness_asks_a_recargo_retailer_that_states_one_to_keep_it_valid(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    required = modelo_iva_profile_required_paths(
+        _facts("RECARGO_EQUIVALENCIA", composition="general"), authority=operation
+    )
 
     assert _COMPOSITION in required

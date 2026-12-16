@@ -407,6 +407,7 @@ def test_native_api_ledger_status_requires_all_periods_even_when_query_selects_o
                 profile_id,
                 expected_revision=populated.record_revision,
                 expected_content_digest=populated.content_digest,
+                authority=authority_operation,
             )
         assert ready.setup_state is ProfileSetupState.COMPLETE
         seeded = invoke_cached_cli(

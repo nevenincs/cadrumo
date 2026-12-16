@@ -261,6 +261,7 @@ class ProfileReviewDoors:
                 self.profile_id,
                 expected_revision=current.record_revision,
                 expected_content_digest=current.content_digest,
+                authority=self.operation,
             )
         )
 

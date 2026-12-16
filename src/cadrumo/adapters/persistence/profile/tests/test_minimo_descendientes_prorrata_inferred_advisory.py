@@ -30,7 +30,8 @@ from .....application.modelo.tests.advisory_diagnostic_assertions import operato
 from .....application.modelo.tests.advisory_diagnostic_repositories import advisory_diagnostic_repositories
 from .....core.casilla_id import CasillaId
 from .....core.modelo import Modelo
-from .....domain.calculations.registry.authority import bundled_indexed_authority
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.schema import ModeloRevision
 from .....domain.contribuyente.descendant import DescendantInfo
 from .....domain.contribuyente.descendant_facts import descendant_facts_from_list
@@ -82,14 +83,18 @@ def _revision(modelo: str = Modelo("100").value, period_token: str = _ANNUAL_PER
     return published_authority_operation().snapshot(modelo, filing_year=_FILING_YEAR, period=period_token).revision
 
 
-def _write(*descendants: DescendantInfo, **profile_facts: str) -> None:
-    facts = [UserProfileFact(path=p, value=v) for p, v in descendant_facts_from_list(list(descendants))]
+def _write(*descendants: DescendantInfo, authority: GovernedFactSource, **profile_facts: str) -> None:
+    facts = [
+        UserProfileFact(path=p, value=v) for p, v in descendant_facts_from_list(list(descendants), authority=authority)
+    ]
     facts.extend(UserProfileFact(path=path, value=value) for path, value in profile_facts.items())
     set_active_test_profile_facts(tuple(facts))
 
 
-def _write_household(*descendants: DescendantInfo, signals: dict[str, str] | None = None) -> None:
-    _write(*descendants, **(_inferred_second_filer() if signals is None else signals))
+def _write_household(
+    *descendants: DescendantInfo, authority: GovernedFactSource, signals: dict[str, str] | None = None
+) -> None:
+    _write(*descendants, authority=authority, **(_inferred_second_filer() if signals is None else signals))
 
 
 def _collect(
@@ -130,16 +135,18 @@ def _child(*, custodia_compartida: bool = False, prorrata_minimo: bool | None = 
 # ---------------------------------------------------------------------------
 
 
-def test_fires_when_the_prorrata_was_inferred_rather_than_answered() -> None:
+def test_fires_when_the_prorrata_was_inferred_rather_than_answered(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """A partnered filer declaring individually, with no explicit answer on record."""
-    _write_household(_child())
+    _write_household(_child(), authority=authority_operation)
     diagnostics = _collect()
     assert len(diagnostics) == 1
     assert diagnostics[0].source_kind == _KIND
     assert diagnostics[0].casilla_id == _ESTATAL_CASILLA
 
 
-def test_the_advisory_grounds_from_the_casilla_it_addresses() -> None:
+def test_the_advisory_grounds_from_the_casilla_it_addresses(authority_operation: PinnedAuthorityOperation) -> None:
     """Casilla-derived, not advisory-asserted: norma 1ª has no finer catalogue entry.
 
     The whole-article ``ley-35-2006:art-61`` entry already grounds the norma 1ª
@@ -147,13 +154,13 @@ def test_the_advisory_grounds_from_the_casilla_it_addresses() -> None:
     that sentence), which is what casilla 0513 already references -- nothing
     finer exists to mint on ``asserted_legal_refs``.
     """
-    _write_household(_child())
+    _write_household(_child(), authority=authority_operation)
     diagnostic = _collect()[0]
     assert diagnostic.legal_refs == ("ley-35-2006:art-56", "ley-35-2006:art-58", "ley-35-2006:art-61")
     assert diagnostic.asserted_legal_refs == ()
 
 
-def test_the_message_names_the_descendant_and_both_corrections() -> None:
+def test_the_message_names_the_descendant_and_both_corrections(authority_operation: PinnedAuthorityOperation) -> None:
     """The chosen default is only defensible if the operator can act on the message.
 
     Under-claiming is disclosed rather than silent ONLY if the advisory says
@@ -161,7 +168,7 @@ def test_the_message_names_the_descendant_and_both_corrections() -> None:
     direction. A message naming one direction would push every correction the
     same way.
     """
-    _write_household(_child())
+    _write_household(_child(), authority=authority_operation)
     message = operator_text(_collect()[0])
     assert "renta_family.descendiente.0" in message
     assert "PRORRATA=false" in message
@@ -173,22 +180,22 @@ def test_the_message_names_the_descendant_and_both_corrections() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_silent_when_the_operator_answered_explicitly() -> None:
+def test_silent_when_the_operator_answered_explicitly(authority_operation: PinnedAuthorityOperation) -> None:
     """An explicit answer is not an inference, in either direction."""
-    _write_household(_child(prorrata_minimo=True))
+    _write_household(_child(prorrata_minimo=True), authority=authority_operation)
     assert _collect() == ()
 
-    _write_household(_child(prorrata_minimo=False))
+    _write_household(_child(prorrata_minimo=False), authority=authority_operation)
     assert _collect() == ()
 
 
-def test_silent_when_shared_custody_decided_it() -> None:
+def test_silent_when_shared_custody_decided_it(authority_operation: PinnedAuthorityOperation) -> None:
     """Custodia compartida is a declared fact, not an inference from marital status."""
-    _write_household(_child(custodia_compartida=True))
+    _write_household(_child(custodia_compartida=True), authority=authority_operation)
     assert _collect() == ()
 
 
-def test_silent_when_no_second_filer_is_indicated() -> None:
+def test_silent_when_no_second_filer_is_indicated(authority_operation: PinnedAuthorityOperation) -> None:
     """An unpartnered filer takes the full mínimo; nothing was inferred away."""
     _write_household(
         _child(),
@@ -196,11 +203,12 @@ def test_silent_when_no_second_filer_is_indicated() -> None:
             "renta_taxpayer.marital_status": RentaMaritalStatus.SOLTERO.code,
             "renta_filing.declaration_type": "1",
         },
+        authority=authority_operation,
     )
     assert _collect() == ()
 
 
-def test_silent_for_a_married_conjunta_return() -> None:
+def test_silent_for_a_married_conjunta_return(authority_operation: PinnedAuthorityOperation) -> None:
     """Both progenitores inside one unit, so no prorrata is applied to disclose."""
     _write_household(
         _child(),
@@ -208,30 +216,35 @@ def test_silent_for_a_married_conjunta_return() -> None:
             "renta_taxpayer.marital_status": RentaMaritalStatus.CASADO.code,
             "renta_filing.declaration_type": "2",
         },
+        authority=authority_operation,
     )
     assert _collect() == ()
 
 
-def test_silent_when_nothing_is_being_claimed() -> None:
-    _write_household(_child())
+def test_silent_when_nothing_is_being_claimed(authority_operation: PinnedAuthorityOperation) -> None:
+    _write_household(_child(), authority=authority_operation)
     assert _collect(_NOTHING_CLAIMED) == ()
 
 
-def test_silent_for_another_modelo() -> None:
-    _write_household(_child())
+def test_silent_for_another_modelo(authority_operation: PinnedAuthorityOperation) -> None:
+    _write_household(_child(), authority=authority_operation)
     assert _collect(modelo=Modelo("303").value, period_token=_QUARTERLY_PERIOD) == ()
 
 
-def test_names_only_the_descendants_whose_factor_was_inferred() -> None:
+def test_names_only_the_descendants_whose_factor_was_inferred(authority_operation: PinnedAuthorityOperation) -> None:
     """A mixed household discloses the inference and not the declared answers."""
-    _write_household(_child(prorrata_minimo=False), _child(), _child(custodia_compartida=True))
+    _write_household(
+        _child(prorrata_minimo=False), _child(), _child(custodia_compartida=True), authority=authority_operation
+    )
     message = _collect()[0].message
     assert "renta_family.descendiente.1" in message
     assert "renta_family.descendiente.0" not in message
     assert "renta_family.descendiente.2" not in message
 
 
-def test_the_conjunta_branch_is_pinned_on_the_codes_the_schema_can_store() -> None:
+def test_the_conjunta_branch_is_pinned_on_the_codes_the_schema_can_store(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Art. 82.1's two modalities, on the ONLY values this field can hold.
 
     ``renta_taxpayer.marital_status`` is constrained to the ECIVIL enum, so a
@@ -262,20 +275,22 @@ def test_the_conjunta_branch_is_pinned_on_the_codes_the_schema_can_store() -> No
 
     # And the same codes survive the write door, which is what makes them the
     # values production actually sees.
-    _write_household(_child(), signals=unmarried)
+    _write_household(_child(), signals=unmarried, authority=authority_operation)
     assert len(_collect()) == 1
-    _write_household(_child(), signals=married)
+    _write_household(_child(), signals=married, authority=authority_operation)
     assert _collect() == ()
 
 
-def test_the_message_stays_inside_its_length_bound_for_a_large_household() -> None:
+def test_the_message_stays_inside_its_length_bound_for_a_large_household(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The sibling advisory's message overflowed its bound on a large household.
 
     That defect turned an advisory into a hard ValidationError for the filer
     with the most children at stake. This collector shares the bound, so it
     gets the same case.
     """
-    _write_household(*[_child() for _ in range(12)])
+    _write_household(*[_child() for _ in range(12)], authority=authority_operation)
     diagnostics = _collect()
     assert len(diagnostics) == 1
     assert len(diagnostics[0].message) <= 512

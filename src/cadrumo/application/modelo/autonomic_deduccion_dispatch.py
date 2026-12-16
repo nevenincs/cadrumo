@@ -48,6 +48,7 @@ from ...domain.calculations.registry.autonomic_deduccion_enrolment import (
 )
 from ...domain.calculations.registry.autonomic_deduccion_enrolment_checks import autonomic_deduccion_enrolments
 from ...domain.calculations.registry.formula_runtime_ops import resolve_parameter
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.contribuyente.descendant_facts import descendant_list_from_facts
 from ...domain.contribuyente.renta_codes import RentaDeclaracionType
 from ...domain.user_profile.registry_contract import profile_binding_selectors
@@ -115,13 +116,14 @@ def descendant_entry_window_weighted_count(
     *,
     following_periods: int,
     context: FamilyFactResolutionContext,
+    authority: GovernedFactSource,
 ) -> Decimal:
     """The cohabiting descendants inside their entry window, each by its equal-parts share."""
     descendant_facts = {
         key: str(value) for key, value in fact_items_under(fact_index, "renta_family.descendiente.").items()
     }
     weighted_count = Decimal("0")
-    for descendant in descendant_list_from_facts(descendant_facts):
+    for descendant in descendant_list_from_facts(descendant_facts, authority=authority):
         if descendant.is_within_entry_window(filing_year, following_periods=following_periods):
             weighted_count += descendant.nacimiento_adopcion_prorrateo_share(context=context)
     return weighted_count
@@ -178,7 +180,7 @@ class _Dispatch:
     withheld: set[str]
     diagnostics: list[CalculationSourceDiagnostic]
 
-    def apply(self, enrolment: AutonomicDeduccionEnrolment, ccaa: str | None) -> None:
+    def apply(self, enrolment: AutonomicDeduccionEnrolment, ccaa: str | None, *, authority: GovernedFactSource) -> None:
         revision = self.snapshot.revision
         path = enrolment_count_path(revision, enrolment)
         limit = enrolment.income_limit
@@ -195,13 +197,13 @@ class _Dispatch:
             if derived:
                 self.fact_index[path] = Decimal("0")
             return
-        count = self._count(enrolment)
+        count = self._count(enrolment, authority=authority)
         if count is None:
             self.withheld.add(path)
         elif derived or count > 0:
             self.fact_index[path] = count
 
-    def _count(self, enrolment: AutonomicDeduccionEnrolment) -> Decimal | None:
+    def _count(self, enrolment: AutonomicDeduccionEnrolment, *, authority: GovernedFactSource) -> Decimal | None:
         eligibility = enrolment.eligibility
         if isinstance(eligibility, DescendantEntryWindowAxis):
             limit = enrolment.income_limit
@@ -213,6 +215,7 @@ class _Dispatch:
                 self.snapshot.filing_year,
                 following_periods=self.context.integer(eligibility.following_periods_fact),
                 context=self.context,
+                authority=authority,
             )
         if isinstance(eligibility, AscendantMinimumEntitlementAxis):
             entitlement = ascendant_entitlement_count(
@@ -239,6 +242,7 @@ def inject_autonomic_deduccion_facts(
     schema: ProfileSchemaDefinition,
     context: FamilyFactResolutionContext,
     bucket_id: str,
+    authority: GovernedFactSource,
 ) -> AutonomicDeduccionDerivation:
     """Supply the count of every enrolled deducción, withhold the open ones, and serve the limitation.
 
@@ -253,7 +257,7 @@ def inject_autonomic_deduccion_facts(
     dispatch = _Dispatch(fact_index, snapshot, schema, context, bucket_id, set(), set(), [])
     enrolments = [enrolment for _formula, enrolment in autonomic_deduccion_enrolments(revision)]
     for enrolment in enrolments:
-        dispatch.apply(enrolment, ccaa)
+        dispatch.apply(enrolment, ccaa, authority=authority)
     if ccaa is None or all(enrolment.ccaa != ccaa for enrolment in enrolments):
         dispatch.diagnostics.append(_not_enrolled_note(ccaa, bucket_id=bucket_id))
     return AutonomicDeduccionDerivation(

@@ -133,6 +133,7 @@ def _prefix_refusal(role: FilingEnvelopePrefixRole) -> FilingExportDesignIntegri
             modelo=Modelo("303"),
             period=Period.model_construct(),
             product_software_identity=None,
+            authority=pinned_operation_for_tests(),
         )
     return refused.value
 

@@ -10,7 +10,7 @@ from cadrumo.application.filing.export_envelope import envelope_closer_bytes, re
 from cadrumo.core.modelo import Modelo
 from cadrumo.core.period import Period
 from cadrumo.core.resources.bundled_data import bundled_path
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.schema_exports import (
     FilingEnvelopeDefinition,
@@ -70,6 +70,7 @@ def test_declarant_prefix_and_closer_use_only_source_stated_slots(operation: Pin
         product_software_identity=None,
         declarant_tax_id="Y0001006P",
         envelope=declaration,
+        authority=operation,
     )
     assert len(rendered) == 328
     assert rendered[:17] == f"<T3690{year}1T0000>".encode("ascii")
@@ -95,12 +96,14 @@ def test_declarant_prefix_and_closer_use_only_source_stated_slots(operation: Pin
             product_software_identity=None,
             declarant_tax_id="Y0001006P",
             envelope=declaration,
+            authority=operation,
         )
 
 
-@pytest.mark.usefixtures("governed_fact_scope")
 @pytest.mark.parametrize("quarter", ("1T", "4T"))
-def test_exterior_quarter_uses_source_pinned_369_envelope(quarter: str, operation: PinnedAuthorityOperation) -> None:
+def test_exterior_quarter_uses_source_pinned_369_envelope(
+    quarter: str, operation: PinnedAuthorityOperation, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
     declaration = _declaration()
     year = filing_year_envelope().horizon
     period = Period.from_year_and_code(year, f"EXT-{quarter}")
@@ -114,6 +117,7 @@ def test_exterior_quarter_uses_source_pinned_369_envelope(quarter: str, operatio
         product_software_identity=None,
         declarant_tax_id="Y0001006P",
         envelope=declaration,
+        authority=governed_fact_scope,
     )
     assert rendered[:17] == f"<T3690{year}{quarter}0000>".encode("ascii")
     assert envelope_closer_bytes(modelo=Modelo("369"), period=period, envelope=declaration, authority=operation) == (

@@ -45,13 +45,16 @@ def test_a_period_with_no_two_character_representation_is_refused(code: str) -> 
         envelope_period_token(period)
 
 
-def test_the_declared_period_prefix_field_renders_the_period_to_its_declared_extent() -> None:
+def test_the_declared_period_prefix_field_renders_the_period_to_its_declared_extent(
+    operation: PinnedAuthorityOperation,
+) -> None:
     rendered = render_envelope_prefix_field(
         FilingEnvelopePrefixRole.PERIOD,
         length=2,
         modelo=Modelo("308"),
         period=_ANNUAL_308,
         product_software_identity=_software_identity(),
+        authority=operation,
     )
 
     assert rendered == b"0A"

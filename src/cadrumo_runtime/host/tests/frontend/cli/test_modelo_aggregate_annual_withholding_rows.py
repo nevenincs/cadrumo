@@ -166,6 +166,7 @@ def _operator_profile_preparer(operation: PinnedAuthorityOperation, seed: _Seed)
                 populated.profile_id,
                 expected_revision=populated.record_revision,
                 expected_content_digest=populated.content_digest,
+                authority=operation,
             )
         assert ready.setup_state is ProfileSetupState.COMPLETE
         seed(str(profile_id))

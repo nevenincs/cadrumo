@@ -47,8 +47,10 @@ def test_another_attributed_refusal_names_its_own_key() -> None:
 
 def test_the_guarderia_spend_conflict_keeps_its_dedicated_copy() -> None:
     """Driven through the real parser so the mapper reads the context it actually raises."""
-    with bundled_indexed_authority().operation(), pytest.raises(ProfileAnswerTypeError) as raised:
-        parse_descendiente_flag("NACIMIENTO=2021-04-15,GASTOS_GUARDERIA=2400,GASTOS_GUARDERIA_MENSUAL=5-7:200")
+    with bundled_indexed_authority().operation() as operation, pytest.raises(ProfileAnswerTypeError) as raised:
+        parse_descendiente_flag(
+            "NACIMIENTO=2021-04-15,GASTOS_GUARDERIA=2400,GASTOS_GUARDERIA_MENSUAL=5-7:200", authority=operation
+        )
 
     assert descendiente_refusal_key(raised.value) == (
         "cli.config.profile.descendiente.guarderia_spend_shapes_conflict",

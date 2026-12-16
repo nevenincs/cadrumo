@@ -56,6 +56,7 @@ from cadrumo.domain.user_profile.errors import ProfileSchemaValidationError
 from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFact
 
 from ......application.user_profile.tests.record_session_scope import bound_profile_record_session
+from ......domain.calculations.registry.authority import PinnedAuthorityOperation
 from ......domain.calculations.registry.tests.published_authority import published_profile_schema
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
@@ -204,7 +205,9 @@ def test_apply_cotejo_still_commits_a_valid_reconciliation_on_an_incomplete_prof
         )
 
 
-def test_apply_cotejo_records_divergences_on_a_profile_past_setup(tmp_path: Path) -> None:
+def test_apply_cotejo_records_divergences_on_a_profile_past_setup(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """A completed profile still takes a divergence-only cotejo.
 
     Past setup the door judges under the COMPLETE contract, so this run holds
@@ -232,6 +235,7 @@ def test_apply_cotejo_records_divergences_on_a_profile_past_setup(tmp_path: Path
             profile_id,
             expected_revision=seeded.record_revision,
             expected_content_digest=seeded.content_digest,
+            authority=operation,
         )
         assert completed.setup_state is ProfileSetupState.COMPLETE
 

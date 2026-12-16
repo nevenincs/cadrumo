@@ -57,6 +57,7 @@ from cadrumo.domain.user_profile.errors import ProfileSchemaValidationError
 from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFact
 
 from ......application.user_profile.tests.record_session_scope import bound_profile_record_session
+from ......domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ......domain.calculations.registry.tests.published_authority import published_profile_schema
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
@@ -88,7 +89,7 @@ def _setup_subject(tmp_path: Path, *, facts: tuple[UserProfileFact, ...]) -> Gen
             session.close()
 
 
-def _promote(profile_id: str, storage_root: Path):
+def _promote(profile_id: str, storage_root: Path, *, authority: GovernedFactSource):
     """Attempt the promotion using the record's own current CAS coordinates."""
     _profile_create_context_for_test, _profile_decode_context_for_test = profile_authority_contexts()
     repository = ProfileRecordRepository.for_current_session(
@@ -99,10 +100,13 @@ def _promote(profile_id: str, storage_root: Path):
         profile_id,
         expected_revision=current.record_revision,
         expected_content_digest=current.content_digest,
+        authority=authority,
     )
 
 
-def test_complete_setup_refuses_a_record_missing_an_unconditional_required_field(tmp_path: Path) -> None:
+def test_complete_setup_refuses_a_record_missing_an_unconditional_required_field(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """The literal defect: a record short of required answers became COMPLETE."""
     _profile_create_context_for_test, _profile_decode_context_for_test = profile_authority_contexts()
     with _setup_subject(
@@ -110,7 +114,7 @@ def test_complete_setup_refuses_a_record_missing_an_unconditional_required_field
         facts=(UserProfileFact(path="identity.tax_id", value="12345678Z"),),
     ) as (storage_root, profile_id):
         with pytest.raises(ProfileSchemaValidationError) as refusal:
-            _promote(profile_id, storage_root)
+            _promote(profile_id, storage_root, authority=operation)
 
         context = refusal.value.context or {}
         issue_codes = context["issue_codes"]
@@ -128,7 +132,9 @@ def test_complete_setup_refuses_a_record_missing_an_unconditional_required_field
         )
 
 
-def test_complete_setup_refuses_a_record_whose_conditional_block_is_unanswered(tmp_path: Path) -> None:
+def test_complete_setup_refuses_a_record_whose_conditional_block_is_unanswered(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """Answering one field can open a block, and promotion re-applies those too.
 
     This subject satisfies every UNCONDITIONAL requirement, so it fails on a
@@ -144,7 +150,7 @@ def test_complete_setup_refuses_a_record_whose_conditional_block_is_unanswered(t
     )
     with _setup_subject(tmp_path, facts=unconditional_only) as (storage_root, profile_id):
         with pytest.raises(ProfileSchemaValidationError) as refusal:
-            _promote(profile_id, storage_root)
+            _promote(profile_id, storage_root, authority=operation)
 
         context = refusal.value.context or {}
         issue_codes = context["issue_codes"]
@@ -160,7 +166,9 @@ def test_complete_setup_refuses_a_record_whose_conditional_block_is_unanswered(t
         assert record.setup_state is ProfileSetupState.INCOMPLETE
 
 
-def test_complete_setup_promotes_a_record_that_satisfies_the_contract(tmp_path: Path) -> None:
+def test_complete_setup_promotes_a_record_that_satisfies_the_contract(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """The door must still promote a genuinely finished profile.
 
     Without this the refusals above are satisfied by a door that refuses
@@ -177,7 +185,7 @@ def test_complete_setup_promotes_a_record_that_satisfies_the_contract(tmp_path: 
         before = repository.load(profile_id)
         assert before.setup_state is ProfileSetupState.INCOMPLETE
 
-        promoted = _promote(profile_id, storage_root)
+        promoted = _promote(profile_id, storage_root, authority=operation)
 
         assert promoted.setup_state is ProfileSetupState.COMPLETE
         assert promoted.record_revision == before.record_revision + 1
@@ -187,7 +195,9 @@ def test_complete_setup_promotes_a_record_that_satisfies_the_contract(tmp_path: 
         assert reloaded.setup_state is ProfileSetupState.COMPLETE
 
 
-def test_complete_setup_is_a_no_op_on_an_already_complete_record(tmp_path: Path) -> None:
+def test_complete_setup_is_a_no_op_on_an_already_complete_record(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """Re-promoting publishes nothing and does not re-judge.
 
     The already-COMPLETE early return sits ahead of the judgement deliberately:
@@ -200,8 +210,8 @@ def test_complete_setup_is_a_no_op_on_an_already_complete_record(tmp_path: Path)
         storage_root,
         profile_id,
     ):
-        promoted = _promote(profile_id, storage_root)
-        again = _promote(profile_id, storage_root)
+        promoted = _promote(profile_id, storage_root, authority=operation)
+        again = _promote(profile_id, storage_root, authority=operation)
 
         assert again.setup_state is ProfileSetupState.COMPLETE
         assert again.record_revision == promoted.record_revision, "a re-promotion must not advance the revision"
@@ -239,7 +249,7 @@ def test_complete_setup_and_the_calendar_name_the_same_unstated_taxpayer_model_a
     without_model = tuple(fact for fact in complete_profile_facts(schema) if fact.path not in _TAXPAYER_MODEL_PATHS)
     with _setup_subject(tmp_path, facts=without_model) as (storage_root, profile_id):
         with pytest.raises(ProfileSchemaValidationError) as refusal:
-            _promote(profile_id, storage_root)
+            _promote(profile_id, storage_root, authority=operation)
         issue_paths = (refusal.value.context or {})["issue_paths"]
         assert isinstance(issue_paths, tuple)
         assert set(_TAXPAYER_MODEL_PATHS) <= set(issue_paths)
@@ -260,7 +270,7 @@ def test_complete_setup_and_the_calendar_name_the_same_unstated_taxpayer_model_a
             authority=operation,
         )
 
-        promoted = _promote(profile_id, storage_root)
+        promoted = _promote(profile_id, storage_root, authority=operation)
         assert promoted.setup_state is ProfileSetupState.COMPLETE
         answered = _calendar_of(profile_id, storage_root, operation)
         assert answered.taxpayer_model_declared is True

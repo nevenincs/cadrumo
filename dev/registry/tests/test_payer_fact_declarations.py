@@ -98,13 +98,13 @@ _THREE_STATE_CASES = (
 )
 
 
-def _natural_person(**facts: object) -> TaxpayerProfile:
+def _natural_person(*, authority: GovernedFactSource, **facts: object) -> TaxpayerProfile:
     return TaxpayerProfile.model_validate(
         {
             "tax_id": "X0001500M",
             "entity_type": require_entity_type("natural_person", authority=compiled_bundled_authority()),
             "irpf_income_categories": frozenset({require_irpf_income_category("actividad_economica")}),
-            "iva_regime": require_iva_regime("GENERAL"),
+            "iva_regime": require_iva_regime("GENERAL", authority=authority),
             **facts,
         },
     )
@@ -156,7 +156,9 @@ def _rule_not_applicable_reason(modelo: str) -> str:
 @pytest.mark.parametrize("case", _THREE_STATE_CASES, ids=lambda case: case.modelo)
 def test_unanswered_payer_fact_is_incomplete(case: _Case) -> None:
     with bundled_indexed_authority().operation() as operation:
-        result = derive_modelo_applicability(_natural_person(), case.modelo, reference_date=_TODAY, operation=operation)
+        result = derive_modelo_applicability(
+            _natural_person(authority=operation), case.modelo, reference_date=_TODAY, operation=operation
+        )
 
     assert result.verdict is ApplicabilityVerdict.INCOMPLETE
     assert "Hecho requerido para este modelo" in result.reason
@@ -167,18 +169,22 @@ def test_unanswered_payer_fact_is_incomplete(case: _Case) -> None:
 def test_declared_no_is_not_applicable_with_the_rule_reason(case: _Case) -> None:
     with bundled_indexed_authority().operation() as operation:
         result = derive_modelo_applicability(
-            _natural_person(**{case.field: False}), case.modelo, reference_date=_TODAY, operation=operation
+            _natural_person(authority=operation, **{case.field: False}),
+            case.modelo,
+            reference_date=_TODAY,
+            operation=operation,
         )
 
     assert result.verdict is ApplicabilityVerdict.NOT_APPLICABLE
     assert result.reason == _rule_not_applicable_reason(case.modelo)
 
 
-@pytest.mark.usefixtures("governed_fact_scope")
 @pytest.mark.parametrize("case", _THREE_STATE_CASES, ids=lambda case: case.modelo)
-def test_declared_yes_is_applicable(case: _Case) -> None:
+def test_declared_yes_is_applicable(case: _Case, governed_fact_scope: ValidatedRegistryAuthority) -> None:
     sii_answers = {"iva": _iva_block(), "enrollment": _NOT_A_LARGE_COMPANY} if case.answers_the_sii_exclusion else {}
-    profile = _natural_person(**{case.field: True, **dict(case.yes_extras), **sii_answers})
+    profile = _natural_person(
+        authority=governed_fact_scope, **{case.field: True, **dict(case.yes_extras), **sii_answers}
+    )
 
     with bundled_indexed_authority().operation() as operation:
         assert (
@@ -190,11 +196,12 @@ def test_declared_yes_is_applicable(case: _Case) -> None:
 @pytest.mark.usefixtures("governed_fact_scope")
 @pytest.mark.parametrize("quarters", (None, frozenset()), ids=("absent", "empty"))
 def test_modelo_136_yes_without_quarters_is_incomplete_and_names_the_quarters(
-    quarters: frozenset[str] | None,
+    quarters: frozenset[str] | None, governed_fact_scope: ValidatedRegistryAuthority
 ) -> None:
     profile = _natural_person(
         premio_loteria_gravamen_especial_sin_retencion=True,
         premio_loteria_gravamen_especial_trimestres=quarters,
+        authority=governed_fact_scope,
     )
 
     with bundled_indexed_authority().operation() as operation:
@@ -205,12 +212,14 @@ def test_modelo_136_yes_without_quarters_is_incomplete_and_names_the_quarters(
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_modelo_136_is_not_applicable_to_a_legal_entity_whatever_the_fact_says() -> None:
+def test_modelo_136_is_not_applicable_to_a_legal_entity_whatever_the_fact_says(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     profile = TaxpayerProfile.model_validate(
         {
             "tax_id": "B00015016",
             "entity_type": require_entity_type("legal_entity", authority=compiled_bundled_authority()),
-            "iva_regime": require_iva_regime("GENERAL"),
+            "iva_regime": require_iva_regime("GENERAL", authority=governed_fact_scope),
             "premio_loteria_gravamen_especial_sin_retencion": True,
             "premio_loteria_gravamen_especial_trimestres": frozenset({f"{_YEAR}-1T"}),
         },
@@ -227,7 +236,9 @@ def test_modelo_136_is_not_applicable_to_a_legal_entity_whatever_the_fact_says()
 def test_modelo_136_undeclared_is_incomplete_across_its_revisions() -> None:
     for today in _M136_EXERCISE_DATES:
         with bundled_indexed_authority().operation() as operation:
-            result = derive_modelo_applicability(_natural_person(), "136", reference_date=today, operation=operation)
+            result = derive_modelo_applicability(
+                _natural_person(authority=operation), "136", reference_date=today, operation=operation
+            )
         assert result.verdict is ApplicabilityVerdict.INCOMPLETE, today
         assert "orden-hap-70-2013:art-6" in result.legal_refs, today
 
@@ -259,7 +270,7 @@ def test_the_capital_income_fact_reads_three_states_from_its_optional_profile_fi
     assert isinstance(fact, PayerFactProjection)
     assert fact.three_state is True
 
-    profile = _natural_person(pays_capital_income_with_retencion=answer)
+    profile = _natural_person(pays_capital_income_with_retencion=answer, authority=governed_fact_scope)
 
     assert payer_fact_declaration(profile, fact) is declaration
     with bundled_indexed_authority().operation() as operation:
@@ -394,11 +405,13 @@ def test_the_sii_fact_reads_any_yes_unanswered_without_the_block_and_no_only_whe
 ) -> None:
     fact = resolve_payer_fact(_SII_FACT, effective_date=_TODAY, authority=governed_fact_scope)
 
-    without_block = _natural_person()
-    block_without_the_cadence_condition = _natural_person(iva=_iva_block())
-    all_no = _natural_person(iva=_iva_block(), enrollment=_NOT_A_LARGE_COMPANY)
-    voluntary = _natural_person(iva=_iva_block(voluntary_sii_enrolled=True))
-    large_company_without_block = _natural_person(enrollment=ModeloEnrollment(large_company=True))
+    without_block = _natural_person(authority=governed_fact_scope)
+    block_without_the_cadence_condition = _natural_person(iva=_iva_block(), authority=governed_fact_scope)
+    all_no = _natural_person(iva=_iva_block(), enrollment=_NOT_A_LARGE_COMPANY, authority=governed_fact_scope)
+    voluntary = _natural_person(iva=_iva_block(voluntary_sii_enrolled=True), authority=governed_fact_scope)
+    large_company_without_block = _natural_person(
+        enrollment=ModeloEnrollment(large_company=True), authority=governed_fact_scope
+    )
 
     assert payer_fact_declaration(without_block, fact) is PayerFactDeclaration.UNDECLARED
     # The condition is one of the fact's keys, so a complete block is not a complete answer.
@@ -548,14 +561,14 @@ _SUPPORTED_YEARS = filing_year_envelope().years
 @pytest.mark.parametrize("year", _SUPPORTED_YEARS)
 @pytest.mark.parametrize("modelo", ("216", "296"))
 def test_resident_withholding_alone_does_not_open_the_irnr_modelos(
-    registry_authority: CompiledAuthority, modelo: str, year: int
+    registry_authority: CompiledAuthority, modelo: str, year: int, governed_fact_scope: ValidatedRegistryAuthority
 ) -> None:
     """An employer or payer of professional fees withholds IRPF (Modelo 111), not IRNR.
 
     TRLIRNR art. 31 binds the payer of income subject to IRNR, so 216 and 296 turn on
     paying non-residents, which only the taxpayer can state.
     """
-    profile = _natural_person(has_employees=True, pays_professionals_with_retencion=True)
+    profile = _natural_person(has_employees=True, pays_professionals_with_retencion=True, authority=governed_fact_scope)
 
     with bundled_indexed_authority().operation() as operation:
         result = derive_modelo_applicability(
@@ -589,7 +602,7 @@ def test_the_new_payer_facts_decide_their_modelos_in_every_supported_year(
     def verdict(**facts: object) -> ApplicabilityVerdict:
         with bundled_indexed_authority().operation() as operation:
             return derive_modelo_applicability(
-                _natural_person(**facts),
+                _natural_person(authority=operation, **facts),
                 modelo,
                 reference_date=today,
                 authority=registry_authority,

@@ -80,6 +80,7 @@ def _dispatch_madrid(facts: dict[str, Any], operation: PinnedAuthorityOperation)
         schema=published_profile_schema(),
         context=family_fact_context(snapshot, operation=operation),
         bucket_id="0de41ce4-0000-4000-8000-000000000082",
+        authority=operation,
     )
 
 

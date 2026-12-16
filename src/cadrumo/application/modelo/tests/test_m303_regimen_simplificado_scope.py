@@ -25,7 +25,9 @@ def _generation_pinned_authority() -> Iterator[PinnedAuthorityOperation]:
         yield operation
 
 
-def test_a_profile_projection_without_an_iva_block_blocks_m303_scope_resolution() -> None:
+def test_a_profile_projection_without_an_iva_block_blocks_m303_scope_resolution(
+    _generation_pinned_authority: PinnedAuthorityOperation,
+) -> None:
     """The refusal is a backstop against a projection the schema cannot produce.
 
     This seeded a capsule record with no IVA composition and drove the whole
@@ -44,7 +46,11 @@ def test_a_profile_projection_without_an_iva_block_blocks_m303_scope_resolution(
     """
     with pytest.raises(ModeloProfileReadinessError) as raised_1:
         m303_regimen_simplificado_scope_for_profile(
-            TaxpayerProfile(tax_id="12345678Z", iva_regime=require_iva_regime("GENERAL"), iva=None),
+            TaxpayerProfile(
+                tax_id="12345678Z",
+                iva_regime=require_iva_regime("GENERAL", authority=_generation_pinned_authority),
+                iva=None,
+            ),
         )
 
     failure_1 = raised_1.value.precondition_failure
@@ -63,8 +69,12 @@ def test_raw_unknown_composition_is_refused() -> None:
     assert failure_2.scenario_id == "modelo.work.calculate.m303_profile_readiness.iva_composition_unknown"
 
 
-def test_profile_without_iva_is_refused_by_the_profile_mapper() -> None:
-    profile = TaxpayerProfile(tax_id="00000000T", iva_regime=require_iva_regime("GENERAL"))
+def test_profile_without_iva_is_refused_by_the_profile_mapper(
+    _generation_pinned_authority: PinnedAuthorityOperation,
+) -> None:
+    profile = TaxpayerProfile(
+        tax_id="00000000T", iva_regime=require_iva_regime("GENERAL", authority=_generation_pinned_authority)
+    )
 
     with pytest.raises(ModeloProfileReadinessError) as raised_3:
         m303_regimen_simplificado_scope_for_profile(profile)

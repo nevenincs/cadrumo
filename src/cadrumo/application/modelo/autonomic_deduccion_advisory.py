@@ -167,6 +167,7 @@ def madrid_nacimiento_adopcion_eligibility_advisory_finding(
             snapshot.filing_year,
             following_periods=family_context.integer(eligibility.following_periods_fact),
             context=family_context,
+            authority=operation,
         )
         if weighted_count <= 0:
             continue

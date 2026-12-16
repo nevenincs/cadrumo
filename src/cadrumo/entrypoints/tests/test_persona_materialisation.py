@@ -51,6 +51,7 @@ from ...application.wizard.catalogue import build_setup_flow
 from ...application.wizard.imputation_election import YEAR_QUESTION_ID
 from ...core.i18n.render import tr
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.iva_regime_vocabulary import iva_regime_recargo_equivalencia_token
 from ...domain.contribuyente.inmueble_facts import arrendamientos_from_facts, inmuebles_from_facts
 from ...domain.contribuyente.inmueble_record import AdquisicionTitulo
@@ -218,7 +219,11 @@ def test_a_persona_replays_through_production_operations(
         )
         for activity, ledger in books.items()
     } == {
-        book.activity: (book.opening_stock, sorted(_expected_movements(persona, book, world.envelope)), True)
+        book.activity: (
+            book.opening_stock,
+            sorted(_expected_movements(persona, book, world.envelope, authority=operation)),
+            True,
+        )
         for book in persona.inventory
     }
     _assert_rentals_recorded(materialised, values, stored)
@@ -297,7 +302,7 @@ def _assert_rentals_recorded(
 
 
 def _expected_movements(
-    persona: Persona, book: InventoryBook, envelope: YearEnvelope
+    persona: Persona, book: InventoryBook, envelope: YearEnvelope, *, authority: GovernedFactSource
 ) -> list[tuple[MovementKind, str, Decimal]]:
     """The movements a book's stated purchases and closing imply, each quantity derived from euros.
 
@@ -313,7 +318,9 @@ def _expected_movements(
     """
     year = book.year.resolve(envelope)
     regime = next((answer.value for answer in persona.profile if answer.question_id == "iva-regime"), None)
-    bears_tax = regime == iva_regime_recargo_equivalencia_token(effective_date=date(year, 12, 31)).value
+    bears_tax = (
+        regime == iva_regime_recargo_equivalencia_token(effective_date=date(year, 12, 31), authority=authority).value
+    )
     rows = {row.ref: row for row in persona.ledger}
     movements: list[tuple[MovementKind, str, Decimal]] = []
     for ref in book.purchases:
