@@ -196,12 +196,10 @@ def test_native_absence_is_refused_beside_payer_records_and_never_listed_as_a_ce
     _record_trabajo_payer(profile)
     beside_records = _refusal_context(_attest(profile, "trabajo"))
     assert (beside_records["reason"], beside_records["refusal_code"]) == ("records_present", _ABSENCE_CODE)
-    unsupported = _refusal_context(
-        _invoke(
-            profile, "attest-absence", "--ejercicio", "1999", "--income-class", "ganancia_patrimonial", "--note", _NOTE
-        )
+    below_floor = _invoke(
+        profile, "attest-absence", "--ejercicio", "1999", "--income-class", "ganancia_patrimonial", "--note", _NOTE
     )
-    assert unsupported["reason"] == "ejercicio_unsupported"
+    assert below_floor.exit_code == 0, below_floor.output
     blank = _attest(profile, "ganancia_patrimonial", note="   ")
     assert blank.exit_code != 0
 

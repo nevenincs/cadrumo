@@ -1083,8 +1083,6 @@
 "errors.refused.unsupported_currency": "The currency code provided is not supported.",
 "errors.snapshot.ambiguous_revision_selection": "More than one registry revision matches modelo %{modelo_id}: %{candidate_ids}.",
 "errors.snapshot.ambiguous_revision_selection_year_only": "More than one registry revision matches modelo %{modelo_id}: %{candidate_ids}. Supply the filing period, or an as-of date, to select one of them.",
-"errors.snapshot.filing_year_outside_support_envelope": "Filing year %{filing_year} period %{period} for modelo %{modelo_id} lies outside the supported filing years (floor %{floor}, horizon %{horizon}); revisions covering that coordinate: %{covering_revision_ids}.",
-"errors.snapshot.filing_year_outside_support_envelope_uncovered": "Filing year %{filing_year} period %{period} for modelo %{modelo_id} lies outside the supported filing years (floor %{floor}, horizon %{horizon}).",
 "errors.snapshot.filing_year_projected": "Modelo %{modelo_id} has no %{filing_year} edition yet. Period %{period} is worked out with the rules of %{authored_filing_year}, which can be calculated and previewed but not checked for filing or exported as a file for AEAT.",
 "errors.snapshot.modelo_not_registered": "Model is not registered in the registry.",
 "errors.snapshot.no_revision_for_period": "No registry revision covers modelo %{modelo_id} filing year %{filing_year} period %{period}; available revisions: %{available_revision_ids}.",
@@ -1129,5 +1127,5 @@
 "errors.transaction.unknown_ledger_provider": "Unknown ledger provider {provider!r}. Recognised providers: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "9c21b18c46a9c9651643dc7c85296e2a9363b43b11972f4eeccaa5ad516a5aeb"
+"source_sha256": "97ada40e8b1861ecf94df5e92fe4ac1a3f9bb2d622c33f409a30fb227f72e1e7"
 }

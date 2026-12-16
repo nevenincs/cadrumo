@@ -54,7 +54,9 @@ from ..binding_selector_utils import selector_as_dict
 from ..binding_temporal import BindingTemporalKind
 from ..bindings import RegistryModeloObservation, resolve_available_bound_inputs_by_casilla_id
 from ..bindings_previous_filing import resolve_previous_filing_binding_values
-from ..errors import FilingYearOutsideSupportEnvelopeError, RegistryValidationError
+from ..errors import RegistryValidationError
+from ..tests.published_authority import assert_projected_outside_support, published_snapshot
+from ..schema_references import TemporalProjectionDirection
 from ..formula_runtime import RegistryCalculationResult, calculate_registry_snapshot
 from ..relation_dependency import RelationDependencyRole, RelationKind
 from ..relations import RegistryFoldRequirement, relation_prefill_bindings_for_period, relation_source_requirements
@@ -1157,17 +1159,20 @@ def test_modelo_130_resolves_previous_year_modelo_100_filed_casillas_into_bindin
     assert binding_values["irpf.previous_year_economic_activity_net_income"] == expected_binding
 
 
-def test_modelo_100_source_below_the_supported_floor_cannot_be_grounded_for_carry() -> None:
-    """The floor year's prior-year M100 source has no admissible revision to stamp."""
+def test_modelo_100_source_below_the_supported_floor_is_grounded_in_a_backward_projection() -> None:
+    """The floor year's prior-year M100 source is grounded in the floor's revision."""
     support = published_supported_filing_years()
     assert support is not None
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError):
-        grounded_observations(
-            modelo="100",
-            filing_year=support.floor - 1,
-            period="0A",
-            casilla_values=casilla_inputs({"0224": Decimal("4000")}),
-        )
+    observations = grounded_observations(
+        modelo="100",
+        filing_year=support.floor - 1,
+        period="0A",
+        casilla_values=casilla_inputs({"0224": Decimal("4000")}),
+    )
+    assert [observation.value for observation in observations] == [Decimal("4000")]
+    assert_projected_outside_support(
+        published_snapshot("100", filing_year=support.floor - 1, period="0A"), TemporalProjectionDirection.BACKWARD
+    )
 
 
 def _revision_edge_years(revision: ModeloRevision, *, floor: int) -> tuple[int, ...]:

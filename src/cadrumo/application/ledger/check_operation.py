@@ -5,7 +5,7 @@ Core types: :class:`~cadrumo.domain.user_profile.values.UserProfileRecord`.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Self
 from uuid import UUID
 
 from pydantic import BaseModel, Field, NonNegativeInt, model_validator
@@ -15,7 +15,6 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from ...core.identity.transaction_ids import LedgerIssueAnchor
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...domain.invoices.service import LinkInconsistency
-from ...domain.transactions.ledger_walk import every_transaction
 from ..invoices.catalogue_reads_ports import InvoiceCatalogueReadPorts
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABILITIES
@@ -31,20 +30,30 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPortsFactory
 from .check_query import LedgerCheckV1, read_ledger_check
+from .manual_read import LedgerSelectionNeedsPeriodError
 from .preflight import LedgerPreflightIssue, LedgerPreflightIssueReason, bucket_profile_record
 from .read_access import resolve_ledger_request_read_access
-
-if TYPE_CHECKING:
-    pass
 
 LEDGER_CHECK_OPERATION_DEFINITION_ID = "ledger.check"
 
 
 class LedgerCheckRequest(CredentialFreeOperationRequest):
-    """Exact profile and optional period selecting only the preflight sweep."""
+    """Exact profile and the periods to check: one period, or every period when asked for.
+
+    A check reads the rows of the periods it covers, so a check of the whole
+    ledger is asked for explicitly with ``every_period`` and then runs one
+    year at a time. Asking for neither is refused when the check runs.
+    """
 
     profile_id: UUID
     period: PublicPeriod | None = None
+    every_period: bool = False
+
+    @model_validator(mode="after")
+    def _one_selection(self) -> Self:
+        if self.every_period and self.period is not None:
+            raise ValueError("a ledger check names one period or asks for every period, not both")
+        return self
 
 
 class LedgerCheckIssueProjection(BaseModel):
@@ -123,12 +132,7 @@ class LedgerCheckProjection(BaseModel):
 
 
 class LedgerCheckExecutor:
-    """Read both catalogues and preflight inside retained profile custody.
-
-    The check is the explicit full re-validation path: it reads the transaction
-    catalogue once, with every admission check re-run on every row, including
-    the id re-derivation an ordinary read skips.
-    """
+    """Read the invoices and each checked period's rows and preflight inside retained profile custody."""
 
     def __init__(self, ports: LedgerActionPortsFactory) -> None:
         """Retain the explicit profile-bound ledger port factory."""
@@ -141,6 +145,8 @@ class LedgerCheckExecutor:
         if request.definition_id != LEDGER_CHECK_OPERATION_DEFINITION_ID:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         require_profile_operation_identity(request, context, payload.profile_id)
+        if payload.period is None and not payload.every_period:
+            raise LedgerSelectionNeedsPeriodError
         await context.events.phase(LEDGER_CHECK_OPERATION_DEFINITION_ID)
 
         def read() -> LedgerCheckProjection:
@@ -154,8 +160,6 @@ class LedgerCheckExecutor:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             check = read_ledger_check(
                 bucket_id=bucket_id,
-                # The check re-runs every validator on every stored row; that is the question it answers.
-                transactions=every_transaction(ports.transaction_repository, operation=operation, fully_validated=True),
                 ports=InvoiceCatalogueReadPorts(
                     invoice_reader=ports.invoice_repository,
                     transaction_reader=ports.transaction_repository,
@@ -163,6 +167,7 @@ class LedgerCheckExecutor:
                 profile_record=bucket_profile_record(bucket_id, operation=operation),
                 operation=operation,
                 period=payload.period.to_period() if payload.period is not None else None,
+                state_tally_reader=ports.state_tally_reader,
             )
             return LedgerCheckProjection.from_check(check, profile_id=payload.profile_id, period=payload.period)
 

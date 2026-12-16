@@ -218,19 +218,6 @@ RECORDED_IDEMPOTENT_JOURNALED_UPDATE_CAPABILITIES = OperationCapabilities(
     permitted_effects=EFFECTS_WITHOUT_PARTIAL_COMMIT,
     close_policy=OperationClosePolicy.DETACH_ALLOWED,
 )
-RECORDED_NON_IDEMPOTENT_JOURNALED_UPDATE_CAPABILITIES = OperationCapabilities(
-    durability=OperationDurability.RECORDED,
-    cancellation=OperationCancellation.UNSUPPORTED,
-    deadline=OperationDeadline.ABSENT,
-    replay=OperationReplayPolicy.NONE,
-    baseline=OperationBaselinePolicy.NONE,
-    request_storage=OperationRequestStoragePolicy.CREDENTIAL_FREE_JOURNAL,
-    sensitive_input=OperationSensitiveInputPolicy.NONE,
-    conflict_scope=OperationConflictScope.DEFINITION_SUBJECT,
-    owned_resources=frozenset(),
-    permitted_effects=EFFECTS_WITHOUT_PARTIAL_COMMIT,
-    close_policy=OperationClosePolicy.DETACH_ALLOWED,
-)
 RECORDED_IDEMPOTENT_SECURE_STORED_READ_CAPABILITIES = OperationCapabilities(
     durability=OperationDurability.RECORDED,
     cancellation=OperationCancellation.UNSUPPORTED,
@@ -339,19 +326,6 @@ RECORDED_IDEMPOTENT_SECURE_INPUT_PARTIAL_UPDATE_CAPABILITIES = OperationCapabili
     permitted_effects=_PARTIAL_UPDATE_EFFECTS,
     close_policy=OperationClosePolicy.DETACH_ALLOWED,
 )
-RECORDED_NON_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES = OperationCapabilities(
-    durability=OperationDurability.RECORDED,
-    cancellation=OperationCancellation.UNSUPPORTED,
-    deadline=OperationDeadline.ABSENT,
-    replay=OperationReplayPolicy.NONE,
-    baseline=OperationBaselinePolicy.NONE,
-    request_storage=OperationRequestStoragePolicy.SECURE_REFERENCE,
-    sensitive_input=OperationSensitiveInputPolicy.SECURE_REFERENCE,
-    conflict_scope=OperationConflictScope.DEFINITION_SUBJECT,
-    owned_resources=frozenset(),
-    permitted_effects=EFFECTS_WITHOUT_PARTIAL_COMMIT,
-    close_policy=OperationClosePolicy.DETACH_ALLOWED,
-)
 RECORDED_NON_IDEMPOTENT_REQUEST_BOUND_SECURE_INPUT_READ_CAPABILITIES = OperationCapabilities(
     durability=OperationDurability.RECORDED,
     cancellation=OperationCancellation.UNSUPPORTED,
@@ -365,11 +339,11 @@ RECORDED_NON_IDEMPOTENT_REQUEST_BOUND_SECURE_INPUT_READ_CAPABILITIES = Operation
     permitted_effects=_READ_EFFECTS,
     close_policy=OperationClosePolicy.DETACH_ALLOWED,
 )
-RECORDED_NON_IDEMPOTENT_REQUEST_BOUND_SECURE_INPUT_PARTIAL_UPDATE_CAPABILITIES = OperationCapabilities(
+RECORDED_IDEMPOTENT_REQUEST_BOUND_SECURE_INPUT_PARTIAL_UPDATE_CAPABILITIES = OperationCapabilities(
     durability=OperationDurability.RECORDED,
     cancellation=OperationCancellation.UNSUPPORTED,
     deadline=OperationDeadline.ABSENT,
-    replay=OperationReplayPolicy.NONE,
+    replay=OperationReplayPolicy.IDEMPOTENT_SUBMIT,
     baseline=OperationBaselinePolicy.REQUEST_BOUND,
     request_storage=OperationRequestStoragePolicy.SECURE_REFERENCE,
     sensitive_input=OperationSensitiveInputPolicy.SECURE_REFERENCE,
@@ -426,6 +400,7 @@ __all__ = [
     "RECORDED_IDEMPOTENT_JOURNALED_PROCESS_UPDATE_CAPABILITIES",
     "RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABILITIES",
     "RECORDED_IDEMPOTENT_JOURNALED_UPDATE_CAPABILITIES",
+    "RECORDED_IDEMPOTENT_REQUEST_BOUND_SECURE_INPUT_PARTIAL_UPDATE_CAPABILITIES",
     "RECORDED_IDEMPOTENT_SECURE_INPUT_PARTIAL_UPDATE_CAPABILITIES",
     "RECORDED_IDEMPOTENT_SECURE_INPUT_PROCESS_UPDATE_CAPABILITIES",
     "RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES",
@@ -434,10 +409,7 @@ __all__ = [
     "RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES",
     "RECORDED_IDEMPOTENT_SECURE_STORED_READ_CAPABILITIES",
     "RECORDED_IDEMPOTENT_SECURE_STORED_UPDATE_CAPABILITIES",
-    "RECORDED_NON_IDEMPOTENT_JOURNALED_UPDATE_CAPABILITIES",
-    "RECORDED_NON_IDEMPOTENT_REQUEST_BOUND_SECURE_INPUT_PARTIAL_UPDATE_CAPABILITIES",
     "RECORDED_NON_IDEMPOTENT_REQUEST_BOUND_SECURE_INPUT_READ_CAPABILITIES",
-    "RECORDED_NON_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES",
     "OperationBaselinePolicy",
     "OperationCapabilities",
     "OperationConflictScope",

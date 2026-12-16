@@ -5629,7 +5629,6 @@
 "live.errors.iva_history_modelo_303_only": "IVA compensation history pull only accepts Modelo 303 observations.",
 "live.errors.target_period_year_mismatch": "The target year does not match the target period's filing year.",
 "live.errors.year_range_invalid": "From-year must be less than or equal to to-year.",
-"live.errors.year_range_outside_support_envelope": "The years %{year_from} to %{year_to} include a year outside the filing years Cadrumo supports, which start at %{floor}. Choose years inside that range.",
 "live.filed.pull.submitted_file_extraction_failed": "Modelo {modelo} filing {period} {ejercicio} (expediente {expediente_id}) could not be read through its submitted-file layout. The declaration-PDF fallback, if AEAT provided it, remains the only extraction path. Parser reason: {reason}",
 "live.filed.pull_all.denominator_note_profile": "Pairs the taxpayer's own declared facts expect, which the measure uses: {expected}. Pairs that came only from AEAT's offered option list and support no coverage claim: {offered_only}.",
 "live.filed.pull_all.denominator_note_register_only.one": "No taxpayer-specific denominator: the {offered_only} walked pair came from AEAT's offered option list, whose scoping to this NIF is unconfirmed. This run measures nothing.",
@@ -10938,5 +10937,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "43e39025571364713b3d2f37a88cb913a222011a305ca32b4a64a0f682530949"
+"source_sha256": "baa6406192d80538a4984438b537b99acb0deea3f00d5bdf909e3ba371441adf"
 }

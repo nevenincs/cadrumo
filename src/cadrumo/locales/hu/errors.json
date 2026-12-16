@@ -1083,8 +1083,6 @@
 "errors.refused.unsupported_currency": "A megadott devizakód nem támogatott.",
 "errors.snapshot.ambiguous_revision_selection": "Egynél több nyilvántartási revízió illeszkedik a Modelo %{modelo_id} bevalláshoz: %{candidate_ids}.",
 "errors.snapshot.ambiguous_revision_selection_year_only": "Egynél több nyilvántartási revízió illeszkedik a Modelo %{modelo_id} bevalláshoz: %{candidate_ids}. Add meg a bevallási időszakot vagy egy vonatkozási dátumot az egyik kiválasztásához.",
-"errors.snapshot.filing_year_outside_support_envelope": "A Modelo %{modelo_id} %{filing_year} adóéve és %{period} időszaka a támogatott bevallási éveken kívül esik (alsó határ: %{floor}, horizont: %{horizon}); az adott koordinátát lefedő revíziók: %{covering_revision_ids}.",
-"errors.snapshot.filing_year_outside_support_envelope_uncovered": "A Modelo %{modelo_id} %{filing_year} adóéve és %{period} időszaka a támogatott bevallási éveken kívül esik (alsó határ: %{floor}, horizont: %{horizon}).",
 "errors.snapshot.filing_year_projected": "A Modelo %{modelo_id} bevallásnak még nincs %{filing_year}. évi kiadása. A(z) %{period} időszakot a(z) %{authored_filing_year}. évi szabályokkal számoljuk, amelyekkel kiszámolható és megtekinthető, de benyújtásra nem ellenőrizhető, és nem exportálható az AEAT-nak szánt fájlként.",
 "errors.snapshot.modelo_not_registered": "A nyomtatvány nincs regisztrálva a nyomtatványdefiníciók között.",
 "errors.snapshot.no_revision_for_period": "A nyilvántartásban nincs a Modelo %{modelo_id} bevallást %{filing_year} adóévben %{period} időszakban lefedő revízió; elérhető revíziók: %{available_revision_ids}.",
@@ -1129,5 +1127,5 @@
 "errors.transaction.unknown_ledger_provider": "Ismeretlen főkönyv-szolgáltató: {provider!r}. Elismert szolgáltatók: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "5966313ef8396d4890e9f9e2a15da6add262427c9ebdd278dde56d4b6fbd0037"
+"source_sha256": "c4adc59a96ae30692d5f3840f5b59a7a727dac7e8e3059e1f0e43171c5f7af85"
 }

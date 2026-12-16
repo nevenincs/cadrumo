@@ -116,7 +116,7 @@ def invoice_evidence_operation_capabilities(*, mutates: bool, off_host_optional:
         durability=OperationDurability.RECORDED,
         cancellation=OperationCancellation.UNSUPPORTED,
         deadline=OperationDeadline.ABSENT,
-        replay=OperationReplayPolicy.NONE,
+        replay=OperationReplayPolicy.IDEMPOTENT_SUBMIT,
         baseline=OperationBaselinePolicy.NONE,
         request_storage=OperationRequestStoragePolicy.SECURE_REFERENCE,
         sensitive_input=OperationSensitiveInputPolicy.SECURE_REFERENCE,

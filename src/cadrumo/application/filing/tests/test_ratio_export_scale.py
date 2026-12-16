@@ -18,7 +18,9 @@ from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.filing_producer_key import FilingProducerKey
 from ....core.period import Period
 from ....core.prior_domiciliation_election import PriorDomiciliationElection
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError, RegistryValidationError
+from ....domain.calculations.registry.errors import (
+    RegistryValidationError,
+)
 from ....domain.calculations.registry.tests.published_authority import (
     published_snapshot,
     published_supported_filing_years,
@@ -112,8 +114,6 @@ def _exported_years() -> tuple[int, ...]:
         try:
             published_snapshot(_MODELO, filing_year=year, period=_ANNUAL)
             _provider(year)
-        except FilingYearOutsideSupportEnvelopeError:
-            continue
         except RegistryValidationError as refused:
             if refused.translated_message != _PROJECTED_YEAR:
                 raise

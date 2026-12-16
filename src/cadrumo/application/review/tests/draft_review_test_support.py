@@ -25,16 +25,16 @@ from ....domain.transactions.date_partition import (
     OutOfWindowTransactionSummary,
 )
 from ....domain.transactions.models import Transaction, TransactionCatalogue
-from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ...calculations.observations_repository import (
     CalculationObservationStorageProtocol,
     ObservationEnvelopePayload,
 )
 from ...calculations.tests.observation_repository_stubs import ObservationRepositoryStubs
 from ...filing.draft_review_ports import DraftReviewPorts
+from ...ledger.tests.in_memory_plain_counts import InMemoryPlainCounts
 
 
-class InMemoryTransactionRepository(InMemoryLedgerReads):
+class InMemoryTransactionRepository(InMemoryPlainCounts):
     """Minimal transaction capability with an explicit optional failure."""
 
     def __init__(
@@ -85,6 +85,7 @@ class InMemoryTransactionRepository(InMemoryLedgerReads):
             authority=operation,
         )
 
+    @override
     def partition_by_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> LedgerDatePartition:

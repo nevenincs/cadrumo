@@ -45,8 +45,8 @@ class ActivityAssetHistoryRepository(Protocol):
 class AcquisitionLedgerReader(Protocol):
     """Read the :class:`TransactionCatalogue` rows an asset revision names as its acquisition."""
 
-    def load(self) -> TransactionCatalogue:
-        """Return every row of the profile ledger."""
+    def load_newest_outgoing(self) -> TransactionCatalogue:
+        """Return the newest outgoing movements of the profile ledger, at most one recent-movement window of them."""
         ...
 
     def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:

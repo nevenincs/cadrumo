@@ -1905,6 +1905,7 @@
 "cli.ledger.categories.irpf_use_column": "uso",
 "cli.ledger.categories.usage_example": "Pasa el id sin prefijo, p. ej. --category-id {example} (no una clave compuesta ni con prefijo de familia).",
 "cli.ledger.check.bucket_id_help": "Id del bucket a examinar (por defecto el perfil activo).",
+"cli.ledger.check.every_period_help": "Examina cada ejercicio de tus registros, un año cada vez, en lugar de un solo periodo.",
 "cli.ledger.check.help": "Examina los movimientos de tus registros del perfil indicado (por defecto el perfil activo) e informa de filas con anomalías agregadas en cada periodo que toquen los movimientos, además de cualquier vínculo de factura en el que el catálogo de facturas y el de movimientos no coincidan. Solo local; nunca contacta con la AEAT.",
 "cli.ledger.check.link_inconsistency_notice.one": "{link_count} vínculo de factura no coincide entre el catálogo de facturas y el de transacciones; la asociación de factura afectada no es fiable.",
 "cli.ledger.check.link_inconsistency_notice.other": "{link_count} vínculos de factura no coinciden entre el catálogo de facturas y el de transacciones; la asociación de factura afectada no es fiable.",
@@ -2017,6 +2018,7 @@
 "cli.ledger.exclude.help": "Marca un movimiento revisado de tus registros como excluido deliberadamente de la declaración.",
 "cli.ledger.exclude.reason_help": "Nota opcional que registra por que la fila esta excluida.",
 "cli.ledger.exclude.yes_help": "Confirma la decisión de exclusión revisada.",
+"cli.ledger.export.every_period_help": "Exporta cada ejercicio de tus registros, un año cada vez, en lugar de un solo periodo.",
 "cli.ledger.export.format_help": "Formato de serialización de exportación",
 "cli.ledger.export.help": "Exportar movimientos canónicos de tus registros desde el perfil activo",
 "cli.ledger.export.include_inactive_help": "Incluir movimientos archivados y apartados",
@@ -2557,5 +2559,5 @@
 "cli.root.version_help": "Mostrar el número de versión y salir."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "11c61615a3d09abd71fc73b5bffc383870121b2e255bd1208a6ad6abb3e8d75e"
+"source_sha256": "cd6dc14ee37b227586e6306eefc141d6f2c938af623bf31a20c2b30712d16964"
 }

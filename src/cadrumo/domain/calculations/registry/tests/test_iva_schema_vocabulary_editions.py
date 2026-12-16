@@ -15,8 +15,7 @@ from datetime import date, timedelta
 import pytest
 
 from ..authority import PinnedAuthorityOperation
-from ..errors import RegistryValidationError
-from ..facts.resolution import GovernedFactQuery, ResolvedGovernedFact, reading_dated_facts_below_support
+from ..facts.resolution import GovernedFactQuery, ResolvedGovernedFact
 from ..governed_fact_editions import governed_fact_edition_span
 from ..iva_cash_accounting_vocabulary import resolve_iva_cash_accounting_catalogue
 from ..schema_references import TemporalSupportEnvelope
@@ -55,18 +54,7 @@ def _checked_days(operation: PinnedAuthorityOperation) -> tuple[date, ...]:
 
 def test_every_day_reads_the_vocabulary_its_own_resolution_gives(operation: PinnedAuthorityOperation) -> None:
     day_by_day = _DayByDay(operation)
-    with reading_dated_facts_below_support():
-        for on in _checked_days(operation):
-            by_edition = resolve_iva_cash_accounting_catalogue(effective_date=on, authority=operation)
-            by_day = resolve_iva_cash_accounting_catalogue(effective_date=on, authority=day_by_day)
-            assert by_edition == by_day, on
-
-
-def test_a_read_outside_the_below_support_scope_is_not_answered_from_one_inside(
-    operation: PinnedAuthorityOperation,
-) -> None:
-    below_floor = date(operation.supported_filing_years().floor - 1, 6, 30)
-    with reading_dated_facts_below_support():
-        resolve_iva_cash_accounting_catalogue(effective_date=below_floor, authority=operation)
-    with pytest.raises(RegistryValidationError, match="outside the supported filing years"):
-        resolve_iva_cash_accounting_catalogue(effective_date=below_floor, authority=operation)
+    for on in _checked_days(operation):
+        by_edition = resolve_iva_cash_accounting_catalogue(effective_date=on, authority=operation)
+        by_day = resolve_iva_cash_accounting_catalogue(effective_date=on, authority=day_by_day)
+        assert by_edition == by_day, on

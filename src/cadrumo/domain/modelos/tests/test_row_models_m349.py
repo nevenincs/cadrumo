@@ -12,7 +12,6 @@ from ....core.aggregation import IntracomOperationType
 from ....core.errors.error_codes import get_registered_error_code, resolve_error_message
 from ....core.errors.hierarchy import CadrumoError
 from ...calculations.registry.authority import PinnedAuthorityOperation
-from ...calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...calculations.registry.tests.published_authority import published_supported_filing_years
 from ..row_models import (
@@ -393,16 +392,15 @@ class TestValidateM349CountryPrefixContext:
         for case in _M349_CONTEXT_ALLOWED_CASES:
             case.call()
 
-    def test_gb_transition_goods_below_the_supported_floor_is_refused(
+    def test_gb_transition_goods_below_the_supported_floor_is_answered(
         self, operation: PinnedAuthorityOperation
     ) -> None:
-        """The 2021 GB goods transition sits below the supported floor and cannot be selected."""
+        """A year below the supported floor is answered from the nearest declarations."""
         support = published_supported_filing_years()
         assert support is not None
-        with pytest.raises(FilingYearOutsideSupportEnvelopeError):
-            validate_m349_country_prefix_context(
-                country_code="GB", clave_operacion="E", filing_year=support.floor - 1, period="1T", authority=operation
-            )
+        validate_m349_country_prefix_context(
+            country_code="GB", clave_operacion="E", filing_year=support.floor - 1, period="1T", authority=operation
+        )
 
     def test_undeclared_operation_key_is_refused_against_the_selected_registry(
         self, operation: PinnedAuthorityOperation

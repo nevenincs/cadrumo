@@ -75,3 +75,22 @@ def test_zero_wait_retains_the_existing_submission_contract() -> None:
     validate_tool_arguments("execute", {"definition_id": "ledger.list", "payload": {}, "wait_seconds": 0})
     response = {"outcome": "submitted", "receipt": {"operation_id": "o"}}
     assert operation_guidance("execute", response)["next_call"]["tool"] == "observe"
+
+
+def test_a_completion_of_a_refused_operation_is_a_refusal_and_of_a_succeeded_one_is_not() -> None:
+    read = {"outcome": "reply", "document": {"outcome": "success", "projection": {}}}
+    refused = _submitted()
+    refused["completion"] = read | {"operation_outcome": "refused", "refusal_code": "REFUSED_SYNTHETIC"}
+    assert has_refusal(refused)
+    assert has_refusal(refused["completion"])
+    succeeded = _submitted()
+    succeeded["completion"] = read | {"operation_outcome": "succeeded"}
+    assert not has_refusal(succeeded)
+    assert not has_refusal(succeeded["completion"])
+
+
+def test_an_operation_started_before_is_no_unsettled_step() -> None:
+    response = _submitted()
+    response["start"] = {"outcome": "already_started", "lifecycle": "terminal"}
+    assert unknown_outcome_notice(response) is None
+    assert not has_refusal(response)

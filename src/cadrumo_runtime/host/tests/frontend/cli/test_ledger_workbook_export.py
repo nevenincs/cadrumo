@@ -56,7 +56,7 @@ def test_ledger_exports_xlsx_workbook_carrying_every_row(tmp_path: Path) -> None
     _import_bbva()
     rows = _active_row_count()
     out = tmp_path / "ledger.xlsx"
-    exported = _invoke(["app", "ledger", "export", "--output", str(out), "--export-format", "xlsx"])
+    exported = _invoke(["app", "ledger", "export", "--every-period", "--output", str(out), "--export-format", "xlsx"])
     assert exported.exit_code == 0, exported.output
     assert out.exists()
 
@@ -81,7 +81,7 @@ def test_xlsx_export_roundtrips_back_through_import(tmp_path: Path) -> None:
     _import_bbva()
     before = _active_row_count()
     out = tmp_path / "ledger-roundtrip.xlsx"
-    exported = _invoke(["app", "ledger", "export", "--output", str(out), "--export-format", "xlsx"])
+    exported = _invoke(["app", "ledger", "export", "--every-period", "--output", str(out), "--export-format", "xlsx"])
     assert exported.exit_code == 0, exported.output
 
     # Re-importing the canonical workbook leaves the active row count unchanged:

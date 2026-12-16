@@ -52,7 +52,7 @@ from ...domain.transactions.rental_link import RENTAL_LINK_IRPF_CATEGORY
 from ...domain.user_profile.errors import UserProfileValidationError
 from ..ledger_action_composition import (
     compose_ledger_action_ports,
-    load_ledger_rows_for_rental_references,
+    open_ledger_link_reader,
 )
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
@@ -166,7 +166,7 @@ def _remove(world: _World, section: str, row: int, *, authority: PinnedAuthority
         row_key=str(row),
         schema=decode.schema,
         profile_decode_context=decode,
-        rental_ledger_references=rental_ledger_references(load_ledger_rows_for_rental_references),
+        rental_ledger_references=rental_ledger_references(open_ledger_link_reader),
         authority=authority,
     )
 

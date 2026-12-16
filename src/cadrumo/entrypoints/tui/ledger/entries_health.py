@@ -266,7 +266,9 @@ class LedgerHealthScreen(LedgerWorkspaceScreen):
         profile_id = self.doors.profile_id
         try:
             status = await self.doors.status(LedgerStatusRequest(profile_id=profile_id, period=period))
-            check = await self.doors.check(LedgerCheckRequest(profile_id=profile_id, period=period))
+            check = await self.doors.check(
+                LedgerCheckRequest(profile_id=profile_id, period=period, every_period=period is None)
+            )
             preflight: LedgerPreflightProjection | None = None
             if period is not None:
                 preflight_request = LedgerPreflightRequest(profile_id=profile_id, period=period)

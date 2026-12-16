@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterable
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from hashlib import sha256
-from typing import Any, cast
+from typing import Any, cast, override
 
 import pytest
 
@@ -34,6 +34,7 @@ from ..actions_classification import bulk_classify_from_csv
 from ..manual_update import update_manual_transaction_fields
 from ..models import ManualLedgerTransactionCommand, ManualLedgerTransactionPatch
 from ..persistence_ports import LedgerPersistenceConflictError
+from .in_memory_transaction_repository import InMemoryKeyedRowWrites
 from .manual_transaction_support import create_manual_transaction
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -88,7 +89,7 @@ class _EventRepository:
         self.save(write.catalogue)
 
 
-class _TransactionRepository:
+class _TransactionRepository(InMemoryKeyedRowWrites):
     def __init__(self, catalogue: TransactionCatalogue, events: _EventRepository) -> None:
         self.bucket_id = _BUCKET
         self.catalogue = catalogue
@@ -96,14 +97,16 @@ class _TransactionRepository:
         self.save_count = 0
         self.guarded_replacement: tuple[Transaction, Transaction] | None = None
         self.revision_id = sha256(catalogue.model_dump_json().encode("utf-8")).hexdigest()
-        self.after_load_revisioned: Callable[[], None] | None = None
+        self.after_rows_read: Callable[[], None] | None = None
 
     def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         return bool(self.catalogue.transactions)
 
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self.catalogue
 
+    @override
     def load_for_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:
@@ -120,10 +123,15 @@ class _TransactionRepository:
         self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:
         selected_ids = set(transaction_ids)
-        return TransactionCatalogue.from_transactions(
+        selected = TransactionCatalogue.from_transactions(
             (transaction for transaction in self.catalogue.values() if transaction.transaction_id in selected_ids),
             authority=operation,
         )
+        if self.after_rows_read is not None:
+            after_read = self.after_rows_read
+            self.after_rows_read = None
+            after_read()
+        return selected
 
     def partition_by_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
@@ -137,12 +145,7 @@ class _TransactionRepository:
         self._advance_revision()
 
     def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[TransactionCatalogue, str]:
-        snapshot = self.catalogue, self.revision_id
-        if self.after_load_revisioned is not None:
-            after_load = self.after_load_revisioned
-            self.after_load_revisioned = None
-            after_load()
-        return snapshot
+        return self.catalogue, self.revision_id
 
     def replace_catalogue_from_concurrent_writer(self, catalogue: TransactionCatalogue) -> None:
         """Model a catalogue write landing after a caller captured its snapshot."""
@@ -154,6 +157,7 @@ class _TransactionRepository:
         payload = self.catalogue.model_dump_json().encode("utf-8")
         self.revision_id = sha256(self.revision_id.encode("ascii") + b"\0" + payload).hexdigest()
 
+    @override
     def save_with_secure_object_writes(
         self,
         catalogue: TransactionCatalogue,
@@ -370,7 +374,7 @@ def test_bulk_classification_persists_valid_rows_and_collects_undeclared_categor
     assert transactions.save_count == events.save_count == 1
 
 
-def test_bulk_classification_refuses_a_catalogue_changed_after_its_snapshot(
+def test_bulk_classification_refuses_a_row_changed_after_it_was_read(
     operation: PinnedAuthorityOperation,
 ) -> None:
     catalogue = _stored_catalogue("concurrent batch row", operation=operation)
@@ -382,17 +386,17 @@ def test_bulk_classification_refuses_a_catalogue_changed_after_its_snapshot(
     concurrent_catalogue = TransactionCatalogue.from_transactions((concurrent_transaction,), authority=operation)
     concurrent_revision: list[str] = []
 
-    def write_concurrently_after_snapshot() -> None:
+    def write_concurrently_after_the_read() -> None:
         transactions.replace_catalogue_from_concurrent_writer(concurrent_catalogue)
         concurrent_revision.append(transactions.revision_id)
 
-    transactions.after_load_revisioned = write_concurrently_after_snapshot
+    transactions.after_rows_read = write_concurrently_after_the_read
     original_event_catalogue = events.catalogue
     original_event_revision = events.revision_id
 
     with pytest.raises(
         LedgerPersistenceConflictError,
-        match="transaction catalogue changed since the snapshot was loaded",
+        match="transaction changed since it was opened",
     ):
         bulk_classify_from_csv(
             bucket_id=_BUCKET,

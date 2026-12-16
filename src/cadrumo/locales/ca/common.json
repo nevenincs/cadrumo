@@ -5629,7 +5629,6 @@
 "live.errors.iva_history_modelo_303_only": "L'historial d'IVA només està disponible per al Model 303.",
 "live.errors.target_period_year_mismatch": "L'any objectiu no coincideix amb l'exercici del període objectiu.",
 "live.errors.year_range_invalid": "El rang d'exercicis indicat no és vàlid.",
-"live.errors.year_range_outside_support_envelope": "Els exercicis del %{year_from} al %{year_to} inclouen un exercici fora dels exercicis admesos per Cadrumo, que comencen a %{floor}. Tria exercicis dins d'aquest rang.",
 "live.filed.pull.submitted_file_extraction_failed": "La declaració del model {modelo} {period} {ejercicio} (expedient {expediente_id}) no s'ha pogut llegir mitjançant el disseny del fitxer presentat. El PDF de la declaració, si l'AEAT el va proporcionar, continua sent l'única via d'extracció. Motiu de l'analitzador: {reason}",
 "live.filed.pull_all.denominator_note_profile": "Parells que esperen les dades declarades pel mateix contribuent, sobre els quals es mesura: {expected}. Parells que provenen només de la llista d'opcions que ofereix l'AEAT i no sustenten cap afirmació de cobertura: {offered_only}.",
 "live.filed.pull_all.denominator_note_register_only.one": "Sense denominador propi del contribuent: {offered_only} parell recorregut prové de la llista d'opcions que ofereix l'AEAT, la vinculació de la qual a aquest NIF no està confirmada. Aquesta execució no mesura res.",
@@ -10938,5 +10937,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "8952010666894693aa6986d717bc067c095c6667eed13a3e5018169c93bf2adb"
+"source_sha256": "d914a714485c24969bed134922205f033eb7f9860fced54ad470c2a220139273"
 }

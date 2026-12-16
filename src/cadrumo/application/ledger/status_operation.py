@@ -10,13 +10,13 @@ from pydantic import BaseModel, NonNegativeInt, field_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
+from ...core.errors.hierarchy import InternalInvariantError
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.transactions.dates import transaction_filing_date
-from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.models import TransactionCatalogue
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ..aggregation.ledger_filing_snapshot import CURRENT_FINGERPRINT_FIELD_SET_VERSION
@@ -232,15 +232,14 @@ class LedgerStatusExecutor:
             # A kept readiness report spares the partition when the plain tally
             # and month totals answer the counts and money: only the movements
             # its issues name are read, to explain them. Without a period the
-            # whole catalogue is the snapshot, unless the tally and month
-            # totals already answer it.
+            # plain tally and month totals answer it: no row is decoded.
             preflight: LedgerPreflightReport | None = None
             if period is None:
-                transactions = (
-                    TransactionCatalogue()
-                    if tally is not None and money is not None
-                    else every_transaction(ports.transaction_repository, operation=operation)
-                )
+                if tally is None or money is None:
+                    raise InternalInvariantError(
+                        "a status of the whole ledger needs the ledger's plain tally and month totals"
+                    )
+                transactions = TransactionCatalogue()
             else:
                 partition: list[TransactionCatalogue] = []
 

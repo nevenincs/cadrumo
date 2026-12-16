@@ -11,7 +11,9 @@ from test_support.authority_operation import pinned_operation_for_tests
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from .....core.resources.bundled_data import bundled_path
 from ..binding_temporal import TargetPeriods
-from ..errors import FilingYearOutsideSupportEnvelopeError
+from ..tests.published_authority import assert_projected_outside_support
+from ..schema_references import TemporalProjectionDirection
+from .....core.authority_grade import RegistryAuthorityGrade
 from ..formula_runtime import calculate_registry_snapshot
 from ..relations import relation_prefill_bindings_for_period, relation_source_requirements
 from ..schema import ModeloDefinition
@@ -404,27 +406,27 @@ def test_modelo_714_art31_joint_limit_calculates_from_same_year_m100_relations()
 
 
 @pytest.mark.parametrize("revision_id", _BELOW_FLOOR_EVENT_REVISIONS)
-def test_modelo_714_snapshot_refuses_the_authored_event_period_below_the_supported_floor(
+def test_modelo_714_snapshot_projects_the_authored_event_period_below_the_supported_floor(
     revision_id: str,
 ) -> None:
     # The below-floor revision stays authored (its declarations are inspected above),
-    # but filing selection must refuse a year below the published support floor.
+    # and selection answers the year from the floor's edition.
     supported_years = published_supported_filing_years()
     assert supported_years is not None
     modelo, catalogues = _load_modelo_714()
     event_year = modelo.revisions[revision_id].valid_from.year
     assert supported_years.floor > event_year
     assert modelo.revisions[revision_id].period_selector.years == (event_year,)
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError) as excinfo:
-        build_snapshot(
-            modelo,
-            catalogues,
-            source_root=bundled_path(),
-            filing_year=event_year,
-            period="0A",
-        )
-    # The refusal is the envelope's, and it says so: the event year IS authored.
-    assert revision_id in excinfo.value.covering_revision_ids
+    snapshot = build_snapshot(
+        modelo,
+        catalogues,
+        source_root=bundled_path(),
+        filing_year=event_year,
+        period="0A",
+        grade=RegistryAuthorityGrade.CALCULATION,
+    )
+    assert_projected_outside_support(snapshot, TemporalProjectionDirection.BACKWARD)
+    assert snapshot.authored_filing_year == supported_years.floor
 
 
 def test_modelo_714_snapshot_builds_for_the_supported_floor_event_period() -> None:

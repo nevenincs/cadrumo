@@ -37,7 +37,6 @@ from ....application.operations.next_step import (
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.errors.error_codes import resolve_error_message
 from ....core.external_constants import OutputLanguage
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from ....domain.user_profile.tests.general_regime_facts import RENTA_UNMARRIED_TAXPAYER_FACTS
 from ....domain.user_profile.values import UserProfileFact
@@ -60,12 +59,9 @@ def _renta_years() -> tuple[int, ...]:
     assert support is not None
     admitted: list[int] = []
     for year in sorted(support.years):
-        try:
-            published_authority_operation().snapshot(
-                "100", filing_year=year, period="0A", grade=RegistryAuthorityGrade.CALCULATION
-            )
-        except FilingYearOutsideSupportEnvelopeError:
-            continue
+        published_authority_operation().snapshot(
+            "100", filing_year=year, period="0A", grade=RegistryAuthorityGrade.CALCULATION
+        )
         admitted.append(year)
     return tuple(admitted)
 

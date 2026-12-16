@@ -3,7 +3,7 @@
 Each read narrows by a plain dated, keyed or paged index of the stored rows:
 the rows any of whose dates lies in a window, the rows that state an accrual
 date, the movements that carry an amount key, the rows of a split group, the
-filed rows page by page and the count of rows filed on each day. These tests
+rows linked to a lease, a property or a savings position, the filed rows page by page and the count of rows filed on each day. These tests
 write rows through the repository's own write methods over real encrypted
 storage and compute every expected value from the rows they built.
 """
@@ -17,6 +17,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from sqlalchemy import delete
 
 from .....application.ledger import actions_manual
 from .....application.ledger.actions_split_merge import split_transaction
@@ -26,10 +27,17 @@ from .....domain.calculations.registry.tests.published_authority import publishe
 from .....domain.transactions.amount_keys import movement_amount_keys_within
 from .....domain.transactions.dates import TransactionDateKind, transaction_filing_date
 from .....domain.transactions.enums import TransactionDirection
+from .....domain.transactions.ledger_links import LedgerLinkSubject
 from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import Transaction
+from .....domain.transactions.tests.rental_link_rows import rental_row
+from .....domain.transactions.tests.savings_link_rows import savings_row
+from ...storage.crypto.encrypted_columns import HashedLookup
 from ...storage.sql.secure_objects import SecureObjectRepository
+from ...storage.sql.tables import secure_object_route_table
 from ...storage.tests.secure_sql import isolated_runtime_profile
+from ..store_upgrade import ProfileStoreNeedsUpgradeError
+from ..transaction_row_writes import ledger_link_lookup, ledger_links_built_lookup
 from ..transactions import TransactionCatalogueRepository
 from . import split_test_support
 from .ledger_action_create_support import ledger_ports_for_test
@@ -286,3 +294,109 @@ def test_the_split_group_read_names_exactly_the_rows_a_split_put_in_the_group(
 
     assert set(named[result.split_group_id]) == {result.parent_transaction_id, *result.child_transaction_ids}
     assert unsplit.ref.transaction_id not in named[result.split_group_id]
+
+
+def _linked_rows() -> tuple[Transaction, ...]:
+    """Two rows of one lease, one of another, a property and a position sharing the lease's text, and a plain row."""
+    return (
+        rental_row(provider_id="lease-one-a", arrendamiento_ref="1"),
+        rental_row(provider_id="lease-one-b", arrendamiento_ref="1"),
+        rental_row(provider_id="lease-two", arrendamiento_ref="2"),
+        rental_row(provider_id="property-one", inmueble_ref="1", gasto_capital_inmobiliario="comunidad"),
+        savings_row(provider_id="position-one", posicion_ref="1", concepto_capital_mobiliario="intereses"),
+        rental_row(provider_id="unlinked"),
+    )
+
+
+def _ids_linked(rows: tuple[Transaction, ...], *, lease: str | None = None, prop: str | None = None) -> set[str]:
+    return {
+        row.transaction_id
+        for row in rows
+        if (lease is not None and row.arrendamiento_ref == lease) or (prop is not None and row.inmueble_ref == prop)
+    }
+
+
+def test_the_ledger_link_read_names_exactly_the_rows_linked_to_each_reference_of_each_subject(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    transactions, _events = repositories(secure_objects)
+    rows = _linked_rows()
+    _store(transactions, rows, operation=authority_operation)
+    position = next(row for row in rows if row.posicion_ref is not None)
+
+    leases = transactions.transaction_ids_linked_to(
+        LedgerLinkSubject.LEASE, ("1", "2", "9"), operation=authority_operation
+    )
+    properties = transactions.transaction_ids_linked_to(
+        LedgerLinkSubject.PROPERTY, ("1",), operation=authority_operation
+    )
+    positions = transactions.transaction_ids_linked_to(
+        LedgerLinkSubject.POSITION, ("1",), operation=authority_operation
+    )
+
+    assert {ref: set(ids) for ref, ids in leases.items()} == {
+        "1": _ids_linked(rows, lease="1"),
+        "2": _ids_linked(rows, lease="2"),
+        "9": set(),
+    }
+    assert len(leases["1"]) == 2
+    assert set(properties["1"]) == _ids_linked(rows, prop="1")
+    assert set(positions["1"]) == {position.transaction_id}
+
+
+def test_an_edited_or_removed_row_leaves_the_ledger_link_read_of_its_former_reference(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    transactions, _events = repositories(secure_objects)
+    moved, unlinked, removed, kept = (
+        rental_row(provider_id=f"lease-row-{name}", arrendamiento_ref="1")
+        for name in ("moved", "unlinked", "removed", "kept")
+    )
+    _store(transactions, (moved, unlinked, removed, kept), operation=authority_operation)
+    later = moved.modified_at + timedelta(hours=1)
+
+    transactions.replace_if_current_with_secure_object_writes(
+        moved,
+        moved.model_copy(update={"arrendamiento_ref": "2", "modified_at": later}),
+        (),
+        operation=authority_operation,
+    )
+    transactions.replace_if_current_with_secure_object_writes(
+        unlinked,
+        unlinked.model_copy(update={"arrendamiento_ref": None, "modified_at": later}),
+        (),
+        operation=authority_operation,
+    )
+    transactions.remove_if_current_with_secure_object_writes(removed, (), operation=authority_operation)
+
+    named = transactions.transaction_ids_linked_to(LedgerLinkSubject.LEASE, ("1", "2"), operation=authority_operation)
+    assert named == {"1": (kept.transaction_id,), "2": (moved.transaction_id,)}
+
+
+def test_rows_stored_before_they_carried_the_ledger_link_lookup_are_refused_until_adopted_and_then_found(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    transactions, _events = repositories(secure_objects)
+    rows = _linked_rows()
+    _store(transactions, rows, operation=authority_operation)
+    # A store written before rows carried the link lookup holds neither the lookups nor the record that they are built.
+    lookups = (
+        ledger_links_built_lookup(BUCKET_ID),
+        *(ledger_link_lookup(BUCKET_ID, LedgerLinkSubject.LEASE, ref) for ref in ("1", "2")),
+    )
+    digests = HashedLookup.compute_many(lookups)
+    with secure_objects._engine.begin() as connection:
+        connection.execute(
+            delete(secure_object_route_table).where(secure_object_route_table.c.lookup_key.in_(digests.values()))
+        )
+    reopened = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
+
+    with pytest.raises(ProfileStoreNeedsUpgradeError):
+        reopened.transaction_ids_linked_to(LedgerLinkSubject.LEASE, ("1",), operation=authority_operation)
+    reopened.adopt_stored_layout(operation=authority_operation)
+
+    named = reopened.transaction_ids_linked_to(LedgerLinkSubject.LEASE, ("1", "2"), operation=authority_operation)
+    assert {ref: set(ids) for ref, ids in named.items()} == {
+        "1": _ids_linked(rows, lease="1"),
+        "2": _ids_linked(rows, lease="2"),
+    }

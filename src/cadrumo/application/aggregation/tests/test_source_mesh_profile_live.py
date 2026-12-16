@@ -22,7 +22,8 @@ from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.config import Settings
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
+from ....domain.calculations.registry.tests.published_authority import assert_projected_outside_support
+from ....domain.calculations.registry.schema_references import TemporalProjectionDirection
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.iva_compensation.reconciliation import (
     IvaCompensationAuthoritySource,
@@ -239,14 +240,14 @@ def test_profile_source_resolver_respects_caller_owned_precedence(
     } | _STATED_EMPTY_HOUSEHOLD_ROW_REFS
 
 
-def test_profile_source_snapshot_below_the_supported_floor_is_refused() -> None:
-    """A modelo 100 year below the published floor has no filing revision to project from."""
+def test_profile_source_snapshot_below_the_supported_floor_is_projected() -> None:
+    """A modelo 100 year below the published floor is read from the floor's revision."""
     supported_years = published_supported_filing_years()
     assert supported_years is not None
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError):
-        published_snapshot(
-            "100", filing_year=supported_years.floor - 1, period="0A", grade=RegistryAuthorityGrade.APPLICABILITY
-        )
+    snapshot = published_snapshot(
+        "100", filing_year=supported_years.floor - 1, period="0A", grade=RegistryAuthorityGrade.APPLICABILITY
+    )
+    assert_projected_outside_support(snapshot, TemporalProjectionDirection.BACKWARD)
 
 
 @pytest.mark.parametrize(

@@ -147,8 +147,9 @@ def test_an_undated_row_keeps_no_accrual_date_and_the_export_carries_the_stated_
         ).transaction
         output = tmp_path / "ledger.csv"
         export_ledger_transactions(
-            LedgerExportCommand(bucket_id=BUCKET_ID, output_path=output),
+            LedgerExportCommand(every_period=True, bucket_id=BUCKET_ID, output_path=output),
             transaction_repository=ports.transaction_repository,
+            ledger_state=TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects),
             bucket_event_repository=ports.bucket_event_repository,
             operation=_pinned_operation(),
         )

@@ -160,12 +160,14 @@ def _export(
         with validating_governed_facts(ports.operation):
             result = export_ledger_transactions(
                 LedgerExportCommand(
+                    every_period=True,
                     bucket_id=BUCKET_ID,
                     export_format=export_format,
                     language=language,
                     include_inactive=include_inactive,
                 ),
                 transaction_repository=transaction_repository,
+                ledger_state=transaction_repository,
                 bucket_event_repository=event_repository,
                 invoices=ports.invoice_repository.load().invoices,
                 operation=ports.operation,

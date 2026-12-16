@@ -23,6 +23,7 @@ from ...user_profile.access_errors import ProfileAccessRefusedError
 from ..action_ports import LedgerActionPorts
 from ..check_operation import (
     LEDGER_CHECK_OPERATION_DEFINITION_ID,
+    LedgerCheckExecutor,
     LedgerCheckIssueProjection,
     LedgerCheckProjection,
     LedgerCheckRequest,
@@ -30,7 +31,9 @@ from ..check_operation import (
     build_ledger_check_registration,
 )
 from ..check_query import LedgerCheckV1
+from ..manual_read import LedgerSelectionNeedsPeriodError
 from ..preflight import LedgerPreflightIssue, LedgerPreflightIssueReason
+from .profile_identity_operation_support import execution_context
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -157,3 +160,22 @@ def test_issue_wire_refuses_overlong_prose_without_elision() -> None:
                 "detail": "x" * 513,
             }
         )
+
+
+def test_a_check_names_one_period_or_every_period_not_both() -> None:
+    period = PublicPeriod.from_period(Period.from_year_and_code(2026, "1T"))
+    with pytest.raises(ValueError, match="one period or asks for every period"):
+        LedgerCheckRequest(profile_id=_PROFILE, period=period, every_period=True)
+
+
+@pytest.mark.asyncio
+async def test_a_check_naming_no_period_is_refused_before_any_read() -> None:
+    request = OperationRequest[LedgerCheckRequest](
+        definition_id=LEDGER_CHECK_OPERATION_DEFINITION_ID,
+        subject_ref=profile_operation_subject(str(_PROFILE)),
+        payload=LedgerCheckRequest(profile_id=_PROFILE),
+    )
+    context, events = execution_context(_request())
+    with pytest.raises(LedgerSelectionNeedsPeriodError):
+        await LedgerCheckExecutor(_unexpected_ports).execute(request, context)
+    assert events.codes == []

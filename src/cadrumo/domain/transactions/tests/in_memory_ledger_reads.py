@@ -19,6 +19,7 @@ from ..dates import (
     transaction_eligible_date_span,
     transaction_filing_date,
 )
+from ..ledger_links import LedgerLinkSubject, ledger_link_of
 from ..loaded_catalogue import catalogue_from_loaded_transactions
 from ..models import Transaction, TransactionCatalogue
 
@@ -71,6 +72,27 @@ class InMemoryLedgerReads:
                 found[row.transaction_id] = day
         return found
 
+    def transaction_ids_with_prefix(self, prefix: str, *, operation: PinnedAuthorityOperation) -> tuple[str, ...]:
+        """Return, in order, the held ids that start with ``prefix``, as the id index answers."""
+        held = self.load(operation=operation).transactions
+        return tuple(sorted(transaction_id for transaction_id in held if transaction_id.startswith(prefix)))
+
+    def transaction_ids_superseding_prefix(
+        self, prefix: str, *, operation: PinnedAuthorityOperation
+    ) -> tuple[str, ...]:
+        """Return, in order, the held ids whose edit lineage carries a superseded id starting with ``prefix``."""
+        return tuple(
+            sorted(
+                {
+                    row.transaction_id
+                    for row in self.load(operation=operation).transactions.values()
+                    for entry in row.edit_lineage
+                    if entry.previous_transaction_id != row.transaction_id
+                    and entry.previous_transaction_id.startswith(prefix)
+                }
+            )
+        )
+
     def transaction_ids_citing_invoices(
         self, invoice_ids: Sequence[str], *, operation: PinnedAuthorityOperation
     ) -> Mapping[str, tuple[str, ...]]:
@@ -118,6 +140,16 @@ class InMemoryLedgerReads:
                 )
             )
             for group in split_group_ids
+        }
+
+    def transaction_ids_linked_to(
+        self, subject: LedgerLinkSubject, refs: Sequence[str], *, operation: PinnedAuthorityOperation
+    ) -> Mapping[str, tuple[str, ...]]:
+        """Return the rows linked to each reference of ``subject``."""
+        rows = self._filed(operation)
+        return {
+            ref: tuple(sorted(row.transaction_id for row in rows if ledger_link_of(row) == (subject, ref)))
+            for ref in refs
         }
 
     def filed_day_counts(

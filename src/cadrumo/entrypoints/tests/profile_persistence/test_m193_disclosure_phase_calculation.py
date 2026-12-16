@@ -104,7 +104,8 @@ from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.bindings import resolve_available_bound_inputs_by_casilla_id
 from cadrumo.domain.calculations.registry.casilla_membership import text_family_casilla_ids
-from cadrumo.domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
+from cadrumo.domain.calculations.registry.schema_references import TemporalProjectionDirection
+from cadrumo.domain.calculations.registry.tests.published_authority import assert_projected_outside_support
 from cadrumo.domain.calculations.registry.formula_runtime import calculate_registry_snapshot
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.schema_input_kind import InputKind
@@ -405,25 +406,32 @@ def test_a_key_c_coupon_cannot_carry_pending_payment_evidence_into_capture() -> 
         )
 
 
-def test_the_capture_refuses_an_accrual_below_the_support_floor_and_writes_nothing(
+def test_the_capture_of_an_accrual_below_the_support_floor_is_stored(
     tmp_path: Path,
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    """A year outside the support envelope has no filer cadence, so its accrual never reaches the store."""
+    """A year below the support floor reads its filer cadence from the floor, so its accrual is captured."""
     floor = authority_operation.supported_filing_years().floor
+    assert_projected_outside_support(
+        authority_operation.reading_snapshot("193", filing_year=floor - 1, period="0A"),
+        TemporalProjectionDirection.BACKWARD,
+    )
     with _m193_bucket(tmp_path, filing_year=floor, operation=authority_operation) as bucket:
-        with pytest.raises(FilingYearOutsideSupportEnvelopeError):
+        _capture(
+            bucket.objects,
             _coupon_capture(
                 exigible_on=date(floor - 1, 12, 15),
                 paid_on=date(floor, 1, 20),
                 pending=True,
                 authority=authority_operation,
-            )
+            ),
+            authority=authority_operation,
+        )
         stored = RetencionObservationRepositoryAdapter(objects=bucket.objects).load_source_observations_through_year(
             "123", floor
         )
 
-    assert stored == ()
+    assert stored
 
 
 def test_a_persisted_accrual_below_the_support_floor_refuses_the_collection_year_calculation(

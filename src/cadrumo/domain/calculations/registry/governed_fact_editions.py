@@ -205,7 +205,6 @@ def answer_per_edition[T](
     again on each read.
     """
     from .authority import PinnedAuthorityOperation
-    from .facts.resolution import dated_facts_read_below_support
 
     selected = authority
     if not callable(getattr(selected, "resolve_governed_fact", None)) or not callable(
@@ -219,7 +218,6 @@ def answer_per_edition[T](
         return projection(*args, effective_date=effective_date, authority=selected)
     key = (
         selected.generation.logical_generation,
-        dated_facts_read_below_support(),
         fact_ids,
         projection,
         args,
@@ -246,9 +244,7 @@ def answer_per_generation[T](
     The answer must depend only on ``args`` and the published facts, so every
     authority of one generation shares it. A refusal is never kept.
     """
-    from .facts.resolution import dated_facts_read_below_support
-
-    key = (authority.generation.logical_generation, dated_facts_read_below_support(), projection, args)
+    key = (authority.generation.logical_generation, projection, args)
     with _ANSWERS_LOCK:
         if key in _ANSWERS:
             return cast("T", _ANSWERS[key])

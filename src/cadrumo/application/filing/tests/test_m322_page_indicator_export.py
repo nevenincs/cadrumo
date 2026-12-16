@@ -33,7 +33,9 @@ from ....core.modelo import Modelo
 from ....core.period import Period
 from ....core.prior_domiciliation_election import PriorDomiciliationElection
 from ....core.resources.bundled_data import bundled_path
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError, RegistryValidationError
+from ....domain.calculations.registry.errors import (
+    RegistryValidationError,
+)
 from ....domain.calculations.registry.tests.authored_editions import open_ended_revision
 from ....domain.calculations.registry.tests.published_authority import (
     published_snapshot,
@@ -125,8 +127,6 @@ def _own_edition_years() -> tuple[int, ...]:
     for year in sorted(support.years):
         try:
             published_snapshot(_MODELO, filing_year=year, period=_period())
-        except FilingYearOutsideSupportEnvelopeError:
-            continue
         except RegistryValidationError as refused:
             if refused.translated_message != _PROJECTED_YEAR:
                 raise

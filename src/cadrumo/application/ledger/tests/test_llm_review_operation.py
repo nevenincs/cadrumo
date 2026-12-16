@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -30,7 +31,6 @@ from ....domain.transactions.enums import BusinessClassification, TransactionDir
 from ....domain.transactions.errors import TransactionValidationError
 from ....domain.transactions.models import BucketTransactionRef, Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
-from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ...operations.access_resolution import OperationAccessContext, resolve_operation_access
 from ...operations.execution_actor import OperationExecutionCaller, OperationExecutionCallerReader
 from ...operations.interactions import OperationInteractionRequest
@@ -67,6 +67,7 @@ from ..llm_review_results import LedgerLlmExecutionResult, LedgerLlmOperationRes
 from ..llm_review_workflow import LlmReviewDecision, LlmReviewInvocationOrigin
 from ..models import ManualLedgerTransactionResult
 from ..persistence_ports import LedgerPersistenceConflictError
+from .in_memory_transaction_repository import InMemoryTransactionRepository
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -182,10 +183,10 @@ class _Interactions:
         await self.operands.put(operand, written_at=datetime(2026, 4, 15, tzinfo=UTC))
 
 
-class _Repository(InMemoryLedgerReads):
+class _Repository(InMemoryTransactionRepository):
     def __init__(self, baseline: Transaction, *, authority: GovernedFactSource) -> None:
-        self.bucket_id = str(_PROFILE)
         self.catalogue = TransactionCatalogue.from_transactions((baseline,), authority=authority)
+        super().__init__(bucket_id=str(_PROFILE), catalogue=self.catalogue)
         self.loads = 0
 
     @override
@@ -193,7 +194,10 @@ class _Repository(InMemoryLedgerReads):
         self.loads += 1
         return self.catalogue
 
-    def load_by_ids(self, _transaction_ids: object, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
+    @override
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         return self.catalogue
 
 

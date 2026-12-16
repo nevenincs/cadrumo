@@ -167,8 +167,6 @@ def attest_retencion_soportada_absence(
     ejercicio = attestation.ejercicio
     if not attestation.active:
         raise RetencionSoportadaAbsenceRefusedError("not_attested", ejercicio=ejercicio)
-    if not ports.authority.admits_ejercicio(ejercicio):
-        raise RetencionSoportadaAbsenceRefusedError("ejercicio_unsupported", ejercicio=ejercicio)
     if not ports.authority.declares_family(ejercicio):
         raise RetencionSoportadaAbsenceRefusedError("family_not_declared", ejercicio=ejercicio)
     stored = _require_current(ports, attestation.identity, expected_revision_id)

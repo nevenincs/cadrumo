@@ -20,12 +20,10 @@ from ...core.operations import (
     OperationEffect,
 )
 from ...core.period import Period
-from ...domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.iva_compensation.carry_forward import IvaCompensationPeriodState
 from ...domain.iva_compensation.errors import IvaCompensationSeedConflictError
-from ..calculations.iva_compensation_history import is_stated_boundary_period
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.error_detail import served_words_language
 from ..operations.models import OperationRequest, OperationTerminalReceipt
@@ -212,12 +210,7 @@ class ModeloIvaWalletSeedExecutor:
 
         period = payload.period.to_period()
         operation = context.authority_operation
-        try:
-            operation.snapshot("303", filing_year=period.filing_year, period=period.registry_token)
-        except FilingYearOutsideSupportEnvelopeError:
-            # The period just before the floor selects no design, yet its stated balance is admitted.
-            if not is_stated_boundary_period(period, operation=operation):
-                raise
+        operation.snapshot("303", filing_year=period.filing_year, period=period.registry_token)
         ports = bind_iva_wallet_profile_ports(self._factory, profile_id=profile_id, operation=operation)
 
         async def commit_and_publish() -> str:

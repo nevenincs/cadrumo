@@ -1905,6 +1905,7 @@
 "cli.ledger.categories.irpf_use_column": "use",
 "cli.ledger.categories.usage_example": "Pass the bare id, e.g. --category-id {example} (not a family-prefixed or compound key).",
 "cli.ledger.check.bucket_id_help": "Bucket id to probe (defaults to the active profile).",
+"cli.ledger.check.every_period_help": "Check every filing year your records hold, one year at a time, instead of one period.",
 "cli.ledger.check.help": "Probe the transactions in your records for the addressed profile (defaults to the active profile) and report anomaly rows aggregated across every period a transaction touches, plus any invoice link the invoice and transaction catalogues disagree about. Local-only; never contacts AEAT.",
 "cli.ledger.check.link_inconsistency_notice.one": "{link_count} invoice link disagrees between the invoice and transaction catalogues; the affected invoice association cannot be trusted.",
 "cli.ledger.check.link_inconsistency_notice.other": "{link_count} invoice links disagree between the invoice and transaction catalogues; the affected invoice association cannot be trusted.",
@@ -2017,6 +2018,7 @@
 "cli.ledger.exclude.help": "Mark one reviewed transaction in your records as deliberately excluded from filing.",
 "cli.ledger.exclude.reason_help": "Optional note recording why the row is excluded.",
 "cli.ledger.exclude.yes_help": "Confirm the reviewed-excluded decision.",
+"cli.ledger.export.every_period_help": "Export every filing year your records hold, one year at a time, instead of one period.",
 "cli.ledger.export.format_help": "Export serialization format",
 "cli.ledger.export.help": "Export canonical rows of your records from the active profile",
 "cli.ledger.export.include_inactive_help": "Include archived and stashed transactions",
@@ -2557,5 +2559,5 @@
 "cli.root.version_help": "Show the version number and exit."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "50f899e560312f3533f80149ac7890172319686b47c580d1698c50f08eb98c1c"
+"source_sha256": "e87197d155541148bb9bf524aa2051dff965e50f068ee4960f22e1264fd0e697"
 }

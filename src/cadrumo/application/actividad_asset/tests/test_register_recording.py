@@ -14,7 +14,6 @@ from typing import Any
 import pytest
 
 from ....domain.calculations.registry.authority import bundled_indexed_authority
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from .register_recording_support import committed_scenario, recording, replayed_register
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -46,7 +45,7 @@ def test_the_recording_stands_on_the_scenario_day_and_lists_only_admitted_years(
     assert {option["tax_year"] for option in register["form_options"]} == answered
 
 
-def test_every_year_a_plan_reaches_inside_the_envelope_has_its_form_options_recorded() -> None:
+def test_every_year_a_plan_reaches_has_its_form_options_recorded() -> None:
     register = _recorded()["register"]
     reached = {
         row["tax_year"]
@@ -62,8 +61,9 @@ def test_every_year_a_plan_reaches_inside_the_envelope_has_its_form_options_reco
     assert projected, "no element reaches a projected year, so the projection is untested"
     assert projected <= recorded_years, "a projected year the list names has no recorded options"
     assert {year for year in reached if year >= floor} <= recorded_years
-    assert {year for year in reached if year < floor}, "no plan reaches below the floor, so its refusal is untested"
-    assert recorded_years.isdisjoint({year for year in reached if year < floor})
+    below = {year for year in reached if year < floor}
+    assert below, "no plan reaches below the floor, so its projection is untested"
+    assert below <= recorded_years
 
 
 def test_a_payment_the_register_offers_names_its_purchase_invoice() -> None:
@@ -143,7 +143,7 @@ def test_a_step_that_neither_creates_claims_nor_corrects_is_refused() -> None:
         replayed_register(frame, (broken,))
 
 
-def test_a_claim_below_the_first_admitted_year_is_refused() -> None:
+def test_a_claim_below_the_first_admitted_year_is_recorded() -> None:
     frame, elements = committed_scenario()
     first = elements[0]
     created = first["steps"][0]
@@ -154,5 +154,4 @@ def test_a_claim_below_the_first_admitted_year_is_refused() -> None:
         "claim": {"covered_from": date(below, 1, 1).isoformat(), "covered_through": date(below, 12, 31).isoformat()},
     }
 
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError):
-        replayed_register(frame, ({**first, "steps": [created, early]},))
+    replayed_register(frame, ({**first, "steps": [created, early]},))

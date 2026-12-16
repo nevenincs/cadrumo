@@ -7,6 +7,7 @@ The repository loads each :class:`TransactionCatalogue` the registers read.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from datetime import date
 
 from ..adapters.persistence.profile.actividad_asset import ActividadAssetHistoryRepository
 from ..adapters.persistence.profile.invoices import InvoiceCatalogueRepository
@@ -15,9 +16,12 @@ from ..adapters.persistence.profile.transactions import TransactionCatalogueRepo
 from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from ..application.actividad_asset.acquisition_evidence import stored_evidence_fingerprints
 from ..application.actividad_asset.activity_asset_contracts import ActivityAssetOperationPorts
+from ..application.ledger.recent_movements import RECENT_MOVEMENT_WINDOW
 from ..application.modelo.activity_asset_claim_consumers import calculation_revisions_consuming_claim
+from ..core.errors.hierarchy import InternalInvariantError
 from ..domain.calculations.registry.authority import PinnedAuthorityOperation
-from ..domain.transactions.ledger_walk import every_transaction
+from ..domain.transactions.enums import TransactionDirection
+from ..domain.transactions.facets import TransactionFacet
 from ..domain.transactions.models import TransactionCatalogue
 from .adapter_composition_ports import build_modelo_history_ports, build_pinned_profile_read_ports
 from .ledger_action_composition import compose_ledger_action_ports
@@ -31,8 +35,21 @@ class _AcquisitionLedger:
         self._operation = operation
         self._transactions = TransactionCatalogueRepository(bucket_id=bucket_id)
 
-    def load(self) -> TransactionCatalogue:
-        return every_transaction(self._transactions, operation=self._operation)
+    def load_newest_outgoing(self) -> TransactionCatalogue:
+        # Candidates are payments, read from the direction index so the cost stays one window however long the
+        # ledger has grown; an older purchase is named by its id instead.
+        page = self._transactions.load_facet_page(
+            date.min,
+            date.max,
+            facets=((TransactionFacet.DIRECTION, TransactionDirection.OUTGOING.value),),
+            descending=True,
+            after=None,
+            limit=RECENT_MOVEMENT_WINDOW,
+            operation=self._operation,
+        )
+        if page is None:
+            raise InternalInvariantError("the ledger's direction index names a row the store holds elsewhere")
+        return TransactionCatalogue.from_transactions(page[0], authority=self._operation)
 
     def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
         return self._transactions.load_by_ids(transaction_ids, operation=self._operation)

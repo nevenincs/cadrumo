@@ -25,7 +25,7 @@ from ..operations.access_resolution import (
     OperationAccessContext,
     ResolvedOperationAccess,
 )
-from ..operations.capabilities import RECORDED_NON_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES
+from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
@@ -256,7 +256,7 @@ def build_censal_file_import_operation_definition() -> OperationDefinition:
         ),
         phase_codes=(CENSAL_FILE_IMPORT_PHASE_APPLY, CENSAL_FILE_IMPORT_PHASE_RESULT),
         interaction_kinds=frozenset(),
-        capabilities=RECORDED_NON_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
+        capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
         reconciliation_policy=OperationReconciliationPolicy.INTERRUPT,
     )
 

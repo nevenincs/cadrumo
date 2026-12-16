@@ -18,7 +18,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections import Counter
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -158,8 +158,8 @@ _ROWS: tuple[_Row, ...] = (
     _Row("filed-next-year-accrued-q4", booked=date(2031, 1, 15), amount=Decimal("1210.00"), accrued=date(2030, 11, 2)),
     _Row("filed-q4-accrued-q3", booked=date(2030, 12, 1), amount=Decimal("1210.00"), accrued=date(2030, 8, 3)),
     #: Outside every measured period, and citing an invoice the catalogue does
-    #: not hold: a one-sided link the check must report whatever period it is
-    #: given, because links are global.
+    #: not hold: a one-sided link only this row states, so a check finds it
+    #: among the rows of its own year and a check of every period reports it.
     _Row("prior-year-one-sided-link", booked=date(2029, 6, 1), invoice_id="INV-NOT-STORED-0001"),
 )
 
@@ -429,6 +429,56 @@ class _ObservedReads(InMemoryLedgerReads, TransactionCatalogueCoCommitWriterProt
         extra_writes: tuple[SecureObjectWrite, ...],
         *,
         operation: PinnedAuthorityOperation,
+    ) -> None:
+        raise AssertionError("a ledger read must not write the catalogue")
+
+    @override
+    def transaction_ids_citing_invoices(
+        self, invoice_ids: Sequence[str], *, operation: PinnedAuthorityOperation
+    ) -> Mapping[str, tuple[str, ...]]:
+        self.calls["transaction_ids_citing_invoices"] += 1
+        if self._widen:
+            return super().transaction_ids_citing_invoices(invoice_ids, operation=operation)
+        return self._repository.transaction_ids_citing_invoices(invoice_ids, operation=operation)
+
+    @override
+    def transaction_ids_with_prefix(self, prefix: str, *, operation: PinnedAuthorityOperation) -> tuple[str, ...]:
+        self.calls["transaction_ids_with_prefix"] += 1
+        if self._widen:
+            return super().transaction_ids_with_prefix(prefix, operation=operation)
+        return self._repository.transaction_ids_with_prefix(prefix, operation=operation)
+
+    @override
+    def transaction_ids_superseding_prefix(
+        self, prefix: str, *, operation: PinnedAuthorityOperation
+    ) -> tuple[str, ...]:
+        self.calls["transaction_ids_superseding_prefix"] += 1
+        if self._widen:
+            return super().transaction_ids_superseding_prefix(prefix, operation=operation)
+        return self._repository.transaction_ids_superseding_prefix(prefix, operation=operation)
+
+    def replace_link_if_current_with_secure_object_writes(
+        self,
+        current: Transaction,
+        replacement: Transaction,
+        extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
+    ) -> None:
+        raise AssertionError("a ledger read must not write the catalogue")
+
+    def replace_rows_if_current_with_secure_object_writes(
+        self,
+        opened: Sequence[Transaction],
+        written: Sequence[Transaction],
+        extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
+    ) -> None:
+        raise AssertionError("a ledger read must not write the catalogue")
+
+    def remove_if_current_with_secure_object_writes(
+        self, current: Transaction, extra_writes: tuple[SecureObjectWrite, ...], *, operation: PinnedAuthorityOperation
     ) -> None:
         raise AssertionError("a ledger read must not write the catalogue")
 
@@ -768,6 +818,7 @@ def _check(period: Period | None, operation: PinnedAuthorityOperation) -> _Run:
             LedgerCheckRequest(
                 profile_id=_PROFILE_UUID,
                 period=PublicPeriod.from_period(period) if period is not None else None,
+                every_period=period is None,
             ),
             operation,
         )
@@ -775,22 +826,40 @@ def _check(period: Period | None, operation: PinnedAuthorityOperation) -> _Run:
     return run
 
 
-def test_check_reads_the_catalogue_once_and_keeps_links_global_under_a_period(
+def test_check_reads_each_period_through_its_own_window_and_never_the_whole_ledger(
     seeded: _Seeded,
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    """The link check sees a one-sided link on a row outside the period; the preflight stays scoped."""
-    for period in (_Q4_2030, Period.from_year_and_code(2030, "2T"), None):
+    """A period's check reads its partition and the invoices' movements; every period reads one year at a time.
+
+    The one-sided link on a 2029 row cites an invoice that is not stored, so no
+    invoice leads to it: a 2030 check does not read it, and the check of every
+    period finds it among the rows of 2029.
+    """
+    one_sided = [(seeded.direct["prior-year-one-sided-link"].transaction_id, "INV-NOT-STORED-0001")]
+    for period in (_Q4_2030, Period.from_year_and_code(2030, "2T")):
         outcome, calls, reference = _paired(_check(period, authority_operation))
-        assert outcome == reference
-        assert calls == Counter(walk_fully_validated=1, load=1), (
-            f"check for {period} must read the whole catalogue exactly once, in full"
-        )
         assert isinstance(outcome, LedgerCheckProjection)
-        assert [(link.transaction_id, link.invoice_id) for link in outcome.link_inconsistencies] == [
-            (seeded.direct["prior-year-one-sided-link"].transaction_id, "INV-NOT-STORED-0001")
-        ]
-        assert outcome.ready is False
+        assert isinstance(reference, LedgerCheckProjection)
+        # The widened reference hands the period every row, so only the preflight it scopes itself must agree.
+        assert (outcome.checked_transaction_count, outcome.issues) == (
+            reference.checked_transaction_count,
+            reference.issues,
+        )
+        assert calls == Counter(partition_by_date_range=1, load_by_ids=1), (
+            f"check for {period} must read its own window once and the invoices' movements by key"
+        )
+        assert outcome.link_inconsistencies == ()
+        assert [(link.transaction_id, link.invoice_id) for link in reference.link_inconsistencies] == one_sided
+
+    observer = _Observer(widen=False, repositories=[])
+    every = _check(None, authority_operation)(observer)
+    assert isinstance(every, LedgerCheckProjection)
+    assert observer.calls() == Counter(partition_by_date_range=3, load_by_ids=1), (
+        "a check of every period reads each tallied year once and never the whole ledger"
+    )
+    assert [(link.transaction_id, link.invoice_id) for link in every.link_inconsistencies] == one_sided
+    assert every.ready is False
 
     q4 = _check(_Q4_2030, authority_operation)(_Observer(widen=False, repositories=[]))
     preflight = _preflight(_Q4_2030, authority_operation)(_Observer(widen=False, repositories=[]))
@@ -813,6 +882,7 @@ def _check_with(
         LedgerCheckRequest(
             profile_id=_PROFILE_UUID,
             period=PublicPeriod.from_period(period) if period is not None else None,
+            every_period=period is None,
         ),
         operation,
     )
@@ -967,7 +1037,7 @@ def test_id_addressed_reads_resolve_every_handle_as_a_full_scan_does(
     seeded: _Seeded,
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    """Full ids read one row; prefixes, superseded ids and unknown handles keep the whole-catalogue resolution."""
+    """Full ids read one row; prefixes, superseded ids and unknown handles resolve from the id and lineage indexes."""
     for name, (handle, expected) in _handles(seeded).items():
         reads: dict[str, _Run] = {
             "view": _view(handle, authority_operation),
@@ -982,10 +1052,10 @@ def test_id_addressed_reads_resolve_every_handle_as_a_full_scan_does(
             assert _resolved_id(outcome) == expected, f"{read} resolved the {name} handle wrongly"
             if expected is not None and len(handle) == len(expected) and handle == expected:
                 assert calls == Counter(load_by_ids=1), f"{read} must read only the addressed row for {name}"
-            elif len(handle) == len(seeded.edited_id):
-                assert calls == Counter(load_by_ids=1, load=1), f"{read} must fall back to the catalogue for {name}"
             else:
-                assert calls == Counter(load=1), f"{read} must resolve a prefix against the catalogue for {name}"
+                assert calls["transaction_ids_with_prefix"] == 1, f"{read} must ask the id index for {name}"
+                assert calls["load"] == 0, f"{read} must not read the catalogue for {name}"
+                assert calls["load_by_ids"] <= 2, f"{read} must read only the rows it addresses for {name}"
 
 
 def test_id_addressed_refusals_are_unchanged(seeded: _Seeded, authority_operation: PinnedAuthorityOperation) -> None:

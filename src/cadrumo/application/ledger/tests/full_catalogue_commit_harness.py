@@ -5,7 +5,7 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from datetime import date
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any, cast, override
 from uuid import UUID
 
 import pytest
@@ -15,6 +15,7 @@ from ....core.operations import OperationEffect, profile_operation_subject
 from ....core.secure_object_write import SecureObjectWrite
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.models import Transaction, TransactionCatalogue
+from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ...operations.owner import OperationExecutorContext
 from ..action_ports import LedgerActionPorts
 from ..persistence_ports import LedgerPersistenceConflictError
@@ -76,18 +77,14 @@ class FullCatalogueCommitHarness:
         harness = self
         catalogue = self.catalogue
 
-        class TransactionRepository:
+        class TransactionRepository(InMemoryLedgerReads):
             bucket_id = str(profile_id)
 
             def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
                 return True
 
+            @override
             def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
-                return catalogue
-
-            def load_for_date_range(
-                self, _start: date, _end: date, *, operation: PinnedAuthorityOperation
-            ) -> TransactionCatalogue:
                 return catalogue
 
             def load_by_ids(

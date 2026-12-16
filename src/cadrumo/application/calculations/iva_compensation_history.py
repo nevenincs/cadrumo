@@ -28,7 +28,7 @@ from ...core.modelo import Modelo
 from ...core.period import Period
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError, NoRevisionForPeriodError
+from ...domain.calculations.registry.errors import NoRevisionForPeriodError
 from ...domain.calculations.registry.iva_compensation_annual_partition_bindings import (
     M303_COMPENSATION_APLICADA_CASILLA,
     M303_COMPENSATION_AVAILABLE_CASILLA,
@@ -132,7 +132,7 @@ def is_stated_boundary_period(period: Period, *, operation: PinnedAuthorityOpera
         operation.revision_for_context(
             Modelo("303").value, filing_year=following.filing_year, period=following.registry_token
         )
-    except (FilingYearOutsideSupportEnvelopeError, NoRevisionForPeriodError):
+    except NoRevisionForPeriodError:
         # Only a period whose successor is a supported Modelo 303 period carries into it.
         return False
     return True

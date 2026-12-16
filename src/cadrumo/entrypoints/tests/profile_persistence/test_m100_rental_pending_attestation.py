@@ -53,7 +53,6 @@ from ....core.absence_attestation_family import AbsenceAttestationFamily
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.external_constants import OutputLanguage
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from ....domain.calculations.registry.ids import BindingId
 from ....domain.calculations.registry.renta_inmueble_bindings import (
     RentaInmuebleOriginPart,
@@ -99,12 +98,9 @@ def _renta_years() -> tuple[int, ...]:
     assert support is not None
     admitted: list[int] = []
     for year in sorted(support.years):
-        try:
-            published_authority_operation().snapshot(
-                "100", filing_year=year, period="0A", grade=RegistryAuthorityGrade.CALCULATION
-            )
-        except FilingYearOutsideSupportEnvelopeError:
-            continue
+        published_authority_operation().snapshot(
+            "100", filing_year=year, period="0A", grade=RegistryAuthorityGrade.CALCULATION
+        )
         admitted.append(year)
     return tuple(admitted)
 

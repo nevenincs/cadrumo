@@ -1905,6 +1905,7 @@
 "cli.ledger.categories.irpf_use_column": "Használat",
 "cli.ledger.categories.usage_example": "Add meg az azonosítót egyszerűen, pl. --category-id {example} (nem kategóriacsaládos vagy összetett kulcs).",
 "cli.ledger.check.bucket_id_help": "Vizsgálandó bucket azonosítója (alapértelmezés: az aktív profil).",
+"cli.ledger.check.every_period_help": "Minden bevallási év vizsgálata a nyilvántartásban, évenként, egyetlen időszak helyett.",
 "cli.ledger.check.help": "Tranzakciók vizsgálata a megcímzett profil nyilvántartásában, és a rendellenes sorok jelentése az összes érintett időszakra összesítve, valamint minden olyan számlakapcsolat jelentése, amelyben a számla- és a tranzakciókatalógus eltér. Csak helyi; soha nem lép kapcsolatba az AEAT-tal.",
 "cli.ledger.check.link_inconsistency_notice.one": "{link_count} számlakapcsolat eltér a számla- és a tranzakciókatalógus között; az érintett számlatársítás nem megbízható.",
 "cli.ledger.check.link_inconsistency_notice.other": "{link_count} számlakapcsolat eltér a számla- és a tranzakciókatalógus között; az érintett számlatársítás nem megbízható.",
@@ -2017,6 +2018,7 @@
 "cli.ledger.exclude.help": "Egy átnézett tranzakciót a nyilvántartásban szándékosan kizártként jelöl a bevallásból.",
 "cli.ledger.exclude.reason_help": "Opcionális megjegyzés arról, miért van kizárva a sor.",
 "cli.ledger.exclude.yes_help": "Erősítsd meg az átnézett-kizárt döntést.",
+"cli.ledger.export.every_period_help": "Minden bevallási év exportálása a nyilvántartásból, évenként, egyetlen időszak helyett.",
 "cli.ledger.export.format_help": "Exportálási sorosítási formátum.",
 "cli.ledger.export.help": "Kanonikus nyilvántartási sorok exportálása az aktív profilból.",
 "cli.ledger.export.include_inactive_help": "Archivált és elrejtett tranzakciók bevonása.",
@@ -2557,5 +2559,5 @@
 "cli.root.version_help": "A verziószám megjelenítése és kilépés."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "bccdf701a54af11d463f86033481db6b5df98542213985d6fe08e2bee7481c28"
+"source_sha256": "c026ce6540070d5223343e45c97f5e875b8c7e18b810dbedc320ab183e50f76e"
 }

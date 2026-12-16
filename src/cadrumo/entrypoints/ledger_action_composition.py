@@ -15,13 +15,12 @@ from ..application.ledger.import_ports import LedgerImportPorts
 from ..application.ledger.read_ports import LedgerReadPorts
 from ..domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..domain.modelos.work_unit import WorkUnit
-from ..domain.transactions.ledger_walk import walk_transactions
-from ..domain.transactions.models import Transaction
 from ..domain.usage_ratios.model import UsageRatioProfile
 
 if TYPE_CHECKING:
     from ..adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
     from ..application.ledger.evidence import PurchaseInvoiceEvidence
+    from ..application.ledger.rental_link_admission import LedgerLinkReader
     from .calculation_revision_composition import CalculationRevisionPersistenceBinding
 
 
@@ -143,13 +142,11 @@ def compose_ledger_action_ports(
     )
 
 
-def load_ledger_rows_for_rental_references(
-    bucket_id: str, /, *, operation: PinnedAuthorityOperation
-) -> Iterable[Transaction]:
-    """Read every ledger row of ``bucket_id``, in any lifecycle state, for the profile's removal guard."""
+def open_ledger_link_reader(bucket_id: str, /) -> LedgerLinkReader:
+    """Open the keyed read of the ledger rows of ``bucket_id`` naming a lease, a property or a savings position."""
     from ..adapters.persistence.profile.transactions import TransactionCatalogueRepository
 
-    return walk_transactions(TransactionCatalogueRepository(bucket_id=bucket_id), operation=operation)
+    return TransactionCatalogueRepository(bucket_id=bucket_id)
 
 
 def load_work_units_for_record_groups(bucket_id: str) -> Iterable[WorkUnit]:
@@ -178,6 +175,6 @@ __all__ = [
     "compose_ledger_action_ports",
     "compose_ledger_import_ports",
     "load_entry_option_profile_facts",
-    "load_ledger_rows_for_rental_references",
     "load_work_units_for_record_groups",
+    "open_ledger_link_reader",
 ]

@@ -84,11 +84,13 @@ def test_export_ledger_transactions_serializes_active_bucket_rows_and_emits_even
 
     result = export_ledger_transactions(
         LedgerExportCommand(
+            every_period=True,
             bucket_id=BUCKET_ID,
             export_format=ExportSerializationFormat.CSV,
             actor="operator-A",
         ),
         transaction_repository=transaction_repository,
+        ledger_state=transaction_repository,
         bucket_event_repository=event_repository,
         occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
         operation=_pinned_operation(),
@@ -148,8 +150,9 @@ def test_export_ledger_transactions_serializes_iva_category_and_counterparty_cou
         )
 
     exported = export_ledger_transactions(
-        LedgerExportCommand(bucket_id=BUCKET_ID, export_format=ExportSerializationFormat.CSV),
+        LedgerExportCommand(every_period=True, bucket_id=BUCKET_ID, export_format=ExportSerializationFormat.CSV),
         transaction_repository=transaction_repository,
+        ledger_state=transaction_repository,
         bucket_event_repository=event_repository,
         occurred_at=datetime(2026, 5, 6, 10, 0, tzinfo=UTC),
         operation=_pinned_operation(),

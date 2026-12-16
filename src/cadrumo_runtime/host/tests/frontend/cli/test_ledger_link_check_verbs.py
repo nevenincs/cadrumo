@@ -85,10 +85,9 @@ def test_link_help_describes_the_canonical_invoice_identity_without_a_command_hi
 
 
 def test_check_empty_catalogue_is_ready() -> None:
-    """An active bucket with no transactions reports ready=true via the
-    no-period audit branch and emits zero issues."""
+    """An active bucket with no transactions has no year to check, so a check of every period is ready."""
 
-    result = _invoke(["app", "ledger", "check"])
+    result = _invoke(["app", "ledger", "check", "--every-period"])
     assert result.exit_code == 0, result.output
     assert "checked\t0" in result.output
     assert "issues\t0" in result.output
@@ -138,7 +137,7 @@ def test_check_accepts_period_year_filter_like_status() -> None:
     assert "ready\tfalse" in filtered.output
     assert json.loads(filtered_json.output)["result"]["periods"] == [str(period)]
 
-    unfiltered = _invoke(["app", "ledger", "check"])
+    unfiltered = _invoke(["app", "ledger", "check", "--every-period"])
     assert unfiltered.exit_code == 0, unfiltered.output
     assert "periods\t2026" in unfiltered.output
     assert "checked\t2" in unfiltered.output
@@ -151,6 +150,37 @@ def test_check_period_without_year_refuses_like_status() -> None:
 
     assert result.exit_code != 0, result.output
     assert "--year" in result.output
+
+
+def test_check_naming_no_period_is_refused_rather_than_reading_every_row() -> None:
+    """A check must name a period or ask for every period; neither is not read as the whole ledger."""
+
+    result = _invoke(["--format", "json", "app", "ledger", "check"])
+
+    assert result.exit_code != 0, result.output
+    assert json.loads(result.output)["error"]["code"] == "REFUSED_LEDGER_SELECTION_NEEDS_PERIOD"
+
+
+def test_check_naming_a_period_and_every_period_is_refused() -> None:
+    """The two selections contradict each other, so neither is chosen silently."""
+
+    result = _invoke(["app", "ledger", "check", "--every-period", "--period", "1T", "--year", "2026"])
+
+    assert result.exit_code != 0, result.output
+
+
+def test_check_of_every_period_reports_each_year_the_ledger_holds() -> None:
+    """Every period is checked one filing year at a time, over the years the rows were filed in."""
+
+    _add_business_expense(booked_date="2025-02-10", idempotency_key="every-2025")
+    _add_business_expense(booked_date="2026-05-10", idempotency_key="every-2026")
+
+    result = _invoke(["--format", "json", "app", "ledger", "check", "--every-period"])
+
+    assert result.exit_code == 0, result.output
+    checked = json.loads(result.output)["result"]
+    assert checked["periods"] == ["2025", "2026"]
+    assert checked["checked_transaction_count"] == 2
 
 
 def test_check_help_advertises_local_only() -> None:
@@ -170,7 +200,7 @@ def test_check_refuses_foreign_bucket_id_without_unlocked_session() -> None:
     """`--bucket-id` must not bypass the active profile storage session."""
 
     result = _invoke(
-        ["app", "ledger", "check", "--bucket-id", "some-other-bucket"],
+        ["app", "ledger", "check", "--every-period", "--bucket-id", "some-other-bucket"],
     )
     assert result.exit_code != 0, result.output
     # Asserted on the stable reason token, not on the sentence. The refusal is
@@ -250,7 +280,7 @@ def test_check_reports_zero_link_inconsistencies_on_a_consistent_bucket() -> Non
     no-period audit branch alongside the readiness issues.
     """
 
-    result = _invoke(["--format", "json", "app", "ledger", "check"])
+    result = _invoke(["--format", "json", "app", "ledger", "check", "--every-period"])
 
     assert result.exit_code == 0, result.output
     payload = json.loads(result.output)
@@ -327,7 +357,7 @@ def test_check_reports_a_one_sided_invoice_link(
             assert invoice is not None
             assert invoice.linked_transaction_ids == (transaction_id,)
 
-        result = session.invoke_password("app", "ledger", "check", output_format="json")
+        result = session.invoke_password("app", "ledger", "check", "--every-period", output_format="json")
 
         assert result.exit_code == 0, result.output
         payload = json.loads(result.output)

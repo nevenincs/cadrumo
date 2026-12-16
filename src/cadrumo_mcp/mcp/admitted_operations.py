@@ -11,6 +11,7 @@ from uuid import UUID, uuid4
 
 from pydantic import JsonValue
 
+from cadrumo.application.operations.frontend_projection import OperationPublicProjectionV1
 from cadrumo.application.operations.frontend_requests import (
     OperationCancellationRequestV1,
     OperationDetachRequestV1,
@@ -445,7 +446,10 @@ def _submitted_response(
 
     A run already carries the start and the first observation; they are answered
     as the separate frames would have answered them. The call's wait counts
-    from ``submitted_at``, so a run's settlement wait is part of it.
+    from ``submitted_at``, so a run's settlement wait is part of it. A start
+    that is not known is checked against one observation: an operation that
+    has already left ``created``, as a replayed submission's has, was started
+    before and is waited on like one started now.
     """
     response: dict[str, Any] = {"outcome": "submitted", "receipt": public_value(reply.receipt)}
     if not args.get("start", True):
@@ -459,6 +463,11 @@ def _submitted_response(
     else:
         # A run whose submission waits for a secret starts it through its own frame, as a submission does.
         response["start"] = _start_submitted_operation(client, reply.receipt.operation_id, deadline)
+    if response["start"].get("outcome") == "unresolved" and (
+        started := _started_before(client, reply.receipt.operation_id, deadline)
+    ):
+        response["start"] = {"outcome": "already_started", "lifecycle": started[1].lifecycle.value}
+        observed = started[0]
     if args.get("wait_seconds", 0) and response["start"].get("outcome") != "unresolved":
         until = min(deadline, submitted_at + args["wait_seconds"])
         _complete_short_operation(client, binding, response, until, deadline, first=observed)
@@ -678,6 +687,24 @@ def _start_submitted_operation(client: FrontendClient, operation_id: str, deadli
         return {"outcome": "unresolved", "code": refusal_code(error)}
 
 
+def _started_before(
+    client: FrontendClient, operation_id: str, deadline: float
+) -> tuple[OperationObserved, OperationPublicProjectionV1] | None:
+    """Return one observation of an operation that has left ``created``, or ``None`` where that is not shown."""
+    try:
+        reply = _observation_reply(
+            client, {"observation": {"operation_id": operation_id, "after_cursor": 0, "page_limit": 1}}, deadline
+        )
+    except Exception:
+        return None
+    if not isinstance(reply, OperationObserved) or not isinstance(reply.observation, OperationObservationSuccessV1):
+        return None
+    projection = reply.observation.projection
+    if projection.operation_id != operation_id or projection.lifecycle is OperationLifecycle.CREATED:
+        return None
+    return reply, projection
+
+
 def _observation_reply(client: FrontendClient, args: dict[str, Any], deadline: float) -> object:
     request = parse_model(OperationObservationRequestV1, args["observation"])
     return client.operation(
@@ -744,10 +771,22 @@ def _result(
     *,
     observed: OperationObserved | None = None,
 ) -> dict[str, Any]:
-    """Read a settled result; ``observed`` is the concluded observation a caller has just read."""
-    request = resolve_result_request(client, binding.contracts, args["result"], deadline, observed=observed)
+    """Read a settled result; ``observed`` is the concluded observation a caller has just read.
+
+    The document's own outcome says only that the read succeeded. How the
+    operation ended is its observed terminal condition, lifted beside the
+    document as ``operation_outcome`` with the refusal code of a refused one,
+    so a refused operation is never read as a success.
+    """
+    request, projection = resolve_result_request(client, binding.contracts, args["result"], deadline, observed=observed)
     document = client.read_result_document(request, deadline=deadline)
     reply: dict[str, Any] = {"outcome": "reply", "document": document}
+    if projection is None:
+        projection = _concluded_projection(client, request.operation_id, deadline)
+    if projection is not None and projection.terminal_condition is not None:
+        reply["operation_outcome"] = projection.terminal_condition.value
+        if projection.terminal_condition is OperationTerminalCondition.REFUSED and projection.refusal_ref is not None:
+            reply["refusal_code"] = projection.refusal_ref
     if (record := record_link(request.result_schema.schema_id, document)) is not None:
         reply["record"] = record
     if (code := stopped_operation_code(document)) is not None:
@@ -765,8 +804,21 @@ def _result(
     return reply
 
 
+def _concluded_projection(
+    client: FrontendClient, operation_id: str, deadline: float
+) -> OperationPublicProjectionV1 | None:
+    """Observe the operation once for how it ended; an observation the runtime refuses names nothing."""
+    reply = _observation_reply(
+        client, {"observation": {"operation_id": operation_id, "after_cursor": 0, "page_limit": 1}}, deadline
+    )
+    if not isinstance(reply, OperationObserved) or not isinstance(reply.observation, OperationObservationSuccessV1):
+        return None
+    projection = reply.observation.projection
+    return projection if projection.operation_id == operation_id else None
+
+
 def _result_page(client: FrontendClient, binding: _Binding, args: dict[str, Any], deadline: float) -> dict[str, Any]:
-    request = resolve_result_request(client, binding.contracts, args["result"], deadline)
+    request, _projection = resolve_result_request(client, binding.contracts, args["result"], deadline)
     page = parse_model(ProjectionPageRequest, args["page"])
     released = client.read_result_page(request, page, deadline=deadline)
     return {"outcome": "reply", "page": public_value(released)}

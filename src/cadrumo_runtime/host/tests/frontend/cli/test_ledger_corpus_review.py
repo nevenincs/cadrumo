@@ -151,7 +151,7 @@ def test_review_filter_by_period_and_status(_corpus_profile: NativeCliProfileFix
 def test_preflight_and_check_surface_missing_facts(_corpus_profile: NativeCliProfileFixture) -> None:
     preflight = _invoke(_corpus_profile, ["app", "ledger", "preflight", "--period", "1T", "--year", "2025"])
     assert preflight.exit_code == 0, preflight.output
-    check = _invoke(_corpus_profile, ["app", "ledger", "check"])
+    check = _invoke(_corpus_profile, ["app", "ledger", "check", "--every-period"])
     assert check.exit_code == 0, check.output
 
 

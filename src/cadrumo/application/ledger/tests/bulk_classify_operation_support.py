@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Iterable
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from types import SimpleNamespace
@@ -71,6 +71,27 @@ class RevisionedCatalogueRepository(InMemoryTransactionRepository):
         assert not self.fence.active, "parsing and catalogue reads must not retain COMMIT authority"
         self.loads += 1
         return self._catalogue, self.revision
+
+    @override
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Read the named rows, counted as the batch's one read of the rows it changes."""
+        self.loads += 1
+        return super().load_by_ids(transaction_ids, operation=operation)
+
+    @override
+    def commit_keyed_rows(
+        self,
+        catalogue: TransactionCatalogue,
+        extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
+    ) -> None:
+        """Commit a keyed unit through the same guarded boundary, so the fence, staleness and failure apply."""
+        self.save_if_revision_with_secure_object_writes(
+            catalogue, expected_revision_id=self.revision, extra_writes=extra_writes, operation=operation
+        )
 
     @override
     def save_with_secure_object_writes(

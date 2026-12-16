@@ -18,7 +18,7 @@ from cadrumo.application.operations.frontend_requests import (
 )
 from cadrumo.core.errors.hierarchy import InternalInvariantError
 from cadrumo.core.hashing import canonical_json_bytes, sha256_hex
-from cadrumo.core.operations import OperationEffect, OperationLifecycle
+from cadrumo.core.operations import OperationEffect, OperationLifecycle, OperationTerminalCondition
 from cadrumo.domain.calculations.registry.authority_store import AuthorityStoreError
 from cadrumo.domain.calculations.registry.errors import (
     AuthorityDescriptorUnavailableError,
@@ -592,6 +592,9 @@ def has_refusal(value: dict[str, Any]) -> bool:
     invites the caller to repeat a call that may already have committed.
     """
     if value.get("outcome") == "refused":
+        return True
+    # A result read succeeds for a refused operation too; how the operation ended is lifted beside it.
+    if value.get("operation_outcome") == OperationTerminalCondition.REFUSED.value:
         return True
     for step in _EXECUTE_STEPS:
         taken = _result_object(value.get(step))

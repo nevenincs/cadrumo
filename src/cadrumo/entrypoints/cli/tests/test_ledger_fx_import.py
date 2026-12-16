@@ -56,6 +56,11 @@ def _ledger_rows() -> list[dict[str, Any]]:
     return unwrap_cli_result(listed)["items"]
 
 
+def _year_filter(row: dict[str, Any]) -> tuple[str, ...]:
+    """The annual period a review must name, taken from a listed row's date."""
+    return ("--filter", "period=0A", "--filter", f"year={str(row['date'])[:4]}")
+
+
 def test_cli_import_converts_foreign_rows_to_eur() -> None:
     result = _import_statement(_CORPUS / "revolut-multi.csv")
     assert result.exit_code == 0, result.output
@@ -163,7 +168,7 @@ def test_export_period_filters_to_the_quarter(tmp_path: Path) -> None:
     assert res.exit_code == 0, res.output
     full = tmp_path / "full.csv"
     q1 = tmp_path / "q1.csv"
-    full_res = _invoke(["app", "ledger", "export", "--output", str(full), "--export-format", "csv"])
+    full_res = _invoke(["app", "ledger", "export", "--every-period", "--output", str(full), "--export-format", "csv"])
     assert full_res.exit_code == 0, full_res.output
     r = _invoke(
         [
@@ -208,16 +213,17 @@ def test_review_filter_by_classification() -> None:
     """review --filter classification= lets an asesor triage by disposition."""
     res = _import_statement(_CORPUS / "bbva-business-eur.csv")
     assert res.exit_code == 0, res.output
+    acme = next(r for r in _ledger_rows() if "ACME" in r["description"])
+    tx = acme["transaction_id"]
+    year = _year_filter(acme)
     # Fresh import: everything is NOT_YET_PROCESSED; no BUSINESS rows yet.
-    not_proc = _invoke(["app", "ledger", "review", "--filter", "classification=NOT_YET_PROCESSED"])
+    not_proc = _invoke(["app", "ledger", "review", *year, "--filter", "classification=NOT_YET_PROCESSED"])
     assert not_proc.exit_code == 0, not_proc.output
-    business = _invoke(["app", "ledger", "review", "--filter", "classification=BUSINESS"])
+    business = _invoke(["app", "ledger", "review", *year, "--filter", "classification=BUSINESS"])
     assert business.exit_code == 0, business.output
     # Classify one row BUSINESS, then it must surface under the classification filter.
-    rows = _ledger_rows()
-    tx = next(r["transaction_id"] for r in rows if "ACME" in r["description"])
     assert _invoke(["app", "ledger", "classify", tx, "--classification", "BUSINESS"]).exit_code == 0
-    after = _invoke(["--format", "json", "app", "ledger", "review", "--filter", "classification=BUSINESS"])
+    after = _invoke(["--format", "json", "app", "ledger", "review", *year, "--filter", "classification=BUSINESS"])
     assert after.exit_code == 0, after.output
     matched = unwrap_cli_result(after)["rows"]
     assert (
@@ -273,7 +279,8 @@ def test_review_filter_text_search() -> None:
     """review --filter text= searches description/counterparty/category."""
 
     assert _import_statement(_CORPUS / "bbva-business-eur.csv").exit_code == 0
-    res = _invoke(["--format", "json", "app", "ledger", "review", "--filter", "text=ACME"])
+    acme = next(r for r in _ledger_rows() if "ACME" in r["description"])
+    res = _invoke(["--format", "json", "app", "ledger", "review", *_year_filter(acme), "--filter", "text=ACME"])
     assert res.exit_code == 0, res.output
     rows = unwrap_cli_result(res)["rows"]
     assert rows

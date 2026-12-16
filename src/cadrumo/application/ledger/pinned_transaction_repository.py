@@ -5,23 +5,27 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
+from typing import override
 
 from ...core.secure_object_write import SecureObjectWrite
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.date_partition import LedgerDatePartition
+from ...domain.transactions.delegated_reads import DelegatedTransactionReads, KeyedTransactionReads
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from .persistence_ports import LedgerPersistenceConflictError
 from .protocols import RevisionGuardedTransactionCatalogueCoCommitWriterProtocol
 
 
 @dataclass(frozen=True, slots=True)
-class PinnedRevisionedTransactionRepository:
+class PinnedRevisionedTransactionRepository(DelegatedTransactionReads):
     """Expose one already-loaded catalogue and force its whole-catalogue compare-and-swap.
 
     A ledger action that resolved its targets against ``catalogue`` must commit
     against exactly ``revision_id``: every other write path refuses, so a
     concurrent change surfaces as a persistence conflict rather than a write
     against a newer snapshot. ``action`` names the ledger action in that refusal.
+    The keyed and dated reads answer from the underlying repository, as the
+    window and id reads do: they keep no rows a commit is judged against.
     """
 
     repository: RevisionGuardedTransactionCatalogueCoCommitWriterProtocol
@@ -33,6 +37,11 @@ class PinnedRevisionedTransactionRepository:
     def bucket_id(self) -> str:
         """Return the pinned repository's profile bucket."""
         return self.repository.bucket_id
+
+    @property
+    @override
+    def _keyed_reads(self) -> KeyedTransactionReads:
+        return self.repository
 
     def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         """Report whether the underlying catalogue exists."""

@@ -82,7 +82,10 @@ def _read_cases() -> tuple[_ReadCase, ...]:
     return (
         _ReadCase(
             "check",
-            _request(check.LEDGER_CHECK_OPERATION_DEFINITION_ID, check.LedgerCheckRequest(profile_id=_PROFILE_ID)),
+            _request(
+                check.LEDGER_CHECK_OPERATION_DEFINITION_ID,
+                check.LedgerCheckRequest(profile_id=_PROFILE_ID, every_period=True),
+            ),
             lambda ports: check.LedgerCheckExecutor(cast(Any, ports)),
         ),
         _ReadCase(

@@ -14,7 +14,9 @@ from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.period import Period
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError, RegistryValidationError
+from ....domain.calculations.registry.errors import (
+    RegistryValidationError,
+)
 from ....domain.calculations.registry.fixed_width_codec import render_fixed_width_export_field
 from ....domain.calculations.registry.schema_exports import ExportFieldDefinition, ExportRecordDefinition
 from ....domain.calculations.registry.tests.authored_editions import open_ended_revision
@@ -80,8 +82,6 @@ def _open_ended_years() -> tuple[int, ...]:
     for year in sorted(support.years):
         try:
             snapshot = published_snapshot(_MODELO, filing_year=year, period=_period())
-        except FilingYearOutsideSupportEnvelopeError:
-            continue
         except RegistryValidationError as refused:
             if refused.translated_message != _PROJECTED_YEAR:
                 raise

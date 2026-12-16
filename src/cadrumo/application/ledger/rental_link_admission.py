@@ -3,20 +3,30 @@
 A ledger row names a rental row of the profile by its stable row key. The ledger
 and the profile are separate stores, so nothing but this check stops a row from
 naming a lease or a property that was never stored, and the profile's removal
-guard (which reads the ledger through :func:`rental_ledger_references`) is what
-stops a stored one from being removed while a row names it.
+guard (which counts the rows naming the row it removes through
+:func:`rental_ledger_references`, by keyed lookup) is what stops a stored one
+from being removed while a row names it.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
-from typing import Final, Protocol
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from typing import TYPE_CHECKING, Final, Protocol
 
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.contribuyente.inmueble_facts import ARRENDAMIENTO_SECTION, INMUEBLE_SECTION
 from ...domain.transactions.errors import TransactionValidationError
-from ...domain.transactions.models import Transaction
-from ..user_profile.rental_records import RentalLedgerReferences, canonical_rental_ref, rental_row_keys
+from ...domain.transactions.ledger_links import LedgerLinkSubject
+from ...domain.transactions.models import Transaction, TransactionCatalogue
+from ..user_profile.rental_records import (
+    RentalLedgerReferenceReader,
+    RentalLedgerReferences,
+    canonical_rental_ref,
+    rental_row_keys,
+)
+
+if TYPE_CHECKING:  # pragma: no cover — import-cycle guard
+    from ..user_profile.record_groups import LedgerRowsLoader
 
 _LEASE_UNKNOWN_LOCALE_KEY: Final = "errors.transaction.rental_lease_unknown"
 _PROPERTY_UNKNOWN_LOCALE_KEY: Final = "errors.transaction.rental_property_unknown"
@@ -89,34 +99,76 @@ def verify_rental_link_references(
         )
 
 
-def rental_references_of(transactions: Iterable[Transaction]) -> RentalLedgerReferences:
-    """Count the ledger rows that carry each lease, property and position reference, in every lifecycle state."""
-    leases: dict[str, int] = {}
-    properties: dict[str, int] = {}
-    positions: dict[str, int] = {}
-    for transaction in transactions:
-        if transaction.arrendamiento_ref is not None:
-            leases[transaction.arrendamiento_ref] = leases.get(transaction.arrendamiento_ref, 0) + 1
-        if transaction.inmueble_ref is not None:
-            properties[transaction.inmueble_ref] = properties.get(transaction.inmueble_ref, 0) + 1
-        if transaction.posicion_ref is not None:
-            positions[transaction.posicion_ref] = positions.get(transaction.posicion_ref, 0) + 1
-    return RentalLedgerReferences(leases=leases, properties=properties, positions=positions)
+class LedgerLinkReader(Protocol):
+    """Find the ledger rows of one profile bucket linked to given leases, properties or positions by keyed lookup."""
 
+    def transaction_ids_linked_to(
+        self, subject: LedgerLinkSubject, refs: Sequence[str], *, operation: PinnedAuthorityOperation
+    ) -> Mapping[str, tuple[str, ...]]:
+        """Return, for each of ``refs``, the ids of the rows, in any lifecycle state, linked to that ``subject``."""
+        ...
 
-class TransactionRowsLoader(Protocol):
-    """Load every ledger row of one profile bucket, in any lifecycle state."""
-
-    def __call__(self, bucket_id: str, /, *, operation: PinnedAuthorityOperation) -> Iterable[Transaction]:
-        """Return the rows of ``bucket_id`` decoded under ``operation``."""
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Return the stored rows of ``transaction_ids``."""
         ...
 
 
-def rental_ledger_references(load_rows: TransactionRowsLoader) -> Callable[..., RentalLedgerReferences]:
-    """Bind the profile's removal guard to a read of the ledger rows of the profile it is removing from."""
+type LedgerLinkReaderOpener = Callable[[str], LedgerLinkReader]
+"""Open the ledger link read of one profile bucket."""
 
-    def read(*, profile_id: str, operation: PinnedAuthorityOperation) -> RentalLedgerReferences:
-        return rental_references_of(load_rows(profile_id, operation=operation))
+
+def rental_ledger_references(open_reader: LedgerLinkReaderOpener) -> RentalLedgerReferenceReader:
+    """Bind the profile's removal guard to a keyed count of the ledger rows naming the rows it is removing."""
+
+    def read(
+        *,
+        profile_id: str,
+        operation: PinnedAuthorityOperation,
+        leases: Collection[str] = (),
+        properties: Collection[str] = (),
+        positions: Collection[str] = (),
+    ) -> RentalLedgerReferences:
+        reader = open_reader(profile_id)
+
+        def counts(subject: LedgerLinkSubject, refs: Collection[str]) -> dict[str, int]:
+            if not refs:
+                return {}
+            named = reader.transaction_ids_linked_to(subject, tuple(refs), operation=operation)
+            return {ref: len(ids) for ref, ids in named.items()}
+
+        return RentalLedgerReferences(
+            leases=counts(LedgerLinkSubject.LEASE, leases),
+            properties=counts(LedgerLinkSubject.PROPERTY, properties),
+            positions=counts(LedgerLinkSubject.POSITION, positions),
+        )
+
+    return read
+
+
+def rental_ledger_rows(open_reader: LedgerLinkReaderOpener) -> LedgerRowsLoader:
+    """Bind the profile's record groups to a keyed read of the ledger rows naming the leases and properties shown."""
+
+    def read(
+        profile_id: str,
+        /,
+        *,
+        leases: Collection[str],
+        properties: Collection[str],
+        operation: PinnedAuthorityOperation,
+    ) -> Iterable[Transaction]:
+        reader = open_reader(profile_id)
+        named = {
+            transaction_id
+            for subject, refs in ((LedgerLinkSubject.LEASE, leases), (LedgerLinkSubject.PROPERTY, properties))
+            if refs
+            for ids in reader.transaction_ids_linked_to(subject, tuple(refs), operation=operation).values()
+            for transaction_id in ids
+        }
+        if not named:
+            return ()
+        return tuple(reader.load_by_ids(named, operation=operation).values())
 
     return read
 
@@ -124,9 +176,10 @@ def rental_ledger_references(load_rows: TransactionRowsLoader) -> Callable[..., 
 __all__ = [
     "LEASE_LIST_DOOR",
     "PROPERTY_LIST_DOOR",
+    "LedgerLinkReader",
+    "LedgerLinkReaderOpener",
     "RentalProfileFactsLoader",
-    "TransactionRowsLoader",
     "rental_ledger_references",
-    "rental_references_of",
+    "rental_ledger_rows",
     "verify_rental_link_references",
 ]

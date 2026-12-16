@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING
 
-from ...domain.contribuyente.inmueble_facts import rows_from_facts
+from ...domain.contribuyente.inmueble_facts import INMUEBLE_SECTION, rows_from_facts
 from ...domain.user_profile.errors import ProfileSchemaValidationError
 from ...domain.user_profile.values import UserProfileFact, UserProfileRecord
 from .completeness import profile_section_rows
@@ -42,6 +42,7 @@ from .rental_records import (
     ProfileRecordRowMutation,
     RentalLedgerReferenceReader,
     admit_rental_row,
+    canonical_rental_ref,
     is_rental_section,
     refuse_incoherent_rental_row,
     require_rental_row_removable,
@@ -499,16 +500,25 @@ def remove_profile_repeatable_section_row(
     _require_existing_row(section.key, row_key, current)
     present = record_to_path_values(current)
     if is_rental_section(section.key):
+        row_number = _record_row_number(section.key, row_key)
+        named = (canonical_rental_ref(row_number),)
         require_rental_row_removable(
             section.key,
-            row_key=_record_row_number(section.key, row_key),
+            row_key=row_number,
             path_values=present,
-            ledger_references=rental_ledger_references(profile_id=profile_id, operation=authority),
+            ledger_references=(
+                rental_ledger_references(profile_id=profile_id, operation=authority, properties=named)
+                if section.key == INMUEBLE_SECTION
+                else rental_ledger_references(profile_id=profile_id, operation=authority, leases=named)
+            ),
         )
     elif is_posicion_section(section.key):
+        row_number = _record_row_number(section.key, row_key)
         require_posicion_row_removable(
-            row_key=_record_row_number(section.key, row_key),
-            ledger_references=rental_ledger_references(profile_id=profile_id, operation=authority),
+            row_key=row_number,
+            ledger_references=rental_ledger_references(
+                profile_id=profile_id, operation=authority, positions=(canonical_rental_ref(row_number),)
+            ),
         )
     require_iae_rows_unreferencing(
         section.key, row_key=int(row_key) if row_key else 0, path_values=present, references=schema.row_references()

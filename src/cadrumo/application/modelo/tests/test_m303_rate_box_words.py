@@ -16,7 +16,6 @@ import pytest
 
 from ....core.casilla_id import validated_casilla_id
 from ....core.external_constants import OutputLanguage
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from ....domain.calculations.registry.schema_surfaces import CasillaConstraints
 from ....domain.calculations.registry.tests.published_authority import (
     published_snapshot,
@@ -46,10 +45,7 @@ def _supported_quarters() -> tuple[tuple[int, str], ...]:
     quarters: list[tuple[int, str]] = []
     for year in sorted(support.years):
         for period in _QUARTERS:
-            try:
-                published_snapshot("303", filing_year=year, period=period)
-            except FilingYearOutsideSupportEnvelopeError:
-                continue
+            published_snapshot("303", filing_year=year, period=period)
             quarters.append((year, period))
     return tuple(quarters)
 

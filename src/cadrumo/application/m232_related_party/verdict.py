@@ -40,20 +40,14 @@ def modelo_232_verdict(
 ) -> Modelo232VerdictProjection | None:
     """Derive the verdict of ``ejercicio`` from its stated records; ``None`` where no derivation is supported.
 
-    No derivation is supported outside the generation's filing years, where the
-    payer-fact catalogue names no Modelo 232 records source, or where that
-    source's modelo does not support the ejercicio.
+    No derivation is supported where the payer-fact catalogue names no Modelo 232
+    records source.
 
     Raises:
         Modelo232RelatedPartyPersistenceError: The statements could not be read.
     """
-    if not operation.supported_filing_years().admits_filing_year(ejercicio):
-        return None
     source = _records_source(ejercicio, operation)
     if source is None:
-        return None
-    support = operation.supported_filing_years()
-    if not support.admits_filing_year(ejercicio):
         return None
     finding = derive_modelo_232_obligation(
         reader, ejercicio, operation=operation, modelo=source.modelo, period=source.period

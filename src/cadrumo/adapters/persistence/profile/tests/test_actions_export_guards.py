@@ -6,6 +6,7 @@ import os
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import override
 
 import pytest
 from test_support.authority_operation import pinned_operation_for_tests
@@ -14,14 +15,20 @@ from cadrumo.adapters.persistence.profile.tests.ledger_action_create_support imp
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.export.tabular import ExportSerializationFormat
 from cadrumo.application.ledger.actions_export import export_ledger_transactions
+from cadrumo.application.ledger.manual_read import LedgerSelectionNeedsPeriodError
 from cadrumo.application.ledger.models import LedgerExportCommand, ManualLedgerTransactionCommand
 from cadrumo.core.directory_scan import scan_directory
+from cadrumo.core.period import Period
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.transactions.enums import TransactionDirection
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .....core.secure_object_write import SecureObjectWrite
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from .....domain.transactions.models import TransactionCatalogue
+from ...profile.buckets import BucketEventHistoryRepository
+from ...profile.transactions import TransactionCatalogueRepository
 from .ledger_action_persistence_support import (
     BUCKET_ID,
     OTHER_BUCKET_ID,
@@ -67,8 +74,9 @@ def test_export_ledger_transactions_event_payload_stays_bounded_for_large_export
             )
 
     result = export_ledger_transactions(
-        LedgerExportCommand(bucket_id=BUCKET_ID),
+        LedgerExportCommand(every_period=True, bucket_id=BUCKET_ID),
         transaction_repository=transaction_repository,
+        ledger_state=transaction_repository,
         bucket_event_repository=event_repository,
         occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
         operation=_pinned_operation(),
@@ -126,8 +134,9 @@ def test_export_ledger_transactions_reads_requested_bucket_only(secure_objects: 
         )
 
     result = export_ledger_transactions(
-        LedgerExportCommand(bucket_id=BUCKET_ID, export_format=ExportSerializationFormat.CSV),
+        LedgerExportCommand(every_period=True, bucket_id=BUCKET_ID, export_format=ExportSerializationFormat.CSV),
         transaction_repository=repo_a,
+        ledger_state=repo_a,
         bucket_event_repository=event_repo_a,
         occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
         operation=_pinned_operation(),
@@ -169,8 +178,9 @@ def test_export_ledger_transactions_writes_output_before_export_event(
 
     with pytest.raises(OSError):
         export_ledger_transactions(
-            LedgerExportCommand(bucket_id=BUCKET_ID, output_path=tmp_path),
+            LedgerExportCommand(every_period=True, bucket_id=BUCKET_ID, output_path=tmp_path),
             transaction_repository=transaction_repository,
+            ledger_state=transaction_repository,
             bucket_event_repository=event_repository,
             occurred_at=datetime(2026, 5, 2, 9, 0, tzinfo=UTC),
             operation=_pinned_operation(),
@@ -222,8 +232,9 @@ def test_export_ledger_transactions_replaces_prior_export_atomically(
     assert output_path.stat().st_ino == witness.stat().st_ino
 
     result = export_ledger_transactions(
-        LedgerExportCommand(bucket_id=BUCKET_ID, output_path=output_path),
+        LedgerExportCommand(every_period=True, bucket_id=BUCKET_ID, output_path=output_path),
         transaction_repository=transaction_repository,
+        ledger_state=transaction_repository,
         bucket_event_repository=event_repository,
         occurred_at=datetime(2026, 5, 2, 9, 0, tzinfo=UTC),
         operation=_pinned_operation(),
@@ -234,3 +245,113 @@ def test_export_ledger_transactions_replaces_prior_export_atomically(
     assert output_path.stat().st_ino != witness.stat().st_ino
     assert scan_directory(tmp_path, pattern="*.tmp") == ()
     assert event_repository.load().for_bucket(BUCKET_ID)[-1].event_type is (BucketEventType.LEDGER_TRANSACTION_EXPORTED)
+
+
+class _NoWholeRead(TransactionCatalogueRepository):
+    """The stored ledger with its whole-catalogue reads and writes refused, so an export can only read by period."""
+
+    @override
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[TransactionCatalogue, str]:
+        raise AssertionError("an export must not read the whole ledger at once")
+
+    @override
+    def save_if_revision_with_secure_object_writes(
+        self,
+        catalogue: TransactionCatalogue,
+        *,
+        expected_revision_id: str,
+        extra_writes: tuple[SecureObjectWrite, ...],
+        operation: PinnedAuthorityOperation,
+    ) -> None:
+        raise AssertionError("an export must not rewrite the whole ledger to record its event")
+
+
+def _two_years_of_rows(secure_objects: SecureObjectRepository) -> tuple[_NoWholeRead, BucketEventHistoryRepository]:
+    stored, event_repository = repositories(secure_objects)
+    with ledger_ports_for_test(
+        bucket_id=BUCKET_ID,
+        objects=secure_objects,
+        transaction_repository=stored,
+        bucket_event_repository=event_repository,
+    ) as ports:
+        for booked in (date(2025, 3, 4), date(2026, 3, 4)):
+            create_manual_transaction(
+                ManualLedgerTransactionCommand(
+                    bucket_id=BUCKET_ID,
+                    booked_date=booked,
+                    amount=Decimal("25.00"),
+                    direction=TransactionDirection.OUTGOING,
+                    description=f"row of {booked.year}",
+                    idempotency_key=f"export-year-{booked.year}",
+                ),
+                ports=ports,
+                occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+                operation=pinned_operation_for_tests(),
+            )
+    return _NoWholeRead(bucket_id=BUCKET_ID, objects=secure_objects), event_repository
+
+
+def test_an_export_of_every_period_reads_one_year_at_a_time_and_writes_every_row(
+    secure_objects: SecureObjectRepository, tmp_path: Path
+) -> None:
+    repository, event_repository = _two_years_of_rows(secure_objects)
+
+    result = export_ledger_transactions(
+        LedgerExportCommand(
+            bucket_id=BUCKET_ID,
+            every_period=True,
+            output_path=tmp_path / "ledger.csv",
+            export_format=ExportSerializationFormat.CSV,
+        ),
+        transaction_repository=repository,
+        ledger_state=repository,
+        bucket_event_repository=event_repository,
+        occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
+        operation=_pinned_operation(),
+    )
+
+    assert result.row_count == 2
+    assert event_repository.load().for_bucket(BUCKET_ID)[-1].event_type is BucketEventType.LEDGER_TRANSACTION_EXPORTED
+
+
+def test_an_export_of_one_period_writes_only_that_periods_rows(
+    secure_objects: SecureObjectRepository, tmp_path: Path
+) -> None:
+    repository, event_repository = _two_years_of_rows(secure_objects)
+
+    result = export_ledger_transactions(
+        LedgerExportCommand(
+            bucket_id=BUCKET_ID,
+            period=Period.from_year_and_code(2025, "0A"),
+            output_path=tmp_path / "ledger.csv",
+            export_format=ExportSerializationFormat.CSV,
+        ),
+        transaction_repository=repository,
+        ledger_state=repository,
+        bucket_event_repository=event_repository,
+        occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
+        operation=_pinned_operation(),
+    )
+
+    assert result.row_count == 1
+
+
+def test_an_export_naming_no_period_is_refused_before_it_reads_or_writes(
+    secure_objects: SecureObjectRepository, tmp_path: Path
+) -> None:
+    repository, event_repository = _two_years_of_rows(secure_objects)
+    events_before = len(event_repository.load().for_bucket(BUCKET_ID))
+    output = tmp_path / "ledger.csv"
+
+    with pytest.raises(LedgerSelectionNeedsPeriodError):
+        export_ledger_transactions(
+            LedgerExportCommand(bucket_id=BUCKET_ID, output_path=output),
+            transaction_repository=repository,
+            ledger_state=repository,
+            bucket_event_repository=event_repository,
+            occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
+            operation=_pinned_operation(),
+        )
+
+    assert not output.exists()
+    assert len(event_repository.load().for_bucket(BUCKET_ID)) == events_before

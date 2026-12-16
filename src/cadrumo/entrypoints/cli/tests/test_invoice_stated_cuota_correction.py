@@ -159,7 +159,7 @@ def test_a_linked_invoice_recorded_with_the_recomputed_cuota_is_corrected_and_th
         assert relinked.exit_code == 0, relinked.output
 
         # The linked pair agrees, and the quarter calculates from it.
-        check = cli(profile, "app", "ledger", "check")
+        check = cli(profile, "app", "ledger", "check", "--every-period")
         assert check.exit_code == 0, check.output
         work_unit = create_303_work_unit(profile)
         calculated = cli(

@@ -8,7 +8,8 @@ import pytest
 from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.authority_grade import RegistryAuthorityGrade
-from ..errors import FilingYearOutsideSupportEnvelopeError
+from ..tests.published_authority import assert_projected_outside_support
+from ..schema_references import TemporalProjectionDirection
 from ..formula_runtime import calculate_registry_snapshot
 from ..relations import relation_prefill_bindings_for_period, relation_source_requirements
 from ..schema import RegistrySnapshot
@@ -136,18 +137,15 @@ def test_modelo_202_revision_selection_resolves_for_filing_year_boundaries(
         assert correcciones_block.isdisjoint(declared_ids)
 
 
-def test_modelo_202_revision_selection_refuses_years_below_the_supported_floor(
-    registry_snapshot: Callable[[str, int, str], RegistrySnapshot],
+def test_modelo_202_revision_selection_projects_years_below_the_supported_floor(
+    registry_snapshot: Callable[..., RegistrySnapshot],
 ) -> None:
     supported_years = published_supported_filing_years()
     assert supported_years is not None
     below_floor = supported_years.floor - 1
-    # An older revision still authors this year; the refusal is the floor's.
-    covering = revision_covering("202", below_floor)
-    assert published_authored_revision("202", year=below_floor).id == covering.id
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError) as excinfo:
-        registry_snapshot("202", below_floor, "1P")
-    assert str(covering.id) in excinfo.value.covering_revision_ids
+    snapshot = registry_snapshot("202", below_floor, "1P", grade=RegistryAuthorityGrade.CALCULATION)
+    assert_projected_outside_support(snapshot, TemporalProjectionDirection.BACKWARD)
+    assert snapshot.authored_filing_year == supported_years.floor
 
 
 def test_modelo_202_pre_b2_revision_total_correcciones_aumentos_excludes_complementario_column(

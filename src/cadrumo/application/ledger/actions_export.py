@@ -1,8 +1,8 @@
 """Application export service for bucket-scoped manual ledger snapshots.
 
-The export action reads a loaded
-:class:`~cadrumo.domain.transactions.models.TransactionCatalogue`, writes
-the chosen movements as a file a person reads (see
+The export action reads the rows of the period it is asked for, or of every
+filing year one year at a time when every period is asked for, writes the
+chosen movements as a file a person reads (see
 :mod:`~cadrumo.application.ledger.export_readable`) through
 :func:`~cadrumo.application.export.tabular.serialize_tabular_rows`, emits a
 ``LEDGER_TRANSACTION_EXPORTED`` bucket event, and returns
@@ -15,10 +15,11 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from ...core.atomic_write import atomic_write_bytes
 from ...core.decimal.formatting import format_decimal
+from ...core.errors.hierarchy import InternalInvariantError
 from ...core.hashing import content_hash_hex
 from ...core.period import Period
 from ...domain.buckets.event import BucketEventObjectType, BucketEventType
@@ -27,24 +28,50 @@ from ...domain.transactions.enums import TransactionLifecycleState
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..aggregation.invoice_iva_source import partition_invoice_payments, with_movement_side_links
 from ..export.tabular import ExportSerializationFormat, serialize_tabular_rows
+from ..invoices.linked_movements import read_movements_linked_to
 from .actions_common import (
     build_ledger_bucket_event,
+    commit_with_guarded_events,
     normalise_timestamp,
     optional_decimal,
     resolve_bucket_event_repository,
-    resolve_revision_guarded_transaction_repository,
-    save_transaction_catalogue_and_events,
+    resolve_transaction_repository,
 )
 from .export_readable import readable_export_table, readable_sheet_title
+from .manual_read import LedgerSelectionNeedsPeriodError
 from .models import (
     LedgerExportCommand,
     LedgerExportResult,
     LedgerExportRow,
 )
-from .protocols import BucketEventHistoryCoCommitWriterProtocol, TransactionCatalogueCoCommitWriterProtocol
+from .persistence_ports import LedgerPersistenceConflictError
+from .protocols import (
+    BucketEventHistoryCoCommitWriterProtocol,
+    TransactionCatalogueCoCommitWriterProtocol,
+    TransactionRowWriterProtocol,
+)
 
 if TYPE_CHECKING:
+    from ...core.secure_object_write import SecureObjectWrite
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+
+#: The AEAT period code covering a whole filing year, the unit an export of every period reads.
+_ANNUAL_PERIOD_CODE = "0A"
+
+
+@runtime_checkable
+class LedgerExportStateReader(Protocol):
+    """The plain ledger reads an export brackets its rows with; neither decrypts a row."""
+
+    def load_revision(self) -> str:
+        """Return a revision that changes whenever any transaction row changes."""
+        ...
+
+    def tallied_filing_years(
+        self, lifecycle_state: TransactionLifecycleState, *, operation: PinnedAuthorityOperation
+    ) -> tuple[int, ...] | None:
+        """Return the filing years of the rows in ``lifecycle_state``, ascending; ``None`` when untallied."""
+        ...
 
 
 def export_ledger_transactions(
@@ -55,9 +82,17 @@ def export_ledger_transactions(
     occurred_at: datetime | None = None,
     mutation_writer: Callable[[Callable[[], None]], None] | None = None,
     invoices: Mapping[str, Invoice] | None = None,
+    ledger_state: LedgerExportStateReader,
     operation: PinnedAuthorityOperation,
 ) -> LedgerExportResult:
     """Export rows for a :class:`~cadrumo.application.ledger.models.LedgerExportCommand`.
+
+    The rows read are the command's period's, or, when it asks for every
+    period, each filing year's in turn; a command asking for neither is
+    refused. ``ledger_state`` states the ledger's revision, read before the
+    rows and checked again after them and when the event is recorded, so the
+    file is one unchanged ledger state, and the filing years every period
+    covers.
 
     ``invoices`` is the profile's invoice catalogue by id; the file names each
     linked invoice from it, and without it names none. A movement that pays
@@ -67,23 +102,37 @@ def export_ledger_transactions(
 
     Returns:
         :class:`~cadrumo.application.ledger.models.LedgerExportResult`: The export outcome.
+
+    Raises:
+        LedgerSelectionNeedsPeriodError: The command names no period and does not ask for every period.
+        LedgerPersistenceConflictError: A transaction row changed while the export read or recorded it.
     """
+    if command.period is None and not command.every_period:
+        raise LedgerSelectionNeedsPeriodError
     now = normalise_timestamp(occurred_at)
-    repository = resolve_revision_guarded_transaction_repository(
-        bucket_id=command.bucket_id, repository=transaction_repository
-    )
+    repository = resolve_transaction_repository(bucket_id=command.bucket_id, repository=transaction_repository)
+    if not isinstance(repository, TransactionRowWriterProtocol):
+        raise InternalInvariantError("a ledger export records its event through the keyed row writer")
     event_repository = resolve_bucket_event_repository(bucket_id=command.bucket_id, repository=bucket_event_repository)
-    catalogue, catalogue_revision = repository.load_revisioned(operation=operation)
-    rows = _ledger_export_rows(
-        catalogue,
-        bucket_id=command.bucket_id,
-        include_inactive=command.include_inactive,
-        period=command.period,
+    revision = ledger_state.load_revision()
+    transactions = tuple(
+        transaction
+        for period in _export_periods(command, ledger_state=ledger_state, operation=operation)
+        for transaction in _ledger_export_transactions(
+            _period_rows(repository, period, operation=operation),
+            include_inactive=command.include_inactive,
+            period=period,
+        )
+    )
+    if ledger_state.load_revision() != revision:
+        raise LedgerPersistenceConflictError("transaction catalogue changed while the export read it")
+    rows = tuple(
+        ledger_export_row(bucket_id=command.bucket_id, transaction=transaction) for transaction in transactions
     )
     fieldnames, cells = readable_export_table(
-        _ledger_export_transactions(catalogue, include_inactive=command.include_inactive, period=command.period),
+        transactions,
         invoices=invoices or {},
-        paid_invoices=_paid_invoices(catalogue, bucket_id=command.bucket_id, invoices=invoices, operation=operation),
+        paid_invoices=_paid_invoices(repository, bucket_id=command.bucket_id, invoices=invoices, operation=operation),
         language=command.language,
         include_inactive=command.include_inactive,
         typed=command.export_format is ExportSerializationFormat.XLSX,
@@ -132,14 +181,14 @@ def export_ledger_transactions(
             "last_transaction_id": rows[-1].transaction_id if rows else "",
         },
     )
-    save_transaction_catalogue_and_events(
-        transaction_repository=repository,
-        event_repository=event_repository,
-        catalogue=catalogue,
-        events=(event,),
-        expected_catalogue_revision=catalogue_revision,
-        operation=operation,
-    )
+
+    def record(event_write: SecureObjectWrite) -> None:
+        # The event says what the file holds, so it is recorded only while the ledger is the state read.
+        if ledger_state.load_revision() != revision:
+            raise LedgerPersistenceConflictError("transaction catalogue changed since the export read it")
+        repository.replace_rows_if_current_with_secure_object_writes((), (), (event_write,), operation=operation)
+
+    commit_with_guarded_events(event_repository=event_repository, events=(event,), commit=record)
     return LedgerExportResult(
         bucket_id=command.bucket_id,
         export_id=export_id,
@@ -156,8 +205,33 @@ def export_ledger_transactions(
     )
 
 
+def _export_periods(
+    command: LedgerExportCommand, *, ledger_state: LedgerExportStateReader, operation: PinnedAuthorityOperation
+) -> tuple[Period, ...]:
+    """The period asked for, or each filing year holding an exported row, ascending."""
+    if command.period is not None:
+        return (command.period,)
+    states = tuple(TransactionLifecycleState) if command.include_inactive else (TransactionLifecycleState.ACTIVE,)
+    years: set[int] = set()
+    for state in states:
+        tallied = ledger_state.tallied_filing_years(state, operation=operation)
+        if tallied is None:
+            raise InternalInvariantError("an export of every period needs the ledger's plain tally")
+        years.update(tallied)
+    return tuple(Period.from_year_and_code(year, _ANNUAL_PERIOD_CODE) for year in sorted(years))
+
+
+def _period_rows(
+    repository: TransactionCatalogueCoCommitWriterProtocol, period: Period, *, operation: PinnedAuthorityOperation
+) -> TransactionCatalogue:
+    """The rows filed in ``period``; a period without a date span files none."""
+    if not period.has_date_span():
+        return TransactionCatalogue()
+    return repository.load_for_date_range(period.start_date, period.end_date, operation=operation)
+
+
 def _paid_invoices(
-    catalogue: TransactionCatalogue,
+    repository: TransactionCatalogueCoCommitWriterProtocol,
     *,
     bucket_id: str,
     invoices: Mapping[str, Invoice] | None,
@@ -165,16 +239,19 @@ def _paid_invoices(
 ) -> dict[str, tuple[Invoice, ...]]:
     """Each movement that pays invoices, with the invoices it pays, as the IVA source partition reads them.
 
-    The link is read from either record and the whole catalogue is read, so an
-    invoice paid in instalments outside the exported period still names every
+    The link is read from either record: the movements read are those each
+    invoice names and those citing one, whatever their period, so an invoice
+    paid in instalments outside the exported period still names every
     movement that pays it.
     """
     if invoices is None or len(invoices) == 0:
         return {}
+    held = tuple(invoices.values())
+    linked = read_movements_linked_to(repository, held, operation=operation)
     partition = partition_invoice_payments(
-        with_movement_side_links(tuple(invoices.values()), window=catalogue),
+        with_movement_side_links(held, window=linked),
         bucket_id=bucket_id,
-        linked_movements=catalogue,
+        linked_movements=linked,
         operation=operation,
     )
     paid: dict[str, list[Invoice]] = {}
@@ -208,19 +285,6 @@ def _ledger_export_transactions(
                 item.transaction_id,
             ),
         )
-    )
-
-
-def _ledger_export_rows(
-    catalogue: TransactionCatalogue,
-    *,
-    bucket_id: str,
-    include_inactive: bool,
-    period: Period | None = None,
-) -> tuple[LedgerExportRow, ...]:
-    return tuple(
-        ledger_export_row(bucket_id=bucket_id, transaction=transaction)
-        for transaction in _ledger_export_transactions(catalogue, include_inactive=include_inactive, period=period)
     )
 
 
@@ -298,6 +362,7 @@ def derive_ledger_export_id(
 
 
 __all__ = [
+    "LedgerExportStateReader",
     "derive_ledger_export_id",
     "export_ledger_transactions",
 ]

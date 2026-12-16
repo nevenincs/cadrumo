@@ -380,7 +380,7 @@ def _validate_support_bounds[T: (int, date)](floor: T, horizon: T, hard_ceiling:
 
 
 class OrderedSupportEnvelope[CoordinateT: (int, date)]:
-    """One implementation of hard-gate admission and newest-authority projection."""
+    """One implementation of nearest-bound pinning and newest-authority projection."""
 
     floor: CoordinateT
     horizon: CoordinateT
@@ -392,17 +392,15 @@ class OrderedSupportEnvelope[CoordinateT: (int, date)]:
             return False
         return self.hard_ceiling is None or coordinate <= self.hard_ceiling
 
-    def projection_coordinate(self, coordinate: CoordinateT) -> CoordinateT | None:
-        """Map an admitted coordinate to the newest authored coordinate."""
-        if not self.admits_coordinate(coordinate):
-            return None
-        return min(coordinate, self.horizon)
+    def projection_coordinate(self, coordinate: CoordinateT) -> CoordinateT:
+        """Map a coordinate to the nearest authored coordinate inside the declared span."""
+        return min(self.clamp_coordinate(coordinate), self.horizon)
 
     def clamp_coordinate(self, coordinate: CoordinateT) -> CoordinateT:
-        """Return the admitted coordinate nearest ``coordinate``.
+        """Return the coordinate inside the declared bounds nearest ``coordinate``.
 
-        A declaration dated outside the gates is read against the vocabulary
-        in force at the nearest supported edge, never at an unsupported date.
+        The bounds declare the authored span; a coordinate outside them is
+        pinned to the nearest bound.
         """
         if coordinate < self.floor:
             return self.floor
@@ -412,7 +410,7 @@ class OrderedSupportEnvelope[CoordinateT: (int, date)]:
 
 
 class DateSupportEnvelope(RegistryModel, OrderedSupportEnvelope[date]):
-    """Hard gates and authored horizon on an effective-date axis."""
+    """Declared bounds and authored horizon on an effective-date axis."""
 
     floor: date
     horizon: date
@@ -426,9 +424,10 @@ class DateSupportEnvelope(RegistryModel, OrderedSupportEnvelope[date]):
 
 
 class TemporalSupportEnvelope(RegistryModel, OrderedSupportEnvelope[int]):
-    """Hard gates and authored horizon shared by forward-projecting registries.
+    """Declared bounds and authored horizon shared by forward-projecting registries.
 
-    ``floor`` and ``hard_ceiling`` are refusal boundaries. ``horizon`` is the
+    ``floor`` and ``hard_ceiling`` declare the authored span; a coordinate outside
+    it is pinned to the nearest bound. ``horizon`` is the
     last explicitly authored coordinate, not an implicit ceiling: when no hard
     ceiling exists, a consumer may carry the declaration at the horizon
     forward. The actual projection remains a consumer decision and is exposed
@@ -456,10 +455,9 @@ class TemporalSupportEnvelope(RegistryModel, OrderedSupportEnvelope[int]):
         return super().admits_coordinate(coordinate)
 
     @typing_override
-    def projection_coordinate(self, coordinate: int) -> int | None:
-        """Map an admitted coordinate to its authored coordinate, carrying the horizon forward."""
-        projected = super().projection_coordinate(coordinate)
-        return projected if isinstance(projected, int) else None
+    def projection_coordinate(self, coordinate: int) -> int:
+        """Map a coordinate to its authored coordinate, pinning outside years to the nearest bound."""
+        return min(self.clamp_coordinate(coordinate), self.horizon)
 
     def date_envelope(self) -> DateSupportEnvelope:
         """Project the filing-year envelope onto the effective-date axis.

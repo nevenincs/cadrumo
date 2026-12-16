@@ -27,7 +27,9 @@ from cadrumo.domain.user_profile.values import create_user_profile_record
 
 from ....core.casilla_id import validated_casilla_id
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError, RegistryError
+from ....domain.calculations.registry.errors import (
+    RegistryError,
+)
 from ....domain.calculations.registry.formula_expression import evaluate_expression
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.tests.published_authority import (
@@ -65,10 +67,7 @@ def _supported_years() -> tuple[int, ...]:
     assert support is not None
     years: list[int] = []
     for year in sorted(support.years):
-        try:
-            published_snapshot("100", filing_year=year, period=_PERIOD)
-        except FilingYearOutsideSupportEnvelopeError:
-            continue
+        published_snapshot("100", filing_year=year, period=_PERIOD)
         years.append(year)
     assert years
     return tuple(years)

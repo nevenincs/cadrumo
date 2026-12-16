@@ -83,7 +83,9 @@ class InvoiceAddLine(BaseModel):
         """Project tokens from already-resolved catalogues and refuse unknown input."""
         iva_rate = next((slot for slot in rate_slots if str(slot) == self.iva_rate), None)
         if iva_rate is None:
-            raise InvoiceValidationError("invoice line IVA rate is not declared by the active registry")
+            raise InvoiceValidationError(
+                "invoice line IVA rate is not declared by the active registry", context={"fields": ("iva_rate",)}
+            )
         oss_rate_kind: IvaRateKind | None = None
         if self.oss_rate_kind is not None:
             normalized_kind = self.oss_rate_kind.strip()
@@ -100,7 +102,10 @@ class InvoiceAddLine(BaseModel):
                 )
             )
             if oss_rate_kind is None:
-                raise InvoiceValidationError("invoice line OSS rate kind is not declared by the active registry")
+                raise InvoiceValidationError(
+                    "invoice line OSS rate kind is not declared by the active registry",
+                    context={"fields": ("oss_rate_kind",)},
+                )
         return InvoiceLine(
             description=self.description,
             quantity=Decimal(self.quantity.decimal),

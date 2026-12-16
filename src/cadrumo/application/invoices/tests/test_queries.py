@@ -62,7 +62,7 @@ def test_repository_consistency_query_reads_both_required_catalogue_ports(operat
         transaction_reader=_TransactionCatalogueReader(linked.transactions),
     )
 
-    assert verify_invoice_repository_links(ports=ports, operation=operation) == ()
+    assert verify_invoice_repository_links(ports=ports, transactions=linked.transactions) == ()
 
 
 class _InvoiceCatalogueReader:

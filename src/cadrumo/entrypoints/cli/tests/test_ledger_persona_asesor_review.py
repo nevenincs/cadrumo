@@ -124,7 +124,7 @@ def test_check_surfaces_all_period_anomalies_without_mutating() -> None:
     missing-classification gap, so the probe must report ``ready=false`` with a
     non-empty issue list, and never silently green-light the ledger.
     """
-    check = _invoke(["--format", "json", "app", "ledger", "check"])
+    check = _invoke(["--format", "json", "app", "ledger", "check", "--every-period"])
     assert check.exit_code == 0, check.output
     result = unwrap_schema_envelope(check.output)
     assert result.get("ready") is False, result
@@ -323,7 +323,9 @@ def test_check_clears_recargo_row_once_personal_and_business_dispositioned() -> 
     ``check`` issue count must strictly drop — review work visibly converges
     toward a clean filing rather than staying flat.
     """
-    before_issues_val = unwrap_schema_envelope(_invoke(["--format", "json", "app", "ledger", "check"]).output).get(
+    before_issues_val = unwrap_schema_envelope(
+        _invoke(["--format", "json", "app", "ledger", "check", "--every-period"]).output
+    ).get(
         "issues",
         [],
     )
@@ -335,7 +337,9 @@ def test_check_clears_recargo_row_once_personal_and_business_dispositioned() -> 
         ["app", "ledger", "classify", tx_val, "--classification", "PERSONAL"],
     )
     assert classify.exit_code == 0, classify.output
-    after_issues_val = unwrap_schema_envelope(_invoke(["--format", "json", "app", "ledger", "check"]).output).get(
+    after_issues_val = unwrap_schema_envelope(
+        _invoke(["--format", "json", "app", "ledger", "check", "--every-period"]).output
+    ).get(
         "issues",
         [],
     )

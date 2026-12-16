@@ -27,6 +27,7 @@ from cadrumo.application.user_profile import profile_summary
 from cadrumo.application.user_profile.login_session import authenticate_profile_for_invocation, resolve_login_target
 from cadrumo.core.config import override_settings
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.transactions.date_partition import LedgerDatePartition
 from cadrumo.domain.transactions.models import Transaction
 from cadrumo.entrypoints.ledger_action_composition import compose_ledger_action_ports
 from cadrumo.tests.inventory import FIXTURES_DIR
@@ -210,14 +211,33 @@ def test_classification_filter_narrows_to_one_class(_corpus_profile: NativeCliPr
     assert business == [], "no row is classified BUSINESS on raw import, so the filter must return empty"
 
 
+def _earliest_year_holding(rows: list[dict[str, Any]], needle: str) -> str:
+    """The first year whose listed rows carry ``needle`` in their description."""
+    years = sorted(str(r["date"])[:4] for r in rows if needle.casefold() in r["description"].casefold())
+    assert years, f"corpus must carry at least one {needle!r} row to exercise the text filter"
+    return years[0]
+
+
 def test_text_filter_matches_description_substring(_corpus_profile: NativeCliProfileFixture) -> None:
-    """A text filter returns only rows whose description carries the needle."""
+    """A text filter over a year returns only that year's rows whose description carries the needle."""
     full = _list_rows(_corpus_profile)
     needle = "Transferencia"
-    expected = [r for r in full if needle.casefold() in r["description"].casefold()]
-    assert expected, "corpus must carry at least one 'Transferencia' row to exercise the text filter"
-    filtered = _list_rows(_corpus_profile, f"text={needle}")
+    year = _earliest_year_holding(full, needle)
+    expected = [r for r in full if str(r["date"]).startswith(year) and needle.casefold() in r["description"].casefold()]
+    filtered = _list_rows(_corpus_profile, "period=0A", f"year={year}", f"text={needle}")
     assert {r["full_id"] for r in filtered} == {r["full_id"] for r in expected}
+
+
+def test_a_text_filter_without_a_period_is_refused(_corpus_profile: NativeCliProfileFixture) -> None:
+    """A text search names a period: no index answers it, so it reads one period's rows and never the ledger."""
+    result = _invoke_cli(
+        _corpus_profile, ["--format", "json", "app", "ledger", "list", "--all", "--filter", "text=Transferencia"]
+    )
+
+    assert result.exit_code != 0
+    error = json.loads(result.output)["error"]
+    assert error["code"] == "REFUSED_LEDGER_SELECTION_NEEDS_PERIOD"
+    assert error["category"] == "REFUSED"
 
 
 def test_combined_filters_compose_as_intersection(_corpus_profile: NativeCliProfileFixture) -> None:
@@ -317,21 +337,21 @@ def test_period_filter_combined_shape_refuses_with_typed_no_recovery(
     assert 'action.no_recovery_outcome: "operator_decision"' in result.output
 
 
-def test_a_filtered_list_reads_the_ledger_once(
+def test_a_filtered_list_reads_its_period_once_and_never_walks_the_ledger(
     _corpus_profile: NativeCliProfileFixture,
     authority_operation: PinnedAuthorityOperation,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A listing its filter must decrypt for reads the stored catalogue once, and a keyed filter never reads it.
+    """A listing its filter must decrypt for reads its period's rows once, and a keyed filter reads no partition.
 
-    The listing and its review filter used to load the catalogue each, which
-    decrypted and validated every stored row twice per filtered listing. A
-    text search still reads the rows; a classification is found by its keyed
-    rows. The CLI worker journey above covers the
-    actual runtime boundary; this assertion observes the shared application
-    selector directly, where a parent-process repository probe is meaningful.
+    A text search reads the rows of the period it names; a classification is
+    found by its keyed rows. Neither walks the stored catalogue. The CLI worker
+    journey above covers the actual runtime boundary; this assertion observes
+    the shared application selector directly, where a parent-process
+    repository probe is meaningful.
     """
     assert _corpus_profile.label is not None
+    year = _earliest_year_holding(_list_rows(_corpus_profile), "Transferencia")
     bucket_id = resolve_login_target(_corpus_profile.label).bucket_id
     close_active_bucket_session()
     login = authenticate_profile_for_invocation(
@@ -341,14 +361,23 @@ def test_a_filtered_list_reads_the_ledger_once(
     )
     assert login.bucket_id == bucket_id
 
-    loads: list[str] = []
+    walks: list[str] = []
+    partitions: list[str] = []
     walk = TransactionCatalogueRepository.iter_filed_pages
+    partition = TransactionCatalogueRepository.partition_by_date_range
 
-    def counting(self: TransactionCatalogueRepository, *args: Any, **kwargs: Any) -> Iterator[tuple[Transaction, ...]]:
-        loads.append(self.bucket_id)
+    def counting_walk(
+        self: TransactionCatalogueRepository, *args: Any, **kwargs: Any
+    ) -> Iterator[tuple[Transaction, ...]]:
+        walks.append(self.bucket_id)
         return walk(self, *args, **kwargs)
 
-    monkeypatch.setattr(TransactionCatalogueRepository, "iter_filed_pages", counting)
+    def counting_partition(self: TransactionCatalogueRepository, *args: Any, **kwargs: Any) -> LedgerDatePartition:
+        partitions.append(self.bucket_id)
+        return partition(self, *args, **kwargs)
+
+    monkeypatch.setattr(TransactionCatalogueRepository, "iter_filed_pages", counting_walk)
+    monkeypatch.setattr(TransactionCatalogueRepository, "partition_by_date_range", counting_partition)
     try:
         ports = compose_ledger_action_ports(bucket_id=bucket_id, operation=authority_operation)
         keyed = query_ledger_transaction_list(
@@ -358,15 +387,17 @@ def test_a_filtered_list_reads_the_ledger_once(
             operation=authority_operation,
         )
         assert keyed.results, "the corpus must reach the filter, or no read proves nothing"
-        assert loads == []
+        assert (walks, partitions) == ([], [])
         searched = query_ledger_transaction_list(
-            LedgerTransactionListQuery(spec=LedgerReviewFilterSpec.from_strings(("text=Transferencia",))),
+            LedgerTransactionListQuery(
+                spec=LedgerReviewFilterSpec.from_strings(("period=0A", f"year={year}", "text=Transferencia"))
+            ),
             bucket_id=bucket_id,
             ports=ports,
             operation=authority_operation,
         )
         assert searched.results, "the corpus must reach the filter, or a single read proves nothing"
-        assert loads == [bucket_id]
+        assert (walks, partitions) == ([], [bucket_id])
     finally:
         close_active_bucket_session()
 

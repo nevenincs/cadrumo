@@ -13,8 +13,8 @@ Art. 93.2.e).1.º LIRPF taxes the impatriado base liquidable general at 24 % up 
 The oracle below applies those published rates and threshold directly; it never
 reads the registry's bracket rows. The product serves filings only inside the
 support envelope, so the supported years are computed end to end and the years
-below the floor are checked twice: the filing request is refused naming the
-envelope, and the edition that covers them resolves each year's rate through
+below the floor are checked twice: the request is answered as a backward
+projection, and the edition that covers them resolves each year's rate through
 the same bracket resolver the formula uses.
 """
 
@@ -28,7 +28,8 @@ import pytest
 from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.casilla_id import validated_casilla_id
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
+from ....domain.calculations.registry.tests.published_authority import assert_projected_outside_support
+from ....domain.calculations.registry.schema_references import TemporalProjectionDirection
 from ....domain.calculations.registry.formula_runtime import calculate_registry_snapshot
 from ....domain.calculations.registry.formula_runtime_ops import resolve_bracket
 from ....domain.calculations.registry.schema import RegistrySnapshot
@@ -111,16 +112,15 @@ def test_every_supported_year_computes_its_own_top_rate(year: int) -> None:
 
 
 @pytest.mark.parametrize("year", sorted(_PRE_2021_TOP_RATES))
-def test_a_year_below_the_floor_is_refused_as_outside_the_envelope(year: int) -> None:
-    """The product does not file below the floor, and says so rather than guessing."""
+def test_a_year_below_the_floor_is_answered_as_a_backward_projection(year: int) -> None:
+    """A year below the floor is read from the floor's edition, never at filing grade."""
     if year >= _supported_years()[0]:
         pytest.fail(f"{year} is inside the support envelope; this module's pre-floor premise no longer holds")
 
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError) as refusal:
-        published_snapshot(_MODELO, filing_year=year, period="0A")
+    snapshot = published_snapshot(_MODELO, filing_year=year, period="0A")
 
-    assert refusal.value.filing_year == year
-    assert "2015-2022" in refusal.value.covering_revision_ids
+    assert_projected_outside_support(snapshot, TemporalProjectionDirection.BACKWARD)
+    assert snapshot.revision.id == _floor_snapshot().revision.id
 
 
 @pytest.mark.parametrize("year", sorted(_PRE_2021_TOP_RATES))

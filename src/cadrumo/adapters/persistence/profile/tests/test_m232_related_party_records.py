@@ -365,25 +365,12 @@ def test_a_withdrawn_operation_does_not_contradict_a_none_statement(
     assert [item.active for item in statements] == [True]
 
 
-def test_an_unsupported_ejercicio_is_refused_before_storage(
-    tmp_path: Path, operation: PinnedAuthorityOperation
-) -> None:
-    unsupported = filing_year_envelope().floor - 1
+def test_an_ejercicio_below_the_floor_is_stored(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
+    below = filing_year_envelope().floor - 1
     with isolated_runtime_profile(tmp_path=tmp_path):
-        ports = _ports(operation)
-        refused = []
-        for write in (
-            lambda: state_m232_operation(_operation(unsupported), ports=ports),
-            lambda: state_m232_none(_none(unsupported), ports=ports),
-            lambda: state_m232_turnover(_turnover(unsupported), ports=ports),
-        ):
-            with pytest.raises(Modelo232RelatedPartyRefusedError) as error:
-                write()
-            refused.append(error.value.reason)
-        view = _store().read_year(unsupported)
-    assert refused == ["ejercicio_unsupported"] * 3
-    assert view.guard is None
-    assert view.operations == ()
+        state_m232_operation(_operation(below), ports=_ports(operation))
+        view = _store().read_year(below)
+    assert len(view.operations) == 1
 
 
 @pytest.mark.parametrize(

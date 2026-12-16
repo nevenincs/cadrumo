@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from pydantic import JsonValue, ValidationError
 
+from cadrumo.application.operations.frontend_projection import OperationPublicProjectionV1
 from cadrumo.application.operations.frontend_requests import (
     OperationObservationRequestV1,
     OperationObservationSuccessV1,
@@ -32,7 +33,7 @@ def resolve_result_request(
     deadline: float,
     *,
     observed: OperationObserved | None = None,
-) -> OperationResultProjectionRequestV1:
+) -> tuple[OperationResultProjectionRequestV1, OperationPublicProjectionV1 | None]:
     """Parse a result request, reading any identifying value the caller left out.
 
     A caller that names the operation only gets the terminal revision from the
@@ -40,9 +41,14 @@ def resolve_result_request(
     from its current contract. Values the caller supplies are never replaced;
     the runtime still checks each of them. ``observed`` is that observation
     when the caller has just read it, so it is not read a second time.
+
+    The operation's projection comes back beside the request whenever an
+    observation was read or given, so the caller can say how the operation
+    ended; it is ``None`` when the caller supplied every runtime value and no
+    observation was given.
     """
     if "operation_id" not in value or all(key in value for key in _RUNTIME_SUPPLIED):
-        return parse_model(OperationResultProjectionRequestV1, value)
+        return parse_model(OperationResultProjectionRequestV1, value), _given_projection(observed)
     request = parse_model(
         OperationObservationRequestV1, {"operation_id": value["operation_id"], "after_cursor": 0, "page_limit": 1}
     )
@@ -78,7 +84,14 @@ def resolve_result_request(
         if contract.result_schema is None:
             raise FrontendRefusedError(OperationResultProjectionRefusalCode.RESULT_PROJECTION_UNAVAILABLE.value)
         supplied["result_schema"] = contract.result_schema.model_dump(mode="json")
-    return parse_model(OperationResultProjectionRequestV1, supplied | value)
+    return parse_model(OperationResultProjectionRequestV1, supplied | value), projection
+
+
+def _given_projection(observed: OperationObserved | None) -> OperationPublicProjectionV1 | None:
+    """Return the projection of a successful observation a caller gave, or ``None``."""
+    if observed is None or not isinstance(observed.observation, OperationObservationSuccessV1):
+        return None
+    return observed.observation.projection
 
 
 def stopped_operation_code(document: dict[str, JsonValue]) -> str | None:

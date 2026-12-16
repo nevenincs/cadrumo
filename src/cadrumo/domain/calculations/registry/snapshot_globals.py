@@ -1,6 +1,6 @@
 """Registry-wide values every snapshot and governed-fact resolution reads.
 
-Resolving any governed fact gates on the support envelope, so these models stay
+Resolving any governed fact reads the support envelope, so these models stay
 apart from the full registry schema: reading the envelope must not import every
 binding, formula and revision model.
 """
@@ -29,10 +29,9 @@ class SupportedFilingYearsCatalogue(TemporalSupportEnvelope):
     """The registry's sole declaration of the filing years the product supports.
 
     Authored as bounds rather than an enumeration, because the two ends of the
-    span do not carry the same force. ``floor`` is a hard gate on filing years:
-    no revision is selected below it, and only a dated record's facts, read
-    through :func:`~.facts.resolution.reading_dated_facts_below_support`, reach
-    further. ``horizon`` is the last globally authored coordinate, not a gate;
+    span do not carry the same force. ``floor`` declares where the authored span
+    begins: a filing year before it is pinned to it and answered as a backward
+    projection. ``horizon`` is the last globally authored coordinate;
     when ``hard_ceiling`` is absent the supported range remains open above it.
     Missing modelo editions inside that range are projected from an eligible
     authored anchor.

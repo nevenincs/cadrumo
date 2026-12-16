@@ -14,6 +14,7 @@ from pydantic import BaseModel, NonNegativeInt, model_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
+from ...core.errors.hierarchy import InternalInvariantError
 from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
 from ...core.gasto_capital_inmobiliario import GastoCapitalInmobiliario
 from ...core.i18n.render import tr
@@ -23,7 +24,6 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.categories.public_payee import DatedPublicPayees
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
-from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..aggregation.iva_ledger_classification import is_received_outside_iva_scope, iva_category_by_spending_category
 from ..aggregation.received_invoice_withholding import (
@@ -206,15 +206,14 @@ def listed_movement_withholding(
     listed = {transaction.transaction_id: transaction for transaction in transactions}
     repository = ports.transaction_repository
     paying = {transaction_id for invoice in invoices.values() for transaction_id in invoice.linked_transaction_ids}
-    if isinstance(repository, InvoiceCitingMovementsReaderProtocol):
-        citing = repository.transaction_ids_citing_invoices(tuple(invoices.invoices), operation=ports.operation)
-        paying.update(transaction_id for transaction_ids in citing.values() for transaction_id in transaction_ids)
-        others = repository.load_by_ids(sorted(paying - set(listed)), operation=ports.operation).transactions
-        movements = TransactionCatalogue.from_transactions(
-            (*listed.values(), *others.values()), authority=ports.operation
+    if not isinstance(repository, InvoiceCitingMovementsReaderProtocol):
+        raise InternalInvariantError(
+            "a listed retención needs the ledger's keyed read of the movements citing an invoice"
         )
-    else:
-        movements = every_transaction(repository, operation=ports.operation)
+    citing = repository.transaction_ids_citing_invoices(tuple(invoices.invoices), operation=ports.operation)
+    paying.update(transaction_id for transaction_ids in citing.values() for transaction_id in transaction_ids)
+    others = repository.load_by_ids(sorted(paying - set(listed)), operation=ports.operation).transactions
+    movements = TransactionCatalogue.from_transactions((*listed.values(), *others.values()), authority=ports.operation)
     found = received_invoice_movement_withholding(
         invoices,
         movements,

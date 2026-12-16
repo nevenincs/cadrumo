@@ -962,8 +962,8 @@ def reject_llm_suggestion(
     ``LEDGER_TRANSACTION_LLM_SUGGESTION_REJECTED`` bucket event, and **mutates
     no transaction fields** — the current transaction's classification, numbers,
     and lifecycle are untouched, including changes made since this proposal was
-    reviewed. The audit event and freshly loaded catalogue revision are committed
-    conditionally together, so a concurrent catalogue write refuses the decline.
+    reviewed. The audit event commits guarded on the freshly read row and its
+    stored revision, so a concurrent write to that row refuses the decline.
     No regulated number is written; the model emitted none and reject writes none.
 
     Args:

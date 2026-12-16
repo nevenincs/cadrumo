@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator, Mapping
-from contextlib import contextmanager
-from contextvars import ContextVar
+from collections.abc import Mapping
 from datetime import date
 from functools import cache
 from threading import Lock
@@ -70,7 +68,6 @@ __all__ = [
     "ResolvedOverrideFact",
     "ResolvedScalarFact",
     "ScalarFactQuery",
-    "dated_facts_read_below_support",
     "optional_unique_mapping_tokens",
     "required_mapping_entry",
     "resolve_governed_fact",
@@ -79,36 +76,8 @@ __all__ = [
 ]
 
 
-_READING_DATED_FACTS_BELOW_SUPPORT: ContextVar[bool] = ContextVar("reading_dated_facts_below_support", default=False)
-
-
-def dated_facts_read_below_support() -> bool:
-    """Say whether the reads made now may reach below the support floor, as the open scope allows."""
-    return _READING_DATED_FACTS_BELOW_SUPPORT.get()
-
-
-@contextmanager
-def reading_dated_facts_below_support() -> Generator[None]:
-    """Let date-addressed fact queries made inside this scope reach below the support floor.
-
-    A taxpayer's record can be dated before the years the product files for. Its
-    facts are then read from the nearest declarations and marked as a backward
-    projection; a filing-year coordinate stays gated, and a calculation that did
-    not open this scope still refuses, so no filing-grade path rests on one.
-    """
-    token = _READING_DATED_FACTS_BELOW_SUPPORT.set(True)
-    try:
-        yield
-    finally:
-        _READING_DATED_FACTS_BELOW_SUPPORT.reset(token)
-
-
 class _FactQuery(RegistryModel):
-    """Coordinates shared by every closed governed-fact query family.
-
-    ``reaches_below_support`` is part of the query's identity, so an authority's
-    resolution cache can never answer a gated query from a projected one.
-    """
+    """Coordinates shared by every closed governed-fact query family."""
 
     fact_id: FactId
     date_axis: DateAxisField
@@ -116,7 +85,6 @@ class _FactQuery(RegistryModel):
     selectors: tuple[FactSelector, ...] = ()
     filing_year: FilingYear | None = None
     period: RegistrySelectorPeriodCode | None = None
-    reaches_below_support: bool = Field(default_factory=dated_facts_read_below_support)
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
@@ -453,24 +421,23 @@ def resolve_validated_governed_fact(
     in a new ``GovernedFactCatalogue`` and validate the same static graph again
     for every temporal query.
 
-    ``support`` is the registry's single filing-year envelope, the same one that
-    gates modelo revisions: a coordinate outside it is refused, a first variant
-    omitting ``valid_from`` reaches its floor, and an open final variant carries
-    past its horizon. An explicit endpoint is a legal boundary, so a coordinate
-    in a gap between explicit windows resolves to nothing rather than to the
-    nearest variant, and that holds below the floor too: a query admitted there
-    by :func:`reading_dated_facts_below_support` reaches a variant whose declared
-    window holds the date, or the first of a track whose start says only where
-    the corpus begins, by being absent or equal to the floor. It never crosses a
-    start declared earlier than the floor or after the date, which records law.
+    ``support`` is the registry's single filing-year envelope, the same one
+    modelo revisions are keyed by: a first variant omitting ``valid_from``
+    reaches its floor, and an open final variant carries past its horizon. An
+    explicit endpoint is a legal boundary, so a coordinate in a gap between
+    explicit windows resolves to nothing rather than to the nearest variant, and
+    that holds below the floor too: a query there reaches a variant whose
+    declared window holds the date, or the first of a track whose start says
+    only where the corpus begins, by being absent or equal to the floor. It
+    never crosses a start declared earlier than the floor or after the date,
+    which records law.
 
     A track the fact declares a standing rate is the exception, because a date
-    always has a rate: a date-addressed query reaches below the floor, and a
-    coordinate no window holds reads the nearest edition, marked as projected
-    from it. See :func:`_nearest_edition_coordinate` for what nearest means.
+    always has a rate: a coordinate no window holds reads the nearest edition,
+    marked as projected from it. See :func:`_nearest_edition_coordinate` for what nearest means.
     """
     standing = fact.stands_for(query.selectors)
-    query_selectors = _validate_fact_query(fact, query, support, standing=standing)
+    query_selectors = _validate_fact_query(fact, query)
     date_support = support.date_envelope()
     windows = _fact_windows(fact, query, date_support, standing=standing)
     track = _matching_fact_track(fact, query, query_selectors, windows)
@@ -506,9 +473,6 @@ def resolve_validated_governed_fact(
 def _validate_fact_query(
     fact: GovernedFact,
     query: GovernedFactQuery,
-    support: TemporalSupportEnvelope,
-    *,
-    standing: bool,
 ) -> frozenset[tuple[str, type[object], object]]:
     if fact.fact_id != query.fact_id:
         raise RegistryValidationError(
@@ -518,15 +482,7 @@ def _validate_fact_query(
         raise RegistryValidationError(
             f"governed fact {query.fact_id!r} has family {fact.family.value!r}, not {query.family.value!r}",
         )
-    query_selectors = _selector_identity(query.selectors)
-    coordinate_year = query.filing_year if query.filing_year is not None else query.effective_date.year
-    reaches = query.reaches_below_support or standing
-    below_floor_reach = reaches and query.filing_year is None and coordinate_year < support.floor
-    if not below_floor_reach and not support.admits_coordinate(coordinate_year):
-        raise RegistryValidationError(
-            f"governed fact {query.fact_id!r} query year {coordinate_year} falls outside the supported filing years"
-        )
-    return query_selectors
+    return _selector_identity(query.selectors)
 
 
 def _fact_windows(
@@ -537,8 +493,7 @@ def _fact_windows(
     standing: bool,
 ) -> Mapping[RegistryRevisionNodeId, RegistryValidityWindow]:
     """Return the windows a query reads, reaching back only where a track's start states no law."""
-    reaches = query.reaches_below_support or standing
-    if not reaches or query.filing_year is not None or query.effective_date >= support.floor:
+    if query.effective_date >= support.floor:
         return _fact_index(fact).windows(fact, support)
     windows = dict(
         fact.materialized_windows(
@@ -701,7 +656,7 @@ def _resolved_projection_context(
     if effective_date < support.floor:
         return TemporalProjectionDirection.BACKWARD, support.floor
     projected_coordinate = support.projection_coordinate(effective_date)
-    if projected_coordinate is not None and projected_coordinate != effective_date:
+    if projected_coordinate != effective_date:
         return TemporalProjectionDirection.FORWARD, projected_coordinate
     return TemporalProjectionDirection.AUTHORED, None
 

@@ -85,7 +85,6 @@ def prepare_borrador_100_import(
     observation = parser.parse(
         pdf_bytes,
         filing_year=filing_year,
-        supported_filing_years=operation.supported_filing_years(),
         extraction_profile=profile,
     )
     coverage = _require_parser_receipt(observation, profile=profile, digest=digest, filing_year=filing_year)

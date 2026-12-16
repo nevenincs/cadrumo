@@ -231,10 +231,6 @@ class PrevisionSocialContributionEvidenceCustody(Protocol):
 class PrevisionSocialContributionWriteAuthority(Protocol):
     """What the pinned authority says about the ejercicio and the clave a record is written for."""
 
-    def admits_ejercicio(self, ejercicio: int) -> bool:
-        """Return whether ``ejercicio`` is inside the supported filing years."""
-        ...
-
     def placement(self, record: PrevisionSocialContribution) -> ContributionPlacement | ContributionPlacementRefused:
         """Return the box the Modelo 100 revision of the record's ejercicio places it in, or why none."""
         ...
@@ -255,10 +251,6 @@ class PinnedPrevisionSocialContributionWriteAuthority:
 
     operation: PinnedAuthorityOperation
 
-    def admits_ejercicio(self, ejercicio: int) -> bool:
-        """Return whether the generation's support envelope admits ``ejercicio``."""
-        return self.operation.supported_filing_years().admits_filing_year(ejercicio)
-
     def placement(self, record: PrevisionSocialContribution) -> ContributionPlacement | ContributionPlacementRefused:
         """Place ``record`` in the pinned annual Renta revision of its ejercicio."""
         return place_contribution(annual_renta_revision(self.operation, record.ejercicio), record)
@@ -267,8 +259,6 @@ class PinnedPrevisionSocialContributionWriteAuthority:
 def _require_admitted(
     record: PrevisionSocialContribution, *, authority: PrevisionSocialContributionWriteAuthority
 ) -> None:
-    if not authority.admits_ejercicio(record.ejercicio):
-        raise PrevisionSocialContributionWriteRefusedError("ejercicio_unsupported", ejercicio=record.ejercicio)
     placed = authority.placement(record)
     if isinstance(placed, ContributionPlacementRefused):
         raise PrevisionSocialContributionWriteRefusedError(

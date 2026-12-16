@@ -17,7 +17,6 @@ from pydantic import Field, ValidationError, model_validator
 from .errors import (
     AmbiguousRevisionSelectionError,
     EjercicioOrdenNotYetPublishedError,
-    FilingYearOutsideSupportEnvelopeError,
     NoRevisionForPeriodError,
     RegistryValidationError,
 )
@@ -243,53 +242,6 @@ class RevisionTemporalResolution[RevisionT: _SelectableRevision]:
     projection_direction: TemporalProjectionDirection
 
 
-def _require_supported_filing_year(
-    modelo_id: str,
-    revisions: Sequence[_SelectableRevision],
-    *,
-    filing_year: int,
-    period: str | None,
-    support: SupportedFilingYearsCatalogue | None,
-) -> None:
-    """Refuse a coordinate the envelope gates, naming the envelope as the cause.
-
-    This is the ONE place a support-envelope refusal is decided, and it refuses
-    by raising rather than by returning a falsy selection year. The distinction
-    is the point: an envelope gate that answers "no candidates" is
-    indistinguishable downstream from an authoring gap, and the generic absence
-    refusal then reports the authored revisions as evidence for a claim that
-    nothing covers the coordinate -- evidence that contradicts its own message
-    whenever the corpus does author the year. Every selector that accepts an
-    envelope calls this before it searches, so the two states can never merge
-    again.
-
-    Callers deliberately resolving OUTSIDE the filing envelope -- reading the
-    design the law applied to a past period, or proving the authored source
-    itself -- pass ``support=None`` or an authority scoped to the authored
-    history, and this gate stands aside for them.
-    """
-    if support is None or support.admits_filing_year(filing_year):
-        return
-    raise FilingYearOutsideSupportEnvelopeError(
-        modelo_id=modelo_id,
-        filing_year=filing_year,
-        period="year" if period is None else period,
-        floor=support.floor,
-        horizon=support.horizon,
-        hard_ceiling=support.hard_ceiling,
-        covering_revision_ids=tuple(
-            revision.id
-            for revision in revisions
-            if revision.period_selector.includes_year(filing_year)
-            and (
-                period is None
-                or selector_token_for_request(revision.period_selector.periods_for_year(filing_year), period)
-                is not None
-            )
-        ),
-    )
-
-
 def _refuse_before_declared_inception(
     modelo_id: str,
     revisions: Sequence[_SelectableRevision],
@@ -353,18 +305,17 @@ def _nearest_authored_candidates[RevisionT: _SelectableRevision](
     support: SupportedFilingYearsCatalogue | None,
 ) -> tuple[list[RevisionT], int]:
     """Select authored anchors nearest the request; equal distance prefers earlier."""
-    if support is not None and not support.admits_filing_year(filing_year):
-        return [], filing_year
+    keyed_year = filing_year if support is None else support.clamp_coordinate(filing_year)
     # A pinned revision must be the one the law selects; the anchor year is
     # chosen across every revision before the pin narrows it, so a pin never
     # projects a revision the nearest authored edition displaces.
-    exact = _exact_year_candidates(revisions, filing_year=filing_year, period=period)
+    exact = _exact_year_candidates(revisions, filing_year=keyed_year, period=period)
     if exact or support is None:
-        return _pinned_revisions(exact, revision_id), filing_year
-    anchors = _authored_anchors(revisions, requested_year=filing_year, period=period)
+        return _pinned_revisions(exact, revision_id), keyed_year
+    anchors = _authored_anchors(revisions, requested_year=keyed_year, period=period)
     if not anchors:
         return [], filing_year
-    authored_year = _nearest_authored_year(anchors, filing_year)
+    authored_year = _nearest_authored_year(anchors, keyed_year)
     return _pinned_authored_revisions(anchors, authored_year, revision_id), authored_year
 
 
@@ -638,20 +589,14 @@ def select_revision_for_year(
         on: Optional reference date at which the revision must be the
             applicable design: inside the tax periods it governs, or inside a
             filing window it declares for this coordinate.
-        support: Optional registry envelope that hard-gates the request and
-            carries a year beyond its authored horizon back to that horizon.
+        support: Optional registry envelope that keys a year outside its
+            declared bounds to the nearest bound and carries a year beyond
+            its authored horizon back to that horizon.
 
     A year before the modelo's declared inception is refused whatever the
     envelope admits.
     """
     revisions = tuple(modelo.revisions.values())
-    _require_supported_filing_year(
-        modelo.id,
-        revisions,
-        filing_year=filing_year,
-        period=None,
-        support=support,
-    )
     _refuse_before_declared_inception(
         modelo.id,
         revisions,
@@ -690,13 +635,6 @@ def select_revision_metadata_for_year(
 ) -> RevisionSelectionMetadata:
     """Select metadata with the exact canonical year-scoped rules, declared inception included."""
     effective_support = directory.supported_filing_years if support is None else support
-    _require_supported_filing_year(
-        directory.modelo_id,
-        directory.revisions,
-        filing_year=filing_year,
-        period=None,
-        support=effective_support,
-    )
     _refuse_before_declared_inception(
         directory.modelo_id,
         directory.revisions,
@@ -748,20 +686,14 @@ def select_revision(
             filing window it declares for this coordinate.
         revision_id: Optional explicit revision id; restricts candidates to
             the matching revision when supplied.
-        support: Optional registry envelope that hard-gates the request and
-            carries a year beyond its authored horizon back to that horizon.
+        support: Optional registry envelope that keys a year outside its
+            declared bounds to the nearest bound and carries a year beyond
+            its authored horizon back to that horizon.
 
     A year before the modelo's declared inception is refused whatever the
     envelope admits.
     """
     revisions = tuple(modelo.revisions.values())
-    _require_supported_filing_year(
-        modelo.id,
-        revisions,
-        filing_year=filing_year,
-        period=period,
-        support=support,
-    )
     _refuse_before_declared_inception(
         modelo.id,
         revisions,
@@ -805,13 +737,6 @@ def select_revision_metadata(
 ) -> RevisionSelectionMetadata:
     """Select complete revision metadata through the canonical period rules, declared inception included."""
     effective_support = directory.supported_filing_years if support is None else support
-    _require_supported_filing_year(
-        directory.modelo_id,
-        directory.revisions,
-        filing_year=filing_year,
-        period=period,
-        support=effective_support,
-    )
     _refuse_before_declared_inception(
         directory.modelo_id,
         directory.revisions,
@@ -853,8 +778,8 @@ def select_authored_revision_metadata(
 ) -> RevisionSelectionMetadata:
     """Select the revision the law applies to a coordinate, outside the support envelope.
 
-    The support envelope gates what the product will FILE, not which design the
-    law applied to a past period. Reading a carried prior filing needs the latter,
+    The support envelope declares the years the corpus authors for filing, not
+    which design the law applied to a past period. Reading a carried prior filing needs the latter,
     so this selects only among revisions whose own period selector covers the
     exact coordinate and never projects a year onto another authored edition.
     A year before the modelo's declared inception is refused here too: the law

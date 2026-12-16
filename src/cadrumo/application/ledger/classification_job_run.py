@@ -147,8 +147,8 @@ _RUN_CAPABILITIES: Final = OperationCapabilities(
     # A stop is honoured where no movement is in flight; the job record keeps where the run was.
     cancellation=OperationCancellation.COOPERATIVE,
     deadline=OperationDeadline.ABSENT,
-    # Resuming is the job record's: a new run continues from it, so no submission is replayed.
-    replay=OperationReplayPolicy.NONE,
+    # A repeated key returns the first run's operation; resuming is the job record's, from which a new run continues.
+    replay=OperationReplayPolicy.IDEMPOTENT_SUBMIT,
     baseline=OperationBaselinePolicy.NONE,
     request_storage=OperationRequestStoragePolicy.CREDENTIAL_FREE_JOURNAL,
     sensitive_input=OperationSensitiveInputPolicy.NONE,

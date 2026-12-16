@@ -98,11 +98,15 @@ def seed_ledger_llm_usage_records() -> None:
         recorder.record(recorder.build_record(response, prompt_id="translation_v1", caller="test-suite"))
 
 
+_FILED_ON = date(2026, 4, 10)
+"""The day both seeded movements are filed on, outside every seeded usage record's day."""
+
+
 def _raw(provider_id: str, amount: Decimal) -> RawTransaction:
     return RawTransaction(
         provider_transaction_id=provider_id,
-        booked_date=date(2026, 4, 10),
-        value_date=date(2026, 4, 10),
+        booked_date=_FILED_ON,
+        value_date=_FILED_ON,
         amount=amount,
         currency="EUR",
         counterparty="Supplier SL",
@@ -217,10 +221,10 @@ def test_llm_diagnostics_reports_seeded_usage_and_confidence(
     _assert_confidence_section(payload)
 
 
-def test_llm_diagnostics_usage_window_and_threshold_keep_confidence_independent(
+def test_llm_diagnostics_closed_window_bounds_usage_and_confidence(
     diagnostics_native_profile: NativeCliProfileFixture, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    """Date bounds filter usage while the caller's threshold folds all classifications."""
+    """Both bounds select the usage records and the movements filed in the window; the threshold folds them all."""
     seed_ledger_llm_usage_records()
     seed_ledger_llm_classified_transactions(
         _registered_bucket_id(diagnostics_native_profile), operation=authority_operation
@@ -244,7 +248,6 @@ def test_llm_diagnostics_usage_window_and_threshold_keep_confidence_independent(
     assert result.exit_code == 0, result.output
     payload = unwrap_cli_result(result)
 
-    claude = {row["provider"]: row for row in payload["confidence_providers"]}["claude"]
     assert payload["since"] == "2026-04-02"
     assert payload["until"] == "2026-04-02"
     assert payload["total_calls"] == 1
@@ -252,16 +255,41 @@ def test_llm_diagnostics_usage_window_and_threshold_keep_confidence_independent(
     assert len(only_usage) == 1
     assert only_usage[0]["provider"] == RetiredLLMProvider.ANTHROPIC.value
     assert only_usage[0]["cache_hits"] == 1
-    # Both 0.30 and 0.95 fall below 0.99 despite the usage date window.
-    assert claude["low_confidence_count"] == 2
-    assert payload["total_low_confidence"] == 2
+    # The movements are filed outside the window, so none of their confidence is counted.
+    assert payload["confidence_providers"] == []
+    assert payload["total_classified"] == 0
     assert payload["low_confidence_threshold"] == "0.99"
 
+    filed_day = _FILED_ON.isoformat()
+    result = _invoke(
+        [
+            "--format",
+            "json",
+            "app",
+            "ledger",
+            "llm-diagnostics",
+            "--since",
+            filed_day,
+            "--until",
+            filed_day,
+            "--low-confidence-below",
+            "0.99",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    payload = unwrap_cli_result(result)
 
-def test_llm_diagnostics_reversed_usage_window_keeps_confidence(
+    claude = {row["provider"]: row for row in payload["confidence_providers"]}["claude"]
+    assert payload["total_calls"] == 0
+    # Both 0.30 and 0.95 fall below 0.99 among the movements filed in the window.
+    assert claude["low_confidence_count"] == 2
+    assert payload["total_low_confidence"] == 2
+
+
+def test_llm_diagnostics_reversed_window_is_empty(
     diagnostics_native_profile: NativeCliProfileFixture, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    """Reversed dates preserve the empty usage window and unbounded confidence scan."""
+    """Reversed dates hold no day, so neither a usage record nor a movement is counted."""
     seed_ledger_llm_usage_records()
     seed_ledger_llm_classified_transactions(
         _registered_bucket_id(diagnostics_native_profile), operation=authority_operation
@@ -286,8 +314,9 @@ def test_llm_diagnostics_reversed_usage_window_keeps_confidence(
     assert payload["usage_providers"] == []
     assert payload["total_calls"] == 0
     assert payload["total_cost_estimate_usd"] == "0"
-    assert payload["total_classified"] == 2
-    assert payload["total_low_confidence"] == 1
+    assert payload["confidence_providers"] == []
+    assert payload["total_classified"] == 0
+    assert payload["total_low_confidence"] == 0
 
 
 def test_llm_diagnostics_empty_is_instructive(diagnostics_native_profile: NativeCliProfileFixture) -> None:

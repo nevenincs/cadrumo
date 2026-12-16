@@ -57,8 +57,9 @@ def test_import_ledger_source_honors_explicit_direction_column_on_positive_amoun
         operation=pinned_operation_for_tests(),
     )
     exported = export_ledger_transactions(
-        LedgerExportCommand(bucket_id=BUCKET_ID, export_format=ExportSerializationFormat.CSV),
+        LedgerExportCommand(every_period=True, bucket_id=BUCKET_ID, export_format=ExportSerializationFormat.CSV),
         transaction_repository=transaction_repository,
+        ledger_state=transaction_repository,
         bucket_event_repository=event_repository,
         operation=_pinned_operation(),
     )

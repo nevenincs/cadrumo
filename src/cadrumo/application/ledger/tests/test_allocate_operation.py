@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from contextlib import asynccontextmanager
 from datetime import date
 from decimal import Decimal
@@ -39,6 +40,7 @@ from .. import allocate_operation as operation
 from ..action_ports import LedgerActionPorts
 from ..rule_results import LEDGER_RULE_VALIDATION_REFUSAL_CODE
 from ..transaction_projection import LedgerTransactionProjection
+from .in_memory_transaction_repository import InMemoryTransactionRepository
 from .recording_executor_context_support import RecordingEvents, RecordingOperands
 from .registration_access_context_support import registration_access_context
 from .transaction_projection_support import ledger_transaction_projection
@@ -158,19 +160,21 @@ async def test_executor_loads_and_resolves_the_current_catalogue_inside_commit(
     current_id = transaction.transaction_id
     current_catalogue = TransactionCatalogue.from_transactions((transaction,), authority=authority_operation)
 
-    class TransactionRepository(ProfileOnlyCatalogueRepository[TransactionCatalogue]):
+    class TransactionRepository(InMemoryTransactionRepository):
         @override
-        def load(self, **_kwargs: object) -> TransactionCatalogue:
+        def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
             assert in_commit
             loads.append(current_catalogue)
             return current_catalogue
 
         @override
-        def load_by_ids(self, transaction_ids: object, **_kwargs: object) -> TransactionCatalogue:
+        def load_by_ids(
+            self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+        ) -> TransactionCatalogue:
             assert in_commit
             return current_catalogue
 
-    transaction_repository = TransactionRepository(str(_PROFILE))
+    transaction_repository = TransactionRepository(bucket_id=str(_PROFILE), catalogue=current_catalogue)
 
     def unused_ratio_loader(*, bucket_id: str, operation: PinnedAuthorityOperation) -> UsageRatioProfile:
         raise AssertionError("the allocation update seam does not load usage ratios")

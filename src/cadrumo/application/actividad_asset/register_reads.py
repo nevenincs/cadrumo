@@ -66,10 +66,9 @@ _NOT_ACCRUING = frozenset({PlanFigureAbsence.PERIOD_ELAPSED, PlanFigureAbsence.B
 """Absences meaning the element has nothing left, as distinct from a figure that cannot be worked out."""
 
 
-def is_projected_year(tax_year: int, projection_coordinate: Callable[[int], int | None]) -> bool:
-    """Whether the support catalogue answers a year by carrying an earlier authored coordinate forward."""
-    coordinate = projection_coordinate(tax_year)
-    return coordinate is not None and coordinate != tax_year
+def is_projected_year(tax_year: int, projection_coordinate: Callable[[int], int]) -> bool:
+    """Whether the support catalogue answers a year from another authored coordinate."""
+    return projection_coordinate(tax_year) != tax_year
 
 
 def _amount(value: Decimal) -> PublicDecimal:
@@ -87,8 +86,7 @@ class RegisterReadContext:
     history: ActivityAssetHistory
     forecast: ActivityAssetForecastOperation
     edition: Callable[[int], ActivityAssetEdition]
-    admits_filing_year: Callable[[int], bool]
-    projection_coordinate: Callable[[int], int | None]
+    projection_coordinate: Callable[[int], int]
     election_year: Callable[[ActivityAssetRevision], int]
     today: date
     minimum_bounds: DisposalBoundsReader
@@ -454,7 +452,7 @@ def _list_row(revision: ActivityAssetRevision, context: RegisterReadContext) -> 
     opening = revision.opening_history.accumulated_amount
     basis, accumulated, pending = _list_amounts(revision, claims, opening)
     descriptor = context.history.current_descriptor(revision.asset_id)
-    readable = _readable_years(plan, context)
+    readable = _readable_years(plan)
     return ActivityAssetListRow(
         asset_id=revision.asset_id,
         name=None if descriptor is None else descriptor.facts.name,
@@ -492,8 +490,8 @@ def _effective_asset_claims(claims: tuple[AmortizationClaim, ...], asset_id: str
     return tuple(claim for claim in effective_claims(claims) if claim.asset_id == asset_id)
 
 
-def _readable_years(plan: tuple[ActivityAssetPlanRow, ...], context: RegisterReadContext) -> tuple[int, ...]:
-    return tuple(row.tax_year for row in plan if context.admits_filing_year(row.tax_year))
+def _readable_years(plan: tuple[ActivityAssetPlanRow, ...]) -> tuple[int, ...]:
+    return tuple(row.tax_year for row in plan)
 
 
 def _list_disposal(revision: ActivityAssetRevision) -> ActivityAssetListDisposal | None:

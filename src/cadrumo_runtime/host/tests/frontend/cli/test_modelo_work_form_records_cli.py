@@ -26,7 +26,6 @@ from click.testing import Result
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.config import load_settings
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
-from cadrumo.domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from cadrumo.domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from cadrumo.entrypoints.tests.profile_persistence.general_iva_profile_facts_support import renta_single_taxpayer_facts
 from cadrumo.tests.cli_envelope import require_error_document, require_schema_envelope
@@ -51,10 +50,7 @@ def _newest_renta_year(operation: PinnedAuthorityOperation) -> int:
     support = published_supported_filing_years()
     assert support is not None
     for year in sorted(support.years, reverse=True):
-        try:
-            operation.snapshot("100", filing_year=year, period="0A", grade=RegistryAuthorityGrade.CALCULATION)
-        except FilingYearOutsideSupportEnvelopeError:
-            continue
+        operation.snapshot("100", filing_year=year, period="0A", grade=RegistryAuthorityGrade.CALCULATION)
         return year
     raise AssertionError("the support envelope admits no Modelo 100 year")
 

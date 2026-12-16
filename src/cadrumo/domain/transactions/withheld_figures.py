@@ -14,7 +14,6 @@ from ...core.decimal.formatting import format_decimal
 from ...core.external_constants import UTF_8_ENCODING
 from ...core.hashing import sha256_hex
 from ..buckets.event import BUCKET_EVENT_PAYLOAD_VALUE_MAX_LENGTH
-from ..calculations.registry.facts.resolution import reading_dated_facts_below_support
 from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from ..iva.schema import IvaCashAccountingTreatment, default_iva_cash_accounting_treatment
 from .dates import transaction_operation_date
@@ -76,8 +75,7 @@ def _ordinary_treatment_on_row_date(
     transaction: Transaction, *, authority: GovernedFactSource
 ) -> IvaCashAccountingTreatment:
     """Return the ordinary treatment in force on the row's date, as its own validation reads it."""
-    with reading_dated_facts_below_support():
-        return default_iva_cash_accounting_treatment(transaction_operation_date(transaction), authority=authority)
+    return default_iva_cash_accounting_treatment(transaction_operation_date(transaction), authority=authority)
 
 
 _WITHHELD_FIGURES: dict[int, Mapping[str, object]] = {}

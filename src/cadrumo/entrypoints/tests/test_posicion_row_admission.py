@@ -10,7 +10,7 @@ character is refused naming the command that resolves it.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from datetime import date
 from pathlib import Path
 
@@ -44,7 +44,14 @@ FOREIGN_STATE = "DE"
 UNCATALOGUED_STATE = "QQ"
 
 
-def _ledger_without_links(*, profile_id: str, operation: PinnedAuthorityOperation) -> RentalLedgerReferences:
+def _ledger_without_links(
+    *,
+    profile_id: str,
+    operation: PinnedAuthorityOperation,
+    leases: Collection[str] = (),
+    properties: Collection[str] = (),
+    positions: Collection[str] = (),
+) -> RentalLedgerReferences:
     return RentalLedgerReferences(leases={}, properties={})
 
 

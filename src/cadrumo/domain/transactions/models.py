@@ -47,7 +47,6 @@ from ..calculations.registry.eu_member_state_catalogue import (
     require_eu_member_state,
     resolve_eu_member_state_catalogue,
 )
-from ..calculations.registry.facts.resolution import reading_dated_facts_below_support
 from ..calculations.registry.gasto_capital_inmobiliario import require_gasto_capital_inmobiliario
 from ..calculations.registry.governed_fact_boundary import (
     authority_context,
@@ -427,8 +426,7 @@ def default_cash_accounting_treatment_for(
         raise TransactionValidationError(
             "cash_accounting_treatment default requires the transaction's raw movement date",
         )
-    with reading_dated_facts_below_support():
-        return default_iva_cash_accounting_treatment(effective_date, authority=selected)
+    return default_iva_cash_accounting_treatment(effective_date, authority=selected)
 
 
 #: A UTC lifecycle instant. JSON text is parsed natively; the one check that
@@ -1133,18 +1131,17 @@ class Transaction(BaseModel):
 
     def _enforce_cash_accounting_axis_governed(self, *, authority: GovernedFactSource) -> Self:
         """Keep cash-accounting timing evidence independent and complete."""
-        with reading_dated_facts_below_support():
-            validate_cash_accounting_axis(
-                treatment=self.cash_accounting_treatment,
-                operation_date=self.operation_date,
-                effective_date=transaction_operation_date(self),
-                payment_evidence=self.cash_accounting_payment_evidence,
-                taxable_base=self.taxable_base,
-                iva_amount=self.iva_amount,
-                recargo_amount=self.recargo_amount,
-                direction=self.direction,
-                authority=authority,
-            )
+        validate_cash_accounting_axis(
+            treatment=self.cash_accounting_treatment,
+            operation_date=self.operation_date,
+            effective_date=transaction_operation_date(self),
+            payment_evidence=self.cash_accounting_payment_evidence,
+            taxable_base=self.taxable_base,
+            iva_amount=self.iva_amount,
+            recargo_amount=self.recargo_amount,
+            direction=self.direction,
+            authority=authority,
+        )
         return self
 
     def _enforce_ledger_links(self) -> Self:

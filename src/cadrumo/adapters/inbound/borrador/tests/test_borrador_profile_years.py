@@ -17,7 +17,6 @@ from decimal import Decimal
 import pytest
 
 from .....core.casilla_id import CasillaId
-from .....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from .....domain.calculations.registry.schema_extraction import ExtractionProfileDefinition, ExtractionSurface
 from .....domain.calculations.registry.tests.published_authority import (
     published_snapshot,
@@ -43,10 +42,7 @@ def _supported_years() -> tuple[int, ...]:
     assert support is not None
     years: list[int] = []
     for year in sorted(support.years):
-        try:
-            published_snapshot("100", filing_year=year, period="0A")
-        except FilingYearOutsideSupportEnvelopeError:
-            continue
+        published_snapshot("100", filing_year=year, period="0A")
         years.append(year)
     return tuple(years)
 

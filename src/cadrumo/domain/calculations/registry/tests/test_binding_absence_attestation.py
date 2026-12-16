@@ -19,7 +19,9 @@ from .....core.absence_attestation_family import PRIOR_CARRY_FAMILIES, AbsenceAt
 from .....core.aggregation import BindingSourceKind
 from .....core.authority_grade import RegistryAuthorityGrade
 from ..binding_value_contract import BindingValueChannel
-from ..errors import FilingYearOutsideSupportEnvelopeError, RegistryValidationError
+from ..errors import (
+    RegistryValidationError,
+)
 from ..renta_inmueble_bindings import RentaInmuebleOriginPart, RentaInmuebleProvider
 from ..schema import BindingDefinition
 from .published_authority import published_snapshot, published_supported_filing_years
@@ -50,10 +52,7 @@ def _renta_years() -> tuple[int, ...]:
     assert support is not None
     admitted: list[int] = []
     for year in sorted(support.years):
-        try:
-            _renta_bindings(year)
-        except FilingYearOutsideSupportEnvelopeError:
-            continue
+        _renta_bindings(year)
         admitted.append(year)
     return tuple(admitted)
 

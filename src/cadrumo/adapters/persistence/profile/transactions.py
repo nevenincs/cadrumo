@@ -37,6 +37,7 @@ from ....domain.transactions.errors import (
 )
 from ....domain.transactions.facets import TransactionFacet, transaction_facets
 from ....domain.transactions.import_fingerprints import StoredImportKeys
+from ....domain.transactions.ledger_links import LedgerLinkSubject
 from ....domain.transactions.loaded_catalogue import catalogue_from_loaded_transactions
 from ....domain.transactions.models import (
     Transaction,
@@ -122,6 +123,8 @@ from .transaction_row_writes import (
     import_keys_built_lookup,
     invoice_citation_lookup,
     invoice_citations_built_lookup,
+    ledger_link_lookup,
+    ledger_links_built_lookup,
     movement_amount_lookup,
     movement_amounts_built_lookup,
     movement_day_lookup,
@@ -881,6 +884,19 @@ class TransactionCatalogueRepository:
         lookups = {split_group_lookup(self._bucket_id, group): group for group in split_group_ids}
         found = self._objects.routed_values_many(_NAMESPACE, tuple(lookups))
         return {group: found[lookup] for lookup, group in lookups.items()}
+
+    def transaction_ids_linked_to(
+        self, subject: LedgerLinkSubject, refs: Sequence[str], *, operation: PinnedAuthorityOperation
+    ) -> Mapping[str, tuple[str, ...]]:
+        """Return, for each of ``refs``, the stored ids of the rows, in any lifecycle state, linked to that ``subject``.
+
+        Answered by keyed lookup as :meth:`transaction_ids_in_split_groups` is,
+        under its own record that every stored row carries the lookup.
+        """
+        self._require_lookups_built(ledger_links_built_lookup(self._bucket_id), operation=operation)
+        lookups = {ledger_link_lookup(self._bucket_id, subject, ref): ref for ref in refs}
+        found = self._objects.routed_values_many(_NAMESPACE, tuple(lookups))
+        return {ref: found[lookup] for lookup, ref in lookups.items()}
 
     def dated_transaction_ids(
         self,
@@ -2108,7 +2124,7 @@ class TransactionCatalogueRepository:
             self._seen_unindexed = False
 
     def _mark_row_lookups_built(self, session: Connection) -> None:
-        """Record that every stored row of this bucket carries its invoice, evidence, import, day and amount lookups."""
+        """Record that every stored row of this bucket carries each of its keyed lookups."""
         from ....core.secure_object_write import SecureObjectRoute
         from ..storage.crypto.encrypted_columns import secure_object_key_digest
         from ..storage.sql.secure_object_writes import replace_object_routes
@@ -2118,6 +2134,7 @@ class TransactionCatalogueRepository:
             evidence_references_built_lookup(self._bucket_id),
             import_keys_built_lookup(self._bucket_id),
             movement_amounts_built_lookup(self._bucket_id),
+            ledger_links_built_lookup(self._bucket_id),
         ):
             replace_object_routes(
                 session,
@@ -2150,6 +2167,7 @@ class TransactionCatalogueRepository:
                     evidence_references_built_lookup(self._bucket_id),
                     import_keys_built_lookup(self._bucket_id),
                     movement_amounts_built_lookup(self._bucket_id),
+                    ledger_links_built_lookup(self._bucket_id),
                 ),
             ).values()
         )

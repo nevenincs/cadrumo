@@ -16,12 +16,13 @@ from .enums import ReviewState, severity_rank
 from .operator import ReviewQueueRow
 from .read_contracts import (
     REVIEW_QUEUE_OPERATION_DEFINITION_ID,
+    REVIEW_QUEUE_ROW_CAP,
     REVIEW_VIEW_OPERATION_DEFINITION_ID,
     ReviewQueueReadRequest,
     ReviewViewReadRequest,
 )
 
-_QueueRows = Annotated[tuple["ReviewQueueRowProjection", ...], Field(max_length=4_096)]
+_QueueRows = Annotated[tuple["ReviewQueueRowProjection", ...], Field(max_length=REVIEW_QUEUE_ROW_CAP)]
 
 
 class ReviewQueueRowProjection(ReviewQueueRow):

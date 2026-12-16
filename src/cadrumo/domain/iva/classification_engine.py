@@ -248,10 +248,6 @@ def _matched_classification(
     if category == category_catalogue.require("domestic_exempt") and criteria.rate_tier is not None:
         rate_catalogue.require(criteria.rate_tier)
     projected_year = operation.supported_filing_years().projection_coordinate(criteria.transaction_date.year)
-    if projected_year is None:
-        raise IvaValidationError(
-            f"transaction year {criteria.transaction_date.year} falls outside the supported filing years"
-        )
     return IvaClassificationResult(
         category=category,
         rate=rate,

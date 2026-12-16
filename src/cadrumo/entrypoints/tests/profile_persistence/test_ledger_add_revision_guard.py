@@ -128,9 +128,7 @@ def test_guarded_manual_add_is_stored_beside_a_concurrent_unrelated_row(
             original_apply_batch(writes, deletions, **guards)
 
         monkeypatch.setattr(profile.repository, "apply_batch", add_row_before_commit)
-        created = create_manual_transaction(
-            add_command, ports=ports, occurred_at=_NOW, require_revision_guard=True, operation=operation
-        )
+        created = create_manual_transaction(add_command, ports=ports, occurred_at=_NOW, operation=operation)
 
         saved = every_transaction(transactions, operation=operation)
         stored_events = events.load()

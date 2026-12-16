@@ -77,15 +77,17 @@ def test_export_ledger_transactions_excludes_inactive_rows_by_default(secure_obj
         )
 
     active_only = export_ledger_transactions(
-        LedgerExportCommand(bucket_id=BUCKET_ID),
+        LedgerExportCommand(every_period=True, bucket_id=BUCKET_ID),
         transaction_repository=transaction_repository,
+        ledger_state=transaction_repository,
         bucket_event_repository=event_repository,
         occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
         operation=_pinned_operation(),
     )
     with_inactive = export_ledger_transactions(
-        LedgerExportCommand(bucket_id=BUCKET_ID, include_inactive=True),
+        LedgerExportCommand(every_period=True, bucket_id=BUCKET_ID, include_inactive=True),
         transaction_repository=transaction_repository,
+        ledger_state=transaction_repository,
         bucket_event_repository=event_repository,
         occurred_at=datetime(2026, 5, 5, 10, 1, tzinfo=UTC),
         operation=_pinned_operation(),

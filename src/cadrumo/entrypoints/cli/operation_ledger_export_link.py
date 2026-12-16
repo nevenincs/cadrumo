@@ -39,6 +39,7 @@ def export_ledger_for_cli(
     export_format: ExportSerializationFormat,
     include_inactive: bool,
     period: Period | None,
+    every_period: bool,
     actor: str | None,
 ) -> LedgerExportProjection:
     """Publish one export through the immutable profile client and correlate its report."""
@@ -51,6 +52,7 @@ def export_ledger_for_cli(
         export_format=export_format,
         include_inactive=include_inactive,
         period=public_period,
+        every_period=every_period,
         actor=actor or str(client.profile_id),
         output_language=OutputLanguage(active_output_language()),
     )

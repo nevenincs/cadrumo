@@ -8,7 +8,7 @@ Exercised against real SQLite persistence in an isolated profile, no mocks.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Generator, Iterator
+from collections.abc import Callable, Generator, Iterable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -527,8 +527,6 @@ def test_cli_route_parity_split_apply_matches_direct_primitive(
         def _run(
             repository: TransactionCatalogueRepository,
             events: BucketEventHistoryRepository,
-            *,
-            operation: PinnedAuthorityOperation,
         ) -> list[dict[str, object]]:
             tx_id = _seed_parent(repository, operation=operation)
             with _workflow_ports(repository, events, operation) as (ports, llm_ports, settings):
@@ -670,7 +668,7 @@ def test_review_rejection_audits_fresh_current_row_without_replaying_reviewed_fi
     assert _events_of(events, BucketEventType.LEDGER_TRANSACTION_CLASSIFIED) == ()
 
 
-def test_review_rejection_refuses_actual_catalogue_revision_race_without_partial_audit(
+def test_review_rejection_refuses_a_concurrent_write_to_the_declined_row_without_partial_audit(
     repositories: tuple[TransactionCatalogueRepository, BucketEventHistoryRepository],
     *,
     operation: PinnedAuthorityOperation,
@@ -683,13 +681,21 @@ def test_review_rejection_refuses_actual_catalogue_revision_race_without_partial
     newer = reviewed.model_copy(update={"notes": "concurrent committed row"})
 
     class RacingRepository(TransactionCatalogueRepository):
+        raced = False
+
         @override
-        def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[TransactionCatalogue, str]:
-            catalogue, revision = super().load_revisioned(operation=operation)
-            # A separate real writer commits after the rejection captured its
-            # revision, before its genuine secure-object co-commit executes.
-            repository.save(TransactionCatalogue.from_transactions([newer], authority=operation), operation=operation)
-            return catalogue, revision
+        def load_by_ids(
+            self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+        ) -> TransactionCatalogue:
+            catalogue = super().load_by_ids(transaction_ids, operation=operation)
+            if not self.raced:
+                self.raced = True
+                # A separate real writer commits after the rejection read the
+                # row it judges, before its genuine secure-object co-commit.
+                repository.save(
+                    TransactionCatalogue.from_transactions([newer], authority=operation), operation=operation
+                )
+            return catalogue
 
     racing_repository = RacingRepository(bucket_id=_BUCKET, objects=repository._objects)
     before_events = events.load()

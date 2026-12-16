@@ -1083,8 +1083,6 @@
 "errors.refused.unsupported_currency": "El codi de moneda indicat no és compatible.",
 "errors.snapshot.ambiguous_revision_selection": "Més d'una revisió del registre coincideix amb el model %{modelo_id}: %{candidate_ids}.",
 "errors.snapshot.ambiguous_revision_selection_year_only": "Més d'una revisió del registre coincideix amb el model %{modelo_id}: %{candidate_ids}. Indica el període de declaració, o una data de referència, per seleccionar-ne una.",
-"errors.snapshot.filing_year_outside_support_envelope": "L'exercici %{filing_year} i el període %{period} del model %{modelo_id} queden fora dels exercicis admesos (mínim %{floor}, horitzó %{horizon}); revisions que cobreixen aquesta coordenada: %{covering_revision_ids}.",
-"errors.snapshot.filing_year_outside_support_envelope_uncovered": "L'exercici %{filing_year} i el període %{period} del model %{modelo_id} queden fora dels exercicis admesos (mínim %{floor}, horitzó %{horizon}).",
 "errors.snapshot.filing_year_projected": "El model %{modelo_id} encara no té edició de %{filing_year}. El període %{period} es calcula amb les regles de %{authored_filing_year}, que serveixen per calcular i previsualitzar el model, però no per comprovar-lo per presentar-lo ni exportar-lo com a fitxer per a l'AEAT.",
 "errors.snapshot.modelo_not_registered": "El model no està registrat al registre.",
 "errors.snapshot.no_revision_for_period": "Cap revisió del registre cobreix el model %{modelo_id} de l'exercici %{filing_year} i període %{period}; revisions disponibles: %{available_revision_ids}.",
@@ -1129,5 +1127,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveïdor de llibre {provider!r} desconegut. Proveïdors reconeguts: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "1e5d229fed322d2cca9eb8dd40881410762f2dbb84d48b3fbddc2c82c38a0b76"
+"source_sha256": "d5c0406df681cc6cd267773834ce24a86158a99a6b8b5b5ebfcf98f1b094c898"
 }

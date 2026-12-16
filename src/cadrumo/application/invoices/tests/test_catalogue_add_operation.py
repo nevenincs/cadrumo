@@ -626,6 +626,25 @@ def test_a_value_the_domain_cannot_carry_is_the_same_typed_refusal_as_any_invali
     assert len(ports.invoice_repository.load()) == 0
 
 
+@pytest.mark.parametrize(
+    ("overrides", "field"),
+    (
+        pytest.param({"iva_category": "zzz"}, "iva_category", id="iva-category"),
+        pytest.param({"recipient_increase_period": "nonsense"}, "recipient_increase_period", id="period"),
+    ),
+)
+def test_a_refused_value_names_the_record_field_to_correct(
+    overrides: dict[str, object], field: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    context, ports = _execute_add(_request(**overrides), monkeypatch)
+
+    assert context.operands.value is not None
+    result = context.operands.value.result
+    assert (result.outcome, result.validation_code) == ("validation_error", "invalid_invoice")
+    assert result.refusal_fields == (field,)
+    assert len(ports.invoice_repository.load()) == 0
+
+
 def _execute_add(
     payload: InvoiceAddRequest, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[_Context, CatalogueCreationPorts]:

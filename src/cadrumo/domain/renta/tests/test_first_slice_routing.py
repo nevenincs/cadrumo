@@ -20,7 +20,8 @@ import pytest
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.modelo import Modelo
 from ...calculations.registry.authority import PinnedAuthorityOperation
-from ...calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
+from ...calculations.registry.tests.published_authority import assert_projected_outside_support
+from ...calculations.registry.schema_references import TemporalProjectionDirection
 from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...calculations.registry.ledger_renta_gastos_estimacion_directa_bindings import (
     activity_asset_amortization_casillas,
@@ -258,7 +259,7 @@ def test_modelo_100_snapshots_build_cleanly_across_every_revision(operation: Pin
     this test guards against.
 
     The years come from the published support envelope; an authored revision
-    below its floor is stored history and must be refused, not built.
+    below its floor is read as a backward projection from the floor's revision.
     """
     directory = operation.modelo_directory("100")
     assert directory.supported_filing_years is not None, "modelo 100 declares no supported filing years"
@@ -273,5 +274,7 @@ def test_modelo_100_snapshots_build_cleanly_across_every_revision(operation: Pin
         assert snapshot.revision.id == str(year)
 
     for year in (year for year in authored_years if year < floor):
-        with pytest.raises(FilingYearOutsideSupportEnvelopeError):
-            operation.snapshot(Modelo("100"), filing_year=year, period="0A")
+        assert_projected_outside_support(
+            operation.reading_snapshot(Modelo("100"), filing_year=year, period="0A"),
+            TemporalProjectionDirection.BACKWARD,
+        )

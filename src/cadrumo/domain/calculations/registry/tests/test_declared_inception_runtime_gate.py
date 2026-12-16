@@ -13,7 +13,7 @@ import pytest
 from pydantic import TypeAdapter, ValidationError
 
 from ..authority import bundled_indexed_authority
-from ..errors import FilingYearOutsideSupportEnvelopeError, NoRevisionForPeriodError
+from ..errors import NoRevisionForPeriodError
 from ..modelo_inception import DeclaredInception, ModeloInceptionField, UnauthoredBefore
 from ..snapshot_globals import SupportedFilingYearsCatalogue
 from ..temporal import ModeloRevisionDirectory, select_revision_metadata
@@ -124,7 +124,6 @@ def test_published_selection_refuses_a_year_before_a_declared_inception() -> Non
             for filing_year in range(support.floor, inception.filing_year):
                 with pytest.raises(NoRevisionForPeriodError) as excinfo:
                     select_revision_metadata(directory, filing_year=filing_year, period=period)
-                assert not isinstance(excinfo.value, FilingYearOutsideSupportEnvelopeError)
                 assert excinfo.value.filing_year == filing_year
 
 

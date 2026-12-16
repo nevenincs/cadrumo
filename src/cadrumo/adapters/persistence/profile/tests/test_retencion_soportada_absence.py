@@ -255,19 +255,15 @@ def test_an_attestation_for_a_class_with_payer_records_is_refused(
     assert refused.value.reason == "records_present"
 
 
-def test_an_unsupported_ejercicio_is_refused_before_storage(
-    tmp_path: Path, operation: PinnedAuthorityOperation
-) -> None:
-    unsupported = 2000
+def test_an_ejercicio_below_the_floor_is_attested(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
+    below = operation.supported_filing_years().floor - 1
     with isolated_runtime_profile(tmp_path=tmp_path):
-        with pytest.raises(RetencionSoportadaAbsenceRefusedError) as refused:
-            attest_retencion_soportada_absence(
-                _attestation().model_copy(update={"ejercicio": unsupported}),
-                ports=_ports(operation),
-                expected_revision_id=ABSENT_SECURE_OBJECT_REVISION_ID,
-            )
-        assert _ports(operation).attestations.load_attestations(unsupported) == ()
-    assert refused.value.reason == "ejercicio_unsupported"
+        attest_retencion_soportada_absence(
+            _attestation().model_copy(update={"ejercicio": below}),
+            ports=_ports(operation),
+            expected_revision_id=ABSENT_SECURE_OBJECT_REVISION_ID,
+        )
+        assert len(_ports(operation).attestations.load_attestations(below)) == 1
 
 
 def test_records_stored_after_an_attestation_contradict_it_and_neither_is_credited(

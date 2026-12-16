@@ -39,7 +39,6 @@ from ....core.aggregation import BindingSourceKind
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....domain.calculations.registry.bindings import resolve_available_bound_inputs_by_casilla_id
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from ....domain.calculations.registry.formula_runtime import calculate_registry_snapshot
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.tests.modelo_100_registry_support import neutral_binding_values
@@ -107,10 +106,7 @@ def _renta_years() -> tuple[int, ...]:
     assert support is not None
     admitted: list[int] = []
     for year in sorted(support.years):
-        try:
-            _snapshot(year)
-        except FilingYearOutsideSupportEnvelopeError:
-            continue
+        _snapshot(year)
         admitted.append(year)
     return tuple(admitted)
 

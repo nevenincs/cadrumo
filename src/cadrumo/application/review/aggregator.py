@@ -15,6 +15,7 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..filing.draft_review_ports import DraftReviewPorts
 from .enums import ReviewItemKind, ReviewState, severity_rank
 from .models import ReviewItem
+from .read_contracts import REVIEW_QUEUE_ROW_CAP
 from .source_adapters import (
     drafts_pending,
     invoices_pending,
@@ -60,9 +61,13 @@ def _filter_review_items(
 
 
 def _sort_review_items(items: list[ReviewItem]) -> tuple[ReviewItem, ...]:
-    """Return items in the stable severity, time, and identity order."""
+    """Return the most severe items in the stable severity, time, and identity order.
+
+    Each source is bounded on its own, so together they can exceed what one
+    queue carries; the queue keeps its head, which is the work to do first.
+    """
     items.sort(key=lambda item: (-severity_rank(item.severity), item.since, item.item_id))
-    return tuple(items)
+    return tuple(items[:REVIEW_QUEUE_ROW_CAP])
 
 
 class ReviewQueue:

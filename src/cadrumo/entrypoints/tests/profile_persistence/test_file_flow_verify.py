@@ -557,20 +557,34 @@ def test_verify_refuses_when_required_casilla_missing_real_registry(
     assert persisted.granted_verificado_completo is False
 
 
-def test_work_unit_creation_refuses_unresolvable_registry_snapshot_before_verify(repos: Repos) -> None:
-    """An unsupported coordinate cannot create state for a later verify path."""
+def test_work_unit_creation_below_the_support_floor_is_a_backward_projection_before_verify(repos: Repos) -> None:
+    """The verify path's modelo gets its work unit for a year below the floor from the floor's edition."""
 
-    from cadrumo.domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
+    from cadrumo.domain.calculations.registry.schema_references import TemporalProjectionDirection
+    from cadrumo.domain.calculations.registry.tests.published_authority import (
+        assert_projected_outside_support,
+        published_selected_revision_id,
+        published_snapshot,
+        published_supported_filing_years,
+    )
 
+    support = published_supported_filing_years()
+    assert support is not None
     wu_repo, _, _, _, _ = repos
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError):
-        seed_work_unit(
-            wu_repo,
-            modelo=VERIFY_MODELO,
-            filing_year=2010,
-            period=VERIFY_PERIOD,
-            revision_id=VERIFY_REVISION,
-        )
+
+    work_unit = seed_work_unit(
+        wu_repo,
+        modelo=VERIFY_MODELO,
+        filing_year=support.floor - 1,
+        period=VERIFY_PERIOD,
+        revision_id=published_selected_revision_id(VERIFY_MODELO, filing_year=support.floor - 1, period=VERIFY_PERIOD),
+    )
+
+    assert work_unit.filing_year == support.floor - 1
+    assert_projected_outside_support(
+        published_snapshot(work_unit.modelo, filing_year=work_unit.filing_year, period=work_unit.period.registry_token),
+        TemporalProjectionDirection.BACKWARD,
+    )
 
 
 def test_verify_reverify_collapses_to_existing_report_real_registry(

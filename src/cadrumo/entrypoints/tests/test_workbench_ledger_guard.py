@@ -111,23 +111,23 @@ def _calls(codes: tuple[CodeType, ...], action: Callable[[], object]) -> dict[Co
     return counts
 
 
-_TRANSACTION_LOAD = TransactionCatalogueRepository._load_walk_page.__code__
+_LEDGER_WALK = TransactionCatalogueRepository._load_walk_page.__code__
+_ROW_DECODE = TransactionCatalogueRepository._decode_targeted_row.__code__
 _INVOICE_LOAD = InvoiceCatalogueRepository.load.__code__
+_COUNTED = (_LEDGER_WALK, _ROW_DECODE, _INVOICE_LOAD)
 
 
 def _door(
     operation: PinnedAuthorityOperation,
     *,
     account_session_reader: Callable[[], HomeAccountSession] | None = None,
-    withhold_revisions: bool = False,
+    withhold_invoice_revision: bool = False,
 ) -> SecureProfileWorkbenchGenerationReadDoorV1:
     ports = compose_ledger_action_ports(bucket_id=_BUCKET_ID, operation=operation)
-    if withhold_revisions:
-        ports = replace(
-            ports,
-            transaction_repository=cast(Any, _WithoutRevision(ports.transaction_repository)),
-            invoice_repository=cast(Any, _WithoutRevision(ports.invoice_repository)),
-        )
+    if withhold_invoice_revision:
+        # The ledger's rows are never read whole, so their store always states a
+        # revision; the invoices are the store the close can compare by value.
+        ports = replace(ports, invoice_repository=cast(Any, _WithoutRevision(ports.invoice_repository)))
     record = create_user_profile_record(
         context=operation.profile_create_context(),
         profile_id=_BUCKET_ID,
@@ -155,39 +155,41 @@ def _door(
     )
 
 
-def test_a_quiet_capture_decodes_each_ledger_catalogue_once(
+def test_a_quiet_capture_decodes_each_held_row_once_and_never_walks_the_ledger(
     tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
+    rows = (_row("a"),)
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(
-            TransactionCatalogue.from_transactions((_row("a"),), authority=operation), operation=operation
+            TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation
         )
         door = _door(operation)
         captured: list[WorkbenchGenerationInputsV1] = []
         calculation_store = cast(_Store[CalculationRevisionCatalogue], door.calculation_repository)
-        counts = _calls(
-            (_TRANSACTION_LOAD, _INVOICE_LOAD), lambda: captured.append(door.read_workbench_generation_inputs())
-        )
+        counts = _calls(_COUNTED, lambda: captured.append(door.read_workbench_generation_inputs()))
 
-    assert counts == {_TRANSACTION_LOAD: 1, _INVOICE_LOAD: 1}
+    # The landing's newest page holds every row of this ledger; no invoice and no
+    # sealed filing names another, and a row read once is served by its revision.
+    assert counts == {_LEDGER_WALK: 0, _ROW_DECODE: len(rows), _INVOICE_LOAD: 1}
     assert calculation_store.revisioned_operations
     assert all(passed is operation for passed in calculation_store.revisioned_operations)
     (inputs,) = captured
     assert inputs.ledger.value is not None
 
 
-def test_the_counter_detects_the_second_decode_without_revisions(
+def test_the_counter_detects_the_second_invoice_decode_without_a_revision(
     tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
+    rows = (_row("a"),)
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(
-            TransactionCatalogue.from_transactions((_row("a"),), authority=operation), operation=operation
+            TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation
         )
-        door = _door(operation, withhold_revisions=True)
+        door = _door(operation, withhold_invoice_revision=True)
         calculation_store = cast(_Store[CalculationRevisionCatalogue], door.calculation_repository)
-        counts = _calls((_TRANSACTION_LOAD, _INVOICE_LOAD), door.read_workbench_generation_inputs)
+        counts = _calls(_COUNTED, door.read_workbench_generation_inputs)
 
-    assert counts == {_TRANSACTION_LOAD: 2, _INVOICE_LOAD: 2}
+    assert counts == {_LEDGER_WALK: 0, _ROW_DECODE: len(rows), _INVOICE_LOAD: 2}
     assert calculation_store.revisioned_operations
     assert all(passed is operation for passed in calculation_store.revisioned_operations)
 

@@ -24,7 +24,7 @@ from ...core.period import Period
 
 
 def read_ledger_check_for_cli(
-    ctx: typer.Context, *, period: Period | None, bucket_id_option: str | None = None
+    ctx: typer.Context, *, period: Period | None, every_period: bool, bucket_id_option: str | None = None
 ) -> LedgerCheckProjection:
     """Correlate the explicit selector, bound profile and encrypted check result."""
     active_profile_id = UUID(require_active_bucket_id())
@@ -37,7 +37,7 @@ def read_ledger_check_for_cli(
     target_period = PublicPeriod.from_period(period) if period is not None else None
     completed = run_registered_operation(
         client,
-        LedgerCheckRequest(profile_id=client.profile_id, period=target_period),
+        LedgerCheckRequest(profile_id=client.profile_id, period=target_period, every_period=every_period),
         definition_id=LEDGER_CHECK_OPERATION_DEFINITION_ID,
         subject_ref=profile_operation_subject(str(client.profile_id)),
         result_type=LedgerCheckProjection,

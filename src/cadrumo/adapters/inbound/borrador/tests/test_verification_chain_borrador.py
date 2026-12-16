@@ -64,7 +64,9 @@ import pytest
 from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
-from .....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError, RegistryValidationError
+from .....domain.calculations.registry.errors import RegistryValidationError
+from .....domain.calculations.registry.tests.published_authority import assert_projected_outside_support
+from .....domain.calculations.registry.schema_references import TemporalProjectionDirection
 from .....domain.calculations.registry.formula_runtime import calculate_registry_snapshot
 from .....domain.calculations.registry.tests.modelo_100_registry_support import (
     M100_NO_DESCENDANT_MATERNIDAD_BINDINGS,
@@ -259,12 +261,11 @@ _SUPPORTED_FIXTURE_YEARS, _UNSUPPORTED_FIXTURE_YEARS = _split_fixture_years()
 
 
 @pytest.mark.parametrize("year", _UNSUPPORTED_FIXTURE_YEARS)
-def test_verification_chain_m100_borrador_refuses_years_below_the_supported_floor(year: int) -> None:
-    """A borrador fixture year outside the support envelope resolves no filing snapshot."""
+def test_verification_chain_m100_borrador_projects_years_below_the_supported_floor(year: int) -> None:
+    """A borrador fixture year below the floor resolves the floor's edition as a backward projection."""
     assert (_BORRADOR_FIXTURES_DIR / f"modelo_100_{year}.pdf").is_file()
 
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError):
-        _registry_snapshot_m100(year)
+    assert_projected_outside_support(_registry_snapshot_m100(year), TemporalProjectionDirection.BACKWARD)
 
 
 @pytest.mark.parametrize("year", _SUPPORTED_FIXTURE_YEARS)

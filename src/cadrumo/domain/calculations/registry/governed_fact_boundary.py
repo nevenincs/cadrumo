@@ -63,7 +63,6 @@ from pydantic import BaseModel
 
 from ....core.errors.hierarchy import InternalInvariantError
 from ....core.time.clock import today_madrid
-from .facts.resolution import dated_facts_read_below_support
 from .governed_fact_editions import answer_per_edition, governed_fact_edition_span
 from .governed_fact_scope import GovernedFactSource
 
@@ -685,7 +684,7 @@ class GovernedProjectionCache[KeyT: Hashable, ValueT]:
         selected = require_explicit_authority(authority, subject="GovernedProjectionCache.get_or_compute")
         is_pinned = isinstance(selected, _pinned_operation_type())
         owner_key: object = selected.generation.logical_generation if is_pinned else id(selected)
-        full_key: tuple[object, ...] = (owner_key, dated_facts_read_below_support(), key)
+        full_key: tuple[object, ...] = (owner_key, key)
         with self._lock:
             cached = self._entries.get(full_key)
             if cached is not None:

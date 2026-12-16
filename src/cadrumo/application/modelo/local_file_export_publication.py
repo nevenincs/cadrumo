@@ -31,12 +31,12 @@ from ..operations.owner import OperationExecutorContext
 from ..operations.profile_guard import require_operation_profile
 from .export_sink import LocalFileExportReceipt, LocalFileExportSink
 
-#: A request-bound, non-replayable local file write whose interrupted outcome stays unknown.
+#: A request-bound local file write: a repeated key returns its first operation; an interrupted outcome stays unknown.
 LOCAL_FILE_EXPORT_CAPABILITIES = OperationCapabilities(
     durability=OperationDurability.RECORDED,
     cancellation=OperationCancellation.UNSUPPORTED,
     deadline=OperationDeadline.ABSENT,
-    replay=OperationReplayPolicy.NONE,
+    replay=OperationReplayPolicy.IDEMPOTENT_SUBMIT,
     baseline=OperationBaselinePolicy.REQUEST_BOUND,
     request_storage=OperationRequestStoragePolicy.SECURE_REFERENCE,
     sensitive_input=OperationSensitiveInputPolicy.SECURE_REFERENCE,

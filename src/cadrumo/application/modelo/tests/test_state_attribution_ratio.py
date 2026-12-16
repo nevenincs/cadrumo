@@ -24,7 +24,6 @@ from cadrumo.domain.user_profile.values import create_user_profile_record
 
 from ....core.external_constants import OutputLanguage
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope, newest_authored_edition
 from ....domain.calculations.registry.tests.published_authority import (
     leased_profile_create_context,
@@ -177,10 +176,7 @@ def test_casilla_65_reads_as_a_percentage_in_every_supported_year() -> None:
     checked: set[str] = set()
     for year in sorted(support.years):
         for period in ("1T", "2T", "3T", "4T"):
-            try:
-                snapshot = published_snapshot("303", filing_year=year, period=period)
-            except FilingYearOutsideSupportEnvelopeError:
-                continue
+            snapshot = published_snapshot("303", filing_year=year, period=period)
             (casilla,) = (item for item in snapshot.revision.casillas if item.id == "65")
             maximum = None if casilla.constraints is None else casilla.constraints.max_value
             unit = ratio_unit(casilla.data_type, maximum)

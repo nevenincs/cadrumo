@@ -363,16 +363,15 @@ def test_the_turnover_is_stated_listed_and_withdrawn(tmp_path: Path, operation: 
         assert withdrawn.turnover_statement.state is Modelo232StatementState.WITHDRAWN
 
 
-def test_unsupported_years_unknown_codes_and_incoherent_fields_are_refused(
+def test_a_year_below_the_floor_is_stated_while_unknown_codes_and_incoherent_fields_are_refused(
     tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     floor = min(filing_year_envelope().years)
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_PROFILE):
-        assert _refusal(_state_operation(operation, ejercicio=floor - 1)) == (
-            "ejercicio_unsupported",
-            M232_RELATED_PARTY_REFUSAL_CODE,
-        )
-        assert _list(operation, floor - 1).verdict is None
+        outcome, stated, _effects = _state_operation(operation, ejercicio=floor - 1)
+        assert not isinstance(outcome, OperationRefusalEvidence)
+        assert stated.outcome == "success"
+        assert len(_list(operation, floor - 1).operations) == 1
         assert _refusal(_state_operation(operation, tipo_operacion="ZZ")) == (
             "code_unknown",
             M232_RELATED_PARTY_REFUSAL_CODE,

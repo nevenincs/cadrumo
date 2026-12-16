@@ -38,7 +38,8 @@ from .....domain.calculations.registry.casilla_membership import (
     casilla_noncanonical_reference_targets,
     declared_casilla_ids,
 )
-from .....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
+from .....domain.calculations.registry.tests.published_authority import assert_projected_outside_support
+from .....domain.calculations.registry.schema_references import TemporalProjectionDirection
 from .....domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from .....domain.calculations.registry.iva_compensation_annual_partition_bindings import (
     M303_COMPENSATION_APLICADA_CASILLA,
@@ -305,10 +306,13 @@ def test_modelo_303_registry_has_no_casilla_61_binding_or_compatibility_route(
     assert not any("casilla-61" in binding.id for binding in snapshot.revision.bindings)
 
 
-def test_modelo_303_period_below_the_support_floor_refuses() -> None:
-    """A filing year below the registry support floor refuses instead of projecting."""
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError, match="outside the registry support envelope"):
-        published_authority_operation().snapshot(Modelo("303").value, filing_year=2020, period="4T")
+def test_modelo_303_period_below_the_support_floor_projects_backward() -> None:
+    """A filing year below the registry support floor is read from the floor's edition."""
+    operation = published_authority_operation()
+    snapshot = operation.reading_snapshot(
+        Modelo("303").value, filing_year=operation.supported_filing_years().floor - 1, period="4T"
+    )
+    assert_projected_outside_support(snapshot, TemporalProjectionDirection.BACKWARD)
 
 
 def test_fully_taxable_art94_no_volume_default_stays_quiet(authority_operation: PinnedAuthorityOperation) -> None:

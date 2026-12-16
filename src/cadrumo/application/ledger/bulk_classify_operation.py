@@ -37,10 +37,10 @@ from .action_ports import LedgerActionPorts, LedgerActionPortsFactory, require_e
 from .actions_classification import bulk_classify_from_csv
 from .commit_fence import (
     LedgerCommitAttemptTracker,
-    RevisionGuardedTrackedLedgerTransactionRepository,
     is_guaranteed_prewrite_failure,
     is_refused_before_any_write,
     run_with_ledger_commit_fence,
+    tracked_revision_guarded_repository,
 )
 from .models import BulkClassifyResult
 from .persistence_ports import LedgerWriteRefusedBeforeWriteError
@@ -172,10 +172,9 @@ class LedgerBulkClassifyExecutor:
         ports = await asyncio.to_thread(self._ports_factory, bucket_id=bucket_id, operation=operation)
         repository = _require_revision_guarded_ports(ports, bucket_id=bucket_id, operation=operation)
         tracker = LedgerCommitAttemptTracker()
-        tracked_ports = replace(
-            ports,
-            transaction_repository=RevisionGuardedTrackedLedgerTransactionRepository(repository, tracker),
-        )
+        # The fence keeps the store's id index and one-row writes: the batch resolves its
+        # handles and writes its rows by key instead of reading the whole ledger.
+        tracked_ports = replace(ports, transaction_repository=tracked_revision_guarded_repository(repository, tracker))
 
         def classify() -> BulkClassifyResult:
             # Row refusal reasons cross the worker boundary already rendered.

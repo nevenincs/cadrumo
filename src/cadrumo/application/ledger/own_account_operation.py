@@ -32,7 +32,6 @@ from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.transactions.facets import TransactionFacet
-from ...domain.transactions.ledger_walk import walk_transactions
 from ...domain.transactions.own_accounts import (
     OwnAccountDesignation,
     OwnAccountHolding,
@@ -229,26 +228,20 @@ def _updated_details(current: OwnBankAccount, payload: LedgerOwnAccountRequest) 
 
 def _require_unreferenced(bucket_id: str, own_account_id: str, *, operation: PinnedAuthorityOperation) -> None:
     repository = transaction_catalogue_repository(bucket_id=bucket_id)
-    page = (
-        repository.load_facet_page(
-            date.min,
-            date.max,
-            facets=((TransactionFacet.ACCOUNT, own_account_id),),
-            descending=False,
-            after=None,
-            limit=1,
-            operation=operation,
-        )
-        if isinstance(repository, FacetMovementPageReader)
-        else None
+    if not isinstance(repository, FacetMovementPageReader):
+        raise InternalInvariantError("an own account's references need the ledger's account index")
+    page = repository.load_facet_page(
+        date.min,
+        date.max,
+        facets=((TransactionFacet.ACCOUNT, own_account_id),),
+        descending=False,
+        after=None,
+        limit=1,
+        operation=operation,
     )
-    # A page the facet rows misplaced says nothing; the rows themselves are then asked.
-    referenced = (
-        any(row.own_account_id == own_account_id for row in walk_transactions(repository, operation=operation))
-        if page is None
-        else page[1] > 0
-    )
-    if referenced:
+    if page is None:
+        raise InternalInvariantError("the ledger's account index names a row the store holds elsewhere")
+    if page[1] > 0:
         raise OwnAccountRegisterValidationError(
             f"own account {own_account_id!r} is referenced by ledger transactions; close it instead",
         )

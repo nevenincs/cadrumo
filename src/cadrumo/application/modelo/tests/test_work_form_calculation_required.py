@@ -22,7 +22,9 @@ from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.bindings import resolve_available_bound_inputs_by_casilla_id
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError, RegistryValidationError
+from ....domain.calculations.registry.errors import (
+    RegistryValidationError,
+)
 from ....domain.calculations.registry.formula_runtime import calculate_registry_snapshot
 from ....domain.calculations.registry.ids import BindingId
 from ....domain.calculations.registry.schema import RegistrySnapshot
@@ -134,10 +136,7 @@ def test_the_engine_refuses_without_the_direct_estimation_answer_only_for_a_file
     assert support is not None
     checked = 0
     for year in sorted(support.years):
-        try:
-            snapshot = _calculation_snapshot(operation, year)
-        except FilingYearOutsideSupportEnvelopeError:
-            continue
+        snapshot = _calculation_snapshot(operation, year)
         assert _refused_binding(snapshot, activity=True, omitted=_DIRECT_ESTIMATION, year=year) == _DIRECT_ESTIMATION
         _calculate_without(snapshot, activity=False, omitted=_DIRECT_ESTIMATION, year=year)
         # An estimacion objetiva filer has an activity but no direct-estimation block, so no modality is read.

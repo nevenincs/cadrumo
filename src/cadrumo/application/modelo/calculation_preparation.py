@@ -57,8 +57,7 @@ from ...domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryPr
 from ...domain.period import calculation_filing_date
 from ...domain.transactions.dates import transaction_filing_date
 from ...domain.transactions.enums import BUSINESS_BEARING_STATES, TransactionDirection, TransactionLifecycleState
-from ...domain.transactions.ledger_walk import every_transaction
-from ...domain.transactions.models import Transaction
+from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ..calculations.iva_compensation_history_ports import IvaCompensationHistoryRepositoryProtocol
 from ..calculations.observations_repository import (
@@ -896,10 +895,11 @@ def _m200_accounting_ledger_transaction_count(
     repository = transaction_repository
     period = work_unit.period
     count = 0
+    # A period without a date span files no row, so nothing is read for it.
     rows = (
         repository.load_for_date_range(period.start_date, period.end_date, operation=operation)
         if period.has_date_span()
-        else every_transaction(repository, operation=operation)
+        else TransactionCatalogue()
     )
     for transaction in rows.values():
         if transaction.lifecycle_state is not TransactionLifecycleState.ACTIVE:

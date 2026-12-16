@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Iterable
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from types import MappingProxyType, SimpleNamespace
+from typing import override
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -17,6 +18,7 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.enums import TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
+from .in_memory_transaction_repository import InMemoryKeyedRowWrites
 
 PROFILE = UUID("5aa00000-0000-4000-8000-0000000000aa")
 
@@ -93,16 +95,19 @@ def executor_ports(authority: PinnedAuthorityOperation, current: Transaction) ->
     bucket_id = str(PROFILE)
     catalogue = TransactionCatalogue.model_construct(transactions=MappingProxyType({current.transaction_id: current}))
 
-    class TransactionRepository:
+    class TransactionRepository(InMemoryKeyedRowWrites):
         def __init__(self) -> None:
             self.bucket_id = bucket_id
 
+        @override
         def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
             del operation
             return catalogue
 
-        def load_by_ids(self, _transaction_ids: object, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
-            del operation
+        def load_by_ids(
+            self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+        ) -> TransactionCatalogue:
+            del transaction_ids, operation
             return catalogue
 
     return SimpleNamespace(

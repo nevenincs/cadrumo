@@ -1083,8 +1083,6 @@
 "errors.refused.unsupported_currency": "El código de moneda indicado no es compatible.",
 "errors.snapshot.ambiguous_revision_selection": "Más de una revisión del registro coincide con el modelo %{modelo_id}: %{candidate_ids}.",
 "errors.snapshot.ambiguous_revision_selection_year_only": "Más de una revisión del registro coincide con el modelo %{modelo_id}: %{candidate_ids}. Indica el periodo de declaración, o una fecha de referencia, para seleccionar una de ellas.",
-"errors.snapshot.filing_year_outside_support_envelope": "El ejercicio %{filing_year} y el periodo %{period} del modelo %{modelo_id} quedan fuera de los ejercicios admitidos (mínimo %{floor}, horizonte %{horizon}); revisiones que cubren esa coordenada: %{covering_revision_ids}.",
-"errors.snapshot.filing_year_outside_support_envelope_uncovered": "El ejercicio %{filing_year} y el periodo %{period} del modelo %{modelo_id} quedan fuera de los ejercicios admitidos (mínimo %{floor}, horizonte %{horizon}).",
 "errors.snapshot.filing_year_projected": "El modelo %{modelo_id} aún no tiene edición de %{filing_year}. El periodo %{period} se calcula con las reglas de %{authored_filing_year}, que sirven para calcular y ver el modelo, pero no para comprobarlo para su presentación ni exportarlo como fichero para la AEAT.",
 "errors.snapshot.modelo_not_registered": "El modelo no está registrado en el registro.",
 "errors.snapshot.no_revision_for_period": "Ninguna revisión del registro cubre el modelo %{modelo_id} del ejercicio %{filing_year} y periodo %{period}; revisiones disponibles: %{available_revision_ids}.",
@@ -1129,5 +1127,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveedor de libro {provider!r} desconocido. Proveedores reconocidos: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "756b801087cbc6df293ecd17256c3e35d4313db085a9fafb83cceb1854969b83"
+"source_sha256": "550cc9a188e17dea11f1978cfbe126897fbbac40b6730f5671e478a5998ef004"
 }

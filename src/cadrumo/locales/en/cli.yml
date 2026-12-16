@@ -3639,6 +3639,8 @@ cli:
         or compound key).
     check:
       bucket_id_help: Bucket id to probe (defaults to the active profile).
+      every_period_help: Check every filing year your records hold, one year at a
+        time, instead of one period.
       help: Probe the transactions in your records for the addressed profile (defaults
         to the active profile) and report anomaly rows aggregated across every period
         a transaction touches, plus any invoice link the invoice and transaction catalogues
@@ -3888,6 +3890,8 @@ cli:
       reason_help: Optional note recording why the row is excluded.
       yes_help: Confirm the reviewed-excluded decision.
     export:
+      every_period_help: Export every filing year your records hold, one year at a
+        time, instead of one period.
       format_help: Export serialization format
       help: Export canonical rows of your records from the active profile
       include_inactive_help: Include archived and stashed transactions

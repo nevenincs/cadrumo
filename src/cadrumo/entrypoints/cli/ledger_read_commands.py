@@ -288,7 +288,11 @@ def _link_inconsistency_notices(rows: tuple[LinkInconsistency, ...]) -> list[Not
 
 
 def ledger_check(
-    ctx: typer.Context, bucket_id_option: str | None = None, period: str | None = None, year: int | None = None
+    ctx: typer.Context,
+    bucket_id_option: str | None = None,
+    period: str | None = None,
+    year: int | None = None,
+    every_period: bool = False,
 ) -> None:
     """Surface ledger anomalies and broken invoice links without mutating state."""
     from .common import emit_envelope
@@ -299,6 +303,7 @@ def ledger_check(
     check = read_ledger_check_for_cli(
         ctx,
         period=optional_canonical_period(period, year=year),
+        every_period=every_period,
         bucket_id_option=bucket_id_option,
     ).to_check()
     link_rows = [

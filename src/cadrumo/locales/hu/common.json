@@ -5629,7 +5629,6 @@
 "live.errors.iva_history_modelo_303_only": "Az IVA-kompenzáció előzmények letöltése csak a Modelo 303 megfigyeléseket fogadja el.",
 "live.errors.target_period_year_mismatch": "A célidőszak éve nem egyezik.",
 "live.errors.year_range_invalid": "A kezdő évnek kisebbnek vagy egyenlőnek kell lennie a záró évvel.",
-"live.errors.year_range_outside_support_envelope": "A %{year_from} és %{year_to} közötti tartomány olyan évet is tartalmaz, amely a Cadrumo által támogatott bevallási éveken kívül esik (alsó határ: %{floor}). Válassz a támogatott tartományon belüli éveket.",
 "live.filed.pull.submitted_file_extraction_failed": "A Modelo {modelo} {period} {ejercicio} bevallása (ügyiratszám: {expediente_id}) nem volt olvasható a benyújtott fájl elrendezésén keresztül. A bevallás PDF-je, ha az AEAT biztosította, továbbra is az egyetlen kinyerési út. Az elemző oka: {reason}",
 "live.filed.pull_all.denominator_note_profile": "A mérés alapja {expected} pár, amelyet az adózó saját bevallott adatai várnak. További {offered_only} pár kizárólag az AEAT felkínált választéklistájából származik, és nem támaszt alá lefedettségi állítást.",
 "live.filed.pull_all.denominator_note_register_only.one": "Nincs az adózóhoz kötött nevező: mind a(z) {offered_only} bejárt pár az AEAT felkínált választéklistájából származik, amelynek ehhez a NIF-hez való tartozása nem igazolt. Ez a futás semmit nem mér.",
@@ -10938,5 +10937,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "8deddd66011f3c45ca0db4f0f8504a4357988119b4af2edc7ee438c837ad6159"
+"source_sha256": "7c63b0fddbb3d530b86a321b10faff10f7c25b2527b0986310b0784ea248440e"
 }

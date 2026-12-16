@@ -24,7 +24,7 @@ so every frontend renders the same remedy and no sentence carries a command.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING, Final, Protocol
@@ -82,7 +82,7 @@ type _Fact = str | int | bool
 
 @dataclass(frozen=True, slots=True)
 class RentalLedgerReferences:
-    """The lease, property and position references of one profile's ledger rows, with the row count of each."""
+    """The lease, property and position references asked about, each with the count of ledger rows naming it."""
 
     leases: Mapping[str, int]
     properties: Mapping[str, int]
@@ -90,10 +90,18 @@ class RentalLedgerReferences:
 
 
 class RentalLedgerReferenceReader(Protocol):
-    """Read the rental references of one profile's ledger without writing it."""
+    """Count the ledger rows of one profile naming given leases, properties or positions, without writing it."""
 
-    def __call__(self, *, profile_id: str, operation: PinnedAuthorityOperation) -> RentalLedgerReferences:
-        """Return every lease and property reference a ledger row of ``profile_id`` carries."""
+    def __call__(
+        self,
+        *,
+        profile_id: str,
+        operation: PinnedAuthorityOperation,
+        leases: Collection[str] = (),
+        properties: Collection[str] = (),
+        positions: Collection[str] = (),
+    ) -> RentalLedgerReferences:
+        """Return how many ledger rows of ``profile_id`` name each lease, property and position asked about."""
         ...
 
 
@@ -317,7 +325,12 @@ def _admit_arrendamiento(
 
 
 def unreadable_rental_ledger_references(
-    *, profile_id: str, operation: PinnedAuthorityOperation
+    *,
+    profile_id: str,
+    operation: PinnedAuthorityOperation,
+    leases: Collection[str] = (),
+    properties: Collection[str] = (),
+    positions: Collection[str] = (),
 ) -> RentalLedgerReferences:
     """Refuse a rental row removal in a composition that gave the profile no read of the ledger."""
     raise UserProfileValidationError(

@@ -1,6 +1,6 @@
-"""The ledger's plain counts and date page for a test double that holds its rows in memory.
+"""The ledger's plain counts, date page and facet page for a test double that holds its rows in memory.
 
-A stored ledger answers its counts, money totals and newest page from indexes
+A stored ledger answers its counts, money totals, newest page and facet page from indexes
 kept beside its encrypted rows. A double that holds a catalogue derives the same
 answers from the rows its own ``load`` returns, by the rules the store writes
 those indexes with.
@@ -8,6 +8,7 @@ those indexes with.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
 
@@ -15,6 +16,7 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.dates import transaction_filing_date
 from ....domain.transactions.enums import TransactionLifecycleState
+from ....domain.transactions.facets import TransactionFacet, transaction_facets
 from ....domain.transactions.models import Transaction
 from ....domain.transactions.state_tally import TransactionStateKey, tally_transaction_states
 from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
@@ -23,7 +25,7 @@ from ..business_money import MonthTotals, business_money_contribution
 
 
 class InMemoryPlainCounts(InMemoryLedgerReads):
-    """Answer the tally, month totals and date page from the rows the subclass's ``load`` returns."""
+    """Answer the tally, month totals, date page and facet page from the rows the subclass's ``load`` returns."""
 
     def _filed_between(
         self, start: date | None, end: date | None, operation: PinnedAuthorityOperation
@@ -94,3 +96,51 @@ class InMemoryPlainCounts(InMemoryLedgerReads):
             positions = [(transaction_filing_date(row), row.transaction_id) for row in rows]
             rows = rows[positions.index(after) + 1 :] if after in positions else rows
         return tuple(rows[:limit]), len(self._filed_between(start, end, operation))
+
+    def load_facet_page(
+        self,
+        start: date,
+        end: date,
+        *,
+        facets: Sequence[tuple[TransactionFacet, str | None]],
+        descending: bool,
+        after: tuple[date, str] | None,
+        limit: int,
+        among: frozenset[str] | None = None,
+        operation: PinnedAuthorityOperation,
+    ) -> tuple[tuple[Transaction, ...], int]:
+        """Return up to ``limit`` rows of the window carrying every facet after ``after``, and the selection's count.
+
+        Rows are ordered by filing date (descending when asked) and then by id,
+        and ``after`` keeps the rows strictly past that position, as the keyed
+        facet rows order and resume a page.
+
+        Raises:
+            ValueError: Neither a facet nor ``among`` narrows the page.
+        """
+        if not facets and among is None:
+            raise ValueError("a facet page names at least one facet")
+        selected = sorted(
+            (
+                row
+                for row in self._filed_between(start, end, operation)
+                if (among is None or row.transaction_id in among)
+                and all(transaction_facets(row)[facet] == value for facet, value in facets)
+            ),
+            key=lambda row: row.transaction_id,
+        )
+        selected.sort(key=transaction_filing_date, reverse=descending)
+        page = selected
+        if after is not None:
+            after_date, after_id = after
+            page = [
+                row
+                for row in selected
+                if (
+                    transaction_filing_date(row) < after_date
+                    if descending
+                    else transaction_filing_date(row) > after_date
+                )
+                or (transaction_filing_date(row) == after_date and row.transaction_id > after_id)
+            ]
+        return tuple(page[: max(0, limit)]), len(selected)

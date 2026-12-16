@@ -142,7 +142,7 @@ def _run_readiness_gates(exercise):
     # explicit, per-transaction issue list (reason + detail), not a bare bool.
 
     # `check` audits anomalies across every period the ledger touches.
-    check = _invoke(["--format", "json", "app", "ledger", "check"])
+    check = _invoke(["--format", "json", "app", "ledger", "check", "--every-period"])
     assert check.exit_code == 0, check.output
     chk = json.loads(check.output)["result"]
     assert "issues" in chk, chk
@@ -155,7 +155,18 @@ def _run_readiness_gates(exercise):
 def _export_and_assert_quarter(tmp_path, exercise):
     out_csv = tmp_path / f"autonoma-1t-{exercise}.csv"
     exported = _invoke(
-        ["--format", "json", "app", "ledger", "export", "--output", str(out_csv), "--export-format", "csv"],
+        [
+            "--format",
+            "json",
+            "app",
+            "ledger",
+            "export",
+            "--every-period",
+            "--output",
+            str(out_csv),
+            "--export-format",
+            "csv",
+        ],
     )
     assert exported.exit_code == 0, exported.output
     assert out_csv.exists() and out_csv.stat().st_size > 0

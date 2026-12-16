@@ -18,7 +18,6 @@ from typing import TYPE_CHECKING
 from ..application.operations.contract_manifest import (
     OperationGroupBuild,
 )
-from ..domain.transactions.ledger_walk import every_transaction
 
 if TYPE_CHECKING:
     from cadrumo_client.contracts.model_runs import ModelRunLane, ModelRunTaskKind
@@ -592,16 +591,16 @@ def compose_ledger_classification_job_operation(inputs: OperationCompositionInpu
         build_ledger_classify_job_enqueue_definition,
         build_ledger_classify_job_enqueue_registration,
     )
-    from ..application.ledger.classification_job_ports import ClassificationJobEnqueuePorts
-    from ..domain.transactions.models import TransactionCatalogue
+    from ..application.ledger.classification_job_ports import (
+        ClassificationJobEnqueuePorts,
+        ClassificationJobMovementReader,
+    )
     from .ledger_classification_consent_composition import LedgerClassificationConsentGrants
 
     jobs, reads = _classification_job_repository, inputs.ledger_reads()
 
-    def movements(*, bucket_id: str, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
-        return every_transaction(
-            reads(bucket_id=bucket_id, operation=operation).transaction_repository, operation=operation
-        )
+    def movements(*, bucket_id: str, operation: PinnedAuthorityOperation) -> ClassificationJobMovementReader:
+        return reads(bucket_id=bucket_id, operation=operation).transaction_repository
 
     enqueue = build_ledger_classify_job_enqueue_definition(
         ClassificationJobEnqueuePorts(

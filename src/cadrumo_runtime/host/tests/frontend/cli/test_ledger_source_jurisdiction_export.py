@@ -58,7 +58,7 @@ def _exported_jurisdictions(tmp_path: Path) -> dict[str, str]:
     """Each exported movement's description and source jurisdiction, read under the English headings."""
     output = tmp_path / "ledger-source-jurisdiction.csv"
     result = invoke_cached_cli(
-        ["app", "ledger", "export", "--output", str(output), "--export-format", "csv"],
+        ["app", "ledger", "export", "--every-period", "--output", str(output), "--export-format", "csv"],
     )
     assert result.exit_code == 0, result.output
     with output.open(encoding="utf-8-sig", newline="") as handle:

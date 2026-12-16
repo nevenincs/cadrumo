@@ -374,18 +374,27 @@ def test_calculate_works_when_cwd_is_not_the_repo_root(
     assert revision.casilla_values[M130_NET_RESULT_CASILLA] == Decimal("7000.00")
 
 
-def test_work_unit_creation_refuses_unresolvable_registry_snapshot(repos: Repos) -> None:
-    """An unsupported filing coordinate is rejected before calculation state exists."""
+def test_work_unit_creation_below_the_support_floor_is_a_backward_projection(repos: Repos) -> None:
+    """A filing year below the support floor gets its work unit from the floor's edition."""
 
-    from cadrumo.domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
+    from cadrumo.domain.calculations.registry.schema_references import TemporalProjectionDirection
+    from cadrumo.domain.calculations.registry.tests.published_authority import (
+        assert_projected_outside_support,
+        published_snapshot,
+        published_supported_filing_years,
+    )
 
+    support = published_supported_filing_years()
+    assert support is not None
     wu_repo, _, _, _, _ = repos
-    # Modelo 130 at year 2010 sits below the support floor, so the envelope
-    # turns the request away before the corpus is consulted -- which is also
-    # true of it: the earliest revision is ``2019-y-siguientes``. The refusal
-    # names the gate that actually fired, and reports the second fact too.
-    with pytest.raises(FilingYearOutsideSupportEnvelopeError):
-        seed_work_unit(wu_repo, filing_year=2010)
+
+    work_unit = seed_work_unit(wu_repo, filing_year=support.floor - 1)
+
+    assert work_unit.filing_year == support.floor - 1
+    assert_projected_outside_support(
+        published_snapshot(work_unit.modelo, filing_year=work_unit.filing_year, period=work_unit.period.registry_token),
+        TemporalProjectionDirection.BACKWARD,
+    )
 
 
 def test_draft_calculation_commits_revision_pointer_and_event_together(

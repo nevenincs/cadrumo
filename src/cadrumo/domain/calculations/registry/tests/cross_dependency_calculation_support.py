@@ -9,7 +9,10 @@ from .....core.casilla_id import CasillaId, validated_casilla_id, validated_casi
 from .....core.period import Period
 from .....core.resources.bundled_data import bundled_path
 from ..bindings import CasillaObservation, RegistryModeloObservation
-from ..errors import FilingYearOutsideSupportEnvelopeError, NoRevisionForPeriodError, RegistrySnapshotError
+from ..errors import (
+    NoRevisionForPeriodError,
+    RegistrySnapshotError,
+)
 from ..relations import RegistryFoldRequirement
 from ..schema import ModeloRevision
 from ..temporal import select_revision
@@ -105,8 +108,6 @@ def source_editions_calculate(requirements: Iterable[RegistryFoldRequirement]) -
                 period=requirement.periods[0],
                 support=catalogues.supported_filing_years,
             )
-        except FilingYearOutsideSupportEnvelopeError:
-            return False
         except RegistrySnapshotError:
             continue
         if revision.effective_authority_grade is RegistryAuthorityGrade.APPLICABILITY:

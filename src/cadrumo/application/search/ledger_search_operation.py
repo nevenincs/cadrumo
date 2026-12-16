@@ -8,7 +8,10 @@ file name. It returns ranked hits, each with the words the window shows for it,
 the record it opens and the period that holds its day. It keeps no index: the
 documents it ranks are built for one query and dropped with it, through the
 same search service the workbench palette uses. It writes nothing and settles
-with no effect.
+with no effect. Movements are searched among the newest ledger rows
+(:data:`~cadrumo.application.ledger.recent_movements.RECENT_MOVEMENT_WINDOW`),
+so ``total_matches`` counts matches within that window; an older movement is
+found by opening its period.
 
 The query is what the person typed, often a counterparty's name, so the request
 is kept by secure reference and never in the plain operation journal, and the
@@ -35,7 +38,6 @@ from ...core.parsing.codes import IsoCurrencyCodeText
 from ...core.period import Period, PeriodError, PeriodKind
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.invoices.models import Invoice
-from ...domain.transactions.ledger_walk import walk_transactions
 from ...domain.transactions.models import Transaction
 from ..ledger.actions_common import display_decimal
 from ..ledger.evidence import PurchaseInvoiceEvidence, PurchaseInvoiceEvidenceService
@@ -43,6 +45,7 @@ from ..ledger.evidence_ports import LedgerEvidencePortsFactory
 from ..ledger.manual_read import ledger_transaction_payload
 from ..ledger.read_access import resolve_ledger_read_access
 from ..ledger.read_ports import LedgerReadPortsFactory
+from ..ledger.recent_movements import read_recent_movements
 from ..ledger.review_projection import ledger_transaction_review_status
 from ..ledger.transaction_projection import LedgerTransactionProjection
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
@@ -138,7 +141,8 @@ class LedgerSearchResultV1(BaseModel):
     profile_id: UUID
     output_language: OutputLanguage
     hits: tuple[LedgerSearchHitV1, ...] = Field(default=(), max_length=_MAX_HITS)
-    #: How many records matched, which may exceed the hits returned.
+    #: How many records matched, which may exceed the hits returned. Movements are
+    #: counted among the newest ledger window searched, not the whole ledger.
     total_matches: NonNegativeInt = 0
 
 
@@ -390,8 +394,9 @@ class LedgerSearchExecutor:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             return project_ledger_search(
                 payload,
-                # A search reads the private text of every movement, which no plain index holds.
-                transactions=walk_transactions(ports.transaction_repository, operation=operation),
+                # No plain index holds a movement's private text, so a query that names no
+                # period is answered from the newest window, whatever the ledger's size.
+                transactions=read_recent_movements(ports.transaction_repository, operation=operation).values(),
                 invoices=(
                     invoice
                     for invoice in ports.invoice_repository.load().values()

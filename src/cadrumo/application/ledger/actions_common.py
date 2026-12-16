@@ -21,7 +21,6 @@ from ...core.decimal.formatting import format_decimal
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.external_constants import CLASSIFIED_BY_AUTO, CLASSIFIED_BY_MANUAL
 from ...core.time.clock import now
-from ...domain.transactions.ledger_walk import every_transaction
 
 if TYPE_CHECKING:
     from ...core.secure_object_write import SecureObjectWrite
@@ -732,12 +731,6 @@ def replace_transaction(
     return _catalogue_from_validated_members(updated, newcomer=replacement)
 
 
-def remove_transaction(catalogue: TransactionCatalogue, *, transaction_id: str) -> TransactionCatalogue:
-    updated = dict(catalogue.transactions)
-    updated.pop(transaction_id, None)
-    return _catalogue_from_validated_members(updated, newcomer=None)
-
-
 def require_transaction(catalogue: TransactionCatalogue, transaction_id: str) -> Transaction:
     transaction = catalogue.get(transaction_id)
     if transaction is None:
@@ -1296,27 +1289,19 @@ def remove_transaction_and_events(
 ) -> None:
     """Remove the opened transaction ``current`` and record ``events`` as one unit.
 
-    A repository that removes one row by its key does so guarded on that row
-    alone, so the removal neither reads nor rewrites any other transaction. A
-    repository without that capability is written through its whole catalogue.
+    The repository removes the one row by its key, guarded on that row alone,
+    so the removal neither reads nor rewrites any other transaction.
+
+    Raises:
+        InternalInvariantError: When the repository cannot remove a row by its key.
     """
-    if isinstance(transaction_repository, TransactionRowWriterProtocol):
-        commit_with_guarded_events(
-            event_repository=event_repository,
-            events=events,
-            commit=lambda event_write: transaction_repository.remove_if_current_with_secure_object_writes(
-                current, (*related_writes, event_write), operation=operation
-            ),
-        )
-        return
-    catalogue = remove_transaction(
-        every_transaction(transaction_repository, operation=operation), transaction_id=current.transaction_id
-    )
+    if not isinstance(transaction_repository, TransactionRowWriterProtocol):
+        raise InternalInvariantError("removing a ledger transaction requires keyed row persistence")
     commit_with_guarded_events(
         event_repository=event_repository,
         events=events,
-        commit=lambda event_write: transaction_repository.save_with_secure_object_writes(
-            catalogue, (*related_writes, event_write), operation=operation
+        commit=lambda event_write: transaction_repository.remove_if_current_with_secure_object_writes(
+            current, (*related_writes, event_write), operation=operation
         ),
     )
 

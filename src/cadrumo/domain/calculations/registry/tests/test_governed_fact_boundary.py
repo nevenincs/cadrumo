@@ -23,7 +23,6 @@ from ..facts.payloads import GovernedFactFamily, MappingFactEntry, MappingFactPa
 from ..facts.resolution import (
     MappingFactQuery,
     ResolvedMappingFact,
-    reading_dated_facts_below_support,
 )
 from ..facts.schema import GovernedFact, GovernedFactCatalogue
 from ..facts.variants import FactOwnership, GovernedFactVariant
@@ -405,20 +404,15 @@ def test_projection_cache_partitions_by_generation_and_weak_instance() -> None:
         assert project(op_a2, "x") == "x:1"
         assert calls == 1
 
-        # Below-support scope is a distinct cache partition.
-        with reading_dated_facts_below_support():
-            assert project(op_a1, "x") == "x:1"
-        assert calls == 2
-
         assert project(op_b, "x") == "x:1"
-        assert calls == 3
+        assert calls == 2
 
         # Two CandidateFactAuthority objects with same unpublished digest do not alias.
         cand1 = _make_candidate_authority(facts)
         cand2 = _make_candidate_authority(facts)
         assert project(cand1, "x") == "x:1"
         assert project(cand2, "x") == "x:1"
-        assert calls == 5
+        assert calls == 4
 
         # Weak ownership does not keep dead candidates alive.
         cache: GovernedProjectionCache[str, str] = GovernedProjectionCache(maxsize=4)

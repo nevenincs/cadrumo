@@ -29,7 +29,6 @@ from ....core.errors.hierarchy import InternalInvariantError
 from .facts.resolution import (
     GovernedFactQuery,
     ResolvedGovernedFact,
-    dated_facts_read_below_support,
     resolve_governed_fact,
 )
 from .facts.schema import GovernedFactCatalogue
@@ -53,7 +52,7 @@ class GovernedFactSource(Protocol):
         ...
 
     def supported_filing_years(self) -> TemporalSupportEnvelope:
-        """Return the support envelope every resolution is gated by."""
+        """Return the support envelope every resolution is read against."""
         ...
 
 
@@ -149,8 +148,7 @@ def cache_governed_projection[**P, R](
                     f"{getattr(function, '__qualname__', type(function).__name__)} requires an explicit "
                     "generation-pinned governed-fact scope"
                 )
-            # A projection built inside the below-support scope must not answer a read outside it.
-            key = (id(owner), dated_facts_read_below_support(), args, tuple(sorted(kwargs.items())))
+            key = (id(owner), args, tuple(sorted(kwargs.items())))
             with lock:
                 cached = cache.get(key)
                 if cached is not None and cached[0]() is owner:

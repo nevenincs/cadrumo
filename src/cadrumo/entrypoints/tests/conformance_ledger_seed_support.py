@@ -183,6 +183,7 @@ def _retained_ledger_prepare(context: ConformanceFamilyContext) -> ConformancePr
             request = LedgerExportRequest(
                 profile_id=context.profile_id,
                 output_path=str(context.input_root / "ledger.csv"),
+                every_period=True,
                 actor="conformance",
                 output_language=ledger_export_language(),
             )

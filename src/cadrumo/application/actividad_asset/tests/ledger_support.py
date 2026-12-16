@@ -7,8 +7,10 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
+from cadrumo.application.ledger.recent_movements import RECENT_MOVEMENT_WINDOW
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from cadrumo.domain.transactions.dates import transaction_filing_date
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
@@ -87,9 +89,14 @@ class MemoryLedger:
         self._transactions = {item.transaction_id: item for item in transactions}
         self._evidence: dict[str, str] = dict(evidence)
 
-    def load(self) -> TransactionCatalogue:
-        """Return every held row."""
-        return self.load_by_ids(self._transactions)
+    def load_newest_outgoing(self) -> TransactionCatalogue:
+        """Return the newest held outgoing rows, by filing date then id, as the direction index pages them."""
+        outgoing = sorted(
+            (row for row in self._transactions.values() if row.direction is TransactionDirection.OUTGOING),
+            key=lambda row: row.transaction_id,
+        )
+        outgoing.sort(key=transaction_filing_date, reverse=True)
+        return self.load_by_ids(row.transaction_id for row in outgoing[:RECENT_MOVEMENT_WINDOW])
 
     def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
         """Return the held rows addressed by ``transaction_ids``."""

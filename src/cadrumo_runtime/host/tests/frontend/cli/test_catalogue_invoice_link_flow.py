@@ -133,7 +133,7 @@ def test_catalogue_create_then_link_succeeds_bidirectionally(
         assert linked.exit_code == 0, linked.output
         assert line_value(linked.output, "invoice_id") == invoice_id
 
-        check = session.invoke_password("app", "ledger", "check", output_format="text")
+        check = session.invoke_password("app", "ledger", "check", "--every-period", output_format="text")
         assert check.exit_code == 0, check.output
         # ``check`` reports one-sided invoice/transaction links as issues; a clean
         # bidirectional link must not surface a link inconsistency for this id.

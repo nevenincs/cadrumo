@@ -1,4 +1,4 @@
-"""A dated record's facts reach below the support floor as a projection, and filing stays gated.
+"""A fact or a filing year below the support floor is answered as a backward projection.
 
 Every year here derives from the published envelope, except the dates of
 Real Decreto-ley 20/2012 art. 23, where the fixed date is the point of the case.
@@ -14,19 +14,20 @@ from pathlib import Path
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
+from .....core.authority_grade import RegistryAuthorityGrade
 from .....core.filing_year import FOUR_DIGIT_YEAR_FIRST, FOUR_DIGIT_YEAR_LAST, FilingYear
 from .....core.period import Period
 from ....iva.lookup import resolve_iva_rate
 from ..authority import PinnedAuthorityOperation, bundled_indexed_authority
-from ..errors import FilingYearOutsideSupportEnvelopeError, RegistryValidationError
 from ..eu_member_state_catalogue import require_eu_member_state
-from ..facts.resolution import MappingFactQuery, ResolvedMappingFact, reading_dated_facts_below_support
+from ..facts.resolution import MappingFactQuery, ResolvedMappingFact
 from ..facts.variants import FactSelector
 from ..iva_rate_kind_catalogue import require_iva_rate_kind
 from ..schema_base import DateAxis
-from ..schema_references import TemporalProjectionDirection
+from ..schema_references import TemporalProjectionDirection, reachable_authority_grade
 from ..snapshot_globals import SupportedFilingYearsCatalogue
-from ..temporal import select_revision_metadata
+from ..temporal import revision_temporal_resolution, select_revision
+from .published_authority import published_revision_definitions
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
@@ -52,39 +53,17 @@ def _pct(resolved: ResolvedMappingFact) -> str:
     return str({entry.key: entry.value for entry in resolved.payload.entries}["pct"])
 
 
-def test_below_the_floor_a_fact_is_refused_outside_the_scope(operation: PinnedAuthorityOperation) -> None:
-    before = operation.supported_filing_years().date_envelope().floor - timedelta(days=1)
-    with pytest.raises(RegistryValidationError, match="outside the supported filing years"):
-        _general_rate(operation, before)
-
-
-def test_below_the_floor_a_fact_inside_the_scope_is_marked_as_a_backward_projection(
-    operation: PinnedAuthorityOperation,
-) -> None:
+def test_below_the_floor_a_fact_is_marked_as_a_backward_projection(operation: PinnedAuthorityOperation) -> None:
     floor = operation.supported_filing_years().date_envelope().floor
-    before = floor - timedelta(days=1)
-    with reading_dated_facts_below_support():
-        resolved = _general_rate(operation, before)
+    resolved = _general_rate(operation, floor - timedelta(days=1))
     assert resolved.projection_direction is TemporalProjectionDirection.BACKWARD
     assert resolved.projected_from_date == floor
     assert _pct(resolved) == "21"
 
 
-def test_a_scope_answer_is_never_served_to_a_later_read_outside_it(operation: PinnedAuthorityOperation) -> None:
-    before = operation.supported_filing_years().date_envelope().floor - timedelta(days=1)
-    with reading_dated_facts_below_support():
-        _general_rate(operation, before)
-    with pytest.raises(RegistryValidationError, match="outside the supported filing years"):
-        _general_rate(operation, before)
-
-
-def test_inside_the_support_the_scope_changes_no_answer(operation: PinnedAuthorityOperation) -> None:
-    floor = operation.supported_filing_years().date_envelope().floor
-    plain = _general_rate(operation, floor)
-    with reading_dated_facts_below_support():
-        scoped = _general_rate(operation, floor)
-    assert scoped == plain
-    assert plain.projection_direction is TemporalProjectionDirection.AUTHORED
+def test_at_the_floor_a_fact_is_answered_as_authored(operation: PinnedAuthorityOperation) -> None:
+    resolved = _general_rate(operation, operation.supported_filing_years().date_envelope().floor)
+    assert resolved.projection_direction is TemporalProjectionDirection.AUTHORED
 
 
 def test_a_declared_legal_start_is_not_projected_across() -> None:
@@ -104,8 +83,7 @@ def test_a_declared_legal_start_is_not_projected_across() -> None:
 
     with bundled_indexed_authority().operation() as operation:
         legal_start = operation.legal_reference("real-decreto-ley-20-2012:art-23-dos").effective_from
-    assert legal_start is not None
-    with bundled_indexed_authority().operation() as operation, reading_dated_facts_below_support():
+        assert legal_start is not None
         resolved = operation.resolve_governed_fact(general_rate_query(legal_start))
         assert isinstance(resolved, ResolvedMappingFact)
         assert _pct(resolved) == "21"
@@ -117,21 +95,29 @@ def test_a_declared_legal_start_is_not_projected_across() -> None:
         assert _pct(before_start) == "18"
 
 
-def test_a_filing_year_coordinate_stays_gated_inside_the_scope(operation: PinnedAuthorityOperation) -> None:
-    floor = operation.supported_filing_years().floor
-    with reading_dated_facts_below_support():
-        with pytest.raises(RegistryValidationError, match="outside the supported filing years"):
-            operation.resolve_governed_fact(
-                MappingFactQuery(
-                    fact_id="deadlines.filing-window-clause",
-                    date_axis=DateAxis.FILING_PERIOD,
-                    effective_date=date(floor - 1, 3, 31),
-                    filing_year=floor - 1,
-                    period="1T",
-                ),
-            )
-        with pytest.raises(FilingYearOutsideSupportEnvelopeError):
-            select_revision_metadata(operation.modelo_directory("303"), filing_year=floor - 1, period="1T")
+def test_a_filing_year_below_the_floor_selects_the_floor_edition_as_a_backward_projection(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    support = operation.supported_filing_years()
+    views = tuple(view for view in published_revision_definitions() if view.id == "303")
+    modelo = views[0].model_copy(
+        update={"revisions": {key: value for view in views for key, value in view.revisions.items()}}
+    )
+    authored_at_floor = [
+        revision for revision in modelo.revisions.values() if revision.period_selector.includes_year(support.floor)
+    ]
+    assert authored_at_floor, "modelo 303 no longer authors an edition at the support floor"
+    period = authored_at_floor[0].period_selector.periods_for_year(support.floor)[0]
+    at_floor = select_revision(modelo, filing_year=support.floor, period=period, support=support)
+
+    selected = select_revision(modelo, filing_year=support.floor - 1, period=period, support=support)
+    resolution = revision_temporal_resolution(selected, filing_year=support.floor - 1, period=period, support=support)
+
+    assert selected.id == at_floor.id
+    assert resolution.projection_direction is TemporalProjectionDirection.BACKWARD
+    assert resolution.authored_filing_year == support.floor
+    reached = reachable_authority_grade(RegistryAuthorityGrade.FILING, resolution.projection_direction)
+    assert reached is RegistryAuthorityGrade.CALCULATION
 
 
 def test_the_floor_is_declared_relative_to_the_horizon_with_the_same_bounds(

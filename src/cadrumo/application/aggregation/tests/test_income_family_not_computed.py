@@ -27,7 +27,6 @@ from ....core.aggregation import BindingSourceKind
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.external_constants import OutputLanguage
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from ....domain.calculations.registry.facts.resolution import (
     GovernedFactQuery,
     ResolvedGovernedFact,
@@ -482,10 +481,7 @@ def test_each_uncomputed_family_names_casillas_of_every_admitted_modelo_100_year
 ) -> None:
     admitted = 0
     for year in sorted(operation.supported_filing_years().years):
-        try:
-            snapshot = operation.reading_snapshot("100", filing_year=year, period="0A")
-        except FilingYearOutsideSupportEnvelopeError:
-            continue
+        snapshot = operation.reading_snapshot("100", filing_year=year, period="0A")
         admitted += 1
         sections = irpf_income_family_casilla_sections(effective_date=date(year, 12, 31), authority=operation)
         casillas = income_family_casilla_ids(
