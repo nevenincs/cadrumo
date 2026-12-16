@@ -590,7 +590,7 @@ def test_preflight_reads_the_period_partition_and_reports_what_a_full_scan_repor
         if period.has_date_span():
             assert calls == Counter(partition_by_date_range=1), f"{period} must read only its partition"
         else:
-            assert calls == Counter(load=1), f"{period} has no span and keeps the whole-catalogue read"
+            assert calls == Counter(), f"{period} has no span, files no row and reads nothing"
 
     q4 = _preflight(_Q4_2030, authority_operation)(_Observer(widen=False, repositories=[]))
     assert isinstance(q4, LedgerPreflightProjection)

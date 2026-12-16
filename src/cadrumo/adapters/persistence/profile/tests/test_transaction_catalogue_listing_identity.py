@@ -20,7 +20,6 @@ import pytest
 
 from cadrumo.application.ledger.actions_common import build_manual_ledger_result
 from cadrumo.application.ledger.manual_read import list_manual_transactions
-from cadrumo.application.ledger.read_ports import LedgerReadPorts
 
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
@@ -33,8 +32,6 @@ from ...storage.envelope.contract import Envelope
 from ...storage.secure_object_namespaces import TRANSACTION_CATALOGUE_NAMESPACE
 from ...storage.sql.secure_objects import SecureObjectRepository
 from ...storage.tests.secure_sql import isolated_runtime_profile
-from ..buckets import BucketEventHistoryRepository
-from ..invoices import InvoiceCatalogueRepository
 from ..transactions import TransactionCatalogueRepository
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
@@ -133,16 +130,10 @@ def test_full_load_and_manual_listing_equal_the_fully_validated_oracle(
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
         loaded = every_transaction(repository, operation=authority_operation)
         oracle = _oracle_catalogue(profile.repository, list(loaded.transactions), authority=authority_operation)
-        ports = LedgerReadPorts(
-            operation=authority_operation,
-            transaction_repository=repository,
-            bucket_event_repository=BucketEventHistoryRepository(objects=profile.repository),
-            invoice_repository=InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository),
+        listed = list_manual_transactions(
+            bucket_id=_BUCKET_ID, catalogue=every_transaction(repository, operation=authority_operation)
         )
-        listed = list_manual_transactions(bucket_id=_BUCKET_ID, ports=ports, operation=authority_operation)
-        listed_from_held_catalogue = list_manual_transactions(
-            bucket_id=_BUCKET_ID, ports=ports, catalogue=loaded, operation=authority_operation
-        )
+        listed_from_held_catalogue = list_manual_transactions(bucket_id=_BUCKET_ID, catalogue=loaded)
 
     # The load: same members as the seed and the oracle, each field for field,
     # under the immutable catalogue mapping.

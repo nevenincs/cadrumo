@@ -21,6 +21,7 @@ from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
 from cadrumo.domain.transactions.errors import TransactionNotFoundError
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .ledger_action_create_support import ledger_ports_for_test
@@ -83,7 +84,10 @@ def test_list_and_get_manual_transactions_read_the_requested_bucket_only(
         transaction_repository=repo_a,
         bucket_event_repository=event_repo,
     ) as ports:
-        listed = list_manual_transactions(bucket_id=BUCKET_ID, ports=ports, operation=pinned_operation_for_tests())
+        listed = list_manual_transactions(
+            bucket_id=BUCKET_ID,
+            catalogue=every_transaction(repo_a, operation=pinned_operation_for_tests()),
+        )
         fetched = get_manual_transaction(
             bucket_id=BUCKET_ID,
             transaction_id=first.ref.transaction_id,
