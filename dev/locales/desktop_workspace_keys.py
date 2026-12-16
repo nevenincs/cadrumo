@@ -342,6 +342,7 @@ _LITERAL_WORKSPACE_KEYS: Final[frozenset[str]] = frozenset(
         "google_review.publish",
         # The export warning the command line and the terminal workbench state.
         "tui.modelo.export.result.warning.cutoff_unverified",
+        "workspace.declarations.calendar.action.open",
         "workspace.declarations.calendar.aeat.justificante_verified",
         "workspace.declarations.calendar.evidence.disagrees",
         "workspace.declarations.calendar.legal.due_today",

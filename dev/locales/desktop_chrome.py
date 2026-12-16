@@ -220,6 +220,7 @@ _STATIC_DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingP
         ),
         "desktop.calendar.event.": ("filing", "message"),
         "desktop.calendar.state.": ("due", "filed", "late", "unknown"),
+        "desktop.past_filings.match.": ("aeat_only", "differing", "local_only", "matched"),
         "desktop.ledger.section.": ("movements", "invoices", "documents", "assets", "rules", "registers", "health"),
         "desktop.ledger.classification.": (
             "business",

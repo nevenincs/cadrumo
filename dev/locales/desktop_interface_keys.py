@@ -983,6 +983,7 @@ DESKTOP_INTERFACE_KEYS: Final[frozenset[str]] = _PROFILE_AND_ENGINE_KEYS | froze
         "desktop.browser.upload.prompt_many",
         "desktop.browser.waiting",
         "desktop.calendar.as_of",
+        "desktop.calendar.past",
         "desktop.calendar.coverage.applicable_window_missing",
         "desktop.calendar.coverage.applicability_undetermined",
         "desktop.calendar.coverage.no_dates",
