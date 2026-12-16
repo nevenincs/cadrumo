@@ -26,7 +26,9 @@ from ....domain.prorrata_register.register import (
     ProrrataEspecialTransitionEvidence,
     ProrrataRegister,
     ProrrataRegisterEntry,
+    ProrrataRegisterValidationError,
     SectorDefinition,
+    create_prorrata_register,
 )
 from ..errors import (
     AggregationValidationError,
@@ -266,7 +268,9 @@ def test_prorrata_transition_arrival_does_not_infer_an_option_from_an_existing_e
     assert arrival.register_evidence == ()
 
 
-def test_prorrata_register_refuses_a_revocation_without_a_prior_especial_state() -> None:
+def test_prorrata_register_refuses_a_revocation_without_a_prior_especial_state(
+    operation: PinnedAuthorityOperation,
+) -> None:
     entry = ProrrataRegisterEntry(
         ejercicio=_PRORRATA_TRANSITION_DESIGN_EXERCISE,
         regime=ProrrataRegisterRegime.from_registry("general"),
@@ -277,8 +281,8 @@ def test_prorrata_register_refuses_a_revocation_without_a_prior_especial_state()
         source_registry_snapshot_refs=(),
     )
 
-    with pytest.raises(ValidationError, match="prior-year especial register state"):
-        ProrrataRegister(entries=(entry,))
+    with pytest.raises(ProrrataRegisterValidationError, match="prior-year especial register state"):
+        create_prorrata_register(entries=(entry,), authority=operation)
 
 
 def test_prorrata_transition_arrival_accepts_a_revocation_after_the_prior_especial_state(
