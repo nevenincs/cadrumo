@@ -13,7 +13,8 @@ import { useMemo } from "react";
 import { AccountDialogs } from "./components/AccountDialogs";
 import { AttendanceRequests } from "./components/AttendanceRequests";
 import { MainPane } from "./components/MainPane";
-import { Rail } from "./components/Rail";
+import { Rail, RailToolbarItem } from "./components/Rail";
+import { WindowStatus } from "./components/shell/WindowStatus";
 import { railItems } from "./components/railItems";
 import { ShellDock } from "./components/ShellDock";
 import { WindowOverlays } from "./components/WindowOverlays";
@@ -767,6 +768,18 @@ export function App({ host }: { host: Host }) {
               label={t("desktop.rail.label")}
               top={railTop}
               bottom={railBottom}
+              status={
+                fullscreen.fullscreen ? (
+                  <WindowStatus
+                    reconnecting={account.reconnecting}
+                    onSignIn={signIn.askSignIn}
+                    recovery={webviewRecovery.recovery}
+                    onDismissRecovery={webviewRecovery.dismiss}
+                    placement="rail"
+                    Item={RailToolbarItem}
+                  />
+                ) : undefined
+              }
             />
             <ShellDock
               settingsNavigation={overlays.settings}

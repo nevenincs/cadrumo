@@ -1,3 +1,4 @@
+import type { ReactElement, ReactNode } from "react";
 import { Toolbar } from "radix-ui";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/components/ui/cn";
@@ -172,10 +173,15 @@ export function Rail({
   label,
   top,
   bottom,
+  status,
 }: {
   label: string;
   top: RailItem[];
   bottom: RailItem[];
+  /** The window's status while the title bar is gone, in full screen. Its
+   * place opens above the bottom group, into the space between the groups,
+   * so no button moves for it. */
+  status?: ReactNode;
 }) {
   return (
     <nav
@@ -194,6 +200,11 @@ export function Rail({
           ))}
         </div>
         <div className="rail-group flex flex-col items-center gap-1 rail-compact:gap-0">
+          {status !== undefined && (
+            <div className="rail-status flex size-control-lg items-center justify-center rail-compact:size-control-md">
+              {status}
+            </div>
+          )}
           {bottom.map((item) => (
             <RailButton key={item.id} item={item} />
           ))}
@@ -201,4 +212,10 @@ export function Rail({
       </Toolbar.Root>
     </nav>
   );
+}
+
+/** One of the rail's own items, for a control the rail carries but does not
+ * build, so the arrow keys reach it as they reach the rail's buttons. */
+export function RailToolbarItem({ children }: { children: ReactElement }) {
+  return <Toolbar.Button asChild>{children}</Toolbar.Button>;
 }

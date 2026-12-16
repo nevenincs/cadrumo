@@ -666,56 +666,68 @@ export const RecordList = memo(function RecordList({
           />
         }
       />
-      <div className="flex shrink-0 flex-wrap items-center gap-x-3 px-3 py-1 text-xs text-muted-foreground panel-short:hidden">
-        <span>
-          {t("desktop.logs.visible_count", {
-            visible: visible.length,
-            total: all.length,
-          })}
-        </span>
-        {states.length > 0 &&
-          states.every(([, state]) => state.kind === "available") && (
-            <span>{t("desktop.logs.state_available")}</span>
-          )}
-        {filters.origin && <span>{filters.origin}</span>}
-        {filters.logger && (
-          <>
-            <span className="max-w-field truncate" title={filters.logger}>
-              {filters.logger}
-            </span>
-            <IconButton
-              label={labelled(
-                t,
-                t("desktop.logs.clear_logger"),
-                filters.logger,
-              )}
-              onClick={() => {
-                setFilters({ ...filters, logger: null });
-                filterInput.current?.focus();
-              }}
-            >
-              <Icon name="close" />
-            </IconButton>
-          </>
-        )}
-        <span>
-          {["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"][filters.minLevel]}+
-        </span>
-        {counts.errors > 0 && (
-          <Badge variant="danger">
-            {t("desktop.logs.errors", { count: counts.errors })}
-          </Badge>
-        )}
-        {counts.warnings > 0 && (
-          <Badge variant="warning">
-            {t("desktop.logs.warnings", { count: counts.warnings })}
-          </Badge>
-        )}
-        {selected.length > 0 && (
-          <span role="status">
-            {t("desktop.logs.selected", { count: selected.length })}
+      {/* One row of a fixed height whatever it says: what does not fit is
+          clipped at the end of the filter words, never wrapped onto a line
+          that would push the records down. */}
+      <div className="log-summary flex h-control-xs shrink-0 items-center gap-x-3 overflow-hidden px-3 text-xs whitespace-nowrap text-muted-foreground panel-short:hidden">
+        <span className="flex min-w-0 flex-1 items-center gap-x-3 overflow-hidden [mask-image:linear-gradient(to_right,black_calc(100%-var(--spacing)*6),transparent)]">
+          <span>
+            {t("desktop.logs.visible_count", {
+              visible: visible.length,
+              total: all.length,
+            })}
           </span>
-        )}
+          {states.length > 0 &&
+            states.every(([, state]) => state.kind === "available") && (
+              <span>{t("desktop.logs.state_available")}</span>
+            )}
+          {filters.origin && <span>{filters.origin}</span>}
+          {filters.logger && (
+            <>
+              <span className="max-w-field truncate" title={filters.logger}>
+                {filters.logger}
+              </span>
+              <IconButton
+                label={labelled(
+                  t,
+                  t("desktop.logs.clear_logger"),
+                  filters.logger,
+                )}
+                onClick={() => {
+                  setFilters({ ...filters, logger: null });
+                  filterInput.current?.focus();
+                }}
+              >
+                <Icon name="close" />
+              </IconButton>
+            </>
+          )}
+          <span>
+            {
+              ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"][
+                filters.minLevel
+              ]
+            }
+            +
+          </span>
+        </span>
+        <span className="flex shrink-0 items-center gap-x-3">
+          {counts.errors > 0 && (
+            <Badge variant="danger">
+              {t("desktop.logs.errors", { count: counts.errors })}
+            </Badge>
+          )}
+          {counts.warnings > 0 && (
+            <Badge variant="warning">
+              {t("desktop.logs.warnings", { count: counts.warnings })}
+            </Badge>
+          )}
+          {selected.length > 0 && (
+            <span role="status">
+              {t("desktop.logs.selected", { count: selected.length })}
+            </span>
+          )}
+        </span>
       </div>
       <div
         className="logview-list min-h-0 flex-1 overflow-auto pt-1 pb-2 font-mono text-sm leading-relaxed select-text focus-visible:-outline-offset-2"

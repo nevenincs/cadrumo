@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, type ComponentType, type ReactElement } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/components/ui/cn";
 import { Icon } from "@/components/ui/icon";
 import {
   Popover,
@@ -22,19 +23,26 @@ import { useStrings } from "../../shell/strings";
  *
  * The title bar keeps this place whether or not there is anything to say, so
  * nothing else in it moves when the chip comes or goes, and nothing is drawn
- * over a page.
+ * over a page. In full screen, where the title bar is gone, the rail keeps
+ * its place instead.
  */
 export function WindowStatus({
   reconnecting,
   onSignIn,
   recovery,
   onDismissRecovery,
+  placement = "titlebar",
+  Item,
 }: {
   reconnecting: Reconnecting | null;
   /** Opens the password form, which a person may have put aside. */
   onSignIn: () => void;
   recovery: WebviewRecovery | null;
   onDismissRecovery: () => void;
+  /** The title bar's row, or the rail's column in full screen. */
+  placement?: "titlebar" | "rail";
+  /** Makes the chip one of its bar's items, as the rail's toolbar wants. */
+  Item?: ComponentType<{ children: ReactElement }>;
 }) {
   const t = useStrings();
   const [open, setOpen] = useState(false);
@@ -54,6 +62,9 @@ export function WindowStatus({
     .filter((words) => words !== null)
     .join(" · ");
   const tone = failed ? "danger" : "warning";
+  const rail = placement === "rail";
+  const wrap = (trigger: ReactElement) =>
+    Item ? <Item>{trigger}</Item> : trigger;
   return (
     <>
       {/* Always present, so a status that arrives is heard. */}
@@ -65,19 +76,29 @@ export function WindowStatus({
       </span>
       {shown && (
         <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="window-status-chip data-[tone=danger]:text-destructive data-[tone=warning]:text-warning"
-              data-tone={tone}
-              aria-label={name}
-              title={name}
-            >
-              <Icon name={recovery ? "alert" : "clock"} />
-            </Button>
-          </PopoverTrigger>
+          {wrap(
+            <PopoverTrigger asChild>
+              <Button
+                variant="ghost"
+                size={rail ? "icon-lg" : "icon-sm"}
+                className={cn(
+                  "window-status-chip data-[tone=danger]:text-destructive data-[tone=warning]:text-warning",
+                  rail && "rail-compact:size-control-md",
+                )}
+                data-tone={tone}
+                data-placement={placement}
+                aria-label={name}
+                title={name}
+              >
+                <Icon
+                  name={recovery ? "alert" : "clock"}
+                  size={rail ? "lg" : undefined}
+                />
+              </Button>
+            </PopoverTrigger>,
+          )}
           <PopoverContent
+            side={rail ? "right" : "bottom"}
             align="end"
             aria-label={name}
             className="window-status-panel grid w-settings max-w-palette-max gap-2 p-2"

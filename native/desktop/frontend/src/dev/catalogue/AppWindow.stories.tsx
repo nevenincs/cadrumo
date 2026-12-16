@@ -19,9 +19,12 @@ type Args = {
   scenario: string;
   /** Why the host reloaded the window, if it did. */
   recovery?: "reloaded" | "failed" | null;
+  /** The host has a native window port, so F11 is the window's full
+   * screen rather than the browser's. */
+  nativeWindow?: boolean;
 };
 
-function Window({ scenario, recovery = null }: Args) {
+function Window({ scenario, recovery = null, nativeWindow = false }: Args) {
   const host = useMemo(
     () =>
       scenarioHost(findScenario(scenario), {
@@ -29,8 +32,9 @@ function Window({ scenario, recovery = null }: Args) {
         language: LANGUAGE,
         latencyMs: DEFAULT_LATENCY_MS,
         webviewRecovery: recovery,
+        window: nativeWindow,
       }),
-    [scenario, recovery],
+    [scenario, recovery, nativeWindow],
   );
   return <App host={host} />;
 }
@@ -151,4 +155,40 @@ export const WindowRecovered: Story = {
 export const WindowFailed: Story = {
   name: "Window failed",
   args: { recovery: "failed" },
+};
+
+/** In full screen the title bar is gone: the rail keeps the status chip's
+ * place, above its bottom group, and no rail button moves for it. */
+export const WindowFailedFullScreen: Story = {
+  name: "Window failed, full screen",
+  args: { recovery: "failed", nativeWindow: true },
+  play: async ({ canvasElement }) => {
+    const rail = await within(canvasElement).findByRole("navigation", {
+      name: t("desktop.rail.label"),
+    });
+    const home = await within(rail).findByRole("button", {
+      name: new RegExp(`^${t("desktop.home.title")}`),
+    });
+    await waitFor(() =>
+      expect(home).not.toHaveAttribute("aria-disabled", "true"),
+    );
+    // F11 waits for the window's shortcuts, which arrive after the rail:
+    // it is pressed again only while the window is not yet in full screen.
+    await waitFor(
+      () => {
+        if (canvasElement.querySelector(".rail .window-status-chip")) return;
+        home.focus();
+        home.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "F11",
+            code: "F11",
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+        throw new Error("not in full screen yet");
+      },
+      { timeout: 10000, interval: 500 },
+    );
+  },
 };

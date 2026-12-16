@@ -77,12 +77,15 @@ export function WindowTitlebar({
       guardClose={(proceed) => guardNavigation({ kind: "close" }, proceed)}
       onFailure={() => say(t("desktop.titlebar.failed"))}
       status={
-        <WindowStatus
-          reconnecting={account.reconnecting}
-          onSignIn={askSignIn}
-          recovery={recovery}
-          onDismissRecovery={dismissRecovery}
-        />
+        // In full screen the title bar is hidden and the rail says it.
+        fullscreen.fullscreen ? null : (
+          <WindowStatus
+            reconnecting={account.reconnecting}
+            onSignIn={askSignIn}
+            recovery={recovery}
+            onDismissRecovery={dismissRecovery}
+          />
+        )
       }
       tasks={
         <ModelListContext.Provider value={modelList}>
