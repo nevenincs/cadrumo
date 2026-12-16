@@ -39,6 +39,26 @@ profile:
     contact:
       postcode: Codi postal del domicili fiscal
     description: Claus de configuració del perfil i les seves descripcions
+    grupo_fiscal:
+      circunstancia_concurrente: Concorre al grup alguna de les circumstàncies addicionals
+        del Model 222 (Reserva per a inversions a Canàries, ZEC, Ceuta i Melilla,
+        i les altres que enumera el model)
+      cooperativa_fiscalmente_protegida: El grup és un grup de cooperatives fiscalment
+        protegides
+      entidad_dominante_identificacion: Número d'identificació de l'entitat dominant
+      entidad_dominante_pais_territorio_foral: Codi de país o territori foral de l'entitat
+        dominant
+      entidad_dominante_razon_social: Raó social de l'entitat dominant
+      normativa_territorio_foral: Normativa foral a la qual està subjecte el contribuent
+      numero_grupo: Número de grup fiscal assignat per l'AEAT
+      regimen_entidades_capital_riesgo: El grup està format únicament per entitats
+        de capital risc del règim de l'art. 50 LIS
+      regimen_entidades_navieras_tonelaje: El grup aplica el règim d'entitats navilieres
+        en funció del tonatge
+      regimen_reducida_dimension: El grup compleix els requisits d'empresa de reduïda
+        dimensió (art. 101 LIS) i aplica el seu tipus impositiu específic
+      representante_o_dominante: Si presentes com a entitat representant del grup
+        o com a entitat dominant
     identity:
       legal_name: Raó social de l'entitat per a capçaleres d'exportació
       name: Nom visible mostrat en revisions locals
@@ -353,6 +373,38 @@ profile:
           label: Codi de la província del domicili fiscal
         postcode:
           label: Codi postal
+      grupo_fiscal:
+        circunstancia_concurrente:
+          label: Concorre una circumstància addicional
+        cooperativa_fiscalmente_protegida:
+          label: Grup de cooperatives fiscalment protegides
+        entidad_dominante_identificacion:
+          label: Número d'identificació de l'entitat dominant
+        entidad_dominante_pais_territorio_foral:
+          label: País o territori foral de l'entitat dominant
+        entidad_dominante_razon_social:
+          label: Raó social de l'entitat dominant
+        normativa_territorio_foral:
+          choices:
+            alava: Àlaba
+            comun: Territori comú (sense normativa foral)
+            guipuzcoa: Guipúscoa
+            navarra: Navarra
+            vizcaya: Biscaia
+          label: Normativa foral
+        numero_grupo:
+          label: Número de grup fiscal
+        regimen_entidades_capital_riesgo:
+          label: Grup d'entitats de capital risc
+        regimen_entidades_navieras_tonelaje:
+          label: Grup en el règim d'entitats navilieres en funció del tonatge
+        regimen_reducida_dimension:
+          label: Grup amb incentius d'empresa de reduïda dimensió
+        representante_o_dominante:
+          choices:
+            dominante: Entitat dominant inclosa al grup fiscal
+            representante: Entitat representant (no és l'entitat dominant)
+          label: Entitat representant o dominant
       iae_elemento_tributario:
         actividad:
           label: Activitat
@@ -1085,6 +1137,11 @@ profile:
       contact:
         summary: On et pot contactar l'AEAT i el teu domicili fiscal.
         title: Contacte i domicili fiscal
+      grupo_fiscal:
+        summary: 'El grup fiscal de l''Impost sobre Societats pel qual presentes el
+          pagament fraccionat del Model 222: el seu número, la seva entitat dominant
+          i els règims del grup.'
+        title: Grup fiscal (Model 222)
       iae_elemento_tributario:
         summary: Els elements tributaris de cada activitat per al model 840, una fila
           per línia.

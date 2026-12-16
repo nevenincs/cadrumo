@@ -137,6 +137,7 @@ from .export_contracts import (
 )
 from .export_field_refusal import export_design_fault_refusal, export_operator_decision_refusal
 from .export_m202_profile import modelo_202_producer_profile
+from .export_m222_profile import modelo_222_producer_profile
 from .export_m296_profile import modelo_296_producer_profile
 from .export_m353_profile import modelo_353_producer_profile
 from .export_periodo_impositivo import PeriodoImpositivo, resolve_periodo_impositivo_start
@@ -597,7 +598,12 @@ def build_export_producer_snapshot(
                 period=work_unit.period,
                 operation=operation,
             )
-            if cites_period_start or modelo == form_for_role("sociedades.instalment", authority=operation)
+            if cites_period_start
+            or modelo
+            in (
+                form_for_role("sociedades.instalment", authority=operation),
+                form_for_role("sociedades.group_instalment", authority=operation),
+            )
             else None
         )
         # Read separately from the identity pair: AEAT's "persona con quien
@@ -955,6 +961,20 @@ def resolve_export_model_profile(
                 ),
                 activity_start_date=workflow_profile.activity_start_date,
             ),
+        ), None
+    if modelo == form_for_role("sociedades.group_instalment", authority=operation):
+        # Like a Modelo 202, the group's pago fraccionado has no calendar span; its payment month's end dates it.
+        group_filing_date = calculation_filing_date(work_unit.period, authority=operation)
+        return modelo_222_producer_profile(
+            profile_values=resolve_profile_path_values(
+                bucket_id=work_unit.bucket_id,
+                operation=operation,
+                as_of=group_filing_date,
+            ),
+            cited_producer_keys=cited_producer_keys,
+            effective_date=group_filing_date,
+            periodo=periodo,
+            operation=operation,
         ), None
     if modelo == form_for_role("irnr.withholding_annual", authority=operation):
         return modelo_296_producer_profile(

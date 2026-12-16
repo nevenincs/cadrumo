@@ -40,6 +40,26 @@ profile:
     contact:
       postcode: Adóügyi lakcím irányítószáma
     description: Profilkonfigurációs kulcsok és leírásaik
+    grupo_fiscal:
+      circunstancia_concurrente: A csoportra a Modelo 222 valamelyik további körülménye
+        fennáll (kanári-szigeteki beruházási tartalék, ZEC, Ceuta és Melilla, valamint
+        a nyomtatvány által felsorolt többi)
+      cooperativa_fiscalmente_protegida: A csoport adózási szempontból védett szövetkezetek
+        csoportja
+      entidad_dominante_identificacion: A domináns tag azonosítószáma
+      entidad_dominante_pais_territorio_foral: A domináns tag országkódja vagy foral
+        területének kódja
+      entidad_dominante_razon_social: A domináns tag cégneve
+      normativa_territorio_foral: Az adózóra vonatkozó autonóm (foral) szabályozás
+      numero_grupo: Az AEAT által kiosztott adócsoport-szám
+      regimen_entidades_capital_riesgo: A csoportot kizárólag kockázati tőkével foglalkozó,
+        az art. 50 LIS szerinti rendszerbe tartozó szervezetek alkotják
+      regimen_entidades_navieras_tonelaje: A csoport a tonnázs alapú hajózási társaságokra
+        vonatkozó rendszert alkalmazza
+      regimen_reducida_dimension: A csoport megfelel a kisméretű vállalkozásra vonatkozó
+        feltételeknek (art. 101 LIS), és az arra vonatkozó sajátos adókulcsot alkalmazza
+      representante_o_dominante: Azt jelzi, hogy te a csoport képviselőjeként vagy
+        domináns tagjaként nyújtod be a bevallást
     identity:
       legal_name: Jogi személy cégneve az exportfejlécekhez
       name: A helyi áttekintésekben megjelenített név
@@ -351,6 +371,38 @@ profile:
           label: Az adóügyi lakcím tartománykódja
         postcode:
           label: Irányítószám
+      grupo_fiscal:
+        circunstancia_concurrente:
+          label: További körülmény áll fenn
+        cooperativa_fiscalmente_protegida:
+          label: Adózási szempontból védett szövetkezetek csoportja
+        entidad_dominante_identificacion:
+          label: Domináns tag azonosítószáma
+        entidad_dominante_pais_territorio_foral:
+          label: Domináns tag országa vagy foral területe
+        entidad_dominante_razon_social:
+          label: Domináns tag cégneve
+        normativa_territorio_foral:
+          choices:
+            alava: Álava
+            comun: Közös adóterület (nincs foral szabályozás)
+            guipuzcoa: Gipuzkoa
+            navarra: Navarra
+            vizcaya: Bizkaia
+          label: Autonóm (foral) szabályozás
+        numero_grupo:
+          label: Adócsoport száma
+        regimen_entidades_capital_riesgo:
+          label: Kockázati tőkével foglalkozó szervezetek csoportja
+        regimen_entidades_navieras_tonelaje:
+          label: Tonnázs alapú hajózási rendszerben lévő csoport
+        regimen_reducida_dimension:
+          label: Kisvállalkozói kedvezményekkel rendelkező csoport
+        representante_o_dominante:
+          choices:
+            dominante: Az adócsoportba tartozó domináns tag
+            representante: Képviselő (nem a domináns tag)
+          label: Képviselő vagy domináns tag
       iae_elemento_tributario:
         actividad:
           label: Tevékenység
@@ -1092,6 +1144,11 @@ profile:
       contact:
         summary: Hol érhet el téged az AEAT, és mi az adózási lakcímed.
         title: Kapcsolat és adóügyi cím
+      grupo_fiscal:
+        summary: 'A társasági adó szerinti adócsoport, amelynek a Modelo 222 szerinti
+          előlegét benyújtod: a csoport száma, domináns tagja és a csoport adózási
+          rendszerei.'
+        title: Adócsoport (Modelo 222)
       iae_elemento_tributario:
         summary: Az egyes tevékenységek adóelemei a 840-es nyomtatványhoz, soronként
           egy sor.

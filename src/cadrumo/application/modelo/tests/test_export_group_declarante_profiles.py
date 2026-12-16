@@ -1,4 +1,4 @@
-"""Modelo 296 and Modelo 353 exports read their declarante and group facts, or refuse naming what is unstated.
+"""Modelo 222, 296 and 353 exports read their declarante and group facts, or refuse naming what is unstated.
 
 Before these readers existed both modelos fell through to the general profile and every
 export refused as a terminal design fault, whatever the operator had stated. The group
@@ -8,7 +8,7 @@ read from the identity, contact and amendment facts the export already holds.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import cast
 
@@ -20,6 +20,7 @@ from ....core.modelo import Modelo
 from ....core.period import Period
 from ....core.result_disposition import ResultDisposition
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.cnae_classification import required_cnae_classification
 from ....domain.calculations.registry.form_codes import form_for_role
 from ....domain.calculations.registry.tests.authored_editions import (
     newest_authored_edition,
@@ -31,7 +32,8 @@ from ....domain.filing.errors import FilingExportValidationError
 from ....domain.modelos.calculation_revision import CalculationRevision
 from ....domain.modelos.filing_record import FilingDeclarationKind
 from ....domain.modelos.work_unit import WorkUnit, WorkUnitState, derive_work_unit_id
-from ...filing.export_producer import m296_producer_values, m353_producer_values
+from ....domain.period import calculation_filing_date
+from ...filing.export_producer import m222_producer_values, m296_producer_values, m353_producer_values
 from ...filing.producer_snapshot import (
     AmendmentEvidence,
     DeclarationContactFacts,
@@ -45,6 +47,18 @@ from ...filing.tests.producer_snapshot_support import (
     taxpayer_identity,
 )
 from ..export_accounts import ExportDeclarante, resolve_export_model_profile
+from ..export_m202_profile import PRINCIPAL_CNAE_CLASSIFICATION_PATH, PRINCIPAL_CNAE_PATH
+from ..export_m222_profile import (
+    DOMINANTE_IDENTIFICACION_PATH,
+    DOMINANTE_PAIS_PATH,
+    DOMINANTE_RAZON_SOCIAL_PATH,
+    MARK_FACT_BY_PRODUCER_KEY,
+    REPRESENTANTE_O_DOMINANTE_PATH,
+    UNSUPPLIED_PRODUCER_KEYS,
+    modelo_222_producer_profile,
+)
+from ..export_m222_profile import NORMATIVA_FORAL_PATH as M222_NORMATIVA_FORAL_PATH
+from ..export_m222_profile import NUMERO_GRUPO_PATH as M222_NUMERO_GRUPO_PATH
 from ..export_m353_profile import (
     NORMATIVA_FORAL_PATH,
     NUMERO_GRUPO_PATH,
@@ -52,6 +66,7 @@ from ..export_m353_profile import (
     REGIMEN_AVANZADO_PATH,
     modelo_353_producer_profile,
 )
+from ..export_periodo_impositivo import PeriodoImpositivo
 from ..export_ports import ModeloExportPorts
 from .empty_borrador_revision_support import empty_borrador_revision
 
@@ -242,3 +257,110 @@ def test_a_sustitutiva_296_refuses_rather_than_writing_a_complementaria_position
         )
     assert raised.value.context is not None
     assert raised.value.context["unsupported_producer_keys"] == "m296.dec.declaracion_complementaria_o_sustituti"
+
+
+def _m222_edition(operation: PinnedAuthorityOperation) -> tuple[date, frozenset[FilingProducerKey]]:
+    """The newest authored Modelo 222 edition's instalment date and the producer keys its layout cites."""
+    modelo = Modelo(form_for_role("sociedades.group_instalment", authority=operation))
+    exercise = newest_authored_edition(modelo)
+    snapshot = published_snapshot(modelo, filing_year=exercise, period="1P", grade=RegistryAuthorityGrade.APPLICABILITY)
+    cited = frozenset(
+        field.producer_key
+        for layout in snapshot.revision.export_layouts
+        for record in layout.records
+        for field in record.fields
+        if field.producer_key is not None
+    )
+    return calculation_filing_date(Period.from_year_and_code(exercise, "1P"), authority=operation), cited
+
+
+def _stated_222(operation: PinnedAuthorityOperation, on: date) -> dict[str, str]:
+    return {
+        M222_NUMERO_GRUPO_PATH: "0042/25",
+        REPRESENTANTE_O_DOMINANTE_PATH: "dominante",
+        M222_NORMATIVA_FORAL_PATH: "vizcaya",
+        DOMINANTE_IDENTIFICACION_PATH: "A00000000",
+        DOMINANTE_PAIS_PATH: "48",
+        DOMINANTE_RAZON_SOCIAL_PATH: "GRUPO PRUEBA SA",
+        PRINCIPAL_CNAE_PATH: "6201",
+        PRINCIPAL_CNAE_CLASSIFICATION_PATH: required_cnae_classification(effective_date=on, authority=operation),
+        **{path: "false" for path in MARK_FACT_BY_PRODUCER_KEY.values()},
+        MARK_FACT_BY_PRODUCER_KEY[FilingProducerKey.M222_REGIMEN_REDUCIDA_DIMENSION]: "true",
+    }
+
+
+def _m222(operation: PinnedAuthorityOperation, values: dict[str, str], cited: frozenset[FilingProducerKey], on: date):
+    return modelo_222_producer_profile(
+        profile_values=values,
+        cited_producer_keys=cited,
+        effective_date=on,
+        periodo=PeriodoImpositivo(start=on.replace(month=1, day=1), prior_start=None),
+        operation=operation,
+    )
+
+
+def test_the_222_edition_cites_derived_slots_and_refuses_naming_them(operation: PinnedAuthorityOperation) -> None:
+    on, cited = _m222_edition(operation)
+    with pytest.raises(FilingExportValidationError) as raised:
+        _m222(operation, _stated_222(operation, on), cited, on)
+    assert raised.value.context is not None
+    named = set(str(raised.value.context["unsupported_producer_keys"]).split(", "))
+    assert FilingProducerKey.M222_TIPO_GRAVAMEN_IMPUESTO_SOCIEDADES.value in named
+    assert FilingProducerKey.M222_IMPORTE_NETO_CIFRA_NEGOCIOS_TRAMO.value in named
+    assert FilingProducerKey.M222_NUMERO_GRUPO.value not in named
+
+
+def test_stated_group_facts_reach_the_222_producer_values(operation: PinnedAuthorityOperation) -> None:
+    on, cited = _m222_edition(operation)
+    profile = _m222(operation, _stated_222(operation, on), cited - UNSUPPLIED_PRODUCER_KEYS, on)
+    values = m222_producer_values(profile)
+    assert values[FilingProducerKey.M222_NUMERO_GRUPO] == "0042/25"
+    assert values[FilingProducerKey.M222_REPRESENTANTE_O_DOMINANTE] == "2"
+    assert values[FilingProducerKey.M222_NORMATIVA_TERRITORIO_FORAL] == "3"
+    assert values[FilingProducerKey.M222_ENTIDAD_DOMINANTE_IDENTIFICACION] == "A00000000"
+    assert values[FilingProducerKey.M222_ENTIDAD_DOMINANTE_PAIS_TERRITORIO_FORAL] == "48"
+    assert values[FilingProducerKey.M222_ENTIDAD_DOMINANTE_RAZON_SOCIAL] == "GRUPO PRUEBA SA"
+    assert values[FilingProducerKey.M222_FECHA_INICIO_PERIODO_IMPOSITIVO] == f"0101{on.year:04d}"
+    assert values[FilingProducerKey.M222_CNAE_ACTIVIDAD_PRINCIPAL] == "6201"
+    assert values[FilingProducerKey.M222_REGIMEN_REDUCIDA_DIMENSION] == "X"
+    assert values[FilingProducerKey.M222_REGIMEN_ENTIDADES_NAVIERAS_TONELAJE] is None
+
+
+def test_a_222_group_under_the_common_normativa_writes_the_blank(operation: PinnedAuthorityOperation) -> None:
+    on, cited = _m222_edition(operation)
+    values = {**_stated_222(operation, on), M222_NORMATIVA_FORAL_PATH: "comun"}
+    profile = _m222(operation, values, cited - UNSUPPLIED_PRODUCER_KEYS, on)
+    assert m222_producer_values(profile)[FilingProducerKey.M222_NORMATIVA_TERRITORIO_FORAL] is None
+
+
+@pytest.mark.parametrize(
+    "unstated",
+    [
+        M222_NUMERO_GRUPO_PATH,
+        REPRESENTANTE_O_DOMINANTE_PATH,
+        M222_NORMATIVA_FORAL_PATH,
+        DOMINANTE_IDENTIFICACION_PATH,
+        DOMINANTE_PAIS_PATH,
+        DOMINANTE_RAZON_SOCIAL_PATH,
+        PRINCIPAL_CNAE_PATH,
+        *MARK_FACT_BY_PRODUCER_KEY.values(),
+    ],
+)
+def test_each_unstated_222_fact_refuses_opening_its_profile_path_before_the_derived_slots(
+    operation: PinnedAuthorityOperation, unstated: str
+) -> None:
+    on, cited = _m222_edition(operation)
+    values = {path: value for path, value in _stated_222(operation, on).items() if path != unstated}
+    with pytest.raises(FilingProducerSnapshotError) as raised:
+        _m222(operation, values, cited, on)
+    assert raised.value.context is not None
+    assert raised.value.context["profile_path"] == unstated
+
+
+def test_an_answer_outside_the_222_design_codes_refuses_as_unstated(operation: PinnedAuthorityOperation) -> None:
+    on, cited = _m222_edition(operation)
+    values = {**_stated_222(operation, on), REPRESENTANTE_O_DOMINANTE_PATH: "otro"}
+    with pytest.raises(FilingProducerSnapshotError) as raised:
+        _m222(operation, values, cited, on)
+    assert raised.value.context is not None
+    assert raised.value.context["profile_path"] == REPRESENTANTE_O_DOMINANTE_PATH
