@@ -434,7 +434,7 @@ class ForeignAssetsAggregationSourceResolver:
             thresholds=thresholds,
             effective_date=context.period.end_date,
         )
-        records = join_modelo_720_records(declarable, register, filing_year=filing_year)
+        records = join_modelo_720_records(declarable, register, filing_year=filing_year, authority=context.operation)
         declared_source_ids = {row.observation.source_id for row in declarable}
         return _row_resolution(
             context,

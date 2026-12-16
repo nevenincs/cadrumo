@@ -148,7 +148,7 @@ def join_modelo_720_records(
     register: ForeignAssetRegister,
     *,
     filing_year: int,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[Modelo720Record, ...]:
     """Join declarable lots to the register and fan each out over its declarations.
 
