@@ -47,6 +47,7 @@ from cadrumo.domain.modelos.repository import upsert_work_unit
 from cadrumo.domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 from cadrumo.domain.user_profile.values import UserProfileFact
 
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.tests.tax_id_fixture import runtime_nif_check_letter
 from .published_authority_support import published_authority_operation
 
@@ -275,5 +276,5 @@ def _load_seeded_work_unit_and_revision(
     return work_unit, revision
 
 
-def synthetic_valid_nif(number: int) -> str:
-    return f"{number:08d}{runtime_nif_check_letter(number)}"
+def synthetic_valid_nif(number: int, *, authority: GovernedFactSource) -> str:
+    return f"{number:08d}{runtime_nif_check_letter(number, authority=authority)}"

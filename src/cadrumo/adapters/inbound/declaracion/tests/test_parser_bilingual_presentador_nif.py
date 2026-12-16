@@ -48,7 +48,7 @@ import pdfplumber
 import pytest
 
 from .....core.type_adapters import STR_KEYED_MAPPING_ADAPTER
-from .....domain.calculations.registry.authority import bundled_indexed_authority
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....tests.inventory import FIXTURES_DIR
 from ..detect import detect_template_revision
@@ -137,7 +137,7 @@ def _parser_text(modelo: str, stem: str) -> str:
     return "\n".join(extract_pages_text(_fixture(modelo, stem)))
 
 
-def test_extracts_the_tax_id_from_the_english_render_receipt() -> None:
+def test_extracts_the_tax_id_from_the_english_render_receipt(operation: PinnedAuthorityOperation) -> None:
     """The English-render receipt yields its tax id instead of refusing.
 
     This is the regression gate. Tax-id extraction previously raised
@@ -149,7 +149,7 @@ def test_extracts_the_tax_id_from_the_english_render_receipt() -> None:
     """
     modelo, stem, _year, _period = _ENGLISH_RENDER
 
-    assert extract_tax_id(_parser_text(modelo, stem)) == declared_tax_id(modelo, stem)
+    assert extract_tax_id(_parser_text(modelo, stem), authority=operation) == declared_tax_id(modelo, stem)
 
 
 def test_english_render_below_the_supported_floor_is_refused() -> None:
@@ -171,9 +171,11 @@ def test_english_render_below_the_supported_floor_is_refused() -> None:
 
 
 @pytest.mark.parametrize("tax_id", ("12345678A", "X1234567A", "B12345678"))
-def test_extract_tax_id_refuses_shape_only_identifiers_with_invalid_checksums(tax_id: str) -> None:
+def test_extract_tax_id_refuses_shape_only_identifiers_with_invalid_checksums(
+    tax_id: str, operation: PinnedAuthorityOperation
+) -> None:
     with pytest.raises(DeclaracionParseError):
-        extract_tax_id(f"NIF Presentador: {tax_id}")
+        extract_tax_id(f"NIF Presentador: {tax_id}", authority=operation)
 
 
 @pytest.mark.parametrize(("modelo", "stem", "year", "period"), _SPANISH_RENDERS)
@@ -192,12 +194,12 @@ def test_spanish_render_receipts_keep_parsing(modelo: str, stem: str, year: int,
     assert observation.modelo == modelo
 
 
-def test_both_renders_yield_the_same_tax_id() -> None:
+def test_both_renders_yield_the_same_tax_id(operation: PinnedAuthorityOperation) -> None:
     """The render language changes the label, never the identity it labels."""
     english_modelo, english_stem, _english_year, _english_period = _ENGLISH_RENDER
     spanish_modelo, spanish_stem, spanish_year, spanish_period = _SPANISH_RENDERS[0]
 
-    english_tax_id = extract_tax_id(_parser_text(english_modelo, english_stem))
+    english_tax_id = extract_tax_id(_parser_text(english_modelo, english_stem), authority=operation)
     with bundled_indexed_authority().operation() as operation:
         spanish = parse_declaracion(
             _fixture(spanish_modelo, spanish_stem),
@@ -221,14 +223,16 @@ def test_both_renders_yield_the_same_tax_id() -> None:
         ("english_before_label", "Filer\n12345678Z\nTax identification number(NIF)of filer:"),
     ],
 )
-def test_extracts_across_render_and_layout_combinations(label: str, text: str) -> None:
+def test_extracts_across_render_and_layout_combinations(
+    label: str, text: str, operation: PinnedAuthorityOperation
+) -> None:
     """Either render, either value/label order, one extracted identity.
 
     AEAT varies the label language and — through pdfplumber's left-right
     traversal of column-split layouts — whether the value precedes or follows
     it. All four combinations describe the same printed field.
     """
-    assert extract_tax_id(text) == "12345678Z", label
+    assert extract_tax_id(text, authority=operation) == "12345678Z", label
 
 
 def test_detects_the_header_stamp_on_the_english_render() -> None:
@@ -280,7 +284,7 @@ def test_english_render_without_overrides_is_refused_on_its_detected_year() -> N
         ("label_without_any_value", "Tax identification number(NIF)of filer:"),
     ],
 )
-def test_refuses_values_that_are_not_a_tax_id(label: str, text: str) -> None:
+def test_refuses_values_that_are_not_a_tax_id(label: str, text: str, operation: PinnedAuthorityOperation) -> None:
     """Accepting a second label rendering must not widen the accepted value.
 
     An over-permissive tax-id pattern is worse than the refusal it replaces:
@@ -288,4 +292,4 @@ def test_refuses_values_that_are_not_a_tax_id(label: str, text: str) -> None:
     wrong-but-plausible id is a silent data-integrity failure.
     """
     with pytest.raises(DeclaracionParseError):
-        extract_tax_id(text)
+        extract_tax_id(text, authority=operation)

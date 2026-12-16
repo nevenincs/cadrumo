@@ -595,6 +595,7 @@ class CensalOperationExecutor:
             current,
             censal_facts_from_read(observation),
             incoming_identity=observation.identity.nif,
+            authority=context.authority_operation,
         )
         operand = CensalReviewedOperand(
             observation=observation,

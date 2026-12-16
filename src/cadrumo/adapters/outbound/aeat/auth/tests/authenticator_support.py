@@ -13,6 +13,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import NameOID
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ......application.auth.session_types import (
     AeatLoginAssertion,
@@ -241,7 +242,7 @@ async def test_authenticator_synchronous_surface(tmp_path: Path, settings_factor
         credentials=unnamed_certificate_credentials(settings),
     ) as auth:
         cert = auth.load_certificate()
-        nif = extract_nif_from_subject(cert)
+        nif = extract_nif_from_subject(cert, authority=pinned_operation_for_tests())
         assert nif == "12345678Z"
 
 
@@ -261,7 +262,7 @@ async def test_verify_raises_on_stale_session(tmp_path: Path, settings_factory) 
             subject="CN=x",
         )
         with pytest.raises(AeatSessionExpiredError, match=r"aeat|session|expired"):
-            await auth.verify(stale)
+            await auth.verify(stale, authority=pinned_operation_for_tests())
 
 
 @pytest.mark.asyncio
@@ -280,7 +281,7 @@ async def test_verify_raises_without_context(tmp_path: Path, settings_factory) -
             subject="CN=x",
         )
         with pytest.raises(AeatLoginAssertionError, match=r"browser context|authenticate"):
-            await auth.verify(session)
+            await auth.verify(session, authority=pinned_operation_for_tests())
 
 
 @pytest.mark.asyncio
@@ -294,4 +295,4 @@ async def test_close_then_authenticate_does_not_deadlock(tmp_path: Path, setting
     ) as auth:
         await asyncio.wait_for(auth.close(), timeout=5.0)
         with pytest.raises(AuthConfigurationError, match=r"browser.*session factory"):
-            await asyncio.wait_for(auth.authenticate(), timeout=5.0)
+            await asyncio.wait_for(auth.authenticate(authority=pinned_operation_for_tests()), timeout=5.0)

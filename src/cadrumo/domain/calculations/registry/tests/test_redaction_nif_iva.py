@@ -14,6 +14,7 @@ import pytest
 from .....core.identity.documents import IdentityError, validate_identity
 from .....core.redaction.rules import redact_for_cli_output, redact_for_log
 from .....core.redaction.tax_identity_admission import bind_tax_identity_admission
+from ..authority import PinnedAuthorityOperation
 from ..facts.resolution import GovernedFactQuery, ResolvedGovernedFact
 from ..governed_fact_scope import GovernedFactSource, governed_facts_in_scope, validating_governed_facts
 from ..nif_iva_catalogue import nif_iva_format_for_country
@@ -73,8 +74,8 @@ def test_the_shipped_example_corpus_is_populated() -> None:
 
 
 @pytest.mark.parametrize("country", _SHIPPED_COUNTRIES)
-def test_every_shipped_member_state_number_is_redacted(country: str) -> None:
-    spec = nif_iva_format_for_country(country)
+def test_every_shipped_member_state_number_is_redacted(country: str, operation: PinnedAuthorityOperation) -> None:
+    spec = nif_iva_format_for_country(country, authority=operation)
     assert spec is not None, f"no NIF-IVA format resolved for {country}"
     assert _redacts(spec.example), f"{country} example {spec.example!r} survived the funnel"
 
@@ -84,9 +85,11 @@ def test_the_spanish_prefixed_spelling_is_redacted_like_its_bare_form() -> None:
     assert _redacts(_ES_PREFIXED)
 
 
-def test_a_prefixed_spanish_identifier_failing_its_check_character_is_not_an_identity() -> None:
+def test_a_prefixed_spanish_identifier_failing_its_check_character_is_not_an_identity(
+    operation: PinnedAuthorityOperation,
+) -> None:
     with pytest.raises(IdentityError):
-        validate_identity("B99999999", runtime_tax_id_format())
+        validate_identity("B99999999", runtime_tax_id_format(authority=operation))
 
     assert not _redacts("ESB99999999")
 
@@ -107,8 +110,8 @@ def test_ordinary_output_survives_the_wide_scan(ordinary: str) -> None:
     assert not _redacts(ordinary), f"{ordinary!r} is not a tax identity and must reach the operator"
 
 
-def test_a_prefix_naming_no_member_state_admits_nothing() -> None:
-    assert nif_iva_format_for_country("XX") is None
+def test_a_prefix_naming_no_member_state_admits_nothing(operation: PinnedAuthorityOperation) -> None:
+    assert nif_iva_format_for_country("XX", authority=operation) is None
     assert not _redacts("XX123456789")
 
 
@@ -189,17 +192,19 @@ def test_no_digit_candidate_refuses_without_querying_authority(candidate: str) -
 
 
 @pytest.mark.parametrize("candidate", ["RO12", "XIGD003", "XIHA003"])
-def test_short_governed_digit_formats_remain_admitted_and_redacted(candidate: str) -> None:
-    spec = nif_iva_format_for_country(candidate[:2])
+def test_short_governed_digit_formats_remain_admitted_and_redacted(
+    candidate: str, operation: PinnedAuthorityOperation
+) -> None:
+    spec = nif_iva_format_for_country(candidate[:2], authority=operation)
     assert spec is not None
     assert spec.pattern.fullmatch(candidate) is not None
     assert RegistryTaxIdentityAdmission().admits_nif_iva(candidate) is True
     assert _redacts(candidate)
 
 
-def test_unicode_decimal_digits_still_reach_the_governed_format() -> None:
+def test_unicode_decimal_digits_still_reach_the_governed_format(operation: PinnedAuthorityOperation) -> None:
     candidate = "RO\u0661\u0662"
-    spec = nif_iva_format_for_country("RO")
+    spec = nif_iva_format_for_country("RO", authority=operation)
     assert spec is not None
     assert spec.pattern.fullmatch(candidate) is not None
     assert RegistryTaxIdentityAdmission().admits_nif_iva(candidate) is True

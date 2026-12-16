@@ -13,10 +13,12 @@ from datetime import date
 from types import SimpleNamespace
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.auth_provider import AuthProviderDescription
 from ....core.errors.severity import BaseSeverity
 from ....core.period import Period
+from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ..errors import SubmissionPreflightError
 from ..models import ModeloDraftStatus
 from ..preflight import Preflight
@@ -39,7 +41,8 @@ class _UnusedAuthProvider:
     def kind(self) -> str:
         return "unused"
 
-    def describe(self) -> AuthProviderDescription:
+    def describe(self, *, authority: GovernedFactSource) -> AuthProviderDescription:
+        del authority
         raise AssertionError("gate-4 must not run when skip_auth_readiness=True")
 
 
@@ -82,8 +85,10 @@ def _preflight() -> Preflight:
     return Preflight(deadline_checker=_UnusedDeadlineChecker(), auth_provider=_UnusedAuthProvider())
 
 
-def _check(draft: _DraftWithFindings) -> None:
-    _preflight().check(draft, today=date(2025, 6, 1), skip_deadline_window=True, skip_auth_readiness=True)
+def _check(draft: _DraftWithFindings, *, authority: GovernedFactSource) -> None:
+    _preflight().check(
+        draft, today=date(2025, 6, 1), skip_deadline_window=True, skip_auth_readiness=True, authority=authority
+    )
 
 
 def test_a_clean_draft_with_only_non_error_findings_passes_gate_2() -> None:
@@ -94,14 +99,14 @@ def test_a_clean_draft_with_only_non_error_findings_passes_gate_2() -> None:
             SimpleNamespace(severity=BaseSeverity.INFO, message="an info note"),
         ),
     )
-    _check(draft)  # must not raise
+    _check(draft, authority=pinned_operation_for_tests())  # must not raise
 
 
 def test_a_real_error_severity_finding_blocks_gate_2() -> None:
     """The legitimate path: a genuine ERROR-severity finding does block."""
     draft = _DraftWithFindings(findings=(SimpleNamespace(severity=BaseSeverity.ERROR, message="a real error"),))
     with pytest.raises(SubmissionPreflightError, match="error-severity findings"):
-        _check(draft)
+        _check(draft, authority=pinned_operation_for_tests())
 
 
 def test_a_dropped_severity_field_is_refused_not_silently_treated_as_clean() -> None:
@@ -127,4 +132,4 @@ def test_a_dropped_severity_field_is_refused_not_silently_treated_as_clean() -> 
     draft = _DraftWithFindings(findings=(drifted,))
 
     with pytest.raises(AttributeError, match="severity"):
-        _check(draft)
+        _check(draft, authority=pinned_operation_for_tests())

@@ -148,11 +148,7 @@ def bind_profile_auth_settings(
     credentials = resolve_clave_credentials(provider_kind, settings=settings, facts=facts)
     if credentials is None:
         return settings
-    return bind_clave_credentials_to_settings(
-        settings,
-        credentials,
-        route=facts.clave_movil_route,
-    )
+    return bind_clave_credentials_to_settings(settings, credentials, route=facts.clave_movil_route, authority=operation)
 
 
 def live_auth_identity_state(
@@ -193,7 +189,7 @@ def live_auth_identity_kind(
         operation=operation,
     )
     identity = credentials.dni_nie if credentials is not None else ""
-    classification = operator_probe_ports.clave_identity.classify(identity)
+    classification = operator_probe_ports.clave_identity.classify(identity, authority=operation)
     if isinstance(classification, ClaveIdentityFailure):
         return "invalid_or_missing"
     return classification.kind
@@ -538,7 +534,7 @@ def _probe_clave_movil_identity(
             result=ProviderProbeResult.IDENTITY_UNSET,
             summary=tr("application.auth.operator.probe.clave_movil_identity_unset"),
         )
-    classification = operator_probe_ports.clave_identity.classify(raw)
+    classification = operator_probe_ports.clave_identity.classify(raw, authority=operation)
     if isinstance(classification, ClaveIdentityFailure):
         return _ProviderProbeOutcome(
             result=ProviderProbeResult.INVALID_IDENTITY,

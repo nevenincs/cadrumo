@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from .....core.identity.nif_iva import normalise_nif_iva
+from ..authority import PinnedAuthorityOperation
 from ..nif_iva_catalogue import nif_iva_format_for_country, resolve_nif_iva_catalogue
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("operation")]
@@ -40,29 +41,29 @@ _VALID_AND_INVALID: list[tuple[str, str, str]] = [
 ]
 
 
-def test_nif_iva_patterns_match_examples_and_country_cases() -> None:
+def test_nif_iva_patterns_match_examples_and_country_cases(operation: PinnedAuthorityOperation) -> None:
     for iso_country, valid, invalid in _VALID_AND_INVALID:
-        spec = nif_iva_format_for_country(iso_country)
+        spec = nif_iva_format_for_country(iso_country, authority=operation)
         assert spec is not None, f"no NIF-IVA spec resolved for {iso_country}"
         assert spec.pattern.match(spec.example) is not None
         assert spec.pattern.match(normalise_nif_iva(valid)) is not None, iso_country
         assert spec.pattern.match(normalise_nif_iva(invalid)) is None, iso_country
 
 
-def test_country_prefix_resolution_handles_greece_spain_and_unknown_codes() -> None:
-    greek_prefix = resolve_nif_iva_catalogue().prefix_for_country("GR")
+def test_country_prefix_resolution_handles_greece_spain_and_unknown_codes(operation: PinnedAuthorityOperation) -> None:
+    greek_prefix = resolve_nif_iva_catalogue(authority=operation).prefix_for_country("GR")
     assert greek_prefix is not None
     assert greek_prefix.value == "EL"
-    lower_greek_prefix = resolve_nif_iva_catalogue().prefix_for_country("gr")
+    lower_greek_prefix = resolve_nif_iva_catalogue(authority=operation).prefix_for_country("gr")
     assert lower_greek_prefix is not None
     assert lower_greek_prefix.value == "EL"
-    el_prefix = resolve_nif_iva_catalogue().prefix_for_country("EL")
+    el_prefix = resolve_nif_iva_catalogue(authority=operation).prefix_for_country("EL")
     assert el_prefix is not None
     assert el_prefix.value == "EL"
-    assert nif_iva_format_for_country("ES") is None
-    assert nif_iva_format_for_country("US") is None
-    assert nif_iva_format_for_country("JP") is None
-    assert resolve_nif_iva_catalogue().prefix_for_country("ES") is None
+    assert nif_iva_format_for_country("ES", authority=operation) is None
+    assert nif_iva_format_for_country("US", authority=operation) is None
+    assert nif_iva_format_for_country("JP", authority=operation) is None
+    assert resolve_nif_iva_catalogue(authority=operation).prefix_for_country("ES") is None
 
 
 def test_normalise_strips_separators_and_uppercases() -> None:

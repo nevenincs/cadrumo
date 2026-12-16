@@ -36,6 +36,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.time.clock import now
 from ...domain.auth.apoderamientos.catalogue import ApoderamientosCatalogue, load_default_catalogue, parse_scope_tokens
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .apoderado_repository import ApoderadoConfigurationRepository, ApoderadoConfigurationRepositoryFactory
 from .apoderado_text import ApoderadoNotes
 
@@ -187,6 +188,7 @@ class ApoderadoService:
         represented_nif: str,
         scope_tokens: tuple[str, ...],
         notes: str = "",
+        authority: GovernedFactSource,
     ) -> ApoderadoConfiguration:
         """Persist apoderado config and return the resulting :class:`ApoderadoConfiguration`.
 
@@ -205,6 +207,7 @@ class ApoderadoService:
             represented_nif=represented_nif,
             scope_tokens=scope_tokens,
             notes=notes,
+            authority=authority,
         )
         self.persist_configuration(config)
         return config
@@ -216,13 +219,14 @@ class ApoderadoService:
         represented_nif: str,
         scope_tokens: tuple[str, ...],
         notes: str = "",
+        authority: GovernedFactSource,
     ) -> ApoderadoConfiguration:
         """Validate and build the configuration without touching its repository."""
         from ...core.identity.documents import IdentityError
         from ...domain.calculations.registry.tax_id_runtime import validate_runtime_identity
 
         try:
-            validate_runtime_identity(represented_nif)
+            validate_runtime_identity(represented_nif, authority=authority)
         except IdentityError as exc:
             raise ApoderadoRepresentedNifInvalidError(
                 translated_message="errors.refused.refused_apoderado_invalid_represented_nif",

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 from ...core.identity.documents import IdentityError
 from ...core.identity.nif_iva import normalise_nif_iva
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.nif_iva_catalogue import nif_iva_format_for_country
 from ...domain.calculations.registry.tax_id_runtime import validate_runtime_spanish_tax_id
 from . import invoice_label_vocabulary as vocabulary
@@ -22,15 +23,15 @@ from .invoice_label_value_parsing import (
 )
 
 
-def _grounded_tax_id(token: str) -> str | None:
+def _grounded_tax_id(token: str, *, authority: GovernedFactSource) -> str | None:
     """Return *token* as a checksum-valid Spanish or EU-structured identifier."""
     try:
-        return validate_runtime_spanish_tax_id(token)
+        return validate_runtime_spanish_tax_id(token, authority=authority)
     except IdentityError:
         normalised = normalise_nif_iva(token)
         if len(normalised) < 2:
             return None
-        spec = nif_iva_format_for_country(normalised[:2])
+        spec = nif_iva_format_for_country(normalised[:2], authority=authority)
         if spec is None or not spec.pattern.match(normalised):
             return None
         return normalised
@@ -46,7 +47,7 @@ class _CollectionContext:
     table_columns: list[str] | None = None
 
 
-def collect_label_occurrences(text: str) -> InvoiceLabelCollection:
+def collect_label_occurrences(text: str, *, authority: GovernedFactSource) -> InvoiceLabelCollection:
     """Collect printed invoice identity, date, and amount labels in text order."""
     collected = InvoiceLabelCollection()
     context = _CollectionContext(text.splitlines())
@@ -54,7 +55,7 @@ def collect_label_occurrences(text: str) -> InvoiceLabelCollection:
         following = context.lines[index + 1] if index + 1 < len(context.lines) else None
         if _collect_table_line(collected, context, line):
             continue
-        _collect_document_line(collected, context, line, following)
+        _collect_document_line(collected, context, line, following, authority=authority)
     heading_words_printed = any(vocabulary.HEADING_WORD_RE.search(fold_invoice_text(line)) for line in context.lines)
     _assign_letterhead_issuer(
         collected,
@@ -85,10 +86,12 @@ def _collect_document_line(
     context: _CollectionContext,
     line: str,
     following: str | None,
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     folded = fold_invoice_text(line)
     heading = _collect_party_heading(collected, context, line, folded, following)
-    tax_start = _collect_tax_ids(collected, context, line, folded)
+    tax_start = _collect_tax_ids(collected, context, line, folded, authority=authority)
     _collect_invoice_number(collected, line, folded)
     _collect_invoice_dates(collected, line, folded)
     amount_text = line[:tax_start] if heading is None else ""
@@ -165,12 +168,14 @@ def _collect_tax_ids(
     context: _CollectionContext,
     line: str,
     folded: str,
+    *,
+    authority: GovernedFactSource,
 ) -> int:
     tax_start = len(line)
     for match in vocabulary.TAX_ID_RE.finditer(folded):
         tax_start = min(tax_start, match.start())
         printed = line[match.start("token") : match.end("token")]
-        grounded = _grounded_tax_id(printed)
+        grounded = _grounded_tax_id(printed, authority=authority)
         qualified = _qualified_party(match)
         owner = qualified or context.party
         if owner is None:

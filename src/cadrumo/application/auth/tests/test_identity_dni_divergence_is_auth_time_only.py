@@ -11,6 +11,7 @@ from __future__ import annotations
 import pytest
 
 from ....core.auth_provider import AuthProviderKind
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..sessions import (
     AuthProfileIdentityMismatchError,
     ClaveCredentials,
@@ -34,19 +35,23 @@ def _credentials(kind: AuthProviderKind, *, dni_nie: str) -> ClaveCredentials:
 
 
 @pytest.mark.parametrize("kind", [AuthProviderKind.CLAVE_MOVIL, AuthProviderKind.CLAVE_PERMANENTE])
-def test_live_authentication_is_where_the_divergence_is_refused(kind: AuthProviderKind) -> None:
+def test_live_authentication_is_where_the_divergence_is_refused(
+    kind: AuthProviderKind, operation: PinnedAuthorityOperation
+) -> None:
     """The auth-time guard refuses a credential for another taxpayer."""
     with pytest.raises(AuthProfileIdentityMismatchError) as raised:
         assert_active_profile_identity_matches_provider(
-            _credentials(kind, dni_nie=_OTHER_TAX_ID), profile_decode_context=leased_profile_decode_context()
+            _credentials(kind, dni_nie=_OTHER_TAX_ID),
+            profile_decode_context=leased_profile_decode_context(),
+            authority=operation,
         )
     assert raised.value.translated_message == "application.auth.sessions.errors.clave_identity_profile_mismatch"
 
 
 @pytest.mark.parametrize("kind", [AuthProviderKind.CLAVE_MOVIL, AuthProviderKind.CLAVE_PERMANENTE])
-def test_the_matching_profile_still_authenticates(kind: AuthProviderKind) -> None:
+def test_the_matching_profile_still_authenticates(kind: AuthProviderKind, operation: PinnedAuthorityOperation) -> None:
     """The positive control proves the guard does not refuse every profile."""
     expected_identity = assert_active_profile_identity_matches_provider(
-        _credentials(kind, dni_nie=_TAX_ID), profile_decode_context=leased_profile_decode_context()
+        _credentials(kind, dni_nie=_TAX_ID), profile_decode_context=leased_profile_decode_context(), authority=operation
     )
     assert expected_identity == _TAX_ID

@@ -209,7 +209,8 @@ def require_spanish_tax_id_width(value: str | None) -> str | None:
 @pydantic_validation_boundary
 def _validate_subject_tax_id(value: str) -> str:
     """Validate an ordinary runtime subject against the established artifact."""
-    return validate_spanish_tax_id(value, runtime_tax_id_format())
+    authority = require_governed_fact_authority(None, subject="subject tax ID")
+    return validate_spanish_tax_id(value, runtime_tax_id_format(authority=authority))
 
 
 type SubjectTaxId = Annotated[str, AfterValidator(_validate_subject_tax_id)]

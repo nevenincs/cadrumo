@@ -63,8 +63,8 @@ def distinct_nif(name: str) -> str:
     """
 
     number = int(hashlib.sha256(name.encode("utf-8")).hexdigest(), 16) % 100_000_000
-    with bundled_indexed_authority().operation():
-        return f"{number:08d}{runtime_nif_check_letter(number)}"
+    with bundled_indexed_authority().operation() as operation:
+        return f"{number:08d}{runtime_nif_check_letter(number, authority=operation)}"
 
 
 def create_profile_via_cli(

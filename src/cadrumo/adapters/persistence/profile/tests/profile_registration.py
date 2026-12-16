@@ -64,7 +64,7 @@ def _distinct_valid_nif(profile_id: str, *, operation: PinnedAuthorityOperation)
     digest = sha256_hex(profile_id.encode("utf-8"))
     number = int(digest, 16) % 100_000_000
     with validating_governed_facts(operation):
-        return f"{number:08d}{runtime_nif_check_letter(number)}"
+        return f"{number:08d}{runtime_nif_check_letter(number, authority=operation)}"
 
 
 def register_minimal_profile(

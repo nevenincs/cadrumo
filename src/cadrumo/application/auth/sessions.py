@@ -26,6 +26,7 @@ from ...core.identity.tax_id import (
 from ...core.logging import get_logger
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.time.utc import parse_iso_datetime, validate_utc_aware
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.tax_id_runtime import validate_runtime_identity, validate_runtime_spanish_tax_id
 from ...domain.user_profile.schema import normalize_nie_support_number
 from ...domain.user_profile.values import ProfileSetupState
@@ -71,6 +72,7 @@ class _TargetedAuthProvider(Protocol):
         self,
         *,
         target_url: str | None = None,
+        authority: GovernedFactSource,
     ) -> AeatSession: ...
 
     async def verify_for_target(
@@ -78,6 +80,7 @@ class _TargetedAuthProvider(Protocol):
         session: AeatSession,
         *,
         target_url: str | None = None,
+        authority: GovernedFactSource,
     ) -> AeatLoginAssertion: ...
 
 
@@ -89,6 +92,7 @@ class _PersistedTargetProbeProvider(_TargetedAuthProvider, Protocol):
         self,
         *,
         target_url: str | None = None,
+        authority: GovernedFactSource,
     ) -> tuple[AeatSession, AeatLoginAssertion]: ...
 
 
@@ -100,6 +104,7 @@ class PersistedSessionProbeProvider(Protocol):
         self,
         *,
         target_url: str | None = None,
+        authority: GovernedFactSource,
     ) -> tuple[AeatSession, AeatLoginAssertion]:
         """Prove the persisted session without a fresh login."""
         ...
@@ -202,8 +207,7 @@ class ClaveCredentials(BaseModel):
     profile_numero_soporte: str = ""
     profile_fecha_validez: str = ""
 
-    @property
-    def has_contraste(self) -> bool:
+    def has_contraste(self, *, authority: GovernedFactSource) -> bool:
         """Return whether the contraste the identity's document needs is present.
 
         Cl@ve asks a NIE holder for the numero de soporte and a DNI holder for
@@ -213,7 +217,7 @@ class ClaveCredentials(BaseModel):
         before the form, so either value is accepted for it here.
         """
         try:
-            document = validate_runtime_identity(self.dni_nie.strip().upper())
+            document = validate_runtime_identity(self.dni_nie.strip().upper(), authority=authority)
         except IdentityError:
             return bool(self.numero_soporte or self.fecha_validez)
         if document is IdentityDocument.NIE:
@@ -222,13 +226,14 @@ class ClaveCredentials(BaseModel):
             return bool(self.fecha_validez)
         return bool(self.numero_soporte or self.fecha_validez)
 
-    @property
-    def reads_numero_soporte(self) -> bool:
+    def reads_numero_soporte(self, *, authority: GovernedFactSource) -> bool:
         """Return whether the non-QR form would type the numero de soporte, which a DNI holder is never asked."""
         if not self.numero_soporte:
             return False
         try:
-            return validate_runtime_identity(self.dni_nie.strip().upper()) is not IdentityDocument.NIF
+            return (
+                validate_runtime_identity(self.dni_nie.strip().upper(), authority=authority) is not IdentityDocument.NIF
+            )
         except IdentityError:
             return True
 
@@ -459,6 +464,7 @@ async def _ensure_authenticated_aeat_session_locked(
         provider_kind,
         operator_scope_ports=operator_scope_ports,
         profile_decode_context=profile_decode_context,
+        authority=authority_operation,
     )
     reset_status = None
     if reset_lock:
@@ -529,8 +535,7 @@ async def _ensure_authenticated_aeat_session_locked(
         )
         async with provider_lifecycle(provider):
             session, assertion = await authenticate_and_verify_provider(
-                provider,
-                target_url=target_url,
+                provider, target_url=target_url, authority=authority_operation
             )
         if not bool(getattr(assertion, "is_valid", False)):
             raise AeatLoginAssertionError(
@@ -688,6 +693,7 @@ def prepare_clave_auth(
     operator_scope_ports: OperatorScopePorts,
     profile_decode_context: ProfileDecodeContext,
     logs_in: bool = True,
+    authority: GovernedFactSource,
 ) -> tuple[Settings, str | None]:
     """Bind profile-borne Cl@ve credentials and refuse an incomplete mode.
 
@@ -731,19 +737,13 @@ def prepare_clave_auth(
         )
         return settings, facts.tax_id or None
     bound_settings = bind_clave_credentials_to_settings(
-        settings,
-        credentials,
-        route=facts.clave_movil_route,
+        settings, credentials, route=facts.clave_movil_route, authority=authority
     )
     _require_clave_credentials(
-        bound_settings,
-        credentials,
-        profile_decode_context=profile_decode_context,
-        logs_in=logs_in,
+        bound_settings, credentials, profile_decode_context=profile_decode_context, logs_in=logs_in, authority=authority
     )
     expected_identity = assert_active_profile_identity_matches_provider(
-        credentials,
-        profile_decode_context=profile_decode_context,
+        credentials, profile_decode_context=profile_decode_context, authority=authority
     )
     return bound_settings, expected_identity
 
@@ -854,6 +854,7 @@ def _require_clave_credentials(
     *,
     profile_decode_context: ProfileDecodeContext,
     logs_in: bool,
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse a Cl@ve mode whose flow lacks a credential it needs.
 
@@ -881,7 +882,7 @@ def _require_clave_credentials(
         return
     if not settings.cadrumo_clave_prefer_non_qr:
         return
-    if not credentials.has_contraste:
+    if not credentials.has_contraste(authority=authority):
         raise ClaveCredentialsIncompleteError(
             translated_message="application.auth.sessions.errors.clave_contraste_missing",
             context={
@@ -896,7 +897,7 @@ def _require_clave_credentials(
                 ),
             },
         )
-    if credentials.reads_numero_soporte:
+    if credentials.reads_numero_soporte(authority=authority):
         # A profile value was checked when it was saved; one from the
         # environment settings reaches the form only through this check.
         from ..user_profile.validation import refuse_value_outside_format
@@ -972,9 +973,7 @@ def grounded_profile_identity_requirement(
 
 
 def assert_active_profile_identity_matches_provider(
-    credentials: ClaveCredentials | None,
-    *,
-    profile_decode_context: ProfileDecodeContext,
+    credentials: ClaveCredentials | None, *, profile_decode_context: ProfileDecodeContext, authority: GovernedFactSource
 ) -> str | None:
     """Fail closed before live auth can bind one taxpayer's session to another profile.
 
@@ -1017,13 +1016,13 @@ def assert_active_profile_identity_matches_provider(
             },
         )
     try:
-        profile_identity = validate_runtime_spanish_tax_id(credentials.profile_tax_id)
+        profile_identity = validate_runtime_spanish_tax_id(credentials.profile_tax_id, authority=authority)
     except IdentityError as exc:
         raise AuthProfileIdentityMismatchError(
             translated_message="application.auth.sessions.errors.profile_identity_malformed",
         ) from exc
     try:
-        clave_identity = validate_runtime_spanish_tax_id(credentials.dni_nie)
+        clave_identity = validate_runtime_spanish_tax_id(credentials.dni_nie, authority=authority)
     except IdentityError as exc:
         raise AuthProfileIdentityMismatchError(
             translated_message="application.auth.sessions.errors.clave_identity_malformed",
@@ -1036,10 +1035,7 @@ def assert_active_profile_identity_matches_provider(
 
 
 def bind_clave_credentials_to_settings(
-    settings: Settings,
-    credentials: ClaveCredentials,
-    *,
-    route: ClaveMovilRoute | None,
+    settings: Settings, credentials: ClaveCredentials, *, route: ClaveMovilRoute | None, authority: GovernedFactSource
 ) -> Settings:
     """Return settings carrying the profile's Cl@ve credentials.
 
@@ -1062,9 +1058,9 @@ def bind_clave_credentials_to_settings(
             overrides["cadrumo_clave_prefer_non_qr"] = route is ClaveMovilRoute.APP_REQUEST
         if credentials.profile_numero_soporte:
             overrides["cadrumo_clave_movil_nie_soporte"] = SecretStr(credentials.profile_numero_soporte)
-        elif credentials.reads_numero_soporte and credentials.numero_soporte != _normalise_credential(
-            settings.cadrumo_clave_movil_nie_soporte
-        ):
+        elif credentials.reads_numero_soporte(
+            authority=authority
+        ) and credentials.numero_soporte != _normalise_credential(settings.cadrumo_clave_movil_nie_soporte):
             overrides["cadrumo_clave_movil_nie_soporte"] = SecretStr(credentials.numero_soporte)
         if credentials.profile_fecha_validez:
             # The DNI contraste setting is a plain ``str`` the page flow types
@@ -1214,7 +1210,7 @@ async def _try_probe_verified_session(
     )
     async with provider_lifecycle(provider):
         try:
-            session, assertion = await _probe_existing_session(provider, target_url=target_url)
+            session, assertion = await _probe_existing_session(provider, target_url=target_url, authority=operation)
         except Exception as exc:
             _logger.debug("ensure_authenticated_aeat_session: persisted probe failed: %s", exc, exc_info=True)
             return None
@@ -1246,34 +1242,28 @@ def build_provider(
 
 
 async def _probe_existing_session(
-    provider: AuthProvider,
-    *,
-    target_url: str | None = None,
+    provider: AuthProvider, *, target_url: str | None = None, authority: GovernedFactSource
 ) -> tuple[AeatSession, AeatLoginAssertion]:
     if provider.kind is AuthProviderKind.CLAVE_MOVIL:
         if not isinstance(provider, _PersistedTargetProbeProvider):
             raise TypeError("clave movil provider lacks persisted-session probing")
-        return await provider.probe_persisted_session(
-            target_url=target_url,
-        )
-    return await authenticate_and_verify_provider(provider, target_url=target_url)
+        return await provider.probe_persisted_session(target_url=target_url, authority=authority)
+    return await authenticate_and_verify_provider(provider, target_url=target_url, authority=authority)
 
 
 async def authenticate_and_verify_provider(
-    provider: AuthProvider,
-    *,
-    target_url: str | None,
+    provider: AuthProvider, *, target_url: str | None, authority: GovernedFactSource
 ) -> tuple[AeatSession, AeatLoginAssertion]:
     """Authenticate and verify without weakening certificate target authority."""
     if provider.kind is AuthProviderKind.CERTIFICATE:
-        session = await provider.authenticate()
-        assertion = await provider.verify(session)
+        session = await provider.authenticate(authority=authority)
+        assertion = await provider.verify(session, authority=authority)
         return session, assertion
     if not isinstance(provider, _TargetedAuthProvider):
         raise TypeError("non-certificate auth provider lacks target-aware authentication")
     targeted_provider = provider
-    session = await targeted_provider.authenticate_for_target(target_url=target_url)
-    assertion = await targeted_provider.verify_for_target(session, target_url=target_url)
+    session = await targeted_provider.authenticate_for_target(target_url=target_url, authority=authority)
+    assertion = await targeted_provider.verify_for_target(session, target_url=target_url, authority=authority)
     return session, assertion
 
 

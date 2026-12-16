@@ -218,7 +218,7 @@ def refused_text_value_verdict(key: str) -> PreconditionVerdict:
     )
 
 
-def typed_text_value(raw_value: str, *, key: str, casilla_def: CasillaDefinition) -> str:
+def typed_text_value(raw_value: str, *, key: str, casilla_def: CasillaDefinition, authority: GovernedFactSource) -> str:
     """Canonicalise a ``--casilla`` value through its casilla's declared text-scalar validator.
 
     The text channel carries the whole registry string family (``period_code``,
@@ -238,7 +238,7 @@ def typed_text_value(raw_value: str, *, key: str, casilla_def: CasillaDefinition
         return validate_registry_text_scalar(
             casilla_def.data_type,
             value,
-            tax_id_format=runtime_tax_id_format() if casilla_def.data_type == "nif" else None,
+            tax_id_format=runtime_tax_id_format(authority=authority) if casilla_def.data_type == "nif" else None,
         )
     except RegistryValidationError as exc:
         context = {"key": key, "data_type": casilla_def.data_type}

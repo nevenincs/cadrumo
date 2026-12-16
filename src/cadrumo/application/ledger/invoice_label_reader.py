@@ -101,7 +101,7 @@ def read_invoice_fields_by_labels(
         the same text always yields the same reading.
     """
     with validating_governed_facts(operation):
-        collected = collect_label_occurrences(transcription.text)
+        collected = collect_label_occurrences(transcription.text, authority=operation)
     assembly = InvoiceLabelAssembly()
     for name in (
         "invoice_number",

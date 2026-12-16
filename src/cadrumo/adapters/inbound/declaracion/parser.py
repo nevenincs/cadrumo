@@ -41,6 +41,7 @@ from ....core.time.clock import now
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.casilla_membership import casillas_by_id
 from ....domain.calculations.registry.errors import AmbiguousRevisionSelectionError, RegistrySnapshotError
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.schema import ModeloRevision, RegistrySnapshot
 from ....domain.calculations.registry.schema_extraction import (
     ExtractionProfileDefinition,
@@ -289,7 +290,7 @@ def _parse_declaracion_pages(
     )
     _validate_snapshot_matches_template(snapshot, template)
     profile = select_extraction_profile(snapshot, extraction_profile_id=extraction_profile_id)
-    tax_id = extract_tax_id(text)
+    tax_id = extract_tax_id(text, authority=operation)
     values = extract_profile_values(
         pages,
         profile,
@@ -499,26 +500,26 @@ def _resolve_period(text: str, *, period_override: str | None) -> str:
     return period.upper()
 
 
-def extract_tax_id(text: str) -> str:
+def extract_tax_id(text: str, *, authority: GovernedFactSource) -> str:
     """Extract a validated tax ID from text, whether it follows or precedes its label."""
     match = _TAX_ID_RE.search(text)
     if match is not None:
-        return _validated_tax_id(re.sub(r"\s+", "", match.group("tax_id").strip().rstrip(".")))
+        return _validated_tax_id(re.sub(r"\s+", "", match.group("tax_id").strip().rstrip(".")), authority=authority)
     before_match = _TAX_ID_BEFORE_LABEL_RE.search(text)
     if before_match is not None:
-        return _validated_tax_id(before_match.group("tax_id"))
+        return _validated_tax_id(before_match.group("tax_id"), authority=authority)
     row_match = _DECLARANT_ROW_RE.search(text)
     if row_match is not None:
-        return _validated_tax_id(row_match.group("tax_id"))
+        return _validated_tax_id(row_match.group("tax_id"), authority=authority)
     raise DeclaracionParseError(
         translated_message="adapters.inbound.declaracion.errors.tax_id_unresolved",
     )
 
 
-def _validated_tax_id(candidate: str) -> str:
+def _validated_tax_id(candidate: str, *, authority: GovernedFactSource) -> str:
     """Return only a checksum-valid filing identity from a matched PDF label."""
     try:
-        return validate_runtime_spanish_tax_id(candidate)
+        return validate_runtime_spanish_tax_id(candidate, authority=authority)
     except IdentityError as exc:
         raise DeclaracionParseError(
             translated_message="adapters.inbound.declaracion.errors.tax_id_unresolved",

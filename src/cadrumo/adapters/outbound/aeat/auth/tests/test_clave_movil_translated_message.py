@@ -22,10 +22,12 @@ from typing import TYPE_CHECKING
 
 import pytest
 from pydantic import SecretStr
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ......core.config import Settings
 from ......core.errors.hierarchy import AeatLoginAssertionError
 from ......core.i18n.render import tr
+from ......domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....persistence.storage.tests.secure_sql import isolated_runtime_profile
 from ..clave_movil import ClaveMovilAuthProvider
 from ..clave_movil_metadata import ClaveMovilSessionMetadata
@@ -100,13 +102,13 @@ def test_probe_persisted_session_carries_no_persisted_session_translated_message
     settings = _settings_for(tmp_path, CADRUMO_CLAVE_MOVIL_DNI_NIE="12345678Z")
     provider = ClaveMovilAuthProvider(settings)
 
-    async def run() -> None:
+    async def run(*, authority: GovernedFactSource) -> None:
         with pytest.raises(AeatLoginAssertionError) as exc_info:
-            await provider.probe_persisted_session()
+            await provider.probe_persisted_session(authority=authority)
         exc = exc_info.value
         assert exc.translated_message == "adapters.auth.clave_movil.errors.no_persisted_session"
 
-    asyncio.run(run())
+    asyncio.run(run(authority=pinned_operation_for_tests()))
 
 
 # ---------------------------------------------------------------------------
@@ -144,13 +146,13 @@ def test_probe_persisted_session_expired_carries_translated_message(
         metadata=metadata.model_dump(mode="json"),
     )
 
-    async def run() -> None:
+    async def run(*, authority: GovernedFactSource) -> None:
         with pytest.raises(AeatLoginAssertionError) as exc_info:
-            await provider.probe_persisted_session()
+            await provider.probe_persisted_session(authority=authority)
         exc = exc_info.value
         assert exc.translated_message == "adapters.auth.clave_movil.errors.session_expired"
 
-    asyncio.run(run())
+    asyncio.run(run(authority=pinned_operation_for_tests()))
 
 
 # ---------------------------------------------------------------------------
@@ -187,17 +189,14 @@ def test_resume_locked_hash_mismatch_carries_translated_message(
         metadata=metadata.model_dump(mode="json"),
     )
 
-    async def run() -> None:
+    async def run(*, authority: GovernedFactSource) -> None:
         with pytest.raises(AeatLoginAssertionError) as exc_info:
             # Call private method directly to isolate this raise path.
-            await provider._resume_locked(
-                storage_state_path,
-                target_url=None,
-            )
+            await provider._resume_locked(storage_state_path, target_url=None, authority=authority)
         exc = exc_info.value
         assert exc.translated_message == "adapters.auth.clave_movil.errors.storage_state_hash_mismatch"
 
-    asyncio.run(run())
+    asyncio.run(run(authority=pinned_operation_for_tests()))
 
 
 # ---------------------------------------------------------------------------

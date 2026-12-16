@@ -146,7 +146,7 @@ def _spanish_identification(
     if not compact.startswith(spanish_prefix):
         return None
     try:
-        validate_spanish_tax_id(compact[len(spanish_prefix) :], runtime_tax_id_format())
+        validate_spanish_tax_id(compact[len(spanish_prefix) :], runtime_tax_id_format(authority=operation))
     except IdentityError:
         # An ES prefix over a body that fails the control letter is not a
         # Spanish identification; it is a misread or a different country's

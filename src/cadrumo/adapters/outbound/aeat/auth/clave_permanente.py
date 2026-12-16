@@ -74,6 +74,7 @@ from .....core.config_support import unwrap_optional_secret
 from .....core.errors.hierarchy import AeatLoginAssertionError
 from .....core.logging import get_logger
 from .....core.time.clock import now
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.remote_state_guard import (
     RemoteOperation,
     assert_remote_operation_allowed,
@@ -145,14 +146,12 @@ class ClavePermanenteAuthProvider:
 
     # ── Protocol surface ────────────────────────────────────────────────────
 
-    async def authenticate(self) -> AeatSession:
+    async def authenticate(self, *, authority: GovernedFactSource) -> AeatSession:
         """Run the provider-neutral Cl@ve Permanente login flow."""
-        return await self.authenticate_for_target(target_url=None)
+        return await self.authenticate_for_target(target_url=None, authority=authority)
 
     async def authenticate_for_target(
-        self,
-        *,
-        target_url: str | None = None,
+        self, *, target_url: str | None = None, authority: GovernedFactSource
     ) -> AeatSession:
         """Run the Cl@ve Permanente login flow and return an :class:`~application.auth.session_types.AeatSession`.
 
@@ -174,7 +173,7 @@ class ClavePermanenteAuthProvider:
                     "ClavePermanenteAuthProvider retained browser resources after close",
                     translated_message="errors.auth.auth_auth_provider_cleanup",
                 )
-            dni_nie = self._require_identity()
+            dni_nie = self._require_identity(authority=authority)
             password = self._require_password()
             resume_path = self._storage_state_path()
             if session_store.exists(resume_path):
@@ -203,6 +202,7 @@ class ClavePermanenteAuthProvider:
         self,
         *,
         target_url: str | None = None,
+        authority: GovernedFactSource,
     ) -> tuple[AeatSession, AeatLoginAssertion]:
         """Resume the stored Cl@ve Permanente session and prove it, with no fresh-login fallback.
 
@@ -215,7 +215,9 @@ class ClavePermanenteAuthProvider:
             self._require_idle()
             return await self._resume_locked(self._storage_state_path(), target_url=target_url)
 
-    async def adopt_view_capture(self, storage_state: Mapping[str, object]) -> AeatSession:
+    async def adopt_view_capture(
+        self, storage_state: Mapping[str, object], *, authority: GovernedFactSource
+    ) -> AeatSession:
         """Record a Sede view's captured state as this identity's session and prove it.
 
         The person signed in inside the view by hand; Cadrumo never submits the
@@ -229,7 +231,7 @@ class ClavePermanenteAuthProvider:
         """
         async with self._lifecycle.work():
             self._require_idle()
-            dni_nie = self._require_identity()
+            dni_nie = self._require_identity(authority=authority)
             path = self._storage_state_path()
             captured_at = now()
             self._persist_session(
@@ -261,15 +263,16 @@ class ClavePermanenteAuthProvider:
                 translated_message="errors.auth.auth_auth_provider_cleanup",
             )
 
-    async def verify(self, session: AeatSession) -> AeatLoginAssertion:
+    async def verify(self, session: AeatSession, *, authority: GovernedFactSource) -> AeatLoginAssertion:
         """Run the provider-neutral verification flow for ``session``."""
-        return await self.verify_for_target(session, target_url=None)
+        return await self.verify_for_target(session, target_url=None, authority=authority)
 
     async def verify_for_target(
         self,
         session: AeatSession,
         *,
         target_url: str | None = None,
+        authority: GovernedFactSource,
     ) -> AeatLoginAssertion:
         """Re-probe that ``session``'s cookies still unlock a Sede page.
 
@@ -349,7 +352,7 @@ class ClavePermanenteAuthProvider:
     def _authenticated_landing_predicate(self, landing_url: str, target_path: str) -> bool:
         return self._is_authenticated_aeat_landing(landing_url=landing_url, target_path=target_path)
 
-    def describe(self) -> AuthProviderDescription:
+    def describe(self, *, authority: GovernedFactSource) -> AuthProviderDescription:
         """Return the provider's :class:`core.auth_provider.AuthProviderDescription`.
 
         A missing identity or missing password is an undeclared state
@@ -370,7 +373,7 @@ class ClavePermanenteAuthProvider:
                 health_summary="No DNI/NIE and password have been configured for Cl@ve Permanente.",
             )
         try:
-            classify_identity(dni_nie)
+            classify_identity(dni_nie, authority=authority)
         except AuthConfigurationError as exc:
             return AuthProviderDescription(
                 kind=self.kind,
@@ -407,7 +410,7 @@ class ClavePermanenteAuthProvider:
 
     # ── Identity + target helpers ───────────────────────────────────────────
 
-    def _require_identity(self) -> str:
+    def _require_identity(self, *, authority: GovernedFactSource) -> str:
         raw = unwrap_optional_secret(self._settings.cadrumo_clave_permanente_dni_nie)
         if not raw:
             raise clave_permanente_configuration_error(
@@ -415,7 +418,7 @@ class ClavePermanenteAuthProvider:
                 "before running `cadrumo-runtime config auth configure --provider clave_permanente`.",
                 failure_mode=ClavePermanenteFailureMode.INVALID_CREDENTIALS,
             )
-        classify_identity(raw)
+        classify_identity(raw, authority=authority)
         return raw.strip().upper()
 
     def _require_password(self) -> str:

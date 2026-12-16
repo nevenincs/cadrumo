@@ -179,7 +179,7 @@ def _validate_counterparty_nif(raw: str, *, country: str, authority: GovernedFac
         raise WizardFieldError(field="counterparty_nif", reason="must not be blank")
     try:
         if country == "ES":
-            return validate_runtime_spanish_tax_id(stripped)
+            return validate_runtime_spanish_tax_id(stripped, authority=authority)
         return validate_iva_number(stripped, country, authority=authority)
     except (IdentityError, InvoiceValidationError) as exc:
         raise WizardFieldError(field="counterparty_nif", reason=resolve_error_message(exc)) from exc

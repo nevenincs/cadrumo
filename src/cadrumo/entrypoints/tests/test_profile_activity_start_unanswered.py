@@ -33,7 +33,7 @@ _NIF_NUMBER = 34567890
 
 def test_a_profile_without_its_alta_loads_lists_says_why_and_names_the_date(tmp_path: Path) -> None:
     with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
-        nif = f"{_NIF_NUMBER:08d}{runtime_nif_check_letter(_NIF_NUMBER)}"
+        nif = f"{_NIF_NUMBER:08d}{runtime_nif_check_letter(_NIF_NUMBER, authority=operation)}"
     facts = {path: value for path, value in REQUIRED_PROFILE_PLACEHOLDERS.items() if value is not None and value != ""}
     with registered_profile(tmp_path, {**facts, "identity.tax_id": nif}) as (profile_id, operation):
         with bound_test_profile_record(profile_id) as repository:

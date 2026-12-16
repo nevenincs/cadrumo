@@ -48,6 +48,7 @@ from ...domain.calculations.registry.casilla_membership import (
 )
 from ...domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     BindingId,
     RelationId,
@@ -506,11 +507,13 @@ def _validated_string_casilla_override(
         operation=operation,
     )
     if casilla_def.semantic_role == declarante_selector_role:
-        return _validated_declarante_selector(raw_value, key=key, casilla_def=casilla_def), None
-    return typed_text_value(raw_value, key=key, casilla_def=casilla_def), None
+        return _validated_declarante_selector(raw_value, key=key, casilla_def=casilla_def, authority=operation), None
+    return typed_text_value(raw_value, key=key, casilla_def=casilla_def, authority=operation), None
 
 
-def _validated_declarante_selector(raw_value: str, *, key: CasillaId, casilla_def: CasillaDefinition) -> str:
+def _validated_declarante_selector(
+    raw_value: str, *, key: CasillaId, casilla_def: CasillaDefinition, authority: GovernedFactSource
+) -> str:
     """Refuse a purely numeric value routed to a declarante-selector text casilla.
 
     The selector names the member who obtains the income, never an amount. A
@@ -521,7 +524,7 @@ def _validated_declarante_selector(raw_value: str, *, key: CasillaId, casilla_de
     try:
         Decimal(value)
     except (InvalidOperation, ValueError):
-        return typed_text_value(value, key=key, casilla_def=casilla_def)
+        return typed_text_value(value, key=key, casilla_def=casilla_def, authority=authority)
     raise ModeloCalculateTextInputError(
         context={"key": key, "label": casilla_def.label, "data_type": casilla_def.data_type},
         translated_message="application.modelo.errors.calculate_text_casilla_numeric_value",

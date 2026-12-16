@@ -151,7 +151,7 @@ def build_draft(
                 "revision_id": snapshot.revision.id,
             },
         )
-    input_channels = draft_input_channels(snapshot, inputs)
+    input_channels = draft_input_channels(snapshot, inputs, authority=operation)
     result = _calculate_draft_result(
         snapshot=snapshot,
         operation=operation,
@@ -199,8 +199,7 @@ class _DraftInputChannels(NamedTuple):
 
 
 def draft_input_channels(
-    snapshot: RegistrySnapshot,
-    inputs: ModeloInputs,
+    snapshot: RegistrySnapshot, inputs: ModeloInputs, *, authority: GovernedFactSource
 ) -> _DraftInputChannels:
     """Partition the supplied modelo inputs into the draft channels the revision declares.
 
@@ -245,7 +244,7 @@ def draft_input_channels(
     # input map; extract them here by their registry id-sets and route them.
     return _DraftInputChannels(
         casilla_inputs=_decimal_inputs_for_ids(inputs, casilla_ids - set(text_casilla_data_types) - date_casilla_ids),
-        text_casilla_inputs=_text_inputs_for_ids(inputs, text_casilla_data_types),
+        text_casilla_inputs=_text_inputs_for_ids(inputs, text_casilla_data_types, authority=authority),
         date_casilla_inputs=date_inputs_for_ids(inputs, date_casilla_ids),
         binding_inputs=_decimal_inputs_for_ids(inputs, decimal_binding_ids),
         enum_binding_inputs=string_inputs_for_ids(inputs, enum_binding_ids),
@@ -257,10 +256,7 @@ def draft_input_channels(
         },
         relation_inputs=_decimal_inputs_for_ids(inputs, relation_ids),
         filing_binding_values=filing_binding_values(
-            inputs,
-            bindings,
-            enum_binding_ids,
-            frozenset(date_binding_ids),
+            inputs, bindings, enum_binding_ids, frozenset(date_binding_ids), authority=authority
         ),
     )
 
@@ -732,7 +728,9 @@ def _decimal_inputs_for_ids[InputId: str](
     return decimal_inputs
 
 
-def _text_inputs_for_ids(inputs: ModeloInputs, input_data_types: Mapping[CasillaId, str]) -> dict[CasillaId, str]:
+def _text_inputs_for_ids(
+    inputs: ModeloInputs, input_data_types: Mapping[CasillaId, str], *, authority: GovernedFactSource
+) -> dict[CasillaId, str]:
     text_inputs: dict[CasillaId, str] = {}
     for input_id, data_type in input_data_types.items():
         value = inputs.get(input_id)
@@ -751,7 +749,7 @@ def _text_inputs_for_ids(inputs: ModeloInputs, input_data_types: Mapping[Casilla
             text_inputs[input_id] = validate_registry_text_scalar(
                 data_type,
                 value,
-                tax_id_format=runtime_tax_id_format() if data_type == "nif" else None,
+                tax_id_format=runtime_tax_id_format(authority=authority) if data_type == "nif" else None,
             )
         except RegistryValidationError as exc:
             raise ModeloApplicationError(
@@ -813,6 +811,8 @@ def filing_binding_values(
     bindings: Mapping[BindingId, BindingDefinition],
     enum_binding_ids: frozenset[BindingId] = frozenset(),
     non_decimal_binding_ids: frozenset[BindingId] = frozenset(),
+    *,
+    authority: GovernedFactSource,
 ) -> list[ModeloBindingValue]:
     """Project literal filing bindings while preserving their registry provenance."""
     values: list[ModeloBindingValue] = []
@@ -835,7 +835,7 @@ def filing_binding_values(
             values.extend(
                 ModeloBindingValue(
                     binding_id=binding_id,
-                    value=binding_input(binding_id, row_value, binding),
+                    value=binding_input(binding_id, row_value, binding, authority=authority),
                     kind=ModeloValueKind.LITERAL,
                     source=source,
                     legal_refs=legal_refs,
@@ -849,7 +849,7 @@ def filing_binding_values(
             values.extend(
                 ModeloBindingValue(
                     binding_id=binding_id,
-                    value=binding_input(binding_id, row_value, binding),
+                    value=binding_input(binding_id, row_value, binding, authority=authority),
                     kind=ModeloValueKind.LITERAL,
                     source=source,
                     legal_refs=legal_refs,
@@ -862,7 +862,7 @@ def filing_binding_values(
         values.append(
             ModeloBindingValue(
                 binding_id=binding_id,
-                value=binding_input(binding_id, raw_value, binding),
+                value=binding_input(binding_id, raw_value, binding, authority=authority),
                 kind=ModeloValueKind.LITERAL,
                 source=source,
                 legal_refs=legal_refs,
@@ -919,7 +919,9 @@ def _binding_data_type(binding: BindingDefinition) -> str:
     return str(binding.value.data_type)
 
 
-def binding_input(binding_id: BindingId, value: object, binding: BindingDefinition) -> ModeloScalar:
+def binding_input(
+    binding_id: BindingId, value: object, binding: BindingDefinition, *, authority: GovernedFactSource
+) -> ModeloScalar:
     """Route one binding input to the channel its declared data type belongs to.
 
     The runtime family comes from the registry classifier rather than a local
@@ -943,7 +945,7 @@ def binding_input(binding_id: BindingId, value: object, binding: BindingDefiniti
         # so the declared export slot decides its fill and requiredness.
         return None
     if family == "str":
-        return _text_binding_input(binding_id, value, data_type)
+        return _text_binding_input(binding_id, value, data_type, authority=authority)
     if family == "int":
         return _integer_binding_input(binding_id, value, data_type)
     if family == "bool":
@@ -966,7 +968,7 @@ def _empty_numeric_binding(family: str, value: object) -> bool:
     return family in {"int", "decimal"} and (value is None or value == "")
 
 
-def _text_binding_input(binding_id: BindingId, value: object, data_type: str) -> str:
+def _text_binding_input(binding_id: BindingId, value: object, data_type: str, *, authority: GovernedFactSource) -> str:
     # Coerce first so the generic ``text`` channel keeps accepting a
     # non-string scalar (an integer ``rectified_year``); the canonical
     # validator is an identity for ``text`` and a real check for the
@@ -975,7 +977,7 @@ def _text_binding_input(binding_id: BindingId, value: object, data_type: str) ->
         return validate_registry_text_scalar(
             data_type,
             str(value),
-            tax_id_format=runtime_tax_id_format() if data_type == "nif" else None,
+            tax_id_format=runtime_tax_id_format(authority=authority) if data_type == "nif" else None,
         )
     except RegistryValidationError as exc:
         raise ModeloApplicationError(

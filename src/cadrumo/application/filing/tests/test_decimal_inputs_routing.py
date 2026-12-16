@@ -111,7 +111,7 @@ def test_filing_binding_values_skips_enum_bindings() -> None:
     }
 
     # Must not raise ModeloBuilderError for the string enum binding
-    binding_values = filing_binding_values(inputs, bindings, enum_ids)
+    binding_values = filing_binding_values(inputs, bindings, enum_ids, authority=pinned_operation_for_tests())
 
     # The enum binding should be absent from the returned binding values
     binding_ids = {bv.binding_id for bv in binding_values}
@@ -237,7 +237,7 @@ def test_formula_consumed_text_record_field_retains_its_filing_value(field: str,
     with bundled_indexed_authority().operation() as operation:
         revision = operation.revision("369", "esquema-exterior")
         bindings = {binding.id: binding for binding in revision.bindings}
-        projected = filing_binding_values({binding_id: value}, bindings, frozenset({binding_id}))
+        projected = filing_binding_values({binding_id: value}, bindings, frozenset({binding_id}), authority=operation)
     assert len(projected) == 1
     assert projected[0].binding_id == binding_id
     assert projected[0].value == value

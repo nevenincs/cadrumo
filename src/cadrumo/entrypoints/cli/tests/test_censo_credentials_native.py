@@ -84,7 +84,7 @@ def test_native_censo_password_setup_persists_for_next_invocation(
     if provider is AuthProviderKind.CLAVE_PERMANENTE:
         # Cl@ve signs in as the profile's own tax identifier and authenticates a
         # natural person, so an organization's CIF can never align with it.
-        assert validate_runtime_identity(_ORGANIZATION_TAX_ID) is IdentityDocument.CIF
+        assert validate_runtime_identity(_ORGANIZATION_TAX_ID, authority=authority_operation) is IdentityDocument.CIF
         facts["identity.tax_id"] = _ORGANIZATION_TAX_ID
     with cli_world_provider().native_profile(tmp_path) as profile:
         observations: list[object] = []

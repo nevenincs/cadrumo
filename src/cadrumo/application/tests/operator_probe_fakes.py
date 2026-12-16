@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import override
 
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..auth.operator_probe_ports import (
     ActiveProfileSessionPresencePort,
     CertificateHealthBand,
@@ -59,7 +60,8 @@ class FakeClaveIdentityProbe(ClaveIdentityProbePort):
     default_kind: str = "DNI"
 
     @override
-    def classify(self, raw: str) -> ClaveIdentityProbeResult:
+    def classify(self, raw: str, *, authority: GovernedFactSource) -> ClaveIdentityProbeResult:
+        del authority
         if raw in self.result_by_raw:
             return self.result_by_raw[raw]
         if not raw:

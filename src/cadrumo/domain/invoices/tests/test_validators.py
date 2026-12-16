@@ -25,7 +25,7 @@ def _authority_scope(operation: PinnedAuthorityOperation) -> Iterator[PinnedAuth
         yield operation
 
 
-def test_validate_spanish_tax_id_accepts_known_valid_nif() -> None:
+def test_validate_spanish_tax_id_accepts_known_valid_nif(_authority_scope: PinnedAuthorityOperation) -> None:
     """Canonical NIF letters must pass the checksum algorithm."""
     values = (
         "12345678Z",
@@ -35,10 +35,10 @@ def test_validate_spanish_tax_id_accepts_known_valid_nif() -> None:
     )
 
     for value in values:
-        assert validate_runtime_spanish_tax_id(value) == value
+        assert validate_runtime_spanish_tax_id(value, authority=_authority_scope) == value
 
 
-def test_validate_spanish_tax_id_accepts_known_valid_nie() -> None:
+def test_validate_spanish_tax_id_accepts_known_valid_nie(_authority_scope: PinnedAuthorityOperation) -> None:
     """Valid NIE values for each of the X/Y/Z leaders must pass."""
     values = (
         "X0001500M",
@@ -47,10 +47,10 @@ def test_validate_spanish_tax_id_accepts_known_valid_nie() -> None:
     )
 
     for value in values:
-        assert validate_runtime_spanish_tax_id(value) == value
+        assert validate_runtime_spanish_tax_id(value, authority=_authority_scope) == value
 
 
-def test_validate_spanish_tax_id_accepts_cif_digit_control() -> None:
+def test_validate_spanish_tax_id_accepts_cif_digit_control(_authority_scope: PinnedAuthorityOperation) -> None:
     """CIF leaders that mandate a digit control must accept the right digit."""
     values = (
         # body 0000028 → digit-control 1 (Luhn sum over doubled odd positions +
@@ -63,10 +63,10 @@ def test_validate_spanish_tax_id_accepts_cif_digit_control() -> None:
     )
 
     for value in values:
-        assert validate_runtime_spanish_tax_id(value) == value
+        assert validate_runtime_spanish_tax_id(value, authority=_authority_scope) == value
 
 
-def test_validate_spanish_tax_id_accepts_cif_letter_control() -> None:
+def test_validate_spanish_tax_id_accepts_cif_letter_control(_authority_scope: PinnedAuthorityOperation) -> None:
     """CIF leaders in PQRSNW must require a letter control from the control table.
 
     ``K`` is excluded: it is a current-spec natural-person NIF prefix, not a
@@ -83,10 +83,10 @@ def test_validate_spanish_tax_id_accepts_cif_letter_control() -> None:
     )
 
     for value in values:
-        assert validate_runtime_spanish_tax_id(value) == value
+        assert validate_runtime_spanish_tax_id(value, authority=_authority_scope) == value
 
 
-def test_validate_spanish_tax_id_refuses_abeh_letter_form() -> None:
+def test_validate_spanish_tax_id_refuses_abeh_letter_form(_authority_scope: PinnedAuthorityOperation) -> None:
     """An ABEH CIF carries a digit control, and only a digit control.
 
     AEAT partitions the CIF kind letters three ways, and ``A``/``B``/``E``/``H``
@@ -98,15 +98,15 @@ def test_validate_spanish_tax_id_refuses_abeh_letter_form() -> None:
     merged: one of them carried its own leader policy that read ABEH as mixed,
     contradicting its own module docstring.
     """
-    assert validate_runtime_spanish_tax_id("B00015016") == "B00015016"
+    assert validate_runtime_spanish_tax_id("B00015016", authority=_authority_scope) == "B00015016"
 
     with pytest.raises(IdentityError) as excinfo:
-        validate_runtime_spanish_tax_id("B1234567D")
+        validate_runtime_spanish_tax_id("B1234567D", authority=_authority_scope)
     assert excinfo.value.translated_message == "errors.identity.cif_check_digit_mismatch"
     assert excinfo.value.context == {"kind": "B", "expected": "4", "got": "D"}
 
 
-def test_validate_spanish_tax_id_rejects_invalid_checksum() -> None:
+def test_validate_spanish_tax_id_rejects_invalid_checksum(_authority_scope: PinnedAuthorityOperation) -> None:
     """Invalid checksum characters must raise ``IdentityError``.
 
     The inputs route through NIF / NIE / CIF-digit / CIF-letter validators
@@ -124,10 +124,10 @@ def test_validate_spanish_tax_id_rejects_invalid_checksum() -> None:
 
     for value in values:
         with pytest.raises(IdentityError, match=r"checksum"):
-            validate_runtime_spanish_tax_id(value)
+            validate_runtime_spanish_tax_id(value, authority=_authority_scope)
 
 
-def test_validate_spanish_tax_id_rejects_malformed_shapes() -> None:
+def test_validate_spanish_tax_id_rejects_malformed_shapes(_authority_scope: PinnedAuthorityOperation) -> None:
     """Blank, short, long, and non-alphanumeric inputs must be rejected.
 
     Every shape-level rejection in the tax-id pipeline emits a
@@ -137,10 +137,10 @@ def test_validate_spanish_tax_id_rejects_malformed_shapes() -> None:
     """
     for value in ("", "12345", "12345678ZA", "?23456781"):
         with pytest.raises(IdentityError, match=r"tax identifier"):
-            validate_runtime_spanish_tax_id(value)
+            validate_runtime_spanish_tax_id(value, authority=_authority_scope)
 
 
-def test_validate_spanish_tax_id_strips_common_separators() -> None:
+def test_validate_spanish_tax_id_strips_common_separators(_authority_scope: PinnedAuthorityOperation) -> None:
     """NIF/NIE/CIF inputs commonly carry dots or hyphens and must be normalised."""
     cases = (
         ("12.345.678-Z", "12345678Z"),
@@ -150,10 +150,10 @@ def test_validate_spanish_tax_id_strips_common_separators() -> None:
     )
 
     for value, expected in cases:
-        assert validate_runtime_spanish_tax_id(value) == expected, value
+        assert validate_runtime_spanish_tax_id(value, authority=_authority_scope) == expected, value
 
 
-def test_validate_spanish_tax_id_strips_es_iva_prefix() -> None:
+def test_validate_spanish_tax_id_strips_es_iva_prefix(_authority_scope: PinnedAuthorityOperation) -> None:
     """Spanish IDs carrying the intra-EU ES prefix must validate equivalently."""
     cases = (
         ("ESB00015016", "B00015016"),
@@ -162,7 +162,7 @@ def test_validate_spanish_tax_id_strips_es_iva_prefix() -> None:
     )
 
     for value, expected in cases:
-        assert validate_runtime_spanish_tax_id(value) == expected, value
+        assert validate_runtime_spanish_tax_id(value, authority=_authority_scope) == expected, value
 
 
 def test_validate_iva_number_strips_dot_separators(_authority_scope: PinnedAuthorityOperation) -> None:
@@ -306,10 +306,10 @@ def test_every_eu_member_state_except_spain_has_a_nif_iva_format(
     spain = catalogue.require("es")
     for member in catalogue.choices:
         if member == spain:
-            assert resolve_nif_iva_catalogue().prefix_for_country(member.value) is None
+            assert resolve_nif_iva_catalogue(authority=operation).prefix_for_country(member.value) is None
             continue
-        prefix = resolve_nif_iva_catalogue().prefix_for_country(member.value.upper())
+        prefix = resolve_nif_iva_catalogue(authority=operation).prefix_for_country(member.value.upper())
         assert prefix is not None, f"no NIF-IVA prefix resolves for EU member {member.value}"
-        assert nif_iva_format_for_country(member.value) is not None, (
+        assert nif_iva_format_for_country(member.value, authority=operation) is not None, (
             f"no NIF-IVA format resolves for EU member {member.value} ({prefix.value})"
         )

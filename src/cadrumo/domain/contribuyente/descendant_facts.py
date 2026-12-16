@@ -892,7 +892,7 @@ def parse_descendiente_flag(
     return create_descendant_info(authority=authority, **fields)
 
 
-def _flag_nif(raw: str | None, *, authority: GovernedFactSource | None) -> str | None:
+def _flag_nif(raw: str | None, *, authority: GovernedFactSource) -> str | None:
     """Admit a descendant NIF only when the canonical identity authority accepts it.
 
     The record itself checks only the width, so this door is where the

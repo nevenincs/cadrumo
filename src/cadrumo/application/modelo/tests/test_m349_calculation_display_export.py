@@ -192,7 +192,7 @@ def _approved_draft(
     )
     assert replay_inputs is not None
     bindings_by_id = {binding.id: binding for binding in snapshot.revision.bindings}
-    binding_values = tuple(filing_binding_values(replay_inputs, bindings_by_id))
+    binding_values = tuple(filing_binding_values(replay_inputs, bindings_by_id, authority=authority))
     casilla_provenance = tuple(
         ModeloCasillaProvenance(
             casilla_id=casilla.id,

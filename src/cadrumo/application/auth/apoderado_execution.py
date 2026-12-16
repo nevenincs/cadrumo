@@ -202,6 +202,7 @@ async def _run_apoderado_configure(
                 configuration = await asyncio.to_thread(
                     service.prepare_configuration,
                     bucket_id=str(profile_id),
+                    authority=context.authority_operation,
                     represented_nif=represented_nif,
                     scope_tokens=payload.scope_tokens,
                     notes=payload.notes,

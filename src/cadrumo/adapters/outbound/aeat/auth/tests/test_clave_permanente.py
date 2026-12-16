@@ -13,7 +13,9 @@ from ......application.auth.protocols import BrowserPagePort
 from ......application.auth.session_types import AeatSession, ClavePermanenteSessionDetail
 from ......core.auth_provider import AuthProviderKind
 from ......core.errors.hierarchy import AeatLoginAssertionError
+from ......domain.calculations.registry.authority import PinnedAuthorityOperation
 from ......domain.calculations.registry.errors import RegistryValidationError
+from ......domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ......domain.calculations.registry.remote_state_guard import RemoteOperation, assert_remote_operation_allowed
 from .....persistence.storage.tests.secure_sql import isolated_runtime_profile
 from .. import clave_permanente as clave_permanente_module
@@ -194,27 +196,33 @@ def test_select_provider_dispatches_clave_permanente(tmp_path: Path) -> None:
 
 
 class TestPreconditions:
-    def test_missing_identity_raises_configuration_error(self, tmp_path: Path) -> None:
+    def test_missing_identity_raises_configuration_error(
+        self, tmp_path: Path, operation: PinnedAuthorityOperation
+    ) -> None:
         settings = clave_permanente_settings_for(tmp_path, CADRUMO_CLAVE_PERMANENTE_PASSWORD="hunter2")
         provider = ClavePermanenteAuthProvider(settings)
 
-        async def run() -> None:
+        async def run(*, authority: GovernedFactSource) -> None:
             with pytest.raises(AuthConfigurationError, match="CADRUMO_CLAVE_PERMANENTE_DNI_NIE"):
-                await provider.authenticate()
+                await provider.authenticate(authority=authority)
 
-        clave_permanente_run(run())
+        clave_permanente_run(run(authority=operation))
 
-    def test_missing_password_raises_configuration_error(self, tmp_path: Path) -> None:
+    def test_missing_password_raises_configuration_error(
+        self, tmp_path: Path, operation: PinnedAuthorityOperation
+    ) -> None:
         settings = clave_permanente_settings_for(tmp_path, CADRUMO_CLAVE_PERMANENTE_DNI_NIE="12345678Z")
         provider = ClavePermanenteAuthProvider(settings)
 
-        async def run() -> None:
+        async def run(*, authority: GovernedFactSource) -> None:
             with pytest.raises(AuthConfigurationError, match="CADRUMO_CLAVE_PERMANENTE_PASSWORD"):
-                await provider.authenticate()
+                await provider.authenticate(authority=authority)
 
-        clave_permanente_run(run())
+        clave_permanente_run(run(authority=operation))
 
-    def test_malformed_identity_raises_configuration_error(self, tmp_path: Path) -> None:
+    def test_malformed_identity_raises_configuration_error(
+        self, tmp_path: Path, operation: PinnedAuthorityOperation
+    ) -> None:
         settings = clave_permanente_settings_for(
             tmp_path,
             CADRUMO_CLAVE_PERMANENTE_DNI_NIE="NOT-A-VALID-ID",
@@ -222,55 +230,55 @@ class TestPreconditions:
         )
         provider = ClavePermanenteAuthProvider(settings)
 
-        async def run() -> None:
+        async def run(*, authority: GovernedFactSource) -> None:
             with pytest.raises(AuthConfigurationError, match=r"NIF|NIE|identity"):
-                await provider.authenticate()
+                await provider.authenticate(authority=authority)
 
-        clave_permanente_run(run())
+        clave_permanente_run(run(authority=operation))
 
 
 # ── describe() ───────────────────────────────────────────────────────────────
 
 
 class TestDescribe:
-    def test_describe_unconfigured(self, tmp_path: Path) -> None:
+    def test_describe_unconfigured(self, tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
         settings = clave_permanente_settings_for(tmp_path)
         provider = ClavePermanenteAuthProvider(settings)
-        description = provider.describe()
+        description = provider.describe(authority=operation)
         assert description.configured is False
         assert description.available is False
         assert description.health_severity == "info"
         # Round-5 B2-style parity: never leak the raw env-var name.
         assert "AEAT_CLAVE_PERMANENTE" not in (description.health_summary or "")
 
-    def test_describe_missing_password_only(self, tmp_path: Path) -> None:
+    def test_describe_missing_password_only(self, tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
         settings = clave_permanente_settings_for(tmp_path, CADRUMO_CLAVE_PERMANENTE_DNI_NIE="12345678Z")
         provider = ClavePermanenteAuthProvider(settings)
-        description = provider.describe()
+        description = provider.describe(authority=operation)
         assert description.configured is False
         assert description.available is False
 
-    def test_describe_configured(self, tmp_path: Path) -> None:
+    def test_describe_configured(self, tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
         settings = clave_permanente_settings_for(
             tmp_path,
             CADRUMO_CLAVE_PERMANENTE_DNI_NIE="12345678Z",
             CADRUMO_CLAVE_PERMANENTE_PASSWORD="hunter2",
         )
         provider = ClavePermanenteAuthProvider(settings)
-        description = provider.describe()
+        description = provider.describe(authority=operation)
         assert description.configured is True
         assert description.available is True
         assert description.identity_nif == "12345678Z"
         assert description.kind == AuthProviderKind.CLAVE_PERMANENTE
 
-    def test_describe_invalid_identity(self, tmp_path: Path) -> None:
+    def test_describe_invalid_identity(self, tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
         settings = clave_permanente_settings_for(
             tmp_path,
             CADRUMO_CLAVE_PERMANENTE_DNI_NIE="BAD",
             CADRUMO_CLAVE_PERMANENTE_PASSWORD="hunter2",
         )
         provider = ClavePermanenteAuthProvider(settings)
-        description = provider.describe()
+        description = provider.describe(authority=operation)
         assert description.configured is True
         assert description.available is False
         assert description.health_severity == "warning"
@@ -280,7 +288,7 @@ class TestDescribe:
 
 
 class TestVerify:
-    def test_verify_without_active_context_raises(self, tmp_path: Path) -> None:
+    def test_verify_without_active_context_raises(self, tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
         settings = clave_permanente_settings_for(
             tmp_path,
             CADRUMO_CLAVE_PERMANENTE_DNI_NIE="12345678Z",
@@ -288,7 +296,7 @@ class TestVerify:
         )
         provider = ClavePermanenteAuthProvider(settings)
 
-        async def run() -> None:
+        async def run(*, authority: GovernedFactSource) -> None:
             from ......core.time.clock import now
 
             attempted_at = now()
@@ -300,6 +308,6 @@ class TestVerify:
                 provider_detail=ClavePermanenteSessionDetail(dni_nie="12345678Z"),
             )
             with pytest.raises(AeatLoginAssertionError, match="requires an active browser context"):
-                await provider.verify(session_without_context)
+                await provider.verify(session_without_context, authority=authority)
 
-        clave_permanente_run(run())
+        clave_permanente_run(run(authority=operation))

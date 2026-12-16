@@ -36,7 +36,7 @@ _NIF_NUMBER = 23456789
 
 def test_a_completed_profile_missing_a_later_requirement_loads_lists_and_names_it(tmp_path: Path) -> None:
     with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
-        nif = f"{_NIF_NUMBER:08d}{runtime_nif_check_letter(_NIF_NUMBER)}"
+        nif = f"{_NIF_NUMBER:08d}{runtime_nif_check_letter(_NIF_NUMBER, authority=operation)}"
     facts = {path: value for path, value in REQUIRED_PROFILE_PLACEHOLDERS.items() if value is not None and value != ""}
     assert facts["taxpayer_type.irpf_income_categories"] == "actividad_economica"
     with registered_profile(tmp_path, {**facts, "identity.tax_id": nif}) as (profile_id, operation):

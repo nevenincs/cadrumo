@@ -807,7 +807,7 @@ def _assert_marked_regime_refuses(
     """Marking an unauthored régimen leaves 00558 under its typed reason, and the export refuses."""
     inputs: ModeloInputs = {**scenario.inputs, flag_id: Decimal("1")}
     snapshot = load_registry_snapshot(modelo=_MODELO, period=period, schema_provider=provider)
-    channels = draft_input_channels(snapshot, inputs)
+    channels = draft_input_channels(snapshot, inputs, authority=authority)
     result = calculate_registry_snapshot(
         snapshot,
         operation=pinned_operation_for_tests(),

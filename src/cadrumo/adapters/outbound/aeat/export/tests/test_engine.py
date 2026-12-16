@@ -11,6 +11,7 @@ import pytest
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from ......core.config import Settings
+from ......domain.calculations.registry.authority import PinnedAuthorityOperation
 from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ......domain.submission.engine import SubmissionEngine
 from ......domain.submission.models import ModeloPresentado, SubmissionAttempt, SubmissionStatus
@@ -70,8 +71,11 @@ def _historical_filing(draft_label: str = "draft-1", modelo: str = "130") -> Mod
     )
 
 
-def test_engine_preflight_uses_real_production_boundaries(tmp_path: Path) -> None:
-    assert _build_engine(tmp_path).preflight(modelo_draft(), today=modelo_draft().created_at.date()) is None
+def test_engine_preflight_uses_real_production_boundaries(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
+    assert (
+        _build_engine(tmp_path).preflight(modelo_draft(), today=modelo_draft().created_at.date(), authority=operation)
+        is None
+    )
 
 
 def test_engine_exposes_no_remote_write_methods(tmp_path: Path) -> None:

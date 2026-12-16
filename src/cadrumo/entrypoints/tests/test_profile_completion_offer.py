@@ -43,7 +43,7 @@ from ...core.errors.severity import BaseSeverity
 from ...core.json_contract import NoticeSeverity
 from ...domain.buckets.event import BucketEventType
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.calculations.registry.tests.tax_id_fixture import runtime_nif_check_letter
 from ...domain.user_profile.tests.schema_value_support import REQUIRED_PROFILE_PLACEHOLDERS
 from ...domain.user_profile.values import UserProfileFact, UserProfileFactValue
@@ -85,7 +85,7 @@ def test_a_profile_missing_a_detail_is_shown_the_detail_and_not_offered_the_comp
 
 def test_a_filled_profile_is_offered_the_completion_it_then_takes_and_stops_offering(tmp_path: Path) -> None:
     with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
-        nif = f"{_NIF_NUMBER:08d}{runtime_nif_check_letter(_NIF_NUMBER)}"
+        nif = f"{_NIF_NUMBER:08d}{runtime_nif_check_letter(_NIF_NUMBER, authority=operation)}"
     facts = {path: value for path, value in REQUIRED_PROFILE_PLACEHOLDERS.items() if value is not None and value != ""}
     with registered_profile(tmp_path, {**facts, "identity.tax_id": nif}) as (profile_id, operation):
         items = overview_items(profile_id, operation)
@@ -119,21 +119,21 @@ _FORBIDDEN_COUNTRY_SOCIOS = 80
 _UNFINISHED_SOCIOS = 120
 
 
-def _nif(offset: int) -> str:
+def _nif(offset: int, *, authority: GovernedFactSource) -> str:
     number = _NIF_NUMBER + offset
-    return f"{number:08d}{runtime_nif_check_letter(number)}"
+    return f"{number:08d}{runtime_nif_check_letter(number, authority=authority)}"
 
 
-def _under_authority[T](build: Callable[[], T]) -> T:
+def _under_authority[T](build: Callable[[GovernedFactSource], T]) -> T:
     """Build test facts under the bundled authority, which a NIF check letter reads."""
     with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
-        return build()
+        return build(operation)
 
 
-def _filled_facts() -> dict[str, UserProfileFactValue]:
+def _filled_facts(authority: GovernedFactSource) -> dict[str, UserProfileFactValue]:
     """Every required placeholder and a valid taxpayer NIF."""
     facts = {path: value for path, value in REQUIRED_PROFILE_PLACEHOLDERS.items() if value is not None and value != ""}
-    return {**facts, "identity.tax_id": _nif(0)}
+    return {**facts, "identity.tax_id": _nif(0, authority=authority)}
 
 
 def _store_rows(profile_id: UUID, rows: dict[str, UserProfileFactValue]) -> None:
@@ -177,12 +177,12 @@ def _json_bytes(status: ProfileViewStatusItem) -> int:
     return len(status.model_dump_json().encode("utf-8"))
 
 
-def _forbidden_country_socios() -> dict[str, UserProfileFactValue]:
+def _forbidden_country_socios(authority: GovernedFactSource) -> dict[str, UserProfileFactValue]:
     rows: dict[str, UserProfileFactValue] = {}
     for index in range(_FORBIDDEN_COUNTRY_SOCIOS):
         row = f"attribution_entity_socios.{index}"
         rows |= {
-            f"{row}.nif": _nif(index + 1),
+            f"{row}.nif": _nif(index + 1, authority=authority),
             f"{row}.name": f"Socio {index}",
             f"{row}.share_pct": "1",
             f"{row}.base_imponible_assigned": "100.00",
@@ -229,10 +229,16 @@ def test_a_profile_with_many_blocking_findings_is_served_its_status_with_the_fir
 
 
 def test_a_profile_missing_many_details_is_served_its_status_with_the_first_and_the_count(tmp_path: Path) -> None:
-    def unfinished_socios() -> dict[str, UserProfileFactValue]:
-        return {f"attribution_entity_socios.{index}.nif": _nif(index + 1) for index in range(_UNFINISHED_SOCIOS)}
+    def unfinished_socios(*, authority: GovernedFactSource) -> dict[str, UserProfileFactValue]:
+        return {
+            f"attribution_entity_socios.{index}.nif": _nif(index + 1, authority=authority)
+            for index in range(_UNFINISHED_SOCIOS)
+        }
 
-    with registered_profile(tmp_path, _under_authority(lambda: {**_filled_facts(), **unfinished_socios()})) as (
+    with registered_profile(
+        tmp_path,
+        _under_authority(lambda authority: {**_filled_facts(authority), **unfinished_socios(authority=authority)}),
+    ) as (
         profile_id,
         operation,
     ):

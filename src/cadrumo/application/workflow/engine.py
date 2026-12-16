@@ -21,6 +21,7 @@ from ...core.parsing.utils import enum_value
 from ...core.period import Period
 from ...core.time.clock import now, today_madrid
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.deadlines.models import TaxpayerProfile
 from ...domain.filing.errors import ModeloBuilderError
 from ...domain.filing.protocols import ModeloInputs
@@ -190,6 +191,7 @@ class WorkflowEngine:
         today: date | None = None,
         resumed_from: str | None = None,
         purpose: WorkflowPurpose = WorkflowPurpose.FILE,
+        authority: GovernedFactSource,
     ) -> WorkflowResult:
         """Drive the workflow for a caller-specified ``(modelo, period)``.
 
@@ -211,6 +213,7 @@ class WorkflowEngine:
                 gate; ``VERIFY`` records it as informational context
                 and never aborts on it, so a calculation can be
                 verified independently of the AEAT calendar.
+            authority: Governed-fact authority the caller holds.
 
         Returns:
             A fully populated :class:`WorkflowResult`.
@@ -235,6 +238,7 @@ class WorkflowEngine:
             today=today,
             resumed_from=resumed_from,
             purpose=purpose,
+            authority=authority,
         )
 
     # ------------------------------------------------------------------ driver
@@ -249,6 +253,7 @@ class WorkflowEngine:
         today: date | None,
         resumed_from: str | None = None,
         purpose: WorkflowPurpose = WorkflowPurpose.FILE,
+        authority: GovernedFactSource,
     ) -> WorkflowResult:
         """Linearly walk the read-only stages, bailing on the first failure."""
         started_at = now()
@@ -272,6 +277,7 @@ class WorkflowEngine:
             today=reference_today,
             steps=steps,
             purpose=purpose,
+            authority=authority,
         )
 
         ended_at = now()
@@ -321,6 +327,7 @@ class WorkflowEngine:
         today: date,
         steps: list[WorkflowStep],
         purpose: WorkflowPurpose,
+        authority: GovernedFactSource,
     ) -> tuple[
         WorkflowDeadlineTarget | None,
         RegistryModeloDraftProtocol | None,
@@ -354,12 +361,7 @@ class WorkflowEngine:
                 steps=steps,
             )
             self.stage_validating_draft(draft=draft, steps=steps)
-            self._stage_running_preflight(
-                draft=draft,
-                today=today,
-                steps=steps,
-                purpose=purpose,
-            )
+            self._stage_running_preflight(draft=draft, today=today, steps=steps, purpose=purpose, authority=authority)
             final_stage = WorkflowStage.DONE
         except WorkflowAbortSignalError as abort:
             aborted_reason = abort.reason
@@ -916,6 +918,7 @@ class WorkflowEngine:
         today: date,
         steps: list[WorkflowStep],
         purpose: WorkflowPurpose = WorkflowPurpose.FILE,
+        authority: GovernedFactSource,
     ) -> None:
         """Stage 7 — run preflight gates and verify the auth provider.
 
@@ -940,6 +943,7 @@ class WorkflowEngine:
             purpose=purpose,
             started=started,
             cert_details=cert_details,
+            authority=authority,
         )
         steps.append(
             WorkflowStep(
@@ -1131,6 +1135,7 @@ class WorkflowEngine:
         purpose: WorkflowPurpose,
         started: datetime,
         cert_details: WorkflowAuthCheckDetails,
+        authority: GovernedFactSource,
     ) -> None:
         """Run the local workflow's submission checks after auth probing.
 
@@ -1142,10 +1147,7 @@ class WorkflowEngine:
             skip_window = purpose in (WorkflowPurpose.VERIFY, WorkflowPurpose.FILE)
             skip_auth = purpose in (WorkflowPurpose.VERIFY, WorkflowPurpose.FILE)
             self._submission_engine.preflight(
-                draft,
-                today=today,
-                skip_deadline_window=skip_window,
-                skip_auth_readiness=skip_auth,
+                draft, today=today, skip_deadline_window=skip_window, skip_auth_readiness=skip_auth, authority=authority
             )
         except SiteHealthError as exc:
             self._record_site_unavailable(

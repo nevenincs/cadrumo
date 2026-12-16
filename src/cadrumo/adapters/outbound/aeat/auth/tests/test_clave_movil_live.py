@@ -16,6 +16,7 @@ from playwright.async_api import BrowserContext
 
 from ......application.auth.session_types import AeatLoginAssertion, AeatSession, ClaveMovilSessionDetail
 from ......core.config import Settings, load_settings
+from ......domain.calculations.registry.authority import PinnedAuthorityOperation
 from ......tests.live_gate import requires_live_enabled
 from .....persistence.profile.tests.profile_registration import live_clave_movil_profile
 from ...browser.factory import default_browser_session_factory
@@ -65,7 +66,9 @@ async def test_clave_movil_playwright_entrypoint_reaches_live_selector() -> None
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("live_clave_movil_profile")
-async def test_clave_movil_provider_probes_persisted_session_with_central_playwright() -> None:
+async def test_clave_movil_provider_probes_persisted_session_with_central_playwright(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Real provider + central Playwright verify an existing encrypted Cl@ve session."""
 
     settings = _settings_or_skip()
@@ -83,7 +86,7 @@ async def test_clave_movil_provider_probes_persisted_session_with_central_playwr
 
     provider = ClaveMovilAuthProvider(settings, browser_session_factory=_central_browser_session)
     try:
-        session, assertion = await provider.probe_persisted_session()
+        session, assertion = await provider.probe_persisted_session(authority=authority_operation)
         assert isinstance(session, AeatSession)
         assert session.identity_nif == settings.cadrumo_clave_movil_dni_nie.get_secret_value().strip().upper()
         assert isinstance(session.provider_detail, ClaveMovilSessionDetail)
@@ -97,7 +100,9 @@ async def test_clave_movil_provider_probes_persisted_session_with_central_playwr
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("live_clave_movil_profile")
-async def test_clave_movil_provider_full_login_with_central_playwright_when_explicitly_enabled() -> None:
+async def test_clave_movil_provider_full_login_with_central_playwright_when_explicitly_enabled(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Run the real Cl@ve Móvil login flow through the centralized Playwright backend."""
 
     settings = _settings_or_skip()
@@ -108,11 +113,11 @@ async def test_clave_movil_provider_full_login_with_central_playwright_when_expl
 
     provider = ClaveMovilAuthProvider(settings, browser_session_factory=_central_browser_session)
     try:
-        session = await provider.authenticate()
+        session = await provider.authenticate(authority=authority_operation)
         assert isinstance(session, AeatSession)
         assert session.identity_nif == settings.cadrumo_clave_movil_dni_nie.get_secret_value().strip().upper()
         assert isinstance(session.provider_detail, ClaveMovilSessionDetail)
-        assertion = await provider.verify(session)
+        assertion = await provider.verify(session, authority=authority_operation)
         assert assertion.is_valid is True, (
             f"fresh Cl@ve login assertion failed: status={assertion.status_code} error={assertion.error_message}"
         )
@@ -132,7 +137,7 @@ async def test_clave_movil_provider_full_login_with_central_playwright_when_expl
 
     probe_provider = ClaveMovilAuthProvider(settings, browser_session_factory=_central_browser_session)
     try:
-        resumed_session, resumed_assertion = await probe_provider.probe_persisted_session()
+        resumed_session, resumed_assertion = await probe_provider.probe_persisted_session(authority=authority_operation)
         assert isinstance(resumed_session, AeatSession)
         assert resumed_session.identity_nif == settings.cadrumo_clave_movil_dni_nie.get_secret_value().strip().upper()
         assert isinstance(resumed_session.provider_detail, ClaveMovilSessionDetail)

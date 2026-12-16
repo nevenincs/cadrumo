@@ -462,7 +462,7 @@ def calculate_and_verify_modelo_303_revision(
     the revision is reloaded after verification so it carries the state the
     gate left it in.
     """
-    taxpayer_nif = synthetic_valid_nif(12_345_678)
+    taxpayer_nif = synthetic_valid_nif(12_345_678, authority=operation)
     bucket_id = seed_profile(
         tax_id=taxpayer_nif,
         profile_overrides={"identity.surnames": "Test Surnames", **QUARTERLY_303_FILER_FACTS},

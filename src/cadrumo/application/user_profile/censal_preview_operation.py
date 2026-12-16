@@ -228,19 +228,14 @@ def _load_exact_baseline(
 
 
 def _build_preview_result(
-    *,
-    profile_id: UUID,
-    record: UserProfileRecord,
-    observation: CensalObservation,
+    *, profile_id: UUID, record: UserProfileRecord, observation: CensalObservation, authority: GovernedFactSource
 ) -> CensalPreviewOperationResult:
     """Reconcile one observation against full fact history without writing."""
     if record.profile_id != str(profile_id):
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
     projected = censal_facts_from_read(observation)
     reconciliation = reconcile_censal_read(
-        record,
-        projected,
-        incoming_identity=observation.identity.nif,
+        record, projected, incoming_identity=observation.identity.nif, authority=authority
     )
     adopted = _preview_facts(reconciliation.adopted)
     unchanged = unchanged_preview_facts(projected, reconciliation)
@@ -370,7 +365,9 @@ class CensalPreviewOperationExecutor:
             # The read wrote nothing to the profile; only a recorded sign-in session is an effect.
             await context.events.effect(session_receipt.combine(OperationEffect.NONE))
             raise
-        result = _build_preview_result(profile_id=UUID(profile_id), record=current, observation=observation)
+        result = _build_preview_result(
+            profile_id=UUID(profile_id), record=current, observation=observation, authority=context.authority_operation
+        )
         if len(canonical_json_bytes(result.model_dump(mode="json"))) > PROJECTION_RESULT_MAX_BYTES:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
 

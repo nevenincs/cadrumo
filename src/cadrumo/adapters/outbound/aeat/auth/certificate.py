@@ -54,6 +54,7 @@ from .....core.identity.documents import IdentityDocument, IdentityError
 from .....core.logging import get_logger
 from .....core.models import STRICT_FROZEN_CONFIG
 from .....core.time.utc import coerce_utc_aware
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.tax_id_runtime import (
     validate_runtime_identity,
     validate_runtime_spanish_tax_id,
@@ -636,7 +637,7 @@ def _normalise_candidate(candidate: str) -> str:
     return _SERIAL_PREFIX_RE.sub("", stripped).upper()
 
 
-def _persona_fisica_identifier(candidate: str) -> str | None:
+def _persona_fisica_identifier(candidate: str, *, authority: GovernedFactSource) -> str | None:
     """Return the canonical registry-recognised persona-física identifier.
 
     A DNI written without its leading zero is zero-padded to the canonical
@@ -649,19 +650,19 @@ def _persona_fisica_identifier(candidate: str) -> str | None:
     normalised = candidate.strip().upper()
     for candidate_form in (normalised, "0" + normalised):
         try:
-            identity_kind = validate_runtime_identity(candidate_form)
+            identity_kind = validate_runtime_identity(candidate_form, authority=authority)
         except IdentityError:
             continue
         if identity_kind not in (IdentityDocument.NIF, IdentityDocument.NIE):
             continue
         try:
-            return validate_runtime_spanish_tax_id(candidate_form)
+            return validate_runtime_spanish_tax_id(candidate_form, authority=authority)
         except IdentityError:
             continue
     return None
 
 
-def _trailing_persona_fisica_identifier(value: str) -> str | None:
+def _trailing_persona_fisica_identifier(value: str, *, authority: GovernedFactSource) -> str | None:
     """Resolve an identifier at the end of a common-name value.
 
     FNMT common names may contain a human-readable name, separators, and an
@@ -679,7 +680,7 @@ def _trailing_persona_fisica_identifier(value: str) -> str | None:
         start -= 1
     terminal = stripped[start:].upper()
     for candidate_start in range(len(terminal)):
-        identifier = _persona_fisica_identifier(terminal[candidate_start:])
+        identifier = _persona_fisica_identifier(terminal[candidate_start:], authority=authority)
         if identifier is not None:
             return identifier
     return None
@@ -702,7 +703,7 @@ def _iter_rdn_values(subject: str, oid: x509.ObjectIdentifier) -> list[str]:
     return [attribute.value for attribute in name.get_attributes_for_oid(oid) if isinstance(attribute.value, str)]
 
 
-def extract_nif_from_subject(cert: LoadedCertificate) -> str:
+def extract_nif_from_subject(cert: LoadedCertificate, *, authority: GovernedFactSource) -> str:
     r"""Return the FNMT taxpayer identifier encoded in ``cert``'s subject.
 
     FNMT *persona física* certificates carry the subject's NIF or
@@ -716,6 +717,7 @@ def extract_nif_from_subject(cert: LoadedCertificate) -> str:
 
     Args:
         cert: The loaded PKCS#12 certificate.
+        authority: Governed-fact authority the caller holds.
 
     Returns:
         The uppercase normalised NIF/NIE (e.g. ``"12345678Z"`` or
@@ -734,7 +736,7 @@ def extract_nif_from_subject(cert: LoadedCertificate) -> str:
     for raw in _iter_rdn_values(subject, NameOID.SERIAL_NUMBER):
         candidate = _normalise_candidate(raw)
         try:
-            identity_kind = validate_runtime_identity(candidate)
+            identity_kind = validate_runtime_identity(candidate, authority=authority)
         except IdentityError:
             identity_kind = None
         if identity_kind is IdentityDocument.CIF:
@@ -743,12 +745,12 @@ def extract_nif_from_subject(cert: LoadedCertificate) -> str:
                 "(legal-entity). This project supports individual taxpayer "
                 "(persona física) certificates only.",
             )
-        identifier = _persona_fisica_identifier(candidate)
+        identifier = _persona_fisica_identifier(candidate, authority=authority)
         if identifier is not None:
             return identifier
 
     for cn in _iter_rdn_values(subject, NameOID.COMMON_NAME):
-        identifier = _trailing_persona_fisica_identifier(cn)
+        identifier = _trailing_persona_fisica_identifier(cn, authority=authority)
         if identifier is not None:
             return identifier
 

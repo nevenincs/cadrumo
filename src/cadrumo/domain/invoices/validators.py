@@ -20,13 +20,10 @@ from datetime import date
 
 from ...core.country_code import COUNTRY_CODE_ALPHA2_PATTERN
 from ...core.identity.nif_iva import normalise_nif_iva
-from ...core.identity.tax_id import validate_spanish_tax_id
-from ...core.time.clock import today_madrid
 from ..calculations.registry.eu_member_state_catalogue import resolve_eu_member_state_catalogue
 from ..calculations.registry.governed_fact_boundary import require_explicit_authority
 from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ..calculations.registry.nif_iva_catalogue import resolve_nif_iva_catalogue
-from ..calculations.registry.tax_id_format import tax_id_format
 from ..calculations.registry.tax_id_runtime import validate_runtime_spanish_tax_id
 from .errors import InvoiceValidationError
 
@@ -186,7 +183,7 @@ def validate_counterparty_tax_id(
         tax_id: The counterparty identifier as declared.
         country: The counterparty's ISO alpha-2 country, or ``None`` when the
             document states none.
-        authority: Optional explicit governed-fact source.
+        authority: The governed-fact source the caller holds.
 
     Returns:
         The identifier in the canonical form its regime's validator returns,
@@ -198,7 +195,5 @@ def validate_counterparty_tax_id(
     if country is None:
         return tax_id
     if country == _SPAIN_COUNTRY_CODE:
-        if authority is not None:
-            return validate_spanish_tax_id(tax_id, tax_id_format(authority, effective_date=today_madrid()))
-        return validate_runtime_spanish_tax_id(tax_id)
+        return validate_runtime_spanish_tax_id(tax_id, authority=authority)
     return validate_iva_number(tax_id, country, authority=authority)

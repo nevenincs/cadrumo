@@ -25,6 +25,7 @@ from ...core.errors.severity import BaseSeverity
 from ...core.i18n.auth_provider import describe_auth_provider_operator_impact
 from ...core.logging import get_logger
 from ...core.parsing.utils import enum_value
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from .errors import SubmissionPreflightError
 from .models import ModeloDraftStatus
 from .protocols import AuthProviderProbe, DeadlineWindowChecker, ModeloDraftLike
@@ -107,11 +108,7 @@ def _check_deadline_window(
         _logger.debug("preflight gate-3 ok: deadline window is open")
 
 
-def _check_auth_readiness(
-    auth_provider: AuthProviderProbe,
-    *,
-    skip: bool,
-) -> None:
+def _check_auth_readiness(auth_provider: AuthProviderProbe, *, skip: bool, authority: GovernedFactSource) -> None:
     """Enforce the fourth gate unless the workflow has no live AEAT call."""
     if skip:
         _logger.debug(
@@ -121,7 +118,7 @@ def _check_auth_readiness(
         return
 
     try:
-        description = auth_provider.describe()
+        description = auth_provider.describe(authority=authority)
     except CadrumoError as exc:
         _logger.warning("preflight gate-4 fail: auth provider describe raised", exc_info=True)
         raise SubmissionPreflightError(
@@ -194,6 +191,7 @@ class Preflight:
         today: date,
         skip_deadline_window: bool = False,
         skip_auth_readiness: bool = False,
+        authority: GovernedFactSource,
     ) -> None:
         """Run the four preflight gates against ``draft``.
 
@@ -213,6 +211,7 @@ class Preflight:
                 because the human uploads at the AEAT portal themselves.
                 Callers that perform an actual AEAT read/submission leave
                 the gate enabled (the default).
+            authority: Governed-fact authority the caller holds.
 
         Raises:
             SubmissionPreflightError: If any gate fails. The exception
@@ -232,4 +231,4 @@ class Preflight:
             today,
             skip=skip_deadline_window,
         )
-        _check_auth_readiness(self.auth_provider, skip=skip_auth_readiness)
+        _check_auth_readiness(self.auth_provider, skip=skip_auth_readiness, authority=authority)

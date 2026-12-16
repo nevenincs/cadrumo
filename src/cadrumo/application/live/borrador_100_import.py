@@ -26,6 +26,7 @@ from ...domain.calculations.registry.capture_scope import (
     borrador_import_year,
     published_capture_scope,
 )
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.calculations.registry.schema_extraction import ExtractionProfileDefinition
@@ -88,7 +89,7 @@ def prepare_borrador_100_import(
         extraction_profile=profile,
     )
     coverage = _require_parser_receipt(observation, profile=profile, digest=digest, filing_year=filing_year)
-    _require_document_belongs_to_profile(observation.tax_id, profile_tax_id())
+    _require_document_belongs_to_profile(observation.tax_id, profile_tax_id(), authority=operation)
     printed, blanks = _collect_printed_values(profile, observation.values)
     projection = project_printed_casillas(revision, printed, blank=blanks)
     return PreparedBorrador100Import(
@@ -171,25 +172,27 @@ def _require_parser_receipt(
     return coverage
 
 
-def _canonical_tax_id(value: str | None) -> str | None:
+def _canonical_tax_id(value: str | None, *, authority: GovernedFactSource) -> str | None:
     if value is None or not value.strip():
         return None
     try:
-        return validate_runtime_spanish_tax_id(value)
+        return validate_runtime_spanish_tax_id(value, authority=authority)
     except IdentityError:
         return None
 
 
-def _require_document_belongs_to_profile(document_tax_id: str | None, recorded_tax_id: str | None) -> None:
+def _require_document_belongs_to_profile(
+    document_tax_id: str | None, recorded_tax_id: str | None, *, authority: GovernedFactSource
+) -> None:
     """Refuse a capture of another taxpayer, or one whose ownership cannot be confirmed.
 
     Both identifiers are compared in the canonical form the censal ownership guard uses.
     Absence or a malformed identifier on either side is not a match.
     """
-    recorded = _canonical_tax_id(recorded_tax_id)
+    recorded = _canonical_tax_id(recorded_tax_id, authority=authority)
     if recorded is None:
         raise LiveApplicationInputError(translated_message="cli.app.live.borrador.import_profile_tax_id_unusable")
-    printed = _canonical_tax_id(document_tax_id)
+    printed = _canonical_tax_id(document_tax_id, authority=authority)
     if printed is None:
         raise LiveApplicationInputError(translated_message="cli.app.live.borrador.import_tax_id_unreadable")
     if printed != recorded:

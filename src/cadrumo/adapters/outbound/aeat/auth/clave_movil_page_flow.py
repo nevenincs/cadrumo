@@ -34,6 +34,7 @@ from .....core.external_constants import UTF_8_ENCODING
 from .....core.logging import get_logger
 from .....core.time.clock import now
 from .....core.type_guards import is_str_keyed_dict
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.remote_state_guard import RemoteOperation, assert_remote_operation_allowed
 from ....persistence.storage.runtime_repository import secure_object_repository_for_active_bucket
 from ....persistence.storage.secure_object_namespaces import CLAVE_MOVIL_DIAGNOSTICS_NAMESPACE
@@ -103,7 +104,7 @@ class ClaveMovilPageFlowMixin(abc.ABC):
         """Return the :class:`AeatClaveMovilSurface` constants from external config."""
 
     @abc.abstractmethod
-    def _attempt_context(self) -> dict[str, object]:
+    def _attempt_context(self, *, authority: GovernedFactSource) -> dict[str, object]:
         """Return a redacted diagnostic context dict for the current auth attempt."""
 
     # ── Page-driving helpers ────────────────────────────────────────────────
@@ -148,7 +149,9 @@ class ClaveMovilPageFlowMixin(abc.ABC):
             return None
         return extract_verification_code_from_html(html)
 
-    async def _drive_non_qr_fallback(self, page: BrowserPagePort, dni_nie: str) -> None:
+    async def _drive_non_qr_fallback(
+        self, page: BrowserPagePort, dni_nie: str, *, authority: GovernedFactSource
+    ) -> None:
         """Submit the configured non-QR DNI/NIE contrast form.
 
         DNI identities require ``CADRUMO_CLAVE_MOVIL_DNI_FECHA``; NIE identities
@@ -169,7 +172,7 @@ class ClaveMovilPageFlowMixin(abc.ABC):
         await wait_for(surface.nif_input_selector, timeout=self._navigation_timeout_ms)
         await fill(surface.nif_input_selector, "")
         await type_text(surface.nif_input_selector, dni_nie)
-        kind = classify_identity(dni_nie)
+        kind = classify_identity(dni_nie, authority=authority)
         if kind == "DNI":
             await wait_for(surface.dni_fecha_visible_selector, timeout=self._navigation_timeout_ms)
             fecha = (self._settings.cadrumo_clave_movil_dni_fecha or "").strip()
@@ -192,7 +195,7 @@ class ClaveMovilPageFlowMixin(abc.ABC):
             await type_text(surface.nie_soporte_input_selector, soporte)
         await wait_for(surface.continue_button_visible_selector, timeout=self._navigation_timeout_ms)
         await click(surface.continue_button_selector)
-        await self._raise_if_pending_request_error(page)
+        await self._raise_if_pending_request_error(page, authority=authority)
 
     async def _observe_clave_page(self, page: BrowserPagePort, target_path: str) -> ClaveMovilPageState:
         content = getattr(page, "content", None)
@@ -223,14 +226,16 @@ class ClaveMovilPageFlowMixin(abc.ABC):
             return True
         return state is ClaveMovilPageState.QR and not self._settings.cadrumo_clave_prefer_non_qr
 
-    async def _drive_clave_entry(self, page: BrowserPagePort, *, dni_nie: str, target_path: str) -> None:
+    async def _drive_clave_entry(
+        self, page: BrowserPagePort, *, dni_nie: str, target_path: str, authority: GovernedFactSource
+    ) -> None:
         """Reach a challenge or accepted session from the state AEAT actually renders."""
         acted: set[ClaveMovilPageState] = set()
         try:
             async with asyncio.timeout(self._navigation_timeout_ms / 1000) as budget:
                 while True:
                     state = await self._observe_clave_page(page, target_path)
-                    await self._raise_if_pending_request_error(page)
+                    await self._raise_if_pending_request_error(page, authority=authority)
                     if self._clave_entry_ready(state):
                         return
                     # Never send a second identity submission merely because its
@@ -241,7 +246,7 @@ class ClaveMovilPageFlowMixin(abc.ABC):
                         elif state is ClaveMovilPageState.QR:
                             await page.click(self._clave_surface().non_qr_link_selector)
                         elif state is ClaveMovilPageState.IDENTITY:
-                            await self._drive_non_qr_fallback(page, dni_nie)
+                            await self._drive_non_qr_fallback(page, dni_nie, authority=authority)
                             # The submission issues AEAT's petition, which stays valid for the
                             # whole approval window; page-load budgets must not cut it short.
                             budget.reschedule(
@@ -252,7 +257,9 @@ class ClaveMovilPageFlowMixin(abc.ABC):
                     await asyncio.sleep(0.2)
         except TimeoutError as exc:
             await self._cancel_pending_auth_request(page)
-            diagnostic_id = await self._dump_diagnostic(page, reason=AuthDiagnosticReason.CLAVE_ENTRY_STATE_NOT_REACHED)
+            diagnostic_id = await self._dump_diagnostic(
+                page, reason=AuthDiagnosticReason.CLAVE_ENTRY_STATE_NOT_REACHED, authority=authority
+            )
             raise ClaveMovilApprovalTimeoutError(
                 "AEAT Cl@ve Móvil did not reach a recognised waiting, representation or "
                 "authenticated state within the login budget.",
@@ -297,6 +304,7 @@ class ClaveMovilPageFlowMixin(abc.ABC):
         target_path: str,
         verification_code: str | None,
         used_non_qr_fallback: bool,
+        authority: GovernedFactSource,
     ) -> None:
         """Require an AEAT-observed Cl@ve waiting state before waiting further.
 
@@ -305,7 +313,7 @@ class ClaveMovilPageFlowMixin(abc.ABC):
         helper persists a :class:`SensitivityClass` ``SESSION`` diagnostic and
         raises :class:`ClaveMovilApprovalTimeoutError` with the diagnostic id.
         """
-        await self._raise_if_pending_request_error(page)
+        await self._raise_if_pending_request_error(page, authority=authority)
         current_url = getattr(page, "url", "") or ""
         surface = self._clave_surface()
         if await self._observe_clave_page(page, target_path) is ClaveMovilPageState.AUTHENTICATED:
@@ -327,7 +335,9 @@ class ClaveMovilPageFlowMixin(abc.ABC):
             )
             return
 
-        diagnostic_id = await self._dump_diagnostic(page, reason=AuthDiagnosticReason.PUSH_WAIT_STATE_NOT_REACHED)
+        diagnostic_id = await self._dump_diagnostic(
+            page, reason=AuthDiagnosticReason.PUSH_WAIT_STATE_NOT_REACHED, authority=authority
+        )
         raise ClaveMovilApprovalTimeoutError(
             "AEAT Cl@ve Móvil did not reach a browser-observed confirmation waiting state "
             "after submitting the login form.",
@@ -342,7 +352,7 @@ class ClaveMovilPageFlowMixin(abc.ABC):
             },
         )
 
-    async def _raise_if_pending_request_error(self, page: BrowserPagePort) -> None:
+    async def _raise_if_pending_request_error(self, page: BrowserPagePort, *, authority: GovernedFactSource) -> None:
         """Detect AEAT's 'petición pendiente' refusal page and fail fast.
 
         After the configured continue button is clicked, AEAT sometimes returns the
@@ -366,7 +376,9 @@ class ClaveMovilPageFlowMixin(abc.ABC):
         normalized = " ".join(html.replace("\xa0", " ").split()).lower()
         pending_markers = self._clave_surface().pending_petition_text_markers
         if any(marker in normalized for marker in pending_markers):
-            diagnostic_id = await self._dump_diagnostic(page, reason=AuthDiagnosticReason.PENDING_REQUEST_REFUSAL)
+            diagnostic_id = await self._dump_diagnostic(
+                page, reason=AuthDiagnosticReason.PENDING_REQUEST_REFUSAL, authority=authority
+            )
             raise ClaveMovilApprovalTimeoutError(
                 "AEAT refused to issue a new Cl@ve Móvil authentication request: a prior "
                 "authentication request is still pending server-side.",
@@ -505,7 +517,9 @@ class ClaveMovilPageFlowMixin(abc.ABC):
 
         on("dialog", _handle)
 
-    async def _dump_diagnostic(self, page: BrowserPagePort, *, reason: str) -> str | None:
+    async def _dump_diagnostic(
+        self, page: BrowserPagePort, *, reason: str, authority: GovernedFactSource
+    ) -> str | None:
         """Capture page URL + HTML + screenshot on login failure for offline triage.
 
         Stores artefacts as encrypted session-class objects so a human
@@ -524,7 +538,7 @@ class ClaveMovilPageFlowMixin(abc.ABC):
                 "reason": reason,
                 "url": url,
                 "captured_at": captured_at.isoformat(),
-                "auth_attempt": self._attempt_context(),
+                "auth_attempt": self._attempt_context(authority=authority),
             }
             if self._is_authenticated_representation_landing(url):
                 payload.update(
@@ -589,10 +603,7 @@ class ClaveMovilPageFlowMixin(abc.ABC):
         return bool(context.get("diagnostic_id"))
 
     async def _wait_for_post_auth_landing(
-        self,
-        page: BrowserPagePort,
-        target_path: str,
-        timeout_ms: int,
+        self, page: BrowserPagePort, target_path: str, timeout_ms: int, *, authority: GovernedFactSource
     ) -> None:
         """Poll until the browser reaches ``target_path`` or timeout.
 
@@ -605,7 +616,7 @@ class ClaveMovilPageFlowMixin(abc.ABC):
         while time.perf_counter() < deadline:
             current = getattr(page, "url", "") or ""
             surface = self._clave_surface()
-            await self._raise_if_pending_request_error(page)
+            await self._raise_if_pending_request_error(page, authority=authority)
             if await self._observe_clave_page(page, target_path) is ClaveMovilPageState.AUTHENTICATED:
                 return
             # Only match the representation dispatcher when it is the URL PATH,

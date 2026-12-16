@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from ...core.auth_provider import AuthProviderDescription
 from ...core.errors.severity import BaseSeverity
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from .models import ModeloPresentado
 
 if TYPE_CHECKING:  # pragma: no cover — type-only import
@@ -47,7 +48,7 @@ class AuthProviderProbe(Protocol):
         """Provider kind identifier consumed by the preflight gate."""
         ...
 
-    def describe(self) -> AuthProviderDescription:
+    def describe(self, *, authority: GovernedFactSource) -> AuthProviderDescription:
         """Return the active provider's :class:`core.auth_provider.AuthProviderDescription`."""
         ...
 

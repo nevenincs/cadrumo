@@ -744,7 +744,7 @@ def _m145_value_issues(
                 casilla=casilla,
             ),
         )
-    value_issue = m145_value_shape_issue(casilla, value)
+    value_issue = m145_value_shape_issue(casilla, value, authority=operation)
     if value_issue is not None:
         issues.append(
             _issue(

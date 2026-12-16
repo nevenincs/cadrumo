@@ -71,6 +71,7 @@ from .....core.i18n.render import tr
 from .....core.identity.tax_id import tax_id_identity_token
 from .....core.logging import get_logger
 from .....core.time.clock import now
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.user_profile.errors import UserProfileError
 from ..browser.desktop import interactive_desktop_available
 from ..playwright import PlaywrightTimeoutError
@@ -156,14 +157,12 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
 
     # ── Protocol surface ────────────────────────────────────────────────────
 
-    async def authenticate(self) -> AeatSession:
+    async def authenticate(self, *, authority: GovernedFactSource) -> AeatSession:
         """Run the provider-neutral Cl@ve Móvil login flow."""
-        return await self.authenticate_for_target(target_url=None)
+        return await self.authenticate_for_target(target_url=None, authority=authority)
 
     async def authenticate_for_target(
-        self,
-        *,
-        target_url: str | None = None,
+        self, *, target_url: str | None = None, authority: GovernedFactSource
     ) -> AeatSession:
         """Run the Cl@ve Móvil login flow and return an :class:`AeatSession`.
 
@@ -185,14 +184,11 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
                     "ClaveMovilAuthProvider retained browser resources after close",
                     translated_message="errors.auth.auth_auth_provider_cleanup",
                 )
-            dni_nie = self._require_identity()
+            dni_nie = self._require_identity(authority=authority)
             resume_path = self._storage_state_path()
             if session_store.exists(resume_path):
                 try:
-                    return await self._resume_locked(
-                        resume_path,
-                        target_url=target_url,
-                    )
+                    return await self._resume_locked(resume_path, target_url=target_url, authority=authority)
                 except AeatLoginAssertionError as exc:
                     log.info(
                         "ClaveMovilAuthProvider: persisted session unusable; falling back to fresh login (%s)",
@@ -201,15 +197,14 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
                     self._invalidate_persisted(resume_path)
 
             return await self._fresh_login_locked(
-                dni_nie=dni_nie,
-                storage_state_path=resume_path,
-                target_url=target_url,
+                dni_nie=dni_nie, storage_state_path=resume_path, target_url=target_url, authority=authority
             )
 
     async def probe_persisted_session(
         self,
         *,
         target_url: str | None = None,
+        authority: GovernedFactSource,
     ) -> tuple[AeatSession, AeatLoginAssertion]:
         """Probe the encrypted persisted session without side effects.
 
@@ -280,7 +275,7 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
                 # read surface will use the session and fail as a read error
                 # if AEAT rejects it for the target application.
                 del target_url
-                assertion = await self._verify_in_work(session, target_url=None)
+                assertion = await self._verify_in_work(session, target_url=None, authority=authority)
                 return self._finalize_probe_result(
                     session,
                     metadata,
@@ -296,7 +291,9 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
                 self.active_session = None
                 raise
 
-    async def adopt_view_capture(self, storage_state: Mapping[str, object]) -> AeatSession:
+    async def adopt_view_capture(
+        self, storage_state: Mapping[str, object], *, authority: GovernedFactSource
+    ) -> AeatSession:
         """Record a Sede view's captured state as this identity's session and prove it.
 
         The person signed in inside the view, by any Cl@ve route. The capture is
@@ -320,7 +317,7 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
                     "ClaveMovilAuthProvider retained browser resources after close",
                     translated_message="errors.auth.auth_auth_provider_cleanup",
                 )
-            dni_nie = self._require_identity()
+            dni_nie = self._require_identity(authority=authority)
             path = self._storage_state_path()
             captured_at = now()
             self._persist_session(
@@ -335,7 +332,7 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
                     landing_url=self._default_target_url(),
                 ),
             )
-            session = await self._resume_locked(path, target_url=None, dispatch_selector=False)
+            session = await self._resume_locked(path, target_url=None, dispatch_selector=False, authority=authority)
             context = self._context
             if context is None:
                 raise AeatLoginAssertionError("a resumed view capture left no context to read its taxpayer in")
@@ -390,15 +387,16 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
             )
         return refreshed, assertion
 
-    async def verify(self, session: AeatSession) -> AeatLoginAssertion:
+    async def verify(self, session: AeatSession, *, authority: GovernedFactSource) -> AeatLoginAssertion:
         """Run the provider-neutral verification flow for ``session``."""
-        return await self.verify_for_target(session, target_url=None)
+        return await self.verify_for_target(session, target_url=None, authority=authority)
 
     async def verify_for_target(
         self,
         session: AeatSession,
         *,
         target_url: str | None = None,
+        authority: GovernedFactSource,
     ) -> AeatLoginAssertion:
         """Re-probe that ``session``'s cookies still unlock a Sede page.
 
@@ -416,7 +414,7 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
             An :class:`AeatLoginAssertion` describing the probe outcome.
         """
         async with self._lifecycle.work():
-            return await self._verify_in_work(session, target_url=target_url)
+            return await self._verify_in_work(session, target_url=target_url, authority=authority)
 
     async def _verify_in_work(
         self,
@@ -424,6 +422,7 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
         *,
         target_url: str | None,
         dispatch_selector: bool = True,
+        authority: GovernedFactSource,
     ) -> AeatLoginAssertion:
         """Verify a session while the caller holds the provider work lease.
 
@@ -468,7 +467,15 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
             target_path=target_path,
             navigation_timeout_ms=self._navigation_timeout_ms,
             is_authenticated_landing=self._authenticated_landing_predicate,
-            on_landing=self._dispatch_clave_selector_on_landing if dispatch_selector else None,
+            on_landing=(
+                (
+                    lambda page, landing_url, target_path: self._dispatch_clave_selector_on_landing(
+                        page, landing_url, target_path, authority=authority
+                    )
+                )
+                if dispatch_selector
+                else None
+            ),
             log_label="ClaveMovilAuthProvider.verify",
         )
         is_valid = outcome.session_cookie_present and bool(session.identity_nif)
@@ -494,16 +501,18 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
         page: BrowserPagePort,
         landing_url: str,
         target_path: str,
+        *,
+        authority: GovernedFactSource,
     ) -> bool:
         """Click through the Cl@ve selector page when the probe lands on it."""
         if self._clave_surface().selector_access_path_marker in urlsplit(landing_url).path:
             await self._click_clave_movil_button(page)
         elif not self._is_authenticated_representation_landing(landing_url):
             return False
-        await self._wait_for_post_auth_landing(page, target_path, self._navigation_timeout_ms)
+        await self._wait_for_post_auth_landing(page, target_path, self._navigation_timeout_ms, authority=authority)
         return True
 
-    def describe(self) -> AuthProviderDescription:
+    def describe(self, *, authority: GovernedFactSource) -> AuthProviderDescription:
         """Return an :class:`AuthProviderDescription` for the Cl@ve Móvil provider state.
 
         Severity is set explicitly here so a normal pending state — Cl@ve
@@ -526,7 +535,7 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
                 health_summary=tr("application.auth.clave_movil.health.identity_unset"),
             )
         try:
-            classify_identity(dni_nie)
+            classify_identity(dni_nie, authority=authority)
         except ClaveMovilConfigurationError as exc:
             return AuthProviderDescription(
                 kind=self.kind,
@@ -565,7 +574,7 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
 
     # ── Identity + target helpers ───────────────────────────────────────────
 
-    def _require_identity(self) -> str:
+    def _require_identity(self, *, authority: GovernedFactSource) -> str:
         raw = unwrap_optional_secret(self._settings.cadrumo_clave_movil_dni_nie)
         if not raw:
             raise ClaveMovilConfigurationError(
@@ -573,7 +582,7 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
                 "before running `cadrumo-runtime config auth configure --provider clave_movil`.",
                 translated_message="adapters.auth.clave_movil.errors.dni_nie_not_set",
             )
-        classify_identity(raw)
+        classify_identity(raw, authority=authority)
         return raw.strip().upper()
 
     def _default_target_url(self) -> str:
@@ -619,11 +628,11 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
         )
 
     @override
-    def _attempt_context(self) -> dict[str, object]:
+    def _attempt_context(self, *, authority: GovernedFactSource) -> dict[str, object]:
         fresh_login_settings = self._fresh_login_settings()
         identity = unwrap_optional_secret(self._settings.cadrumo_clave_movil_dni_nie).strip()
         try:
-            identity_kind = classify_identity(identity)
+            identity_kind = classify_identity(identity, authority=authority)
         except ClaveMovilConfigurationError:
             identity_kind = "invalid_or_missing"
         auth_mode = "non_qr" if self._settings.cadrumo_clave_prefer_non_qr else "qr"
@@ -841,11 +850,7 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
     # ── Flow ────────────────────────────────────────────────────────────────
 
     async def _fresh_login_locked(
-        self,
-        *,
-        dni_nie: str,
-        storage_state_path: Path,
-        target_url: str | None,
+        self, *, dni_nie: str, storage_state_path: Path, target_url: str | None, authority: GovernedFactSource
     ) -> AeatSession:
         target = target_url or self._default_target_url()
         target_path = self._target_path_from_url(target)
@@ -863,7 +868,7 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
                 translated_message="adapters.auth.clave_movil.errors.desktop_unavailable",
                 context={"reason": "interactive_desktop_unavailable", "authentication_url": authentication_url},
             )
-        attempt_context = self._attempt_context()
+        attempt_context = self._attempt_context(authority=authority)
 
         session_like = await self._resolve_browser_session(settings=self._fresh_login_settings())
         self._browser_session = session_like
@@ -874,6 +879,7 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
             selector_url=selector_url,
             attempt_context=attempt_context,
             storage_state_path=storage_state_path,
+            authority=authority,
         )
 
         authenticated_at = now()
@@ -917,6 +923,7 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
         selector_url: str,
         attempt_context: dict[str, object],
         storage_state_path: Path,
+        authority: GovernedFactSource,
     ) -> tuple[BrowserContextPort, Mapping[str, object], str | None, str | None]:
         """Drive the fresh Cl@ve Móvil login page to a captured storage state.
 
@@ -942,10 +949,7 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
                 attempt_context=attempt_context,
             )
             verification_code = await self._run_clave_challenge(
-                page,
-                dni_nie=dni_nie,
-                target_path=target_path,
-                attempt_context=attempt_context,
+                page, dni_nie=dni_nie, target_path=target_path, attempt_context=attempt_context, authority=authority
             )
             storage_state = await context.storage_state()
             landing_url = getattr(page, "url", None)
@@ -954,7 +958,9 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
             if page is not None and not self._exception_already_has_diagnostic(exc):
                 try:
                     diagnostic_id = await self._dump_diagnostic(
-                        page, reason=f"{AUTH_DIAGNOSTIC_EXCEPTION_REASON_PREFIX}{type(exc).__name__}"
+                        page,
+                        reason=f"{AUTH_DIAGNOSTIC_EXCEPTION_REASON_PREFIX}{type(exc).__name__}",
+                        authority=authority,
                     )
                     if diagnostic_id is not None and isinstance(exc, AuthError):
                         exc.context = {**(exc.context or {}), "diagnostic_id": diagnostic_id}
@@ -1006,6 +1012,7 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
         dni_nie: str,
         target_path: str,
         attempt_context: dict[str, object],
+        authority: GovernedFactSource,
     ) -> str | None:
         """Drive the QR / non-QR challenge and wait for the post-auth landing."""
         use_non_qr = self._settings.cadrumo_clave_prefer_non_qr
@@ -1020,10 +1027,10 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
             attempt_context["headless"],
         )
 
-        await self._drive_clave_entry(page, dni_nie=dni_nie, target_path=target_path)
+        await self._drive_clave_entry(page, dni_nie=dni_nie, target_path=target_path, authority=authority)
         state = await self._observe_clave_page(page, target_path)
         if state in {ClaveMovilPageState.AUTHENTICATED, ClaveMovilPageState.REPRESENTATION}:
-            await self._wait_for_post_auth_landing(page, target_path, self._navigation_timeout_ms)
+            await self._wait_for_post_auth_landing(page, target_path, self._navigation_timeout_ms, authority=authority)
             return None
         verification_code = await self._extract_verification_code(page)
         await self._assert_push_wait_state(
@@ -1031,6 +1038,7 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
             target_path=target_path,
             verification_code=verification_code,
             used_non_qr_fallback=use_non_qr,
+            authority=authority,
         )
 
         timeout_ms = int(self._settings.cadrumo_clave_movil_timeout_ms)
@@ -1041,9 +1049,11 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
         )
 
         try:
-            await self._wait_for_post_auth_landing(page, target_path, timeout_ms)
+            await self._wait_for_post_auth_landing(page, target_path, timeout_ms, authority=authority)
         except (TimeoutError, PlaywrightTimeoutError) as exc:
-            diagnostic_id = await self._dump_diagnostic(page, reason=AuthDiagnosticReason.POST_AUTH_LANDING_TIMEOUT)
+            diagnostic_id = await self._dump_diagnostic(
+                page, reason=AuthDiagnosticReason.POST_AUTH_LANDING_TIMEOUT, authority=authority
+            )
             await self._cancel_pending_auth_request(page)
             current_url = getattr(page, "url", "") or ""
             raise ClaveMovilApprovalNotReceivedError(
@@ -1118,6 +1128,7 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
         *,
         target_url: str | None,
         dispatch_selector: bool = True,
+        authority: GovernedFactSource,
     ) -> AeatSession:
         persisted = self._load_persisted(storage_state_path)
         metadata = self._load_metadata(storage_state_path, persisted)
@@ -1157,7 +1168,9 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
             self._context = context
             self.active_session = session
 
-            assertion = await self._verify_in_work(session, target_url=target_url, dispatch_selector=dispatch_selector)
+            assertion = await self._verify_in_work(
+                session, target_url=target_url, dispatch_selector=dispatch_selector, authority=authority
+            )
             if not assertion.is_valid:
                 raise AeatLoginAssertionError(
                     "Cl@ve Móvil resume failed live verification: "

@@ -305,7 +305,9 @@ def _with_replaced_export_field(
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_spanish_tax_id_width_is_the_width_the_identifier_validator_enforces() -> None:
+def test_spanish_tax_id_width_is_the_width_the_identifier_validator_enforces(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """The declared identifier width must still be the one the validator refuses around.
 
     The export slot-width check asserts a ``profile_tax_id`` slot is exactly
@@ -315,14 +317,14 @@ def test_spanish_tax_id_width_is_the_width_the_identifier_validator_enforces() -
     a canonical identifier of that width validates, and padding or truncating it
     by one character is refused.
     """
-    canonical = validate_runtime_spanish_tax_id("B00015016")
+    canonical = validate_runtime_spanish_tax_id("B00015016", authority=governed_fact_scope)
 
-    width = runtime_tax_id_format().width
+    width = runtime_tax_id_format(authority=governed_fact_scope).width
     assert len(canonical) == width
     with pytest.raises(IdentityError, match=rf"exactly {width} characters"):
-        validate_runtime_spanish_tax_id(f"{canonical}0")
+        validate_runtime_spanish_tax_id(f"{canonical}0", authority=governed_fact_scope)
     with pytest.raises(IdentityError, match=rf"exactly {width} characters"):
-        validate_runtime_spanish_tax_id(canonical[:-1])
+        validate_runtime_spanish_tax_id(canonical[:-1], authority=governed_fact_scope)
 
 
 def test_draft_attribute_width_ruling_covers_every_declarable_attribute() -> None:
@@ -375,7 +377,7 @@ def test_validator_accepts_declarant_nif_draft_field_at_the_identifier_width(
                 "kind": CasillaFieldKind.DRAFT,
                 "draft_attribute": "profile_tax_id",
                 "literal": None,
-                "length": runtime_tax_id_format().width,
+                "length": runtime_tax_id_format(authority=governed_fact_scope).width,
             },
         )
     )
@@ -462,7 +464,9 @@ def test_validator_rejects_the_modelo_200_envelope_open_tag_collapsed_onto_one_d
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_validator_rejects_the_grupo_mercantil_parent_tin_slot_rebound_to_the_declarant() -> None:
+def test_validator_rejects_the_grupo_mercantil_parent_tin_slot_rebound_to_the_declarant(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """Re-binding M200's foreign-parent-TIN slot to the declarant must be refused.
 
     The real-site proof for the width check, and the standing regression against
@@ -502,7 +506,8 @@ def test_validator_rejects_the_grupo_mercantil_parent_tin_slot_rebound_to_the_de
         for layout in revision.export_layouts
         for record in layout.records
         for field in record.fields
-        if field.kind is CasillaFieldKind.DRAFT and field.length == runtime_tax_id_format().width
+        if field.kind is CasillaFieldKind.DRAFT
+        and field.length == runtime_tax_id_format(authority=governed_fact_scope).width
     )
     assert declarant_bound_slots == (), f"a draft field is bound at the Spanish tax id's width: {declarant_bound_slots}"
 
@@ -512,11 +517,11 @@ def test_validator_rejects_the_grupo_mercantil_parent_tin_slot_rebound_to_the_de
             "draft_attribute": ExportDraftAttribute.FILING_YEAR,
             "casilla_id": None,
             "literal": None,
-            "length": runtime_tax_id_format().width,
+            "length": runtime_tax_id_format(authority=governed_fact_scope).width,
         },
     )
     failures = validate_draft_field_slot_width(prefix=f"modelo 200 revision {revision.id}", field=misbound)
-    width = runtime_tax_id_format().width
+    width = runtime_tax_id_format(authority=governed_fact_scope).width
     assert any(f"to a slot of length {width}" in failure for failure in failures), failures
 
 

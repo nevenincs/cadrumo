@@ -30,6 +30,7 @@ from .....core.hashing import sha256_hex
 from .....core.identity.documents import IdentityDocument, IdentityError
 from .....core.logging import get_logger
 from .....core.operator_progress import OPERATOR_DISPLAY_CODE_PATTERN, OperatorProgress, emit_operator_progress
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.remote_state_guard import RemoteStateGuardPolicy
 from .....domain.calculations.registry.schema_base import EvidenceTier
 from .....domain.calculations.registry.tax_id_runtime import validate_runtime_identity
@@ -189,7 +190,7 @@ _VERIFICATION_CODE_TEXT_RE: Final[re.Pattern[str]] = re.compile(
 )
 
 
-def classify_identity(raw: str) -> str:
+def classify_identity(raw: str, *, authority: GovernedFactSource) -> str:
     """Return the configured Cl@ve identity kind as ``DNI`` or ``NIE``.
 
     Classification is the domain's, through
@@ -218,7 +219,7 @@ def classify_identity(raw: str) -> str:
     """
     value = (raw or "").strip().upper()
     try:
-        document = validate_runtime_identity(value)
+        document = validate_runtime_identity(value, authority=authority)
     except IdentityError as exc:
         raise ClaveMovilConfigurationError(
             translated_message="errors.auth.clave_movil_identity_checksum",
@@ -238,10 +239,10 @@ class ClaveIdentityProbeAdapter(ClaveIdentityProbePort):
     """Translate the concrete Cl@ve classifier for application probes."""
 
     @override
-    def classify(self, raw: str) -> ClaveIdentityProbeResult:
+    def classify(self, raw: str, *, authority: GovernedFactSource) -> ClaveIdentityProbeResult:
         """Return an application DTO instead of leaking provider exceptions."""
         try:
-            return ClaveIdentityObservation(kind=classify_identity(raw))
+            return ClaveIdentityObservation(kind=classify_identity(raw, authority=authority))
         except ClaveMovilConfigurationError as exc:
             return ClaveIdentityFailure(detail=str(exc))
 

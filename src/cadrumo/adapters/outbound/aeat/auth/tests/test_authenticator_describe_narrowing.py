@@ -6,6 +6,7 @@ from typing import NoReturn, cast
 
 import pytest
 from pydantic import SecretStr
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ......application.auth_credentials import unnamed_certificate_credentials
 from ......core.config import Settings
@@ -51,7 +52,7 @@ def test_unexpected_certificate_health_error_raises_auth_validation_error(tmp_pa
     )
 
     with pytest.raises(AuthValidationError) as raised:
-        auth.describe()
+        auth.describe(authority=pinned_operation_for_tests())
 
     assert str(raised.value)
 
@@ -76,7 +77,7 @@ def test_certificate_error_returns_unavailable_description(tmp_path: Path) -> No
         certificate_health_check=cast(CertificateHealthCheck, raise_certificate_error),
     )
 
-    description = auth.describe()
+    description = auth.describe(authority=pinned_operation_for_tests())
 
     assert description.available is False
     assert description.health_summary is not None and description.health_summary

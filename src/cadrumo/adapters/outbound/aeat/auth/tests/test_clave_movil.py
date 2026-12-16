@@ -16,7 +16,9 @@ from ......core.auth_provider import AuthProviderKind
 from ......core.config import Settings
 from ......core.i18n.render import tr
 from ......core.operator_progress import OperatorProgress, operator_progress_sink
+from ......domain.calculations.registry.authority import PinnedAuthorityOperation
 from ......domain.calculations.registry.errors import RegistryValidationError
+from ......domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ......domain.calculations.registry.remote_state_guard import RemoteOperation, assert_remote_operation_allowed
 from ......tests.log_records import delivered_records
 from .....persistence.storage.tests.secure_sql import isolated_runtime_profile
@@ -80,7 +82,9 @@ def test_auth_browser_action_policy_admits_aeat_sibling_and_refuses_external_hos
     ("identity", "expected_kind"),
     [("12345678Z", "DNI"), ("X0001500M", "NIE"), ("K0001000B", "DNI"), ("M0001002J", "DNI")],
 )
-def test_identity_classification_accepts_supported_people(identity: str, expected_kind: str) -> None:
+def test_identity_classification_accepts_supported_people(
+    identity: str, expected_kind: str, operation: PinnedAuthorityOperation
+) -> None:
     """Every natural-person document the domain recognises reaches the flow.
 
     The last two are the ones that did not. A ``K``/``L``/``M`` NIF is the
@@ -95,10 +99,12 @@ def test_identity_classification_accepts_supported_people(identity: str, expecte
     from the domain, so a document the domain recognises cannot be dropped by a
     pattern here that was never updated.
     """
-    assert classify_identity(identity) == expected_kind
+    assert classify_identity(identity, authority=operation) == expected_kind
 
 
-def test_identity_classification_refuses_an_organisation_by_naming_what_it_is() -> None:
+def test_identity_classification_refuses_an_organisation_by_naming_what_it_is(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A CIF is refused for a stated reason, and the refusal says which reason.
 
     Cl@ve Movil authenticates a natural person, so this exclusion is a real
@@ -108,20 +114,24 @@ def test_identity_classification_refuses_an_organisation_by_naming_what_it_is() 
     also true of a typo and of an empty string.
     """
     with pytest.raises(ClaveMovilConfigurationError) as excinfo:
-        classify_identity("B00015032")
+        classify_identity("B00015032", authority=operation)
     message = str(excinfo.value)
     assert "CIF" in message
     assert "natural person" in message
 
 
 @pytest.mark.parametrize("identity", ["B00015016", ""])
-def test_identity_classification_rejects_unsupported_identity(identity: str) -> None:
+def test_identity_classification_rejects_unsupported_identity(
+    identity: str, operation: PinnedAuthorityOperation
+) -> None:
     with pytest.raises(ClaveMovilConfigurationError, match=r"NIF|NIE|identity|CIF|empty"):
-        classify_identity(identity)
+        classify_identity(identity, authority=operation)
 
 
 @pytest.mark.parametrize("identity", ["12345678A", "X1234567M"])
-def test_identity_classification_rejects_checksum_invalid_identity(identity: str) -> None:
+def test_identity_classification_rejects_checksum_invalid_identity(
+    identity: str, operation: PinnedAuthorityOperation
+) -> None:
     """A correctly-shaped identifier with the wrong checksum letter is refused locally.
 
     ``12345678`` checksums to ``Z`` and ``X1234567`` to ``L``, so both values
@@ -135,7 +145,7 @@ def test_identity_classification_rejects_checksum_invalid_identity(identity: str
     ``str(exc)``.
     """
     with pytest.raises(ClaveMovilConfigurationError) as excinfo:
-        classify_identity(identity)
+        classify_identity(identity, authority=operation)
     error = excinfo.value
     assert error.translated_message == "errors.auth.clave_movil_identity_checksum"
     resolved = tr(error.translated_message)
@@ -145,7 +155,7 @@ def test_identity_classification_rejects_checksum_invalid_identity(identity: str
     assert isinstance(detail, str) and detail
 
 
-def test_attempt_context_uses_profile_storage_and_redacts_identity_values() -> None:
+def test_attempt_context_uses_profile_storage_and_redacts_identity_values(operation: PinnedAuthorityOperation) -> None:
     bucket_id = "25252525-2525-4252-8252-252525252525"
     with open_test_profile_session(bucket_id):
         register_minimal_profile(
@@ -159,7 +169,7 @@ def test_attempt_context_uses_profile_storage_and_redacts_identity_values() -> N
             cadrumo_clave_prefer_non_qr=True,
             cadrumo_clave_movil_timeout_ms=120_000,
         )
-        context = ClaveMovilAuthProvider(settings)._attempt_context()
+        context = ClaveMovilAuthProvider(settings)._attempt_context(authority=operation)
 
     serialized = json.dumps(context, sort_keys=True)
     assert context["auth_mode"] == "non_qr"
@@ -175,10 +185,7 @@ def test_attempt_context_uses_profile_storage_and_redacts_identity_values() -> N
     [(False, True, False), (False, False, False), (True, True, True), (True, False, False)],
 )
 def test_fresh_login_browser_mode_matches_the_authentication_flow(
-    tmp_path: Path,
-    non_qr: bool,
-    headless: bool,
-    expected_headless: bool,
+    tmp_path: Path, non_qr: bool, headless: bool, expected_headless: bool, operation: PinnedAuthorityOperation
 ) -> None:
     """Non-QR honors headless configuration; QR retains its visible scan page."""
     configured = Settings(
@@ -193,13 +200,12 @@ def test_fresh_login_browser_mode_matches_the_authentication_flow(
 
     assert configured.cadrumo_browser_headless is headless
     assert fresh.cadrumo_browser_headless is expected_headless
-    assert provider._attempt_context()["headless"] is expected_headless
+    assert provider._attempt_context(authority=operation)["headless"] is expected_headless
 
 
 @pytest.mark.parametrize("headless", [True, False])
 def test_an_unchosen_route_uses_the_app_request_and_keeps_the_headless_setting(
-    tmp_path: Path,
-    headless: bool,
+    tmp_path: Path, headless: bool, operation: PinnedAuthorityOperation
 ) -> None:
     """Without an explicit QR choice the provider never forces a visible browser."""
     configured = clave_movil_settings_for(tmp_path, CADRUMO_CLAVE_MOVIL_DNI_NIE="12345678Z").model_copy(
@@ -207,14 +213,14 @@ def test_an_unchosen_route_uses_the_app_request_and_keeps_the_headless_setting(
     )
     provider = ClaveMovilAuthProvider(configured)
 
-    context = provider._attempt_context()
+    context = provider._attempt_context(authority=operation)
 
     assert context["auth_mode"] == "non_qr"
     assert context["prefer_non_qr"] is True
     assert provider._fresh_login_settings().cadrumo_browser_headless is headless
 
 
-def test_an_explicit_qr_route_forces_a_visible_browser(tmp_path: Path) -> None:
+def test_an_explicit_qr_route_forces_a_visible_browser(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     """The QR code has to be seen, so a headless setting is overridden for it."""
     configured = clave_movil_settings_for(
         tmp_path,
@@ -223,7 +229,7 @@ def test_an_explicit_qr_route_forces_a_visible_browser(tmp_path: Path) -> None:
     ).model_copy(update={"cadrumo_browser_headless": True})
     provider = ClaveMovilAuthProvider(configured)
 
-    assert provider._attempt_context()["auth_mode"] == "qr"
+    assert provider._attempt_context(authority=operation)["auth_mode"] == "qr"
     assert provider._fresh_login_settings().cadrumo_browser_headless is False
 
 
@@ -237,9 +243,10 @@ def test_describe_reports_configuration_health(
     configured: bool,
     available: bool,
     severity: str,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     env = {} if identity is None else {"CADRUMO_CLAVE_MOVIL_DNI_NIE": identity}
-    description = ClaveMovilAuthProvider(clave_movil_settings_for(tmp_path, **env)).describe()
+    description = ClaveMovilAuthProvider(clave_movil_settings_for(tmp_path, **env)).describe(authority=operation)
     assert description.configured is configured
     assert description.available is available
     if severity:
@@ -249,28 +256,30 @@ def test_describe_reports_configuration_health(
         assert description.kind == AuthProviderKind.CLAVE_MOVIL
 
 
-def test_missing_identity_refuses_public_authenticate(tmp_path: Path) -> None:
+def test_missing_identity_refuses_public_authenticate(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     provider = ClaveMovilAuthProvider(clave_movil_settings_for(tmp_path))
 
-    async def run() -> None:
+    async def run(*, authority: GovernedFactSource) -> None:
         with pytest.raises(ClaveMovilConfigurationError, match=r"identity|NIF|NIE|configuration"):
-            await provider.authenticate()
+            await provider.authenticate(authority=authority)
 
-    clave_movil_run(run())
+    clave_movil_run(run(authority=operation))
 
 
-def test_probe_without_persisted_session_refuses_without_fresh_login(tmp_path: Path) -> None:
+def test_probe_without_persisted_session_refuses_without_fresh_login(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     provider = ClaveMovilAuthProvider(
         clave_movil_settings_for(tmp_path, CADRUMO_CLAVE_MOVIL_DNI_NIE="12345678Z"),
     )
 
-    async def run() -> None:
+    async def run(*, authority: GovernedFactSource) -> None:
         from ......core.errors.hierarchy import AeatLoginAssertionError
 
         with pytest.raises(AeatLoginAssertionError, match="no persisted"):
-            await provider.probe_persisted_session()
+            await provider.probe_persisted_session(authority=authority)
 
-    clave_movil_run(run())
+    clave_movil_run(run(authority=operation))
 
 
 def test_render_progress_banner_routes_only_to_armed_operator_sink() -> None:

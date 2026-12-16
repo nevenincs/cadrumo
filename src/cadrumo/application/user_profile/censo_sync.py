@@ -40,6 +40,7 @@ from ...core.logging import get_logger
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.parsing.dates import parse_ddmmyyyy_date
 from ...core.text_fold import fold_diacritics
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.tax_id_runtime import validate_runtime_spanish_tax_id
 from ...domain.user_profile.values import UserProfileFact
 from .censal_observation import CensalConsultation, CensalObservation, CensalObservationAddress
@@ -105,8 +106,7 @@ class CensalIdentityMismatchError(CensoSyncError):
 
 
 def _assert_read_belongs_to_this_profile(
-    recorded_identity: EffectiveFact | None,
-    incoming_tax_id: str | None,
+    recorded_identity: EffectiveFact | None, incoming_tax_id: str | None, *, authority: GovernedFactSource
 ) -> None:
     """Refuse a read whose fiscal identity is not the profile's.
 
@@ -186,13 +186,13 @@ def _assert_read_belongs_to_this_profile(
             translated_message="application.user_profile.errors.censal_read_identity_absent",
         )
     try:
-        existing = validate_runtime_spanish_tax_id(recorded_identity.value)
+        existing = validate_runtime_spanish_tax_id(recorded_identity.value, authority=authority)
     except IdentityError as exc:
         raise CensalIdentityMismatchError(
             translated_message="application.user_profile.errors.censal_read_identity_profile_malformed",
         ) from exc
     try:
-        incoming = validate_runtime_spanish_tax_id(incoming_tax_id or "")
+        incoming = validate_runtime_spanish_tax_id(incoming_tax_id or "", authority=authority)
     except IdentityError as exc:
         raise CensalIdentityMismatchError(
             translated_message="application.user_profile.errors.censal_read_identity_read_malformed",
@@ -388,6 +388,7 @@ def reconcile_censal_read(
     facts: Sequence[UserProfileFact],
     *,
     incoming_identity: str | None,
+    authority: GovernedFactSource,
 ) -> CensalReconciliation:
     """Split projected censal facts into safe adoptions and reported disagreements.
 
@@ -438,6 +439,7 @@ def reconcile_censal_read(
             collection named for adoption silently load-bearing for a
             guard, so removing a path from that collection would have
             switched the guard off with nothing failing.
+        authority: Governed-fact authority the caller holds.
 
     Returns:
         The :class:`CensalReconciliation` split.
@@ -445,7 +447,7 @@ def reconcile_censal_read(
     from .projections import record_to_effective_facts
 
     existing = record_to_effective_facts(record)
-    _assert_read_belongs_to_this_profile(existing.get(_TAX_ID_PATH), incoming_identity)
+    _assert_read_belongs_to_this_profile(existing.get(_TAX_ID_PATH), incoming_identity, authority=authority)
     adopted: list[UserProfileFact] = []
     divergences: list[tuple[str, str]] = []
     for fact in facts:

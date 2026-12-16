@@ -177,7 +177,7 @@ def _describe_backend_health(
             operator_scope_ports=operator_scope_ports,
             operation=operation,
         )
-        description = backend.describe()
+        description = backend.describe(authority=operation)
         return _BackendProbeOutcome(
             configured=configured and description.configured,
             available=description.available,

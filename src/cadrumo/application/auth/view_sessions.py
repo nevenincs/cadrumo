@@ -18,6 +18,7 @@ from ...core.errors.hierarchy import (
 from ...core.logging import get_logger
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operations import OperationEffect
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..auth_credentials import ActiveCertificateCredentials
 from ..workflow.persistence import workflow_state_repository
 from .acquisition_lock import (
@@ -135,7 +136,9 @@ class ViewSessionPublication(BaseModel):
 class _ViewCaptureProvider(Protocol):
     """Provider that authors and proves its own record for a view's captured storage state."""
 
-    async def adopt_view_capture(self, storage_state: Mapping[str, object]) -> AeatSession: ...
+    async def adopt_view_capture(
+        self, storage_state: Mapping[str, object], *, authority: GovernedFactSource
+    ) -> AeatSession: ...
 
 
 #: Providers whose own login can run inside the view, as assistance the person watches.
@@ -200,6 +203,7 @@ async def resume_view_session(
                     operator_scope_ports=operator_scope_ports,
                     profile_decode_context=profile_decode_context,
                     logs_in=False,
+                    authority=authority_operation,
                 )
             except (AuthProfileIdentityMismatchError, ClaveCredentialsIncompleteError):
                 return signed_out
@@ -213,7 +217,9 @@ async def resume_view_session(
                     operator_scope_ports=operator_scope_ports,
                     operation=authority_operation,
                 )
-                if not await _probe_stored_view_session(provider, expected_identity=expected_identity):
+                if not await _probe_stored_view_session(
+                    provider, expected_identity=expected_identity, authority=authority_operation
+                ):
                     return signed_out
                 if staged.has_changes:
                     async with effect_guard():
@@ -366,6 +372,7 @@ async def _publish_view_session_state_locked(
             operator_scope_ports=operator_scope_ports,
             profile_decode_context=profile_decode_context,
             logs_in=False,
+            authority=authority_operation,
         )
     except (AuthProfileIdentityMismatchError, ClaveCredentialsIncompleteError):
         return _standing(ViewSessionPublicationOutcome.VERIFICATION_FAILED, baseline)
@@ -392,7 +399,9 @@ async def _publish_view_session_state_locked(
                 operator_scope_ports=operator_scope_ports,
                 operation=authority_operation,
             )
-            refused = await _adopt_view_capture(provider, captured, expected_identity=expected_identity)
+            refused = await _adopt_view_capture(
+                provider, captured, expected_identity=expected_identity, authority=authority_operation
+            )
             if refused is not None:
                 return _standing(refused, baseline)
             return await _publish_staged_view_session(
@@ -532,13 +541,15 @@ async def _publish_staged_view_session(
     )
 
 
-async def _probe_stored_view_session(provider: AuthProvider, *, expected_identity: str | None) -> bool:
+async def _probe_stored_view_session(
+    provider: AuthProvider, *, expected_identity: str | None, authority: GovernedFactSource
+) -> bool:
     """Prove the stored record with the provider's persisted-session probe, never a fresh login."""
     async with provider_lifecycle(provider):
         if not isinstance(provider, PersistedSessionProbeProvider):
             return False
         try:
-            session, assertion = await provider.probe_persisted_session(target_url=None)
+            session, assertion = await provider.probe_persisted_session(target_url=None, authority=authority)
         except Exception as exc:
             _logger.debug(
                 "resume_view_session: provider refused the stored session failure=%s",
@@ -554,6 +565,7 @@ async def _adopt_view_capture(
     captured: Mapping[str, object],
     *,
     expected_identity: str | None,
+    authority: GovernedFactSource,
 ) -> ViewSessionPublicationOutcome | None:
     """Let the provider author and prove its own record for a view's capture.
 
@@ -566,7 +578,7 @@ async def _adopt_view_capture(
         if not isinstance(provider, _ViewCaptureProvider):
             return ViewSessionPublicationOutcome.VERIFICATION_FAILED
         try:
-            session = await provider.adopt_view_capture(captured)
+            session = await provider.adopt_view_capture(captured, authority=authority)
         except ViewCaptureIdentityMismatchError:
             _logger.debug("publish_view_session_state: the captured state is signed in as another taxpayer")
             return ViewSessionPublicationOutcome.IDENTITY_MISMATCH

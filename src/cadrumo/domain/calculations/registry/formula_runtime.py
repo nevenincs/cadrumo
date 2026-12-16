@@ -579,6 +579,7 @@ def _prepare_calculation_state(
     unresolved_observation_backed_casilla_ids: frozenset[CasillaId] = frozenset(),
     redirected_binding_casillas: Mapping[BindingId, tuple[CasillaId, ...]] | None = None,
     deferred_binding_ids: frozenset[BindingId] = frozenset(),
+    authority: GovernedFactSource,
 ) -> _CalculationState:
     """Build registry maps and mutable accumulators after channel validation."""
     _validate_external_value_ids(
@@ -606,8 +607,7 @@ def _prepare_calculation_state(
     parameters = {parameter.id: parameter for parameter in resolved.revision.parameters}
     casillas_by_id = casilla_membership_casillas_by_id(resolved.revision)
     resolved_text_inputs = validate_text_input_targets(
-        resolved.resolved_text_inputs,
-        casillas_by_id=casillas_by_id,
+        resolved.resolved_text_inputs, casillas_by_id=casillas_by_id, authority=authority
     )
     return _CalculationState(
         values=seeded.values,
@@ -777,6 +777,7 @@ def calculate_registry_snapshot[InputKey, InputValue, TextInputKey, TextInputVal
         unresolved_observation_backed_casilla_ids=unresolved_observation_backed_casilla_ids,
         redirected_binding_casillas=redirected_binding_casillas,
         deferred_binding_ids=deferred_binding_ids,
+        authority=operation,
     )
     retained, overrides = retained_formula_observations or {}, formula_overrides or {}
     _install_saved_formula_observations(resolved.revision, state, retained=retained, overrides=overrides)

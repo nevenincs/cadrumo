@@ -31,6 +31,7 @@ from cadrumo.core.errors.hierarchy import AeatLoginAssertionError
 from cadrumo.core.hashing import canonical_json_bytes
 from cadrumo.core.time.clock import now
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.tests.log_records import delivered_text
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
@@ -51,7 +52,8 @@ class _RecordingProvider:
         self.close_count = 0
         self.arguments: list[bytes] = []
 
-    async def authenticate(self) -> AeatSession:
+    async def authenticate(self, *, authority: GovernedFactSource) -> AeatSession:
+        del authority
         self.authentication_count += 1
         return AeatSession(
             authenticated_at=now(),
@@ -63,7 +65,8 @@ class _RecordingProvider:
             ),
         )
 
-    async def verify(self, session: AeatSession) -> AeatLoginAssertion:
+    async def verify(self, session: AeatSession, *, authority: GovernedFactSource) -> AeatLoginAssertion:
+        del authority
         self.verification_count += 1
         self.arguments.append(canonical_json_bytes(session.model_dump(mode="json")))
         assert isinstance(session.provider_detail, CertificateSessionDetail)
@@ -77,7 +80,8 @@ class _RecordingProvider:
             assertion_detail=CertificateLoginAssertionDetail(response_successful=self.verified),
         )
 
-    def describe(self) -> AuthProviderDescription:
+    def describe(self, *, authority: GovernedFactSource) -> AuthProviderDescription:
+        del authority
         return AuthProviderDescription(kind=self.kind, label="Recording certificate", configured=True, available=True)
 
     async def close(self) -> None:

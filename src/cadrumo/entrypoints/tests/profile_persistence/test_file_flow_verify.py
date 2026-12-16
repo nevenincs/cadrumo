@@ -397,6 +397,7 @@ def test_verify_records_deadline_state_as_informational_not_abort(repos: Repos) 
                 canonical_work_unit_period(work_unit),
                 today=T2.date(),
                 purpose=WorkflowPurpose.VERIFY,
+                authority=operation,
             ),
         )
 

@@ -425,7 +425,7 @@ def _calculated(
     inputs: Mapping[CasillaId | BindingId | RelationId, ModeloInputValue],
 ) -> RegistryCalculationResult:
     snapshot = _provider(period, operation).get_snapshot(_MODELO)
-    channels = draft_input_channels(snapshot, inputs)
+    channels = draft_input_channels(snapshot, inputs, authority=operation)
     return calculate_registry_snapshot(
         snapshot,
         operation=pinned_operation_for_tests(),

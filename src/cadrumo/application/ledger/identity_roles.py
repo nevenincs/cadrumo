@@ -202,11 +202,11 @@ def canonical_identity_token(
     )
     if country == "ES":
         try:
-            return validate_runtime_spanish_tax_id(stripped)
+            return validate_runtime_spanish_tax_id(stripped, authority=operation)
         except IdentityError:
             return None
 
-    spec = nif_iva_format_for_country(country)
+    spec = nif_iva_format_for_country(country, authority=operation)
     if spec is None:
         return None
     normalised = normalise_nif_iva(stripped)
