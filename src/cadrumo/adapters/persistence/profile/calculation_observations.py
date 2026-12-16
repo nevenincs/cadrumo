@@ -57,6 +57,7 @@ from cadrumo.domain.calculations.registry.ids import RevisionId
 from cadrumo.domain.iva_compensation.reconciliation import IvaCompensationReconciliationDecision
 from cadrumo.domain.modelos.filing_kind_evidence import ObservedFilingKind
 
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..storage.envelope.contract import Envelope
 from ..storage.envelope.secure_bound_repository import SecureBoundRepository
 from ..storage.errors import STORED_RECORD_FAILURES, SecureObjectRowIdentityError
@@ -218,7 +219,9 @@ class CalculationObservationRepository:
             member_nif=member_nif,
         )
 
-    def load_prior_definitiva_source_snapshot(self, prior_year: int) -> ProrrataPriorSettlementSourceSnapshot:
+    def load_prior_definitiva_source_snapshot(
+        self, prior_year: int, *, authority: GovernedFactSource
+    ) -> ProrrataPriorSettlementSourceSnapshot:
         """Read every possible unmembered prior definitive source row and its revision.
 
         The prior 390 and the 303 4T and 12 coordinates are all asserted at
@@ -231,7 +234,7 @@ class CalculationObservationRepository:
             observations: list[ObservationEnvelopePayload] = []
             revisions: list[ProrrataSourceRevision] = []
             objects = self._layers.secure_object_repository
-            for modelo, period_token in prior_definitiva_source_coordinates():
+            for modelo, period_token in prior_definitiva_source_coordinates(authority=authority):
                 identifier = observation_key_for_token(modelo, prior_year, period_token)
                 layers, revision = self._layers.load_revisioned(identifier)
                 if layers is not None and layers.effective is not None:

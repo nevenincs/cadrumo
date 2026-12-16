@@ -15,6 +15,7 @@ from decimal import Decimal
 from typing import Protocol, override
 
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ...domain.prorrata_register.protocols import ProrrataRegisterRepositoryProtocol
 from ...domain.prorrata_register.register import (
@@ -112,7 +113,9 @@ class ProrrataPriorSettlementSourceSnapshot:
 class ProrrataPriorSettlementSnapshotRepositoryProtocol(Protocol):
     """Load finite whole-entity 303 settlement sources with their row revisions."""
 
-    def load_prior_definitiva_source_snapshot(self, prior_year: int) -> ProrrataPriorSettlementSourceSnapshot:
+    def load_prior_definitiva_source_snapshot(
+        self, prior_year: int, *, authority: GovernedFactSource
+    ) -> ProrrataPriorSettlementSourceSnapshot:
         """Read unmembered prior-year terminal quarter/month rows and revisions."""
         ...
 

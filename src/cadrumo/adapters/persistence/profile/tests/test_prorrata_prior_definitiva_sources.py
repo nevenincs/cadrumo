@@ -29,6 +29,7 @@ from .....core.period import Period, StandardPeriodCode
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.binding_targets import casillas_by_binding
 from .....domain.calculations.registry.form_codes import form_for_role
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.prorrata_register_activity_bindings import (
     ProrrataActivityField,
     ProrrataRegisterActivityProvider,
@@ -143,10 +144,12 @@ def _save_periodic(
     )
 
 
-def _prior_sources(repo: CalculationObservationRepository, prior_year: int) -> tuple[ObservationEnvelopePayload, ...]:
+def _prior_sources(
+    repo: CalculationObservationRepository, prior_year: int, *, authority: GovernedFactSource
+) -> tuple[ObservationEnvelopePayload, ...]:
     held = (
         repo.load_observation(modelo, Period.from_year_and_code(prior_year, token))
-        for modelo, token in prior_definitiva_source_coordinates()
+        for modelo, token in prior_definitiva_source_coordinates(authority=authority)
     )
     return tuple(item for item in held if item is not None)
 
@@ -161,7 +164,7 @@ def test_the_prior_annual_summary_box_seeds_before_the_final_periodic_return(
         _save_periodic(repo, operation, prior_year)
         _save_annual(repo, operation, prior_year, (_ANNUAL_PERCENTAGE,))
         evaluation = evaluate_carried_prior_definitiva_seed_from_observations(
-            ejercicio=ejercicio, observations=_prior_sources(repo, prior_year), operation=operation
+            ejercicio=ejercicio, observations=_prior_sources(repo, prior_year, authority=operation), operation=operation
         )
 
     assert evaluation.findings == ()
@@ -184,7 +187,7 @@ def test_a_filer_exempt_from_the_annual_summary_seeds_from_the_final_periodic_re
         repo = CalculationObservationRepository(objects=profile.repository)
         _save_periodic(repo, operation, prior_year)
         evaluation = evaluate_carried_prior_definitiva_seed_from_observations(
-            ejercicio=ejercicio, observations=_prior_sources(repo, prior_year), operation=operation
+            ejercicio=ejercicio, observations=_prior_sources(repo, prior_year, authority=operation), operation=operation
         )
 
     seed = evaluation.seed
@@ -228,7 +231,7 @@ def test_a_held_return_stating_another_figure_blocks_the_statement(
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repo = CalculationObservationRepository(objects=profile.repository)
         _save_annual(repo, operation, prior_year, (_ANNUAL_PERCENTAGE,))
-        sources = _prior_sources(repo, prior_year)
+        sources = _prior_sources(repo, prior_year, authority=operation)
         contradicted = evaluate_carried_prior_definitiva_seed_from_observations(
             ejercicio=ejercicio, observations=sources, operation=operation, stated_percentage=Decimal("12")
         )
@@ -255,7 +258,7 @@ def test_an_annual_summary_with_several_activities_leaves_the_percentage_not_com
         _save_annual(repo, operation, prior_year, (_ANNUAL_PERCENTAGE, Decimal("30")))
         evaluation = evaluate_carried_prior_definitiva_seed_from_observations(
             ejercicio=ejercicio,
-            observations=_prior_sources(repo, prior_year),
+            observations=_prior_sources(repo, prior_year, authority=operation),
             operation=operation,
             stated_percentage=_ANNUAL_PERCENTAGE,
         )

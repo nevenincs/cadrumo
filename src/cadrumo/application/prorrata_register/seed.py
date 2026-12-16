@@ -171,7 +171,7 @@ class _OfficialPriorDefinitiva:
 
 def prior_definitiva_source_coordinates(
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[tuple[str, str], ...]:
     """Return every ``(modelo, period)`` coordinate a prior definitive can be read from.
 

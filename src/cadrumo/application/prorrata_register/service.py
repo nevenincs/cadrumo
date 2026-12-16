@@ -352,7 +352,7 @@ def _load_whole_seed_evaluation(
     operation: PinnedAuthorityOperation,
     stated_percentage: Decimal | None,
 ) -> tuple[ProrrataPriorSettlementSourceSnapshot, ProrrataPriorDefinitivaSeedEvaluation]:
-    source = observation_repository.load_prior_definitiva_source_snapshot(ejercicio - 1)
+    source = observation_repository.load_prior_definitiva_source_snapshot(ejercicio - 1, authority=operation)
     evaluation = evaluate_carried_prior_definitiva_seed_from_observations(
         ejercicio=ejercicio,
         observations=source.observations,

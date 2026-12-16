@@ -291,11 +291,10 @@ def _apportioning_whole_entity_entry(
 
 
 def _prior_source_observations(
-    observation_repository: CalculationObservationRepositoryProtocol,
-    ejercicio: int,
+    observation_repository: CalculationObservationRepositoryProtocol, ejercicio: int, *, authority: GovernedFactSource
 ) -> tuple[ObservationEnvelopePayload, ...]:
     observations: list[ObservationEnvelopePayload] = []
-    for modelo, token in prior_definitiva_source_coordinates():
+    for modelo, token in prior_definitiva_source_coordinates(authority=authority):
         payload = observation_repository.load_observation(modelo, Period.from_year_and_code(ejercicio - 1, token))
         if payload is not None:
             observations.append(payload)
@@ -316,7 +315,7 @@ def _source_findings(
         return ()
     cross_findings = cross_check_prorrata_entry_against_observations(
         entry,
-        observations=_prior_source_observations(observation_repository, work_unit.filing_year),
+        observations=_prior_source_observations(observation_repository, work_unit.filing_year, authority=operation),
         operation=operation,
     )
     contradiction = next((item for item in cross_findings if item.blocking), None)

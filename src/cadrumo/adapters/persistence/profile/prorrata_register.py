@@ -252,7 +252,7 @@ class ProrrataRegisterRepository:
         """Fence every possible unmembered prior definitive source row and the register in one transaction."""
         if source_snapshot.backend_identity is not self._objects.engine:
             raise StorageValidationError("prorrata seed source and target must share the same profile store")
-        coordinates = prior_definitiva_source_coordinates()
+        coordinates = prior_definitiva_source_coordinates(authority=operation)
         expected = {
             (
                 CALCULATION_OBSERVATIONS_NAMESPACE.namespace,
