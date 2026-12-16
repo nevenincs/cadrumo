@@ -3427,6 +3427,9 @@
 "desktop.ledger.overview.state": "Állapot",
 "desktop.ledger.overview.used_in": "Felhasználva",
 "desktop.ledger.overview.used_nowhere": "Egyik bevallásban sincs felhasználva",
+"desktop.ledger.panes.label": "A napló panelei",
+"desktop.ledger.panes.status": "Állapot és üzenetek",
+"desktop.ledger.panes.status_resize": "Az állapot és az üzenetek átméretezése",
 "desktop.ledger.paste.apply": "Beillesztés · {count}",
 "desktop.ledger.paste.blanks": "Üres cellák",
 "desktop.ledger.paste.blanks_note": "Az üres cella nem változtat semmit; csak a Delete töröl.",
@@ -4310,6 +4313,9 @@
 "desktop.operations.outcome.succeeded": "Sikeres",
 "desktop.operations.outcome.timed_out": "Időtúllépés",
 "desktop.operations.page_retired": "egy már nem létező oldal",
+"desktop.operations.panes.label": "A műveletek panelei",
+"desktop.operations.panes.status": "Állapot és üzenetek",
+"desktop.operations.panes.status_resize": "Az állapot és az üzenetek átméretezése",
 "desktop.operations.read_again": "Olvasd be újra",
 "desktop.operations.reference_copied": "Hivatkozás másolva",
 "desktop.operations.refresh": "Frissítés",
@@ -10941,5 +10947,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "e1b5af22026ab69875d0ca1f16d82317147d51bdc4c673b99d65f727952da46c"
+"source_sha256": "67bb12fc4276410385e13df75b5c8e84a8d08aa19e5132f57330eb4f98221c15"
 }

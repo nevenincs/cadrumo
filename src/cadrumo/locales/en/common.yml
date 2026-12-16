@@ -4510,6 +4510,10 @@ desktop:
       state: State
       used_in: Used in
       used_nowhere: Not used in any declaration
+    panes:
+      label: Ledger panels
+      status: Status and messages
+      status_resize: Resize the status and messages
     paste:
       apply: Paste {count}
       blanks: Blank cells
@@ -5566,6 +5570,10 @@ desktop:
       succeeded: Succeeded
       timed_out: Timed out
     page_retired: a page that no longer exists
+    panes:
+      label: Operations panels
+      status: Status and messages
+      status_resize: Resize the status and messages
     read_again: Read again
     reference_copied: Reference copied
     refresh: Refresh

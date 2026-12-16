@@ -3427,6 +3427,9 @@
 "desktop.ledger.overview.state": "Estat",
 "desktop.ledger.overview.used_in": "Usat a",
 "desktop.ledger.overview.used_nowhere": "No s'usa en cap declaració",
+"desktop.ledger.panes.label": "Taulers del llibre",
+"desktop.ledger.panes.status": "Estat i missatges",
+"desktop.ledger.panes.status_resize": "Canvia la mida de l'estat i els missatges",
 "desktop.ledger.paste.apply": "Enganxa {count}",
 "desktop.ledger.paste.blanks": "Cel·les en blanc",
 "desktop.ledger.paste.blanks_note": "Una cel·la en blanc no canvia res; només Supr buida.",
@@ -4310,6 +4313,9 @@
 "desktop.operations.outcome.succeeded": "Correcta",
 "desktop.operations.outcome.timed_out": "Temps esgotat",
 "desktop.operations.page_retired": "una pàgina que ja no existeix",
+"desktop.operations.panes.label": "Taulers de les operacions",
+"desktop.operations.panes.status": "Estat i missatges",
+"desktop.operations.panes.status_resize": "Canvia la mida de l'estat i els missatges",
 "desktop.operations.read_again": "Torna a llegir",
 "desktop.operations.reference_copied": "Referència copiada",
 "desktop.operations.refresh": "Actualitza",
@@ -10941,5 +10947,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "401efa96005ae6673f1cc2c18b85ba7f2ae0ac86cad0b87b61bd8a31ac84edec"
+"source_sha256": "f363246fd2b363dcad83a5f82219fd49a5fa31d8b818aa809a79a99446840eaf"
 }

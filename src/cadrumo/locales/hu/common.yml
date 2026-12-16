@@ -4576,6 +4576,10 @@ desktop:
       state: Állapot
       used_in: Felhasználva
       used_nowhere: Egyik bevallásban sincs felhasználva
+    panes:
+      label: A napló panelei
+      status: Állapot és üzenetek
+      status_resize: Az állapot és az üzenetek átméretezése
     paste:
       apply: Beillesztés · {count}
       blanks: Üres cellák
@@ -5654,6 +5658,10 @@ desktop:
       succeeded: Sikeres
       timed_out: Időtúllépés
     page_retired: egy már nem létező oldal
+    panes:
+      label: A műveletek panelei
+      status: Állapot és üzenetek
+      status_resize: Az állapot és az üzenetek átméretezése
     read_again: Olvasd be újra
     reference_copied: Hivatkozás másolva
     refresh: Frissítés

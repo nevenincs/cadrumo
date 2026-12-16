@@ -3427,6 +3427,9 @@
 "desktop.ledger.overview.state": "State",
 "desktop.ledger.overview.used_in": "Used in",
 "desktop.ledger.overview.used_nowhere": "Not used in any declaration",
+"desktop.ledger.panes.label": "Ledger panels",
+"desktop.ledger.panes.status": "Status and messages",
+"desktop.ledger.panes.status_resize": "Resize the status and messages",
 "desktop.ledger.paste.apply": "Paste {count}",
 "desktop.ledger.paste.blanks": "Blank cells",
 "desktop.ledger.paste.blanks_note": "A blank cell leaves the cell as it is; only Delete clears.",
@@ -4310,6 +4313,9 @@
 "desktop.operations.outcome.succeeded": "Succeeded",
 "desktop.operations.outcome.timed_out": "Timed out",
 "desktop.operations.page_retired": "a page that no longer exists",
+"desktop.operations.panes.label": "Operations panels",
+"desktop.operations.panes.status": "Status and messages",
+"desktop.operations.panes.status_resize": "Resize the status and messages",
 "desktop.operations.read_again": "Read again",
 "desktop.operations.reference_copied": "Reference copied",
 "desktop.operations.refresh": "Refresh",
@@ -10941,5 +10947,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "7a43d364ffd968262fa15d77d8ea6bfa63c2e4baec087a2fe4c27de913f74940"
+"source_sha256": "bfd4f3cbf5ca3bbbe9a867671b690284f80dd257a6981a6059b4bac910a560de"
 }

@@ -4599,6 +4599,10 @@ desktop:
       state: Estado
       used_in: Usado en
       used_nowhere: No se usa en ninguna declaración
+    panes:
+      label: Paneles del libro
+      status: Estado y mensajes
+      status_resize: Cambiar el tamaño del estado y los mensajes
     paste:
       apply: Pegar {count}
       blanks: Celdas en blanco
@@ -5680,6 +5684,10 @@ desktop:
       succeeded: Correcta
       timed_out: Tiempo agotado
     page_retired: una página que ya no existe
+    panes:
+      label: Paneles de las operaciones
+      status: Estado y mensajes
+      status_resize: Cambiar el tamaño del estado y los mensajes
     read_again: Leer de nuevo
     reference_copied: Referencia copiada
     refresh: Actualizar

@@ -3427,6 +3427,9 @@
 "desktop.ledger.overview.state": "Estado",
 "desktop.ledger.overview.used_in": "Usado en",
 "desktop.ledger.overview.used_nowhere": "No se usa en ninguna declaración",
+"desktop.ledger.panes.label": "Paneles del libro",
+"desktop.ledger.panes.status": "Estado y mensajes",
+"desktop.ledger.panes.status_resize": "Cambiar el tamaño del estado y los mensajes",
 "desktop.ledger.paste.apply": "Pegar {count}",
 "desktop.ledger.paste.blanks": "Celdas en blanco",
 "desktop.ledger.paste.blanks_note": "Una celda en blanco no cambia nada; solo Suprimir vacía.",
@@ -4310,6 +4313,9 @@
 "desktop.operations.outcome.succeeded": "Correcta",
 "desktop.operations.outcome.timed_out": "Tiempo agotado",
 "desktop.operations.page_retired": "una página que ya no existe",
+"desktop.operations.panes.label": "Paneles de las operaciones",
+"desktop.operations.panes.status": "Estado y mensajes",
+"desktop.operations.panes.status_resize": "Cambiar el tamaño del estado y los mensajes",
 "desktop.operations.read_again": "Leer de nuevo",
 "desktop.operations.reference_copied": "Referencia copiada",
 "desktop.operations.refresh": "Actualizar",
@@ -10941,5 +10947,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "c765d8721ce2e41c3dd371bdd84c74cad5b1fbe656932173eb2b1e48351346d3"
+"source_sha256": "141b4203a308197681dbbb53ba17d0b346b4f39109596e913d25d445cd5edc2e"
 }

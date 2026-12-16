@@ -4595,6 +4595,10 @@ desktop:
       state: Estat
       used_in: Usat a
       used_nowhere: No s'usa en cap declaració
+    panes:
+      label: Taulers del llibre
+      status: Estat i missatges
+      status_resize: Canvia la mida de l'estat i els missatges
     paste:
       apply: Enganxa {count}
       blanks: Cel·les en blanc
@@ -5676,6 +5680,10 @@ desktop:
       succeeded: Correcta
       timed_out: Temps esgotat
     page_retired: una pàgina que ja no existeix
+    panes:
+      label: Taulers de les operacions
+      status: Estat i missatges
+      status_resize: Canvia la mida de l'estat i els missatges
     read_again: Torna a llegir
     reference_copied: Referència copiada
     refresh: Actualitza
