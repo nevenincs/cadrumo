@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 from defusedxml import ElementTree as DefusedElementTree
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.directory_scan import scan_directory
 from ....core.resources.bundled_data import bundled_path
@@ -154,7 +155,8 @@ def test_the_accessor_and_the_table_agree(governed_fact_scope: PinnedAuthorityOp
     """The exported accessor returns exactly what the grounded table holds."""
     for community in ccaa_choices(authority=governed_fact_scope):
         assert (
-            modelo100_ccaa_codigo(community) == renta_modelo100_ccaa_codigos(authority=governed_fact_scope)[community]
+            modelo100_ccaa_codigo(community, authority=governed_fact_scope)
+            == renta_modelo100_ccaa_codigos(authority=governed_fact_scope)[community]
         )
 
 
@@ -238,17 +240,19 @@ def test_modelo100_ccaa_codigo_refuses_a_territory_with_no_codigo() -> None:
     naming the wrong territory still validates against AEAT's schema.
     """
     with pytest.raises(ValueError, match="no Modelo 100 CCAA código is assigned"):
-        modelo100_ccaa_codigo(_TerritoryWithoutCodigo.NO_RESIDENTE)
+        modelo100_ccaa_codigo(_TerritoryWithoutCodigo.NO_RESIDENTE, authority=pinned_operation_for_tests())
 
 
 @pytest.mark.parametrize("token", ["pais_vasco", "navarra", "no_residente", "", "MADRID"])
 def test_modelo100_ccaa_codigo_refuses_tokens_outside_the_catalogue(token: str) -> None:
     """Foral regimes and non-canonical spellings refuse."""
     with pytest.raises(ValueError, match="no Modelo 100 CCAA código is assigned"):
-        modelo100_ccaa_codigo(token)
+        modelo100_ccaa_codigo(token, authority=pinned_operation_for_tests())
 
 
 def test_canonical_tokens_resolve_the_same_as_their_enum_member(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """The join may hold either the member or its canonical token."""
     for community in ccaa_choices(authority=governed_fact_scope):
-        assert modelo100_ccaa_codigo(community.value) == modelo100_ccaa_codigo(community)
+        assert modelo100_ccaa_codigo(community.value, authority=governed_fact_scope) == modelo100_ccaa_codigo(
+            community, authority=governed_fact_scope
+        )

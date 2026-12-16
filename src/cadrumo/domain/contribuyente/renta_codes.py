@@ -84,7 +84,7 @@ class RentaDisabilityGrade(RegistryCodedEnum):
 def modelo100_ecivil_export_code(
     value: object,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> str:
     """Return a validated official Modelo 100 ECIVIL export code.
 
@@ -126,7 +126,7 @@ def renta_modelo100_ccaa_codigos(*, authority: GovernedFactSource) -> Mapping[CC
 def modelo100_ccaa_codigo(
     value: CCAA | str,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> str:
     """Return the official Modelo 100 código for an autonomous community.
 
@@ -135,7 +135,7 @@ def modelo100_ccaa_codigo(
             canonical lowercase token (``"madrid"``). Any other string is a
             community this export cannot name, and is refused rather than
             resolved.
-        authority: Optional explicit governed-fact authority.
+        authority: The governed-fact authority the caller holds.
 
     Returns:
         The código AEAT's Modelo 100 schema accepts for ``value``.

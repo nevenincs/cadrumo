@@ -23,11 +23,12 @@ See Also:
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from types import MappingProxyType
+from typing import Protocol
 from xml.etree import ElementTree
 
 from defusedxml import ElementTree as DefusedElementTree
@@ -598,7 +599,11 @@ def stamped_individual_return_titular(
 #: The value converters a registry XML declaration may name, by that name. An
 #: explicit table rather than a module-namespace lookup, so an import tidy-up
 #: cannot silently make a declared converter unavailable.
-_XML_VALUE_CONVERTERS: Mapping[str, Callable[[str], str]] = MappingProxyType(
+class _XmlValueConverter(Protocol):
+    def __call__(self, value: str, /, *, authority: GovernedFactSource) -> str: ...
+
+
+_XML_VALUE_CONVERTERS: Mapping[str, _XmlValueConverter] = MappingProxyType(
     {
         "modelo100_ccaa_codigo": modelo100_ccaa_codigo,
         "modelo100_ecivil_export_code": modelo100_ecivil_export_code,
@@ -641,6 +646,8 @@ def _apply_xml_dictionary_value_converter(
     entry: XmlDictionaryEntry,
     rendered: str,
     declarations: Mapping[str, str] | None,
+    *,
+    authority: GovernedFactSource,
 ) -> str:
     converter_name = declarations.get(f"xml.converter.{entry.field_id}") if declarations is not None else None
     if converter_name is None:
@@ -653,7 +660,7 @@ def _apply_xml_dictionary_value_converter(
             context={"converter": converter_name},
         )
     try:
-        converted = converter(rendered)
+        converted = converter(rendered, authority=authority)
         if not isinstance(converted, str):
             raise FilingExportDesignIntegrityError(
                 f"registry-selected XML converter {converter_name!r} returned a non-string value",
@@ -690,7 +697,7 @@ def _xml_dictionary_rendered_value(
     if routed is None:
         return None
     rendered = format_xml_dictionary_value(entry.data_type, routed, authority=authority)
-    converted = _apply_xml_dictionary_value_converter(entry, rendered, declarations)
+    converted = _apply_xml_dictionary_value_converter(entry, rendered, declarations, authority=authority)
     return canonical_xml_text(value_schema, entry.path, converted)
 
 
