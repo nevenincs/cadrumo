@@ -206,7 +206,7 @@ def _load_exact_baseline(
     baseline: CensalProfileBaseline,
     *,
     profile_decode_context: ProfileDecodeContext,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> UserProfileRecord:
     """Load the full encrypted record and reject a stale or mis-scoped baseline."""
     profile_id = require_active_bucket_id()

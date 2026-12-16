@@ -1110,7 +1110,7 @@ def _identity_document_applicability(
     schema: ProfileSchemaDefinition,
     values: Mapping[str, str],
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Callable[[ProfileFieldView], bool]:
     """Decide which rows concern the holder of the document the profile's tax identifier names.
 

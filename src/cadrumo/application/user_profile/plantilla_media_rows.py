@@ -108,7 +108,7 @@ def _load(
     profile_id: str,
     profile_decode_context: ProfileDecodeContext,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> UserProfileRecord:
     return ProfileRecordRepository.for_current_session(
         profile_id,

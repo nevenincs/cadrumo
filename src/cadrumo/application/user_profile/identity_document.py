@@ -26,7 +26,7 @@ PROFILE_TAX_ID_PATH: Final = "identity.tax_id"
 def profile_identity_document(
     values: Mapping[str, str],
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IdentityDocument | None:
     """Return the document the stated tax identifier is, or ``None`` while it is unstated or unreadable.
 

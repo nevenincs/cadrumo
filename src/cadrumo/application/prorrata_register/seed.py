@@ -304,7 +304,7 @@ def cross_check_prorrata_entry_against_observations(
 def operator_stated_seed_finding(
     seed: ProrrataPriorDefinitivaSeed,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataSeedFinding:
     """Disclose, without blocking, that the carried percentage is the taxpayer's own statement."""
     selected = require_governed_fact_authority(authority, subject="operator_stated_seed_finding")

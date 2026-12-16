@@ -199,7 +199,7 @@ def _judge_candidate(
     facts: tuple[UserProfileFact, ...],
     *,
     schema: ProfileSchemaDefinition,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> JudgedProfileFactChanges:
     from .validation import reject_invalid_profile_facts
 
@@ -267,7 +267,7 @@ def _publish_judged(
     judged: JudgedProfileFactChanges,
     door: ProfileFactWriteDoor,
     profile_decode_context: ProfileDecodeContext,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> UserProfileRecord:
     from .profile_record_repository import ProfileRecordRepository
 
@@ -439,7 +439,7 @@ def _judge_bounded_field_change(
     window: ProfileFactEffectiveWindow,
     *,
     schema: ProfileSchemaDefinition,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> JudgedProfileFactChanges:
     if (
         path not in schema.field_paths
