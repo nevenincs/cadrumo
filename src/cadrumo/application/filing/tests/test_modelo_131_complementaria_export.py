@@ -74,7 +74,7 @@ def _exported_file(tmp_path: Path, *, filing_year: int, period: str, complementa
             draft,
             output_path=output_path,
             producer_snapshot=snapshot,
-            product_software_identity=development_mock_software_identity(),
+            product_software_identity=development_mock_software_identity(authority=operation),
             prior_domiciliation_election=PriorDomiciliationElection.KEEP,
             schema_provider=provider,
             operation=operation,

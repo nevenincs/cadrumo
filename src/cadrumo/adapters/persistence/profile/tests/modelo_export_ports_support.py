@@ -126,7 +126,7 @@ def _compose_modelo_export_ports(
                 repository=RetencionObservationRepositoryAdapter(objects=objects),
             ),
             credit_resolution=CreditResolutionRepositoryAdapter(objects=objects),
-            product_software_identity=development_mock_software_identity(),
+            product_software_identity=development_mock_software_identity(authority=operation),
         )
 
 

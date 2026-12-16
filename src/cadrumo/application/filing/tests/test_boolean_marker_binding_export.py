@@ -85,7 +85,7 @@ def _exported_page_one_marker(tmp_path: Path, binding: str, position: int, answe
             draft,
             output_path=output_path,
             producer_snapshot=snapshot,
-            product_software_identity=development_mock_software_identity(),
+            product_software_identity=development_mock_software_identity(authority=operation),
             prior_domiciliation_election=PriorDomiciliationElection.KEEP,
             schema_provider=provider,
             operation=operation,

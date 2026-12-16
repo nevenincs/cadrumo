@@ -183,7 +183,7 @@ def test_a_modelo_131_complementaria_export_marks_only_its_second_dpa_page(tmp_p
             _approved_131_draft(("722", "845")),
             output_path=output_path,
             producer_snapshot=snapshot,
-            product_software_identity=development_mock_software_identity(),
+            product_software_identity=development_mock_software_identity(authority=operation),
             prior_domiciliation_election=PriorDomiciliationElection.KEEP,
             schema_provider=export_schema_provider(filing_year=2026, period="1T", modelos=("131",)),
             operation=operation,

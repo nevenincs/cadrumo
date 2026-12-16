@@ -249,7 +249,7 @@ def build_modelo_export_ports(
         credit_resolution=CreditResolutionRepositoryAdapter(objects=objects),
         # No AEAT-registered developer identity exists yet; the mock is graded
         # on every export result so no surface presents its file as presentable.
-        product_software_identity=development_mock_software_identity(),
+        product_software_identity=development_mock_software_identity(authority=operation),
     )
 
 

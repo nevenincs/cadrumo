@@ -244,7 +244,7 @@ def _m131_multi_activity_file(tmp_path: Path, *, complementaria: bool, filing_ye
             draft,
             output_path=output_path,
             producer_snapshot=producer_snapshot,
-            product_software_identity=development_mock_software_identity(),
+            product_software_identity=development_mock_software_identity(authority=operation),
             prior_domiciliation_election=PriorDomiciliationElection.KEEP,
             schema_provider=provider,
             operation=operation,
