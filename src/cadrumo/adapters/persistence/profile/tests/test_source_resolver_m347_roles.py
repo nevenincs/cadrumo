@@ -6,6 +6,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import seed_test_profile_record
@@ -106,7 +107,9 @@ def test_capability_parity_m349_declares_every_intracommunity_capability(
     tests and is exactly what a parity proof exists to catch.
     """
     repository = InvoiceCatalogueRepository(objects=secure_profile.repository)
-    repository.save(build_invoice_catalogue(_capability_bucket_invoices(BUCKET_ID)))
+    repository.save(
+        build_invoice_catalogue(_capability_bucket_invoices(BUCKET_ID)), operation=pinned_operation_for_tests()
+    )
     resolution = m349_resolution(repository)
 
     from cadrumo.domain.modelos.row_models import Modelo349OperadorRow
@@ -141,7 +144,9 @@ def test_capability_parity_m347_excludes_the_intracommunity_operations(
     counterparty under an ORDINARY operation still reaches the declaration.
     """
     repository = InvoiceCatalogueRepository(objects=secure_profile.repository)
-    repository.save(build_invoice_catalogue(_capability_bucket_invoices(BUCKET_ID)))
+    repository.save(
+        build_invoice_catalogue(_capability_bucket_invoices(BUCKET_ID)), operation=pinned_operation_for_tests()
+    )
 
     with bundled_indexed_authority().operation() as operation:
         resolution = source_resolver(repository).resolve(
@@ -184,7 +189,7 @@ def test_m347_declares_an_ordinary_operation_with_a_nonresident_counterparty(
         iva_category=IvaCategory("operacion_no_sujeta"),
     )
     repository = InvoiceCatalogueRepository(objects=secure_profile.repository)
-    repository.save(build_invoice_catalogue((service_sale,)))
+    repository.save(build_invoice_catalogue((service_sale,)), operation=pinned_operation_for_tests())
 
     with bundled_indexed_authority().operation() as operation:
         resolution = source_resolver(repository).resolve(

@@ -224,7 +224,7 @@ class _Ledger:
 class _Invoices:
     bucket_id = _BUCKET
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return InvoiceCatalogue()
 
 

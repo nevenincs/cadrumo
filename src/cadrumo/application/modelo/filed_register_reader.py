@@ -243,9 +243,9 @@ class _PassInvoiceReads:
         self._inner = inner
         self._catalogue: InvoiceCatalogue | None = None
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         if self._catalogue is None:
-            self._catalogue = self._inner.load()
+            self._catalogue = self._inner.load(operation=operation)
         return self._catalogue
 
 

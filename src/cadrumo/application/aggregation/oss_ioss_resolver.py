@@ -317,7 +317,7 @@ def project_oss_ioss_invoices_from_repositories(
         return OssIossInvoiceProjection()
     candidates: list[OssIossLedgerCandidate] = []
     contributing: list[Invoice] = []
-    catalogue = ports.invoice_reader.load()
+    catalogue = ports.invoice_reader.load(operation=operation)
     for invoice in catalogue.values():
         projected = _project_oss_invoice(invoice, window, catalogue, operation=operation)
         if projected:

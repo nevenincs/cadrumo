@@ -6,6 +6,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import TestRuntimeProfile
@@ -208,7 +209,9 @@ def test_the_informativas_are_unaffected_by_that_divergence(
     uncategorised record would fail rather than pass.
     """
     repository = InvoiceCatalogueRepository(objects=secure_profile.repository)
-    repository.save(build_invoice_catalogue((_same_facts_invoice(with_category=False),)))
+    repository.save(
+        build_invoice_catalogue((_same_facts_invoice(with_category=False),)), operation=pinned_operation_for_tests()
+    )
     with bundled_indexed_authority().operation() as operation:
         context = CalculationSourceContext(
             bucket_id=BUCKET_ID,
@@ -451,7 +454,7 @@ def test_an_unattributed_invoice_in_the_bucket_store_is_still_declared(
         base_total=Decimal("1000.00"),
         iva_category=IvaCategory("intra_community_supply"),
     )
-    repository.save(build_invoice_catalogue((unattributed,)))
+    repository.save(build_invoice_catalogue((unattributed,)), operation=pinned_operation_for_tests())
     resolution = m349_resolution(repository)
 
     assert resolution.binding_values["iva-349-declarante-numero-operadores"] == Decimal("1")
@@ -478,7 +481,7 @@ def test_an_invoice_naming_another_bucket_is_still_excluded(
         base_total=Decimal("500.00"),
         iva_category=IvaCategory("intra_community_supply"),
     )
-    repository.save(build_invoice_catalogue((foreign,)))
+    repository.save(build_invoice_catalogue((foreign,)), operation=pinned_operation_for_tests())
     resolution = m349_resolution(repository)
 
     assert resolution.binding_values["iva-349-declarante-numero-operadores"] == Decimal("0")

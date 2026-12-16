@@ -118,9 +118,9 @@ def _others() -> Transaction:
     )
 
 
-def _invoices(invoice: Invoice) -> InMemoryInvoiceCatalogueRepository:
+def _invoices(invoice: Invoice, *, operation: PinnedAuthorityOperation) -> InMemoryInvoiceCatalogueRepository:
     repository = InMemoryInvoiceCatalogueRepository()
-    repository.save(build_invoice_catalogue((invoice,)))
+    repository.save(build_invoice_catalogue((invoice,)), operation=operation)
     return repository
 
 
@@ -132,7 +132,11 @@ def test_the_expense_box_of_modelo_130_counts_the_linked_invoice_once(operation:
     row, invoice = _linked_expense()
 
     resolution = resolve_m130(
-        ActivityAssetHistory(), "4T", rows=(row, _others()), invoices=_invoices(invoice), operation=operation
+        ActivityAssetHistory(),
+        "4T",
+        rows=(row, _others()),
+        invoices=_invoices(invoice, operation=operation),
+        operation=operation,
     )
 
     assert (
@@ -146,7 +150,10 @@ def test_the_annual_chain_counts_the_linked_invoice_once_to_the_rendimiento_neto
 ) -> None:
     row, invoice = _linked_expense()
     resolution = resolve_m100(
-        ActivityAssetHistory(), rows=(row, _others()), invoices=_invoices(invoice), operation=operation
+        ActivityAssetHistory(),
+        rows=(row, _others()),
+        invoices=_invoices(invoice, operation=operation),
+        operation=operation,
     )
     revision = ledger_source_mesh_revision("100", str(_YEAR))
     expense_inputs = {

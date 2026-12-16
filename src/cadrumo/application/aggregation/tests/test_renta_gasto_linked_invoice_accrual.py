@@ -56,12 +56,14 @@ _EVIDENCE_ID = "evidence-0001"
 _BASE = Decimal("100.00")
 
 
-def _linked_ledger(*, link: bool) -> tuple[Transaction, InMemoryInvoiceCatalogueRepository]:
+def _linked_ledger(
+    *, link: bool, operation: PinnedAuthorityOperation
+) -> tuple[Transaction, InMemoryInvoiceCatalogueRepository]:
     """A paid expense row and its received invoice; the row names the invoice only when ``link`` is set."""
     bare = expense_row(_PAID_ON, evidence_id=None)
     invoice = received(_PAID_ON, linked=(bare.transaction_id,))
     repository = InMemoryInvoiceCatalogueRepository()
-    repository.save(build_invoice_catalogue((invoice,)))
+    repository.save(build_invoice_catalogue((invoice,)), operation=operation)
     if not link:
         return bare, repository
     return bare.model_copy(update={"invoice_id": invoice.invoice_id, "purchase_invoice_evidence_id": _EVIDENCE_ID}), (
@@ -79,7 +81,7 @@ def _accrual_gap(resolution: CalculationSourceResolution) -> bool:
 def test_a_row_linked_by_invoice_id_covers_its_accruing_invoice_in_the_instalment(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    row, invoices = _linked_ledger(link=True)
+    row, invoices = _linked_ledger(link=True, operation=operation)
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR, DEVENGO)))
     resolution = resolve_m130(
         ActivityAssetHistory(), "1T", rows=(row,), profile=profile, invoices=invoices, year=_YEAR, operation=operation
@@ -91,7 +93,7 @@ def test_a_row_linked_by_invoice_id_covers_its_accruing_invoice_in_the_instalmen
 def test_a_row_linked_by_invoice_id_covers_its_accruing_invoice_in_the_annual_return(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    row, invoices = _linked_ledger(link=True)
+    row, invoices = _linked_ledger(link=True, operation=operation)
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR, DEVENGO)))
     resolution = resolve_m100(
         ActivityAssetHistory(), rows=(row,), profile=profile, invoices=invoices, year=_YEAR, operation=operation
@@ -103,7 +105,7 @@ def test_a_row_linked_by_invoice_id_covers_its_accruing_invoice_in_the_annual_re
 def test_an_accruing_invoice_no_row_names_still_withholds_the_expense_boxes(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    row, invoices = _linked_ledger(link=False)
+    row, invoices = _linked_ledger(link=False, operation=operation)
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR, DEVENGO)))
     resolution = resolve_m130(
         ActivityAssetHistory(), "1T", rows=(row,), profile=profile, invoices=invoices, year=_YEAR, operation=operation
@@ -171,7 +173,7 @@ def test_a_supplier_refund_linked_by_invoice_id_to_a_correction_refuses_under_ca
     refund = _supplier_refund()
     corrected = _correction(linked=(refund.transaction_id,), authority=operation)
     repository = InMemoryInvoiceCatalogueRepository()
-    repository.save(build_invoice_catalogue((invoice, corrected)))
+    repository.save(build_invoice_catalogue((invoice, corrected)), operation=operation)
     row = bare.model_copy(update={"invoice_id": invoice.invoice_id})
     linked_refund = refund.model_copy(update={"invoice_id": corrected.invoice_id})
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR, CASH)))

@@ -52,7 +52,9 @@ def objects(tmp_path: Path) -> Generator[SecureObjectRepository]:
         yield profile.repository
 
 
-def _received(objects: SecureObjectRepository, number: str, issued_on: date) -> str:
+def _received(
+    objects: SecureObjectRepository, number: str, issued_on: date, *, operation: PinnedAuthorityOperation
+) -> str:
     """Store a received invoice of base 1.000,00 and IVA 21 %: 1.210,00 in all."""
     with bundled_indexed_authority().operation() as operation:
         invoice = build_catalogue_invoice(
@@ -70,8 +72,11 @@ def _received(objects: SecureObjectRepository, number: str, issued_on: date) -> 
             operation=operation,
         )
     repository = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
-    held = repository.load()
-    repository.save(InvoiceCatalogue.model_validate({"invoices": {**held.invoices, invoice.invoice_id: invoice}}))
+    held = repository.load(operation=operation)
+    repository.save(
+        InvoiceCatalogue.model_validate({"invoices": {**held.invoices, invoice.invoice_id: invoice}}),
+        operation=operation,
+    )
     return invoice.invoice_id
 
 
@@ -117,7 +122,7 @@ def _asked(objects: SecureObjectRepository, operation: PinnedAuthorityOperation,
 def test_linking_the_payment_to_its_received_invoice_stops_asking_it_for_base_cuota_and_tipo(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation, issued_on: date
 ) -> None:
-    invoice_id = _received(objects, "R-201", issued_on)
+    invoice_id = _received(objects, "R-201", issued_on, operation=operation)
     payment = _payment(objects, "r-201", operation=operation)
     before = _asked(objects, operation, payment)
 

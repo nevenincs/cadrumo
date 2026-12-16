@@ -103,7 +103,7 @@ def _resolve(
     year: int, modelo: str, period: str, invoice: Invoice, *, operation: PinnedAuthorityOperation
 ) -> CalculationSourceResolution:
     invoice_repository = InMemoryInvoiceCatalogueRepository()
-    invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
+    invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=operation)
     transaction_repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     transaction_repository.save(TransactionCatalogue.from_transactions((), authority=operation), operation=operation)
     with bundled_indexed_authority().operation() as operation:

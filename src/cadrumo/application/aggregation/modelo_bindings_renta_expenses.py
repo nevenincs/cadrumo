@@ -382,7 +382,7 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
                 unplaced_rows=tuple(issue.transaction_id for issue in _unplaced_rows(split.issues)),
                 rows_present=bool(split.ledger_observations),
                 period=aggregation.period,
-                invoices=self._ports.invoice_reader.load(),
+                invoices=self._ports.invoice_reader.load(operation=context.operation),
                 transactions=self._ports.transaction_reader.load(operation=context.operation),
                 filings=self._imputation_filings(context) if self._imputation_filings is not None else None,
             )
@@ -558,7 +558,7 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
                 ),
                 held_back_rows=any(issue.reason.value not in _NOT_AN_EXPENSE_ISSUES for issue in issues),
                 period=aggregation.period,
-                invoices=self._ports.invoice_reader.load(),
+                invoices=self._ports.invoice_reader.load(operation=context.operation),
                 authority=context.operation,
             ),
             source_transaction_ids=sorted_ids(ledger_observations, lambda observation: observation.transaction_id),
@@ -1122,7 +1122,7 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
         try:
             asset_history = self._activity_asset_history_repository.load()
             with source_context_operation(context) as operation:
-                invoices = self._invoice_reader.load()
+                invoices = self._invoice_reader.load(operation=context.operation)
                 aggregation = aggregate_renta_gasto_ledger_from_repositories(
                     bucket_id=context.bucket_id,
                     period=aggregation_period,

@@ -256,7 +256,7 @@ class RetencionesAggregationSourceResolver:
         ):
             return ReceivedInvoiceWithholding(observations=(), findings=())
         return received_invoice_withholding(
-            self._invoice_catalogue.invoice_reader.load(),
+            self._invoice_catalogue.invoice_reader.load(operation=authority),
             self._invoice_catalogue.transaction_reader.load(operation=authority),
             bucket_id=bucket_id,
             modelo=modelo,

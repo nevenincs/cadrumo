@@ -33,6 +33,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from cadrumo.adapters.persistence.storage.attachment import AttachmentStore
@@ -59,6 +60,7 @@ from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFac
 from cadrumo.tests.pdf_fixtures import text_pdf_bytes
 
 from .....core.model_roles import ModelRole
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.iva.schema import InvoiceKind
 from ....outbound.llm.tests.model_run_support import IMAGE_LANE, serving_agent
 from .confirm_from_evidence_support import confirm_invoice_draft_from_evidence
@@ -208,7 +210,7 @@ class _InvoiceExtraction:
             **invoice_draft_extraction_kwargs(bucket_id=BUCKET_ID, authority=self._invoice_authority),
         )
 
-    def _confirm_received_from_acme(self, evidence_id: str, settings: Settings):
+    def _confirm_received_from_acme(self, evidence_id: str, settings: Settings, *, operation: PinnedAuthorityOperation):
         return confirm_invoice_draft_from_evidence(
             counterparty_country="ES",
             bucket_id=BUCKET_ID,
@@ -216,7 +218,7 @@ class _InvoiceExtraction:
             evidence_id=evidence_id,
             counterparty_name="Acme Suministros SL",
             settings=settings,
-            **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=self._invoice_authority),
+            **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=self._invoice_authority, operation=operation),
         )
 
 
@@ -472,7 +474,9 @@ class TestConfirmInvoiceDraftFromEvidence(_InvoiceExtraction):
         record = svc.add(bucket_id=BUCKET_ID, source_path=pdf_path).record
         self._repo(secure_objects)
 
-        confirmation = self._confirm_received_from_acme(record.evidence_id, isolated_settings)
+        confirmation = self._confirm_received_from_acme(
+            record.evidence_id, isolated_settings, operation=pinned_operation_for_tests()
+        )
 
         assert confirmation.created is True
         assert confirmation.invoice.counterparty_tax_id == _SUPPLIER_CIF
@@ -483,7 +487,7 @@ class TestConfirmInvoiceDraftFromEvidence(_InvoiceExtraction):
 
         # Re-load through a FRESH repository handle: the row is genuinely
         # persisted, not merely returned by this call.
-        reloaded = InvoiceCatalogueRepository(objects=secure_objects).load()
+        reloaded = InvoiceCatalogueRepository(objects=secure_objects).load(operation=pinned_operation_for_tests())
         assert confirmation.invoice.invoice_id in reloaded
 
     def test_extracting_from_a_catalogue_invoice_id_refuses_on_bytes_not_existence(
@@ -504,7 +508,9 @@ class TestConfirmInvoiceDraftFromEvidence(_InvoiceExtraction):
         pdf_path.write_bytes(text_pdf_bytes(_FULL_INVOICE_LINES))
         svc = make_svc(isolated_settings, secure_objects)
         record = svc.add(bucket_id=BUCKET_ID, source_path=pdf_path).record
-        confirmation = self._confirm_received_from_acme(record.evidence_id, isolated_settings)
+        confirmation = self._confirm_received_from_acme(
+            record.evidence_id, isolated_settings, operation=pinned_operation_for_tests()
+        )
 
         with pytest.raises(PurchaseInvoiceEvidenceInputError) as excinfo:
             self._extract(evidence_id=confirmation.invoice.invoice_id, settings=isolated_settings)
@@ -525,15 +531,19 @@ class TestConfirmInvoiceDraftFromEvidence(_InvoiceExtraction):
         record = svc.add(bucket_id=BUCKET_ID, source_path=pdf_path).record
         self._repo(secure_objects)
 
-        first = self._confirm_received_from_acme(record.evidence_id, isolated_settings)
+        first = self._confirm_received_from_acme(
+            record.evidence_id, isolated_settings, operation=pinned_operation_for_tests()
+        )
         assert first.created is True
 
-        second = self._confirm_received_from_acme(record.evidence_id, isolated_settings)
+        second = self._confirm_received_from_acme(
+            record.evidence_id, isolated_settings, operation=pinned_operation_for_tests()
+        )
 
         assert second.created is False
         assert second.invoice.invoice_id == first.invoice.invoice_id
         # No duplicate: the catalogue still carries exactly one invoice.
-        assert len(InvoiceCatalogueRepository(objects=secure_objects).load()) == 1
+        assert len(InvoiceCatalogueRepository(objects=secure_objects).load(operation=pinned_operation_for_tests())) == 1
 
     def test_confirm_honours_an_override_over_the_extracted_value(
         self,
@@ -556,7 +566,9 @@ class TestConfirmInvoiceDraftFromEvidence(_InvoiceExtraction):
             invoice_number="OVERRIDE-9999",
             taxable_base=Decimal("500.00"),
             settings=isolated_settings,
-            **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=self._invoice_authority),
+            **invoice_confirmation_kwargs(
+                bucket_id=BUCKET_ID, authority=self._invoice_authority, operation=pinned_operation_for_tests()
+            ),
         )
 
         assert confirmation.created is True
@@ -595,7 +607,9 @@ class TestConfirmInvoiceDraftFromEvidence(_InvoiceExtraction):
             taxable_base=Decimal("0"),
             iva_rate=Decimal("0"),
             settings=isolated_settings,
-            **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=self._invoice_authority),
+            **invoice_confirmation_kwargs(
+                bucket_id=BUCKET_ID, authority=self._invoice_authority, operation=pinned_operation_for_tests()
+            ),
         )
 
         assert confirmation.invoice.base_total == Decimal("0")
@@ -625,10 +639,12 @@ class TestConfirmInvoiceDraftFromEvidence(_InvoiceExtraction):
                 # No override for supplier_tax_id / invoice_number, which the
                 # partial layout does not carry either.
                 settings=isolated_settings,
-                **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=self._invoice_authority),
+                **invoice_confirmation_kwargs(
+                    bucket_id=BUCKET_ID, authority=self._invoice_authority, operation=pinned_operation_for_tests()
+                ),
             )
         # Nothing was written on the refused attempt.
-        assert len(InvoiceCatalogueRepository(objects=secure_objects).load()) == 0
+        assert len(InvoiceCatalogueRepository(objects=secure_objects).load(operation=pinned_operation_for_tests())) == 0
 
     def test_confirm_rejects_an_invalid_counterparty_tax_id_override(
         self,
@@ -665,10 +681,12 @@ class TestConfirmInvoiceDraftFromEvidence(_InvoiceExtraction):
                 counterparty_name="Acme Suministros SL",
                 counterparty_tax_id="not-a-real-nif",
                 settings=isolated_settings,
-                **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=self._invoice_authority),
+                **invoice_confirmation_kwargs(
+                    bucket_id=BUCKET_ID, authority=self._invoice_authority, operation=pinned_operation_for_tests()
+                ),
             )
         # Nothing was written on the refused attempt.
-        assert len(InvoiceCatalogueRepository(objects=secure_objects).load()) == 0
+        assert len(InvoiceCatalogueRepository(objects=secure_objects).load(operation=pinned_operation_for_tests())) == 0
 
     def test_confirm_never_writes_a_file(
         self,
@@ -692,7 +710,9 @@ class TestConfirmInvoiceDraftFromEvidence(_InvoiceExtraction):
             evidence_id=record.evidence_id,
             counterparty_name="Acme Suministros SL",
             settings=isolated_settings,
-            **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=self._invoice_authority),
+            **invoice_confirmation_kwargs(
+                bucket_id=BUCKET_ID, authority=self._invoice_authority, operation=pinned_operation_for_tests()
+            ),
         )
 
         assert scan_directory(empty_dir) == ()
@@ -716,7 +736,9 @@ class TestConfirmInvoiceDraftFromEvidence(_InvoiceExtraction):
         assert record.attachment_id is not None
         self._repo(secure_objects)
 
-        confirmation = self._confirm_received_from_acme(record.evidence_id, isolated_settings)
+        confirmation = self._confirm_received_from_acme(
+            record.evidence_id, isolated_settings, operation=pinned_operation_for_tests()
+        )
 
         store = AttachmentStore(objects=secure_objects)
         reloaded_attachment = store.load_manifest(record.attachment_id)
@@ -746,7 +768,9 @@ class TestConfirmInvoiceDraftFromEvidence(_InvoiceExtraction):
             invoice_number="ATT-0099",
             invoice_date=date(2026, 3, 15),
             settings=isolated_settings,
-            **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=self._invoice_authority),
+            **invoice_confirmation_kwargs(
+                bucket_id=BUCKET_ID, authority=self._invoice_authority, operation=pinned_operation_for_tests()
+            ),
         )
 
         store = AttachmentStore(objects=secure_objects)
@@ -767,10 +791,14 @@ class TestConfirmInvoiceDraftFromEvidence(_InvoiceExtraction):
         assert record.attachment_id is not None
         self._repo(secure_objects)
 
-        first = self._confirm_received_from_acme(record.evidence_id, isolated_settings)
+        first = self._confirm_received_from_acme(
+            record.evidence_id, isolated_settings, operation=pinned_operation_for_tests()
+        )
         assert first.created is True
 
-        second = self._confirm_received_from_acme(record.evidence_id, isolated_settings)
+        second = self._confirm_received_from_acme(
+            record.evidence_id, isolated_settings, operation=pinned_operation_for_tests()
+        )
         assert second.created is False
         assert second.invoice.invoice_id == first.invoice.invoice_id
 

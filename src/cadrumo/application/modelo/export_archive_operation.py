@@ -299,7 +299,7 @@ class ModeloExportArchiveBuildExecutor:
                         precondition_verdict=unit_status_verdict("export_archive_export_view", unit.work_unit_id),
                     )
                 filing_bytes = draft.collected(exported)
-                invoices = export_ports.invoices.load().invoices
+                invoices = export_ports.invoices.load(operation=context.authority_operation).invoices
                 taxpayer = _archive_taxpayer(profile_id, operation=context.authority_operation)
                 language = served_words_language()
                 built: list[ExportArchiveBuildResult] = []

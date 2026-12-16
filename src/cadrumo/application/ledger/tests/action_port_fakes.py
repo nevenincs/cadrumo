@@ -87,19 +87,19 @@ class EmptyInvoiceRepository(InvoiceCatalogueCoCommitWriterProtocol):
         return bool(self._catalogue.invoices)
 
     @override
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return self._catalogue
 
     @override
-    def save(self, catalogue: InvoiceCatalogue) -> None:
+    def save(self, catalogue: InvoiceCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         self._catalogue = catalogue
 
     @override
-    def load_revisioned(self) -> tuple[InvoiceCatalogue, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[InvoiceCatalogue, str]:
         return self._catalogue, self._revision_id
 
     @override
-    def load_by_ids(self, invoice_ids: Iterable[str]) -> InvoiceCatalogue:
+    def load_by_ids(self, invoice_ids: Iterable[str], *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         named = set(invoice_ids)
         return InvoiceCatalogue.model_validate(
             {"invoices": {key: value for key, value in self._catalogue.invoices.items() if key in named}}
@@ -124,7 +124,7 @@ class EmptyInvoiceRepository(InvoiceCatalogueCoCommitWriterProtocol):
 
     @override
     def guarded_row_writes(
-        self, opened: Sequence[Invoice], written: Sequence[Invoice]
+        self, opened: Sequence[Invoice], written: Sequence[Invoice], *, operation: PinnedAuthorityOperation
     ) -> tuple[SecureObjectWrite, ...]:
         held = {invoice.invoice_id: invoice for invoice in opened}
         return tuple(

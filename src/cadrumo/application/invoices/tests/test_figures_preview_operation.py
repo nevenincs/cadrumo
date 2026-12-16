@@ -863,7 +863,7 @@ def test_an_accepted_draft_runs_the_add_path_to_the_same_id_and_persists_nothing
     )
 
     _ports, invoice, _advisory = prepare_invoice_add(
-        factory=lambda *, bucket_id: ports,
+        factory=lambda *, bucket_id, operation: ports,
         payload=payload,
         profile=str(PROFILE),
         authority_operation=operation,

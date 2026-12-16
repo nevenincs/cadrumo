@@ -47,7 +47,7 @@ class _AcquisitionLedger:
             evidence_records=LedgerEvidenceRepositoryAdapter(
                 objects=secure_object_repository_for_bucket(self._bucket_id)
             ).load(bucket_id=self._bucket_id),
-            invoices=InvoiceCatalogueRepository(bucket_id=self._bucket_id).load(),
+            invoices=InvoiceCatalogueRepository(bucket_id=self._bucket_id).load(operation=self._operation),
         )
 
 

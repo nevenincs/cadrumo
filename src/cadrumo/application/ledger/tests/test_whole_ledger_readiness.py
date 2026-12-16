@@ -43,7 +43,10 @@ def _count(operation: PinnedAuthorityOperation, *transactions: Transaction) -> i
     catalogue = TransactionCatalogue.from_transactions(transactions, authority=operation)
     ports = _ports(operation, catalogue)
     return ledger_movements_to_fix(
-        bucket_id=BUCKET_ID, ports=ports, catalogue=catalogue, invoices=ports.invoice_repository.load()
+        bucket_id=BUCKET_ID,
+        ports=ports,
+        catalogue=catalogue,
+        invoices=ports.invoice_repository.load(operation=operation),
     )
 
 

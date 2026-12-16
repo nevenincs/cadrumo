@@ -218,7 +218,9 @@ def test_native_export_filter_and_invoice_link_use_the_bound_worker(
                 .load(operation=authority_operation)
                 .get(first_transaction_id)
             )
-            invoice = InvoiceCatalogueRepository(bucket_id=bucket_id).load().get(invoice_id)
+            invoice = (
+                InvoiceCatalogueRepository(bucket_id=bucket_id).load(operation=authority_operation).get(invoice_id)
+            )
             assert transaction is not None and transaction.invoice_id == invoice_id
             assert invoice is not None and invoice.linked_transaction_ids == (first_transaction_id,)
             history_before_refusal = BucketEventHistoryRepository().load().events

@@ -102,15 +102,17 @@ def test_transaction_repository_default_uses_runtime_created_bucket_store(
     assert bucket_paths(tmp_path / "cadrumo-storage", bucket_id).database_file.is_file()
 
 
-def test_invoice_repository_default_uses_runtime_created_bucket_store(tmp_path: Path) -> None:
+def test_invoice_repository_default_uses_runtime_created_bucket_store(
+    tmp_path: Path, governed_fact_scope: PinnedAuthorityOperation
+) -> None:
     bucket_id = "73737373-7373-4373-8373-737373737312"
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=bucket_id):
         invoice = _invoice(bucket_id)
         original = build_invoice_catalogue((invoice,))
-        InvoiceCatalogueRepository(bucket_id=bucket_id).save(original)
+        InvoiceCatalogueRepository(bucket_id=bucket_id).save(original, operation=governed_fact_scope)
 
-        loaded = InvoiceCatalogueRepository(bucket_id=bucket_id).load()
+        loaded = InvoiceCatalogueRepository(bucket_id=bucket_id).load(operation=governed_fact_scope)
 
     assert loaded == original
     assert loaded.get(invoice.invoice_id) is not None

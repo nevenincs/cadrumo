@@ -127,7 +127,7 @@ def _sale(number: str, on: date, base: Decimal) -> Invoice:
             currency="EUR",
             retention_amount=None,
             iva_category=None,
-            rate_provider=build_catalogue_creation_ports(bucket_id=_BUCKET).rate_provider,
+            rate_provider=build_catalogue_creation_ports(bucket_id=_BUCKET, operation=operation).rate_provider,
             operation=operation,
         )
 
@@ -180,7 +180,7 @@ def _keep_the_sales(
     linked = link_invoice_transaction_catalogues(
         linked.invoices, linked.transactions, invoice_id=august.invoice_id, transaction_id=october_paid.transaction_id
     )
-    InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects).save(linked.invoices)
+    InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects).save(linked.invoices, operation=operation)
     TransactionCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects).save(
         linked.transactions, operation=operation
     )

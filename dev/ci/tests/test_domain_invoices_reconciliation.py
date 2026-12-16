@@ -296,7 +296,7 @@ def test_link_bidirectional_updates_both_catalogues(governed_fact_scope: PinnedA
         amount=Decimal("121.00"),
         counterparty="Cliente SL",
     )
-    InvoiceCatalogueRepository().save(build_invoice_catalogue([invoice]))
+    InvoiceCatalogueRepository().save(build_invoice_catalogue([invoice]), operation=governed_fact_scope)
     TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(
         TransactionCatalogue.from_transactions([transaction], authority=governed_fact_scope),
         operation=governed_fact_scope,

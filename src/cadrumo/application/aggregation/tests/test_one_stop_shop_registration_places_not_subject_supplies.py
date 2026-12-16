@@ -169,7 +169,9 @@ def _resolve(
     operation: PinnedAuthorityOperation,
 ) -> CalculationSourceResolution:
     invoice_repository = InMemoryInvoiceCatalogueRepository()
-    invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices}))
+    invoice_repository.save(
+        InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices}), operation=operation
+    )
     transaction_repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     transaction_repository.save(
         TransactionCatalogue.from_transactions(transactions, authority=operation), operation=operation

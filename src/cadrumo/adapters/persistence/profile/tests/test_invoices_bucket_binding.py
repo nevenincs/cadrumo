@@ -26,6 +26,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....domain.invoices.catalogue import InvoiceCatalogue
 from .....domain.invoices.enums import IvaRate
@@ -64,7 +65,7 @@ def test_saving_a_foreign_bucket_invoice_is_refused() -> None:
     repo = InvoiceCatalogueRepository(bucket_id=_BUCKET_A)
 
     with pytest.raises(InvoicePersistenceError) as excinfo:
-        repo.save(_catalogue(_invoice("INV-FOREIGN", bucket_id=_BUCKET_B)))
+        repo.save(_catalogue(_invoice("INV-FOREIGN", bucket_id=_BUCKET_B)), operation=pinned_operation_for_tests())
 
     context = excinfo.value.context
     assert context is not None
@@ -83,9 +84,9 @@ def test_the_co_commit_write_path_is_refused_too() -> None:
     foreign = opened.model_copy(update={"bucket_id": _BUCKET_B})
 
     with pytest.raises(InvoicePersistenceError):
-        repo.guarded_row_writes((opened,), (foreign,))
+        repo.guarded_row_writes((opened,), (foreign,), operation=pinned_operation_for_tests())
     with pytest.raises(InvoicePersistenceError):
-        repo.insert_with_secure_object_writes((foreign,), ())
+        repo.insert_with_secure_object_writes((foreign,), (), operation=pinned_operation_for_tests())
 
 
 def test_loading_a_foreign_bucket_invoice_is_refused() -> None:
@@ -122,7 +123,7 @@ def test_loading_a_foreign_bucket_invoice_is_refused() -> None:
     )
 
     with pytest.raises(InvoicePersistenceError):
-        InvoiceCatalogueRepository(bucket_id=_BUCKET_A).adopt_stored_layout()
+        InvoiceCatalogueRepository(bucket_id=_BUCKET_A).adopt_stored_layout(operation=pinned_operation_for_tests())
 
 
 def test_an_unattributed_invoice_still_round_trips() -> None:
@@ -134,15 +135,15 @@ def test_an_unattributed_invoice_still_round_trips() -> None:
     """
     repo = InvoiceCatalogueRepository(bucket_id=_BUCKET_A)
     catalogue = _catalogue(_invoice("INV-PLAIN", bucket_id=None))
-    repo.save(catalogue)
+    repo.save(catalogue, operation=pinned_operation_for_tests())
 
-    assert InvoiceCatalogueRepository(bucket_id=_BUCKET_A).load() == catalogue
+    assert InvoiceCatalogueRepository(bucket_id=_BUCKET_A).load(operation=pinned_operation_for_tests()) == catalogue
 
 
 def test_an_own_bucket_invoice_still_round_trips() -> None:
     """POSITIVE CONTROL: a correctly-attributed invoice is unaffected."""
     repo = InvoiceCatalogueRepository(bucket_id=_BUCKET_A)
     catalogue = _catalogue(_invoice("INV-OWN", bucket_id=_BUCKET_A))
-    repo.save(catalogue)
+    repo.save(catalogue, operation=pinned_operation_for_tests())
 
-    assert InvoiceCatalogueRepository(bucket_id=_BUCKET_A).load() == catalogue
+    assert InvoiceCatalogueRepository(bucket_id=_BUCKET_A).load(operation=pinned_operation_for_tests()) == catalogue

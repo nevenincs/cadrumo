@@ -43,7 +43,7 @@ from pydantic import ValidationError
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository, invoice_object_key
 from cadrumo.adapters.persistence.storage.secure_object_namespaces import INVOICE_CATALOGUE_NAMESPACE
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.iva_category_catalogue import require_iva_category
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -110,7 +110,14 @@ def _retention_invoice(authority: GovernedFactSource) -> Invoice:
         )
 
 
-def _persist_and_mutate(tmp_path: Path, mutate, *, names: tuple[str, ...], authority: GovernedFactSource) -> None:
+def _persist_and_mutate(
+    tmp_path: Path,
+    mutate,
+    *,
+    names: tuple[str, ...],
+    authority: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Persist the fixture, prove the untouched bytes reload, then apply *mutate*.
 
     The control runs inside the same profile as the mutation, so the two share
@@ -127,7 +134,7 @@ def _persist_and_mutate(tmp_path: Path, mutate, *, names: tuple[str, ...], autho
     """
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         invoice = _retention_invoice(authority=authority)
-        InvoiceCatalogueRepository().save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
+        InvoiceCatalogueRepository().save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=operation)
 
         record = profile.repository.load(
             _INVOICE_NAMESPACE,
@@ -138,7 +145,7 @@ def _persist_and_mutate(tmp_path: Path, mutate, *, names: tuple[str, ...], autho
         assert record is not None
 
         # Positive control: the stored bytes load back to the same record.
-        loaded = InvoiceCatalogueRepository().load()
+        loaded = InvoiceCatalogueRepository().load(operation=operation)
         assert loaded is not None
         assert loaded.invoices[invoice.invoice_id] == invoice
 
@@ -159,7 +166,7 @@ def _persist_and_mutate(tmp_path: Path, mutate, *, names: tuple[str, ...], autho
         )
 
         with pytest.raises(ValidationError) as exc_info:
-            InvoiceCatalogueRepository().load()
+            InvoiceCatalogueRepository().load(operation=operation)
 
     errors = exc_info.value.errors()
     assert len(errors) == 1, f"expected one refusal, got {[error['type'] for error in errors]}"
@@ -168,7 +175,7 @@ def _persist_and_mutate(tmp_path: Path, mutate, *, names: tuple[str, ...], autho
         assert name in raised, f"the refusal must name {name!r}; a different invariant fired: {raised!r}"
 
 
-def test_a_stored_rate_without_its_amount_refuses_on_load(tmp_path: Path, operation: GovernedFactSource) -> None:
+def test_a_stored_rate_without_its_amount_refuses_on_load(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     """A rate alone declares no withheld figure, on disk as in memory.
 
     Were this to load, the routing step would read the absent amount as "no
@@ -183,10 +190,12 @@ def test_a_stored_rate_without_its_amount_refuses_on_load(tmp_path: Path, operat
     def _drop_amount(stored: dict[str, object]) -> None:
         del stored["retention_amount"]
 
-    _persist_and_mutate(tmp_path, _drop_amount, names=("retention_rate", "retention_amount"), authority=operation)
+    _persist_and_mutate(
+        tmp_path, _drop_amount, names=("retention_rate", "retention_amount"), authority=operation, operation=operation
+    )
 
 
-def test_a_stored_retencion_above_its_base_refuses_on_load(tmp_path: Path, operation: GovernedFactSource) -> None:
+def test_a_stored_retencion_above_its_base_refuses_on_load(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     """The base imponible bounds the withholding after persistence too.
 
     RIRPF art. 95.1 withholds on the ingresos integros, so a stored figure
@@ -212,4 +221,6 @@ def test_a_stored_retencion_above_its_base_refuses_on_load(tmp_path: Path, opera
         stored["retention_amount"] = str(_BASE + Decimal("0.01"))
         del stored["retention_rate"]
 
-    _persist_and_mutate(tmp_path, _inflate_amount, names=("retention_amount", "base_total"), authority=operation)
+    _persist_and_mutate(
+        tmp_path, _inflate_amount, names=("retention_amount", "base_total"), authority=operation, operation=operation
+    )

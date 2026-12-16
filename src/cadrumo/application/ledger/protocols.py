@@ -320,11 +320,11 @@ class InvoiceCitingMovementsReaderProtocol(Protocol):
 class InvoiceCatalogueCoCommitWriterProtocol(InvoiceCatalogueRepositoryProtocol, Protocol):
     """Invoice-catalogue port for an atomic ledger co-commit."""
 
-    def load_revisioned(self) -> tuple[InvoiceCatalogue, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[InvoiceCatalogue, str]:
         """Load the catalogue with the secure-object revision observed."""
         ...
 
-    def load_by_ids(self, invoice_ids: Iterable[str], /) -> InvoiceCatalogue:
+    def load_by_ids(self, invoice_ids: Iterable[str], /, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         """Load the stored invoices among ``invoice_ids``, reading only those."""
         ...
 
@@ -337,7 +337,7 @@ class InvoiceCatalogueCoCommitWriterProtocol(InvoiceCatalogueRepositoryProtocol,
         ...
 
     def guarded_row_writes(
-        self, opened: Sequence[Invoice], written: Sequence[Invoice]
+        self, opened: Sequence[Invoice], written: Sequence[Invoice], *, operation: PinnedAuthorityOperation
     ) -> tuple[SecureObjectWrite, ...]:
         """Build the uncommitted writes turning the ``opened`` invoices into ``written``.
 

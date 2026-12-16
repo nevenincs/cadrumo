@@ -74,7 +74,7 @@ def objects(tmp_path: Path) -> Generator[SecureObjectRepository]:
 
 
 def _seed_invoice(invoice_number: str, *, operation: PinnedAuthorityOperation) -> str:
-    catalogue_ports = build_catalogue_creation_ports(bucket_id=_BUCKET)
+    catalogue_ports = build_catalogue_creation_ports(bucket_id=_BUCKET, operation=operation)
     invoice = build_catalogue_invoice(
         bucket_id=_BUCKET,
         kind=InvoiceKind.RECEIVED,
@@ -109,7 +109,7 @@ def _attach(
         evidence=build_ledger_evidence_ports(bucket_id=_BUCKET),
         invoice_reader=InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects),
         attachment_store=AttachmentStore(objects=objects),
-        associate=build_catalogue_document_association(bucket_id=_BUCKET),
+        associate=build_catalogue_document_association(bucket_id=_BUCKET, operation=operation),
     )
     request = OperationRequest[InvoiceDocumentAttachRequest](
         definition_id=INVOICE_DOCUMENT_ATTACH_OPERATION_DEFINITION_ID,

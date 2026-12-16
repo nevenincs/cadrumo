@@ -92,9 +92,9 @@ def _refund_invoice(number: str, linked: str) -> Invoice:
     return received(_REFUNDED_ON, linked=(linked,)).model_copy(update={"invoice_number": number})
 
 
-def _repository(*invoices: Invoice) -> InMemoryInvoiceCatalogueRepository:
+def _repository(*invoices: Invoice, operation: PinnedAuthorityOperation) -> InMemoryInvoiceCatalogueRepository:
     repository = InMemoryInvoiceCatalogueRepository()
-    repository.save(build_invoice_catalogue(invoices))
+    repository.save(build_invoice_catalogue(invoices), operation=operation)
     return repository
 
 
@@ -155,7 +155,7 @@ def test_a_refund_of_a_cash_expense_nets_to_nothing_in_the_annual_return(operati
         ActivityAssetHistory(),
         rows=rows,
         profile=renta_imputation_criterion_profile(operation, declared((_YEAR, CASH))),
-        invoices=_repository(*invoices),
+        invoices=_repository(*invoices, operation=operation),
         operation=operation,
     )
     assert income.binding_values[INCOME_0171] == _ZERO
@@ -169,7 +169,12 @@ def test_the_instalment_reads_a_cash_refund_as_the_annual_return_does(operation:
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR, CASH)))
     income = _income(operation, CASH, rows, invoices, modelo="130", period="2T")
     expense = resolve_m130(
-        ActivityAssetHistory(), "2T", rows=rows, profile=profile, invoices=_repository(*invoices), operation=operation
+        ActivityAssetHistory(),
+        "2T",
+        rows=rows,
+        profile=profile,
+        invoices=_repository(*invoices, operation=operation),
+        operation=operation,
     )
     assert income.binding_values[INCOME_M130_01] == _ZERO
     assert m130_box(expense) == _ZERO
@@ -180,7 +185,12 @@ def test_the_instalment_before_the_refund_keeps_the_whole_expense(operation: Pin
     rows, invoices = _case_a()
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR, CASH)))
     expense = resolve_m130(
-        ActivityAssetHistory(), "1T", rows=rows, profile=profile, invoices=_repository(*invoices), operation=operation
+        ActivityAssetHistory(),
+        "1T",
+        rows=rows,
+        profile=profile,
+        invoices=_repository(*invoices, operation=operation),
+        operation=operation,
     )
     assert m130_box(expense) == _HUNDRED
 
@@ -193,10 +203,19 @@ def test_a_refund_on_a_correction_is_left_to_the_netting_in_both_returns(
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR, DEVENGO)))
     income = _income(operation, DEVENGO, rows, invoices)
     annual = resolve_m100(
-        ActivityAssetHistory(), rows=rows, profile=profile, invoices=_repository(*invoices), operation=operation
+        ActivityAssetHistory(),
+        rows=rows,
+        profile=profile,
+        invoices=_repository(*invoices, operation=operation),
+        operation=operation,
     )
     instalment = resolve_m130(
-        ActivityAssetHistory(), "2T", rows=rows, profile=profile, invoices=_repository(*invoices), operation=operation
+        ActivityAssetHistory(),
+        "2T",
+        rows=rows,
+        profile=profile,
+        invoices=_repository(*invoices, operation=operation),
+        operation=operation,
     )
     assert income.binding_values[INCOME_0171] == _ZERO
     assert INCOME_0171 not in unresolved_bindings(income)
@@ -266,7 +285,7 @@ def test_a_refund_counts_against_the_shared_cap_of_the_instalment(
         "2T",
         rows=tuple(rows),
         profile=profile,
-        invoices=_repository(*invoices),
+        invoices=_repository(*invoices, operation=operation),
         operation=operation,
     )
     assert m130_box(expense) == expected

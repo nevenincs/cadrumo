@@ -157,7 +157,7 @@ def test_an_invoice_less_cuota_derived_from_its_category_is_named_on_the_row_and
                 bucket_id=_BUCKET_ID,
                 ports=ports,
                 catalogue=tx_repo.load(operation=operation),
-                invoices=ports.invoice_repository.load(),
+                invoices=ports.invoice_repository.load(operation=operation),
             )
             == 1
         )

@@ -661,7 +661,7 @@ def test_a_linked_invoice_blocks_until_its_factura_is_stored_then_verifies_and_f
         )
 
         invoice_repo = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        catalogue_ports = build_catalogue_creation_ports(bucket_id=_BUCKET_ID)
+        catalogue_ports = build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=operation)
         with bundled_indexed_authority().operation() as operation:
             invoice = build_catalogue_invoice(
                 bucket_id=_BUCKET_ID,
@@ -824,7 +824,7 @@ def test_an_issued_invoice_without_its_copy_warns_until_its_document_is_stored(
             _calculate_irene_revision(profile.repository, operation=operation)
         )
         invoice_repo = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        catalogue_ports = build_catalogue_creation_ports(bucket_id=_BUCKET_ID)
+        catalogue_ports = build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=operation)
         with bundled_indexed_authority().operation() as operation:
             invoice = build_catalogue_invoice(
                 bucket_id=_BUCKET_ID,

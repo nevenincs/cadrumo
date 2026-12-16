@@ -170,7 +170,7 @@ def test_cli_and_tui_show_the_ledger_derived_modelo_347_row_alike(
             ),
         )
         InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository).save(
-            catalogue,
+            catalogue, operation=authority_operation
         )
 
         cli_years = _cli_m347_years(authority_operation)

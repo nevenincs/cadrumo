@@ -54,7 +54,9 @@ def test_dispatch_is_persisted_and_attributed_to_the_operator(
     source.write_bytes((EVIDENCE_CORPUS / "en16931_ubl_reverse_charge_invoice.xml").read_bytes())
     evidence = make_svc(isolated_settings, secure_objects).add(bucket_id=BUCKET_ID, source_path=source).record
     stated = None if dispatch is None else require_eu_member_state(dispatch, authority=invoice_authority.operation)
-    ports = invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=invoice_authority)
+    ports = invoice_confirmation_kwargs(
+        bucket_id=BUCKET_ID, authority=invoice_authority, operation=pinned_operation_for_tests()
+    )
     result = confirm_invoice_draft_from_evidence(
         bucket_id=BUCKET_ID,
         kind=InvoiceKind.RECEIVED,
@@ -65,7 +67,11 @@ def test_dispatch_is_persisted_and_attributed_to_the_operator(
         **ports,
     )
 
-    stored = InvoiceCatalogueRepository(bucket_id=BUCKET_ID).load().get(result.invoice.invoice_id)
+    stored = (
+        InvoiceCatalogueRepository(bucket_id=BUCKET_ID)
+        .load(operation=pinned_operation_for_tests())
+        .get(result.invoice.invoice_id)
+    )
     assert stored is not None
     assert stored.dispatch_member_state == stated
     projection = CatalogueInvoiceSnapshot.from_invoice(
@@ -110,7 +116,11 @@ def test_dispatch_is_persisted_and_attributed_to_the_operator(
             **ports,
         )
     assert "dispatch_member_state" in str(refusal.value.context)
-    after_refusal = InvoiceCatalogueRepository(bucket_id=BUCKET_ID).load().get(stored.invoice_id)
+    after_refusal = (
+        InvoiceCatalogueRepository(bucket_id=BUCKET_ID)
+        .load(operation=pinned_operation_for_tests())
+        .get(stored.invoice_id)
+    )
     assert after_refusal is not None
     assert after_refusal.dispatch_member_state == stated
     changed_invoice = stored.model_copy(update={"dispatch_member_state": changed})
@@ -141,6 +151,8 @@ def test_non_member_dispatch_refuses_before_invoice_persistence(
             evidence_id=evidence.evidence_id,
             dispatch_member_state=EUMemberState.from_registry("us"),
             settings=isolated_settings,
-            **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=invoice_authority),
+            **invoice_confirmation_kwargs(
+                bucket_id=BUCKET_ID, authority=invoice_authority, operation=pinned_operation_for_tests()
+            ),
         )
-    assert len(InvoiceCatalogueRepository(bucket_id=BUCKET_ID).load()) == 0
+    assert len(InvoiceCatalogueRepository(bucket_id=BUCKET_ID).load(operation=pinned_operation_for_tests())) == 0

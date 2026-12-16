@@ -68,7 +68,7 @@ def _prepare_import(context: ConformanceFamilyContext) -> ConformancePreparation
 
     def verify(outcome: ConformanceOutcome) -> None:
         projection = outcome.resolve_result(InvoiceImportProjection)
-        persisted = InvoiceCatalogueRepository(bucket_id=bucket_id).load().invoices
+        persisted = InvoiceCatalogueRepository(bucket_id=bucket_id).load(operation=context.operation).invoices
         # Every row is accounted for once: created, skipped as an exact repeat of an
         # already-catalogued identity, or refused with its physical line number and field.
         # bulk_import.py `import_invoices_from_rows`.
@@ -117,7 +117,7 @@ def _prepare_protected_preview(context: ConformanceFamilyContext) -> Conformance
         workbook.save(data)
         raw = data.getvalue()
     invoices = InvoiceCatalogueRepository(bucket_id=str(context.profile_id))
-    before = invoices.load()
+    before = invoices.load(operation=context.operation)
     ledger_unchanged = ledger_unchanged_verifier(context)
 
     def verify(outcome: ConformanceOutcome) -> None:
@@ -125,7 +125,7 @@ def _prepare_protected_preview(context: ConformanceFamilyContext) -> Conformance
         assert result.profile_id == context.profile_id and result.preview and result.row_count == 1
         assert result.source_sha256 == hashlib.sha256(raw).hexdigest() and not result.missing_fields
         assert "SYNTHETIC-PRIVATE-INVOICE" not in result.model_dump_json()
-        assert invoices.load() == before
+        assert invoices.load(operation=context.operation) == before
         ledger_unchanged(outcome)
 
     return ConformancePreparation(
@@ -148,7 +148,7 @@ def _prepare_wizard(context: ConformanceFamilyContext) -> ConformancePreparation
         assert wizard.result.already_existed is False
         assert wizard.result.euro_value_pending is False
 
-        (invoice,) = InvoiceCatalogueRepository(bucket_id=bucket_id).load().invoices.values()
+        (invoice,) = InvoiceCatalogueRepository(bucket_id=bucket_id).load(operation=context.operation).invoices.values()
         assert invoice.kind is InvoiceKind.RECEIVED
         assert invoice.invoice_number == "WIZ-2025-001"
         assert invoice.counterparty_tax_id == _COUNTERPARTY_NIF

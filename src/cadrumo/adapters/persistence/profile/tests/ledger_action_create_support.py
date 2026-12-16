@@ -186,7 +186,7 @@ def drive_create_manual_transaction(
     prior_event_ids = {event.event_id for event in event_repository.load().for_bucket(BUCKET_ID)}
     invoice_repository = InvoiceCatalogueRepository(objects=secure_objects)
     purchase_evidence = purchase_invoice()
-    invoice_repository.save(build_invoice_catalogue((purchase_evidence,)))
+    invoice_repository.save(build_invoice_catalogue((purchase_evidence,)), operation=operation)
     command = ManualLedgerTransactionCommand(
         bucket_id=BUCKET_ID,
         booked_date=date(2026, 5, 2),

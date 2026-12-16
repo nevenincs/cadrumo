@@ -139,13 +139,15 @@ def test_remove_catalogue_invoice_deletes_unlinked_record(
                     rate_provider=recorded_ecb_rate_provider(),
                     operation=operation,
                 ),
-                ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID),
+                ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=operation),
             )
         invoice_id = created.invoice.invoice_id
 
         # Resolve through the repository before removal to prove the read path.
         lifecycle_ports = build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation)
-        resolved = resolve_catalogue_invoice(lifecycle_ports.read_ports.invoice_reader.load(), invoice_id[:8])
+        resolved = resolve_catalogue_invoice(
+            lifecycle_ports.read_ports.invoice_reader.load(operation=operation), invoice_id[:8]
+        )
         assert resolved.invoice_id == invoice_id
 
         result = remove_catalogue_invoice(
@@ -156,7 +158,7 @@ def test_remove_catalogue_invoice_deletes_unlinked_record(
         assert result.invoice.invoice_id == invoice_id
 
         # The deletion is persisted: a fresh load no longer carries the id.
-        reloaded = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID).load()
+        reloaded = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=operation)
         assert invoice_id not in reloaded
 
 
@@ -170,7 +172,7 @@ def test_remove_catalogue_invoice_refuses_linked_record(tmp_path: Path, operatio
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         linked_invoice = _build("2026-0142", linked=(transaction_id,))
         repository = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID)
-        repository.save(build_invoice_catalogue([linked_invoice]))
+        repository.save(build_invoice_catalogue([linked_invoice]), operation=operation)
 
         with pytest.raises(InvoiceValidationError) as exc:
             remove_catalogue_invoice(
@@ -186,7 +188,7 @@ def test_remove_catalogue_invoice_refuses_linked_record(tmp_path: Path, operatio
         assert transaction_id in linked_transaction_ids
 
         # The refusal left the record intact — nothing was deleted.
-        reloaded = repository.load()
+        reloaded = repository.load(operation=operation)
         assert linked_invoice.invoice_id in reloaded
 
 
@@ -254,7 +256,7 @@ def test_a_correction_keeps_the_invoice_id_and_its_transaction_links(
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         original = _linked_invoice(_BUCKET_ID, authority=operation)
         repo = InvoiceCatalogueRepository(objects=profile.repository)
-        repo.save(build_invoice_catalogue((original,)))
+        repo.save(build_invoice_catalogue((original,)), operation=operation)
 
         result = update_catalogue_invoice(
             bucket_id=_BUCKET_ID,
@@ -266,7 +268,9 @@ def test_a_correction_keeps_the_invoice_id_and_its_transaction_links(
             ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation),
             authority=operation,
         )
-        restored = InvoiceCatalogueRepository(objects=profile.repository).load().get(original.invoice_id)
+        restored = (
+            InvoiceCatalogueRepository(objects=profile.repository).load(operation=operation).get(original.invoice_id)
+        )
 
     assert restored is not None
     assert restored.invoice_id == original.invoice_id
@@ -287,7 +291,7 @@ def test_explicit_clear_removes_optional_payment_id_but_omission_preserves_other
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         original = _linked_invoice(_BUCKET_ID, authority=operation).model_copy(update={"payment_id": "b" * 64})
         repo = InvoiceCatalogueRepository(objects=profile.repository)
-        repo.save(build_invoice_catalogue((original,)))
+        repo.save(build_invoice_catalogue((original,)), operation=operation)
 
         update_catalogue_invoice(
             bucket_id=_BUCKET_ID,
@@ -296,7 +300,7 @@ def test_explicit_clear_removes_optional_payment_id_but_omission_preserves_other
             ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation),
             authority=operation,
         )
-        restored = repo.load().get(original.invoice_id)
+        restored = repo.load(operation=operation).get(original.invoice_id)
 
     assert restored is not None
     assert restored.payment_id is None
@@ -310,7 +314,7 @@ def test_explicit_clear_of_required_counterparty_refuses_before_mutation(
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         original = _linked_invoice(_BUCKET_ID, authority=operation)
         repo = InvoiceCatalogueRepository(objects=profile.repository)
-        repo.save(build_invoice_catalogue((original,)))
+        repo.save(build_invoice_catalogue((original,)), operation=operation)
 
         with pytest.raises((InvoiceValidationError, ValidationError)):
             update_catalogue_invoice(
@@ -321,7 +325,7 @@ def test_explicit_clear_of_required_counterparty_refuses_before_mutation(
                 authority=operation,
             )
 
-        assert repo.load().get(original.invoice_id) == original
+        assert repo.load(operation=operation).get(original.invoice_id) == original
 
 
 def test_a_correction_that_breaks_an_invariant_refuses(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
@@ -335,7 +339,7 @@ def test_a_correction_that_breaks_an_invariant_refuses(tmp_path: Path, operation
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         original = _linked_invoice(_BUCKET_ID, authority=operation)
         repo = InvoiceCatalogueRepository(objects=profile.repository)
-        repo.save(build_invoice_catalogue((original,)))
+        repo.save(build_invoice_catalogue((original,)), operation=operation)
 
         with pytest.raises((InvoiceValidationError, ValidationError)):
             update_catalogue_invoice(
@@ -356,7 +360,7 @@ def test_an_empty_correction_refuses(tmp_path: Path, operation: PinnedAuthorityO
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         original = _linked_invoice(_BUCKET_ID, authority=operation)
         repo = InvoiceCatalogueRepository(objects=profile.repository)
-        repo.save(build_invoice_catalogue((original,)))
+        repo.save(build_invoice_catalogue((original,)), operation=operation)
 
         with pytest.raises(InvoiceValidationError) as exc:
             update_catalogue_invoice(
@@ -413,7 +417,7 @@ def test_no_lifecycle_refusal_carries_an_authored_sentence(tmp_path: Path, opera
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         linked_invoice = _build("2026-0143", linked=(transaction_id,))
         repository = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID)
-        repository.save(build_invoice_catalogue([linked_invoice]))
+        repository.save(build_invoice_catalogue([linked_invoice]), operation=operation)
 
         with pytest.raises(InvoiceValidationError) as linked:
             remove_catalogue_invoice(

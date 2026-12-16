@@ -213,7 +213,7 @@ with bundled_indexed_authority().operation() as operation:
         ),
         ("attachment", lambda: AttachmentStore().read_bytes("a" * 64)),
         ("transactions", lambda: TransactionCatalogueRepository(bucket_id=BUCKET_A_ID).load(operation=operation)),
-        ("invoices", lambda: InvoiceCatalogueRepository().load()),
+        ("invoices", lambda: InvoiceCatalogueRepository().load(operation=operation)),
         ("filing_drafts", lambda: ModeloDraftRepository(bucket_id=BUCKET_A_ID).load("d" * 64)),
         ("submission", lambda: SubmissionRepository().list_submission_ids()),
         ("justificante", lambda: tuple(sorted(JustificanteRepository().iter_ids()))),
@@ -475,7 +475,9 @@ def test_event_and_workflow_run_defaults_isolate_active_profile_writes(tmp_path:
     ]
 
 
-def test_domain_repository_defaults_isolate_active_profile_writes(tmp_path: Path) -> None:
+def test_domain_repository_defaults_isolate_active_profile_writes(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     draft_a = modelo_draft(BUCKET_A_ID)
     draft_b = modelo_draft(BUCKET_B_ID)
     submission_a = submission(BUCKET_A_ID)
@@ -484,23 +486,23 @@ def test_domain_repository_defaults_isolate_active_profile_writes(tmp_path: Path
     justificante_b = justificante(tmp_path, BUCKET_B_ID)
 
     with active_runtime(tmp_path, BUCKET_A_ID):
-        InvoiceCatalogueRepository().save(build_invoice_catalogue((invoice(BUCKET_A_ID),)))
+        InvoiceCatalogueRepository().save(build_invoice_catalogue((invoice(BUCKET_A_ID),)), operation=operation)
         ModeloDraftRepository(bucket_id=BUCKET_A_ID).save(draft_a)
         SubmissionRepository().save(submission_a)
         JustificanteRepository().save(justificante_a)
 
     with active_runtime(tmp_path, BUCKET_B_ID):
-        assert InvoiceCatalogueRepository().load().invoices == {}
+        assert InvoiceCatalogueRepository().load(operation=operation).invoices == {}
         assert ModeloDraftRepository(bucket_id=BUCKET_B_ID).load(draft_a.draft_id) is None
         assert SubmissionRepository().list_submission_ids() == ()
         assert tuple(sorted(JustificanteRepository().iter_ids())) == ()
-        InvoiceCatalogueRepository().save(build_invoice_catalogue((invoice(BUCKET_B_ID),)))
+        InvoiceCatalogueRepository().save(build_invoice_catalogue((invoice(BUCKET_B_ID),)), operation=operation)
         ModeloDraftRepository(bucket_id=BUCKET_B_ID).save(draft_b)
         SubmissionRepository().save(submission_b)
         JustificanteRepository().save(justificante_b)
 
     with active_runtime(tmp_path, BUCKET_A_ID):
-        invoices = InvoiceCatalogueRepository().load().invoices
+        invoices = InvoiceCatalogueRepository().load(operation=operation).invoices
         loaded_draft_a = ModeloDraftRepository(bucket_id=BUCKET_A_ID).load(draft_a.draft_id)
         loaded_draft_b = ModeloDraftRepository(bucket_id=BUCKET_A_ID).load(draft_b.draft_id)
         submissions = SubmissionRepository().list_submission_ids()

@@ -35,6 +35,7 @@ from cadrumo.application.storage.calc_sheets.records import (
 from cadrumo.application.storage.calc_sheets.review_workbook import ReviewLabelResolver
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.entrypoints import google_export_operation_composition as export_composition
 from cadrumo.entrypoints import google_review_operation_composition as review_composition
 
@@ -295,7 +296,7 @@ def test_review_publish_forwards_canonical_transport_and_custody_callbacks(monke
             assert bucket_id == str(PROFILE_ID)
             assert objects is repository
 
-        def load(self) -> object:
+        def load(self, *, operation: PinnedAuthorityOperation) -> object:
             return SimpleNamespace(invoices={"invoice-captured": "invoice-captured", "unlinked": "unlinked"})
 
     monkeypatch.setattr(review_composition, "InvoiceCatalogueRepository", _Catalogue)

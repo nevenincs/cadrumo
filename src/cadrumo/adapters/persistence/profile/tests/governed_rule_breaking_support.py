@@ -12,7 +12,6 @@ from typing import override
 
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.transactions.enums import BusinessClassification
 from cadrumo.domain.transactions.models import Transaction
 
@@ -39,12 +38,12 @@ def rule_breaking_serialiser(original: Serialiser, breaks: Collection[str]) -> S
         repository: TransactionCatalogueRepository,
         transaction: Transaction,
         *,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
         validate: bool,
     ) -> bytes:
         if validate and transaction.transaction_id in breaks:
             transaction = gross_breaking(transaction)
-        return original(repository, transaction, authority=authority, validate=validate)
+        return original(repository, transaction, operation=operation, validate=validate)
 
     return serialise
 

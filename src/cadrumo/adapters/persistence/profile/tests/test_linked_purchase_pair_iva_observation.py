@@ -75,7 +75,7 @@ def test_a_manual_purchase_linked_to_its_received_invoice_is_declared_once(
             rate_provider=recorded_ecb_rate_provider(),
             operation=ports.operation,
         )
-    invoices.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
+    invoices.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=pinned_operation_for_tests())
     evidence = make_svc(profile.settings, objects).add(
         bucket_id=_BUCKET,
         source_path=pdf_file,
@@ -202,7 +202,7 @@ def test_a_linked_classification_the_invoice_refutes_is_reported_by_name(
             operation=ports.operation,
         )
     InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).save(
-        InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
+        InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=pinned_operation_for_tests()
     )
     evidence = make_svc(profile.settings, objects).add(
         bucket_id=_BUCKET,

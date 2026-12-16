@@ -301,7 +301,7 @@ class InvoiceCatalogueSourceResolver:
             return CalculationSourceResolution(resolver_id=self.resolver_id, owned_sources=self.owned_sources)
 
         try:
-            catalogue = self._ports.catalogue_reader.load()
+            catalogue = self._ports.catalogue_reader.load(operation=context.operation)
         except InvoiceSourcePersistenceError as exc:
             return storage_degradation_resolution(
                 resolver_id=self.resolver_id,

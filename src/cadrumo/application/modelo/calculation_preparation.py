@@ -560,14 +560,18 @@ def _hold_context(
 
 
 def _held_invoice(
-    issue: LedgerPreflightIssue, movement: Transaction | None, invoice_reader: InvoiceCatalogueReader
+    issue: LedgerPreflightIssue,
+    movement: Transaction | None,
+    invoice_reader: InvoiceCatalogueReader,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> Invoice | None:
     """The invoice the hold names: an invoice issue no movement anchors, or one put right on the invoice."""
     if issue.invoice_id is None:
         return None
     if movement is not None and str(issue.reason.value) not in _INVOICE_REMEDIED_PREFLIGHT_REASONS:
         return None
-    return invoice_reader.load().get(issue.invoice_id)
+    return invoice_reader.load(operation=operation).get(issue.invoice_id)
 
 
 def _hold_need_words(issue: LedgerPreflightIssue, language: OutputLanguage) -> str:
@@ -682,7 +686,7 @@ def ledger_preflight_hold(
             first_issue.transaction_id
         )
     )
-    invoice = _held_invoice(first_issue, movement, invoice_reader)
+    invoice = _held_invoice(first_issue, movement, invoice_reader, operation=operation)
     if invoice is not None:
         movement = None
     context = _hold_context(first_issue, report.period, movement, language, invoice=invoice)

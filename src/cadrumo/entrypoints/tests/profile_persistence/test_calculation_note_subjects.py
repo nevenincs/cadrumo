@@ -117,7 +117,7 @@ def _invoice(row: _Row) -> Invoice:
             currency="EUR",
             retention_amount=None,
             iva_category=IvaCategory("domestic_general"),
-            rate_provider=build_catalogue_creation_ports(bucket_id=_BUCKET).rate_provider,
+            rate_provider=build_catalogue_creation_ports(bucket_id=_BUCKET, operation=operation).rate_provider,
             operation=operation,
         )
 
@@ -260,7 +260,7 @@ def _calculated_lines(
         )
         invoices, transactions = linked.invoices, linked.transactions
         movement_by_invoice[invoice.invoice_number] = movement.transaction_id
-    invoices_repo.save(invoices)
+    invoices_repo.save(invoices, operation=operation)
     transactions_repo.save(
         TransactionCatalogue.model_validate(
             {

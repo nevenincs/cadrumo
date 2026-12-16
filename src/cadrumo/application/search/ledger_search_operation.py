@@ -392,7 +392,7 @@ class LedgerSearchExecutor:
                 transactions=ports.transaction_repository.load(operation=operation).transactions.values(),
                 invoices=(
                     invoice
-                    for invoice in ports.invoice_repository.load().values()
+                    for invoice in ports.invoice_repository.load(operation=operation).values()
                     if invoice.bucket_id in (None, bucket_id)
                 ),
                 documents=documents,

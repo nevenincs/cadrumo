@@ -64,7 +64,7 @@ def test_create_manual_transaction_rejects_missing_purchase_evidence(
 ) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
     invoice_repository = InvoiceCatalogueRepository(objects=secure_objects)
-    invoice_repository.save(InvoiceCatalogue())
+    invoice_repository.save(InvoiceCatalogue(), operation=authority_operation)
 
     with (
         pytest.raises(TransactionValidationError, match="purchase_invoice_evidence_id"),
@@ -134,7 +134,7 @@ def test_create_manual_transaction_rejects_purchase_evidence_from_other_bucket(
     transaction_repository, event_repository = repositories(secure_objects)
     invoice_repository = InvoiceCatalogueRepository(objects=secure_objects)
     other_bucket_invoice = purchase_invoice().model_copy(update={"bucket_id": OTHER_BUCKET_ID})
-    invoice_repository.save(build_invoice_catalogue((other_bucket_invoice,)))
+    invoice_repository.save(build_invoice_catalogue((other_bucket_invoice,)), operation=authority_operation)
 
     with (
         pytest.raises(TransactionValidationError, match="command bucket"),
@@ -229,7 +229,7 @@ def test_attach_rejects_missing_purchase_evidence(
 ) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
     invoice_repository = InvoiceCatalogueRepository(objects=secure_objects)
-    invoice_repository.save(InvoiceCatalogue())
+    invoice_repository.save(InvoiceCatalogue(), operation=authority_operation)
     transaction_id = _seed_evidence_free_transaction(
         secure_objects, idempotency_key="attach-missing-evidence", operation=authority_operation
     )
@@ -265,7 +265,7 @@ def test_attach_rejects_purchase_evidence_from_other_bucket(
     transaction_repository, event_repository = repositories(secure_objects)
     invoice_repository = InvoiceCatalogueRepository(objects=secure_objects)
     other_bucket_invoice = purchase_invoice().model_copy(update={"bucket_id": OTHER_BUCKET_ID})
-    invoice_repository.save(build_invoice_catalogue((other_bucket_invoice,)))
+    invoice_repository.save(build_invoice_catalogue((other_bucket_invoice,)), operation=authority_operation)
     transaction_id = _seed_evidence_free_transaction(
         secure_objects, idempotency_key="attach-cross-bucket-evidence", operation=authority_operation
     )

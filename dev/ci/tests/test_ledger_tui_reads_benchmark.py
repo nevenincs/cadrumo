@@ -329,10 +329,10 @@ def _synthetic_invoice(idx: int, *, bucket_id: str) -> Invoice:
     )
 
 
-def _seed_invoices(bucket_id: str) -> str:
+def _seed_invoices(bucket_id: str, *, operation: PinnedAuthorityOperation) -> str:
     invoices = [_synthetic_invoice(idx, bucket_id=bucket_id) for idx in range(_INVOICES)]
     InvoiceCatalogueRepository(bucket_id=bucket_id).save(
-        InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices})
+        InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices}), operation=operation
     )
     return invoices[-1].invoice_id
 
@@ -844,7 +844,7 @@ def ledger_tui_world(tmp_path: Path) -> Generator[LedgerTuiWorld]:
         upsert_test_profile_facts(profile_id, (*persona_profile_facts(_PROFILE_PERSONA_ID), *_HOME_OFFICE_FACTS))
         _seed_transactions(bucket_id, operation=operation)
         selected = _seed_selected_entry(bucket_id, operation)
-        invoice_id = _seed_invoices(bucket_id)
+        invoice_id = _seed_invoices(bucket_id, operation=operation)
         documents = tmp_path / "documents"
         documents.mkdir()
         evidence_id = _seed_evidence(bucket_id, documents)

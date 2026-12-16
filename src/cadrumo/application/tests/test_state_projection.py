@@ -76,7 +76,7 @@ class _UnreadWorkspace:
 
 
 class _UnreadInvoices:
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         raise AssertionError("the replaced ledger preflight reads no invoice")
 
 

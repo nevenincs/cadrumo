@@ -92,7 +92,9 @@ def test_two_adds_a_link_and_an_unrelated_update_made_together_all_commit(
         rate_provider=exchange_rate_provider(),
         operation=operation,
     )
-    InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).insert_with_secure_object_writes((invoice,), ())
+    InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).insert_with_secure_object_writes(
+        (invoice,), (), operation=operation
+    )
     linked_id = _add(objects, "cobro-enlazado", operation=operation)
     updated_id = _add(objects, "cobro-editado", operation=operation)
     together = Barrier(4)
@@ -137,5 +139,9 @@ def test_two_adds_a_link_and_an_unrelated_update_made_together_all_commit(
     assert len(ledger) == 4
     assert ledger[linked_id].invoice_id == invoice.invoice_id
     assert ledger[after_update].raw.description == "TRANSFERENCIA sintetica corregida"
-    stored_invoice = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load().invoices[invoice.invoice_id]
+    stored_invoice = (
+        InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
+        .load(operation=operation)
+        .invoices[invoice.invoice_id]
+    )
     assert stored_invoice.linked_transaction_ids == (linked_id,)

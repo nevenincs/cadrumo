@@ -208,7 +208,9 @@ def _m111_capture_profile_preparer(
 
         invoice = invoice_factory(str(profile_id))
         if save_invoice:
-            InvoiceCatalogueRepository(bucket_id=str(profile_id)).save(build_invoice_catalogue([invoice]))
+            InvoiceCatalogueRepository(bucket_id=str(profile_id)).save(
+                build_invoice_catalogue([invoice]), operation=authority_operation
+            )
         return invoice
 
     return prepare
@@ -600,6 +602,7 @@ def _producer_created_invoice(
     number: str,
     retention_rate: Decimal | None,
     retention_amount: Decimal | None,
+    operation: PinnedAuthorityOperation,
 ) -> Invoice:
     """Mint the invoice through the real application producer (#66).
 
@@ -618,7 +621,7 @@ def _producer_created_invoice(
     category) -- a separate, already-tracked gap, not
     something this test's producer is responsible for.
     """
-    catalogue_ports = build_catalogue_creation_ports(bucket_id=bucket_id)
+    catalogue_ports = build_catalogue_creation_ports(bucket_id=bucket_id, operation=operation)
     with bundled_indexed_authority().operation() as operation:
         invoice = build_catalogue_invoice(
             bucket_id=bucket_id,
@@ -666,6 +669,7 @@ def test_producer_created_invoice_routes_through_aggregate_cli_into_m111(
                 number="F-PROV-CLI-901",
                 retention_rate=Decimal("0.15"),
                 retention_amount=Decimal("150.00"),
+                operation=authority_operation,
             ),
             save_invoice=False,
         ),
@@ -744,6 +748,7 @@ def test_producer_without_retention_is_excluded_from_m111(
                 number="F-PROV-CLI-902",
                 retention_rate=None,
                 retention_amount=None,
+                operation=authority_operation,
             ),
             save_invoice=False,
         ),

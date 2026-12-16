@@ -241,12 +241,12 @@ def assert_evidence_effects(ctx: ExecutorOutcome) -> None:
     evidence_result = ctx.resolve(result_type)
     if ctx.evidence_case.expected_read is not None:
         assert evidence_result == ctx.evidence_case.expected_read
-        assert InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).load().invoices == {}
+        assert InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).load(operation=ctx.operation).invoices == {}
     else:
         assert isinstance(evidence_result, LedgerEvidenceConfirmProjection)
         assert evidence_result.profile_id == ctx.profile_id
         assert_invoice_evidence_confirmation_persisted(
-            ctx.evidence_case, evidence_result, operation_id=ctx.submitted.receipt.operation_id
+            ctx.evidence_case, evidence_result, operation_id=ctx.submitted.receipt.operation_id, operation=ctx.operation
         )
 
 
@@ -293,7 +293,9 @@ def assert_withholding_effects(ctx: ExecutorOutcome) -> None:
     assert withholding_result.outcome == "captured"
     assert withholding_result.modelo == ctx.withholding_seed.request.command.modelo
     assert withholding_result.period.to_period() == ctx.withholding_seed.period
-    withholding_after = read_invoice_withholding_conformance_case(ctx.profile_id, ctx.withholding_seed)
+    withholding_after = read_invoice_withholding_conformance_case(
+        ctx.profile_id, ctx.withholding_seed, operation=ctx.operation
+    )
     assert_invoice_withholding_conformance_write(
         withholding_after, ctx.withholding_seed, profile_id=ctx.profile_id, operation=ctx.operation
     )

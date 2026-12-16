@@ -161,7 +161,7 @@ def catalogue_after_password_login(profile_id: UUID, authority_operation: Pinned
     )
     assert login.bucket_id == str(profile_id)
     try:
-        return InvoiceCatalogueRepository(bucket_id=str(profile_id)).load()
+        return InvoiceCatalogueRepository(bucket_id=str(profile_id)).load(operation=authority_operation)
     finally:
         close_active_bucket_session()
 

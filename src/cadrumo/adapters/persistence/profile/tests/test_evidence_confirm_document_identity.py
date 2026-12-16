@@ -26,6 +26,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
@@ -34,6 +35,7 @@ from cadrumo.core.config import Settings
 from cadrumo.domain.invoices.duplicates import likely_duplicate_invoice
 from cadrumo.domain.invoices.errors import InvoiceValidationError
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.iva.schema import InvoiceKind
 from .confirm_from_evidence_support import confirm_invoice_draft_from_evidence
 from .invoice_confirmation_test_support import (
@@ -82,6 +84,7 @@ def _confirm(
     retention_amount: Decimal | None = None,
     notes: str = "",
     authority: InvoiceAuthorityFixture,
+    operation: PinnedAuthorityOperation,
 ) -> InvoiceConfirmationResult:
     """Confirm the attached document, optionally restating what the operator saw."""
     return confirm_invoice_draft_from_evidence(
@@ -90,7 +93,7 @@ def _confirm(
         counterparty_country="ES",
         evidence_id=evidence_id,
         settings=isolated_settings,
-        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=authority),
+        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=authority, operation=operation),
         counterparty_name=counterparty_name,
         invoice_number=invoice_number,
         retention_rate=retention_rate,
@@ -122,18 +125,20 @@ def test_an_unchanged_reconfirm_returns_the_stored_invoice_as_a_no_op(
         isolated_settings=isolated_settings,
         repository=repository,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
     second = _confirm(
         evidence_id=evidence_id,
         isolated_settings=isolated_settings,
         repository=repository,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     assert first.created is True
     assert second.created is False
     assert second.invoice.invoice_id == first.invoice.invoice_id
-    assert len(repository.load().invoices) == 1
+    assert len(repository.load(operation=pinned_operation_for_tests()).invoices) == 1
 
 
 def test_a_reconfirm_correcting_an_identity_field_refuses_instead_of_duplicating(
@@ -160,6 +165,7 @@ def test_a_reconfirm_correcting_an_identity_field_refuses_instead_of_duplicating
         isolated_settings=isolated_settings,
         repository=repository,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     with pytest.raises(InvoiceValidationError) as refusal:
@@ -169,11 +175,12 @@ def test_a_reconfirm_correcting_an_identity_field_refuses_instead_of_duplicating
             repository=repository,
             invoice_number="CORRECTED-0001",
             authority=invoice_authority,
+            operation=pinned_operation_for_tests(),
         )
 
     assert "invoice_number" in str(refusal.value)
     assert first.invoice.invoice_id in str(refusal.value)
-    assert len(repository.load().invoices) == 1
+    assert len(repository.load(operation=pinned_operation_for_tests()).invoices) == 1
 
 
 def test_a_reconfirm_correcting_a_field_outside_the_hash_is_not_swallowed(
@@ -202,6 +209,7 @@ def test_a_reconfirm_correcting_a_field_outside_the_hash_is_not_swallowed(
         repository=repository,
         counterparty_name="Mistyped Proveedor SL",
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     with pytest.raises(InvoiceValidationError) as refusal:
@@ -214,6 +222,7 @@ def test_a_reconfirm_correcting_a_field_outside_the_hash_is_not_swallowed(
             retention_amount=Decimal("15.00"),
             notes="corrected after checking the paper",
             authority=invoice_authority,
+            operation=pinned_operation_for_tests(),
         )
 
     message = str(refusal.value)
@@ -221,7 +230,7 @@ def test_a_reconfirm_correcting_a_field_outside_the_hash_is_not_swallowed(
     assert "retention_rate" in message
     assert "retention_amount" in message
     assert "notes" in message
-    stored = repository.load().get(first.invoice.invoice_id)
+    stored = repository.load(operation=pinned_operation_for_tests()).get(first.invoice.invoice_id)
     assert stored is not None
     assert stored.counterparty_name == "Mistyped Proveedor SL"
 
@@ -260,6 +269,7 @@ def test_the_same_bytes_re_attached_under_a_new_evidence_id_are_one_document(
         isolated_settings=isolated_settings,
         repository=repository,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     with pytest.raises(InvoiceValidationError):
@@ -269,9 +279,10 @@ def test_the_same_bytes_re_attached_under_a_new_evidence_id_are_one_document(
             repository=repository,
             invoice_number="CORRECTED-0001",
             authority=invoice_authority,
+            operation=pinned_operation_for_tests(),
         )
 
-    assert len(repository.load().invoices) == 1
+    assert len(repository.load(operation=pinned_operation_for_tests()).invoices) == 1
 
 
 def test_public_confirmation_overrides_are_checked_on_reconfirm(
@@ -293,6 +304,7 @@ def test_public_confirmation_overrides_are_checked_on_reconfirm(
         repository=repository,
         counterparty_name="Original Proveedor SL",
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     corrections: tuple[tuple[str, Callable[[], InvoiceConfirmationResult]], ...] = (
@@ -304,6 +316,7 @@ def test_public_confirmation_overrides_are_checked_on_reconfirm(
                 repository=repository,
                 authority=invoice_authority,
                 counterparty_name="Corrected Proveedor SL",
+                operation=pinned_operation_for_tests(),
             ),
         ),
         (
@@ -314,6 +327,7 @@ def test_public_confirmation_overrides_are_checked_on_reconfirm(
                 repository=repository,
                 authority=invoice_authority,
                 invoice_number="CORRECTED-0001",
+                operation=pinned_operation_for_tests(),
             ),
         ),
         (
@@ -325,6 +339,7 @@ def test_public_confirmation_overrides_are_checked_on_reconfirm(
                 authority=invoice_authority,
                 retention_rate=Decimal("0.15"),
                 retention_amount=Decimal("15.00"),
+                operation=pinned_operation_for_tests(),
             ),
         ),
         (
@@ -335,6 +350,7 @@ def test_public_confirmation_overrides_are_checked_on_reconfirm(
                 repository=repository,
                 authority=invoice_authority,
                 notes="corrected after checking the paper",
+                operation=pinned_operation_for_tests(),
             ),
         ),
     )
@@ -343,7 +359,7 @@ def test_public_confirmation_overrides_are_checked_on_reconfirm(
             confirm_correction()
         assert field in str(refusal.value)
 
-    assert len(repository.load().invoices) == 1
+    assert len(repository.load(operation=pinned_operation_for_tests()).invoices) == 1
 
 
 def test_the_writer_reports_the_duplicate_the_read_finds_and_still_confirms(
@@ -363,6 +379,7 @@ def test_the_writer_reports_the_duplicate_the_read_finds_and_still_confirms(
         repository=repository,
         invoice_number="PT 0412",
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
     # A retried confirm is the record itself, never its own duplicate.
     retried = _confirm(
@@ -371,6 +388,7 @@ def test_the_writer_reports_the_duplicate_the_read_finds_and_still_confirms(
         repository=repository,
         invoice_number="PT 0412",
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
     assert first.likely_duplicate_invoice_id is None
     assert retried.likely_duplicate_invoice_id is None
@@ -380,7 +398,7 @@ def test_the_writer_reports_the_duplicate_the_read_finds_and_still_confirms(
     other_evidence = make_svc(isolated_settings, secure_objects).add(bucket_id=BUCKET_ID, source_path=other)
     invoice = first.invoice
     read = likely_duplicate_invoice(
-        repository.load().invoices.values(),
+        repository.load(operation=pinned_operation_for_tests()).invoices.values(),
         kind=invoice.kind,
         invoice_number="pt-0412",
         counterparty_tax_id=invoice.counterparty_tax_id,
@@ -393,6 +411,7 @@ def test_the_writer_reports_the_duplicate_the_read_finds_and_still_confirms(
         repository=repository,
         invoice_number="pt-0412",
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     assert read is not None

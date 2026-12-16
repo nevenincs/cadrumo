@@ -244,7 +244,9 @@ def persist_autonoma_style_ledger(
         for transaction_id, value_date, category, taxable_base in _EXPENSE_ROWS
     )
     tx_repo.save(TransactionCatalogue.from_transactions(transactions, authority=operation), operation=operation)
-    InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects).save(InvoiceCatalogue())
+    InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects).save(
+        InvoiceCatalogue(), operation=operation
+    )
     if inventory_book:
         InventoryLedgerRepository(objects=secure_objects).save(
             InventoryLedgerDocument(ledgers=(closed_no_stock_ledger(YEAR),))
@@ -722,7 +724,9 @@ def test_m100_base_only_gate_still_blocks_missing_renta_taxable_base(
         TransactionCatalogue.from_transactions(transactions, authority=pinned_operation_for_tests()),
         operation=pinned_operation_for_tests(),
     )
-    InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects).save(InvoiceCatalogue())
+    InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects).save(
+        InvoiceCatalogue(), operation=pinned_operation_for_tests()
+    )
 
     with pytest.raises(ModeloLedgerPreflightBlockedError) as exc_info:
         calculate_m100_annual(secure_objects)

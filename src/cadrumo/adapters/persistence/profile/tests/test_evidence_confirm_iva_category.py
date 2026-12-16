@@ -25,11 +25,13 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.core.config import Settings
 from cadrumo.domain.iva.schema import IvaCategory
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.iva.schema import InvoiceKind
 from .confirm_from_evidence_support import confirm_invoice_draft_from_evidence
 from .invoice_confirmation_test_support import (
@@ -59,6 +61,7 @@ def _confirm_the_reverse_charge_document(
     secure_objects: SecureObjectRepository,
     tmp_path: Path,
     authority: InvoiceAuthorityFixture,
+    operation: PinnedAuthorityOperation,
 ):
     """Confirm with NO ``iva_category`` override.
 
@@ -75,7 +78,7 @@ def _confirm_the_reverse_charge_document(
         kind=InvoiceKind.RECEIVED,
         evidence_id=record.evidence_id,
         settings=isolated_settings,
-        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=authority),
+        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=authority, operation=operation),
     )
 
 
@@ -95,6 +98,7 @@ def test_the_reverse_charge_category_reaches_the_persisted_invoice(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     assert result.draft.iva_category == IvaCategory("domestic_reverse_charge").value, (
@@ -132,7 +136,9 @@ def test_an_operator_supplied_category_still_wins(
         evidence_id=record.evidence_id,
         iva_category=IvaCategory("domestic_exempt"),
         settings=isolated_settings,
-        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=invoice_authority),
+        **invoice_confirmation_kwargs(
+            bucket_id=BUCKET_ID, authority=invoice_authority, operation=pinned_operation_for_tests()
+        ),
     )
 
     assert result.invoice.iva_category == IvaCategory("domestic_exempt")
@@ -189,7 +195,9 @@ def test_an_export_claim_with_no_establishment_does_not_reach_the_record(
         # classification rather than refusing earlier for an unrelated reason.
         counterparty_name="Exportadora Peninsular SL",
         settings=isolated_settings,
-        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=invoice_authority),
+        **invoice_confirmation_kwargs(
+            bucket_id=BUCKET_ID, authority=invoice_authority, operation=pinned_operation_for_tests()
+        ),
     )
 
     assert result.draft.iva_category == IvaCategory("export_third_country_zero_rated").value, (

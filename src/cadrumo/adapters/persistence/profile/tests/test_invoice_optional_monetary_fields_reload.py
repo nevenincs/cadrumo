@@ -36,6 +36,7 @@ from pydantic import ValidationError
 
 from .....core.storage_taxonomy import StorageCategory
 from .....core.storage_taxonomy_locations import storage_path
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.invoices.catalogue import InvoiceCatalogue
 from .....domain.invoices.enums import IvaRate, PaymentStatus
@@ -92,7 +93,7 @@ def _invoice_with_every_optional_monetary_field_populated(authority: GovernedFac
 
 def test_every_optional_monetary_field_survives_the_encrypted_roundtrip(
     tmp_path: Path,
-    operation: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The fixed shape: a present, non-null value for every optional monetary field round-trips exactly."""
     with isolated_runtime_profile(tmp_path=tmp_path):
@@ -100,8 +101,8 @@ def test_every_optional_monetary_field_survives_the_encrypted_roundtrip(
         original = InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
 
         repo = InvoiceCatalogueRepository()
-        repo.save(original)
-        loaded = repo.load()
+        repo.save(original, operation=operation)
+        loaded = repo.load(operation=operation)
 
         assert loaded == original
         loaded_invoice = loaded.invoices[invoice.invoice_id]
@@ -116,7 +117,7 @@ def test_every_optional_monetary_field_survives_the_encrypted_roundtrip(
 
 def test_an_unset_optional_monetary_field_survives_the_encrypted_roundtrip_as_none(
     tmp_path: Path,
-    operation: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The defect this fix closes: a field left UNSET reloads as ``None``, not a refusal.
 
@@ -160,8 +161,8 @@ def test_an_unset_optional_monetary_field_survives_the_encrypted_roundtrip_as_no
         original = InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
 
         repo = InvoiceCatalogueRepository()
-        repo.save(original)
-        loaded = repo.load()
+        repo.save(original, operation=operation)
+        loaded = repo.load(operation=operation)
 
         assert loaded == original
         loaded_invoice = loaded.invoices[invoice.invoice_id]
@@ -173,7 +174,7 @@ def test_an_unset_optional_monetary_field_survives_the_encrypted_roundtrip_as_no
 
 def test_deleting_a_populated_optional_field_from_disk_surfaces_as_refusal(
     tmp_path: Path,
-    operation: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Anti-tautology proof: a field silently dropped on disk must NOT reload as if nothing changed.
 
@@ -201,7 +202,7 @@ def test_deleting_a_populated_optional_field_from_disk_surfaces_as_refusal(
         invoice = _invoice_with_every_optional_monetary_field_populated(operation)
         original = InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
         repo = InvoiceCatalogueRepository()
-        repo.save(original)
+        repo.save(original, operation=operation)
 
         stmt = select(secure_objects_table).where(
             secure_objects_table.c.namespace == INVOICE_CATALOGUE_NAMESPACE.namespace
@@ -217,12 +218,12 @@ def test_deleting_a_populated_optional_field_from_disk_surfaces_as_refusal(
         mutate_encrypted_secure_object_json(profile.repository._engine, row_statement=stmt, mutate=mutate)
 
         with pytest.raises(ValidationError, match="fx_rate, fx_rate_date and fx_rate_source must be set together"):
-            repo.load()
+            repo.load(operation=operation)
 
 
 def test_a_genuinely_unparseable_optional_field_still_refuses(
     tmp_path: Path,
-    operation: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """A present NON-null value that fails to parse must still raise -- the fix narrows, not removes, the guard.
 
@@ -242,7 +243,7 @@ def test_a_genuinely_unparseable_optional_field_still_refuses(
         invoice = _invoice_with_every_optional_monetary_field_populated(operation)
         original = InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
         repo = InvoiceCatalogueRepository()
-        repo.save(original)
+        repo.save(original, operation=operation)
 
         stmt = select(secure_objects_table).where(
             secure_objects_table.c.namespace == INVOICE_CATALOGUE_NAMESPACE.namespace
@@ -255,19 +256,19 @@ def test_a_genuinely_unparseable_optional_field_still_refuses(
         mutate_encrypted_secure_object_json(profile.repository._engine, row_statement=stmt, mutate=mutate)
 
         with pytest.raises(ValidationError, match="fx_rate could not be parsed as a decimal"):
-            repo.load()
+            repo.load(operation=operation)
 
 
 def test_a_saved_catalogue_with_optional_fields_never_reaches_plaintext_storage(
     tmp_path: Path,
-    operation: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Same dormancy guarantee ``test_invoices_secure_storage_roundtrip.py`` proves, for this fixture's shape."""
     with isolated_runtime_profile(tmp_path=tmp_path):
         invoice = _invoice_with_every_optional_monetary_field_populated(operation)
         original = InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
         repo = InvoiceCatalogueRepository()
-        repo.save(original)
+        repo.save(original, operation=operation)
 
-        assert repo.load() == original
+        assert repo.load(operation=operation) == original
         assert not storage_path(StorageCategory.INVOICES).exists()

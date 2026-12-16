@@ -229,7 +229,7 @@ class EmptyInvoiceCatalogueReader:
         return self._bucket_id
 
     @staticmethod
-    def load() -> InvoiceCatalogue:
+    def load(*, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return InvoiceCatalogue()
 
 

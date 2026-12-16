@@ -40,7 +40,7 @@ def test_remove_manual_transaction_deletes_row_detaches_purchase_evidence_and_em
     transaction_repository, event_repository = repositories(secure_objects)
     invoice_repository = InvoiceCatalogueRepository(objects=secure_objects)
     purchase_evidence = purchase_invoice()
-    invoice_repository.save(build_invoice_catalogue((purchase_evidence,)))
+    invoice_repository.save(build_invoice_catalogue((purchase_evidence,)), operation=operation)
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
         objects=secure_objects,
@@ -68,6 +68,7 @@ def test_remove_manual_transaction_deletes_row_detaches_purchase_evidence_and_em
         build_invoice_catalogue(
             (purchase_evidence.model_copy(update={"linked_transaction_ids": (created.ref.transaction_id,)}),),
         ),
+        operation=operation,
     )
 
     removed = remove_manual_transaction(
@@ -87,7 +88,7 @@ def test_remove_manual_transaction_deletes_row_detaches_purchase_evidence_and_em
     assert removed.removed is True
     assert removed.cascaded_purchase_invoice_evidence_ids == (purchase_evidence.invoice_id,)
     assert transaction_repository.load(operation=operation).transactions == {}
-    detached = invoice_repository.load().get(purchase_evidence.invoice_id)
+    detached = invoice_repository.load(operation=operation).get(purchase_evidence.invoice_id)
     assert detached is not None
     assert detached.linked_transaction_ids == ()
     # The detach and the removal share the same removal instant, so their

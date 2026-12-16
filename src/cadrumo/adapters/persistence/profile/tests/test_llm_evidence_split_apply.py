@@ -83,7 +83,7 @@ def _suggest_and_apply_two_line_split(
     operation: PinnedAuthorityOperation,
 ):
     """Seed an invoice-backed parent, suggest the two-line split and apply it; return the evidence id, parent id and result."""
-    evidence_id = seed_received_invoice(objects)
+    evidence_id = seed_received_invoice(objects, operation=operation)
     tx_id = seed_parent(repository, evidence_id=evidence_id, operation=operation)
 
     suggestion = _suggest_two_line_split(repository, tx_id)
@@ -201,7 +201,7 @@ def test_split_children_keep_the_parents_deduction_kind(
 ) -> None:
     """Each part is still the purchase the kind describes; without it the 303 drops the part's deduction."""
     repository, events, objects = repositories
-    evidence_id = seed_received_invoice(objects)
+    evidence_id = seed_received_invoice(objects, operation=operation)
     kind = IvaDeductionFactKind.from_registry("domestic_current")
     tx_id = seed_parent(repository, evidence_id=evidence_id, deduction_fact_kind=kind, operation=operation)
 

@@ -27,7 +27,7 @@ _DOCUMENT = text_pdf_bytes(("synthetic conformance factura",))
 
 def _prepare_attach(context: ConformanceFamilyContext) -> ConformancePreparation:
     bucket_id = str(context.profile_id)
-    invoice = seed_conformance_invoice(context.profile_id)
+    invoice = seed_conformance_invoice(context.profile_id, operation=context.operation)
     (context.input_root / _DOCUMENT_NAME).write_bytes(_DOCUMENT)
     attachments = build_attachment_store(bucket_id)
     assert tuple(attachments.iter_manifests()) == ()

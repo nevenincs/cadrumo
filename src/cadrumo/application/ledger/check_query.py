@@ -107,7 +107,7 @@ def read_ledger_check(
     link_inconsistencies = tuple(
         verify_invoice_repository_links(ports=ports, transactions=transactions, operation=operation)
     )
-    invoices = tuple(ports.invoice_reader.load().values())
+    invoices = tuple(ports.invoice_reader.load(operation=operation).values())
     movements = HeldTransactionCatalogue(transactions)
 
     def enrolled(checked: Period) -> bool:

@@ -101,7 +101,9 @@ def repositories(
         )
 
 
-def seed_received_invoice(objects: SecureObjectRepository, *, invoice_number: str = "P-2026-001") -> str:
+def seed_received_invoice(
+    objects: SecureObjectRepository, *, invoice_number: str = "P-2026-001", operation: PinnedAuthorityOperation
+) -> str:
     """Persist one RECEIVED purchase invoice in the bucket and return its id."""
     line = InvoiceLine(
         description="Material oficina",
@@ -128,7 +130,7 @@ def seed_received_invoice(objects: SecureObjectRepository, *, invoice_number: st
             "payment_status": PaymentStatus.PAID,
         },
     )
-    InvoiceCatalogueRepository(objects=objects).save(build_invoice_catalogue((invoice,)))
+    InvoiceCatalogueRepository(objects=objects).save(build_invoice_catalogue((invoice,)), operation=operation)
     return invoice.invoice_id
 
 

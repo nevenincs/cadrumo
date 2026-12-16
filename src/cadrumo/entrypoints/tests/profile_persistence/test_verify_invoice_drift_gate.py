@@ -93,7 +93,6 @@ from cadrumo.core.period import Period
 from cadrumo.core.secure_object_write import SecureObjectWriteUnit
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus, operation_performed_role
 from cadrumo.domain.invoices.errors import InvoiceValidationError
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
@@ -288,7 +287,7 @@ def _supplier_importe(revision: CalculationRevision) -> Decimal:
 
 
 @pytest.fixture
-def m347(tmp_path: Path) -> Iterator[_M347]:
+def m347(tmp_path: Path, authority_operation: PinnedAuthorityOperation) -> Iterator[_M347]:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         seed_test_profile_record(
             create_user_profile_record(
@@ -304,7 +303,7 @@ def m347(tmp_path: Path) -> Iterator[_M347]:
         invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
         first = _invoice("P-001", issued_at=date(_YEAR, 2, 10))
         second = _invoice("P-002", issued_at=date(_YEAR, 8, 10))
-        invoices.save(build_invoice_catalogue((first, second)))
+        invoices.save(build_invoice_catalogue((first, second)), operation=authority_operation)
         with bundled_indexed_authority().operation() as operation:
             work_unit = create_work_unit(
                 bucket_id=_BUCKET,
@@ -389,7 +388,10 @@ def test_verification_first_protects_the_sealed_invoice_and_replays_its_report(
     with pytest.raises(InvoiceValidationError) as refused:
         _rekey_invoice(m347, operation=operation)
     assert refused.value.translated_message == "application.invoices.lifecycle.errors.sealed_invoice_refused"
-    assert m347.invoices.load().invoices == {m347.first.invoice_id: m347.first, m347.second.invoice_id: m347.second}
+    assert m347.invoices.load(operation=operation).invoices == {
+        m347.first.invoice_id: m347.first,
+        m347.second.invoice_id: m347.second,
+    }
     assert _verify_m347(m347, revision) == report
     assert m347.calculations.load(operation=operation).revisions[revision.calculation_revision_id] == sealed
 
@@ -398,7 +400,7 @@ def test_direct_refusal_after_a_competing_seal_replays_the_grant(
     m347: _M347, monkeypatch: pytest.MonkeyPatch, *, operation: PinnedAuthorityOperation
 ) -> None:
     revision = _calculate(m347.work_unit)
-    original_invoices = m347.invoices.load()
+    original_invoices = m347.invoices.load(operation=operation)
     _rekey_invoice(m347, operation=operation)
     with bundled_indexed_authority().operation() as operation:
         repos = build_verification_repository_bundle(_BUCKET, operation=operation)
@@ -411,10 +413,10 @@ def test_direct_refusal_after_a_competing_seal_replays_the_grant(
             entered_publication = True
             return repos.publication_source_epoch()
 
-        def read_after_seal(*, operation: PinnedAuthorityOperation | None = None):
+        def read_after_seal(*, operation: PinnedAuthorityOperation):
             nonlocal winner
             if entered_publication and winner is None:
-                m347.invoices.save(original_invoices)
+                m347.invoices.save(original_invoices, operation=operation)
                 winner = _verify_m347(m347, revision)
                 assert winner.granted_verificado_completo, winner.findings
             return read_reports(operation=operation)
@@ -541,7 +543,7 @@ def test_standalone_cas_conflict_settles_the_confirmed_effect(
     m347: _M347, *, earlier_draft_write: bool, operation: PinnedAuthorityOperation
 ) -> None:
     revision = _calculate(m347.work_unit)
-    original_invoices = m347.invoices.load()
+    original_invoices = m347.invoices.load(operation=operation)
     if not earlier_draft_write:
         _rekey_invoice(m347, operation=operation)
 
@@ -557,7 +559,7 @@ def test_standalone_cas_conflict_settles_the_confirmed_effect(
             if earlier_draft_write:
                 _rekey_invoice(m347, operation=operation)
             else:
-                m347.invoices.save(original_invoices)
+                m347.invoices.save(original_invoices, operation=operation)
             repos.commit_publication(unit, draft_revision_id, epoch)
 
         return replace(repos, commit_publication=mutate_then_commit)
@@ -824,18 +826,26 @@ def test_m347_blocked_draft_cannot_be_exported_or_filed(
     assert not output.exists()
 
 
-def test_m347_addition_is_reported(m347: _M347) -> None:
+def test_m347_addition_is_reported(m347: _M347, authority_operation: PinnedAuthorityOperation) -> None:
     revision = _calculate(m347.work_unit)
 
     added = _invoice("P-003", issued_at=date(_YEAR, 5, 5))
-    m347.invoices.save(build_invoice_catalogue((*m347.invoices.load().values(), added)))
+    m347.invoices.save(
+        build_invoice_catalogue((*m347.invoices.load(operation=authority_operation).values(), added)),
+        operation=authority_operation,
+    )
     assert _drift_counts(_verify_m347(m347, revision)) == (0, 0, 1)
 
 
-def test_m347_invoice_of_another_year_is_out_of_scope(m347: _M347) -> None:
+def test_m347_invoice_of_another_year_is_out_of_scope(
+    m347: _M347, authority_operation: PinnedAuthorityOperation
+) -> None:
     revision = _calculate(m347.work_unit)
     other_year = _invoice("P-OTHER", issued_at=date(_YEAR + 1, 2, 10))
-    m347.invoices.save(build_invoice_catalogue((*m347.invoices.load().values(), other_year)))
+    m347.invoices.save(
+        build_invoice_catalogue((*m347.invoices.load(operation=authority_operation).values(), other_year)),
+        operation=authority_operation,
+    )
     assert _verify_m347(m347, revision).granted_verificado_completo is True
 
 
@@ -961,7 +971,7 @@ def test_fingerprint_round_trips_through_the_encrypted_store(m347: _M347, operat
 
 
 def test_m303_invoice_moved_out_of_the_period_registers_and_back_in_clears(
-    tmp_path: Path, operation: GovernedFactSource
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=IRENE_BUCKET) as profile:
         objects = profile.repository
@@ -981,7 +991,7 @@ def test_m303_invoice_moved_out_of_the_period_registers_and_back_in_clears(
                 "operation_date_role": operation_performed_role(authority=operation),
             }
         )
-        invoices.save(build_invoice_catalogue((sale_invoice,)))
+        invoices.save(build_invoice_catalogue((sale_invoice,)), operation=operation)
         with bundled_indexed_authority().operation() as operation:
             revision, *_ = calculate_irene_revision(objects, operation=operation)
         assert revision.invoice_fingerprint is not None
@@ -1014,7 +1024,9 @@ def test_m303_invoice_moved_out_of_the_period_registers_and_back_in_clears(
         assert _drift_counts(verify()) == (1, 0, 0)
 
 
-def test_m303_second_quarter_invoice_addition_does_not_touch_the_first(tmp_path: Path) -> None:
+def test_m303_second_quarter_invoice_addition_does_not_touch_the_first(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=IRENE_BUCKET) as profile:
         objects = profile.repository
         with bundled_indexed_authority().operation() as operation:
@@ -1023,7 +1035,8 @@ def test_m303_second_quarter_invoice_addition_does_not_touch_the_first(tmp_path:
         invoices.save(
             build_invoice_catalogue(
                 (_invoice("V-Q2", kind=InvoiceKind.ISSUED, issued_at=date(2026, 5, 2), bucket_id=IRENE_BUCKET),)
-            )
+            ),
+            operation=authority_operation,
         )
         report = _verify(revision.calculation_revision_id, bucket_id=IRENE_BUCKET, objects=objects)
         assert not _with_key(report, _DRIFT_KEY)
@@ -1031,10 +1044,11 @@ def test_m303_second_quarter_invoice_addition_does_not_touch_the_first(tmp_path:
         invoices.save(
             build_invoice_catalogue(
                 (
-                    *invoices.load().values(),
+                    *invoices.load(operation=authority_operation).values(),
                     _invoice("V-Q1", kind=InvoiceKind.ISSUED, issued_at=date(2026, 2, 2), bucket_id=IRENE_BUCKET),
                 )
-            )
+            ),
+            operation=authority_operation,
         )
         report = _verify(revision.calculation_revision_id, bucket_id=IRENE_BUCKET, objects=objects)
         assert _drift_counts(report) == (0, 0, 1)
@@ -1064,7 +1078,7 @@ def test_m303_paying_movement_reclassified_after_calculation_registers_as_invoic
         ).model_copy(update={"linked_transaction_ids": (purchase.transaction_id,)})
         purchase = purchase.model_copy(update={"invoice_id": purchase_invoice.invoice_id})
         InvoiceCatalogueRepository(bucket_id=IRENE_BUCKET, objects=objects).save(
-            build_invoice_catalogue((purchase_invoice,))
+            build_invoice_catalogue((purchase_invoice,)), operation=authority_operation
         )
         with bundled_indexed_authority().operation() as operation:
             revision, *_, tx_repo = calculate_irene_revision(objects, operation=operation, rows=(sale, purchase))
@@ -1114,7 +1128,9 @@ def test_m303_paying_movement_reclassified_after_calculation_registers_as_invoic
         assert refused.value.context["reason"] == "invoice_deduction_family_unresolved"
 
 
-def test_m130_scope_is_the_invoices_linked_to_a_contributor(tmp_path: Path) -> None:
+def test_m130_scope_is_the_invoices_linked_to_a_contributor(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """Income evidence reads a retention only through the row the invoice is linked to."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         contributor = "a" * 64
@@ -1123,7 +1139,7 @@ def test_m130_scope_is_the_invoices_linked_to_a_contributor(tmp_path: Path) -> N
         )
         unlinked = _invoice("V-LOOSE", kind=InvoiceKind.ISSUED, issued_at=date(2026, 2, 3))
         invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=profile.repository)
-        invoices.save(build_invoice_catalogue((linked, unlinked)))
+        invoices.save(build_invoice_catalogue((linked, unlinked)), operation=authority_operation)
         ports = build_invoice_catalogue_read_ports(bucket_id=_BUCKET)
         with bundled_indexed_authority().operation() as operation:
             period = Period.from_year_and_code(2026, "1T")
@@ -1144,7 +1160,8 @@ def test_m130_scope_is_the_invoices_linked_to_a_contributor(tmp_path: Path) -> N
             assert [row.invoice_id for row in snapshot.rows] == [linked.invoice_id]
 
             invoices.save(
-                build_invoice_catalogue((linked.model_copy(update={"retention_amount": Decimal("150.00")}), unlinked))
+                build_invoice_catalogue((linked.model_copy(update={"retention_amount": Decimal("150.00")}), unlinked)),
+                operation=operation,
             )
             verdict = evaluate_invoice_fingerprint(
                 snapshot,
@@ -1158,7 +1175,9 @@ def test_m130_scope_is_the_invoices_linked_to_a_contributor(tmp_path: Path) -> N
     assert verdict.changed == (linked.invoice_id,)
 
 
-def test_m369_exterior_period_scope_has_no_issue_date_span(tmp_path: Path) -> None:
+def test_m369_exterior_period_scope_has_no_issue_date_span(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """An exterior period scopes by devengo in its quarter, not by a calendar span of its own."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         oss = {
@@ -1169,7 +1188,7 @@ def test_m369_exterior_period_scope_has_no_issue_date_span(tmp_path: Path) -> No
         other_quarter = _invoice("OSS-2", kind=InvoiceKind.ISSUED, issued_at=date(2026, 5, 2)).model_copy(update=oss)
         domestic = _invoice("V-1", kind=InvoiceKind.ISSUED, issued_at=date(2026, 2, 3))
         invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=profile.repository)
-        invoices.save(build_invoice_catalogue((inside, other_quarter, domestic)))
+        invoices.save(build_invoice_catalogue((inside, other_quarter, domestic)), operation=authority_operation)
         with bundled_indexed_authority().operation() as operation:
             revision = operation.snapshot("369", filing_year=2026, period="EXT-1T").revision
             work_unit = WorkUnit.model_construct(

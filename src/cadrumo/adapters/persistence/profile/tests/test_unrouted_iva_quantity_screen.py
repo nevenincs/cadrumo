@@ -54,7 +54,7 @@ _M303_IMPORT_CUOTA_BINDING = "modelo-303-iva-soportado-importaciones-cuota"
 
 
 class _EmptyInvoiceCatalogueReader:
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return InvoiceCatalogue()
 
 
@@ -310,7 +310,7 @@ class _InvoiceCatalogueReader:
     def __init__(self, *invoices: Invoice) -> None:
         self._catalogue = InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices})
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return self._catalogue
 
 

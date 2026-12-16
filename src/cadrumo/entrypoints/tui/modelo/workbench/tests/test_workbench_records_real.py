@@ -110,7 +110,7 @@ def _seeded_m349(tmp_path: Path) -> Generator[SeededOperatorWork]:
             )
             for number, country, tax_id, issued_at, base_total in M349_INVOICES
         )
-        work.ports.invoice_repository.save(build_invoice_catalogue(invoices))
+        work.ports.invoice_repository.save(build_invoice_catalogue(invoices), operation=work.operation)
         _state_filing_names(work.work_unit.bucket_id, invoices)
         result = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
             work.work_unit_id, ports=work.ports, clock=SEEDED_AT
@@ -145,7 +145,7 @@ def known_empty_m349(
     """A declaration recalculated over an empty invoice catalogue and verified, read by the layout cases."""
     with _seeded_m349(tmp_path_factory.mktemp("m349-empty")) as work:
         unit = work.work_unit
-        work.ports.invoice_repository.save(build_invoice_catalogue(()))
+        work.ports.invoice_repository.save(build_invoice_catalogue(()), operation=work.operation)
         result = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
             unit.work_unit_id, ports=work.ports, clock=SEEDED_AT
         )
@@ -208,7 +208,7 @@ def test_explicit_empty_and_omitted_legacy_detail_channels_survive_real_encrypte
     m349_work: SeededOperatorWork, operation: PinnedAuthorityOperation
 ) -> None:
     unit = m349_work.work_unit
-    m349_work.ports.invoice_repository.save(build_invoice_catalogue(()))
+    m349_work.ports.invoice_repository.save(build_invoice_catalogue(()), operation=operation)
     result = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
         unit.work_unit_id,
         ports=m349_work.ports,

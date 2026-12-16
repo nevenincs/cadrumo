@@ -119,7 +119,7 @@ _EXTERIOR_DECLARANT_BINDINGS: dict[BindingId, str] = {
 
 
 class _EmptyInvoiceCatalogueReader:
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return InvoiceCatalogue()
 
 
@@ -446,6 +446,7 @@ def test_m369_exterior_period_calculate_review_export_e2e(
                 ),
             ),
         ),
+        operation=operation,
     )
     period = Period.from_year_and_code(_M369_YEAR, period_token)
     work_unit = create_work_unit(
@@ -575,6 +576,7 @@ def test_m369_exterior_quarter_with_a_rate_change_files_one_row_per_rate(
                 for index, (supply_date, pct, base) in enumerate(amounts)
             ),
         ),
+        operation=operation,
     )
     work_unit = create_work_unit(
         bucket_id=_M369_BUCKET,
@@ -765,6 +767,7 @@ def test_m369_live_path_folds_oss_invoices_not_no_live_source_advisory(
                     ),
                 ),
             ),
+            operation=operation,
         )
         assert ambient_invoice_repo.exists() is False
 
@@ -851,7 +854,7 @@ def test_m369_live_path_folds_oss_invoices_not_no_live_source_advisory(
 
 
 def test_m369_oss_projection_follows_the_devengo_date_and_discloses_the_proxy(
-    m369_objects: SecureObjectRepository,
+    m369_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     """OSS period attribution is the art. 75 devengo date, and says which one it used.
 
@@ -890,6 +893,7 @@ def test_m369_oss_projection_follows_the_devengo_date_and_discloses_the_proxy(
                 ),
             ),
         ),
+        operation=authority_operation,
     )
 
     def _resolve(code: str) -> Any:
@@ -1042,6 +1046,7 @@ def test_m369_unrouted_observation_refuses_verification_and_export(
                 ),
             ),
         ),
+        operation=operation,
     )
     work_unit = create_work_unit(
         bucket_id=_M369_BUCKET,
@@ -1181,6 +1186,7 @@ def test_m369_zero_valued_oss_invoice_remains_verifiable(
                 ),
             ),
         ),
+        operation=operation,
     )
     work_unit = create_work_unit(
         bucket_id=_M369_BUCKET,

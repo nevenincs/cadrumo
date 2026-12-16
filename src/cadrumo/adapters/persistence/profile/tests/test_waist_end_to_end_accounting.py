@@ -55,7 +55,7 @@ from .....core.document_shape import STRUCTURED_DOCUMENT_SHAPES, DocumentShape
 from .....core.period import Period
 from .....domain.attachments.enums import AttachmentKind, AttachmentSource
 from .....domain.attachments.service import AttachmentFileContent, AttachmentIngestionRequest, add_attachment
-from .....domain.calculations.registry.authority import bundled_indexed_authority
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .....domain.calculations.registry.schema import ModeloRevision
 from .....domain.invoices.models import Invoice
 from .....domain.iva.schema import InvoiceKind
@@ -363,9 +363,9 @@ class TestHop5ConfirmAndHop6Invoice:
     """The draft is confirmed into a persisted Invoice through the real path."""
 
     @staticmethod
-    def _confirm(runtime_profile: TestRuntimeProfile) -> Invoice:
+    def _confirm(runtime_profile: TestRuntimeProfile, *, operation: PinnedAuthorityOperation) -> Invoice:
         draft = _structured_draft()
-        catalogue_ports = build_catalogue_creation_ports(bucket_id=_BUCKET_ID)
+        catalogue_ports = build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=operation)
         with bundled_indexed_authority().operation() as operation:
             return create_catalogue_invoice(
                 invoice=build_catalogue_invoice(
@@ -385,8 +385,10 @@ class TestHop5ConfirmAndHop6Invoice:
                 ports=catalogue_ports,
             ).invoice
 
-    def test_the_invoice_carries_the_facts_the_draft_carried(self, runtime_profile: TestRuntimeProfile) -> None:
-        invoice = self._confirm(runtime_profile)
+    def test_the_invoice_carries_the_facts_the_draft_carried(
+        self, runtime_profile: TestRuntimeProfile, authority_operation: PinnedAuthorityOperation
+    ) -> None:
+        invoice = self._confirm(runtime_profile, operation=authority_operation)
 
         # The draft calls it taxable_base and the Invoice calls it base_total.
         # The value must be identical across that rename; a rename is where a
@@ -395,8 +397,7 @@ class TestHop5ConfirmAndHop6Invoice:
         assert invoice.invoice_number == _DOCUMENT_FACTS["invoice_number"], "hop 5 confirm: the number"
 
     def test_the_counterparty_identifier_is_normalised_not_lost(
-        self,
-        runtime_profile: TestRuntimeProfile,
+        self, runtime_profile: TestRuntimeProfile, authority_operation: PinnedAuthorityOperation
     ) -> None:
         """The document states the IVA form; the catalogue stores the bare NIF.
 
@@ -406,19 +407,18 @@ class TestHop5ConfirmAndHop6Invoice:
         stored form is a defect even though nothing is dropped -- and an
         assertion written against only the output form would not notice one.
         """
-        invoice = self._confirm(runtime_profile)
+        invoice = self._confirm(runtime_profile, operation=authority_operation)
 
         assert _DOCUMENT_FACTS["supplier_tax_id"] == "ES" + _STORED_TAX_ID, "the two forms differ only by prefix"
         assert invoice.counterparty_tax_id == _STORED_TAX_ID, "hop 5 confirm: the identifier's stored form"
 
     def test_the_invoice_is_readable_back_from_the_encrypted_catalogue(
-        self,
-        runtime_profile: TestRuntimeProfile,
+        self, runtime_profile: TestRuntimeProfile, authority_operation: PinnedAuthorityOperation
     ) -> None:
         """Hop 6 -- Invoice. Persisted through the real repository, not held in memory."""
-        self._confirm(runtime_profile)
+        self._confirm(runtime_profile, operation=authority_operation)
 
-        catalogue = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID).load()
+        catalogue = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=authority_operation)
         stored = [
             item for item in catalogue.invoices.values() if item.invoice_number == _DOCUMENT_FACTS["invoice_number"]
         ]
@@ -470,11 +470,10 @@ class TestHop7WhereTheChainActuallyTerminates:
         assert ledger_sourced, "Modelo 303 must draw its IVA from the ledger aggregation"
 
     def test_the_invoice_resolver_runs_and_honestly_returns_nothing_for_303(
-        self,
-        runtime_profile: TestRuntimeProfile,
+        self, runtime_profile: TestRuntimeProfile, authority_operation: PinnedAuthorityOperation
     ) -> None:
         """The resolver is reached and declines, rather than silently never running."""
-        TestHop5ConfirmAndHop6Invoice._confirm(runtime_profile)
+        TestHop5ConfirmAndHop6Invoice._confirm(runtime_profile, operation=authority_operation)
         period = Period.from_year_and_code(2024, "1T")
         with bundled_indexed_authority().operation() as operation:
             context = CalculationSourceContext(

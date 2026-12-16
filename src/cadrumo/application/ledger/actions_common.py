@@ -503,12 +503,11 @@ def verify_evidence_references(
     invoice_repository: InvoiceCatalogueCoCommitWriterProtocol | None,
     attachment_store: AttachmentStoreProtocol | None,
     evidence_records: Iterable[PurchaseInvoiceEvidence] = (),
+    operation: PinnedAuthorityOperation,
 ) -> None:
     if command.purchase_invoice_evidence_id is not None:
         _verify_purchase_invoice_evidence(
-            command,
-            invoice_repository=invoice_repository,
-            evidence_records=evidence_records,
+            command, invoice_repository=invoice_repository, evidence_records=evidence_records, operation=operation
         )
     if command.attachment_ids:
         _verify_attachment_references(command, transaction_id=transaction_id, attachment_store=attachment_store)
@@ -526,6 +525,7 @@ def _verify_purchase_invoice_evidence(
     *,
     invoice_repository: InvoiceCatalogueCoCommitWriterProtocol | None,
     evidence_records: Iterable[PurchaseInvoiceEvidence] = (),
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Refuse a purchase-invoice evidence reference that no id space accepts.
 
@@ -543,7 +543,9 @@ def _verify_purchase_invoice_evidence(
         evidence_id,
         bucket_id=command.bucket_id,
         evidence_records=evidence_records,
-        invoices=lambda: resolve_invoice_repository(bucket_id=command.bucket_id, repository=invoice_repository).load(),
+        invoices=lambda: resolve_invoice_repository(bucket_id=command.bucket_id, repository=invoice_repository).load(
+            operation=operation
+        ),
     )
     if reference.is_acceptable:
         return
@@ -1187,7 +1189,7 @@ def save_transaction_catalogue_invoices_and_events(
     :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
     """
     invoice_writes = invoice_repository.guarded_row_writes(
-        tuple(opened_invoices.invoices.values()), tuple(invoice_catalogue.invoices.values())
+        tuple(opened_invoices.invoices.values()), tuple(invoice_catalogue.invoices.values()), operation=operation
     )
     commit_with_guarded_events(
         event_repository=event_repository,

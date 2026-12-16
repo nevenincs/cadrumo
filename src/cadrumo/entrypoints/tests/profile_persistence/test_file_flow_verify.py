@@ -802,7 +802,9 @@ def _received_invoice(bucket_id: str, *, number: str, issued_at: date) -> Invoic
     )
 
 
-def test_verify_takes_modelo_347_counterparty_fields_from_their_rows_real_registry(repos: Repos) -> None:
+def test_verify_takes_modelo_347_counterparty_fields_from_their_rows_real_registry(
+    repos: Repos, authority_operation: PinnedAuthorityOperation
+) -> None:
     """Modelo 347's counterparty NIF and operation key are answered by the detail rows.
 
     Both are required manual casillas, and both are fields the counterparty
@@ -818,7 +820,9 @@ def test_verify_takes_modelo_347_counterparty_fields_from_their_rows_real_regist
         _received_invoice(work_unit.bucket_id, number=f"P-{quarter}", issued_at=date(2024, 3 * quarter - 1, 10))
         for quarter in (1, 2, 3, 4)
     )
-    InvoiceCatalogueRepository(bucket_id=work_unit.bucket_id).save(build_invoice_catalogue(invoices))
+    InvoiceCatalogueRepository(bucket_id=work_unit.bucket_id).save(
+        build_invoice_catalogue(invoices), operation=authority_operation
+    )
 
     with bundled_indexed_authority().operation() as operation:
         revision = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(

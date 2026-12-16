@@ -146,7 +146,7 @@ def test_event_rolls_back_with_the_catalogues_on_a_mid_batch_failure(tmp_path: P
         baseline = set(events.load().events)
         events.save(events.load())  # give the history row a revision to stale against
         result = link_invoice_transaction_catalogues(
-            invoices_repo.load(),
+            invoices_repo.load(operation=pinned_operation_for_tests()),
             transactions_repo.load(operation=pinned_operation_for_tests()),
             invoice_id=invoice.invoice_id,
             transaction_id=transaction.transaction_id,
@@ -168,7 +168,11 @@ def test_event_rolls_back_with_the_catalogues_on_a_mid_batch_failure(tmp_path: P
             )
 
         assert result.invoices.get(invoice.invoice_id) is not None  # the link was computed
-        stored_invoice = InvoiceCatalogueRepository(bucket_id=profile.bucket_id).load().get(invoice.invoice_id)
+        stored_invoice = (
+            InvoiceCatalogueRepository(bucket_id=profile.bucket_id)
+            .load(operation=pinned_operation_for_tests())
+            .get(invoice.invoice_id)
+        )
         stored_transaction = (
             TransactionCatalogueRepository(bucket_id=profile.bucket_id)
             .load(operation=pinned_operation_for_tests())
@@ -263,7 +267,7 @@ def _seed(
     """Persist one unlinked invoice and one unlinked transaction."""
     invoice = _invoice()
     transaction = _transaction(counterparty=counterparty)
-    InvoiceCatalogueRepository(bucket_id=bucket_id).save(build_invoice_catalogue([invoice]))
+    InvoiceCatalogueRepository(bucket_id=bucket_id).save(build_invoice_catalogue([invoice]), operation=operation)
     TransactionCatalogueRepository(bucket_id=bucket_id).save(
         TransactionCatalogue.from_transactions([transaction], authority=operation), operation=operation
     )

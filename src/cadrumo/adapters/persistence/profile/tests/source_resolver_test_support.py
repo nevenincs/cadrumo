@@ -108,7 +108,7 @@ class InMemoryCatalogueReader:
     def __init__(self, invoices: Sequence[Invoice]) -> None:
         self._catalogue = build_invoice_catalogue(tuple(invoices))
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return self._catalogue
 
 

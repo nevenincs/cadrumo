@@ -480,7 +480,7 @@ def _ledger_check(ctx: PayloadContext) -> PayloadResult:
         }
     )
     InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).save(
-        InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
+        InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=ctx.operation
     )
     return ctx.request(
         ctx.profile_subject,
@@ -875,7 +875,7 @@ def _ledger_invoice_presented_declarations(ctx: PayloadContext) -> PayloadResult
 
 
 def _ledger_invoice_stored(ctx: PayloadContext) -> PayloadResult:
-    invoice = seed_conformance_invoice(ctx.profile_id)
+    invoice = seed_conformance_invoice(ctx.profile_id, operation=ctx.operation)
     values: dict[str, object] = {"profile_id": ctx.profile_id}
     if ctx.definition_id == INVOICE_LIST_OPERATION_DEFINITION_ID:
         values["kind"] = None

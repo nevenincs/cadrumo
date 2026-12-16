@@ -153,7 +153,7 @@ def _stale(filed: _Filed) -> tuple[LedgerStaleFilingV1, ...]:
 
 
 @pytest.fixture
-def filed(tmp_path: Path) -> Iterator[_Filed]:
+def filed(tmp_path: Path, authority_operation: PinnedAuthorityOperation) -> Iterator[_Filed]:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         objects = profile.repository
         sale = iva_transaction("filed-sale", direction=TransactionDirection.INCOMING, taxable_base=Decimal("1000.00"))
@@ -168,7 +168,7 @@ def filed(tmp_path: Path) -> Iterator[_Filed]:
             update={"invoice_id": purchase_invoice.invoice_id, "purchase_invoice_evidence_id": "e" * 64}
         )
         invoices = InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=objects)
-        invoices.save(build_invoice_catalogue((purchase_invoice,)))
+        invoices.save(build_invoice_catalogue((purchase_invoice,)), operation=authority_operation)
         with bundled_indexed_authority().operation() as operation:
             draft, *_, transactions = calculate_irene_revision(objects, operation=operation, rows=(sale, purchase))
             report = verify_modelo_revision_with_preconditions(
@@ -222,9 +222,11 @@ def test_a_paying_movement_reclassified_after_verification_reads_stale(
     assert (finding.invoice_state, finding.invoice_change_count) == (FiledRegisterState.CHANGED, 1)
 
 
-def test_an_invoice_entering_the_period_after_verification_reads_stale(filed: _Filed) -> None:
+def test_an_invoice_entering_the_period_after_verification_reads_stale(
+    filed: _Filed, authority_operation: PinnedAuthorityOperation
+) -> None:
     late = _invoice("P-LATE", purchase=filed.purchase, base=Decimal("100.00"), iva=Decimal("21.00"))
-    filed.invoices.save(build_invoice_catalogue((filed.purchase_invoice, late)))
+    filed.invoices.save(build_invoice_catalogue((filed.purchase_invoice, late)), operation=authority_operation)
 
     (finding,) = _stale(filed)
     assert (finding.invoice_state, finding.invoice_change_count) == (FiledRegisterState.CHANGED, 1)
@@ -304,12 +306,14 @@ def test_a_declaration_only_verified_or_superseded_is_not_registered_as_presente
     assert _touched(filed, superseded, InvoiceDates(issued_at=first)) == ()
 
 
-def test_an_invoice_saved_where_the_warning_named_a_presented_303_leaves_it_not_matching(filed: _Filed) -> None:
+def test_an_invoice_saved_where_the_warning_named_a_presented_303_leaves_it_not_matching(
+    filed: _Filed, authority_operation: PinnedAuthorityOperation
+) -> None:
     """What the editor warned of is what the stale-filing read then reports on that declaration."""
     presented = _presented(filed)
     late = _invoice("P-PRESENTED", purchase=filed.purchase, base=Decimal("100.00"), iva=Decimal("21.00"))
     assert _touched(filed, presented, InvoiceDates(issued_at=late.issued_at))
-    filed.invoices.save(build_invoice_catalogue((filed.purchase_invoice, late)))
+    filed.invoices.save(build_invoice_catalogue((filed.purchase_invoice, late)), operation=authority_operation)
 
     objects = filed.objects
     work_units = WorkUnitCatalogueRepository(objects=objects).load()

@@ -130,8 +130,10 @@ _T0 = datetime(_YEAR, 1, 10, 10, 0, tzinfo=UTC)
 _FILE_AT = datetime(_YEAR, 4, 6, 12, 0, tzinfo=UTC)
 
 
-def _build_catalogue_invoice(**kwargs: Any) -> Any:
-    kwargs.setdefault("rate_provider", build_catalogue_creation_ports(bucket_id=_BUCKET_ID).rate_provider)
+def _build_catalogue_invoice(*, operation: PinnedAuthorityOperation, **kwargs: Any) -> Any:
+    kwargs.setdefault(
+        "rate_provider", build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=operation).rate_provider
+    )
     with bundled_indexed_authority().operation() as operation:
         kwargs.setdefault("operation", operation)
         return build_catalogue_invoice(**kwargs)
@@ -348,6 +350,7 @@ def _persist_invoice_life(secure_objects: SecureObjectRepository, *, operation: 
             iva_rate=Decimal("21"),
             currency="EUR",
             iva_category=IvaCategory("domestic_general"),
+            operation=operation,
         )
         invoices = InvoiceCatalogue.model_validate({"invoices": {**invoices.invoices, invoice.invoice_id: invoice}})
         transaction = _income_transaction(period)
@@ -363,7 +366,7 @@ def _persist_invoice_life(secure_objects: SecureObjectRepository, *, operation: 
         invoices = linked.invoices
         transactions = linked.transactions
 
-    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(invoices)
+    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(invoices, operation=operation)
     TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(transactions, operation=operation)
 
 

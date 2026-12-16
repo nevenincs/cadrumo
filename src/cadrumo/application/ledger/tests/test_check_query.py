@@ -85,7 +85,7 @@ class _InvoiceReader:
     def __init__(self, catalogue: InvoiceCatalogue) -> None:
         self._catalogue = catalogue
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return self._catalogue
 
 

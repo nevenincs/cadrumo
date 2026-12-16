@@ -70,7 +70,7 @@ def read_ledger_workspace_projection(
     :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
     """
     catalogue = transactions if transactions is not None else ports.transaction_repository.load(operation=authority)
-    invoice_catalogue = invoices if invoices is not None else ports.invoice_repository.load()
+    invoice_catalogue = invoices if invoices is not None else ports.invoice_repository.load(operation=authority)
     events = ports.bucket_event_repository.load()
 
     def read_filing_staleness(

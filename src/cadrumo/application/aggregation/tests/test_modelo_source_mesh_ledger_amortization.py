@@ -106,7 +106,7 @@ def test_renta_source_mesh_resolver_preserves_purchase_invoice_evidence_provenan
     invoice = ledger_source_mesh_invoice(initial.transaction_id)
     linked = renta_transaction("renta-linked", purchase_invoice_evidence_id=invoice.invoice_id)
     tx_repo.save(TransactionCatalogue.from_transactions((linked,), authority=operation), operation=operation)
-    invoice_repo.save(build_invoice_catalogue((invoice,)))
+    invoice_repo.save(build_invoice_catalogue((invoice,)), operation=operation)
 
     with bundled_indexed_authority().operation() as operation:
         resolution = LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(

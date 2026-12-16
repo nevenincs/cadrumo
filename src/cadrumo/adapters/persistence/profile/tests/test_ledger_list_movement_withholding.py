@@ -71,7 +71,9 @@ def _listed(
         stored.save(movements, operation=authority_operation)
         # The profile worker adopts the stored layout at admission, before any read.
         stored.adopt_stored_layout(operation=authority_operation)
-        InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository).save(invoices)
+        InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository).save(
+            invoices, operation=authority_operation
+        )
         ports = LedgerReadPorts(
             operation=authority_operation,
             transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository),
@@ -86,7 +88,10 @@ def _listed(
         )
         listed: tuple[Transaction, ...] = tuple(item.transaction for item in page.results)
         withholding = listed_movement_withholding(
-            listed, bucket_id=_BUCKET_ID, ports=ports, invoices=listed_movement_invoices(listed, ports=ports)
+            listed,
+            bucket_id=_BUCKET_ID,
+            ports=ports,
+            invoices=listed_movement_invoices(listed, ports=ports, operation=authority_operation),
         )
     return {
         transaction.transaction_id: ledger_list_row(

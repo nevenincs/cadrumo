@@ -175,7 +175,7 @@ def _walkthrough(
 ):
     invoice_repository = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID)
     if invoice_catalogue is not None:
-        invoice_repository.save(invoice_catalogue)
+        invoice_repository.save(invoice_catalogue, operation=operation)
     preflight_report = preflight_ledger_tax_readiness(
         bucket_id=_BUCKET_ID,
         period=_PERIOD_1T_2026,

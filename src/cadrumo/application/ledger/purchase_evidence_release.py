@@ -233,7 +233,9 @@ def _release_plan(
         raise PurchaseEvidenceReleaseRefusedError(
             PurchaseEvidenceReleaseCause.FINALIZED_CALCULATION_REFERENCE, blockers=blockers
         )
-    invoices = resolve_invoice_repository(bucket_id=bucket_id, repository=ports.invoice_repository).load()
+    invoices = resolve_invoice_repository(bucket_id=bucket_id, repository=ports.invoice_repository).load(
+        operation=ports.operation
+    )
     reference = classify_evidence_reference(
         evidence_id,
         bucket_id=bucket_id,

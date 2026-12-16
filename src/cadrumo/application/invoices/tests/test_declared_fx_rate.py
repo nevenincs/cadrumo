@@ -39,7 +39,7 @@ from ..catalogue_lifecycle import CatalogueInvoicePatch, update_catalogue_invoic
 from ..catalogue_lifecycle_ports import CatalogueLifecyclePorts
 from ..catalogue_reads_ports import InvoiceCatalogueReadPorts
 from ..catalogue_update_operation import InvoiceUpdatePatch, InvoiceUpdateRequest
-from .catalogue_creation_fakes import in_memory_catalogue_creation_ports
+from .catalogue_creation_fakes import in_memory_catalogue_creation_ports, in_memory_invoice_reader
 
 
 def _pinned_operation() -> PinnedAuthorityOperation:
@@ -161,7 +161,7 @@ class _UnusedTransactionReader:
 def _lifecycle_ports(creation_ports: CatalogueCreationPorts) -> CatalogueLifecyclePorts:
     return CatalogueLifecyclePorts(
         read_ports=InvoiceCatalogueReadPorts(
-            invoice_reader=creation_ports.invoice_repository,
+            invoice_reader=in_memory_invoice_reader(creation_ports),
             transaction_reader=_UnusedTransactionReader(),
         ),
         invoice_repository=creation_ports.invoice_repository,

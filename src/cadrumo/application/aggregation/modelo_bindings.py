@@ -576,7 +576,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
         criteria: ImputationCriteria,
         applicability: ActivityLedgerApplicability,
         *,
-        authority: GovernedFactSource,
+        authority: PinnedAuthorityOperation,
     ) -> CalculationSourceResolution:
         declared_excess = _declared_disposal_excess(context, disposal_excess)
         binding_values = resolve_ledger_renta_income_aggregation_binding_values(
@@ -649,7 +649,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
             context,
             aggregation,
             binding_values,
-            invoices=self._ports.invoice_reader.load(),
+            invoices=self._ports.invoice_reader.load(operation=authority),
             criteria=criteria,
             authority=authority,
         )
@@ -701,7 +701,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
             + rectificativa_netting_diagnostics(aggregation.rectificativa_corrections, resolver_id=self.resolver_id)
             + rectification_diagnostics(
                 self._ports.transaction_reader.load(operation=context.operation),
-                self._ports.invoice_reader.load(),
+                self._ports.invoice_reader.load(operation=context.operation),
                 bucket_id=context.bucket_id,
                 year=context.filing_year,
                 criteria=criteria,
@@ -746,7 +746,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
         agrarian_observations = tuple(
             observation for observation in aggregation.observations if observation.transaction_id in agrarian_row_ids
         )
-        invoices = self._ports.invoice_reader.load()
+        invoices = self._ports.invoice_reader.load(operation=context.operation)
         window_start = date(context.filing_year, 1, 1)
         main = imputation_blocking_diagnostics(
             source_kind="ledger_renta_income_aggregation",

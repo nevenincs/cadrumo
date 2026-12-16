@@ -22,6 +22,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.core.config import Settings
@@ -87,6 +88,7 @@ def _confirm_as_issued(
     secure_objects: SecureObjectRepository,
     tmp_path: Path,
     authority: InvoiceAuthorityFixture,
+    operation: PinnedAuthorityOperation,
 ):
     """Confirm the structured document as an ISSUED invoice, with no overrides.
 
@@ -107,7 +109,7 @@ def _confirm_as_issued(
         kind=InvoiceKind.ISSUED,
         evidence_id=record.evidence_id,
         settings=isolated_settings,
-        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=authority),
+        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=authority, operation=operation),
     )
 
 
@@ -131,6 +133,7 @@ def test_a_structured_confirm_grounds_through_the_decomposition_contract(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     decomposition = decompose_invoice(result.invoice, authority=_pinned_operation())
@@ -161,6 +164,7 @@ def test_the_grounding_rests_on_a_declared_treatment_not_a_defaulted_one(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     defects = set(decompose_invoice(result.invoice, authority=_pinned_operation()).defects)
@@ -190,6 +194,7 @@ def test_an_unreadable_document_is_not_grounded_by_this_path(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     ).invoice
 
     stripped = invoice.model_copy(update={"iva_category": None})
@@ -223,7 +228,9 @@ def test_a_read_retention_makes_the_net_cash_match_the_linked_invoice(
         kind=InvoiceKind.ISSUED,
         evidence_id=record.evidence_id,
         settings=isolated_settings,
-        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=invoice_authority),
+        **invoice_confirmation_kwargs(
+            bucket_id=BUCKET_ID, authority=invoice_authority, operation=pinned_operation_for_tests()
+        ),
     ).invoice
     transaction = Transaction.model_validate(
         {
@@ -296,5 +303,7 @@ def test_an_issued_document_printing_another_issuer_is_still_refused(
             kind=InvoiceKind.ISSUED,
             evidence_id=record.evidence_id,
             settings=isolated_settings,
-            **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=invoice_authority),
+            **invoice_confirmation_kwargs(
+                bucket_id=BUCKET_ID, authority=invoice_authority, operation=pinned_operation_for_tests()
+            ),
         )

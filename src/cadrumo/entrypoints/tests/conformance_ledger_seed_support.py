@@ -212,7 +212,7 @@ def _retained_ledger_prepare(context: ConformanceFamilyContext) -> ConformancePr
                     ),
                 )
             )
-            invoices.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
+            invoices.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=context.operation)
             request = LedgerLinkRequest(
                 profile_id=context.profile_id,
                 transaction_id=transaction_id,
@@ -247,7 +247,7 @@ def _retained_ledger_prepare(context: ConformanceFamilyContext) -> ConformancePr
                 result = outcome.resolve_result(LedgerLinkOperationResult)
                 assert result.outcome == "linked" and result.projection is not None
                 assert actual_row.invoice_id == result.invoice_id == invoice.invoice_id
-                persisted_invoice = invoices.load().invoices[invoice.invoice_id]
+                persisted_invoice = invoices.load(operation=context.operation).invoices[invoice.invoice_id]
                 assert transaction_id in persisted_invoice.linked_transaction_ids
             else:
                 result = outcome.resolve_result(LedgerExportProjection)
@@ -316,7 +316,7 @@ def _retained_ledger_prepare(context: ConformanceFamilyContext) -> ConformancePr
                 and result.refused[0].row_number == 3
                 and (result.refused[0].field == "invoice_date")
             )
-            stored = invoices.load().invoices
+            stored = invoices.load(operation=context.operation).invoices
             assert len(stored) == 1 and result.created_invoice_ids == tuple(stored)
             invoice = next(iter(stored.values()))
             assert invoice.invoice_number == "IMPORT-001" and invoice.grand_total == Decimal("121.00")
@@ -351,7 +351,7 @@ def _retained_ledger_prepare(context: ConformanceFamilyContext) -> ConformancePr
             result = outcome.resolve_result(InvoiceWizardOutcome)
             assert result.outcome == "succeeded" and result.result is not None
             assert not result.result.already_existed and (not result.result.euro_value_pending)
-            stored = invoices.load().invoices
+            stored = invoices.load(operation=context.operation).invoices
             assert len(stored) == 1
             invoice = next(iter(stored.values()))
             assert invoice.invoice_number == "WIZARD-001" and invoice.grand_total == Decimal("121.00")

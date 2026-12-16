@@ -418,7 +418,7 @@ def _capture_invoice_page(
     named = _named_invoice_ids(payload, ports)
     more = named is None
     if named is not None:
-        stored = _own_invoices(ports.invoices.load_authenticated_by_ids(named), profile)
+        stored = _own_invoices(ports.invoices.load_authenticated_by_ids(named, operation=authority), profile)
         found = (stored.get(invoice_id, authority=authority) for invoice_id in stored.invoice_ids())
         chosen = sorted(
             (
@@ -436,7 +436,10 @@ def _capture_invoice_page(
             limit=limit, after=position, issued_from=payload.issued_from, issued_to=payload.issued_to
         )
         more = len(pairs) == limit
-        stored = _own_invoices(ports.invoices.load_authenticated_by_ids(invoice_id for _, invoice_id in pairs), profile)
+        stored = _own_invoices(
+            ports.invoices.load_authenticated_by_ids((invoice_id for _, invoice_id in pairs), operation=authority),
+            profile,
+        )
         for index, pair in enumerate(pairs):
             position = pair
             # An invoice removed since the index was read is simply not listed.
@@ -482,7 +485,9 @@ def _capture_invoice_view(
     try:
         candidates = ports.invoices.invoice_ids_with_prefix(selector) if selector else ()
         invoice_id = select_catalogue_invoice_id(candidates, payload.invoice_id)
-        stored = _own_invoices(ports.invoices.load_authenticated_by_ids((invoice_id,)), str(payload.profile_id))
+        stored = _own_invoices(
+            ports.invoices.load_authenticated_by_ids((invoice_id,), operation=authority), str(payload.profile_id)
+        )
         invoice = stored.get(invoice_id, authority=authority)
         if invoice is None:
             raise InvoiceLookupRefusedError(reason=InvoiceLookupRefusalReason.NOT_FOUND, invoice_id=selector)

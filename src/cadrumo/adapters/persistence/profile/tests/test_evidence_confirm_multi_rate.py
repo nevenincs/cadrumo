@@ -17,11 +17,13 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.core.config import Settings
 from cadrumo.domain.invoices.enums import IvaRate
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.iva.schema import InvoiceKind
 from .confirm_from_evidence_support import confirm_invoice_draft_from_evidence
 from .invoice_confirmation_test_support import (
@@ -63,6 +65,7 @@ def _confirm_the_two_rate_document(
     secure_objects: SecureObjectRepository,
     tmp_path: Path,
     authority: InvoiceAuthorityFixture,
+    operation: PinnedAuthorityOperation,
 ):
     source = tmp_path / "en16931_ubl_two_rate_invoice.xml"
     source.write_bytes(_TWO_RATE_FIXTURE.read_bytes())
@@ -74,7 +77,7 @@ def _confirm_the_two_rate_document(
         kind=InvoiceKind.RECEIVED,
         evidence_id=record.evidence_id,
         settings=isolated_settings,
-        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=authority),
+        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=authority, operation=operation),
     )
 
 
@@ -97,6 +100,7 @@ def test_both_rates_survive_the_confirm_boundary(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
     lines = result.invoice.lines
 
@@ -127,6 +131,7 @@ def test_the_invoice_level_identity_holds_exactly_on_the_parsed_document(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
     invoice = result.invoice
 
@@ -164,12 +169,14 @@ def test_re_confirming_the_two_rate_document_is_a_guarded_no_op(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
     second = _confirm_the_two_rate_document(
         isolated_settings=isolated_settings,
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     assert first.created is True

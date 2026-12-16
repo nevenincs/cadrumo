@@ -31,6 +31,6 @@ def verify_invoice_repository_links(
     rows: a row outside the caller's period can still hold a one-sided link.
     """
     return verify_link_consistency(
-        ports.invoice_reader.load(),
+        ports.invoice_reader.load(operation=operation),
         transactions if transactions is not None else ports.transaction_reader.load(operation=operation),
     )

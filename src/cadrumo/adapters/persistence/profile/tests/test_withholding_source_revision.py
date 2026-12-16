@@ -74,8 +74,8 @@ def _source_capture(
     if source_kind is BindingSourceKind.PAYABLE_INVOICE:
         invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects)
         invoice = received_professional_invoice(authority=_pinned_operation())
-        invoices.save(build_invoice_catalogue((invoice,)))
-        loaded_invoices, revision_id = invoices.load_revisioned()
+        invoices.save(build_invoice_catalogue((invoice,)), operation=operation)
+        loaded_invoices, revision_id = invoices.load_revisioned(operation=operation)
         invoice = loaded_invoices.invoices[invoice.invoice_id]
         capture = build_invoice_withholding_capture(
             invoice,
@@ -87,7 +87,10 @@ def _source_capture(
         )
 
         def edit_invoice() -> None:
-            invoices.save(build_invoice_catalogue((invoice.model_copy(update={"invoice_number": "CORRECTED-001"}),)))
+            invoices.save(
+                build_invoice_catalogue((invoice.model_copy(update={"invoice_number": "CORRECTED-001"}),)),
+                operation=operation,
+            )
 
         repository = invoices
         edit = edit_invoice

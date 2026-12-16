@@ -678,7 +678,7 @@ def aggregate_renta_ledger_expenses_from_repositories(
     # ``_impatriado_income_ledger`` for the identical reason.
     require_catalogue_reads_bound_to(ports, bucket_id=bucket_id)
     transactions = ports.transaction_reader.load(operation=operation)
-    invoices = ports.invoice_reader.load()
+    invoices = ports.invoice_reader.load(operation=operation)
     residence_ccaa = resolve_residence_ccaa(
         bucket_id=bucket_id,
         profile_record=profile_record,

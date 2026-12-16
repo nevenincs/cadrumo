@@ -199,7 +199,7 @@ def test_work_calculate_modelo_100_routes_autonoma_auto_ledger_expenses(
                 ),
                 operation=authority_operation,
             )
-            InvoiceCatalogueRepository(bucket_id=bucket_id).save(InvoiceCatalogue())
+            InvoiceCatalogueRepository(bucket_id=bucket_id).save(InvoiceCatalogue(), operation=authority_operation)
             InventoryLedgerRepository().save(
                 InventoryLedgerDocument(ledgers=(zero_stock_inventory_ledger("actividad", year=exercise),))
             )
@@ -586,7 +586,7 @@ def test_work_calculate_modelo_100_without_a_modelo_303_option_is_unaffected(
                 ),
                 operation=authority_operation,
             )
-            InvoiceCatalogueRepository(bucket_id=bucket_id).save(InvoiceCatalogue())
+            InvoiceCatalogueRepository(bucket_id=bucket_id).save(InvoiceCatalogue(), operation=authority_operation)
         imputation = cli(
             profile,
             "config",

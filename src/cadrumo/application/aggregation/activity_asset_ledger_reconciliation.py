@@ -363,7 +363,7 @@ def possibly_durable_expense_findings(
     degraded: tuple[CalculationSourceDiagnostic, ...] = ()
     catalogue = InvoiceCatalogue()
     try:
-        catalogue = invoices.load()
+        catalogue = invoices.load(operation=authority)
     except (InvoiceCatalogueReadPersistenceError, *STORAGE_DEGRADATION_ERRORS):
         degraded = (
             CalculationSourceDiagnostic(

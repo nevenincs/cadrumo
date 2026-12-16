@@ -173,7 +173,7 @@ def invoice_draft_extraction_ports(
                 evidence_id,
                 bucket_id=bucket_id,
                 evidence_records=PurchaseInvoiceEvidenceService(ports=evidence_ports).list_all(bucket_id=bucket_id),
-                invoices=InvoiceCatalogueRepository(bucket_id=bucket_id).load(),
+                invoices=InvoiceCatalogueRepository(bucket_id=bucket_id).load(operation=operation),
             )
             if reference.outcome is EvidenceReferenceOutcome.UNRESOLVED:
                 raise refuse_unresolved_evidence_reference(evidence_id)
@@ -328,14 +328,12 @@ class InvoiceConfirmationKwargs(TypedDict):
 
 
 def invoice_confirmation_kwargs(
-    *,
-    bucket_id: str,
-    authority: InvoiceAuthorityFixture,
+    *, bucket_id: str, authority: InvoiceAuthorityFixture, operation: PinnedAuthorityOperation
 ) -> InvoiceConfirmationKwargs:
     """Compose every required port for a real confirmation invocation."""
     evidence_ports = _ledger_evidence_ports(bucket_id=bucket_id)
     return {
-        "catalogue_creation_ports": build_catalogue_creation_ports(bucket_id=bucket_id),
+        "catalogue_creation_ports": build_catalogue_creation_ports(bucket_id=bucket_id, operation=operation),
         "invoice_confirmation_ports": build_invoice_confirmation_ports(bucket_id=bucket_id),
         "counterparty_establishment_repository": CounterpartyEstablishmentRepository(bucket_id=bucket_id),
         "evidence_ports": evidence_ports,

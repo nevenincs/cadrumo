@@ -116,7 +116,7 @@ class RevisionedInvoiceCatalogue(Protocol):
         """Return the store's revision without decrypting any invoice."""
         ...
 
-    def load_revisioned(self) -> tuple[InvoiceCatalogue, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[InvoiceCatalogue, str]:
         """Return the catalogue and the revision it was read at."""
         ...
 
@@ -333,7 +333,7 @@ def refresh_payer_fact_answers(
         return False
     if not going_on():
         return False
-    catalogue, revision = invoices.load_revisioned()
+    catalogue, revision = invoices.load_revisioned(operation=operation)
     if not going_on():
         return False
     answers = compute_payer_fact_answers(

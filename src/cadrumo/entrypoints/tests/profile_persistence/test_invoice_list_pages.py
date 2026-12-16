@@ -105,11 +105,19 @@ def _built(number: int, kind: InvoiceKind) -> Invoice:
         )
 
 
-def _store(objects: SecureObjectRepository, numbers: range, *, received: frozenset[int] = frozenset()) -> list[Invoice]:
+def _store(
+    objects: SecureObjectRepository,
+    numbers: range,
+    *,
+    received: frozenset[int] = frozenset(),
+    operation: PinnedAuthorityOperation,
+) -> list[Invoice]:
     invoices = [
         _built(number, InvoiceKind.RECEIVED if number in received else InvoiceKind.ISSUED) for number in numbers
     ]
-    InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).insert_with_secure_object_writes(tuple(invoices), ())
+    InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).insert_with_secure_object_writes(
+        tuple(invoices), (), operation=operation
+    )
     return invoices
 
 
@@ -200,7 +208,7 @@ def _statements(engine: Engine) -> Generator[list[str]]:
 def test_the_pages_hold_the_whole_list_newest_issue_date_first(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    invoices = _store(objects, range(1, 6))
+    invoices = _store(objects, range(1, 6), operation=operation)
     _linked_transfer(objects, invoices[1], "cobro-2", operation=operation)
     whole = {
         snapshot.invoice_id: snapshot for snapshot in _list(InvoiceListRequest(profile_id=_PROFILE), operation).items
@@ -221,7 +229,7 @@ def test_the_pages_hold_the_whole_list_newest_issue_date_first(
 def test_a_page_that_ends_the_list_exactly_names_no_further_page_with_invoices(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    _store(objects, range(1, 5))
+    _store(objects, range(1, 5), operation=operation)
 
     pages = _pages(operation, limit=2)
 
@@ -232,7 +240,7 @@ def test_a_page_that_ends_the_list_exactly_names_no_further_page_with_invoices(
 def test_a_page_of_one_kind_passes_over_the_other_kind(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    _store(objects, range(1, 10), received=frozenset({2, 5, 8}))
+    _store(objects, range(1, 10), received=frozenset({2, 5, 8}), operation=operation)
 
     pages = _pages(operation, limit=2, kind=InvoiceKind.RECEIVED)
 
@@ -246,18 +254,19 @@ def test_a_link_only_the_movement_records_still_counts_on_a_page(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     """A row stored before rows carried the lookup is refused until adoption, then found by key."""
-    invoices = _store(objects, range(1, 4))
+    invoices = _store(objects, range(1, 4), operation=operation)
     cited = invoices[0]
     transfer = _linked_transfer(objects, cited, "cobro-1", operation=operation)
     repository = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
-    held = repository.load()
+    held = repository.load(operation=operation)
     repository.save(
         InvoiceCatalogue(
             invoices={
                 **held.invoices,
                 cited.invoice_id: held.invoices[cited.invoice_id].model_copy(update={"linked_transaction_ids": ()}),
             }
-        )
+        ),
+        operation=operation,
     )
     with objects._engine.begin() as connection:
         connection.execute(delete(secure_object_route_table))
@@ -298,7 +307,7 @@ def test_reading_the_list_and_its_linked_movements_leaves_the_database_bytes_unc
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     """A read writes nothing: no index, lookup or marker is created by listing."""
-    invoices = _store(objects, range(1, 6))
+    invoices = _store(objects, range(1, 6), operation=operation)
     _linked_transfer(objects, invoices[0], "cobro-1", operation=operation)
     before = _database_bytes(objects)
     assert before
@@ -312,14 +321,14 @@ def test_reading_the_list_and_its_linked_movements_leaves_the_database_bytes_unc
 def test_a_page_executes_the_same_statements_whatever_is_stored(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    stored = _store(objects, range(1, 6))
+    stored = _store(objects, range(1, 6), operation=operation)
     _linked_transfer(objects, stored[-1], "cobro-5", operation=operation)
     request = InvoiceListRequest(profile_id=_PROFILE, limit=3)
     _list(request, operation)
     with _statements(objects._engine) as few:
         first = _list(request, operation)
 
-    later = _store(objects, range(6, 60))
+    later = _store(objects, range(6, 60), operation=operation)
     _linked_transfer(objects, later[-1], "cobro-59", operation=operation)
     with _statements(objects._engine) as many:
         second = _list(request, operation)
@@ -332,7 +341,7 @@ def test_a_longer_page_executes_no_more_statements_than_a_short_one(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     """The movements linked to a page are found by one keyed read, not one for each invoice on it."""
-    stored = _store(objects, range(1, 41))
+    stored = _store(objects, range(1, 41), operation=operation)
     transfers = {
         invoice.invoice_id: _linked_transfer(objects, invoice, f"cobro-{n}", operation=operation)
         for n, invoice in enumerate(stored)
@@ -355,7 +364,7 @@ def test_a_longer_page_executes_no_more_statements_than_a_short_one(
 def test_a_request_naming_no_limit_reads_the_default_page_and_its_cursor_reaches_the_rest(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    stored = _store(objects, range(1, PAGE_LIMIT_DEFAULT + 8))
+    stored = _store(objects, range(1, PAGE_LIMIT_DEFAULT + 8), operation=operation)
 
     first = _list(InvoiceListRequest(profile_id=_PROFILE), operation)
 
@@ -371,7 +380,7 @@ def test_a_request_naming_no_limit_reads_the_default_page_and_its_cursor_reaches
 def test_every_invoice_is_served_once_while_others_are_stored_between_pages(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    stored = _store(objects, range(10, 16))
+    stored = _store(objects, range(10, 16), operation=operation)
     arriving = [20, 1, 21]
     served: list[str] = []
     cursor: str | None = None
@@ -384,7 +393,7 @@ def test_every_invoice_is_served_once_while_others_are_stored_between_pages(
         if arriving:
             # Invoices newer and older than the rows served arrive while the listing is read.
             number = arriving.pop(0)
-            _store(objects, range(number, number + 1))
+            _store(objects, range(number, number + 1), operation=operation)
 
     assert not arriving
     expected = [invoice.invoice_id for invoice in reversed(stored)]
@@ -395,7 +404,7 @@ def test_every_invoice_is_served_once_while_others_are_stored_between_pages(
 def test_a_cursor_of_another_profile_or_listing_or_an_altered_one_is_refused(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    _store(objects, range(1, 6))
+    _store(objects, range(1, 6), operation=operation)
     own = _list(InvoiceListRequest(profile_id=_PROFILE, limit=2), operation).next_cursor
     assert own is not None
     position = (_FIRST_DAY.isoformat(), "a" * 64)
@@ -423,7 +432,7 @@ def test_a_limit_outside_the_page_bounds_is_refused() -> None:
 def test_a_narrowing_to_named_invoices_serves_exactly_those_newest_first(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    invoices = _store(objects, range(1, 9))
+    invoices = _store(objects, range(1, 9), operation=operation)
     whole = {
         snapshot.invoice_id: snapshot for snapshot in _list(InvoiceListRequest(profile_id=_PROFILE), operation).items
     }
@@ -439,7 +448,7 @@ def test_a_narrowing_to_named_invoices_serves_exactly_those_newest_first(
 def test_a_narrowing_to_movements_serves_the_invoices_that_cite_them(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    invoices = _store(objects, range(1, 7), received=frozenset({4}))
+    invoices = _store(objects, range(1, 7), received=frozenset({4}), operation=operation)
     first = _linked_transfer(objects, invoices[1], "cobro-2", operation=operation)
     second = _linked_transfer(objects, invoices[3], "pago-4", operation=operation)
     unlinked = "e" * 64
@@ -458,8 +467,8 @@ def test_a_narrowing_to_movements_serves_the_invoices_that_cite_them(
 def test_a_narrowing_to_invoice_numbers_serves_the_invoices_carrying_exactly_them(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    _store(objects, range(1, 9), received=frozenset({4}))
-    InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).adopt_stored_layout()
+    _store(objects, range(1, 9), received=frozenset({4}), operation=operation)
+    InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).adopt_stored_layout(operation=operation)
     numbers = ("PAG-0002", "PAG-0004", "PAG-000", "PAG-9999")
 
     both = _list(InvoiceListRequest(profile_id=_PROFILE, invoice_numbers=numbers), operation)
@@ -468,7 +477,7 @@ def test_a_narrowing_to_invoice_numbers_serves_the_invoices_carrying_exactly_the
     )
     with _statements(objects._engine) as few:
         _list(InvoiceListRequest(profile_id=_PROFILE, invoice_numbers=numbers), operation)
-    _store(objects, range(9, 129))
+    _store(objects, range(9, 129), operation=operation)
     with _statements(objects._engine) as many:
         again = _list(InvoiceListRequest(profile_id=_PROFILE, invoice_numbers=numbers), operation)
 
@@ -482,7 +491,7 @@ def test_a_narrowing_to_invoice_numbers_serves_the_invoices_carrying_exactly_the
 def test_invoices_stored_before_the_number_lookup_are_refused_until_adopted_once(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    _store(objects, range(1, 6))
+    _store(objects, range(1, 6), operation=operation)
     repository = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
     # Invoices stored before the number lookup carry no lookup of it and no record that they do.
     with objects._engine.begin() as connection:
@@ -490,13 +499,13 @@ def test_invoices_stored_before_the_number_lookup_are_refused_until_adopted_once
 
     with pytest.raises(ProfileStoreNeedsUpgradeError):
         repository.invoice_ids_with_numbers(("PAG-0003",))
-    repository.adopt_stored_layout()
+    repository.adopt_stored_layout(operation=operation)
     with objects._engine.begin() as connection:
         adopted = len(connection.execute(secure_object_route_table.select()).all())
-    repository.adopt_stored_layout()
+    repository.adopt_stored_layout(operation=operation)
     with objects._engine.begin() as connection:
         readopted = len(connection.execute(secure_object_route_table.select()).all())
-    _store(objects, range(6, 8))
+    _store(objects, range(6, 8), operation=operation)
     page = _list(InvoiceListRequest(profile_id=_PROFILE, invoice_numbers=("PAG-0003", "PAG-0007")), operation)
 
     # One lookup per invoice, and the record that every invoice has its own.
@@ -507,12 +516,12 @@ def test_invoices_stored_before_the_number_lookup_are_refused_until_adopted_once
 def test_a_narrowing_reads_the_same_statements_whatever_else_is_stored(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    invoices = _store(objects, range(1, 4))
+    invoices = _store(objects, range(1, 4), operation=operation)
     named = (invoices[0].invoice_id, invoices[2].invoice_id)
     with _statements(objects._engine) as few:
         _list(InvoiceListRequest(profile_id=_PROFILE, invoice_ids=named), operation)
 
-    _store(objects, range(4, 124))
+    _store(objects, range(4, 124), operation=operation)
     with _statements(objects._engine) as many:
         served = _list(InvoiceListRequest(profile_id=_PROFILE, invoice_ids=named), operation)
 
@@ -523,7 +532,7 @@ def test_a_narrowing_reads_the_same_statements_whatever_else_is_stored(
 def test_issue_dates_bound_the_pages_on_both_days_included(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    _store(objects, range(1, 10))
+    _store(objects, range(1, 10), operation=operation)
     first, last = _FIRST_DAY + timedelta(days=3), _FIRST_DAY + timedelta(days=7)
     pages: list[tuple[CatalogueInvoiceSnapshot, ...]] = []
     cursor: str | None = None

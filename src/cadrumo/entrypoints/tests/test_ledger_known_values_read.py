@@ -252,8 +252,10 @@ def _save_movements(rows: Iterable[Transaction], *, operation: PinnedAuthorityOp
     )
 
 
-def _save_invoices(*rows: Invoice) -> None:
-    InvoiceCatalogueRepository(bucket_id=_BUCKET).save(InvoiceCatalogue(invoices={row.invoice_id: row for row in rows}))
+def _save_invoices(*rows: Invoice, operation: PinnedAuthorityOperation) -> None:
+    InvoiceCatalogueRepository(bucket_id=_BUCKET).save(
+        InvoiceCatalogue(invoices={row.invoice_id: row for row in rows}), operation=operation
+    )
 
 
 @pytest.mark.usefixtures("profile")
@@ -302,7 +304,10 @@ def test_each_kind_counts_its_own_distinct_values_across_the_whole_history(
 @pytest.mark.usefixtures("profile")
 def test_a_movement_name_joins_the_only_tax_id_it_can_mean(authority_operation: PinnedAuthorityOperation) -> None:
     """One folded name under one tax id joins; the movement name stays with that party."""
-    _save_invoices(_invoice("U-1", name="Gestoría Núñez SL", tax_id="B00015016", issued=date(2026, 1, 10)))
+    _save_invoices(
+        _invoice("U-1", name="Gestoría Núñez SL", tax_id="B00015016", issued=date(2026, 1, 10)),
+        operation=authority_operation,
+    )
     _save_movements(
         (
             _movement("named", booked=date(2027, 5, 1), counterparty="GESTORIA NUNEZ SL"),
@@ -325,6 +330,7 @@ def test_a_name_under_two_tax_ids_gives_a_movement_neither(authority_operation: 
     _save_invoices(
         _invoice("A-1", name="Comercial Duero SL", tax_id="B00015016", issued=date(2026, 1, 10)),
         _invoice("A-2", name="comercial duero sl", tax_id="B00010157", issued=date(2026, 2, 10)),
+        operation=authority_operation,
     )
     _save_movements(
         (_movement("ambiguous", booked=date(2027, 5, 1), counterparty="Comercial Duero SL"),),
@@ -451,6 +457,7 @@ def test_ledger_years_are_those_of_movements_and_of_invoices_alike(
     _save_invoices(
         _invoice("Y-1", name="Proveedor Uno SL", tax_id="B00015016", issued=date(_Y1, 11, 15)),
         _invoice("Y-2", name="Proveedor Dos SL", tax_id="B00010157", issued=date(_Y4, 1, 2)),
+        operation=authority_operation,
     )
 
     result = _read(authority_operation, LedgerKnownValueKind.LEDGER_YEAR)
@@ -466,14 +473,20 @@ def test_ledger_years_are_those_of_movements_and_of_invoices_alike(
 def test_ledger_years_come_from_invoices_when_no_movement_is_held(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    _save_invoices(_invoice("Y-3", name="Proveedor Tres SL", tax_id="B00015016", issued=date(_Y1, 11, 15)))
+    _save_invoices(
+        _invoice("Y-3", name="Proveedor Tres SL", tax_id="B00015016", issued=date(_Y1, 11, 15)),
+        operation=authority_operation,
+    )
 
     assert _read(authority_operation, LedgerKnownValueKind.LEDGER_YEAR).ledger_years == (_Y1,)
 
 
 @pytest.mark.usefixtures("profile")
 def test_ledger_years_are_not_read_unless_asked_for(authority_operation: PinnedAuthorityOperation) -> None:
-    _save_invoices(_invoice("Y-4", name="Proveedor Cuatro SL", tax_id="B00015016", issued=date(_Y1, 11, 15)))
+    _save_invoices(
+        _invoice("Y-4", name="Proveedor Cuatro SL", tax_id="B00015016", issued=date(_Y1, 11, 15)),
+        operation=authority_operation,
+    )
 
     assert _read(authority_operation, LedgerKnownValueKind.DESCRIPTION).ledger_years == ()
 

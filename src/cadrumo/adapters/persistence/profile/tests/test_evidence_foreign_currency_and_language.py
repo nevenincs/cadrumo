@@ -38,6 +38,7 @@ from cadrumo.core.aggregation import IntracomOperationType
 from cadrumo.core.config import Settings
 from cadrumo.core.external_constants import DEFAULT_CURRENCY
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.currency.models import EurRateLookup
 from .....domain.currency.tests.fx_lookup import eur_rate_lookup
 from .....domain.iva.schema import InvoiceKind
@@ -112,6 +113,7 @@ def _confirm_the_foreign_document(
     tmp_path: Path,
     currency_override: str | None = None,
     authority: InvoiceAuthorityFixture,
+    operation: PinnedAuthorityOperation,
 ):
     """Confirm the fixture with no overrides beyond the direction and country.
 
@@ -122,7 +124,7 @@ def _confirm_the_foreign_document(
     source.write_bytes(_FIXTURE.read_bytes())
     svc = make_svc(isolated_settings, secure_objects)
     record = svc.add(bucket_id=BUCKET_ID, source_path=source).record
-    base_catalogue_ports = build_catalogue_creation_ports(bucket_id=BUCKET_ID)
+    base_catalogue_ports = build_catalogue_creation_ports(bucket_id=BUCKET_ID, operation=operation)
     catalogue_ports = CatalogueCreationPorts(
         invoice_repository=base_catalogue_ports.invoice_repository,
         event_repository=base_catalogue_ports.event_repository,
@@ -167,6 +169,7 @@ def test_the_printed_currency_reaches_the_persisted_invoice(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     assert result.draft.currency == _PRINTED_CURRENCY, "the parser did not read the currency off the document"
@@ -196,6 +199,7 @@ def test_an_unconverted_foreign_invoice_reports_no_euro_value(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     assert result.invoice.base_total == _PRINTED_BASE
@@ -223,6 +227,7 @@ def test_an_operator_override_still_outranks_the_printed_currency(
         tmp_path=tmp_path,
         currency_override="NOK",
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     assert result.invoice.currency == "NOK"
@@ -249,6 +254,7 @@ def test_the_reader_recovers_every_field_from_a_document_printing_no_spanish(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
     draft = result.draft
 

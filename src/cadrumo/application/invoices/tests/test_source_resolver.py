@@ -72,7 +72,7 @@ class _InMemoryCatalogueReader:
     def __init__(self, catalogue: InvoiceCatalogue) -> None:
         self._catalogue = catalogue
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return self._catalogue
 
 
@@ -172,7 +172,7 @@ class TestInvoiceDirectionToSourceKind:
 
 def test_source_resolver_translates_reader_failure_to_diagnostic() -> None:
     class DegradedReader:
-        def load(self) -> InvoiceCatalogue:
+        def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
             raise InvoiceSourcePersistenceError("invoice_catalogue_load")
 
     resolver = InvoiceCatalogueSourceResolver(

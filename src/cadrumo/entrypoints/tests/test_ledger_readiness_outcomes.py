@@ -195,10 +195,10 @@ def _invoice(issued: date, number: str) -> Invoice:
     )
 
 
-def _store_invoice(invoice: Invoice) -> None:
+def _store_invoice(invoice: Invoice, *, operation: PinnedAuthorityOperation) -> None:
     repository = InvoiceCatalogueRepository(bucket_id=_BUCKET)
-    current = repository.load()
-    repository.save(InvoiceCatalogue(invoices={**current.invoices, invoice.invoice_id: invoice}))
+    current = repository.load(operation=operation)
+    repository.save(InvoiceCatalogue(invoices={**current.invoices, invoice.invoice_id: invoice}), operation=operation)
 
 
 def _assert_kept_equal_live(ports: LedgerActionPorts) -> set[Period]:
@@ -308,7 +308,7 @@ def _adopt(bucket: _Bucket, operation: PinnedAuthorityOperation) -> None:
 
 def _link_q1(bucket: _Bucket, operation: PinnedAuthorityOperation) -> None:
     invoice = _invoice(date(_YEAR, 2, 5), "SINT-0001")
-    _store_invoice(invoice)
+    _store_invoice(invoice, operation=operation)
     link_manual_transaction_invoice(
         bucket_id=_BUCKET,
         transaction_id=bucket.q1_row,
@@ -321,8 +321,8 @@ def _link_q1(bucket: _Bucket, operation: PinnedAuthorityOperation) -> None:
 
 
 def _write_invoice(bucket: _Bucket, operation: PinnedAuthorityOperation) -> None:
-    del bucket, operation
-    _store_invoice(_invoice(date(_YEAR, 6, 1), "SINT-0002"))
+    del bucket
+    _store_invoice(_invoice(date(_YEAR, 6, 1), "SINT-0002"), operation=operation)
 
 
 def _edit_profile(bucket: _Bucket, operation: PinnedAuthorityOperation) -> None:

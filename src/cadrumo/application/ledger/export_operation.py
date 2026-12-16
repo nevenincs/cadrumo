@@ -197,7 +197,7 @@ class LedgerExportExecutor:
 
             # The file names each linked invoice by its number and its counterparty's NIF, and
             # a movement that pays invoices states their IVA.
-            invoices = ports.invoice_repository.load().invoices
+            invoices = ports.invoice_repository.load(operation=context.authority_operation).invoices
             with validating_governed_facts(context.authority_operation):
                 result = export_ledger_transactions(
                     LedgerExportCommand(

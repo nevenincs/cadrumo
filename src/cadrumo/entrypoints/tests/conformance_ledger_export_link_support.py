@@ -165,7 +165,7 @@ def _seed_invoice(context: ConformanceFamilyContext) -> Invoice:
         }
     )
     InvoiceCatalogueRepository(bucket_id=str(context.profile_id)).save(
-        InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
+        InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=context.operation
     )
     return invoice
 
@@ -190,7 +190,7 @@ def _prepare_link(context: ConformanceFamilyContext) -> ConformancePreparation:
         transaction = after.transaction_repository.load(operation=context.operation).get(transaction_id)
         assert transaction is not None
         assert transaction.invoice_id == invoice.invoice_id
-        linked_invoice = after.invoice_repository.load().get(invoice.invoice_id)
+        linked_invoice = after.invoice_repository.load(operation=context.operation).get(invoice.invoice_id)
         assert linked_invoice is not None
         assert linked_invoice.linked_transaction_ids == (transaction_id,)
 
@@ -263,7 +263,7 @@ def _prepare_unlink(context: ConformanceFamilyContext) -> ConformancePreparation
         transaction = after.transaction_repository.load(operation=context.operation).get(transaction_id)
         assert transaction is not None
         assert transaction.invoice_id is None
-        unlinked_invoice = after.invoice_repository.load().get(invoice.invoice_id)
+        unlinked_invoice = after.invoice_repository.load(operation=context.operation).get(invoice.invoice_id)
         assert unlinked_invoice is not None
         assert unlinked_invoice.linked_transaction_ids == ()
 

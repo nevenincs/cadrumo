@@ -106,7 +106,7 @@ def test_composed_wizard_and_book_use_retained_pin_and_reopen_canonical_encrypte
             operation=authority_operation,
         )
         assert not wizard.already_existed and imported.created == 1 and commits == 2
-        reopened = InvoiceCatalogueRepository(objects=profile.repository).load()
+        reopened = InvoiceCatalogueRepository(objects=profile.repository).load(operation=authority_operation)
         assert reopened.get(wizard.invoice.invoice_id) == wizard.invoice
         assert reopened.get(imported.created_invoice_ids[0]) is not None
         reopened_events = BucketEventHistoryRepository(objects=profile.repository).load()

@@ -375,7 +375,8 @@ def remove_manual_transaction(
         invoices = resolve_invoice_repository(bucket_id=bucket_id, repository=invoice_repository)
         # Only the invoices that cite this movement are read, found by keyed lookup.
         invoice_catalogue = invoices.load_by_ids(
-            invoices.invoice_ids_citing_transactions((current.transaction_id,))[current.transaction_id]
+            invoices.invoice_ids_citing_transactions((current.transaction_id,))[current.transaction_id],
+            operation=operation,
         )
         purchase_evidence_ids, updated_invoice_catalogue = _detach_transaction_from_purchase_evidence(
             invoice_catalogue,
@@ -426,7 +427,9 @@ def remove_manual_transaction(
     # Only a removal that detaches purchase evidence changes the invoice catalogue.
     invoice_writes = (
         invoices.guarded_row_writes(
-            tuple(invoice_catalogue.invoices.values()), tuple(updated_invoice_catalogue.invoices.values())
+            tuple(invoice_catalogue.invoices.values()),
+            tuple(updated_invoice_catalogue.invoices.values()),
+            operation=operation,
         )
         if invoices is not None and updated_invoice_catalogue is not None and purchase_evidence_ids
         else ()
@@ -458,6 +461,7 @@ def _reset_invoice_context(
     catalogue: TransactionCatalogue,
     removed_ids: tuple[str, ...],
     invoice_repository: InvoiceCatalogueCoCommitWriterProtocol | None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[
     InvoiceCatalogueCoCommitWriterProtocol | None,
     InvoiceCatalogue,
@@ -473,7 +477,7 @@ def _reset_invoice_context(
         transaction.purchase_invoice_evidence_id is not None for transaction in catalogue.values()
     ):
         invoices = resolve_invoice_repository(bucket_id=bucket_id, repository=invoice_repository)
-        invoice_catalogue = invoices.load()
+        invoice_catalogue = invoices.load(operation=operation)
         purchase_evidence_ids, updated_invoice_catalogue = _detach_transactions_from_purchase_evidence(
             invoice_catalogue,
             bucket_id=bucket_id,
@@ -694,6 +698,7 @@ def reset_ledger_catalogue(
         catalogue=catalogue,
         removed_ids=removed_ids,
         invoice_repository=invoice_repository,
+        operation=operation,
     )
     attachment_ids = _reset_attachment_ids(catalogue)
     preview = _catalogue_reset_preview(

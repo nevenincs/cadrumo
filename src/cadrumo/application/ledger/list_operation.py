@@ -163,7 +163,9 @@ def ledger_list_row(
     )
 
 
-def listed_movement_invoices(transactions: Sequence[Transaction], *, ports: LedgerReadPorts) -> InvoiceCatalogue:
+def listed_movement_invoices(
+    transactions: Sequence[Transaction], *, ports: LedgerReadPorts, operation: PinnedAuthorityOperation
+) -> InvoiceCatalogue:
     """Read, by key, the invoices the listed ``transactions`` are linked to from either record.
 
     A link is one fact stored on both records, and a record written before the
@@ -178,7 +180,7 @@ def listed_movement_invoices(transactions: Sequence[Transaction], *, ports: Ledg
     )
     wanted = {transaction.invoice_id for transaction in transactions if transaction.invoice_id is not None}
     wanted.update(invoice_id for invoice_ids in citing.values() for invoice_id in invoice_ids)
-    return ports.invoice_repository.load_by_ids(sorted(wanted)) if wanted else InvoiceCatalogue()
+    return ports.invoice_repository.load_by_ids(sorted(wanted), operation=operation) if wanted else InvoiceCatalogue()
 
 
 def listed_movement_withholding(
@@ -316,7 +318,7 @@ class LedgerListExecutor:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             listed = tuple(item.transaction for item in page.results)
             # Only what the page's own rows are linked to is read: a page costs the same whatever the ledger holds.
-            invoices = listed_movement_invoices(listed, ports=ports)
+            invoices = listed_movement_invoices(listed, ports=ports, operation=operation)
             withholding = listed_movement_withholding(listed, bucket_id=bucket_id, ports=ports, invoices=invoices)
             return LedgerListProjection(
                 profile_id=payload.profile_id,

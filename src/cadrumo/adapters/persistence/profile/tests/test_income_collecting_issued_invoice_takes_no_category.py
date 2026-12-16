@@ -211,7 +211,9 @@ def _missing_category_rows(profile: _Profile, operation: PinnedAuthorityOperatio
 def _sale_with_its_invoice_attached(profile: _Profile, *, operation: PinnedAuthorityOperation) -> str:
     """Seed an issued invoice, the income movement collecting it, and attach the invoice's PDF to the movement."""
     invoice = _invoice(InvoiceKind.ISSUED, "V-0001")
-    profile.invoices().save(InvoiceCatalogue.model_validate({"invoices": {invoice.invoice_id: invoice}}))
+    profile.invoices().save(
+        InvoiceCatalogue.model_validate({"invoices": {invoice.invoice_id: invoice}}), operation=operation
+    )
     sale = _movement(profile, direction=TransactionDirection.INCOMING, key="sale", operation=operation)
     link_invoice_transaction_repositories(
         bucket_id=_BUCKET,
@@ -231,7 +233,7 @@ def test_an_income_collecting_its_issued_invoice_stays_ready_after_the_invoice_p
 ) -> None:
     sale = _sale_with_its_invoice_attached(profile, operation=operation)
     stored = profile.row(sale, operation=operation)
-    invoices = profile.invoices().load()
+    invoices = profile.invoices().load(operation=operation)
 
     # The stored shape the failing profile holds: an income row, linked to an issued
     # invoice, whose evidence slot names that invoice's document.
@@ -253,7 +255,7 @@ def test_a_supplier_refund_and_an_expense_still_ask_for_their_spending_category(
     attachment_id = _store_document(profile, evidence_id="d4d4d4d4d4d4d4d4", marker=b"refund")
     _attach(profile, refund, evidence_id="d4d4d4d4d4d4d4d4", attachment_id=attachment_id, operation=operation)
     expense = _movement(profile, direction=TransactionDirection.OUTGOING, key="expense", operation=operation)
-    invoices = profile.invoices().load()
+    invoices = profile.invoices().load(operation=operation)
 
     assert _missing_category_rows(profile, operation) == {refund, expense}
     assert (

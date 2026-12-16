@@ -888,7 +888,9 @@ def _seed_boundary_invoice(
         ),
         operation=operation,
     )
-    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(build_invoice_catalogue((invoice,)))
+    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(
+        build_invoice_catalogue((invoice,)), operation=operation
+    )
 
 
 def _seed_activity_payer(operation: PinnedAuthorityOperation, retencion: Decimal) -> None:
@@ -996,7 +998,9 @@ def _seed_rental_activity_receipt(
     TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(
         TransactionCatalogue.from_transactions((receipt,), authority=operation), operation=operation
     )
-    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(build_invoice_catalogue((invoice,)))
+    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(
+        build_invoice_catalogue((invoice,)), operation=operation
+    )
 
 
 _IN_YEAR_ISSUED = date(_YEAR, 6, 10)

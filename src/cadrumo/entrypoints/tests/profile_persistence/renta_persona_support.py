@@ -431,7 +431,9 @@ def seed_activity_ledger(
     TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).save(
         TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation
     )
-    InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).save(build_invoice_catalogue(issued))
+    InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).save(
+        build_invoice_catalogue(issued), operation=operation
+    )
     if inventory_book:
         InventoryLedgerRepository(objects=objects).save(
             InventoryLedgerDocument(ledgers=(closed_no_stock_ledger(YEAR),))

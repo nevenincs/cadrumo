@@ -105,10 +105,7 @@ class RentaIncomeLedgerAggregation(
     """Why each correction accruing in the window could not be placed."""
 
 
-def _load_income_invoices(
-    *,
-    ports: InvoiceCatalogueReadPorts,
-) -> InvoiceCatalogue:
+def _load_income_invoices(*, ports: InvoiceCatalogueReadPorts, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
     """Load the bucket's invoice catalogue for sales-invoice evidence.
 
     Every repository-backed income entry point calls this, and all must: the
@@ -116,7 +113,7 @@ def _load_income_invoices(
     aggregators, so threading one and not the others would leave the paths
     grounding differently -- the asymmetry this evidence path exists to remove.
     """
-    return ports.invoice_reader.load()
+    return ports.invoice_reader.load(operation=operation)
 
 
 def _invoices_linked_from_either_side(
@@ -155,7 +152,7 @@ def aggregate_renta_income_ledger_from_repositories(
     Returns a :class:`RentaIncomeLedgerAggregation`.
     """
     require_catalogue_reads_bound_to(ports, bucket_id=bucket_id)
-    invoices = _load_income_invoices(ports=ports)
+    invoices = _load_income_invoices(ports=ports, operation=authority)
     if criteria is not None:
         window = cumulative_year_to_date_window(period)
         whole_catalogue = ports.transaction_reader.load(operation=authority)
@@ -412,7 +409,7 @@ def aggregate_renta_m100_income_ledger_from_repositories(
         The :class:`RentaIncomeLedgerAggregation` for the requested annual period.
     """
     require_catalogue_reads_bound_to(ports, bucket_id=bucket_id)
-    invoices = _load_income_invoices(ports=ports)
+    invoices = _load_income_invoices(ports=ports, operation=authority)
     # Only the in-window ejercicio subset is decrypted and classified. The
     # out-of-window remainder comes from the plaintext date index and is
     # reported uniformly as ``OUTSIDE_PERIOD``. Non-annual periods fall back to
@@ -638,7 +635,9 @@ def payment_dated_renta_m100_income_observations(
     ).in_window
     projected = _project_income_onto_casilla(
         paid,
-        invoices=_invoices_linked_from_either_side(_load_income_invoices(ports=ports), window=paid),
+        invoices=_invoices_linked_from_either_side(
+            _load_income_invoices(ports=ports, operation=authority), window=paid
+        ),
         bucket_id=bucket_id,
         window_start=date(period.filing_year, 1, 1),
         window_end=date(period.filing_year, 12, 31),
@@ -770,7 +769,7 @@ def aggregate_renta_m131_agrario_income_ledger_from_repositories(
         The :class:`RentaIncomeLedgerAggregation` for the requested quarter.
     """
     require_catalogue_reads_bound_to(ports, bucket_id=bucket_id)
-    invoices = _load_income_invoices(ports=ports)
+    invoices = _load_income_invoices(ports=ports, operation=operation)
     return aggregate_renta_m131_agrario_income_ledger(
         ports.transaction_reader.load(operation=operation),
         invoices,

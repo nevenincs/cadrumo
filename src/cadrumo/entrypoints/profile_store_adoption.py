@@ -49,7 +49,7 @@ def adopt_active_profile_store(*, operation: PinnedAuthorityOperation) -> None:
     )
     adopt_workflow_run_routes(secure_object_repository_for_active_bucket())
     TransactionCatalogueRepository(bucket_id=bucket_id).adopt_stored_layout(operation=operation)
-    InvoiceCatalogueRepository(bucket_id=bucket_id).adopt_stored_layout()
+    InvoiceCatalogueRepository(bucket_id=bucket_id).adopt_stored_layout(operation=operation)
     LedgerEvidenceRepositoryAdapter(objects=secure_object_repository_for_active_bucket()).adopt_stored_layout(
         bucket_id=bucket_id
     )

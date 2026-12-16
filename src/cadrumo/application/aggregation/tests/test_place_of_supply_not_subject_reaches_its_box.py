@@ -105,8 +105,10 @@ def _uk_business_services(year: int) -> tuple[Invoice, ...]:
 
 def _resolve(year: int, modelo: str, period: str, invoices: tuple[Invoice, ...]) -> CalculationSourceResolution:
     invoice_repository = InMemoryInvoiceCatalogueRepository()
-    invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices}))
     with bundled_indexed_authority().operation() as operation:
+        invoice_repository.save(
+            InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices}), operation=operation
+        )
         return ledger_iva_resolver(
             transaction_repository=InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID),
             invoice_repository=invoice_repository,

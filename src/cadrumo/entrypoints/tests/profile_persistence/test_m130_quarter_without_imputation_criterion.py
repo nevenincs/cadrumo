@@ -128,7 +128,7 @@ def _invoice(kind: InvoiceKind, number: str, on: date, base: Decimal) -> Invoice
             currency="EUR",
             retention_amount=None,
             iva_category=None,
-            rate_provider=build_catalogue_creation_ports(bucket_id=_BUCKET).rate_provider,
+            rate_provider=build_catalogue_creation_ports(bucket_id=_BUCKET, operation=operation).rate_provider,
             operation=operation,
         )
 
@@ -212,7 +212,7 @@ def _calculate(
     events = BucketEventHistoryRepository(objects=secure_objects)
     transactions = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects)
     invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects)
-    invoices.save(linked.invoices)
+    invoices.save(linked.invoices, operation=operation)
     transactions.save(linked.transactions, operation=operation)
     snapshot = published_authority_operation().snapshot("130", filing_year=year, period=_QUARTER)
     unit = create_work_unit(

@@ -104,7 +104,7 @@ def test_adapters_return_empty_when_source_missing(tmp_path: Path, operation: Pi
     settings = build_settings(tmp_path)
     ports = draft_review_ports()
     assert transactions_pending(ports=ports, operation=operation) == ()
-    assert invoices_pending(ports=ports) == ()
+    assert invoices_pending(ports=ports, operation=operation) == ()
     assert drafts_pending(settings, bucket_id=PROFILE_ID, ports=ports, operation=operation) == ()
 
 
@@ -289,7 +289,7 @@ def _invoice(
     )
 
 
-def test_invoices_pending_severity_mapping(tmp_path: Path) -> None:
+def test_invoices_pending_severity_mapping(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     cases = (
         (PaymentStatus.PENDING, (), ReviewSeverity.HIGH),  # unmatched dominates
         (PaymentStatus.OVERDUE, ("a" * 64,), ReviewSeverity.HIGH),
@@ -306,14 +306,12 @@ def test_invoices_pending_severity_mapping(tmp_path: Path) -> None:
                 ),
             ),
         )
-        items = invoices_pending(
-            ports=draft_review_ports(invoices=catalogue),
-        )
+        items = invoices_pending(ports=draft_review_ports(invoices=catalogue), operation=operation)
         assert len(items) == 1
         assert items[0].severity is expected_severity
 
 
-def test_invoices_pending_skips_paid_and_cancelled(tmp_path: Path) -> None:
+def test_invoices_pending_skips_paid_and_cancelled(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     catalogue = build_invoice_catalogue(
         (
             _invoice(
@@ -328,32 +326,30 @@ def test_invoices_pending_skips_paid_and_cancelled(tmp_path: Path) -> None:
             ),
         ),
     )
-    assert invoices_pending(ports=draft_review_ports(invoices=catalogue)) == ()
+    assert invoices_pending(ports=draft_review_ports(invoices=catalogue), operation=operation) == ()
 
 
-def test_invoices_pending_emits_invoice_review_item(tmp_path: Path) -> None:
+def test_invoices_pending_emits_invoice_review_item(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     catalogue = build_invoice_catalogue((_invoice(),))
-    items = invoices_pending(
-        ports=draft_review_ports(invoices=catalogue),
-    )
+    items = invoices_pending(ports=draft_review_ports(invoices=catalogue), operation=operation)
     assert len(items) == 1
     assert isinstance(items[0], InvoiceReviewItem)
 
 
-def test_invoices_pending_reads_only_requested_bucket(tmp_path: Path) -> None:
+def test_invoices_pending_reads_only_requested_bucket(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     other_catalogue = build_invoice_catalogue((_invoice(invoice_number="INV-OTHER"),))
-    other_items = invoices_pending(
-        ports=draft_review_ports(invoices=other_catalogue),
-    )
+    other_items = invoices_pending(ports=draft_review_ports(invoices=other_catalogue), operation=operation)
 
-    assert invoices_pending(ports=draft_review_ports()) == ()
+    assert invoices_pending(ports=draft_review_ports(), operation=operation) == ()
     assert len(other_items) == 1
 
 
-def test_invoices_pending_load_failure_context_omits_raw_storage_error(tmp_path: Path) -> None:
+def test_invoices_pending_load_failure_context_omits_raw_storage_error(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     ports = draft_review_ports(invoice_error=ValueError("not-json"))
     with pytest.raises(ReviewSourceLoadError) as exc_info:
-        invoices_pending(ports=ports)
+        invoices_pending(ports=ports, operation=operation)
 
     assert exc_info.value.translated_message == "review.adapters.errors.invoices_load_failed"
     assert exc_info.value.context == {"error_type": "ValueError"}

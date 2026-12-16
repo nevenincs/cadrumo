@@ -189,9 +189,11 @@ def _described(row: Transaction, description: str) -> Transaction:
     return Transaction.model_validate({**facts, "raw": row.raw.model_copy(update={"description": description})})
 
 
-def _with_invoices(*invoices: Invoice) -> InMemoryInvoiceCatalogueRepository:
+def _with_invoices(*invoices: Invoice, operation: PinnedAuthorityOperation) -> InMemoryInvoiceCatalogueRepository:
     repository = InMemoryInvoiceCatalogueRepository()
-    repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices}))
+    repository.save(
+        InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices}), operation=operation
+    )
     return repository
 
 
@@ -325,7 +327,9 @@ def test_a_durable_word_only_on_a_linked_invoice_line_is_asked_about(operation: 
     row = machine_acquisition_transaction(_OFFICE)
     invoice = _invoice_reading(ledger_source_mesh_invoice(row.transaction_id), "Silla de oficina ergonomica")
 
-    for resolution in _both_returns(_history(), rows=(row,), invoices=_with_invoices(invoice), operation=operation):
+    for resolution in _both_returns(
+        _history(), rows=(row,), invoices=_with_invoices(invoice, operation=operation), operation=operation
+    ):
         assert ledger_source_mesh_reasons(resolution).count(_MAY_BE_DURABLE) == 1
 
 
@@ -342,7 +346,9 @@ def test_a_durable_word_on_an_invoice_the_row_names_as_evidence_is_asked_about(
     invoice = _invoice_reading(ledger_source_mesh_invoice("f" * 64), "Monitor 27 pulgadas")
     row = _hundred_euro_row().model_copy(update={"purchase_invoice_evidence_id": invoice.invoice_id})
 
-    resolution = resolve_m130(_history(), "2T", rows=(row,), invoices=_with_invoices(invoice), operation=operation)
+    resolution = resolve_m130(
+        _history(), "2T", rows=(row,), invoices=_with_invoices(invoice, operation=operation), operation=operation
+    )
 
     assert ledger_source_mesh_reasons(resolution).count(_MAY_BE_DURABLE) == 1
 
@@ -352,7 +358,9 @@ def test_an_invoice_reached_both_ways_asks_once(operation: PinnedAuthorityOperat
     invoice = _invoice_reading(ledger_source_mesh_invoice(plain.transaction_id), "Monitor 27 pulgadas")
     row = plain.model_copy(update={"purchase_invoice_evidence_id": invoice.invoice_id})
 
-    for resolution in _both_returns(_history(), rows=(row,), invoices=_with_invoices(invoice), operation=operation):
+    for resolution in _both_returns(
+        _history(), rows=(row,), invoices=_with_invoices(invoice, operation=operation), operation=operation
+    ):
         assert ledger_source_mesh_reasons(resolution).count(_MAY_BE_DURABLE) == 1
 
 
@@ -364,7 +372,9 @@ def test_an_issued_invoice_linked_to_the_row_says_nothing_about_what_was_bought(
         update={"kind": CatalogueInvoiceKind.ISSUED}
     )
 
-    for resolution in _both_returns(_history(), rows=(row,), invoices=_with_invoices(issued), operation=operation):
+    for resolution in _both_returns(
+        _history(), rows=(row,), invoices=_with_invoices(issued, operation=operation), operation=operation
+    ):
         assert _MAY_BE_DURABLE not in ledger_source_mesh_reasons(resolution)
 
 
@@ -385,7 +395,7 @@ def test_the_question_itself_refuses_owned_capital_and_amortizable_rows(operatio
         (row.transaction_id for row in (owned, capital, amortizable, asked)),
         revisions=(register_asset("monitor", transaction_id=owned.transaction_id, basis=Decimal("1000.00")),),
         ledger=ledger,
-        invoices=_with_invoices(),
+        invoices=_with_invoices(operation=operation),
         tax_year=2025,
         source_kind="ledger_renta_gastos_estimacion_directa_aggregation",
         resolver_id="ledger_renta_gastos_estimacion_directa_aggregation",
@@ -425,7 +435,7 @@ def test_a_row_already_in_an_amortizable_category_is_named_once_and_not_asked_ab
 
 
 class _UnreadableInvoices:
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         raise InvoicePersistenceError("invoice catalogue unreadable")
 
 

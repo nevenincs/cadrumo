@@ -592,7 +592,9 @@ def _seed_sofia_q1_invoiced_receipt(authority: GovernedFactSource) -> None:
                 invoice.invoice_id,
             )
             TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(catalogue, operation=operation)
-            InvoiceCatalogueRepository(bucket_id=_BUCKET_ID).save(build_invoice_catalogue((invoice,)))
+            InvoiceCatalogueRepository(bucket_id=_BUCKET_ID).save(
+                build_invoice_catalogue((invoice,)), operation=operation
+            )
 
 
 def test_sofia_q2_carry_forward_caps_to_positive_c14_and_verifies(

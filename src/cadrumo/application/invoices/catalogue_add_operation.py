@@ -501,7 +501,7 @@ def prepare_invoice_add(
         )
     # The transport carries plain text; re-enter the domain owner before port creation.
     business_premises_lease = invoice_add_lease(payload, authority_operation=authority_operation)
-    ports = factory(bucket_id=profile)
+    ports = factory(bucket_id=profile, operation=authority_operation)
     # An invoice older than the filing years is still a dated record: its facts
     # are read as a projection, and filing never reaches this scope.
     with reading_dated_facts_below_support():

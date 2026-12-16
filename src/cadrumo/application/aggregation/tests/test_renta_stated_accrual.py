@@ -104,7 +104,7 @@ def test_a_stated_receipt_lands_in_its_accrual_year_and_not_its_bank_year(operat
 
 
 def test_a_stated_date_that_disagrees_with_the_invoice_stays_unresolved(operation: PinnedAuthorityOperation) -> None:
-    row, invoices = expense_ledger(date(_M130_YEAR, 4, 1), date(_M130_YEAR, 7, 10))
+    row, invoices = expense_ledger(date(_M130_YEAR, 4, 1), date(_M130_YEAR, 7, 10), operation=operation)
     stated = _stating(row, date(_M130_YEAR, 5, 1))
     profile = renta_imputation_criterion_profile(operation, declared((_M130_YEAR, DEVENGO)))
 
@@ -117,7 +117,7 @@ def test_a_stated_date_that_disagrees_with_the_invoice_stays_unresolved(operatio
 
 
 def test_a_stated_date_that_agrees_with_the_invoice_counts_once(operation: PinnedAuthorityOperation) -> None:
-    row, invoices = expense_ledger(date(_M130_YEAR, 4, 1), date(_M130_YEAR, 7, 10))
+    row, invoices = expense_ledger(date(_M130_YEAR, 4, 1), date(_M130_YEAR, 7, 10), operation=operation)
     stated = _stating(row, date(_M130_YEAR, 4, 1))
     profile = renta_imputation_criterion_profile(operation, declared((_M130_YEAR, DEVENGO)))
 

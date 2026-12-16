@@ -49,10 +49,10 @@ class InvoiceCatalogueSourceResolverAdapter(InvoiceSourceCatalogueReader):
         self._repository = repository
 
     @override
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         """Load the catalogue while translating degradation failures."""
         try:
-            return self._repository.load()
+            return self._repository.load(operation=operation)
         except STORAGE_DEGRADATION_ERRORS as exc:
             raise InvoiceSourcePersistenceError("invoice_catalogue_load") from exc
 

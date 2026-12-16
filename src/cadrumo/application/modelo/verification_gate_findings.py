@@ -402,7 +402,7 @@ def invoice_source_document_findings(
     )
     if fingerprint is None or not fingerprint.rows or not (deducts or accrues):
         return []
-    catalogue = invoice_repository.load()
+    catalogue = invoice_repository.load(operation=operation)
     declared = tuple(invoice for row in fingerprint.rows if (invoice := catalogue.get(row.invoice_id)) is not None)
     documented = documented_invoice_ids(attachment_store)
     window = transaction_repository.load(operation=operation)
@@ -432,7 +432,7 @@ def rectification_evidence_is_recordable(
     """
     return bool(
         rectification_evidence_grounding_invoices(
-            tuple(invoice_repository.load().invoices.values()),
+            tuple(invoice_repository.load(operation=authority).invoices.values()),
             documented=documented_invoice_ids(attachment_store),
             window=transaction_repository.load(operation=authority),
             authority=authority,

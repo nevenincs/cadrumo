@@ -241,7 +241,7 @@ def _invoice(
             iva_category=IvaCategory("intra_community_service_supply")
             if intra_community
             else IvaCategory("domestic_general"),
-            rate_provider=build_catalogue_creation_ports(bucket_id=_BUCKET).rate_provider,
+            rate_provider=build_catalogue_creation_ports(bucket_id=_BUCKET, operation=operation).rate_provider,
             operation=operation,
         )
 
@@ -371,7 +371,7 @@ def _seed_linked_quarter(
             )
             invoices, transactions = linked.invoices, linked.transactions
             movement_by_invoice[invoice.invoice_number] = movement.transaction_id
-    invoice_repo.save(invoices)
+    invoice_repo.save(invoices, operation=operation)
     tx_repo.save(transactions, operation=operation)
 
     snapshot = published_authority_operation().snapshot("303", filing_year=_YEAR, period="1T")
@@ -594,12 +594,13 @@ def _without_category(invoice: Invoice) -> Invoice:
     return invoice.model_copy(update={"iva_category": None})
 
 
-def _add_unlinked_uncategorised_invoice(quarter: _Quarter) -> Invoice:
+def _add_unlinked_uncategorised_invoice(quarter: _Quarter, *, operation: PinnedAuthorityOperation) -> Invoice:
     """Store the uncategorised invoice with no movement paying it, and return it."""
     invoice = _without_category(_invoice(_UNCATEGORISED, kind=InvoiceKind.RECEIVED))
-    stored = quarter.invoices.load()
+    stored = quarter.invoices.load(operation=operation)
     quarter.invoices.save(
-        InvoiceCatalogue.model_validate({"invoices": {**stored.invoices, invoice.invoice_id: invoice}})
+        InvoiceCatalogue.model_validate({"invoices": {**stored.invoices, invoice.invoice_id: invoice}}),
+        operation=operation,
     )
     return invoice
 
@@ -611,7 +612,7 @@ def test_the_to_do_list_names_and_opens_the_invoice_with_no_iva_category(
 ) -> None:
     """An unpaid invoice with no IVA category is named by its own words, and its door is that invoice."""
     quarter = _seed_linked_quarter(secure_objects, operation=operation)
-    invoice = _add_unlinked_uncategorised_invoice(quarter)
+    invoice = _add_unlinked_uncategorised_invoice(quarter, operation=operation)
 
     hold = _workbench_ledger_hold(quarter, operation=operation)
 
@@ -635,7 +636,7 @@ def test_calculation_refuses_naming_the_invoice_with_no_iva_category(
 ) -> None:
     """The refusal names the same invoice the to-do list names, and writes nothing."""
     quarter = _seed_linked_quarter(secure_objects, operation=operation)
-    _add_unlinked_uncategorised_invoice(quarter)
+    _add_unlinked_uncategorised_invoice(quarter, operation=operation)
 
     with pytest.raises(ModeloLedgerPreflightBlockedError) as refused:
         _calculate(quarter, operation=operation)
@@ -653,10 +654,13 @@ def test_a_paid_invoice_with_no_iva_category_is_named_as_the_invoice_not_its_mov
     """The category is recorded on the invoice, so the hold opens the invoice even where a movement pays it."""
     paid = ("GES-2025-069", *_UNCATEGORISED[1:])
     quarter = _seed_linked_quarter(secure_objects, operation=operation, received=(*_RECEIVED, paid))
-    stored = quarter.invoices.load()
+    stored = quarter.invoices.load(operation=operation)
     target = next(i for i in stored.invoices.values() if i.invoice_number == paid[0])
     quarter.invoices.save(
-        InvoiceCatalogue.model_validate({"invoices": {**stored.invoices, target.invoice_id: _without_category(target)}})
+        InvoiceCatalogue.model_validate(
+            {"invoices": {**stored.invoices, target.invoice_id: _without_category(target)}}
+        ),
+        operation=operation,
     )
 
     hold = _workbench_ledger_hold(quarter, operation=operation)

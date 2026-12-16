@@ -202,7 +202,7 @@ def _seed_ledger_and_wallet(
         TransactionCatalogueRepository(bucket_id=bucket_id).save(
             TransactionCatalogue.from_transactions((sale, purchase), authority=operation), operation=operation
         )
-        InvoiceCatalogueRepository(bucket_id=bucket_id).save(invoice_catalogue)
+        InvoiceCatalogueRepository(bucket_id=bucket_id).save(invoice_catalogue, operation=operation)
         with bundled_indexed_authority().operation() as operation:
             IvaWalletDecisionRepository(operation=operation).save_decision(
                 IvaCompensationReconciliationDecision(

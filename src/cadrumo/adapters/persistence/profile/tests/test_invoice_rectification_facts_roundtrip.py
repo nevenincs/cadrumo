@@ -131,15 +131,15 @@ def _catalogue(*, authority: GovernedFactSource) -> InvoiceCatalogue:
 
 
 def test_every_rectification_fact_survives_the_encrypted_roundtrip_intact(
-    tmp_path: Path, operation: GovernedFactSource
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     """Strict equality across the real encrypted cycle, with all four facts non-default."""
     method, cause, direction = _served_tokens(authority=operation)
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="cccccccc-cccc-4ccc-8ccc-cccccccccccc"):
         original = _catalogue(authority=operation)
-        InvoiceCatalogueRepository().save(original)
-        loaded = InvoiceCatalogueRepository().load()
+        InvoiceCatalogueRepository().save(original, operation=operation)
+        loaded = InvoiceCatalogueRepository().load(operation=operation)
 
     assert loaded == original
 
@@ -153,7 +153,7 @@ def test_every_rectification_fact_survives_the_encrypted_roundtrip_intact(
 
 
 def test_a_record_stored_without_the_fields_loads_with_them_absent(
-    tmp_path: Path, operation: GovernedFactSource
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     """A record written before these fields existed stays readable and states nothing.
 
@@ -166,7 +166,7 @@ def test_a_record_stored_without_the_fields_loads_with_them_absent(
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         original = _catalogue(authority=operation)
         invoice = next(iter(original.values()))
-        InvoiceCatalogueRepository().save(original)
+        InvoiceCatalogueRepository().save(original, operation=operation)
 
         record = profile.repository.load(
             _INVOICE_NAMESPACE,
@@ -191,7 +191,7 @@ def test_a_record_stored_without_the_fields_loads_with_them_absent(
             payload=_json.dumps(envelope).encode("utf-8"),
         )
 
-        reloaded = InvoiceCatalogueRepository().load()
+        reloaded = InvoiceCatalogueRepository().load(operation=operation)
 
     survivor = next(iter(reloaded.values()))
     assert survivor.rectification_method is None

@@ -83,7 +83,7 @@ class _Context:
         self.operands = operation_secure_reference_repository()
 
 
-def _stored_invoice(objects: SecureObjectRepository) -> Invoice:
+def _stored_invoice(objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation) -> Invoice:
     with bundled_indexed_authority().operation() as operation:
         invoice = build_catalogue_invoice(
             bucket_id=_BUCKET_ID,
@@ -99,7 +99,9 @@ def _stored_invoice(objects: SecureObjectRepository) -> Invoice:
             rate_provider=exchange_rate_provider(),
             operation=operation,
         )
-    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).save(build_invoice_catalogue((invoice,)))
+    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).save(
+        build_invoice_catalogue((invoice,)), operation=operation
+    )
     return invoice
 
 
@@ -125,10 +127,12 @@ def _update(
     return context, None
 
 
-def test_a_correction_its_rules_refuse_settles_with_no_effect(tmp_path: Path) -> None:
+def test_a_correction_its_rules_refuse_settles_with_no_effect(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """LIVA art. 75 needs the role an operation date answers; adding the date alone is refused before any write."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        invoice = _stored_invoice(profile.repository)
+        invoice = _stored_invoice(profile.repository, operation=operation)
 
         context, refused = _update(
             invoice,
@@ -139,20 +143,24 @@ def test_a_correction_its_rules_refuse_settles_with_no_effect(tmp_path: Path) ->
         assert isinstance(refused, InvoiceValidationError)
         assert refused.translated_message == rule_finding_words_key(InvoiceRuleFindingCode.OPERATION_DATE_ROLE_MISMATCH)
         assert context.events.effects == []
-        stored = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository).load()
+        stored = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository).load(operation=operation)
         assert stored.get(invoice.invoice_id) == invoice
 
 
-def test_an_admitted_correction_journals_a_possible_effect_before_it_writes(tmp_path: Path) -> None:
+def test_an_admitted_correction_journals_a_possible_effect_before_it_writes(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        invoice = _stored_invoice(profile.repository)
+        invoice = _stored_invoice(profile.repository, operation=operation)
 
         context, refused = _update(invoice, InvoiceUpdateValues(notes="revisada"), frozenset({"notes"}))
 
         assert refused is None
         assert context.events.effects == [OperationEffect.UNKNOWN, OperationEffect.UPDATED]
         stored = (
-            InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository).load().get(invoice.invoice_id)
+            InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
+            .load(operation=operation)
+            .get(invoice.invoice_id)
         )
         assert stored is not None
         assert stored.notes == "revisada"

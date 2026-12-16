@@ -296,9 +296,9 @@ def test_link_refuses_with_the_shared_code_and_stores_nothing(profile: _Profile)
     invoices = InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=profile.objects)
     with ledger_ports_for_test(bucket_id=BUCKET_ID, objects=profile.objects) as ports:
         invoice = synthetic_invoice("SYNTHETIC-LINK-1", operation=ports.operation)
-    invoices.save(build_invoice_catalogue([invoice]))
+    invoices.save(build_invoice_catalogue([invoice]), operation=pinned_operation_for_tests())
     before = profile.revision(operation=pinned_operation_for_tests())
-    invoices_before = invoices.load()
+    invoices_before = invoices.load(operation=pinned_operation_for_tests())
 
     settled = profile.settle(
         breaks=movement,
@@ -313,7 +313,7 @@ def test_link_refuses_with_the_shared_code_and_stores_nothing(profile: _Profile)
     _assert_refused_unwritten(
         settled, code=_SHARED_REFUSAL, before=before, after=profile.revision(operation=pinned_operation_for_tests())
     )
-    assert invoices.load() == invoices_before
+    assert invoices.load(operation=pinned_operation_for_tests()) == invoices_before
 
 
 def test_lifecycle_keeps_its_validation_refusal_and_stores_nothing(profile: _Profile) -> None:

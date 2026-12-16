@@ -388,7 +388,7 @@ def test_a_received_invoice_no_movement_names_is_what_holds_a_fully_dated_expens
 ) -> None:
     unpaid = received(date(year, 2, 1), linked=())
     invoices = InMemoryInvoiceCatalogueRepository()
-    invoices.save(build_invoice_catalogue((unpaid,)))
+    invoices.save(build_invoice_catalogue((unpaid,)), operation=authority_operation)
     rows = _reporter_ledger(year, operation=authority_operation)
 
     resolution = _resolve_in_spanish(rows, year, invoices, operation=authority_operation)
@@ -423,7 +423,7 @@ def test_a_box_held_by_an_invoice_and_a_movement_counts_both(
 ) -> None:
     unpaid = received(date(year, 2, 1), linked=())
     invoices = InMemoryInvoiceCatalogueRepository()
-    invoices.save(build_invoice_catalogue((unpaid,)))
+    invoices.save(build_invoice_catalogue((unpaid,)), operation=authority_operation)
     undated = _expense(year, "licencia", Decimal("40.00"), "EUR", operation=authority_operation)
 
     resolution = _resolve_in_spanish(

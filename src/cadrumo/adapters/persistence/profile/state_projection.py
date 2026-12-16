@@ -72,7 +72,9 @@ class StateProjectionPersistenceAdapter:
             transactions = TransactionCatalogueRepository(bucket_id=bucket_id, objects=self._objects).load(
                 operation=self._operation
             )
-            invoices = InvoiceCatalogueRepository(bucket_id=bucket_id, objects=self._objects).load()
+            invoices = InvoiceCatalogueRepository(bucket_id=bucket_id, objects=self._objects).load(
+                operation=self._operation
+            )
             drafts = tuple(ModeloDraftRepository(bucket_id=bucket_id, objects=self._objects).iter_drafts())
             work_units = WorkUnitCatalogueRepository(bucket_id=bucket_id, objects=self._objects).load()
             revisions = CalculationRevisionCatalogueRepository(

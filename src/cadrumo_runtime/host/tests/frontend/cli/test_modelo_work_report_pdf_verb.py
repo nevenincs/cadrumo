@@ -314,8 +314,8 @@ def _capture_professional_withholding(*, bucket_id: str, operation: PinnedAuthor
             }
         )
         repository = InvoiceCatalogueRepository(bucket_id=bucket_id)
-        repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
-        _, source_revision_id = repository.load_revisioned()
+        repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=operation)
+        _, source_revision_id = repository.load_revisioned(operation=operation)
         cadence = load_bucket_withholding_filer_cadence(bucket_id=bucket_id, filing_year=2026, operation=operation)
         capture = build_invoice_withholding_capture(
             invoice,

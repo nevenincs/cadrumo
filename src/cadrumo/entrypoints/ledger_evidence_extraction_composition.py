@@ -117,6 +117,7 @@ def invoice_draft_extraction_ports(
             settings,
             evidence_ports=evidence_ports,
             evidence_input_ports=evidence_input_ports,
+            operation=operation,
         )
 
     def read_text(
@@ -179,6 +180,7 @@ def _invoice_resolve_evidence_input(
     *,
     evidence_ports: LedgerEvidencePorts,
     evidence_input_ports: EvidenceInputPorts,
+    operation: PinnedAuthorityOperation,
 ) -> EvidenceInput:
     store = AttachmentStore(objects=secure_object_repository_for_bucket(bucket_id, settings))
     if evidence_id is not None:
@@ -188,7 +190,7 @@ def _invoice_resolve_evidence_input(
             evidence_records=PurchaseInvoiceEvidenceService(ports=evidence_ports).find(
                 bucket_id=bucket_id, evidence_id=evidence_id
             ),
-            invoices=InvoiceCatalogueRepository(bucket_id=bucket_id).load(),
+            invoices=InvoiceCatalogueRepository(bucket_id=bucket_id).load(operation=operation),
         )
         if reference.outcome is EvidenceReferenceOutcome.UNRESOLVED:
             raise refuse_unresolved_evidence_reference(evidence_id)

@@ -151,7 +151,7 @@ class _CatalogueReader:
     def __init__(self, invoices: tuple[Invoice, ...]) -> None:
         self._catalogue = build_invoice_catalogue(invoices)
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return self._catalogue
 
 

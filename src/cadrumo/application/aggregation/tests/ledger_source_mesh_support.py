@@ -99,7 +99,7 @@ BUCKET_ID = "28282828-2828-4828-8828-282828282828"
 
 
 class _EmptyInvoiceCatalogueReader:
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return InvoiceCatalogue()
 
 
@@ -250,10 +250,10 @@ class InMemoryInvoiceCatalogueRepository:
     def __init__(self) -> None:
         self._catalogue = InvoiceCatalogue()
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return self._catalogue
 
-    def save(self, catalogue: InvoiceCatalogue) -> None:
+    def save(self, catalogue: InvoiceCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         self._catalogue = catalogue
 
 

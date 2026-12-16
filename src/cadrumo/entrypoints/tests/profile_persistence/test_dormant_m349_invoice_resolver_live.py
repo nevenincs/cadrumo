@@ -93,7 +93,7 @@ def m349_calculated(
         )
         for number, country, tax_id, issued_at, base_total in M349_INVOICES
     )
-    invoice_repo.save(build_invoice_catalogue(invoices))
+    invoice_repo.save(build_invoice_catalogue(invoices), operation=operation)
 
     # Non-vacuity: the casilla under test binds the invoice source, and the seeded
     # bases are distinct so a copy/contamination cannot satisfy the sum.

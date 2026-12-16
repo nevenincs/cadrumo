@@ -163,7 +163,7 @@ def test_first_activity_2026_m303_calculates_linked_invoices_without_joint_retur
         authority=operation,
         operation=operation,
     )
-    invoice_ports = build_catalogue_creation_ports(bucket_id=BUCKET_ID)
+    invoice_ports = build_catalogue_creation_ports(bucket_id=BUCKET_ID, operation=operation)
     issued = build_catalogue_invoice(
         bucket_id=BUCKET_ID,
         kind=InvoiceKind.ISSUED,
@@ -180,7 +180,9 @@ def test_first_activity_2026_m303_calculates_linked_invoices_without_joint_retur
         operation=operation,
     )
     invoices = InvoiceCatalogueRepository(objects=secure_objects)
-    invoices.save(build_invoice_catalogue((*invoices.load().invoices.values(), issued)))
+    invoices.save(
+        build_invoice_catalogue((*invoices.load(operation=operation).invoices.values(), issued)), operation=operation
+    )
     ledger = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
     ledger.save(
         TransactionCatalogue.from_transactions(
@@ -235,7 +237,7 @@ def test_first_activity_2026_m303_calculates_linked_invoices_without_joint_retur
     # the issued and the received invoice are, each traced by its own id.
     assert result.revision.source_transaction_ids == ()
     traced = " ".join(ref.source_ref for ref in result.revision.source_provenance)
-    catalogue_ids = set(invoices.load().invoices)
+    catalogue_ids = set(invoices.load(operation=operation).invoices)
     assert len(catalogue_ids) == 2
     assert {invoice_id for invoice_id in catalogue_ids if invoice_id in traced} == catalogue_ids
     assert (

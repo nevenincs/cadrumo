@@ -211,7 +211,7 @@ def _calculate(
                 TransactionCatalogue.from_transactions((row,), authority=operation), operation=operation
             )
         InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).save(
-            build_invoice_catalogue((_issued(authority=authority), received))
+            build_invoice_catalogue((_issued(authority=authority), received)), operation=operation
         )
         with bundled_indexed_authority().operation() as operation:
             revision_id = operation.snapshot("130", filing_year=_YEAR, period="3T").revision.id

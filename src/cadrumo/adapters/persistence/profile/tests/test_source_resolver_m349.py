@@ -6,6 +6,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import TestRuntimeProfile
@@ -63,7 +64,7 @@ def test_converted_foreign_invoice_projects_its_euro_value_not_its_face_value(
         fx_rate_date=date(2026, 1, 15),
         fx_rate_source=ECB_RATE_SOURCE_ID,
     )
-    repository.save(build_invoice_catalogue((converted,)))
+    repository.save(build_invoice_catalogue((converted,)), operation=pinned_operation_for_tests())
     resolution = m349_resolution(repository)
 
     expected_eur = (Decimal("1000.00") * gbp_rate).quantize(Decimal("0.01"))
@@ -91,7 +92,7 @@ def test_unconverted_foreign_invoice_is_withheld_from_projection(
         iva_category=IvaCategory("intra_community_supply"),
         currency="GBP",
     )
-    repository.save(build_invoice_catalogue((unconverted,)))
+    repository.save(build_invoice_catalogue((unconverted,)), operation=pinned_operation_for_tests())
     resolution = m349_resolution(repository)
 
     # No operator counted, and no importe declared from the foreign face value.
@@ -250,7 +251,10 @@ def test_an_inferred_entrega_clave_is_disclosed_when_the_bucket_also_holds_an_im
     importation, so the guess could be wrong and the operator is told.
     """
     repository = InvoiceCatalogueRepository(objects=secure_profile.repository)
-    repository.save(build_invoice_catalogue((_ic_supply_without_operation_type(), _third_country_import())))
+    repository.save(
+        build_invoice_catalogue((_ic_supply_without_operation_type(), _third_country_import())),
+        operation=pinned_operation_for_tests(),
+    )
 
     resolution = m349_resolution(repository)
 
@@ -283,7 +287,9 @@ def test_the_same_supply_is_silent_when_the_taxpayer_never_imports(
     rejected.
     """
     repository = InvoiceCatalogueRepository(objects=secure_profile.repository)
-    repository.save(build_invoice_catalogue((_ic_supply_without_operation_type(),)))
+    repository.save(
+        build_invoice_catalogue((_ic_supply_without_operation_type(),)), operation=pinned_operation_for_tests()
+    )
 
     assert _inferred_clave_reasons(m349_resolution(repository)) == []
 
@@ -302,7 +308,7 @@ def test_a_stated_operation_type_is_never_disclosed_as_inferred(
     stated = _ic_supply_without_operation_type().model_copy(
         update={"operation_type": IntracomOperationType.E},
     )
-    repository.save(build_invoice_catalogue((stated, _third_country_import())))
+    repository.save(build_invoice_catalogue((stated, _third_country_import())), operation=pinned_operation_for_tests())
 
     assert _inferred_clave_reasons(m349_resolution(repository)) == []
 
@@ -334,7 +340,7 @@ def test_an_unconverted_foreign_invoice_is_excluded_but_reported(
         iva_category=IvaCategory("intra_community_supply"),
         currency="GBP",
     )
-    repository.save(build_invoice_catalogue((unconverted,)))
+    repository.save(build_invoice_catalogue((unconverted,)), operation=pinned_operation_for_tests())
     resolution = m349_resolution(repository)
 
     assert resolution.diagnostics, (

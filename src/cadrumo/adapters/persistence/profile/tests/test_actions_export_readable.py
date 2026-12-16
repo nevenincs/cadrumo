@@ -79,7 +79,7 @@ def _export(
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
     ) as ports:
-        ports.invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
+        ports.invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=operation)
         purchase = create_manual_transaction(
             ManualLedgerTransactionCommand(
                 bucket_id=BUCKET_ID,
@@ -167,7 +167,7 @@ def _export(
                 ),
                 transaction_repository=transaction_repository,
                 bucket_event_repository=event_repository,
-                invoices=ports.invoice_repository.load().invoices,
+                invoices=ports.invoice_repository.load(operation=ports.operation).invoices,
                 operation=ports.operation,
             )
     return result, purchase, sale

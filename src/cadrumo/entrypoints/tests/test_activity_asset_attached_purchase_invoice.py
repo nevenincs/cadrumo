@@ -300,7 +300,9 @@ def test_a_received_catalogue_invoice_attached_to_the_payment_is_fingerprinted_b
 ) -> None:
     del profile
     invoice = _received_invoice()
-    InvoiceCatalogueRepository(bucket_id=_BUCKET).save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
+    InvoiceCatalogueRepository(bucket_id=_BUCKET).save(
+        InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=authority_operation
+    )
     payment = _payment(authority_operation, "Compra con factura recibida")
     _attach(authority_operation, payment, invoice.invoice_id)
 

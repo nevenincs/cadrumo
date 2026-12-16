@@ -274,7 +274,7 @@ def _seed_scale_ledger(objects: SecureObjectRepository, *, operation: PinnedAuth
     operator's ledger after ten years of quarterly bank-statement imports.
     """
     tx_repo = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects)
-    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).save(InvoiceCatalogue())
+    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).save(InvoiceCatalogue(), operation=operation)
 
     idx = 0
     transactions: list[Transaction] = []

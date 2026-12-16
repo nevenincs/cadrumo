@@ -118,7 +118,7 @@ def _seed_catalogue(profile_id: UUID, authority: PinnedAuthorityOperation) -> _I
     )
     rows = (*collision, unique)
     catalogue = InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in rows})
-    InvoiceCatalogueRepository(bucket_id=str(profile_id)).save(catalogue)
+    InvoiceCatalogueRepository(bucket_id=str(profile_id)).save(catalogue, operation=authority)
     return _InvoiceFixture(
         catalogue=catalogue,
         unique_invoice_id=unique.invoice_id,
@@ -189,7 +189,7 @@ def _catalogue_after_password_login(profile_id: UUID, authority: PinnedAuthority
     )
     assert login.bucket_id == str(profile_id)
     try:
-        return InvoiceCatalogueRepository(bucket_id=str(profile_id)).load()
+        return InvoiceCatalogueRepository(bucket_id=str(profile_id)).load(operation=authority)
     finally:
         close_active_bucket_session()
 

@@ -107,7 +107,7 @@ def keep_unplaced_expense_quarter(work: SeededOperatorWork, *, operation: Pinned
             currency="EUR",
             retention_amount=None,
             iva_category=None,
-            rate_provider=build_catalogue_creation_ports(bucket_id=bucket_id).rate_provider,
+            rate_provider=build_catalogue_creation_ports(bucket_id=bucket_id, operation=operation).rate_provider,
             operation=operation,
         )
     income = _movement("cobro-v-0210", date(year, 2, 10), Decimal("2420.00"), incoming=True)
@@ -118,7 +118,7 @@ def keep_unplaced_expense_quarter(work: SeededOperatorWork, *, operation: Pinned
         invoice_id=sale.invoice_id,
         transaction_id=income.transaction_id,
     )
-    work.ports.invoice_repository.save(linked.invoices)
+    work.ports.invoice_repository.save(linked.invoices, operation=operation)
     work.ports.transaction_repository.save(linked.transactions, operation=operation)
     stated = work.apply(
         binding=(

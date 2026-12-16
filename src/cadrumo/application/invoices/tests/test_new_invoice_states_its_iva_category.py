@@ -110,7 +110,7 @@ def test_the_add_refuses_an_invoice_without_a_category(year: int, operation: Pin
 
     with pytest.raises(InvoiceValidationError) as refused:
         prepare_invoice_add(
-            factory=lambda *, bucket_id: ports,
+            factory=lambda *, bucket_id, operation: ports,
             payload=payload,
             profile=str(PROFILE),
             authority_operation=operation,
