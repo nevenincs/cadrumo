@@ -243,7 +243,7 @@ def _not_subject_finding(
     return _finding(
         invoice,
         ReceivedInvoiceWithholdingFindingKind.ENTITY_PROFESSIONAL_FEE,
-        modelo_for_income_kind(income_kind),
+        modelo_for_income_kind(income_kind, authority=authority),
         refs,
     )
 
@@ -435,7 +435,7 @@ def _assess_invoice(
     if not_subject is not None:
         return _Assessment(invoice, not_subject.modelo, not_subject, None, ())
     income_kind = _income_kind(payments, authority=authority)
-    target = None if income_kind is None else modelo_for_income_kind(income_kind)
+    target = None if income_kind is None else modelo_for_income_kind(income_kind, authority=authority)
     defects = invoice_retencion_liability_defects(invoice, authority=authority)
     if InvoiceRetencionProjectionDefect.NON_RESIDENT_SUPPLIER in defects:
         return held(ReceivedInvoiceWithholdingFindingKind.NON_RESIDENT, target)

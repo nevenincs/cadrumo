@@ -326,7 +326,7 @@ def resolve_withholding_detail_absence(
         return None
     modelo = str(work_unit.modelo)
     filing_year = work_unit.filing_year
-    source_modelo = annual_withholding_periodic_source(modelo)
+    source_modelo = annual_withholding_periodic_source(modelo, authority=operation)
     attestation, attested = _attested_quarters(
         source_modelo=source_modelo,
         filing_year=filing_year,

@@ -404,7 +404,7 @@ def build_invoice_withholding_capture(
         modelo_190_detail=request.modelo_190_detail,
         modelo_193_pending_payment=request.modelo_193_pending_payment,
     )
-    modelo = _modelo_for_income(request.income_kind)
+    modelo = _modelo_for_income(request.income_kind, authority=authority)
     recognition = derive_withholding_recognition(evidence, modelo=modelo, authority=authority)
     return InvoiceWithholdingCapture(
         command=command,
@@ -420,8 +420,8 @@ def build_invoice_withholding_capture(
     )
 
 
-def _modelo_for_income(income_kind: WithholdingIncomeKind) -> str:
-    modelo = modelo_for_income_kind(income_kind)
+def _modelo_for_income(income_kind: WithholdingIncomeKind, *, authority: GovernedFactSource) -> str:
+    modelo = modelo_for_income_kind(income_kind, authority=authority)
     if modelo is None:
         raise InvoiceWithholdingEvidenceError("unsupported_income_projection")
     return modelo

@@ -52,6 +52,7 @@ from ...core.i18n.translatable import Translatable as tr
 from ...core.modelo import Modelo
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import LegalRefId, SourceRefId
 from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.calculations.registry.withholding_bindings import (
@@ -121,7 +122,7 @@ def withholding_binding_grounding(revision: ModeloRevision) -> tuple[tuple[Legal
     return legal_refs, source_refs
 
 
-def annual_withholding_periodic_source(modelo: str) -> Modelo | None:
+def annual_withholding_periodic_source(modelo: str, *, authority: GovernedFactSource) -> Modelo | None:
     """Return the periodic withholding modelo whose windows ``modelo``'s annual source reads.
 
     ``None`` for a modelo that reads its own window, which is every modelo
@@ -131,7 +132,7 @@ def annual_withholding_periodic_source(modelo: str) -> Modelo | None:
     resolver totals, so the gate's question and the resolver's answer have to
     come from the same declaration.
     """
-    return annual_withholding_composition(Modelo(modelo).value).periodic_source
+    return annual_withholding_composition(Modelo(modelo).value, authority=authority).periodic_source
 
 
 def _provenance(observations: tuple[WithholdingObservation, ...]) -> tuple[CalculationSourceProvenance, ...]:
@@ -427,7 +428,7 @@ class WithholdingSourceResolver:
         """
         if not _revision_declares_withholding_scalar(revision):
             return None
-        composition = annual_withholding_composition(modelo)
+        composition = annual_withholding_composition(modelo, authority=operation)
         _refuse_unscheduled_quarters(composition, modelo=modelo, cadence=cadence)
         window = self._window(composition, modelo=modelo, period=period)
         phase_rows = self._disclosure_phase_rows(composition, filing_year=period.filing_year, operation=operation)

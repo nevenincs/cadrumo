@@ -82,7 +82,7 @@ def withholding_total_reconciliation_finding(
     Parameter types: ``target`` (:class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`).
     """
     modelo = str(work_unit.modelo)
-    route = withholding_total_route(modelo)
+    route = withholding_total_route(modelo, authority=operation)
     if route is None:
         return None
     summary_total = target.casilla_values.get(route.summary_casilla_id)

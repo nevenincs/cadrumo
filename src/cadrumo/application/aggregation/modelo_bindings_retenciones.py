@@ -208,6 +208,7 @@ class RetencionesAggregationSourceResolver:
         modelo: str,
         period: Period,
         revision: ModeloRevision,
+        authority: GovernedFactSource,
     ) -> tuple[RetencionObservation, ...] | None:
         """Return the stored retención rows the calculation reads for ``modelo`` in ``period``.
 
@@ -228,7 +229,7 @@ class RetencionesAggregationSourceResolver:
             or modelo not in _RETENCIONES_AGGREGATORS
         ):
             return None
-        if (source_modelo := annual_source_observations_modelo(modelo)) is not None:
+        if (source_modelo := annual_source_observations_modelo(modelo, authority=authority)) is not None:
             return self._ports.repository.load_annual_source_observations(source_modelo, period.filing_year)
         return self._ports.repository.load_observations(modelo, period)
 
@@ -250,7 +251,7 @@ class RetencionesAggregationSourceResolver:
         """
         if (
             self._invoice_catalogue is None
-            or annual_source_observations_modelo(modelo) is not None
+            or annual_source_observations_modelo(modelo, authority=authority) is not None
             or modelo not in invoice_evidence_modelos(authority=authority)
         ):
             return ReceivedInvoiceWithholding(observations=(), findings=())
@@ -296,6 +297,7 @@ class RetencionesAggregationSourceResolver:
                 modelo=context.modelo,
                 period=context.period,
                 revision=context.revision,
+                authority=context.operation,
             )
         except (RetencionObservationPersistenceError, *STORAGE_DEGRADATION_ERRORS):
             return None
@@ -332,6 +334,7 @@ class RetencionesAggregationSourceResolver:
                 modelo=context.modelo,
                 period=context.period,
                 revision=context.revision,
+                authority=context.operation,
             )
         except (RetencionObservationPersistenceError, *STORAGE_DEGRADATION_ERRORS) as exc:
             return storage_degradation_resolution(

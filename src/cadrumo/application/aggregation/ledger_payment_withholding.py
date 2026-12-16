@@ -286,7 +286,7 @@ def build_ledger_payment_withholding_capture(
         transaction, request, applicable_year=applicable_year, cadence=cadence, authority=authority
     )
     # The shared producer re-derives the modelo from the scheme at capture and refuses a disagreement.
-    modelo = modelo_for_income_kind(request.income_kind)
+    modelo = modelo_for_income_kind(request.income_kind, authority=authority)
     if modelo is None:
         raise LedgerPaymentWithholdingEvidenceError("unsupported_income_projection")
     payment_on = transaction.raw.booked_date
@@ -554,7 +554,7 @@ def uncaptured_prize_payments(
     :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`,
     :class:`~cadrumo.core.period.Period`.
     """
-    if modelo != modelo_for_income_kind(WithholdingIncomeKind.PRIZE):
+    if modelo != modelo_for_income_kind(WithholdingIncomeKind.PRIZE, authority=authority):
         return ()
     return tuple(
         sorted(
