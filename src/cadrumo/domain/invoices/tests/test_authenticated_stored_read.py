@@ -19,6 +19,7 @@ from typing import Final
 
 import pytest
 from pydantic import TypeAdapter, ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
@@ -203,9 +204,9 @@ def test_the_stored_id_is_not_re_derived_but_every_other_path_derives_it(operati
 def test_a_stored_view_cannot_be_built_outside_the_entry_point() -> None:
     """Constructing the view directly would trust records no store authenticated."""
     with pytest.raises(TypeError, match="decode_authenticated_invoice_catalogue"):
-        StoredInvoiceCatalogue({})
+        StoredInvoiceCatalogue({}, authority=pinned_operation_for_tests())
     with pytest.raises(TypeError, match="decode_authenticated_invoice_catalogue"):
-        StoredInvoiceCatalogue({}, _authenticated=object())
+        StoredInvoiceCatalogue({}, _authenticated=object(), authority=pinned_operation_for_tests())
 
 
 def _refusal_of(invoice_id: str, record: dict[str, object], *, authority: GovernedFactSource) -> str:

@@ -461,7 +461,7 @@ class RegimenSimplificadoFilingRows(BaseModel):
     def records(
         self,
         *,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> tuple[tuple[RegimenSimplificadoActivity, ...], ...]:
         """Pack each kind's activities into the page the record design declares for them."""
         agricultural, non_agricultural = _activities_by_kind(self.activities)

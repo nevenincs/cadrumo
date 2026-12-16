@@ -237,7 +237,7 @@ class StoredInvoiceCatalogue:
         self,
         records: Mapping[str, Mapping[str, object]],
         *,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
         _authenticated: object = None,
     ) -> None:
         """Hold ``records``; only :func:`decode_authenticated_invoice_catalogue` may construct one."""
