@@ -148,10 +148,13 @@ export const FiledAndProposed: Story = {
     const input = within(dialog).getByRole("textbox", {
       name: newValueLabel(t, row.box, row.label),
     });
-    expect(input.closest("li")).toHaveTextContent(row.filed_value_text);
+    // The matcher collapses whitespace in the rendered text only, and the
+    // amount carries a non-breaking space before the currency sign.
+    const filed = row.filed_value_text.replace(/\s+/g, " ");
+    expect(input.closest("li")).toHaveTextContent(filed);
     expect(input).toHaveValue("");
     await userEvent.type(input, "10000");
-    expect(input.closest("li")).toHaveTextContent(row.filed_value_text);
+    expect(input.closest("li")).toHaveTextContent(filed);
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
   },

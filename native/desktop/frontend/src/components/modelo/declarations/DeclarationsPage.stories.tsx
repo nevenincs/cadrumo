@@ -171,6 +171,12 @@ export const RelatedFilings: Story = {
   args: { shape: "related-filings" },
   play: async ({ canvasElement, globals }) => {
     const t = translator(String(globals.locale ?? "en"));
+    // A corrected chain is recorded as filed, outside the default view.
+    await userEvent.click(
+      await within(canvasElement).findByRole("radio", {
+        name: t("workspace.declarations.list.filter.recorded"),
+      }),
+    );
     const related = await within(canvasElement).findByText((text) =>
       text.startsWith(`${t("workspace.declarations.related_filings.title")} ·`),
     );
