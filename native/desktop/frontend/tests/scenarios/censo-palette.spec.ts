@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { openCalendar } from "../support/scenarioRail";
 import { label } from "../support/strings";
 import { PROFILE_SURNAMES } from "../support/profileFixture";
+import { expectCensusAsked } from "../support/userProfilePage";
 
 async function openApp(page: Page, scenario = "censo-ready") {
   await page.goto(`/scenarios.html?scenario=${scenario}&latency=0&bar=off`);
@@ -22,7 +23,9 @@ const palette = (page: Page) =>
 
 const pullOption = (page: Page) =>
   palette(page).getByRole("option", {
-    name: label("desktop.profile.censo.title"),
+    name: label("desktop.aeat_sync.get_area", {
+      area: label("desktop.aeat_sync.area.census.name"),
+    }),
     exact: true,
   });
 
@@ -56,21 +59,12 @@ async function chooseFromPalette(page: Page) {
   await pullOption(page).click();
 }
 
-test("the palette starts the one Censo flow from a page that is not the profile", async ({
+test("the palette opens the one AEAT sync panel with the census chosen, from a page that is not the profile", async ({
   page,
 }) => {
   await openApp(page);
   await chooseFromPalette(page);
-  await expect(page.locator(".user-profile-page")).toContainText(
-    PROFILE_SURNAMES,
-  );
-  await confirmPull(page);
-  await expect(
-    band(page).getByRole("button", {
-      name: label("desktop.profile.censo.review_count", { count: 10 }),
-    }),
-  ).toBeVisible();
-  expect(await page.evaluate(() => window.__scenarioCenso!.starts())).toBe(1);
+  await expectCensusAsked(page);
 });
 
 test("choosing it again while a pull awaits review reattaches and does not pull again", async ({
@@ -89,7 +83,7 @@ test("choosing it again while a pull awaits review reattaches and does not pull 
   expect(await page.evaluate(() => window.__scenarioCenso!.starts())).toBe(1);
 });
 
-test("the palette lists the Censo pull once on the profile page and starts it there", async ({
+test("the palette lists the Censo command once on the profile page and opens the panel from there", async ({
   page,
 }) => {
   await openApp(page);
@@ -103,17 +97,8 @@ test("the palette lists the Censo pull once on the profile page and starts it th
   await expect(page.locator(".user-profile-page")).toContainText(
     PROFILE_SURNAMES,
   );
-  await page.keyboard.press("Control+k");
-  await page.keyboard.type("census");
-  await expect(pullOption(page)).toHaveCount(1);
-  await pullOption(page).click();
-  await confirmPull(page);
-  await expect(
-    band(page).getByRole("button", {
-      name: label("desktop.profile.censo.review_count", { count: 10 }),
-    }),
-  ).toBeVisible();
-  expect(await page.evaluate(() => window.__scenarioCenso!.starts())).toBe(1);
+  await chooseFromPalette(page);
+  await expectCensusAsked(page);
 });
 
 test("a pull the check refuses is explained by the band and not started", async ({
@@ -184,21 +169,16 @@ test("choosing it after leaving a review reads that pull first and starts no sec
   expect(await page.evaluate(() => window.__scenarioCenso!.pulls())).toBe(1);
 });
 
-test("declining the question starts no pull and says so in the band", async ({
-  page,
-}) => {
+test("cancelling the panel starts no pull", async ({ page }) => {
   await openApp(page);
   await chooseFromPalette(page);
-  await expect(confirmation(page)).toBeVisible();
-  await confirmation(page)
-    .getByRole("button", { name: label("desktop.profile.cancel"), exact: true })
-    .click();
-  await expect(confirmation(page)).toHaveCount(0);
-  await expect(
-    band(page).getByRole("button", {
-      name: label("desktop.profile.censo.pull"),
+  const panel = await expectCensusAsked(page);
+  await panel
+    .getByRole("button", {
+      name: label("desktop.aeat_sync.before.cancel"),
       exact: true,
-    }),
-  ).toBeVisible();
+    })
+    .click();
+  await expect(panel).toHaveCount(0);
   expect(await page.evaluate(() => window.__scenarioCenso!.starts())).toBe(0);
 });

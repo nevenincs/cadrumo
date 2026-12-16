@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { seedLayout } from "../support/layout";
-import { calendarButton } from "../support/scenarioRail";
+import { openWithheldHome } from "../support/scenarioRail";
 import { label } from "../support/strings";
 
 // The profile a person signs in to: shown, chosen and created in the
@@ -456,9 +456,9 @@ test("a new profile is offered beside sign-in, refuses a name already in use, an
   await expect(nameField(target)).toBeFocused();
   await target.keyboard.press("Escape");
   await expect(dialog(target)).toHaveCount(0);
-  await calendarButton(target).click();
-  await target
-    .getByRole("region", { name: label("desktop.calendar.title") })
+  await (
+    await openWithheldHome(target)
+  )
     .getByRole("button", { name: label("desktop.signin.submit"), exact: true })
     .click();
   await expect(password(target)).toBeFocused();
@@ -490,11 +490,7 @@ test("first run: a page, the header and the palette all lead to the form in the 
   await open(target, "first-run");
   await target.keyboard.press("Escape");
   await expect(dialog(target)).toHaveCount(0);
-  await calendarButton(target).click();
-
-  const page = target.getByRole("region", {
-    name: label("desktop.calendar.title"),
-  });
+  const page = await openWithheldHome(target);
   await expect(page).toContainText(label("desktop.account.first_run_lead"));
   await page
     .getByRole("button", { name: label("desktop.account.new_profile") })

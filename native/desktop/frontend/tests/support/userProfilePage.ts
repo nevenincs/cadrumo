@@ -31,6 +31,23 @@ export const band = (page: Page) =>
     exact: true,
   });
 
+/** The one AEAT sync panel, open with the census chosen. Opening it starts
+ * no pull. */
+export async function expectCensusAsked(page: Page) {
+  const panel = page.getByRole("dialog", {
+    name: label("desktop.aeat_sync.get"),
+    exact: true,
+  });
+  await expect(
+    panel.getByRole("checkbox", {
+      name: label("desktop.aeat_sync.area.census.name"),
+      exact: true,
+    }),
+  ).toBeChecked();
+  expect(await page.evaluate(() => window.__scenarioCenso!.starts())).toBe(0);
+  return panel;
+}
+
 export const row = (profile: Locator, path: string) =>
   profile.locator(`[data-nav="${path}"]`);
 

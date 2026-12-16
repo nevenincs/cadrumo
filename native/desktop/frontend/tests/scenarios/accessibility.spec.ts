@@ -2,7 +2,7 @@ import { openPanelTab, panelToggle } from "../support/panel";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { openCalendar } from "../support/scenarioRail";
+import { openCalendar, openWithheldHome } from "../support/scenarioRail";
 import { label } from "../support/strings";
 import { PROFILE_SURNAMES } from "../support/profileFixture";
 import { list, rulesIncomplete } from "../support/scenarioModelo";
@@ -393,30 +393,23 @@ const SURFACES: {
     },
   },
   {
-    name: "the filing calendar, signed out",
+    name: "Home, signed out",
     scenario: "signed-out",
     reach: async (target) => {
       await expect(target.locator(".sign-in")).toBeVisible();
       await target.keyboard.press("Escape");
-      await target
-        .getByRole("navigation", { name: label("desktop.rail.label") })
-        .getByRole("button", { name: label("desktop.calendar.title") })
-        .click();
-      await expect(
-        target.getByRole("region", { name: label("desktop.calendar.title") }),
-      ).toContainText(label("desktop.calendar.signed_out"));
+      await expect(await openWithheldHome(target)).toContainText(
+        label("desktop.home.signed_out"),
+      );
     },
   },
   {
-    name: "the account menu and the calendar with a locked profile",
+    name: "the account menu and Home with a locked profile",
     scenario: "profile-locked",
     reach: async (target) => {
       await expect(target.locator(".sign-in")).toBeVisible();
       await target.keyboard.press("Escape");
-      await target
-        .getByRole("navigation", { name: label("desktop.rail.label") })
-        .getByRole("button", { name: label("desktop.calendar.title") })
-        .click();
+      await openWithheldHome(target);
       await target
         .getByRole("button", { name: label("desktop.titlebar.profile_menu") })
         .click();

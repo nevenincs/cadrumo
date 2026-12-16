@@ -7,7 +7,11 @@ import {
   password,
   submit,
 } from "../support/scenarioShell";
-import { calendarButton, openCalendar } from "../support/scenarioRail";
+import {
+  calendarTab,
+  openCalendar,
+  openWithheldHome,
+} from "../support/scenarioRail";
 
 // Where the keyboard goes as the filing calendar is shown, put aside, signed out of and replaced.
 
@@ -26,17 +30,16 @@ test("the documentation keeps its place under the calendar", async ({
     "Stand-in documentation",
   );
   const second = await frame.getByRole("heading", { level: 1 }).textContent();
-  await calendarButton(target).click();
+  await openCalendar(target);
   await expect(target.locator(".docs-frame")).toBeHidden();
   await expect(target.locator(".docs-frame")).toHaveCount(1);
-  // Put away by the same button, or by the pane's own way back.
-  await calendarButton(target).click();
+  // Put away by choosing another page, or by the pane's own way back.
+  await target.locator('[data-rail="docs"]').click();
   await expect(target.locator(".docs-frame")).toBeVisible();
-  await expect(calendarButton(target)).toHaveAttribute("aria-pressed", "false");
   await expect(frame.getByRole("heading", { level: 1 })).toHaveText(
     second ?? "",
   );
-  await calendarButton(target).click();
+  await openCalendar(target);
   // The header speaks of the calendar while it shows it.
   const head = target.locator('[data-dock-header="docs"]');
   await expect(
@@ -52,17 +55,14 @@ test("the documentation keeps its place under the calendar", async ({
   );
 });
 
-test("the calendar's sign-in gets focus back when the dialog is put aside", async ({
+test("Home's sign-in gets focus back when the dialog is put aside", async ({
   page: target,
 }) => {
   await open(target, "signed-out");
   await target.keyboard.press("Escape");
   await expect(target.locator(".sign-in")).toHaveCount(0);
-  await calendarButton(target).click();
-  const page = target.getByRole("region", {
-    name: label("desktop.calendar.title"),
-  });
-  const signIn = page.getByRole("button", {
+  const home = await openWithheldHome(target);
+  const signIn = home.getByRole("button", {
     name: label("desktop.signin.submit"),
     exact: true,
   });
@@ -71,34 +71,30 @@ test("the calendar's sign-in gets focus back when the dialog is put aside", asyn
   await target.keyboard.press("Escape");
   await expect(target.locator(".sign-in")).toHaveCount(0);
   await expect(signIn).toBeFocused();
-  // Signed in from here, the keyboard is in the calendar that loads.
   await signIn.click();
   await password(target).fill("demo");
   await submit(target).click();
-  await expect(page.getByRole("listitem").first()).toBeVisible();
-  await expect(page).toBeFocused();
+  await expect(calendarTab(target)).toBeVisible();
 });
 
-test("signing out from the calendar leaves the keyboard on its page", async ({
+test("signing out from the calendar leaves Home saying so, with no tabs", async ({
   page: target,
 }) => {
   await open(target, "signed-in");
   await openCalendar(target);
-  const page = target.getByRole("region", {
-    name: label("desktop.calendar.title"),
-  });
-  await page
-    .getByRole("button", { name: label("desktop.calendar.refresh") })
-    .focus();
   await target.keyboard.press("ControlOrMeta+k");
   const palette = target.locator(".palette");
   await palette
     .getByRole("combobox", { name: label("desktop.palette.label") })
     .fill(label("desktop.account.sign_out"));
   await target.keyboard.press("Enter");
-  await expect(page).toContainText(label("desktop.account.signed_out"));
-  await expect(page.getByRole("listitem")).toHaveCount(0);
-  await expect(page).toBeFocused();
+  const home = target.getByRole("region", {
+    name: label("desktop.home.title"),
+    exact: true,
+  });
+  await expect(home).toContainText(label("desktop.account.signed_out"));
+  await expect(home.getByRole("listitem")).toHaveCount(0);
+  await expect(calendarTab(target)).toHaveCount(0);
 });
 
 test("the calendar's own actions replace the documentation's while it is shown", async ({
@@ -124,7 +120,7 @@ test("the calendar's own actions replace the documentation's while it is shown",
   // saved a quarter of a second after a change: the clock is run past it.
   await target.keyboard.press("ControlOrMeta+=");
   await target.clock.runFor(2000);
-  await calendarButton(target).click();
+  await target.locator('[data-rail="docs"]').click();
   await target
     .getByRole("button", { name: label("desktop.rail.search") })
     .click();
@@ -153,7 +149,7 @@ test("the calendar chosen while the console is maximized takes the keyboard", as
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });
-  await expect(page).toBeFocused();
+  await expect(calendarTab(target)).toBeFocused();
   await target
     .locator('[data-dock-header="console"]')
     .getByRole("button", { name: label("desktop.dock.expand") })
@@ -171,45 +167,25 @@ test("the calendar chosen while the console is maximized takes the keyboard", as
   await expect(page).toBeFocused();
 });
 
-test("putting the calendar away from the rail leaves the keyboard on the rail", async ({
+test("the calendar's chord opens Home saying why it is withheld, with no calendar", async ({
   page: target,
 }) => {
-  await seedLayout(target);
-  await open(target, "signed-in");
-  await expect(
-    target.locator('[data-terminal="console"] textarea'),
-  ).toBeFocused();
-  await calendarButton(target).focus();
-  await target.keyboard.press("Enter");
-  await expect(
-    target.getByRole("region", { name: label("desktop.calendar.title") }),
-  ).toBeFocused();
-  await calendarButton(target).focus();
-  await target.keyboard.press("Enter");
-  await expect(target.locator(".docs-frame")).toBeVisible();
-  await expect(calendarButton(target)).toBeFocused();
-});
-
-test("a calendar put away with no documentation behind it leaves the keyboard on the rail", async ({
-  page: target,
-}) => {
-  // The calendar's pane goes with it: the keyboard goes to the next column
-  // on screen with something to focus, else to the rail.
   await seedLayout(target, {
     layout: { agentShown: false, docsShown: false, page: "docs" },
   });
   await open(target, "error");
   await expect(target.locator(".sign-in")).toBeVisible();
   await target.keyboard.press("Escape");
-  await expect(target.locator(".docs-frame")).toHaveCount(0);
+  await expect(target.locator(".sign-in")).toHaveCount(0);
   await target.keyboard.press("ControlOrMeta+Shift+D");
   await expect(
-    target.getByRole("region", { name: label("desktop.calendar.title") }),
-  ).toBeFocused();
-  await target.keyboard.press("ControlOrMeta+Shift+D");
+    target.getByRole("region", {
+      name: label("desktop.home.title"),
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(calendarTab(target)).toHaveCount(0);
   await expect(target.locator(".calendar-page")).toHaveCount(0);
-  // The rail hands focus given to it on to its own tab stop.
-  await expect(target.locator(".rail :focus")).toHaveCount(1);
 });
 
 test("the palette opens the calendar, and choosing it again keeps it open", async ({

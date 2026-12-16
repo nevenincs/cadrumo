@@ -4,11 +4,10 @@ import { stage, TYPED_06 } from "../support/scenarioModeloWrites";
 import { label } from "../support/strings";
 
 // Whatever the form view says comes and goes without moving its boxes: an
-// operation in progress, its refusal, its settling, a write whose outcome is
-// unknown, edits staged and the form's notes are said in places of fixed
-// height (the toolbar's status place, the notes over the pages, the staged
-// bar over the pages' foot), so the boxes' region keeps its top edge and its
-// height throughout. Every sentence below is fixture text standing in for
+// operation's refusal and a write whose outcome is unknown are said in the
+// workspace's status pane, the form's notes open over the pages and staged
+// edits are said over the pages' foot, so the boxes' region keeps its top
+// edge, its left edge and its height throughout. Every sentence below is fixture text standing in for
 // what the backend serves.
 
 const OFFER = "Fixture: work it out again with your current records.";
@@ -81,9 +80,24 @@ const workspace = (target: Page) => target.locator(".declarations-workspace");
 const boxes = (target: Page) => workspace(target).locator("[data-modelo-form]");
 const region = (target: Page) =>
   boxes(target).evaluate((element) => {
-    const { top, height } = element.getBoundingClientRect();
-    return { top: Math.round(top), height: Math.round(height) };
+    const { top, left, height } = element.getBoundingClientRect();
+    return {
+      top: Math.round(top),
+      left: Math.round(left),
+      height: Math.round(height),
+    };
   });
+/** The status pane's notices, with the pane shown: in a narrow window it
+ * starts hidden. */
+async function statusPane(target: Page) {
+  const toggle = workspace(target)
+    .getByRole("group", { name: label("desktop.modelo.panes.page") })
+    .locator('[data-pane-toggle="details"]');
+  if ((await toggle.getAttribute("aria-pressed")) !== "true")
+    await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  return workspace(target).locator("[data-side-pane-notices]");
+}
 const recalculate = (target: Page) =>
   workspace(target)
     .locator("header")
@@ -119,6 +133,7 @@ for (const size of [
     await openDeclaration(target, "130", { shape: "edit" });
     await expect(boxes(target)).toBeVisible();
     await expect(recalculate(target)).toBeVisible();
+    const status = await statusPane(target);
     const steady = await region(target);
     // In the default arrangement the boxes run to the window's bottom.
     expect(
@@ -133,17 +148,8 @@ for (const size of [
     await unmoved("while the calculation runs");
     // Refused: the served words are said in the status place.
     await release(target);
-    const status = workspace(target).locator("[data-form-status]");
     await expect(status).toContainText(REFUSED);
     await unmoved("with the refusal said");
-    // The whole of it opens over the pages and folds again.
-    const more = status.locator("[data-form-status-more]");
-    if ((await more.count()) > 0) {
-      await more.click();
-      await expect(status.getByText(REFUSED)).toBeVisible();
-      await unmoved("with the whole refusal open");
-      await more.click();
-    }
     // A write whose outcome is unknown holds the form and says so.
     await run(target, "fail");
     await release(target);

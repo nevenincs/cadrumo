@@ -2,7 +2,14 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openCalendar } from "../support/scenarioRail";
 import { label } from "../support/strings";
 import { profileStated } from "../support/profileFixture";
-import { open, band, row, save, aeatEditor } from "../support/userProfilePage";
+import {
+  open,
+  band,
+  row,
+  save,
+  aeatEditor,
+  expectCensusAsked,
+} from "../support/userProfilePage";
 
 // The profile page's Censo review: prerequisites, approval before save, uncertain starts and late readiness.
 
@@ -47,6 +54,21 @@ test("Censo checks saved prerequisites and sets up the missing identity in the o
     label("auth.sync.requirement.auth_method_required"),
   );
   expect(await page.evaluate(() => window.__scenarioCenso!.starts())).toBe(0);
+});
+
+test("the band's button opens the one AEAT sync panel with the census chosen", async ({
+  page,
+}) => {
+  await open(page, "censo-ready");
+  await band(page)
+    .getByRole("button", {
+      name: label("desktop.aeat_sync.get_area", {
+        area: label("desktop.aeat_sync.area.census.name"),
+      }),
+      exact: true,
+    })
+    .click();
+  await expectCensusAsked(page);
 });
 
 test("a Censo review is shown on the details it changes and saves only after approval", async ({

@@ -271,14 +271,9 @@ test("a narrow header keeps its controls inside it and its whole title in the ta
   await target.goto(
     "/scenarios.html?scenario=signed-in&latency=0&bar=off&lang=es",
   );
-  await target
-    .getByRole("button", {
-      name: label("desktop.calendar.title", {}, "es"),
-      exact: true,
-    })
-    .tap();
+  await tapCalendar(target, "es");
   await expect(target.locator(".calendar-page")).toBeVisible();
-  const whole = label("desktop.calendar.title", {}, "es");
+  const whole = label("desktop.home.title", {}, "es");
   const tab = target.getByRole("tab", { name: whole, exact: true });
   await expect(tab).toHaveAttribute("id", "tab-docs");
   await expect(tab).toHaveAttribute("title", new RegExp(`^${whole}`));
@@ -321,8 +316,8 @@ test("a header that shares its row with other tabs still shows the active title 
   );
   const group = target.locator("[data-dock-header]:has(#tab-docs)");
   await expect(group.getByRole("tab")).toHaveCount(2);
-  await destination(target, "desktop.calendar.title");
-  const whole = label("desktop.calendar.title", {}, "es");
+  await destination(target, "desktop.home.title");
+  const whole = label("desktop.home.title", {}, "es");
   await group.getByRole("tab", { name: whole, exact: true }).tap();
   const pane = await group.getAttribute("data-dock-header");
   await expectWholeTitle(target, pane!, whole);

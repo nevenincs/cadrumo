@@ -217,9 +217,9 @@ test("the page names its seven areas and their states from what is served", asyn
   await expect(area(page, "borrador")).toContainText(
     label("desktop.aeat_sync.state.unavailable"),
   );
-  await expect(area(page, "notifications")).toContainText(
-    label("desktop.aeat_sync.count.unread_notifications", { count: 3 }),
-  );
+  await expect(
+    area(page, "notifications").locator('li[data-read="false"]'),
+  ).toHaveCount(3);
   await expect(area(page, "filed")).toContainText(
     label("desktop.aeat_sync.count.filed_differing", { count: 1 }),
   );
@@ -475,7 +475,7 @@ test("signed out, the page says so and offers no update; signing in shows the ov
   await target.goto("/scenarios.html?scenario=signed-out&latency=0&bar=off");
   const page = target.locator(".aeat-sync-page");
   await expect(target.locator(".pane-docs")).toContainText(
-    label("desktop.aeat_sync.signed_out"),
+    label("desktop.home.signed_out"),
   );
   await expect(page).toHaveCount(0);
   await expect(update(target.locator("body"))).toHaveCount(0);
@@ -1185,9 +1185,12 @@ test("the update offers every served area, year and modelo, all chosen to begin 
     await expect(box(dialog, String(year.year))).toBeChecked();
   for (const form of scope.filed.forms)
     await expect(box(dialog, formName(form.form))).toBeChecked();
-  // Filed declarations left out take their years and modelos with them.
+  // Filed declarations left out leave their years and modelos in place, held.
   await box(dialog, areaName("filed")).uncheck();
-  await expect(dialog.getByRole("checkbox")).toHaveCount(scope.areas.length);
+  await expect(box(dialog, String(scope.filed.years[0]!.year))).toBeDisabled();
+  await expect(
+    box(dialog, formName(scope.filed.forms[0]!.form)),
+  ).toBeDisabled();
   await box(dialog, areaName("filed")).check();
   await expect(box(dialog, String(scope.filed.years[0]!.year))).toBeChecked();
 });

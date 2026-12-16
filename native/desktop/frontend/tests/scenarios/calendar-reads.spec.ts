@@ -9,9 +9,10 @@ import {
   calls,
 } from "../support/scenarioShell";
 import {
-  calendarButton,
+  calendarTab,
   messagesButton,
   openCalendar,
+  openWithheldHome,
 } from "../support/scenarioRail";
 import { list } from "../support/scenarioModelo";
 import { calendarReads, FIXTURE_DAY } from "../support/scenarioCalendar";
@@ -40,15 +41,15 @@ test("the filing calendar is a page of the first pane, read when it is shown", a
   expect(await calendarReads(target)()).toBe(0);
   // Beside another pane, the calendar has a pane's width.
   await paneWidth(target);
-  await calendarButton(target).click();
-  await expect(calendarButton(target)).toHaveAttribute("aria-pressed", "true");
+  await openCalendar(target);
   await expect(target.locator("#tab-docs")).toHaveText(
-    label("desktop.calendar.title"),
+    label("desktop.home.title"),
   );
+  await expect(calendarTab(target)).toHaveAttribute("aria-selected", "true");
+  await expect(calendarTab(target)).toBeFocused();
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });
-  await expect(page).toBeFocused();
   // A pane shows one face of the calendar at a time, the months first; the
   // list is the other, and says where each obligation stands.
   await expect(page.locator(".calendar-months")).toBeVisible();
@@ -215,8 +216,13 @@ test("a calendar read again after a sign-out opens on the current month, as the 
     .getByRole("combobox", { name: label("desktop.palette.label") })
     .fill(label("desktop.account.sign_out"));
   await target.keyboard.press("Enter");
-  await expect(page).toContainText(label("desktop.calendar.signed_out"));
-  await page
+  const home = target.getByRole("region", {
+    name: label("desktop.home.title"),
+    exact: true,
+  });
+  await expect(home).toContainText(label("desktop.home.signed_out"));
+  await expect(calendarTab(target)).toHaveCount(0);
+  await home
     .getByRole("button", { name: label("desktop.signin.submit"), exact: true })
     .click();
   await password(target).fill("demo");
@@ -261,7 +267,7 @@ test("a calendar left on screen past midnight is read again for the new day", as
     new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(FIXTURE_DAY),
   );
   // Put away, nothing is read at the next midnight for a page nobody sees.
-  await calendarButton(target).click();
+  await target.locator('[data-rail="docs"]').click();
   await target.clock.fastForward("24:00:00");
   await target.clock.runFor(1000);
   expect(await calendarReads(target)()).toBe(2);
@@ -276,43 +282,43 @@ test("the calendar is not read again for being put away and brought back", async
     name: label("desktop.calendar.title"),
   });
   for (let round = 0; round < 3; round++) {
-    await calendarButton(target).click();
+    await openCalendar(target);
     await expect(page.getByRole("listitem").first()).toBeVisible();
-    await calendarButton(target).click();
+    await target.locator('[data-rail="docs"]').click();
     await expect(page).toHaveCount(0);
   }
   expect(await calendarReads(target)()).toBe(1);
   // Refresh always asks.
-  await calendarButton(target).click();
+  await openCalendar(target);
   await page
     .getByRole("button", { name: label("desktop.calendar.refresh") })
     .click();
   await expect.poll(calendarReads(target)).toBe(2);
-  await calendarButton(target).click();
+  await target.locator('[data-rail="docs"]').click();
   // Shown anew after a while, it is read again.
   await target.clock.runFor(31_000);
-  await calendarButton(target).click();
+  await openCalendar(target);
   await expect.poll(calendarReads(target)).toBe(3);
   await expect(page.getByRole("listitem").first()).toBeVisible();
 });
 
-test("the calendar asks for a sign-in, then reads; a sign-out drops what was read", async ({
+test("Home asks for a sign-in, then the calendar reads; a sign-out drops what was read", async ({
   page: target,
 }) => {
   await open(target, "signed-out");
   await expect(target.locator(".sign-in")).toBeVisible();
   await target.keyboard.press("Escape");
-  await calendarButton(target).click();
-  const page = target.getByRole("region", {
-    name: label("desktop.calendar.title"),
-  });
-  await expect(page).toContainText(label("desktop.calendar.signed_out"));
+  const home = await openWithheldHome(target);
+  await expect(home).toContainText(label("desktop.home.signed_out"));
   expect(await calendarReads(target)()).toBe(0);
-  await page
+  await home
     .getByRole("button", { name: label("desktop.signin.submit"), exact: true })
     .click();
   await password(target).fill("demo");
   await submit(target).click();
+  const page = target.getByRole("region", {
+    name: label("desktop.calendar.title"),
+  });
   await expect(page.getByRole("listitem").first()).toBeVisible();
   await expect.poll(calendarReads(target)).toBe(1);
   // Signed out again, nothing of the profile stays on screen.
@@ -326,8 +332,9 @@ test("the calendar asks for a sign-in, then reads; a sign-out drops what was rea
       exact: true,
     })
     .click();
-  await expect(page).toContainText(label("desktop.calendar.signed_out"));
-  await expect(page.getByRole("listitem")).toHaveCount(0);
+  await expect(home).toContainText(label("desktop.home.signed_out"));
+  await expect(calendarTab(target)).toHaveCount(0);
+  await expect(home.getByRole("listitem")).toHaveCount(0);
 });
 
 test("views-refused: a read that fails is said, never drawn as an empty calendar", async ({
@@ -421,12 +428,12 @@ test("a calendar shown again after a failed read says the new failure once", asy
   page: target,
 }) => {
   await open(target, "views-refused");
-  await calendarButton(target).click();
+  await openCalendar(target);
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });
   await expect(page.getByRole("alert")).toBeVisible();
-  await calendarButton(target).click();
+  await target.locator('[data-rail="docs"]').click();
   await expect(page).toHaveCount(0);
   // Every alert put into the document from here on is counted.
   await target.evaluate(() => {
@@ -441,7 +448,7 @@ test("a calendar shown again after a failed read says the new failure once", asy
               node.querySelectorAll("[role=alert]").length;
     }).observe(document.body, { childList: true, subtree: true });
   });
-  await calendarButton(target).click();
+  await openCalendar(target);
   await expect(page.getByRole("alert")).toBeVisible();
   await expect.poll(calendarReads(target)).toBe(2);
   expect(
@@ -451,25 +458,22 @@ test("a calendar shown again after a failed read says the new failure once", asy
   ).toBe(1);
 });
 
-test("signed out, the calendar offers sign-in and does not read the account again or send the person to the TUI", async ({
+test("signed out, Home offers sign-in and does not read the account again or send the person to the TUI", async ({
   page: target,
 }) => {
   await open(target, "signed-out");
   await target.keyboard.press("Escape");
   await expect(target.locator(".sign-in")).toHaveCount(0);
   const before = await calls(target, "signInStatus")();
-  await calendarButton(target).click();
-  const page = target.getByRole("region", {
-    name: label("desktop.calendar.title"),
-  });
-  await expect(page).toContainText(label("desktop.account.signed_out"));
-  await expect(page.getByRole("button", { name: /TUI/ })).toHaveCount(0);
+  const home = await openWithheldHome(target);
+  await expect(home).toContainText(label("desktop.account.signed_out"));
+  await expect(home.getByRole("button", { name: /TUI/ })).toHaveCount(0);
   // The account is known to be signed out: opening the page does not ask
   // again, and nothing of the profile is read.
   await target.waitForTimeout(600);
   expect(await calls(target, "signInStatus")()).toBe(before);
   expect(await calendarReads(target)()).toBe(0);
-  await page
+  await home
     .getByRole("button", { name: label("desktop.signin.submit"), exact: true })
     .click();
   await expect(password(target)).toBeFocused();

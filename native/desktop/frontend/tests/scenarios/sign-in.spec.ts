@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { calendarButton } from "../support/scenarioRail";
+import { openWithheldHome } from "../support/scenarioRail";
 import { label } from "../support/strings";
 import {
   startFromDocs,
@@ -67,9 +67,9 @@ test("signed in: the account can sign out, and a page offers sign-in again", asy
     .click();
   await expect(password(target)).toHaveCount(0);
   await target.keyboard.press("Escape");
-  await calendarButton(target).click();
-  await target
-    .getByRole("region", { name: label("desktop.calendar.title") })
+  await (
+    await openWithheldHome(target)
+  )
     .getByRole("button", { name: label("desktop.signin.submit"), exact: true })
     .click();
   await expect(password(target)).toBeFocused();
@@ -116,10 +116,7 @@ for (const way of ["menu", "page", "palette"] as const)
     const dialog = target.locator(".sign-in");
     if (way !== "menu") {
       await expect(dialog).toHaveCount(0);
-      await calendarButton(target).click();
-      const page = target.getByRole("region", {
-        name: label("desktop.calendar.title"),
-      });
+      const page = await openWithheldHome(target);
       await expect(page).toContainText(label("desktop.account.signed_out"));
       await expect(page.getByRole("button", signIn)).toBeVisible();
       if (way === "page") {

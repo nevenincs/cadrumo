@@ -88,8 +88,16 @@ test("a refused password leaves the session waiting for another", async ({
     dialog.getByText(label("desktop.signin.refused.invalid"), { exact: true }),
   ).toBeVisible();
   await expect(password).toHaveValue("");
-  // The password form is over the window, so the status chip says it.
-  await expect(page.locator(".window-status-chip")).toBeVisible();
+  // The password form is over the window: the status chip is shown, and says
+  // it once the form is put aside and the chip opened.
+  const chip = page.locator(".window-status-chip");
+  await expect(chip).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await chip.click();
+  await expect(page.locator(notice)).toContainText(
+    label("desktop.account.reconnecting"),
+  );
   const calls = await page.evaluate(() => window.__scenarioHostCalls ?? []);
   expect(calls).not.toContain("signOut");
 });

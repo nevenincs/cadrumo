@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openCalendar } from "./support/scenarioRail";
+import { openCalendar, openWithheldHome } from "./support/scenarioRail";
 import { label } from "./support/strings";
 import { signInHost, signInState } from "./support/desktopShell";
 
@@ -95,9 +95,9 @@ test("throttling counts down, and a page offers sign-in again after signing out"
     );
   });
   await target.keyboard.press("Escape");
-  await target.locator('[data-rail="calendar"]').click();
-  await target
-    .locator(".calendar-page")
+  await (
+    await openWithheldHome(target)
+  )
     .getByRole("button", { name: label("desktop.signin.submit"), exact: true })
     .click();
   await expect(
@@ -120,7 +120,7 @@ test("a locked profile is said beside the sign-in form, which stays available", 
     window.dispatchEvent(new Event("focus"));
   });
   const dialog = target.locator(".sign-in");
-  const gate = target.locator(".calendar-page");
+  const gate = target.locator(".home-page");
   const password = dialog.getByLabel(label("desktop.signin.password"), {
     exact: true,
   });
@@ -137,7 +137,7 @@ test("a locked profile is said beside the sign-in form, which stays available", 
   // again.
   await target.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await target.locator('[data-rail="calendar"]').click();
+  await openWithheldHome(target);
   await expect(gate).toContainText(
     label("desktop.signin.refused.profile_locked"),
   );
