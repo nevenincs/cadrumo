@@ -12,7 +12,8 @@ const REVIEW_NOTE = `Needs owner review: proposed consent wording and flow. ${AP
 type Args = ComponentProps<typeof ConsentPrompt>;
 
 const meta = {
-  title: "Shell/Agent/Consent prompt",
+  title: "Components/Agent/Consent prompt",
+  id: "shell-agent-consent-prompt",
   parameters: {
     surface: "chrome",
     docs: { description: { component: REVIEW_NOTE } },

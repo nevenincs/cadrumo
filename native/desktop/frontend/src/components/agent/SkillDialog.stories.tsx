@@ -25,7 +25,8 @@ const known = (name: string) => {
 };
 
 const meta = {
-  title: "Shell/Agent/Skill dialog",
+  title: "Components/Agent/Skill dialog",
+  id: "shell-agent-skill-dialog",
   parameters: {
     surface: "chrome",
     docs: { description: { component: APPEARANCE_NOTE } },

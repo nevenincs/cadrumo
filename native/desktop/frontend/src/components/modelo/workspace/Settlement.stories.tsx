@@ -91,7 +91,8 @@ function Screen({
 }
 
 const meta: Meta = {
-  title: "Modelo/Settlement",
+  title: "Pages/Declarations/Settlement",
+  id: "modelo-settlement",
   parameters: { fill: true, layout: "fullscreen" },
 };
 export default meta;

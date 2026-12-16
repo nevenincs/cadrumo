@@ -18,7 +18,8 @@ type Args = ComponentProps<typeof CertificateSourcesGroup>;
 const NOOP = () => undefined;
 
 const meta = {
-  title: "Profile/AEAT access/Certificates",
+  title: "Pages/Profile/AEAT access/Certificates",
+  id: "profile-aeat-access-certificates",
   args: {
     sources: { kind: "known", value: CERTIFICATE_SOURCES },
     onPickFile: () =>

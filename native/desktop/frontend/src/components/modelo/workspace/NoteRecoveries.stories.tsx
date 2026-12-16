@@ -102,7 +102,8 @@ const opened = fn();
 const counterparty = fn();
 
 const meta: Meta = {
-  title: "Modelo/Note ways out",
+  title: "Pages/Declarations/Note ways out",
+  id: "modelo-note-ways-out",
   decorators: [
     (Story) => (
       <div className="flex max-w-3xl flex-col gap-3 p-6">

@@ -4,7 +4,8 @@ import { Specimen } from "@/dev/catalogue/Frame";
 import { RadioGroup, RadioGroupItem } from "./radio";
 
 const meta = {
-  title: "Primitives/Radio",
+  title: "Components/Primitives/Radio",
+  id: "primitives-radio",
   parameters: { surface: "card" },
 } satisfies Meta;
 export default meta;

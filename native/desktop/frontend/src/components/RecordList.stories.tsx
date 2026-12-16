@@ -50,7 +50,8 @@ function View({ records, sourceStates, dropped, filters: initial }: Args) {
 }
 
 const meta = {
-  title: "Shell/Log view",
+  title: "Components/Shell/Log view",
+  id: "shell-log-view",
   parameters: { fill: true },
   args: {
     records: [...FIXTURE_RECORDS],

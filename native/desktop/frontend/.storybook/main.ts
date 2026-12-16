@@ -19,7 +19,12 @@ const NOT_FOR_THE_CATALOGUE = new Set([
 ]);
 
 const config: StorybookConfig = {
-  stories: ["../src/**/*.stories.tsx"],
+  // The application's components and the catalogue's foundations; design
+  // prototypes under src/dev/prototypes are not what the application draws.
+  stories: [
+    "../src/components/**/*.stories.tsx",
+    "../src/dev/catalogue/**/*.stories.tsx",
+  ],
   addons: ["@storybook/addon-a11y"],
   framework: {
     name: "@storybook/react-vite",

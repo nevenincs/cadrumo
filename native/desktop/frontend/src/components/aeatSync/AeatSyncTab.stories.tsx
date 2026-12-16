@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { aeatSyncFixture, type AeatSyncMode } from "@/dev/aeatSyncFixture";
 import {
@@ -14,19 +14,19 @@ import {
   aeatSyncRunFixture,
   type AeatSyncRunMode,
 } from "@/dev/aeatSyncRunFixture";
+import { inHomeTab } from "@/dev/catalogue/HomeFrame";
 import { ProvisioningStage } from "@/dev/ProvisioningStage";
 import type { SetupShape } from "@/dev/setupFixture";
 import { useProvisioning } from "../../shell/provisioning";
 import { translator } from "../../shell/strings";
-import { SidePaneNoticesProvider } from "../panes/SidePaneNotices";
 import { AeatSyncTab } from "./AeatSyncTab";
 
 // The AEAT sync tab of Home over synthetic ports: the overview, "Update from
 // AEAT" through the checks that block (the browser, AEAT access) or
 // straight on, the update as it goes, and its results. Nothing is read from
-// AEAT; each story names where the update ends. The stage stands in for
-// Home's frame: the page width, and a status pane on the right that the
-// tab's notices are drawn in, so a story shows where each one lands.
+// AEAT; each story names where the update ends. Each is drawn in Home, in
+// the tab's place, so its notices land in Home's status pane as they do in
+// the application.
 
 type Args = {
   /** What the status read serves. */
@@ -60,7 +60,6 @@ function Screen({
   shape,
   language,
 }: Args & { language: string }) {
-  const [notices, setNotices] = useState<HTMLElement | null>(null);
   const ready = useMemo(() => ({ current: false }), []);
   const ports = useMemo(() => {
     const running = aeatSyncRunFixture("idle", noop);
@@ -86,38 +85,27 @@ function Screen({
       starts={before === "browser_missing" ? starts : []}
     >
       <Reader ready={ready} />
-      <SidePaneNoticesProvider place={notices}>
-        <div className="flex h-full min-h-0">
-          <div className="flex min-w-0 flex-1 justify-center">
-            <div className="flex min-h-0 w-full max-w-page flex-col">
-              <AeatSyncTab
-                port={ports.status}
-                results={ports.results}
-                run={ports.running}
-                prepare={ports.prepare}
-                reader="synthetic"
-                language={language}
-                shown
-                onOpenAccess={noop}
-                onOpenAeat={noop}
-                onOpenExternal={noop}
-                onReviewCensus={noop}
-              />
-            </div>
-          </div>
-          <div
-            ref={setNotices}
-            data-testid="story-notices"
-            className="flex w-80 shrink-0 flex-col gap-3 overflow-y-auto border-l bg-muted/40 p-3"
-          />
-        </div>
-      </SidePaneNoticesProvider>
+      <AeatSyncTab
+        port={ports.status}
+        results={ports.results}
+        run={ports.running}
+        prepare={ports.prepare}
+        reader="synthetic"
+        language={language}
+        shown
+        onOpenAccess={noop}
+        onOpenAeat={noop}
+        onOpenExternal={noop}
+        onReviewCensus={noop}
+      />
     </ProvisioningStage>
   );
 }
 
 const meta: Meta<Args> = {
-  title: "AEAT data/Sync tab",
+  title: "Pages/Home/AEAT sync",
+  id: "aeat-data-sync-tab",
+  decorators: [inHomeTab("aeat-sync")],
   args: {
     status: "mixed",
     before: "ready",

@@ -117,7 +117,8 @@ const IMAGES: StagedAttachment[] = [
 type Args = Omit<ComponentProps<typeof AttachmentWell>, "locale">;
 
 const meta = {
-  title: "Shell/Agent/Attachment well",
+  title: "Components/Agent/Attachment well",
+  id: "shell-agent-attachment-well",
   parameters: {
     surface: "chrome",
     docs: { description: { component: APPEARANCE_NOTE } },

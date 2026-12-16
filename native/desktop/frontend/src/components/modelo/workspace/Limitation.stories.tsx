@@ -50,7 +50,8 @@ const LIMIT = "Synthetic limit: one figure rests on a value you stated.";
 const CHECK = "Synthetic finding worth a look.";
 
 const meta: Meta = {
-  title: "Modelo/Stated limits",
+  title: "Pages/Declarations/Stated limits",
+  id: "modelo-stated-limits",
   decorators: [
     (Story) => (
       <div className="flex max-w-3xl flex-col gap-3 p-6">

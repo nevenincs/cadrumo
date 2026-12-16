@@ -63,7 +63,8 @@ const refused = (v: ServedVerdict | null): ServedRefusal => ({
 });
 
 const meta = {
-  title: "Shared/RefusalNotice",
+  title: "Components/Shared/Refusal notice",
+  id: "shared-refusalnotice",
   component: RefusalNotice,
   parameters: { surface: "card" },
   args: { onAction: fn(), refusal: refused(null) },

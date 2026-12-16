@@ -31,7 +31,8 @@ function Viewer({ reference, fileName }: Args) {
 }
 
 const meta = {
-  title: "Ledger/Documents/DocumentViewer",
+  title: "Pages/Ledger/Documents/DocumentViewer",
+  id: "ledger-documents-documentviewer",
   component: Viewer,
   tags: ["autodocs"],
 } satisfies Meta<typeof Viewer>;

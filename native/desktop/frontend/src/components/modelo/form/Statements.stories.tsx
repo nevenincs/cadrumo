@@ -196,7 +196,8 @@ const chooseStated: Setup = (session) => {
 };
 
 const meta: Meta = {
-  title: "Modelo/Statements",
+  title: "Pages/Declarations/Statements",
+  id: "modelo-statements",
   parameters: { fill: true, layout: "fullscreen" },
 };
 export default meta;

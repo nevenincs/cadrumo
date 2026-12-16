@@ -127,7 +127,8 @@ function Column({ children }: { children: ReactNode }) {
 }
 
 const meta = {
-  title: "Shell/Agent/Composer",
+  title: "Components/Agent/Composer",
+  id: "shell-agent-composer",
   excludeStories: /^[A-Z][A-Z_]*$/,
   parameters: {
     surface: "chrome",

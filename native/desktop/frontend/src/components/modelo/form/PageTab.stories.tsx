@@ -70,7 +70,8 @@ const readsWhatWasServed =
   };
 
 const meta: Meta = {
-  title: "Modelo/Form/Page tab",
+  title: "Pages/Declarations/Form/Page tab",
+  id: "modelo-form-page-tab",
   parameters: { layout: "padded" },
 };
 export default meta;

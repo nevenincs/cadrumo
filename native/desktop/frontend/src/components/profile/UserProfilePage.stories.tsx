@@ -106,7 +106,8 @@ function Page({
 }
 
 const meta = {
-  title: "Shell/Profile/User profile page",
+  title: "Pages/Profile/Page",
+  id: "shell-profile-user-profile-page",
   parameters: { fill: true, layout: "fullscreen" },
   args: {
     scenario: "censo-ready",

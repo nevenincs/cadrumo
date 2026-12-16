@@ -57,7 +57,8 @@ function Element({
 }
 
 const meta: Meta = {
-  title: "Modelo/Workspace/Imputation election",
+  title: "Pages/Declarations/Workspace/Imputation election",
+  id: "modelo-workspace-imputation-election",
   parameters: { layout: "padded" },
 };
 export default meta;

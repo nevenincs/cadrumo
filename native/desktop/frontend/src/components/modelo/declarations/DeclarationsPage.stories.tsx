@@ -130,7 +130,8 @@ function Page({
 }
 
 const meta: Meta<typeof Page> = {
-  title: "Modelo/Declarations",
+  title: "Pages/Declarations/List",
+  id: "modelo-declarations",
   component: Page,
   render: (args, { globals }) => (
     <Page

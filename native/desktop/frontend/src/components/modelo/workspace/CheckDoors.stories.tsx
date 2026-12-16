@@ -71,7 +71,8 @@ function Doors({
 }
 
 const meta: Meta = {
-  title: "Modelo/Finding doors",
+  title: "Pages/Declarations/Finding doors",
+  id: "modelo-finding-doors",
   decorators: [
     (Story) => (
       <div className="flex max-w-3xl flex-col gap-3 p-6">

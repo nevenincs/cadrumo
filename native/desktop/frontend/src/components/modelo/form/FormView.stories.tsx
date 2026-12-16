@@ -107,7 +107,8 @@ function Form({
 }
 
 const meta: Meta = {
-  title: "Modelo/Form",
+  title: "Pages/Declarations/Form",
+  id: "modelo-form",
   parameters: { fill: true, layout: "fullscreen" },
 };
 export default meta;

@@ -111,7 +111,8 @@ function Settings(scene: Scene) {
 }
 
 const meta = {
-  title: "Shell/Settings/Local models",
+  title: "Pages/Settings/Local models",
+  id: "shell-settings-local-models",
   parameters: { surface: "chrome" },
 } satisfies Meta;
 export default meta;

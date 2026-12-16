@@ -8,7 +8,8 @@ import { JourneySteps } from "./JourneySteps";
 // states a story shows are served values, and the component only draws them.
 
 const meta: Meta = {
-  title: "Modelo/Journey steps",
+  title: "Pages/Declarations/Journey steps",
+  id: "modelo-journey-steps",
   decorators: [
     (Story) => (
       <div className="p-6">

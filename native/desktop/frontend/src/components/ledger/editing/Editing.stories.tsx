@@ -98,7 +98,8 @@ const opened =
   };
 
 const meta: Meta<typeof Staged> = {
-  title: "Ledger/Editing",
+  title: "Pages/Ledger/Editing",
+  id: "ledger-editing",
   component: Staged,
   render: (args, { globals }) => (
     <Staged {...args} locale={String(globals.locale ?? "en")} />

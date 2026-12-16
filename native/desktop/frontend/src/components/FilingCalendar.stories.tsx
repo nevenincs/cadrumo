@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useRef, useState } from "react";
+import { useRef } from "react";
+import { HomeFrame } from "@/dev/catalogue/HomeFrame";
 import { accountFixture, refused, SIGNED_OUT } from "@/dev/fixtures/account";
 import {
   AHEAD_CALENDAR,
@@ -23,8 +24,6 @@ import type { CalendarState } from "../shell/calendar";
 import type { UserProfile } from "../shell/userProfile";
 import { useStrings } from "../shell/strings";
 import { FilingCalendarView, type CalendarMemory } from "./FilingCalendar";
-import { PaneHeader } from "./PaneHeader";
-import { SidePaneNoticesProvider } from "./panes/SidePaneNotices";
 import { SignedOut } from "./SignIn";
 import { fixtureDay, fixtureMonth } from "@/dev/fixtureDates";
 
@@ -33,14 +32,15 @@ import { fixtureDay, fixtureMonth } from "@/dev/fixtureDates";
 // written and the day a week begins on. A page as wide as the window shows
 // the months and the list together; one as wide as a pane shows one of them.
 // The list is an agenda: from today, what is ahead, then what is past, the
-// most recent first. Set beside a status pane, as on Home, the page's
-// warnings and notes are drawn there and never above the months.
+// most recent first. The calendar is Home's tab and is drawn there, so its
+// warnings and notes go to Home's status pane, never above the months.
 const noop = () => undefined;
 
 type Args = {
   state: CalendarState;
   refreshing?: boolean;
-  /** As wide as a pane beside another, where one face is shown at a time. */
+  /** Home as narrow as a pane beside another, where one face is shown at a
+   * time. */
   pane?: boolean;
   /** The face such a pane shows first. */
   view?: "months" | "list";
@@ -51,8 +51,6 @@ type Args = {
   left?: CalendarMemory;
   /** Why the calendar is withheld, as a phase of the account. */
   phase?: "signed-out" | "checking" | "locked" | "services-down";
-  /** Beside a status pane, as on Home: notices are drawn in the pane. */
-  side?: boolean;
 };
 
 // The account as each phase has it, by the shell's own rule.
@@ -75,71 +73,51 @@ function Page({
   view,
   today,
   left,
-  side,
   locale,
 }: Args & { locale: string }) {
   const t = useStrings();
   const memory = useRef<CalendarMemory>(left ?? {});
-  const [place, setPlace] = useState<HTMLElement | null>(null);
-  const page = (
-    <div
-      className={
-        pane
-          ? "flex h-dvh w-full max-w-2xl flex-col border-r bg-background"
-          : "flex h-dvh flex-col bg-background"
-      }
-    >
-      <PaneHeader
-        title={t("desktop.calendar.title")}
-        controls={[]}
-        onToggleMaximize={noop}
-      />
-      <FilingCalendarView
-        state={state}
-        profile={
-          (profiles[locale as keyof typeof profiles] ??
-            profiles.en) as UserProfile
-        }
-        onNavigate={noop}
-        locale={locale}
-        refreshing={refreshing}
-        defaultView={view}
-        memory={memory}
-        // The fixture's day, so the catalogue reads the same on any day.
-        today={today ?? FIXTURE_TODAY}
-        withheld={
-          phase && (
-            <SignedOut
-              account={ACCOUNTS[phase]}
-              lead={t("desktop.calendar.signed_out")}
-              quiet
-              onSignIn={noop}
-            />
-          )
-        }
-        onRefresh={noop}
-        onOpen={noop}
-      />
-    </div>
-  );
-  if (!side) return page;
   return (
-    <SidePaneNoticesProvider place={place}>
-      <div className="flex h-dvh min-w-0 bg-background">
-        <div className="flex min-w-0 flex-1 flex-col">{page}</div>
-        <aside
-          ref={setPlace}
-          aria-label={t("desktop.calendar.notice.attention")}
-          className="grid w-80 shrink-0 content-start gap-3 overflow-y-auto border-l bg-chrome py-3"
+    <HomeFrame
+      tab="calendar"
+      language={locale}
+      narrow={pane}
+      content={
+        <FilingCalendarView
+          state={state}
+          profile={
+            (profiles[locale as keyof typeof profiles] ??
+              profiles.en) as UserProfile
+          }
+          onNavigate={noop}
+          locale={locale}
+          refreshing={refreshing}
+          defaultView={view}
+          memory={memory}
+          // The fixture's day, so the catalogue reads the same on any day.
+          today={today ?? FIXTURE_TODAY}
+          withheld={
+            phase && (
+              <SignedOut
+                account={ACCOUNTS[phase]}
+                lead={t("desktop.calendar.signed_out")}
+                quiet
+                onSignIn={noop}
+              />
+            )
+          }
+          onRefresh={noop}
+          onOpen={noop}
         />
-      </div>
-    </SidePaneNoticesProvider>
+      }
+    />
   );
 }
 
 const meta = {
-  title: "Shell/Filing calendar",
-  parameters: { fill: true },
+  title: "Pages/Home/Calendar",
+  id: "shell-filing-calendar",
+  parameters: { fill: true, layout: "fullscreen" },
   args: { state: { kind: "ready", calendar: FIXTURE_CALENDAR } },
   // The catalogue's language is the calendar's: its dates, its week's first
   // day and its words for distance, as well as its strings.
@@ -322,46 +300,6 @@ export const FailedRefreshing: Story = {
 
 export const Failed: Story = {
   args: { state: { kind: "failed", code: "timed_out", words: null } },
-};
-
-// On Home, beside the page's status pane: what the calendar has to say goes
-// there, and the months and the list start at the top whatever it is.
-export const SideWarnings: Story = {
-  name: "Beside the status pane: warnings",
-  args: {
-    state: { kind: "ready", calendar: UNKNOWN_YEAR_CALENDAR },
-    side: true,
-  },
-};
-
-export const SideSuppressed: Story = {
-  name: "Beside the status pane: held off the schedule",
-  args: { state: { kind: "ready", calendar: SUPPRESSED_CALENDAR }, side: true },
-};
-
-export const SideEmptyYear: Story = {
-  name: "Beside the status pane: unknown year, no rows",
-  args: {
-    state: { kind: "ready", calendar: UNKNOWN_YEAR_EMPTY_CALENDAR },
-    side: true,
-  },
-};
-
-export const SideFailed: Story = {
-  name: "Beside the status pane: failed",
-  args: {
-    state: {
-      kind: "failed",
-      code: "refused",
-      words: "Synthetic words the product served for its refusal.",
-    },
-    side: true,
-  },
-};
-
-export const SideNarrow: Story = {
-  name: "Beside the status pane: narrow, the list",
-  args: { side: true, pane: true, view: "list" },
 };
 
 export const FailedWithWords: Story = {

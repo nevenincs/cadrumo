@@ -6,7 +6,8 @@ import {
 } from "@/dev/primitives/DataGridHarness";
 
 const meta = {
-  title: "Primitives/Data grid",
+  title: "Components/Primitives/Data grid",
+  id: "primitives-data-grid",
   parameters: { fill: true },
 } satisfies Meta;
 export default meta;

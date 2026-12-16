@@ -36,7 +36,8 @@ export const DOCUMENTS: ConversationDocument[] = [
 ];
 type Args = Omit<ComponentProps<typeof DocumentsPanel>, "locale">;
 const meta = {
-  title: "Shell/Agent/Documents panel",
+  title: "Components/Agent/Documents panel",
+  id: "shell-agent-documents-panel",
   excludeStories: /^[A-Z][A-Z_]*$/,
   parameters: {
     fill: true,

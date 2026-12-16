@@ -5,7 +5,8 @@ import { APPEARANCE_NOTE } from "./Composer.stories";
 // Appearance only: what an empty conversation shows.
 
 const meta = {
-  title: "Shell/Agent/Agent welcome",
+  title: "Components/Agent/Agent welcome",
+  id: "shell-agent-agent-welcome",
   parameters: {
     fill: true,
     docs: { description: { component: APPEARANCE_NOTE } },

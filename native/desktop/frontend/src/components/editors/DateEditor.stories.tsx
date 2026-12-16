@@ -3,7 +3,8 @@ import { EditorSpecimens } from "@/dev/catalogue/EditorSpecimens";
 import { fixtureDay } from "@/dev/fixtureDates";
 
 const meta = {
-  title: "Editors/Date",
+  title: "Components/Editors/Date",
+  id: "editors-date",
   parameters: { surface: "card" },
 } satisfies Meta;
 export default meta;

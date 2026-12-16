@@ -62,7 +62,8 @@ function Register({ locale, shape }: Args) {
 }
 
 const meta: Meta<Args> = {
-  title: "Ledger/Setup/Withholding",
+  title: "Pages/Ledger/Setup/Withholding",
+  id: "ledger-setup-withholding",
   render: (args, { globals }) => (
     <Register {...args} locale={String(globals.locale ?? "en")} />
   ),

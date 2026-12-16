@@ -54,7 +54,8 @@ function Screen({ shape, latencyMs, starts, added }: Args) {
 }
 
 const meta = {
-  title: "Shell/Setup/Local AI",
+  title: "Components/Setup/Local AI",
+  id: "shell-setup-local-ai",
   parameters: { surface: "chrome" },
   args: { shape: "fresh", latencyMs: 900, starts: [] },
   render: (args: Args) => <Screen {...args} />,

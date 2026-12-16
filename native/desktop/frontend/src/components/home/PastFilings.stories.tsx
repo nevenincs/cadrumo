@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useRef, useState } from "react";
+import { inHomeTab, useHomeFiltersPlace } from "@/dev/catalogue/HomeFrame";
 import { modeloFixture, type ModeloShape } from "@/dev/modeloFixture";
 import type { FiledRow } from "../../shell/aeatSyncResults";
 import type { ModeloPort } from "../../shell/modelo";
@@ -9,7 +10,6 @@ import type {
   ModeloDeclarationsListProjectionV1 as List,
 } from "../../shell/modeloContract/modeloDeclarations";
 import { translator } from "../../shell/strings";
-import { SidePaneNoticesProvider } from "../panes/SidePaneNotices";
 import { PastFilings, type PastFilingsMemory } from "./PastFilings";
 import { isPastFiling } from "./pastFilings/pastFilingsRows";
 
@@ -17,7 +17,8 @@ import { isPastFiling } from "./pastFilings/pastFilingsRows";
 // for a synthetic taxpayer. That taxpayer filed little, so the stories that
 // show a history lay synthetic filing states over rows the list already
 // holds, and synthetic AEAT sync matches beside them; they are design
-// evidence only.
+// evidence only. Each is drawn in Home, in the tab's place: its filters in
+// Home's filters pane, its notices in Home's status pane.
 
 const noop = () => undefined;
 const DAY = 24 * 60 * 60 * 1000;
@@ -163,14 +164,11 @@ const MATCHES: Partial<Record<Scenario, FiledRow["match"][]>> = {
 
 type Args = {
   scenario?: Scenario;
-  /** Drawn on its own, with no page panes around it. */
-  alone?: boolean;
   language?: OutputLanguage;
 };
 
-function Browser({ scenario = "fixture", alone, language = "en" }: Args) {
-  const [filtersPlace, setFiltersPlace] = useState<HTMLElement | null>(null);
-  const [noticesPlace, setNoticesPlace] = useState<HTMLElement | null>(null);
+function Browser({ scenario = "fixture", language = "en" }: Args) {
+  const filtersPlace = useHomeFiltersPlace();
   const memory = useRef<PastFilingsMemory>({});
   const port = useRef<ModeloPort | null>(null);
   if (port.current === null) {
@@ -198,7 +196,7 @@ function Browser({ scenario = "fixture", alone, language = "en" }: Args) {
       live = false;
     };
   }, [source, scenario, language]);
-  const content = (
+  return (
     <PastFilings
       port={source}
       reader="synthetic"
@@ -207,42 +205,17 @@ function Browser({ scenario = "fixture", alone, language = "en" }: Args) {
       shown
       memory={memory}
       filed={filed}
-      filtersPlace={alone ? undefined : filtersPlace}
+      filtersPlace={filtersPlace}
       onOpen={noop}
     />
-  );
-  if (alone)
-    return (
-      <div className="mx-auto flex h-full min-h-0 w-full max-w-page flex-col">
-        {content}
-      </div>
-    );
-  // As the Home page draws it: the filters in its start pane, its notices in
-  // its status pane, the list at the page's width between them.
-  return (
-    <SidePaneNoticesProvider place={noticesPlace}>
-      <div className="flex h-full min-h-0">
-        <aside
-          ref={setFiltersPlace}
-          className="w-56 shrink-0 overflow-y-auto border-e border-border"
-        />
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="mx-auto flex min-h-0 w-full max-w-page flex-1 flex-col">
-            {content}
-          </div>
-        </div>
-        <aside
-          ref={setNoticesPlace}
-          className="flex w-72 shrink-0 flex-col gap-2 overflow-y-auto border-s border-border p-3"
-        />
-      </div>
-    </SidePaneNoticesProvider>
   );
 }
 
 const meta: Meta<typeof Browser> = {
-  title: "Shell/Home/Past filings",
+  title: "Pages/Home/Past filings",
+  id: "shell-home-past-filings",
   component: Browser,
+  decorators: [inHomeTab("past-filings")],
   render: (args, { globals }) => (
     <Browser
       {...args}
@@ -267,8 +240,3 @@ export const MismatchWithAeat: Story = { args: { scenario: "mismatch" } };
 export const Empty: Story = { args: { scenario: "empty" } };
 export const Failed: Story = { args: { scenario: "failed" } };
 export const Reading: Story = { args: { scenario: "reading" } };
-/** On its own, where no page gives it panes: the filters keep a column
- * beside the list and the notices one after it. */
-export const WithoutPanes: Story = {
-  args: { scenario: "history", alone: true },
-};

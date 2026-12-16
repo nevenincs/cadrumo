@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { EditorSpecimens } from "@/dev/catalogue/EditorSpecimens";
 
 const meta = {
-  title: "Editors/Percent",
+  title: "Components/Editors/Percent",
+  id: "editors-percent",
   parameters: { surface: "card" },
 } satisfies Meta;
 export default meta;

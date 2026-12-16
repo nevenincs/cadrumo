@@ -89,7 +89,8 @@ function Cell({
 }
 
 const meta: Meta = {
-  title: "Modelo/Form/Value cell",
+  title: "Pages/Declarations/Form/Value cell",
+  id: "modelo-form-value-cell",
   parameters: { layout: "padded" },
 };
 export default meta;

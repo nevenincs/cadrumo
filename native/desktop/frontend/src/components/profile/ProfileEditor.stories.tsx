@@ -188,7 +188,8 @@ const draftOf = (
 };
 
 const meta = {
-  title: "Shell/Profile/Profile editor",
+  title: "Pages/Profile/Value editor",
+  id: "shell-profile-profile-editor",
   render: (
     { kind, startDateOnly, onlyPath, onlyValue, ...args },
     { globals },

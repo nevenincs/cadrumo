@@ -145,7 +145,8 @@ function Screen({
 }
 
 const meta: Meta = {
-  title: "Modelo/Taxation comparison",
+  title: "Pages/Declarations/Taxation comparison",
+  id: "modelo-taxation-comparison",
   parameters: { fill: true, layout: "fullscreen" },
 };
 export default meta;

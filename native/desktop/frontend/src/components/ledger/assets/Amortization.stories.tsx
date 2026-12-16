@@ -412,7 +412,8 @@ function Stage({
 }
 
 const meta: Meta<Args> = {
-  title: "Ledger/Assets/Amortization",
+  title: "Pages/Ledger/Assets/Amortization",
+  id: "ledger-assets-amortization",
   args: {
     assetId: "furgoneta",
     year: null,

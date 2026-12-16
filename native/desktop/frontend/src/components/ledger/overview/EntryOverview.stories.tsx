@@ -398,7 +398,8 @@ export const OpenReadAndClose: StoryObj<{ locale: string }> = {
 };
 
 const meta: Meta = {
-  title: "Ledger/Entry overview",
+  title: "Pages/Ledger/Entry overview",
+  id: "ledger-entry-overview",
   parameters: { fill: true, layout: "fullscreen" },
 };
 export default meta;

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { inHomeTab } from "@/dev/catalogue/HomeFrame";
 import { DEMO_FILED_YEARS } from "@/dev/aeatSyncFixture";
 import type { FiledRow } from "../../shell/aeatSyncResults";
 import { FiledResults } from "./FiledResults";
@@ -59,14 +60,17 @@ const RUNNING: FiledRow[] = [
 const noAction = () => new Promise<void>(() => undefined);
 
 const meta: Meta<typeof FiledResults> = {
-  title: "AEAT data/Filed declarations",
+  title: "Pages/Home/AEAT sync/Filed declarations",
+  id: "aeat-data-filed-declarations",
+  decorators: [inHomeTab("aeat-sync")],
   component: FiledResults,
   render: (args, { globals }) => (
-    <div className="@container/aeat mx-auto w-full max-w-3xl p-4">
+    <div className="@container/aeat w-full p-4">
       <FiledResults {...args} language={String(globals.locale ?? "en")} />
     </div>
   ),
   args: { onAction: noAction },
+  parameters: { fill: true, layout: "fullscreen" },
 };
 export default meta;
 type Story = StoryObj<typeof FiledResults>;

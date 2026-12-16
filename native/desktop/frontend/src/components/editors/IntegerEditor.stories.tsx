@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { EditorSpecimens } from "@/dev/catalogue/EditorSpecimens";
 
 const meta = {
-  title: "Editors/Integer",
+  title: "Components/Editors/Integer",
+  id: "editors-integer",
   parameters: { surface: "card" },
 } satisfies Meta;
 export default meta;

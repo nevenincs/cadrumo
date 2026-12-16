@@ -9,7 +9,8 @@ import { APPEARANCE_NOTE, NOOP } from "./Composer.stories";
 type Args = ComponentProps<typeof AgentHeader>;
 
 const meta = {
-  title: "Shell/Agent/Agent header",
+  title: "Components/Agent/Agent header",
+  id: "shell-agent-agent-header",
   parameters: {
     surface: "chrome",
     docs: { description: { component: APPEARANCE_NOTE } },

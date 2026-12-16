@@ -14,7 +14,8 @@ type Args = ComponentProps<typeof AeatSessionGroup>;
 const NOOP = () => undefined;
 
 const meta = {
-  title: "Profile/AEAT access/Session",
+  title: "Pages/Profile/AEAT access/Session",
+  id: "profile-aeat-access-session",
   args: {
     session: {
       kind: "known",

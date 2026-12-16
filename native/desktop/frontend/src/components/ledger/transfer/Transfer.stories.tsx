@@ -64,7 +64,8 @@ function Export({
 }
 
 const meta: Meta<ExportArgs> = {
-  title: "Ledger/Transfer",
+  title: "Pages/Ledger/Transfer",
+  id: "ledger-transfer",
   render: (args, { globals }) => (
     <Export {...args} locale={String(globals.locale ?? "en")} />
   ),

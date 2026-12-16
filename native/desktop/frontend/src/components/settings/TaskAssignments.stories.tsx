@@ -88,7 +88,8 @@ function Assignments({ scene, refuses = false, unreadable = false }: Args) {
 }
 
 const meta = {
-  title: "Settings/Models per task",
+  title: "Pages/Settings/Models per task",
+  id: "settings-models-per-task",
   args: {},
   render: (args: Args) => <Assignments {...args} />,
 } satisfies Meta<Args>;

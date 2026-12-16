@@ -15,7 +15,8 @@ type Args = Omit<
 const fixture = userProfileFixture("nie");
 
 const meta = {
-  title: "Shell/Profile/AEAT access editor",
+  title: "Pages/Profile/AEAT access editor",
+  id: "shell-profile-aeat-access-editor",
   loaders: [
     async ({ globals }) => ({
       base: await fixture.read(String(globals.locale ?? "en")),

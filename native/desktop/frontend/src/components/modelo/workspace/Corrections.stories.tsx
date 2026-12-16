@@ -75,7 +75,8 @@ function CorrectionWorkspace({
 }
 
 const meta: Meta = {
-  title: "Modelo/Corrections",
+  title: "Pages/Declarations/Corrections",
+  id: "modelo-corrections",
   parameters: { fill: true, layout: "fullscreen" },
 };
 export default meta;

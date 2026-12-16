@@ -1,32 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useRef, useState } from "react";
-import { aeatSyncFixture } from "@/dev/aeatSyncFixture";
-import {
-  FIXTURE_CALENDAR,
-  FIXTURE_TODAY,
-  UNKNOWN_YEAR_CALENDAR,
-} from "@/dev/fixtures/calendar";
+import { HomeFrame, type HomeFrameProps } from "@/dev/catalogue/HomeFrame";
+import { UNKNOWN_YEAR_CALENDAR } from "@/dev/fixtures/calendar";
 import {
   EMPTY_HOME,
   FIXTURE_HOME,
   PARTIAL_HOME,
   UNAVAILABLE_HOME,
 } from "@/dev/fixtures/home";
-import { modeloFixture } from "@/dev/modeloFixture";
-import profiles from "@fixtures/desktop-profile/userProfile.json" with { type: "json" };
-import type { AeatSyncPort } from "../../shell/aeatSync";
-import type { CalendarState } from "../../shell/calendar";
 import type { HomeState } from "../../shell/home";
-import type { HomeTab } from "../../shell/layout";
-import type { ModeloPort } from "../../shell/modelo";
-import type { OutputLanguage } from "../../shell/modeloContract/modelo";
-import { writePanePreference } from "../../shell/panePreference";
-import { translator } from "../../shell/strings";
-import type { UserProfile } from "../../shell/userProfile";
-import { AeatSyncTab } from "../aeatSync/AeatSyncTab";
-import { FilingCalendarView, type CalendarMemory } from "../FilingCalendar";
-import { HOME_PANE_IDS, HomePage } from "./HomePage";
-import { PastFilings, type PastFilingsMemory } from "./PastFilings";
 
 // Home, the overview a profile opens on, with each of its tabs over the
 // synthetic ports their own stories use: the filing calendar, the returns
@@ -35,147 +16,41 @@ import { PastFilings, type PastFilingsMemory } from "./PastFilings";
 // for the tab that has filters. Stories set the panes as the person left
 // them, so each opens the same way on any machine.
 
-const noop = () => undefined;
+type Args = Omit<HomeFrameProps, "language" | "content">;
 
-type Args = {
-  state: HomeState;
-  tab: HomeTab;
-  calendar?: CalendarState;
-  /** Both panes hidden, as the person may leave them. */
-  panesHidden?: boolean;
-  /** As narrow as the window can be beside the rail and the agent. */
-  narrow?: boolean;
-};
-
-function Page({
-  state,
-  tab: first,
-  calendar = { kind: "ready", calendar: FIXTURE_CALENDAR },
-  panesHidden = false,
-  narrow = false,
-  language,
-}: Args & { language: string }) {
-  const [tab, setTab] = useState<HomeTab>(first);
-  const page = useRef<HTMLElement | null>(null);
-  const calendarMemory = useRef<CalendarMemory>({});
-  const pastMemory = useRef<PastFilingsMemory>({});
-  const ports = useRef<{ modelo: ModeloPort; aeat: AeatSyncPort } | null>(null);
-  if (ports.current === null) {
-    for (const id of Object.values(HOME_PANE_IDS))
-      writePanePreference(id, {
-        // A narrow window follows the page: the status pane starts hidden.
-        open: panesHidden ? false : narrow ? null : true,
-        side: null,
-        bottom: null,
-      });
-    ports.current = {
-      modelo: modeloFixture({
-        say: noop,
-        translate: translator,
-        wait: async () => undefined,
-        signedIn: () => true,
-        shape: "fixture",
-      }),
-      aeat: aeatSyncFixture("mixed", noop),
-    };
-  }
-  const { modelo, aeat } = ports.current;
-  return (
-    <div
-      className={
-        narrow
-          ? "flex h-dvh w-full max-w-3xl min-w-0 flex-col border-r"
-          : "flex h-dvh min-h-0 flex-col"
-      }
-    >
-      <HomePage
-        state={state}
-        locale={language}
-        page={page}
-        pane={{ controls: [], onToggleMaximize: noop }}
-        tab={tab}
-        onTab={setTab}
-        tabs={[
-          {
-            id: "calendar",
-            width: "full",
-            render: () => (
-              <FilingCalendarView
-                state={calendar}
-                profile={
-                  (profiles[language as keyof typeof profiles] ??
-                    profiles.en) as UserProfile
-                }
-                onNavigate={noop}
-                locale={language}
-                memory={calendarMemory}
-                today={FIXTURE_TODAY}
-                withheld={null}
-                onRefresh={noop}
-                onOpen={noop}
-              />
-            ),
-          },
-          {
-            id: "past-filings",
-            width: "page",
-            filters: true,
-            render: ({ filters }) => (
-              <PastFilings
-                port={modelo}
-                reader="synthetic"
-                withheld={null}
-                language={language as OutputLanguage}
-                shown
-                memory={pastMemory}
-                filtersPlace={filters}
-                onOpen={noop}
-              />
-            ),
-          },
-          {
-            id: "aeat-sync",
-            width: "page",
-            render: () => (
-              <AeatSyncTab
-                port={aeat}
-                reader="synthetic"
-                language={language}
-                shown
-                onOpenAccess={noop}
-                onOpenAeat={noop}
-                onOpenExternal={noop}
-                onReviewCensus={noop}
-              />
-            ),
-          },
-        ]}
-        onRefresh={noop}
-        onOpen={noop}
-      />
-    </div>
-  );
-}
-
-const meta: Meta<typeof Page> = {
-  title: "Home/Page",
-  component: Page,
+const meta: Meta<Args> = {
+  title: "Pages/Home/Page",
+  id: "home-page",
   render: (args, { globals }) => (
-    <Page {...args} language={String(globals.locale ?? "en")} />
+    <HomeFrame {...args} language={String(globals.locale ?? "en")} />
   ),
   parameters: { fill: true, layout: "fullscreen" },
 };
 export default meta;
-type Story = StoryObj<typeof Page>;
+type Story = StoryObj<Args>;
 
 const ready: HomeState = { kind: "ready", home: FIXTURE_HOME };
 
 /** The calendar tab, Home opened as a profile is unlocked. */
 export const Calendar: Story = { args: { state: ready, tab: "calendar" } };
-/** The returns already filed, their filters in the start pane. */
+/** The returns already filed, their filters in the start pane, each set
+ * against the AEAT sync results: matched, differing, only at the AEAT and
+ * only here. */
 export const PastFilingsTab: Story = {
   name: "Past filings",
   args: { state: ready, tab: "past-filings" },
+};
+/** The filed declarations never brought from the AEAT: the list stands
+ * without marks and the status pane says so. */
+export const PastFilingsNeverBrought: Story = {
+  name: "Past filings: AEAT side never brought",
+  args: { state: ready, tab: "past-filings", aeat: "never" },
+};
+/** The AEAT sync results could not be read: the list stands and the status
+ * pane offers to read them again. */
+export const PastFilingsResultsFailed: Story = {
+  name: "Past filings: AEAT results failed",
+  args: { state: ready, tab: "past-filings", results: "failed" },
 };
 /** What was brought from the AEAT, and a way to bring it again. */
 export const AeatSync: Story = {

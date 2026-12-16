@@ -11,7 +11,6 @@ import {
   useAeatSyncRun,
   type AeatSyncRunArea,
   type AeatSyncRunItem,
-  type AeatSyncRunPort,
   type AeatSyncRunSnapshot,
 } from "../../shell/aeatSyncRun";
 import { SidePaneNotices } from "../panes/SidePaneNotices";
@@ -438,17 +437,4 @@ export function AeatSyncRunView({
       )}
     </section>
   );
-}
-
-/** The update as it goes, followed from `port` for the profile `reader`. */
-export function AeatSyncProgress({
-  port,
-  reader,
-  shown = true,
-}: {
-  port: AeatSyncRunPort;
-  reader: string;
-  shown?: boolean;
-}) {
-  return <AeatSyncRunView run={useAeatSyncRun(port, reader, shown)} />;
 }

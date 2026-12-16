@@ -80,7 +80,8 @@ function Navigator({
 }
 
 const meta: Meta = {
-  title: "Modelo/Outline navigator",
+  title: "Pages/Declarations/Outline navigator",
+  id: "modelo-outline-navigator",
   parameters: { fill: true, layout: "fullscreen" },
 };
 export default meta;

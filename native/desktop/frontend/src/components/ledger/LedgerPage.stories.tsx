@@ -46,7 +46,8 @@ async function saved({
 }
 
 const meta: Meta<typeof LedgerStage> = {
-  title: "Ledger/Page",
+  title: "Pages/Ledger/Page",
+  id: "ledger-page",
   component: LedgerStage,
   render: (args, { globals }) => (
     <LedgerStage {...args} locale={String(globals.locale ?? "en")} />

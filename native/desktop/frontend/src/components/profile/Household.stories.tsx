@@ -154,7 +154,8 @@ function Element({
 }
 
 const meta: Meta = {
-  title: "Profile/Household",
+  title: "Pages/Profile/Household",
+  id: "profile-household",
   parameters: { layout: "padded" },
 };
 export default meta;

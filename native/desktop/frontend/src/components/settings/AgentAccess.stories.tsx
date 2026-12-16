@@ -98,7 +98,8 @@ const SHOWN_SECRET = {
 } as const;
 
 const meta = {
-  title: "Shell/Settings/External applications",
+  title: "Pages/Settings/External applications",
+  id: "shell-settings-external-applications",
   parameters: { surface: "chrome" },
   args: {
     door: { kind: "known", value: DEFAULT_DOOR },

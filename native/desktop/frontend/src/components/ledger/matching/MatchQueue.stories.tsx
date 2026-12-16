@@ -36,7 +36,8 @@ function Queue({ shape, locale }: { shape?: LedgerShape; locale: string }) {
 }
 
 const meta: Meta<typeof Queue> = {
-  title: "Ledger/Matching",
+  title: "Pages/Ledger/Matching",
+  id: "ledger-matching",
   component: Queue,
   render: (args, { globals }) => (
     <Queue {...args} locale={String(globals.locale ?? "en")} />

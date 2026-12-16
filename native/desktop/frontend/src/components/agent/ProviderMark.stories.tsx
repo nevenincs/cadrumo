@@ -7,7 +7,8 @@ import { ProviderMark } from "./ProviderMark";
 type Args = { size: "sm" | "md" };
 
 const meta = {
-  title: "Shell/Agent/Provider mark",
+  title: "Components/Agent/Provider mark",
+  id: "shell-agent-provider-mark",
   parameters: { surface: "card" },
   args: { size: "md" },
   render: ({ size }: Args) => (

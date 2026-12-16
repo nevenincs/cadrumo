@@ -53,7 +53,8 @@ function Check({
 }
 
 const meta: Meta = {
-  title: "Modelo/Disagreements",
+  title: "Pages/Declarations/Disagreements",
+  id: "modelo-disagreements",
   parameters: { fill: true, layout: "fullscreen" },
 };
 export default meta;

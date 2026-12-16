@@ -211,7 +211,8 @@ function Stage(args: Args) {
 }
 
 const meta: Meta<Args> = {
-  title: "Ledger/Setup/Counterparty filing name",
+  title: "Pages/Ledger/Setup/Counterparty filing name",
+  id: "ledger-setup-counterparty-filing-name",
   render: (args) => <Stage {...args} />,
   args: { stated: null, tax_identifier: "12345678Z" },
   parameters: { layout: "fullscreen" },

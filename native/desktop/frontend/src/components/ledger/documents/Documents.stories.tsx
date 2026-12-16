@@ -62,7 +62,8 @@ function Documents({ shape, locale }: Args) {
 }
 
 const meta: Meta<Args> = {
-  title: "Ledger/Documents",
+  title: "Pages/Ledger/Documents",
+  id: "ledger-documents",
   render: (args, { globals }) => (
     <Documents {...args} locale={String(globals.locale ?? "en")} />
   ),

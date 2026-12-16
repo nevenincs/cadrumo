@@ -18,7 +18,8 @@ const EVERY_OPTION: AgentApprovalOption[] = [
 ];
 
 const meta = {
-  title: "Shell/Agent/Approval prompt",
+  title: "Components/Agent/Approval prompt",
+  id: "shell-agent-approval-prompt",
   parameters: {
     surface: "chrome",
     docs: { description: { component: APPEARANCE_NOTE } },

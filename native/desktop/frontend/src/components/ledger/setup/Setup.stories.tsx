@@ -80,7 +80,8 @@ function Setup({
 }
 
 const meta: Meta<Args> = {
-  title: "Ledger/Setup",
+  title: "Pages/Ledger/Setup",
+  id: "ledger-setup",
   render: (args, { globals }) => (
     <Setup {...args} locale={String(globals.locale ?? "en")}>
       {(props) => (

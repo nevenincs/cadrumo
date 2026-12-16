@@ -14,7 +14,8 @@ const language = (globals: Record<string, unknown>) =>
   String(globals.locale ?? "en") as OutputLanguage;
 
 const meta: Meta = {
-  title: "Modelo/Workspace/History",
+  title: "Pages/Declarations/Workspace/History",
+  id: "modelo-workspace-history",
   parameters: { layout: "padded" },
 };
 export default meta;

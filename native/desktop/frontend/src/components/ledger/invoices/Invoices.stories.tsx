@@ -51,7 +51,8 @@ function Invoices({ shape, period = STORY_PERIOD, editor, locale }: Args) {
 }
 
 const meta: Meta<Args> = {
-  title: "Ledger/Invoices",
+  title: "Pages/Ledger/Invoices",
+  id: "ledger-invoices",
   render: (args, { globals }) => (
     <Invoices {...args} locale={String(globals.locale ?? "en")} />
   ),

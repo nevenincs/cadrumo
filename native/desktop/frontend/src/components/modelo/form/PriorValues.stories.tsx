@@ -152,7 +152,8 @@ const chooseStated: Setup = (session) => {
 };
 
 const meta: Meta = {
-  title: "Modelo/Figures of earlier returns",
+  title: "Pages/Declarations/Figures of earlier returns",
+  id: "modelo-figures-of-earlier-returns",
   parameters: { fill: true, layout: "fullscreen" },
 };
 export default meta;

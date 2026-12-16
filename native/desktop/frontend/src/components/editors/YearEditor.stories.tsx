@@ -3,7 +3,8 @@ import { EditorSpecimens } from "@/dev/catalogue/EditorSpecimens";
 import { servedSupport } from "@/dev/servedYearAuthority";
 
 const meta = {
-  title: "Editors/Year",
+  title: "Components/Editors/Year",
+  id: "editors-year",
   parameters: { surface: "card" },
 } satisfies Meta;
 export default meta;

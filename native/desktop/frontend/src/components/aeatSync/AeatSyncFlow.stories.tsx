@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { inHomeTab } from "@/dev/catalogue/HomeFrame";
 import { useEffect, useMemo, useRef } from "react";
 import {
   aeatSyncPrepareFixture,
@@ -69,12 +70,14 @@ function Screen({
 }
 
 const meta: Meta<Args> = {
-  title: "AEAT data/Before updating",
+  title: "Pages/Home/AEAT sync/Before updating",
+  id: "aeat-data-before-updating",
+  decorators: [inHomeTab("aeat-sync")],
   args: { mode: "browser_missing", shape: "fresh" },
   render: (args, { globals }) => (
     <Screen {...args} language={String(globals.locale ?? "en")} />
   ),
-  parameters: { layout: "fullscreen" },
+  parameters: { fill: true, layout: "fullscreen" },
 };
 export default meta;
 type Story = StoryObj<Args>;

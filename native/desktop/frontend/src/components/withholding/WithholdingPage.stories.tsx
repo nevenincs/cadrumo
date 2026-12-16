@@ -34,7 +34,8 @@ function Page({ locale, shape }: Args) {
 }
 
 const meta: Meta<Args> = {
-  title: "Withholding/Page",
+  title: "Pages/Withholding/Page",
+  id: "withholding-page",
   render: (args, { globals }) => (
     <Page {...args} locale={String(globals.locale ?? "en")} />
   ),

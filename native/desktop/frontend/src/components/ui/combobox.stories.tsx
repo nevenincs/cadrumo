@@ -7,7 +7,10 @@ import { Combobox } from "./combobox";
 import { Field, FieldError } from "./field";
 import { Icon } from "./icon";
 
-const meta = { title: "Primitives/Combobox" } satisfies Meta;
+const meta = {
+  title: "Components/Primitives/Combobox",
+  id: "primitives-combobox",
+} satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 

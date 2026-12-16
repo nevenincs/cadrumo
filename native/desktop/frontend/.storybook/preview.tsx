@@ -91,7 +91,29 @@ const preview: Preview = {
     a11y: { test: "error" },
     options: {
       storySort: {
-        order: ["Foundations", "Primitives", "Shell", ["Settings"]],
+        // The application's pages first, Home first among them and each
+        // page before its parts; then the reusable components.
+        order: [
+          "Pages",
+          [
+            "Home",
+            ["Page", "Calendar", "Past filings", "AEAT sync"],
+            "Profile",
+            ["Page"],
+            "Declarations",
+            ["List", "Workspace", ["Page"]],
+            "Ledger",
+            ["Page"],
+            "Withholding",
+            "Operations",
+            "Reference",
+            "Settings",
+            ["Window"],
+          ],
+          "Components",
+          ["Primitives", "Editors", "Shell", "Agent", "Setup", "Shared"],
+          "Foundations",
+        ],
       },
     },
   },

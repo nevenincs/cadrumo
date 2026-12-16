@@ -109,7 +109,8 @@ function Screen({
 }
 
 const meta: Meta = {
-  title: "Modelo/Borrador comparison",
+  title: "Pages/Declarations/Borrador comparison",
+  id: "modelo-borrador-comparison",
   parameters: { fill: true, layout: "fullscreen" },
 };
 export default meta;

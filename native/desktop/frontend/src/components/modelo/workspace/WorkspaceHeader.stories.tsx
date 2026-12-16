@@ -170,7 +170,8 @@ function Changing({
 }
 
 const meta: Meta = {
-  title: "Modelo/Workspace header",
+  title: "Pages/Declarations/Workspace header",
+  id: "modelo-workspace-header",
   parameters: { layout: "padded" },
 };
 export default meta;

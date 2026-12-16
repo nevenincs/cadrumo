@@ -9,8 +9,10 @@ import {
   SERVED_BORRADOR_IMPORT_YEARS,
   SERVED_RENTA_PAGE,
 } from "@/dev/servedBorradorGuide";
+import { inHomeTab } from "@/dev/catalogue/HomeFrame";
 import { useStrings } from "../../shell/strings";
 import { BorradorComparison } from "../modelo/workspace/BorradorComparison";
+import { InlineNotices } from "../panes/SidePaneNotices";
 import { BorradorGuide } from "./BorradorGuide";
 import type { BorradorGuidePort } from "../../shell/borradorGuideContract";
 
@@ -29,7 +31,7 @@ type Args = {
   /** Boxes the import read but did not keep. */
   unowned?: number;
   /** Where the guide is drawn. */
-  surface?: "alone" | "aeat_data" | "renta";
+  surface?: "aeat_data" | "renta";
 };
 
 const noop = () => undefined;
@@ -39,7 +41,7 @@ function Guide({
   noPage,
   noYears,
   unowned,
-  surface = "alone",
+  surface = "aeat_data",
   language,
 }: Args & { language: string }) {
   const t = useStrings();
@@ -63,45 +65,52 @@ function Guide({
       onImported={noop}
     />
   );
+  // In the Renta declaration, beside the draft comparison, as the
+  // declaration draws it: no status pane there, so its notices stand in it.
+  if (surface === "renta")
+    return (
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
+        <BorradorComparison
+          read={{ phase: "idle" }}
+          onAsk={noop}
+          locale={language}
+        />
+        <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5">
+          <InlineNotices>{guide}</InlineNotices>
+        </section>
+      </div>
+    );
+  // In the AEAT sync tab, in the Renta draft's area.
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
-      {surface === "aeat_data" ? (
-        <ul className="grid gap-3">
-          <li className="flex flex-col gap-1.5 rounded-lg border bg-card p-3">
-            <h3 className="text-base font-semibold text-foreground">
-              {t("desktop.aeat_sync.area.borrador.name")}
-            </h3>
-            <p className="text-sm text-foreground">
-              {t("desktop.aeat_sync.state.never_brought")}
-            </p>
-            {guide}
-          </li>
-        </ul>
-      ) : surface === "renta" ? (
-        <>
-          <BorradorComparison
-            read={{ phase: "idle" }}
-            onAsk={noop}
-            locale={language}
-          />
-          <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5">
-            {guide}
-          </section>
-        </>
-      ) : (
-        <div className="rounded-lg border bg-card p-3">{guide}</div>
-      )}
-    </div>
+    <ul className="grid gap-3 p-4">
+      <li className="flex flex-col gap-1.5 rounded-lg border bg-card p-3">
+        <h3 className="text-base font-semibold text-foreground">
+          {t("desktop.aeat_sync.area.borrador.name")}
+        </h3>
+        <p className="text-sm text-foreground">
+          {t("desktop.aeat_sync.state.never_brought")}
+        </p>
+        {guide}
+      </li>
+    </ul>
   );
 }
 
 const meta: Meta<Args> = {
-  title: "AEAT data/Borrador guide",
+  title: "Pages/Home/AEAT sync/Borrador guide",
+  id: "aeat-data-borrador-guide",
   component: Guide as never,
+  // In Home's AEAT sync tab, unless the story is of the Renta declaration.
+  decorators: [
+    (Story, context) =>
+      context.args.surface === "renta"
+        ? Story()
+        : inHomeTab("aeat-sync")(Story, context),
+  ],
   render: (args, { globals }) => (
     <Guide {...args} language={String(globals.locale ?? "en")} />
   ),
-  parameters: { layout: "fullscreen" },
+  parameters: { fill: true, layout: "fullscreen" },
 };
 export default meta;
 type Story = StoryObj<Args>;
@@ -185,10 +194,6 @@ export const PickFailed: Story = {
 export const NoPage: Story = { args: { mode: "captured", noPage: true } };
 /** The host serves no filing year for an import. */
 export const NoYear: Story = { args: { mode: "captured", noYears: true } };
-/** On the AEAT data page, in the Renta draft's area. */
-export const OnAeatDataPage: Story = {
-  args: { mode: "captured", surface: "aeat_data" },
-};
 /** In the Renta declaration, beside the draft comparison, for its year. */
 export const InRentaComparison: Story = {
   args: { mode: "captured", surface: "renta" },

@@ -142,7 +142,8 @@ function Owner(args: Args) {
 }
 
 const meta = {
-  title: "Shell/Profile/Profile details",
+  title: "Pages/Profile/Details",
+  id: "shell-profile-profile-details",
   render: (args) => <Owner {...args} />,
   args: {
     group: "section",

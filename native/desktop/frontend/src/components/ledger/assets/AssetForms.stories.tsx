@@ -87,7 +87,8 @@ function Stage({
 }
 
 const meta: Meta<Args> = {
-  title: "Ledger/Assets/Forms",
+  title: "Pages/Ledger/Assets/Forms",
+  id: "ledger-assets-forms",
   render: (args, { globals }) => (
     <Stage
       {...args}

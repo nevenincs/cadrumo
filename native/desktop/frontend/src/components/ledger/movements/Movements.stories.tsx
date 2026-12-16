@@ -78,7 +78,8 @@ function Strip({
 }
 
 const meta: Meta<typeof Strip> = {
-  title: "Ledger/Movements",
+  title: "Pages/Ledger/Movements",
+  id: "ledger-movements",
   component: Strip,
   render: (args, { globals }) => (
     <Strip {...args} locale={String(globals.locale ?? "en")} />

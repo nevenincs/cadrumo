@@ -18,7 +18,8 @@ function Stepper({ years, year }: Args) {
 }
 
 const meta: Meta<typeof Stepper> = {
-  title: "Ledger/Assets/Year stepper",
+  title: "Pages/Ledger/Assets/Year stepper",
+  id: "ledger-assets-year-stepper",
   component: Stepper,
   args: { years: [...REGISTER_YEARS], year: REGISTER_DEFAULT_YEAR },
   argTypes: { years: { table: { disable: true } } },

@@ -18,7 +18,8 @@ type Args = ComponentProps<typeof ApoderadoGroup>;
 const NOOP = () => undefined;
 
 const meta = {
-  title: "Profile/AEAT access/Apoderado",
+  title: "Pages/Profile/AEAT access/Apoderado",
+  id: "profile-aeat-access-apoderado",
   args: {
     status: { kind: "known", value: APODERADO_CONFIGURED },
     scopes: { kind: "known", value: APODERADO_SCOPES },

@@ -47,7 +47,8 @@ const listing = (
 };
 
 const meta: Meta<typeof Page> = {
-  title: "Operations/Page",
+  title: "Pages/Operations/Page",
+  id: "operations-page",
   component: Page,
   parameters: { fill: true, layout: "fullscreen" },
 };

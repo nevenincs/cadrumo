@@ -85,7 +85,8 @@ function Credits({
 }
 
 const meta: Meta = {
-  title: "Modelo/Withholdings",
+  title: "Pages/Declarations/Withholdings",
+  id: "modelo-withholdings",
   parameters: { fill: true, layout: "fullscreen" },
 };
 export default meta;
